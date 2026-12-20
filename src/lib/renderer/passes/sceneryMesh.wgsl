@@ -56,6 +56,21 @@ struct MeshParams {
   motion: vec4<f32>,
 };
 @group(1) @binding(2) var<uniform> meshParams: MeshParams;
+// `scenery-pbr` — a window pane: the room behind it (dark, faintly cool),
+// and the least share of the sky it reflects seen square-on.
+const GLASS_TINT = vec3<f32>(0.035, 0.042, 0.05);
+// The kit's sentinel glass, `OSM_COM_GLAZE` #2048A8, reaches the shader as
+// its linear value (0.014, 0.065, 0.392): the loader passes baseColorFactor
+// through. The sRGB-valued test this replaced (b > 0.5) matched nothing, so
+// the dusk window glow never lit. The ratios keep FREMONT_BLUE (0.013,
+// 0.078, 0.254), the kit's next-bluest colour, out. Twin: isKitWindowColour.
+const WINDOW_MIN_B = 0.3;
+const WINDOW_B_OVER_G = 4.5;
+const WINDOW_B_OVER_R = 10.0;
+const GLASS_REFLECT_MIN = 0.3;
+// The dusk glow by room: the cell size, metres, and the share lit.
+const ROOM_M = 3.0;
+const ROOMS_LIT = 0.4;
 // #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
 // a vertex samples it where its `uv.z` is 1.
 @group(1) @binding(3) var albedoTex: texture_2d<f32>;
@@ -293,7 +308,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // overlay or per-building hue jitter: those were a procedural answer to
   // the extrusion-pass's abstract geometry; the authored kit ships them
   // in the GLB's materials.
-  let isWindow = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+  let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
   // `scenery-pbr` — glass reflects the sky it faces (Schlick Fresnel, a
   // floor so a pane seen square-on still reads as glass), before the dusk
   // glow is added over it.
@@ -303,7 +318,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let r = reflect(-v, n);
     let env = select(skyColourToward(r) * lighting.ambient.rgb, vec3<f32>(0.16, 0.18, 0.17) * lighting.ambient.rgb, r.y < 0.0);
     let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
-    lit = mix(lit, env, clamp(0.35 + fresnel, 0.0, 0.9));
+    // The sentinel blue only marks the glass: a pane is dark and nearly
+    // neutral (the room behind it), and what shows on it is mostly the
+    // sky it reflects. Saturated marker blue read as painted-on windows.
+    let pane = GLASS_TINT * shade;
+    lit = mix(pane, env, clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95));
   }
   if (isWindow) {
     let dusk = vegetation.y;
@@ -311,7 +330,16 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // hour's glow. Mixed over the shaded colour so a bright-moon afternoon
     // leaves the pane cool and only dusk lights it up.
     let warm = vec3<f32>(1.0, 0.85, 0.55);
-    lit = lit + warm * dusk * 0.55;
+    // `scenery-pbr` — rooms, not a building, light up: a 3 m cell of the
+    // facade is lit or dark by a hash (about two in five lit), at its own
+    // strength, so a block at dusk reads as lived in, not as one lamp.
+    var room = 1.0;
+    if (SCENERY_PBR) {
+      let cell = floor(in.worldPos / ROOM_M);
+      let h = fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+      room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);
+    }
+    lit = lit + warm * dusk * 0.55 * room;
   }
   // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
   // which turned the warm twig brown a blue-grey on the laptop.

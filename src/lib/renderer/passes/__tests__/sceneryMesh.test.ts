@@ -1,6 +1,15 @@
 /// <reference types="@webgpu/types" />
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { createSceneryMeshPass, SCENERY_INSTANCE_BYTES, SCENERY_LOD1_METRES, type SceneryMeshInput } from '../sceneryMesh';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createSceneryMeshPass,
+  isKitWindowColour,
+  SCENERY_INSTANCE_BYTES,
+  SCENERY_LOD1_METRES,
+  type SceneryMeshInput,
+} from '../sceneryMesh';
 import sceneryMeshDepthWgsl from '../sceneryMeshDepth.wgsl?raw';
 import sceneryMeshWgsl from '../sceneryMesh.wgsl?raw';
 import { mat4, mat4Identity } from '../../math/mat4';
@@ -768,6 +777,12 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
   it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
     expect(sceneryMeshWgsl).toContain('if (SKY_IBL) {');
     expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && isWindow) {');
+    // The kit's sentinel blue marks glass; it is not the pane's colour.
+    expect(sceneryMeshWgsl).toContain('let pane = GLASS_TINT * shade;');
+    expect(sceneryMeshWgsl).toContain('lit = mix(pane, env, clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95));');
+    // The dusk glow lights rooms, not whole buildings; off, every pane glows.
+    expect(sceneryMeshWgsl).toContain('room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);');
+    expect(sceneryMeshWgsl).toContain('lit = lit + warm * dusk * 0.55 * room;');
     expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && !leaf) {');
     // Off, the sun tint is white and the ambient is the fixed midday one.
     expect(sceneryMeshWgsl).toContain('var sunTint = vec3<f32>(1.0);');
@@ -1247,5 +1262,41 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
     expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
     expect(sceneryMeshWgsl).toContain('rimLight(abs(rimNDotV))');
+  });
+});
+
+describe('kit window detection', () => {
+  // The GLB carries the palette's sRGB hex as a linear baseColorFactor,
+  // and the loader hands it to the shader unchanged.
+  const linear = (hex: string): [number, number, number] => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const l = c.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return [l[0]!, l[1]!, l[2]!];
+  };
+  const palette = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../../../../../scripts/scenery_kit/palette.py'),
+    'utf8',
+  );
+  const colours = [...palette.matchAll(/(\w+)\s*=\s*"(#[0-9A-Fa-f]{6})"/g)].map((m) => [m[1]!, m[2]!] as const);
+
+  it('finds the sentinel glass, which the old sRGB threshold (b > 0.5) never did', () => {
+    const glaze = linear('#2048A8');
+    expect(isKitWindowColour(...glaze)).toBe(true);
+    expect(glaze[2] > 0.5).toBe(false);
+  });
+
+  it('finds no other colour in the kit palette', () => {
+    expect(colours.length).toBeGreaterThan(50);
+    const hits = colours.filter(([, hex]) => isKitWindowColour(...linear(hex))).map(([name]) => name);
+    expect(hits).toEqual(['OSM_COM_GLAZE']);
+  });
+
+  it('is the predicate the shader uses', () => {
+    expect(sceneryMeshWgsl).toContain(
+      'let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;',
+    );
+    expect(sceneryMeshWgsl).toContain('const WINDOW_MIN_B = 0.3;');
+    expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_G = 4.5;');
+    expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_R = 10.0;');
   });
 });

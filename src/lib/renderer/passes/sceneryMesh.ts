@@ -64,6 +64,12 @@ export const packMeshParams = (
  * and two packed sRGB colours), 28 floats = 112 B. Mirrors
  * `SceneryInstance` in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
  */
+/**
+ * The CPU twin of \`sceneryMesh.wgsl\`'s \`isWindow\`: the kit's sentinel glass
+ * (\`OSM_COM_GLAZE\`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
+ */
+export const isKitWindowColour = (r: number, g: number, b: number): boolean => b > 0.3 && b > g * 4.5 && b > r * 10;
+
 export const SCENERY_INSTANCE_BYTES = 112;
 const FLOATS_PER_INSTANCE = SCENERY_INSTANCE_BYTES / 4;
 
@@ -468,8 +474,8 @@ export interface SceneryMeshPass extends Pass {
    * #846 FR9 / #890 FR3 — brightness the d-osm kit's window fragments
    * emit on top of their shaded colour. The frame conditions pick it
    * (`windowGlowForHour`): 0 at midday, up to ~1.3 at dusk. A pass
-   * detects a window fragment by the kit's sentinel blue (`b > 0.5`
-   * and `b > r * 2`) baked into the GLB material.
+   * detects a window fragment by the kit's sentinel blue baked into the
+   * GLB material (`isKitWindowColour`).
    */
   setWindowGlow(glow: number): void;
   /** #1146 FR1 — the water state's wind strength, 0..1, for the sway. */
