@@ -175,7 +175,11 @@ fn vs_main(@location(0) position: vec3<f32>, @location(1) shore: vec2<f32>) -> V
   // camera; the previous 8/4 cm reads as still water from a 2.6 m cam.
   // `waterSwell` (plan/waterSwell.ts): `boat-waterline` floats the boat
   // on the very surface this draws.
-  let dy = waterSwell(position.xz, frame.time);
+  // `water-flat-strip` — the strip is one pair of vertices across the river
+  // on long segments, too coarse for a 7 m swell: sampled per vertex it
+  // tilts each triangle on its own, and the wave pattern folds along their
+  // edges (reports/gfx/seam1-8). The waves stay in the shading.
+  let dy = select(waterSwell(position.xz, frame.time), 0.0, WATER_FLAT_STRIP);
   let p = vec3<f32>(position.x, position.y + dy, position.z);
 
   var out: VSOut;

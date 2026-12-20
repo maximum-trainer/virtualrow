@@ -57,6 +57,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-facades',
   'kit-ridges',
   'low-sun-lift',
+  'water-flat-strip',
   'bank-grass',
   'terrain-heightmap',
   'terrain-splat',
@@ -132,6 +133,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 5,
     status: 'experimental',
     summary: 'The backdrop hills two kilometres off are ridgelines with a broken crest, not smooth ellipsoid domes',
+  },
+  'water-flat-strip': {
+    minTier: 'basic',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
   },
   'low-sun-lift': {
     minTier: 'basic',
@@ -273,6 +280,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-facades': partial['kit-facades'] === true,
   'kit-ridges': partial['kit-ridges'] === true,
   'low-sun-lift': partial['low-sun-lift'] === true,
+  'water-flat-strip': partial['water-flat-strip'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,

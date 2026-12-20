@@ -279,7 +279,7 @@ export const createRideScene = async (
   const routeStrip = buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress });
   const routeWater = routeWaterFootprint(routeStrip);
   // `boat-waterline` — the player's boat floats on the strip the water draws (`plan/waterSwell.ts`).
-  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip) : null;
+  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
   const floatOnWater = floatOn ? (x: number, z: number) => floatOn.at(x, z, frame.time) : undefined;
   // #748 FR2 — the two turning-basin discs are water too: scenery and bank
   // triangles over them give way to the water pass that draws the discs
