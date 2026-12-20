@@ -101,14 +101,15 @@ export const packWaterFx = (
   glitter: boolean,
   trail: WakeTrail,
   now: number,
-  reflections = false,
+  /** #894 FR4 — SSR on; `'kit'` (`water-reflections`): the kit is in the capture too. */
+  reflections: boolean | 'kit' = false,
   type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
   finish: FinishLineFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
-  out[2] = reflections ? 1 : 0;
-  out[3] = 0;
+  out[2] = reflections === false ? 0 : 1;
+  out[3] = reflections === 'kit' ? 1 : 0;
   out[4] = type.tint[0];
   out[5] = type.tint[1];
   out[6] = type.tint[2];

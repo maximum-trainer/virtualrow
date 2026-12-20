@@ -247,7 +247,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     wakeBx: number,
     wakeBz: number,
     time: number,
-    ssr: boolean,
+    ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
   ): void => {

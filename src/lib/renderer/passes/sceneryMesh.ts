@@ -454,6 +454,14 @@ export interface SceneryMeshPass extends Pass {
    * The pass does not own the texture.
    */
   setAlbedo(id: string, texture: GPUTexture | null): void;
+  /**
+   * `water-reflections` — draw the translucent instances in
+   * {@link translucentPass} instead of at the end of this pass, so this pass
+   * can run before the water (which would cover blended draws).
+   */
+  setTranslucentDeferred(on: boolean): void;
+  /** The deferred translucent draws; idle unless `setTranslucentDeferred(true)`. */
+  readonly translucentPass: Pass;
   /** #847 FR4 — switch the season the kit trees' crowns are drawn in. */
   setSeason(season: number): void;
   /**
@@ -1284,6 +1292,49 @@ export const createSceneryMeshPass = async ({
     return runResult;
   };
   // One reused snapshot object, so the per-cascade walk allocates nothing.
+  // `water-reflections` — the translucent draws move to `translucentPass`,
+  // after the water, when the opaque kit draws ahead of the SSR capture.
+  let deferTranslucent = false;
+  /**
+   * Bind a mesh's vertex, index and group-1 buffers, skipping a buffer
+   * already in its slot (#1149: the shared zero-UV / one-AO defaults, mostly).
+   */
+  const meshBinder = (pass: GPURenderPassEncoder) => {
+    const boundVertex: (GPUBuffer | null)[] = [null, null, null, null, null];
+    let boundIndex: GPUBuffer | null = null;
+    let boundFormat: GPUIndexFormat | null = null;
+    const bindVertex = (slot: number, buffer: GPUBuffer): void => {
+      if (boundVertex[slot] === buffer) return;
+      boundVertex[slot] = buffer;
+      pass.setVertexBuffer(slot, buffer);
+    };
+    return (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup): void => {
+      pass.setBindGroup(1, bindGroup);
+      bindVertex(0, mesh.positionBuffer);
+      bindVertex(1, mesh.normalBuffer);
+      bindVertex(2, mesh.colorBuffer);
+      bindVertex(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
+      // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
+      // 1.0-filled default so lighting is unchanged for unbaked rungs.
+      bindVertex(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
+      if (boundIndex !== mesh.indexBuffer || boundFormat !== mesh.indexFormat) {
+        boundIndex = mesh.indexBuffer;
+        boundFormat = mesh.indexFormat;
+        pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
+      }
+    };
+  };
+  /** #728 FR2 — the translucent instances (the race ghost), blended over what is drawn. */
+  const encodeTranslucent = (pass: GPURenderPassEncoder, bindMesh: ReturnType<typeof meshBinder>): void => {
+    pass.setPipeline(translucentPipeline);
+    pass.setBindGroup(0, translucentFrameBind);
+    if (translucentShadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, translucentShadowBind);
+    for (const mesh of registry.values()) {
+      if (mesh.instanceCount === 0 || mesh.translucentCount === 0) continue;
+      bindMesh(mesh, mesh.translucentBindGroup);
+      drawRuns(pass, mesh, 1);
+    }
+  };
   const shadowSnapshot = {} as { -readonly [K in keyof SceneryMeshSnapshot]: SceneryMeshSnapshot[K] };
   const snapshotOf = (mesh: RegisteredMesh, lod: MeshGeometry | null = null): SceneryMeshSnapshot => {
     shadowSnapshot.id = mesh.id;
@@ -1518,29 +1569,7 @@ export const createSceneryMeshPass = async ({
       // changes inside the pass, so a buffer already bound in its slot (the
       // shared zero-UV / one-AO defaults, mostly) is not bound again: at 4x
       // CPU these binds were the largest self time of the low-tier frame.
-      const boundVertex: (GPUBuffer | null)[] = [null, null, null, null, null];
-      let boundIndex: GPUBuffer | null = null;
-      let boundFormat: GPUIndexFormat | null = null;
-      const bindVertex = (slot: number, buffer: GPUBuffer): void => {
-        if (boundVertex[slot] === buffer) return;
-        boundVertex[slot] = buffer;
-        pass.setVertexBuffer(slot, buffer);
-      };
-      const bindMesh = (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup): void => {
-        pass.setBindGroup(1, bindGroup);
-        bindVertex(0, mesh.positionBuffer);
-        bindVertex(1, mesh.normalBuffer);
-        bindVertex(2, mesh.colorBuffer);
-        bindVertex(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
-        // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
-        // 1.0-filled default so lighting is unchanged for unbaked rungs.
-        bindVertex(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
-        if (boundIndex !== mesh.indexBuffer || boundFormat !== mesh.indexFormat) {
-          boundIndex = mesh.indexBuffer;
-          boundFormat = mesh.indexFormat;
-          pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
-        }
-      };
+      const bindMesh = meshBinder(pass);
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
         if (mesh.translucentCount > 0) translucentMeshes += 1;
@@ -1582,18 +1611,33 @@ export const createSceneryMeshPass = async ({
         drawRuns(pass, mesh, 0);
       }
       // #728 FR2 — translucent instances last, over everything opaque
-      // this pass drew.
-      if (translucentMeshes > 0) {
-        pass.setPipeline(translucentPipeline);
-        pass.setBindGroup(0, translucentFrameBind);
-        if (translucentShadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, translucentShadowBind);
-        for (const mesh of registry.values()) {
-          if (mesh.instanceCount === 0 || mesh.translucentCount === 0) continue;
-          bindMesh(mesh, mesh.translucentBindGroup);
-          drawRuns(pass, mesh, 1);
-        }
-      }
+      // this pass drew (or in `translucentPass`, after the water).
+      if (translucentMeshes > 0 && !deferTranslucent) encodeTranslucent(pass, bindMesh);
       pass.end();
+    },
+    setTranslucentDeferred(on: boolean) {
+      deferTranslucent = on;
+    },
+    translucentPass: {
+      name: 'sceneryMesh-translucent',
+      encode(ctx: FrameContext) {
+        if (!deferTranslucent || disposed) return;
+        if (receiveShadows && !shadowBind) return;
+        let any = false;
+        for (const mesh of registry.values()) {
+          if (mesh.instanceCount > 0 && mesh.translucentCount > 0) { any = true; break; }
+        }
+        if (!any) return;
+        const pass = ctx.encoder.beginRenderPass({
+          label: 'sceneryMesh-translucent',
+          colorAttachments: [{ view: ctx.swapView, loadOp: 'load', storeOp: 'store' }],
+          depthStencilAttachment: { view: ctx.depthView, depthLoadOp: 'load', depthStoreOp: 'store' },
+        });
+        encodeTranslucent(pass, meshBinder(pass));
+        pass.end();
+      },
+      // The scenery pass owns everything it draws with.
+      dispose() {},
     },
     dispose() {
       if (disposed) return;

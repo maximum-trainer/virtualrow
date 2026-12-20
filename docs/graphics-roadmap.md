@@ -177,6 +177,16 @@ Splatting needs textured ground: relax the rule for the terrain path.
 |---|---|
 | `water-shoreline` | Depth-faded colour near the banks, a foam line, refraction |
 
+
+Status (2026-12-20): `water-reflections` is **experimental** (medium and up,
+where the SSR exists). Since #957 every tree, building and boat is a kit
+model drawn after the water, so the SSR mirrored only the sky and the bank
+strip. With the flag, the opaque kit draws ahead of the SSR capture
+(`engine/framePasses.ts`) and its translucent draws (the race ghost) after
+the water. A tight march, whose hit slab is twice the step, removes the
+speckles behind thin oars. Water within 8–20 m of the camera fades out, so
+the player's own boat isn't mirrored from above. GPU +1.5 %.
+
 ### Phase 5: Textured kit, ongoing
 
 | Flag | What |

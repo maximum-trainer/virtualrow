@@ -24,6 +24,14 @@ describe('packWaterFx (#1134 FR3, FR4)', () => {
     expect(out[7]).toBe(1);
   });
 
+  it('flags the kit reflections in slot 3 (water-reflections), reflections on with them', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, false, false, createWakeTrail(), 0, 'kit');
+    expect([out[2], out[3]]).toEqual([1, 1]);
+    packWaterFx(out, false, false, createWakeTrail(), 0, true);
+    expect([out[2], out[3]]).toEqual([1, 0]);
+  });
+
   it('defaults to the river look (multiplier 1, moving water) when no type is given', () => {
     const out = new Float32Array(WATER_FX_FLOATS);
     packWaterFx(out, false, false, createWakeTrail(), 0);

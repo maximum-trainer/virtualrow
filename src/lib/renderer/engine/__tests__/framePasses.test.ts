@@ -1,0 +1,58 @@
+// The frame's pass order, and `water-reflections`: the opaque kit draws
+// before the water's SSR capture, its translucent draws after the water.
+import { describe, expect, it } from 'vitest';
+import { framePasses, type FramePassSet } from '../framePasses';
+import type { Pass } from '../frameGraph';
+
+const pass = (name: string): Pass => ({ name, encode: () => undefined, dispose: () => undefined });
+
+const set = (over: Partial<FramePassSet> = {}): FramePassSet => ({
+  shadowStage: pass('shadow'),
+  skyPass: pass('sky'),
+  cloudsPass: pass('clouds'),
+  bankPass: pass('bank'),
+  sceneryPass: pass('scenery'),
+  waterSsrCapture: pass('ssr'),
+  waterPass: pass('water'),
+  waterDebugPass: null,
+  boatPass: pass('boat'),
+  sceneryMeshPass: { ...pass('sceneryMesh'), translucentPass: pass('sceneryMesh-translucent') },
+  rainPass: pass('rain'),
+  wakePass: null,
+  oarSplashPass: pass('splash'),
+  puddlePass: null,
+  msaaResolvePass: pass('resolve'),
+  postFx: pass('postFx'),
+  ...over,
+});
+
+const names = (passes: readonly Pass[]): string[] => passes.map((p) => p.name);
+
+describe('framePasses', () => {
+  it('keeps the established order without the flag, skipping the passes a tier lacks', () => {
+    expect(names(framePasses(set(), false))).toEqual([
+      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'ssr', 'water', 'boat', 'sceneryMesh', 'rain', 'splash', 'resolve', 'postFx',
+    ]);
+  });
+
+  it('draws the opaque kit before the SSR capture and its translucent draws after the water', () => {
+    expect(names(framePasses(set(), true))).toEqual([
+      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'sceneryMesh', 'ssr', 'water', 'boat', 'sceneryMesh-translucent', 'rain', 'splash', 'resolve', 'postFx',
+    ]);
+  });
+
+  it('has nothing to reflect into without an SSR capture, so keeps the order', () => {
+    expect(names(framePasses(set({ waterSsrCapture: null }), true))).toEqual(
+      names(framePasses(set({ waterSsrCapture: null }), false)),
+    );
+  });
+
+  it('draws every pass exactly once in either order', () => {
+    for (const reflect of [false, true]) {
+      const list = names(framePasses(set({ waterDebugPass: pass('debug'), wakePass: pass('wake'), puddlePass: pass('puddle') }), reflect));
+      expect(new Set(list).size).toBe(list.length);
+      expect(list.at(-1)).toBe('postFx');
+      expect(list[0]).toBe('shadow');
+    }
+  });
+});

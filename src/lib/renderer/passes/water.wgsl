@@ -63,6 +63,9 @@ struct WaterFx {
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
+// `water-reflections` — no kit reflection on water nearer the camera than
+// this (the player's boat from above), full from 2.5× it.
+const KIT_SSR_NEAR_M = 8.0;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -176,7 +179,19 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // meets stand in for the sky along it.
   var reflected = sky;
   if (fx.flags.z > 0.5 && camDist < 400.0) {
-    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+    // `water-reflections` (flags.w) — with the kit in the capture, a tight
+    // march (no speckles behind thin oars), and none on the water right
+    // under the chase camera, where the only reflection is the player's own
+    // boat seen from above: its mirror image is hidden under the hull.
+    let kit = fx.flags.w > 0.5;
+    let rr = normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z));
+    var hit: vec4<f32>;
+    if (kit) {
+      hit = ssrHitTight(in.worldPos, rr);
+      hit.a = hit.a * smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist);
+    } else {
+      hit = ssrHit(in.worldPos, rr);
+    }
     // #1190 FR1 — on a water fragment close to a bank the reflected ray is
     // almost sure to strike the canopy right above that bank, which the
     // SSR has no way to tie to the waterline: the hit reads as a floating

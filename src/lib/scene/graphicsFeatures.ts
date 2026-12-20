@@ -58,6 +58,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'terrain-heightmap',
   'terrain-splat',
   'water-shoreline',
+  'water-reflections',
   'kit-textured',
   'dynamic-resolution',
 ] as const;
@@ -137,6 +138,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'planned',
     summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
   },
+  'water-reflections': {
+    minTier: 'medium',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The water reflects the kit trees, buildings and boats (the opaque kit draws before the SSR capture)',
+  },
   'kit-textured': {
     minTier: 'high',
     phase: 5,
@@ -176,6 +183,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
+  'water-reflections': partial['water-reflections'] === true,
   'kit-textured': partial['kit-textured'] === true,
   'dynamic-resolution': partial['dynamic-resolution'] === true,
 });
