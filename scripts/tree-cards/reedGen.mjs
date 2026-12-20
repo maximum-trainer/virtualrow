@@ -60,10 +60,11 @@ export const quadMesh = (quads) => {
  * A clump up to `height` m tall (each card `minShare`..1 of it) over a
  * footprint of `radius` m, or over the box `extent` (`{ x: [min, max], z:
  * [min, max] }`, metres): `count` blade cards, every `tanEvery`-th one tan
- * (`tan: true`; 0 for none), and a plume card over every other one.
+ * (`tan: true`; 0 for none), and a plume card over every other one
+ * (`plumes: false`, a grass tuft: none, and the blades run full height).
  * Returns `{ blades, plumes }` quads.
  */
-export const reedClump = ({ height, radius = 0.5, extent, count, minShare = 0.72, tanEvery = 0 }, seed) => {
+export const reedClump = ({ height, radius = 0.5, extent, count, minShare = 0.72, tanEvery = 0, plumes: withPlumes = true }, seed) => {
   const r = rng(seed);
   const { v0, th } = tileUv();
   const vPlume = v0 + th * REED_PLUME_SHARE;
@@ -85,8 +86,8 @@ export const reedClump = ({ height, radius = 0.5, extent, count, minShare = 0.72
     const lean = [(r() - 0.5) * 0.1 * tall, (r() - 0.5) * 0.1 * tall];
     const flip = r() < 0.5;
     const tan = tanEvery > 0 && k % tanEvery === 0;
-    blades.push({ base, yaw, width, bottom: 0, top: tall * 0.82, lean, vTop: vPlume, vBottom: v0 + th, flip, tan });
-    if (k % 2 === 0) {
+    blades.push({ base, yaw, width, bottom: 0, top: withPlumes ? tall * 0.82 : tall, lean, vTop: vPlume, vBottom: v0 + th, flip, tan });
+    if (withPlumes && k % 2 === 0) {
       plumes.push({
         base: [base[0] + lean[0], 0, base[2] + lean[1]],
         yaw,

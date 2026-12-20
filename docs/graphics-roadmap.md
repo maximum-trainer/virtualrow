@@ -176,6 +176,9 @@ evergreen like the e11 clump. Tan blades were tried and dropped: the
 crown colouring normalises every leaf to one luminance, and at that
 brightness tan reads as autumn red. A/B twice (margoff/margon 1-2): GPU
 −0.01 to −0.03 ms.
+The reed stand (`f20`, twelve 22 mm stems) and the grass tuft (`f18`, nine
+16 × 7 mm sticks, blades only) follow, both evergreen. A/B twice
+(tuftoff/tufton 1-2): under 0.6 % of pixels on these shots, GPU unchanged.
 Still open:
 a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
 
