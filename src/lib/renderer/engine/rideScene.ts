@@ -663,7 +663,7 @@ export const createRideScene = async (
         fxUniforms: waterFxUniforms,
         shadow: shadowResources,
         curve: waterCurve,
-        edgesForProgress: stripEdgesForProgress,
+        edgesForProgress: stripEdgesForProgress, graphics: opts.graphicsFeatures,
       }),
   );
   // #890 FR3 — the buildings pass has been retired; its draw is now one

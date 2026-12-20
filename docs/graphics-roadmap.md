@@ -186,6 +186,14 @@ strip. With the flag, the opaque kit draws ahead of the SSR capture
 the water. A tight march, whose hit slab is twice the step, removes the
 speckles behind thin oars. Water within 8–20 m of the camera fades out, so
 the player's own boat isn't mirrored from above. GPU +1.5 %.
+With the tight march the #1190 near-bank SSR guard is no longer needed in
+kit mode, so reeds and trees mirror right up to the shore.
+
+`water-shoreline` is **experimental**: a narrow mirrored-bank lip (3.5 m,
+its width wandering along the shore) in place of the sky the guard used to
+put there. GPU +0.3 %. A wide band computed from the reflected ray's run to
+the bank was tried and dropped: screen-derivative gradients of the shore
+distance are too noisy (blocky), and the SSR does that job now.
 
 ### Phase 5: Textured kit, ongoing
 
@@ -199,6 +207,10 @@ the player's own boat isn't mirrored from above. GPU +1.5 %.
   and open image-to-3D models (Hunyuan3D, TRELLIS) for one-off landmarks.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
   palette gate, which was written for flat colours.
+
+Note on `dynamic-resolution` (phase 6): the render-scale governor
+(#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
+on integrated GPUs. What is left is tuning it on a phone.
 
 ### Phase 6: Android, 3–4 weeks, in parallel from phase 1
 

@@ -1,6 +1,7 @@
 /// <reference types="@webgpu/types" />
 
 import type { FrameContext, Pass } from '../engine/frameGraph';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { RouteCurve } from '../math/curve';
 import {
   HORIZON_BLEND,
@@ -21,6 +22,10 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 import { WATER_SSR_WGSL } from '../plan/waterSsr';
 
+/** The WGSL constants the graphics-overhaul flags compile to in `water.wgsl`. */
+export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n`;
+
 export interface WaterPassOptions {
   device: GPUDevice;
   format: GPUTextureFormat;
@@ -30,6 +35,8 @@ export interface WaterPassOptions {
   /** #894 — the water effects block (`packWaterFx`), written each frame. */
   fxUniforms: GPUBuffer;
   shadow: ShadowResources;
+  /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
+  graphics?: GraphicsFeatureFlags | undefined;
   /**
    * Route curve the water follows. Null → straight-line smoke fallback.
    */
@@ -136,8 +143,9 @@ export const createWaterPass = async ({
   shadow,
   curve = null,
   edgesForProgress,
+  graphics,
 }: WaterPassOptions): Promise<WaterPass> => {
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
+  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
   const module = device.createShaderModule({ label: 'water', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

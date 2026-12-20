@@ -76,8 +76,33 @@ describe('kit reflections (water-reflections)', () => {
     expect(water).not.toMatch(/select\(ssrHit/);
   });
 
+  it('lets the kit mirror right up to the bank: the tight march has no floating blob (#1190 FR1)', () => {
+    expect(water).toContain('let ssrGuard = select(smoothstep(0.5, 3.0, nearBank), 1.0, kit);');
+  });
+
   it('fades the kit reflection out on the water right under the chase camera', () => {
     expect(water).toContain('const KIT_SSR_NEAR_M = 8.0;');
     expect(water).toContain('smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist)');
+  });
+});
+
+describe('shoreline (water-shoreline)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader as a constant, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toBe('const WATER_SHORELINE: bool = false;\n');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-shoreline').flags;
+    expect(waterFeatureWgsl(on)).toBe('const WATER_SHORELINE: bool = true;\n');
+  });
+
+  it('mirrors the bank in the water along the shore, before the Fresnel mix', () => {
+    const mirror = water.indexOf('if (WATER_SHORELINE) {');
+    expect(mirror).toBeGreaterThan(0);
+    expect(mirror).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
+    expect(water).toContain('reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);');
+    // The band's width wanders along the bank, not a ruled line.
+    expect(water).toContain('let width = SHORE_MIRROR_M * (0.7 + 0.6 * wander);');
   });
 });

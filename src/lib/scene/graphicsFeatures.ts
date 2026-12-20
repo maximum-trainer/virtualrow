@@ -135,7 +135,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-shoreline': {
     minTier: 'medium',
     phase: 4,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
   },
   'water-reflections': {

@@ -63,6 +63,11 @@ struct WaterFx {
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
+// `water-shoreline` — the mirrored bank lip: metres out from the bank, how far
+// it replaces the sky, and the grass-in-shade colour it mirrors.
+const SHORE_MIRROR_M = 3.5;
+const SHORE_MIRROR_STRENGTH = 0.8;
+const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // `water-reflections` — no kit reflection on water nearer the camera than
 // this (the player's boat from above), full from 2.5× it.
 const KIT_SSR_NEAR_M = 8.0;
@@ -199,7 +204,10 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // first 3 m of shore distance, so near-bank water uses the sky and
     // only open water keeps the mirror.
     let nearBank = min(in.shore.x, in.shore.y);
-    let ssrGuard = smoothstep(0.5, 3.0, nearBank);
+    // `water-reflections` — the blob came from the loose 6 m slab; the
+    // tight march ties a hit to the waterline, so the bank and its trees
+    // may mirror right up to the shore.
+    let ssrGuard = select(smoothstep(0.5, 3.0, nearBank), 1.0, kit);
     reflected = mix(sky, hit.rgb, hit.a * ssrGuard);
   }
   // #1190 FR2 — a reflection must never read darker than 0.5× the local
@@ -207,6 +215,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // Clamp the per-channel reflected colour to that floor; the sky it fades
   // into is already brighter so the clamp only ever bites on hits.
   reflected = max(reflected, body * 0.5);
+  // `water-shoreline` — right at the bank the reflected ray meets the bank's
+  // own lip and the grass on it, not the sky: a narrow dark band of
+  // mirrored bank along the shore, its width wandering with a slow noise so
+  // it never reads as a ruled line. (Taller things on the bank, trees and
+  // reeds, are the SSR's: see `water-reflections` above.)
+  if (WATER_SHORELINE) {
+    let shoreDist = min(in.shore.x, in.shore.y);
+    let cell = floor(in.worldXZ / 9.0);
+    let along = smoothstep(0.0, 1.0, fract(in.worldXZ.x / 9.0));
+    let wander = mix(glitterHash(cell), glitterHash(cell + vec2<f32>(1.0, 0.0)), along);
+    let width = SHORE_MIRROR_M * (0.7 + 0.6 * wander);
+    let shoreBand = 1.0 - smoothstep(0.0, width, shoreDist);
+    let bankMirror = SHORE_BANK_TONE * lighting.ambient.rgb * (0.75 + 0.25 * lit);
+    reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);
+  }
   var col = mix(body, reflected, fresnel);
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
