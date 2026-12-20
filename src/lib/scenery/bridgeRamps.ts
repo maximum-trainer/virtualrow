@@ -433,6 +433,91 @@ export const planBridgeRamps = (
 };
 
 /** #1323 FR6 — the ground the ramps stand on, which other scenery keeps off. */
+/**
+ * `embankment-hedges` (docs/graphics-roadmap.md) — the kit embankment is one
+ * green wedge stretched over up to 300 m, and from the water it read as a
+ * plain slab. Real ones grow a hedgerow along their foot: shrubs on both
+ * sides, every `HEDGE_SPACING_METRES` give or take a hashed jitter, from
+ * the toe (hiding its hard edge) up the lower slope. Where the foot is in
+ * the water (an approach running along the bank) they climb the slope.
+ */
+export const HEDGE_MODEL = 'e09-alder-scrub';
+/**
+ * About one plant in four is a tree: scrub is ground detail, drawn only to
+ * 250 m, and a hedgerow's standard trees carry it past that (to 400 m, then
+ * as their far form).
+ */
+export const HEDGE_TREE_MODEL = 'e06-white-birch';
+const HEDGE_TREE_SHARE = 0.25;
+export const HEDGE_SPACING_METRES = 8;
+/** The embankment's authored half width at its crest (its 10 m top). */
+const EMBANKMENT_CREST_HALF = 5;
+/**
+ * Where a shrub tries to grow, as a share of the slope up from the toe (plus
+ * up to 0.2 of jitter): scrub along the foot and up the lower slope.
+ */
+const HEDGE_CLIMBS: readonly number[] = [0.0, 0.3, 0.55];
+
+export interface HedgePlant {
+  id: string;
+  position: [number, number, number];
+  rotationY: number;
+  /** On top of the authored size. */
+  scale: number;
+}
+
+const hedgeHash = (a: number, b: number): number => {
+  const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+export const embankmentHedges = (
+  plans: readonly RampPlan[],
+  onWater: (x: number, z: number) => boolean,
+): HedgePlant[] => {
+  const out: HedgePlant[] = [];
+  for (const plan of plans) {
+    for (const piece of plan.pieces) {
+      if (piece.role !== 'embankment') continue;
+      const ux = Math.cos(piece.rotationY);
+      const uz = -Math.sin(piece.rotationY);
+      const length = PIECE_LENGTH * piece.scaleX;
+      const toe = EMBANKMENT_TOE_HALF * piece.scaleZ;
+      const ground = piece.position[1] - UNIT_HEIGHT * piece.scaleY;
+      const crest = EMBANKMENT_CREST_HALF * piece.scaleZ;
+      const count = Math.floor(length / HEDGE_SPACING_METRES);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < count; i += 1) {
+          const seed = hedgeHash(piece.position[0] + i * 1.7, piece.position[2] + side * 3.1);
+          const along = -length / 2 + (i + 0.5) * (length / count) + (seed - 0.5) * 0.4 * HEDGE_SPACING_METRES;
+          // From just past the toe up the lower slope; where that is in the
+          // water (an approach running along the bank), further up.
+          let placed: [number, number, number] | null = null;
+          for (const climb of HEDGE_CLIMBS) {
+            const up = climb + 0.2 * hedgeHash(seed, i);
+            const inset = up * (toe - crest);
+            const across = side * (toe - inset);
+            const x = piece.position[0] + ux * along - uz * across;
+            const z = piece.position[2] + uz * along + ux * across;
+            if (onWater(x, z)) continue;
+            placed = [x, ground + up * (piece.position[1] - ground), z];
+            break;
+          }
+          if (!placed) continue;
+          const tree = hedgeHash(seed * 7.3, i + side) < HEDGE_TREE_SHARE;
+          out.push({
+            id: tree ? HEDGE_TREE_MODEL : HEDGE_MODEL,
+            position: placed,
+            rotationY: seed * 2 * Math.PI,
+            scale: tree ? 0.55 + 0.25 * hedgeHash(i, seed) : 0.7 + 0.4 * hedgeHash(i, seed),
+          });
+        }
+      }
+    }
+  }
+  return out;
+};
+
 export const rampFootprint = (plans: readonly RampPlan[]) => ({
   contains: (x: number, z: number, margin = 0): boolean => {
     for (const { footprint: f } of plans) {

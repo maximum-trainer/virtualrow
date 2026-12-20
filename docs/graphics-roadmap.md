@@ -454,6 +454,19 @@ kit ignored the time of day. Taking the shade's hue from the sky instead
 of the preset's ambient colour changed almost nothing (brg2), so it was
 dropped.
 
+`embankment-hedges` (**experimental**, from `low`): a bridge approach's
+embankment is one kit wedge stretched over up to 300 m, and from the water
+it read as a plain green slab (the bow shot's whole left bank). The kit
+grass detail could not lift it: at that distance the haze flattens it
+(reports/gfx/emb1, 2.5/255 mean difference). The flag plants a hedgerow
+along each embankment's foot (`embankmentHedges`, `bridgeRamps.ts`): kit
+alder scrub every ~8 m on both sides, from the toe up the lower slope,
+climbing the slope where the foot stands in the water (an approach along
+the bank). One plant in four is a birch, because scrub is ground detail
+drawn only to 250 m and the trees carry the row further (reports/gfx/hedge1-4).
+Cost +0.04 to +0.17 ms on the bridge shots, none elsewhere. Seasons: the
+summer kit only, for now.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast

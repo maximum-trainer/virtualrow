@@ -17,6 +17,7 @@ import { placeFurniture } from '../../scenery/courseFurniture';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
+  embankmentHedges,
   planBridgeRamps,
   rampFootprint,
   type RampPiece,
@@ -62,6 +63,8 @@ export interface CourseRampsInput {
   /** All of the course's water: a ramp stops short of it. */
   water: Pick<WaterFootprint, 'contains'>;
   placementsRegistry: RoutePlacementsRegistry;
+  /** `embankment-hedges` — plant a hedgerow along each embankment's foot. */
+  hedges?: boolean | undefined;
 }
 
 export interface CourseRamps {
@@ -143,6 +146,17 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       const list = instanceMats.get(piece.id) ?? [];
       list.push(rampPieceMatrix(piece));
       instanceMats.set(piece.id, list);
+    }
+  }
+  if (input.hedges === true) {
+    const hedges = embankmentHedges(plans, (x, z) => water.contains(x, z));
+    for (const h of hedges) {
+      const list = instanceMats.get(h.id) ?? [];
+      list.push(rampPieceMatrix({
+        id: h.id, role: 'embankment', position: h.position, rotationY: h.rotationY,
+        scaleX: h.scale, scaleY: h.scale, scaleZ: h.scale, shear: 0,
+      }));
+      instanceMats.set(h.id, list);
     }
   }
   return { plans, footprint: rampFootprint(plans), instanceMats };
