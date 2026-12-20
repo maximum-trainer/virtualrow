@@ -1,6 +1,8 @@
 // #1141 FR1 — the uniform buffers and their writers, split out of
 // `rideScene.ts`: the frame block, the lighting a condition sets, the water
 // effects and the shadow cascades.
+import { kelvinFxFor } from '../../plan/kelvinWake';
+import { WATER_FX_FLOATS } from '../../passes/water';
 import { describe, expect, it, vi } from 'vitest';
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { vec3 } from '../../math/vec3';
@@ -161,5 +163,20 @@ describe('createFrameUniforms', () => {
       return data;
     };
     expect(packed(0.25)).not.toEqual(packed(1));
+  });
+
+  it('#1602 FR1: lays the Kelvin wedge from medium up, not at low', () => {
+    const kelvinOn = (tier: 'low' | 'medium'): number => {
+      const { uniforms, writes } = build(tier);
+      writes.mockClear();
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null, 1, kelvinFxFor(0, 0, 0, 4, 0.9));
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = call![2] as Float32Array;
+      uniforms.dispose();
+      releaseTelemetry();
+      return data[WATER_FX_FLOATS - 1]!;
+    };
+    expect(kelvinOn('medium')).toBe(1);
+    expect(kelvinOn('low')).toBe(0);
   });
 });

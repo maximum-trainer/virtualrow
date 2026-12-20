@@ -60,6 +60,10 @@ struct WaterFx {
   trail: array<vec4<f32>, 8>,
   finish: vec4<f32>,
   finishBand: vec4<f32>,
+  // #1602 FR1 — the Kelvin wedge: stern (xy) and unit direction of travel
+  // (zw); speed m/s, bow-wave intensity, table slope scale, on (0/1).
+  kelvin: vec4<f32>,
+  kelvinB: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
@@ -82,6 +86,38 @@ fn finishChequer(p: vec2<f32>) -> f32 {
 // 1×1 stand-in where the tier draws none.
 @group(2) @binding(0) var ssrColour: texture_2d<f32>;
 @group(2) @binding(1) var ssrDepth: texture_2d<f32>;
+// #1602 FR1 — the normalised Kelvin table (`plan/kelvinWake.ts`): slope
+// (u, v) in rg and height in b, each 0.5 ± 0.5.
+@group(2) @binding(2) var kelvinTex: texture_2d<f32>;
+@group(2) @binding(3) var kelvinSampler: sampler;
+
+// #1602 FR1 — the Kelvin wedge at `p` (world XZ): slope (xy) and height share (z): the table looked
+// up behind the stern in boat space, its wavelength scaled by the speed
+// (k0 = g / U²) and its height by the bow-wave intensity. The exact wedge
+// mask sharpens the table where its texels are coarse. Zero ahead of the
+// stern and outside the 19.47° half-angle.
+fn kelvinWave(p: vec2<f32>) -> vec3<f32> {
+  if (fx.kelvinB.w < 0.5) { return vec3<f32>(0.0); }
+  let dir = fx.kelvin.zw;
+  let perp = vec2<f32>(dir.y, -dir.x);
+  let d = p - fx.kelvin.xy;
+  let behind = -dot(d, dir);
+  let across = dot(d, perp);
+  if (behind <= 0.0) { return vec3<f32>(0.0); }
+  let mask = 1.0 - smoothstep(KELVIN_MASK_INNER_TAN, KELVIN_MASK_OUTER_TAN, abs(across) / behind);
+  if (mask <= 0.0) { return vec3<f32>(0.0); }
+  let speed = max(KELVIN_MIN_SPEED_MPS, fx.kelvinB.x);
+  let k0 = 9.81 / (speed * speed);
+  let st = vec2<f32>(behind * k0 / KELVIN_U_MAX, across * k0 / (2.0 * KELVIN_V_MAX) + 0.5);
+  if (st.x > 1.0 || st.y < 0.0 || st.y > 1.0) { return vec3<f32>(0.0); }
+  let texel = textureSampleLevel(kelvinTex, kelvinSampler, st, 0.0);
+  let dH = (texel.rg * 2.0 - 1.0) * fx.kelvinB.z;
+  let reach = min(fx.kelvinB.y, 1.0) * mask;
+  // dh/dp = A · k0 · (dH/du · ∂u/∂p + dH/dv · ∂v/∂p), u = k0·behind, v = k0·across.
+  let amp = KELVIN_AMPLITUDE_M * reach * k0;
+  // The height, as a share of the peak (−1..1): crests and troughs shade.
+  return vec3<f32>(amp * (dH.x * -dir + dH.y * perp), (texel.b * 2.0 - 1.0) * reach);
+}
 
 // #894 FR1 — the summed height of the live wake rings at `p`. #1166: `w`
 // is each ring's height multiplier from the boat speed when it was laid
@@ -140,12 +176,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
   var g = waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale);
+  var kelvinShade = 1.0;
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;
     let gx = (wakeField(in.worldXZ + vec2<f32>(e, 0.0)) - wakeField(in.worldXZ - vec2<f32>(e, 0.0))) / (2.0 * e);
     let gz = (wakeField(in.worldXZ + vec2<f32>(0.0, e)) - wakeField(in.worldXZ - vec2<f32>(0.0, e))) / (2.0 * e);
     g = g + vec2<f32>(gx, gz);
+    // #1602 FR1 — the Kelvin wedge; a choppier water state (#1146) hides it.
+    // A real wake's slope (~0.03) tilts the surface into the same even sky
+    // it already reflects, so the V never showed on the laptop (12-20):
+    // the slope is drawn KELVIN_NORMAL_GAIN times steeper, and the crests
+    // lighten and the troughs darken the body by KELVIN_SHADE.
+    let kw = kelvinWave(in.worldXZ) / max(1.0, frame.chopScale);
+    g = g + kw.xy * KELVIN_NORMAL_GAIN;
+    kelvinShade = 1.0 + KELVIN_SHADE * kw.z;
   }
   let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));
   // #730 FR4: Overcast softens the shadow (strength < 1); 1 is today's.
@@ -167,7 +212,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // it reflects. #1134 FR4 — the per-type tint (`fx.tint.rgb`) nudges the
   // base body for each WaterBodyType (river keeps multiplier 1 so the
   // river baseline is unchanged).
-  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
+  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * kelvinShade;
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));

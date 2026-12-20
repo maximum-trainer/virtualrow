@@ -7,8 +7,8 @@ import { createWakeTrail } from '../../plan/waterEffects';
 
 describe('packWaterFx (#1134 FR3, FR4)', () => {
   it('lays out flags, then the per-type tint (rgb + still), then the wake trail', () => {
-    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) = 48 floats.
-    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4);
+    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) = 56 floats.
+    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8);
   });
 
   it('packs the per-type tint into slots 4..7', () => {
@@ -73,5 +73,40 @@ describe('finish-line band (#1183 FR4, D2)', () => {
     const line = finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -6000)], false), 2000 / 6000)!;
     expect(line.z).toBeCloseTo(-2000, 3);
     expect(finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -100)], false), 7)!.z).toBeCloseTo(-100, 3);
+  });
+});
+
+describe('#1602 FR1 — the Kelvin wake block', () => {
+  it('WaterFx in water.wgsl is WATER_FX_FLOATS long', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'water.wgsl'), 'utf8');
+    const body = /struct WaterFx \{([\s\S]*?)\};/.exec(wgsl)?.[1] ?? '';
+    let floats = 0;
+    for (const m of body.matchAll(/:\s*(vec4<f32>|array<vec4<f32>,\s*(\d+)>)/g)) floats += m[2] ? Number(m[2]) * 4 : 4;
+    expect(floats).toBe(WATER_FX_FLOATS);
+  });
+
+  it('packs the stern, the course direction, speed, intensity, slope scale and on after the finish band', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, {
+      sternX: 2,
+      sternZ: -7,
+      dirX: 0,
+      dirZ: -1,
+      speedMps: 4,
+      intensity: 0.5,
+      slopeScale: 3,
+    });
+    expect(WATER_FX_FLOATS).toBe(56);
+    expect(Array.from(out.slice(48, 56))).toEqual([2, -7, 0, -1, 4, 0.5, 3, 1]);
+  });
+
+  it('switches the wedge off with no boat', () => {
+    const out = new Float32Array(WATER_FX_FLOATS).fill(9);
+    packWaterFx(out, true, false, createWakeTrail(), 0);
+    expect(out[55]).toBe(0);
+    expect(out[53]).toBe(0);
   });
 });

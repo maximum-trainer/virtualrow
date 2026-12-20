@@ -11,6 +11,7 @@ import {
 } from '../engine/shaderSnippets';
 import { WATER_EFFECTS_WGSL } from '../plan/waterEffects';
 import { WATER_SSR_WGSL } from '../plan/waterSsr';
+import { KELVIN_WGSL, buildKelvinField } from '../plan/kelvinWake';
 import waterWgsl from './water.wgsl?raw';
 
 import type { ShadowResources } from './bank';
@@ -34,6 +35,7 @@ export const WATER_SHADER_CODE =
   WATER_SURFACE_WGSL +
   WATER_EFFECTS_WGSL +
   WATER_SSR_WGSL +
+  KELVIN_WGSL +
   waterWgsl;
 
 /** Position (`float32x3`) in buffer 0, shore distances (`float32x2`) in buffer 1. */
@@ -63,7 +65,7 @@ export interface WaterBindingInputs {
 }
 
 export interface WaterBindings {
-  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture). */
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table). */
   apply(pass: GPURenderPassEncoder): void;
   /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
@@ -99,6 +101,17 @@ export const createWaterBindings = (
     device.createTexture({ label: name, size: { width: 1, height: 1 }, format: f, usage: GPUTextureUsage.TEXTURE_BINDING });
   const standInColour = standIn(`${label}-ssr-colour-standin`, 'rgba8unorm');
   const standInDepth = standIn(`${label}-ssr-depth-standin`, 'r32float');
+  // #1602 FR1 — the Kelvin table, built once on the CPU (`buildKelvinField`).
+  const kelvin = buildKelvinField();
+  const kelvinTexture = device.createTexture({
+    label: `${label}-kelvin`,
+    size: { width: kelvin.width, height: kelvin.height },
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture: kelvinTexture }, kelvin.data, { bytesPerRow: kelvin.width * 4 }, { width: kelvin.width, height: kelvin.height });
+  const kelvinView = kelvinTexture.createView();
+  const kelvinSampler = device.createSampler({ label: `${label}-kelvin`, magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
       label: `${label}-ssr`,
@@ -106,6 +119,8 @@ export const createWaterBindings = (
       entries: [
         { binding: 0, resource: colour },
         { binding: 1, resource: depth },
+        { binding: 2, resource: kelvinView },
+        { binding: 3, resource: kelvinSampler },
       ],
     });
   let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
@@ -122,6 +137,7 @@ export const createWaterBindings = (
     dispose() {
       standInColour.destroy();
       standInDepth.destroy();
+      kelvinTexture.destroy();
     },
   };
 };
