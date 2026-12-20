@@ -189,6 +189,22 @@ the player's own boat isn't mirrored from above. GPU +1.5 %.
 With the tight march the #1190 near-bank SSR guard is no longer needed in
 kit mode, so reeds and trees mirror right up to the shore.
 
+Two fixes later, the banks actually show in the water (reflections were
+still near-absent in every lab shot; reports/gfx/refldbg3 maps why):
+- *Reach.* The march stopped after ~143 m, but water 100 m out mirrors a
+  bank or a bridge tens to hundreds of metres beyond it. The tight march's
+  first step now grows with the water's distance (`ssrFirstStep`, +0.02 m
+  per metre), so the steps stay about the same size on screen.
+- *Ripples.* Seen at a few degrees, a 3° ripple swings the reflected ray
+  6°, into the sky or under the clamp. A distant pixel averages many
+  ripples, so the march uses the normal with 12 % of its slope
+  (`SSR_RIPPLE`); the sky keeps the full ripple.
+Trees, houses and bridge piers mirror as broken columns now
+(reports/gfx/refl4); the GPU cost is unchanged or slightly lower, as long
+steps leave the screen sooner (reports/gfx/refl5). Still missing: anything
+whose reflected ray leaves the top of the screen (tall buildings close to
+the bank), the usual SSR limit.
+
 `water-shoreline` is **experimental**: a narrow mirrored-bank lip (3.5 m,
 its width wandering along the shore) in place of the sky the guard used to
 put there. GPU +0.3 %. A wide band computed from the reflected ray's run to

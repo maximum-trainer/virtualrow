@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { mat4, mat4LookAt, mat4Multiply, mat4Perspective } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
-import { SSR_STEPS, SSR_THICKNESS_M, WATER_SSR_WGSL, linearDepth, ssrMarch, ssrStepDistance, ssrTightThickness } from '../waterSsr';
+import {
+  SSR_FIRST_STEP_M,
+  SSR_STEPS,
+  SSR_THICKNESS_M,
+  WATER_SSR_WGSL,
+  linearDepth,
+  ssrFirstStep,
+  ssrMarch,
+  ssrStepDistance,
+  ssrTightThickness,
+} from '../waterSsr';
 
 const camera = () => {
   const proj = mat4Perspective(mat4(), (60 * Math.PI) / 180, 16 / 9, 0.1, 1000);
@@ -82,9 +92,27 @@ describe('waterSsr (#894 FR4)', () => {
       expect(ssrMarch(p, r, viewProj, proj, wall, ssrTightThickness)).not.toBeNull();
     });
 
+    it('steps out in proportion to the distance of the water, from the near first step', () => {
+      expect(ssrFirstStep(0)).toBe(SSR_FIRST_STEP_M);
+      expect(ssrFirstStep(100)).toBeCloseTo(SSR_FIRST_STEP_M + 2, 6);
+      expect(ssrStepDistance(SSR_STEPS - 1, ssrFirstStep(150))).toBeGreaterThan(5 * ssrStepDistance(SSR_STEPS - 1));
+    });
+
+    it('reaches a bridge 300 m off from water 150 m out, which the fixed steps fell short of', () => {
+      const { proj, viewProj } = camera();
+      const bridge = (_u: number, v: number) => (v < 0.5 ? ndcAt(proj, 300) : 1);
+      const p: [number, number, number] = [0, 0, -150];
+      const toP = [0, -1.5, -150];
+      const l = Math.hypot(...toP);
+      const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
+      expect(ssrMarch(p, r, viewProj, proj, bridge, ssrTightThickness)).toBeNull();
+      expect(ssrMarch(p, r, viewProj, proj, bridge, ssrTightThickness, ssrFirstStep(150))).not.toBeNull();
+    });
+
     it('declares the tight shader twin beside the loose one', () => {
       expect(WATER_SSR_WGSL).toContain('fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
-      expect(WATER_SSR_WGSL).toContain('fn ssrHitTight(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
+      expect(WATER_SSR_WGSL).toContain('fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32>');
+      expect(WATER_SSR_WGSL).toContain('fn ssrFirstStep(camDist: f32) -> f32');
       expect(WATER_SSR_WGSL).toContain('max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)');
     });
   });
