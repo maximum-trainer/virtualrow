@@ -257,6 +257,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
     }
   }
+  // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
+  // takes the bank's grass instead of one flat colour.
+  if (KIT_GRASS && !leaf && !textured && paint.w < 0.5 && paint.x < 0.5 && in.uv.z < 0.5 && isKitGrass(albedo)) {
+    albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);
+  }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
