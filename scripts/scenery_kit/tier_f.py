@@ -631,6 +631,9 @@ def f47():  # distant town skyline 100x20x35
 RIDGES = os.environ.get("SCENERY_RIDGES") == "1"
 
 
+CREST_TAPER = 0.15
+
+
 def _crest(n, seed, rough, peaks):
     """A crest line of n + 1 heights in [0, 1]: peaks (x in [0, 1], height) shaped by midpoint displacement."""
     rng = random.Random(seed)
@@ -644,7 +647,11 @@ def _crest(n, seed, rough, peaks):
         for i in range(half, n, step):
             noise[i] = (noise[i - half] + noise[i + half]) / 2 + rng.uniform(-amp, amp)
         step, amp = half, amp * 0.55
-    return [max(0.02, min(1.0, b + d * (0.25 + b))) for b, d in zip(base, noise)]
+    # Both ends fall to the ground over the outer CREST_TAPER of the crest
+    # (a raised cosine): a crest that stopped at half its height ended in a
+    # vertical cliff, a streaked grey slab on the horizon (reports/gfx/surv10).
+    taper = [0.5 * (1.0 - math.cos(math.pi * min(1.0, min(x, 1.0 - x) / CREST_TAPER))) for x in xs]
+    return [max(0.02, min(1.0, b + d * (0.25 + b)) * t) for b, d, t in zip(base, noise, taper)]
 
 
 def _ridge(width, depth, height, seed, peaks, rough=0.22, n=48, sections=((-1.0, 0.06), (-0.45, 0.62), (0.0, 1.0), (0.5, 0.55), (1.0, 0.05))):

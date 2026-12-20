@@ -708,6 +708,18 @@ loft's per-face normals shaded each facet in vertical stripes), and are
 served from `public/assets/backdrop/ridges/` with every rung the kit has.
 The default build is unchanged. reports/gfx/ridges5: the horizon is a ridgeline
 instead of domes. 1 % of pixels change, +1,600 triangles, GPU unchanged.
+Fixed after a route survey (reports/gfx/surv9-11): the crest stopped at
+57-76 % of the ridge's height at both ends, so each ridge ended in a
+vertical cliff. On the horizon that was a streaked grey slab, and the
+smooth normals across its edge drew slanted grey beams. The crest now falls
+to the ground over its outer 15 % (`CREST_TAPER`, a raised cosine), and
+`scripts/__tests__/ridgeEnds.test.mjs` holds every shipped rung to under
+15 % of its height near the ends. Up to 0.9 % of pixels change on the
+default shots; GPU unchanged (reports/gfx/taper1). Rebuild: the
+`SCENERY_RIDGES=1` build of `f46-hill-ridge-far` and
+`f10-ridge-rolling-meadow` (`--lod lod0`, `--lod hq`), the kit's
+post-processing in a scratch copy, then one joined primitive with smooth
+normals.
 
 ### Phase 6: Android, 3–4 weeks, in parallel from phase 1
 
