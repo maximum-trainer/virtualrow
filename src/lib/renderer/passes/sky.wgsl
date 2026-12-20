@@ -98,6 +98,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let zenith = skyZenithColour();
 
   var col = mix(horizon, zenith, t);
+  // `sky-world` — the gradient along this pixel's world ray: the horizon
+  // colour sits on the horizon at any camera pitch, and is the very colour
+  // the fog, the aerial perspective and the water's reflection use.
+  if (SKY_WORLD) {
+    col = skyColourToward(viewRay(in.ndc));
+  }
 
   if (sky.params.x > 0.5) {
     // #893 — the model's radiance along this pixel's ray, exposed to the

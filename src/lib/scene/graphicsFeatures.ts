@@ -60,6 +60,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-shoreline',
   'water-detail',
   'bank-detail',
+  'sky-world',
   'water-reflections',
   'kit-textured',
   'dynamic-resolution',
@@ -146,6 +147,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Breaks the regular wave bands into wind-gust patches and bent crests (same wave table, no extra trains)',
   },
+  'sky-world': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'Sky gradient and clouds in world space: the dome matches the fog and water, clouds hold still and recede to the horizon',
+  },
   'bank-detail': {
     minTier: 'low',
     phase: 3,
@@ -199,6 +206,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-shoreline': partial['water-shoreline'] === true,
   'water-detail': partial['water-detail'] === true,
   'bank-detail': partial['bank-detail'] === true,
+  'sky-world': partial['sky-world'] === true,
   'water-reflections': partial['water-reflections'] === true,
   'kit-textured': partial['kit-textured'] === true,
   'dynamic-resolution': partial['dynamic-resolution'] === true,

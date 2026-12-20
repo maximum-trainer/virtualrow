@@ -671,7 +671,7 @@ export const createRideScene = async (
   // #890 FR3 — the buildings pass has been retired; its draw is now one
   // of the kit-mesh instanced draws in `sceneryMeshPass`.
   const cloudsPassPending = tierCaps.drawClouds
-    ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })
+    ? createCloudsPass({ device, format, frameUniforms, lightingUniforms, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #574 rain overlay: on only when the tier allows it AND the dev has
   // flipped `window.__VIRTUALROW_RAIN=true` (so a mobile ride isn't
@@ -734,7 +734,7 @@ export const createRideScene = async (
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
-    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms }),
+    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms, graphics: opts.graphicsFeatures }),
     bankPassPending,
     waterDebugPassPending,
     waterPassPending,

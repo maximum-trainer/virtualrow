@@ -222,6 +222,17 @@ darker clumps (~2 m, near only) and a tone wander, then saturation × 0.7.
 A modest gain: the bank is ~10 px tall in most shots. GPU +2 % (0.02–0.05 ms).
 A stopgap until `bank-grass` (instanced kit grass clumps, GLB-first).
 
+`sky-world` (added to the plan, phase 1, **experimental**, from `low`): the
+sky dome was a screen-space gradient (bottom of the screen to the top, at
+any camera pitch) and the clouds were noise over the screen, so they slid
+with every camera turn. The fog, aerial perspective and water reflection all
+use the world-space `skyColourToward`, so far hills fogged toward one colour
+in front of a sky of another (a dark teal band at golden hour, a teal blotch
+on the phone shot). Now the dome is `skyColourToward(viewRay)` and the clouds
+lie on a 1200 m deck seen along each ray: they stay put, recede in
+perspective, darken at thick cores, glow at thin edges toward the sun and
+melt into the horizon colour. GPU +0.4 %.
+
 `aerial-perspective`: largely in place already. `applyFog` in-scatters the
 sky's horizon colour by distance, with wavelength-dependent extinction and a
 Mie glow toward the sun at medium and up (#893 FR2). Not worth a second pass.

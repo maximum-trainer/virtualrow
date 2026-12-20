@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import skyWgsl from './sky.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
@@ -7,7 +8,13 @@ import { sceneMultisample } from '../engine/msaa';
 import { SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
 import { SKY_MODEL_FLOATS, SKY_MODEL_WGSL, packSkyModel, type SkyModelState } from '../plan/skyModel';
 
+/** The WGSL constant the `sky-world` flag compiles to in `sky.wgsl` and `clouds.wgsl`. */
+export const skyFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const SKY_WORLD: bool = ${graphics?.['sky-world'] === true};\n`;
+
 export interface SkyPassOptions {
+  /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
+  graphics?: GraphicsFeatureFlags | undefined;
   device: GPUDevice;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
@@ -39,8 +46,8 @@ export const packSkyUniform = (
   return out;
 };
 
-export const createSkyPass = async ({ device, format, frameUniforms, lightingUniforms, skyUniforms }: SkyPassOptions): Promise<Pass> => {
-  const module = device.createShaderModule({ label: 'sky', code: SKY_COLOUR_WGSL + SKY_MODEL_WGSL + skyWgsl });
+export const createSkyPass = async ({ device, format, frameUniforms, lightingUniforms, skyUniforms, graphics }: SkyPassOptions): Promise<Pass> => {
+  const module = device.createShaderModule({ label: 'sky', code: skyFeatureWgsl(graphics) + SKY_COLOUR_WGSL + SKY_MODEL_WGSL + skyWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'sky',
