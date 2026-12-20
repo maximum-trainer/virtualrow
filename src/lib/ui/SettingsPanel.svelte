@@ -24,6 +24,8 @@
   import type { GraphicsQuality } from './graphicsQuality.svelte';
   import { autoTierStatus, clearAutoTier, readAutoTierEntry } from '../adapters/autoTierStore';
   import { WIDE_HUD_MIN_PX, rowViewOf, type RowView } from './rowHudPlan';
+  import { heartRateProfileStore as defaultHeartRate, type HeartRateProfileStore } from '../adapters/heartRateProfileStore';
+  import { MAX_HR_RANGE, isValidZones, type HeartRateProfile } from '../domain/heartRateZones';
   import './SettingsPanel.css';
 
   interface Props {
@@ -49,6 +51,8 @@
     preferencesHref?: string | undefined;
     /** #1605 FR1 — where the row view is kept; defaults to the app's HUD layout store. */
     hudLayoutStore?: Pick<HudLayoutPreferenceStore, 'get' | 'setView' | 'subscribe'>;
+    /** #1610 — the max heart rate the zones fall back to. */
+    heartRateStore?: Pick<HeartRateProfileStore, 'get' | 'set' | 'subscribe'>;
   }
 
   let {
@@ -62,6 +66,7 @@
     graphics = undefined,
     preferencesHref = undefined,
     hudLayoutStore = defaultHudLayout,
+    heartRateStore = defaultHeartRate,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -89,6 +94,14 @@
 
   // #1605 FR1 — Immersive (the default) or Classic.
   // svelte-ignore state_referenced_locally
+  // #1610 FR1, FR3 — heart-rate zones: intervals.icu's, else the max heart rate here.
+  let heartRate = $state<HeartRateProfile>(heartRateStore.get());
+  $effect(() => heartRateStore.subscribe((next) => (heartRate = next)));
+  const icuZones = $derived(heartRate.zones !== null && isValidZones(heartRate.zones));
+  const setMaxHr = (raw: string): void => {
+    const n = Number(raw);
+    heartRateStore.set({ maxHr: raw.trim() === '' || !Number.isFinite(n) ? null : Math.round(n) });
+  };
   let rowView = $state<RowView>(rowViewOf(hudLayoutStore.get()));
   $effect(() => hudLayoutStore.subscribe((next) => (rowView = rowViewOf(next))));
   function setRowView(next: RowView) {
@@ -384,6 +397,30 @@
                 {/each}
               </select>
             </label>
+          {/if}
+        </section>
+
+        <!-- #1610 — heart-rate zones for the HR tile. -->
+        <section class="settings-subsection" aria-labelledby="settings-hr-zones-title" data-testid="settings-hr-zones">
+          <h4 id="settings-hr-zones-title">Heart-rate zones</h4>
+          <label class="settings-field-row">
+            <span>Max heart rate (bpm)</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              min={MAX_HR_RANGE.min}
+              max={MAX_HR_RANGE.max}
+              data-testid="settings-max-hr"
+              value={heartRate.maxHr ?? ''}
+              onchange={(e) => setMaxHr(e.currentTarget.value)}
+            />
+          </label>
+          {#if icuZones}
+            <p class="settings-helper" data-testid="settings-hr-zones-source">Using your rowing zones from intervals.icu.</p>
+          {:else if heartRate.maxHr !== null}
+            <p class="settings-helper" data-testid="settings-hr-zones-source">Five zones from your max heart rate.</p>
+          {:else}
+            <p class="settings-helper" data-testid="settings-hr-zones-hint">No heart-rate zones yet: set your max heart rate here, or rowing zones in intervals.icu.</p>
           {/if}
         </section>
 
