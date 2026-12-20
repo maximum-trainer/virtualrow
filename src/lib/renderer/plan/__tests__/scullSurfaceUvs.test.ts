@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { decodeModelGlb } from '../../../scenery/glbDecodeWorker';
 import type { GlbPrimitive } from '../../../scenery/glbLoader';
-import { bladeUvs, carbonUvs, screenUvs, UV_BLADE, UV_CARBON, UV_TEXTURED } from '../scullSurfaceUvs';
+import { bladeUvs, carbonUvs, UV_BLADE, UV_CARBON } from '../scullSurfaceUvs';
 
 const load = async (file: string): Promise<GlbPrimitive[]> =>
   (await decodeModelGlb(new Uint8Array(readFileSync(join(process.cwd(), 'public/assets/boat', file))), true)).primitives;
@@ -75,18 +75,4 @@ describe('scull surface coordinates (#1142)', () => {
     });
   }
 
-  it('the stroke coach screen textures only the face turned to the rower, top edge at v 0', async () => {
-    const prims = await load('scull-male.glb');
-    const screen = prims.find((p) => p.nodeName === 'Monitor_Screen')!;
-    expect(screen).toBeDefined();
-    const uv = screenUvs(screen.positions, screen.normals, screen.nodeWorldMatrix!);
-    const n = screen.positions.length / 3;
-    const faced: number[] = [];
-    for (let i = 0; i < n; i += 1) if (uv[i * 3 + 2] === UV_TEXTURED) faced.push(i);
-    expect(faced.length).toBeGreaterThanOrEqual(4);
-    expect(faced.length).toBeLessThan(n);
-    // The highest corner of the face is the top of the picture.
-    const top = faced.reduce((a, b) => (worldOf(screen, b)[1] > worldOf(screen, a)[1] ? b : a));
-    expect(uv[top * 3 + 1]).toBeLessThan(0.05);
-  });
 });

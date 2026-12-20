@@ -5,14 +5,12 @@
  *   uv.z 4  a blade: (u, v) along the spoon from throat 0 to tip 1, and
  *           across it from the lower edge 0 to the upper 1 (FR3 patterns)
  *   uv.z 5  a loom: (along, around) the shaft in carbon-weave cells (FR1)
- *   uv.z 1  the stroke coach's screen face: a texture (u, v), v down (FR5)
  *
  * The GLB stores each node's vertices quantised in a local box, so every
  * rule works in scull space (vertex × the node's world matrix). Pure and
  * GPU-free.
  */
 
-export const UV_TEXTURED = 1;
 export const UV_BLADE = 4;
 export const UV_CARBON = 5;
 
@@ -27,11 +25,6 @@ const transformPoint = (m: ArrayLike<number>, x: number, y: number, z: number): 
   (m[2] ?? 0) * x + (m[6] ?? 0) * y + (m[10] ?? 0) * z + (m[14] ?? 0),
 ];
 
-const transformDir = (m: ArrayLike<number>, x: number, y: number, z: number): Vec3 => [
-  (m[0] ?? 0) * x + (m[4] ?? 0) * y + (m[8] ?? 0) * z,
-  (m[1] ?? 0) * x + (m[5] ?? 0) * y + (m[9] ?? 0) * z,
-  (m[2] ?? 0) * x + (m[6] ?? 0) * y + (m[10] ?? 0) * z,
-];
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const normalize = (a: Vec3): Vec3 => {
@@ -112,35 +105,6 @@ export const carbonUvs = (positions: Float32Array, nodeWorld: ArrayLike<number>,
     out[i * 3] = along / CARBON_CELL_METRES;
     out[i * 3 + 1] = (angle * Math.max(radius, 0.01)) / CARBON_CELL_METRES;
     out[i * 3 + 2] = UV_CARBON;
-  }
-  return out;
-};
-
-/**
- * #1142 FR5 — the stroke coach's screen: the face turned to the rower (its
- * normal toward the bow, +Z in scull space, where the rower sits) samples
- * the texture; u runs left to right as the rower sees it (+X), v from the
- * top edge (the higher one) down. The other faces keep the flat LCD colour.
- */
-export const screenUvs = (
-  positions: Float32Array,
-  normals: Float32Array,
-  nodeWorld: ArrayLike<number>,
-): Float32Array => {
-  const points = worldPositions(positions, nodeWorld);
-  const front = points.map((_p, i) =>
-    normalize(transformDir(nodeWorld, normals[i * 3] ?? 0, normals[i * 3 + 1] ?? 0, normals[i * 3 + 2] ?? 0)),
-  );
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
-  const out = new Float32Array(points.length * 3);
-  for (let i = 0; i < points.length; i += 1) {
-    const facing = (front[i]?.[2] ?? 0) > 0.3;
-    out[i * 3] = ((xs[i] ?? 0) - x0) / (x1 - x0 || 1);
-    out[i * 3 + 1] = (y1 - (ys[i] ?? 0)) / (y1 - y0 || 1);
-    out[i * 3 + 2] = facing ? UV_TEXTURED : 0;
   }
   return out;
 };
