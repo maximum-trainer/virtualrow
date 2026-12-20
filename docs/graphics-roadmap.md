@@ -436,12 +436,21 @@ it), GPU unchanged. Reads as a river at every time of day in the lab shots.
 Checked, kept: the phone low shot (golden hour, looking down) has a near-black
 lower half. A per-flag bisect (reports/gfx/dark1) puts it all on
 `water-body`: bottom-third luma 44 with it, 134 without (the cyan). Low and
-medium have no auto-exposure, but it would not rescue this frame on high
-either: it meters the whole frame, bright sky included, and is capped at
-±0.7 EV. A murky river seen from above in a low sun is that dark; the
+medium have no auto-exposure; high meters only the lower 60 % of the frame
+(no sky), so there it would lift this view by up to +0.7 EV. A murky river
+seen from above in a low sun is that dark; the
 patch behind the stern is the hull's long shadow (it stays with
 `hull-contact` off). Left for art direction if a lighter golden river is
 wanted: it is the preset's light, not the body colour, that sets it.
+
+Tried and dropped, `auto-exposure` on every tier (reports/gfx/ae1): the
+meter is 64 taps into a 1×1 target, +0.02–0.03 ms on the phone shots, and
+the desktop shots (high, already metered) did not change. But the phone
+views look down: the metered lower 60 % is all dark water, so the meter
+adds its full +0.7 EV. Phone low went from mean luma 86 to 122, with the
+bridge and the far water washed out; phone medium (midday) from 106 to 134,
+with the sky blown to white. A phone would need metering that also weighs
+the horizon, not simply the high tiers' meter.
 
 `sky-world` now also puts its cloud deck in the water: the deck moved into
 a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
