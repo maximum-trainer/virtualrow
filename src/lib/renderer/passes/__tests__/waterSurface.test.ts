@@ -86,8 +86,12 @@ describe('kit reflections (water-reflections)', () => {
     expect(water).toContain('let ssrGuard = select(smoothstep(0.5, 3.0, nearBank), 1.0, kit);');
   });
 
-  it('fades the kit reflection out on the water right under the chase camera', () => {
-    expect(water).toContain('const KIT_SSR_NEAR_M = 8.0;');
+  it('fades the kit reflection out only on the water right under the camera, so the side view mirrors the crew', () => {
+    const near = Number(/const KIT_SSR_NEAR_M = ([0-9.]+);/.exec(water)?.[1]);
+    expect(near).toBeGreaterThan(0);
+    // The side camera stands at least SIDE_CAMERA_MIN_OFFSET_METRES (5 m) out:
+    // the water beside the hull must be fully past the fade (2.5 x near).
+    expect(near * 2.5).toBeLessThanOrEqual(5);
     expect(water).toContain('smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist)');
   });
 });
