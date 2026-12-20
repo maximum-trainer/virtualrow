@@ -46,7 +46,7 @@ import {
 import { createCloudsPass } from '../passes/clouds';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
+import { createWakeState, updateWake, wakeLifetimeSec, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { airborneOarDripCount, clearOarDrips, createOarSplashState } from './oarSplashParticles';
@@ -694,9 +694,9 @@ export const createRideScene = async (
   // #571 — hull wake foam. Shared state lives here; the ride loop below
   // calls `updateWake` each frame, and the pass uploads the pool to its
   // storage buffer before drawing.
-  const wakeState = createWakeState();
+  const wakeState = createWakeState(undefined, wakeLifetimeSec(opts.graphicsFeatures));
   const wakePassPending = tierCaps.drawWakeParticles
-    ? createWakeParticlesPass({ device, format, frameUniforms, wakeState })
+    ? createWakeParticlesPass({ device, format, frameUniforms, wakeState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #571 oar-blade splash: shared CPU state + a billboard pass. The
   // update loop below detects the catch (phase 0) and finish (phase 0.5)

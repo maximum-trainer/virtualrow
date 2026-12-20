@@ -16,6 +16,7 @@
  */
 
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 
 /** How much state each particle carries. The GPU-side storage buffer
  *  reads particles as pairs of `vec4<f32>` (vertex shader indexes
@@ -39,6 +40,18 @@ export const WAKE_POOL_SIZE_DEFAULT = 256;
  *  the spawn rate below, within #722's per-patch caps, so the overlapping
  *  patches build a trail that reads on a GPU (~12 m behind at 2:00 pace). */
 export const WAKE_LIFETIME_SEC_DEFAULT = 3;
+
+/**
+ * `wake-natural` — a racing shell leaves almost no foam: a faint turbulent
+ * line off the stern that is gone a few metres behind, not a trail of white
+ * like a launch's. Shorter-lived patches overlap less, so the trail no
+ * longer saturates to white (the shader thins each one too).
+ */
+export const WAKE_NATURAL_LIFETIME_SEC = 1.0;
+
+/** How long a wake patch lives under the graphics flags. */
+export const wakeLifetimeSec = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-natural'] === true ? WAKE_NATURAL_LIFETIME_SEC : WAKE_LIFETIME_SEC_DEFAULT;
 
 /** Shortest interval between spawns. Each spawn drops two particles —
  *  one for the port side of the stern, one for starboard — so the real

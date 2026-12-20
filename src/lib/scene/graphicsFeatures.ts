@@ -62,6 +62,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-shoreline',
   'water-contact',
   'water-body',
+  'wake-natural',
   'boat-waterline',
   'water-detail',
   'bank-detail',
@@ -170,6 +171,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'A dark, olive-teal river body instead of the bright pool cyan, so the reflected sky shows the ripples seen from above',
   },
+  'wake-natural': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'A racing shell\'s faint, short wake instead of a white foam trail like a launch\'s',
+  },
   'boat-waterline': {
     minTier: 'low',
     phase: 4,
@@ -243,6 +250,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-shoreline': partial['water-shoreline'] === true,
   'water-contact': partial['water-contact'] === true,
   'water-body': partial['water-body'] === true,
+  'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,
   'bank-detail': partial['bank-detail'] === true,

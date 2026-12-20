@@ -228,3 +228,27 @@ describe('wakeParticles (#571 water-wake slice)', () => {
     }
   });
 });
+
+describe('wake-natural (graphics roadmap, phase 4)', () => {
+  it('keeps today\'s wake with the flag off, and shortens the foam\'s life with it on', async () => {
+    const { wakeLifetimeSec, WAKE_NATURAL_LIFETIME_SEC } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeLifetimeSec(undefined)).toBe(WAKE_LIFETIME_SEC_DEFAULT);
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags;
+    expect(wakeLifetimeSec(on)).toBe(WAKE_NATURAL_LIFETIME_SEC);
+    // A racing shell's foam is gone a few metres behind the stern (~2:00 pace, 4.2 m/s).
+    expect(WAKE_NATURAL_LIFETIME_SEC * 4.2).toBeLessThan(9);
+    expect(WAKE_NATURAL_LIFETIME_SEC).toBeLessThan(WAKE_LIFETIME_SEC_DEFAULT);
+  });
+
+  it('compiles the flag into the wake shader, which thins each patch when it is on', async () => {
+    const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeFeatureWgsl(undefined)).toBe('const WAKE_NATURAL: bool = false;\n');
+    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags)).toBe('const WAKE_NATURAL: bool = true;\n');
+    const thin = wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_ALPHA');
+    expect(thin).toBeGreaterThan(0);
+    expect(thin).toBeLessThan(1);
+    expect(wgslSource('wakeParticles.wgsl')).toContain('* select(1.0, WAKE_NATURAL_ALPHA, WAKE_NATURAL)');
+  });
+});
