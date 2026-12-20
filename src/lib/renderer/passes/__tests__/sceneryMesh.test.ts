@@ -755,9 +755,14 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
   it('compiles each flag into a WGSL constant, off when omitted', async () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(sceneryFeatureWgsl(undefined)).toBe('const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\n');
+    expect(sceneryFeatureWgsl(undefined)).toBe('const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\n');
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
-    expect(sceneryFeatureWgsl(on)).toBe('const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\n');
+    expect(sceneryFeatureWgsl(on)).toBe('const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\n');
+    // Cards get alpha-to-coverage only where the scene is multisampled.
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    expect(sceneryFeatureWgsl(cards, 4)).toContain('const CARD_A2C: bool = true;');
+    expect(sceneryFeatureWgsl(cards, 1)).toContain('const CARD_A2C: bool = false;');
+    expect(sceneryFeatureWgsl(undefined, 4)).toContain('const CARD_A2C: bool = false;');
   });
 
   it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
@@ -804,6 +809,33 @@ describe('leaf-card shadows (foliage-cards)', () => {
   });
 });
 
+describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
+  it('turns coverage on for the opaque pipeline only, and only with cards and MSAA', async () => {
+    const { setSceneSampleCount } = await import('../../engine/msaa');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    const pipelines = async (graphics: typeof cards | undefined, samples: number) => {
+      const { device } = makeDevice();
+      setSceneSampleCount(device, samples);
+      await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), graphics });
+      const descs = (device.createRenderPipeline as unknown as { mock: { calls: [GPURenderPipelineDescriptor][] } }).mock.calls.map((c) => c[0]);
+      return Object.fromEntries(descs.map((d) => [d.label, d.multisample?.alphaToCoverageEnabled === true]));
+    };
+    expect(await pipelines(cards, 4)).toMatchObject({ sceneryMesh: true, 'sceneryMesh-translucent': false });
+    expect(await pipelines(cards, 1)).toMatchObject({ sceneryMesh: false });
+    expect(await pipelines(undefined, 4)).toMatchObject({ sceneryMesh: false });
+  });
+
+  it('writes a crisp coverage for a card and alpha 1 for everything else', () => {
+    // The alpha width is taken with the other derivatives, before any discard.
+    const width = sceneryMeshWgsl.indexOf('let cardAlphaWidth = fwidth(texelA.a)');
+    expect(width).toBeGreaterThan(0);
+    expect(width).toBeLessThan(sceneryMeshWgsl.indexOf('discard;'));
+    expect(sceneryMeshWgsl).toContain('cardCoverage = clamp((cardAlpha - LEAF_CARD_CUTOFF) / max(cardAlphaWidth, 1e-4) + 0.5, 0.0, 1.0);');
+    expect(sceneryMeshWgsl).toMatch(/return vec4<f32>\(mix\(col, hazed, inst\.fx\.w\), in\.color\.a \* inst\.fx\.x \* cardCoverage\);/);
+  });
+});
+
 describe('leaf cards (foliage-cards)', () => {
   it('treats a card (uv.z 6, 7) as a leaf that sways, seasons and samples the atlas', () => {
     expect(sceneryMeshWgsl).toContain('let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;');
@@ -814,7 +846,8 @@ describe('leaf cards (foliage-cards)', () => {
   });
 
   it('cuts the card out by its alpha, sharpened by the mip so far crowns keep their coverage', () => {
-    expect(sceneryMeshWgsl).toContain('texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
+    expect(sceneryMeshWgsl).toContain('let cardAlpha = texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN);');
+    expect(sceneryMeshWgsl).toContain('} else if (cardAlpha < LEAF_CARD_CUTOFF) {');
     // The derivatives are taken before any discard (uniform control flow).
     const deriv = sceneryMeshWgsl.indexOf('let uvDx = dpdx(in.uv.xy)');
     const firstDiscard = sceneryMeshWgsl.indexOf('discard;');

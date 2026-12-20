@@ -565,9 +565,18 @@ export interface CreateSceneryMeshPassOptions {
 }
 
 /** The WGSL constants the graphics-overhaul flags compile to in `sceneryMesh.wgsl`. */
-export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, sampleCount = 1): string =>
   `const SKY_IBL: bool = ${graphics?.['sky-ibl'] === true};\n` +
-  `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n`;
+  `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n` +
+  `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n`;
+
+/**
+ * `foliage-cards` — where the scene is multisampled, a leaf card writes its
+ * edge as coverage (alpha-to-coverage) instead of a hard cut: soft leaf
+ * edges and far less shimmer in motion, at no extra fragment cost.
+ */
+const cardAlphaToCoverage = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): boolean =>
+  graphics?.['foliage-cards'] === true && sampleCount > 1;
 
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
 export const SCENERY_SHADOW_GROUP = 2 as const;
@@ -621,7 +630,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
@@ -633,7 +642,10 @@ export const createSceneryMeshPass = async ({
     { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'float32' }] },
   ];
   const pipeline = await renderPipelineAsync(device, {
-    multisample: sceneMultisample(device),
+    multisample: {
+      ...sceneMultisample(device),
+      ...(cardAlphaToCoverage(graphics, sceneMultisample(device).count ?? 1) ? { alphaToCoverageEnabled: true } : {}),
+    },
     label: 'sceneryMesh',
     layout: 'auto',
     vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
