@@ -39,7 +39,7 @@
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
-  import { isCompactHud, isCondensedWorkout, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
+  import { isCompactHud, isCondensedWorkout, rowViewOf, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
   import { forceCurvePanelPreferenceStore } from '$lib/adapters/forceCurvePanelPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
@@ -532,6 +532,8 @@
     hudLayout = hudLayoutPreferenceStore.get();
     return off;
   });
+  // #1605 — the Immersive row view (default) fills the window with the stage.
+  const immersive = $derived(rowViewOf(hudLayout) === 'immersive');
 
   // #1137 FR2 — the force-curve panel on a phone is the rower's opt-in.
   let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
@@ -615,7 +617,7 @@
     rowingSignedIn={auth.user !== null && session.sessionActive && (workout.current?.id ?? DEMO_WORKOUT_ID) !== DEMO_WORKOUT_ID}
   />
   {#if session.sessionActive && ride.currentSession}
-    <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
+    <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}{immersive ? ' activity-view--immersive' : ''}">
       <div class="activity-screen">
         <div
           class="activity-route-stage{compactHud ? ' activity-route-stage--compact-hud' : ''}{condensedWorkout
@@ -778,6 +780,7 @@
             camera={cameraView}
             ghost={ride.ghostGap}
             layout={hudLayout}
+            {immersive}
             target={hudTarget}
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
             forceCurve={ride.pm5Data?.forceCurve ?? null}

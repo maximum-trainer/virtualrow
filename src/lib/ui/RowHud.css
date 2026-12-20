@@ -423,6 +423,75 @@
   border: none;
 }
 
+/* #1605 FR2 — Immersive: mid-row the stage is the window. No card frame;
+   the app header and the guest line stand down (App.css), the demo chip on
+   the stage already says "guest". `dvh` so a phone's browser bars never cut
+   the strip off. */
+.activity-view--immersive .activity-route-stage {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  min-height: 0;
+  z-index: 60;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+/* #1605 — the Immersive row view. The stage fills the window (the page's
+   `activity-view--immersive`, and App.css hides the header and the guest
+   line); here the tiles stand bare over the scene.
+
+   FR3: no card - the numbers sit on the #1136 scrim, which under the tile
+   row is a flat 0.6 (white over the brightest water, rgb(226,225,223), at
+   6.3:1; the labels' 0.92 white at 5.6:1), feathered above it so the band
+   has no edge. A soft text shadow lifts the digits off the water. */
+.row-hud--immersive .row-hud-strip {
+  position: relative;
+  background: rgba(10, 14, 20, 0.6);
+}
+
+.row-hud--immersive .row-hud-strip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 4rem;
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.6) 100%);
+  pointer-events: none;
+}
+
+.row-hud--immersive .activity-stat-card {
+  background: transparent;
+  backdrop-filter: none;
+  border-color: transparent;
+}
+
+.row-hud--immersive .activity-stat-label,
+.row-hud--immersive .activity-stat-value {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.55);
+}
+
+/* FR4 — idle: the buttons and the camera chip fade out. A mouse has to move
+   to reach one, which wakes them first; a finger's tap on a faded one only
+   wakes them (`RowHud.svelte`). Focus brings a control back at once, for the
+   keyboard. */
+.row-hud--immersive .activity-controls,
+.row-hud--immersive .row-hud-actions {
+  transition: opacity 0.4s ease;
+}
+
+.row-hud--idle .activity-controls,
+.row-hud--idle .row-hud-actions {
+  opacity: 0;
+}
+
+.row-hud--idle .activity-controls:focus-within,
+.row-hud--idle .row-hud-actions:focus-within {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .row-hud,
   .row-hud * {
