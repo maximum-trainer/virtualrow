@@ -271,7 +271,16 @@ taa-motion2): with the colour clip alone the thin oar shafts faded to almost
 nothing (the water sits in their own 3×3 box), so the history now carries
 1 − depth in alpha and is dropped where last frame's depth does not match the
 reprojected one. Oars and blades stay solid; thin shafts look slightly
-dashed. Still to watch on a phone before this graduates. Worth trying after that: TAA in place of 4× MSAA at
+dashed. The test searches last frame's depths one pixel around the spot, so a
+jittering silhouette keeps its history (a single-pixel test dropped it there
+and left the leaf edges stair-stepped). Still to watch on a phone.
+
+TAA now **replaces** the tier's MSAA and FXAA (`antialiasWithTaa`): no 4×
+targets, no FXAA. Against MSAA (reports/gfx/taa2, Radeon VII): GPU −3.3 % over
+all shots (chase-bank-golden 2.87 → 2.70 ms, phone-chase-medium 1.32 → 1.30),
+phone-chase-low +0.09 ms (FXAA → TAA). Leaf edges come out smoother than with
+MSAA (reports/gfx/taa3). On a tile-based phone GPU MSAA is cheap on chip, so
+the phone decides which way medium goes. Worth trying after that: TAA in place of 4× MSAA at
 medium, which would save the MSAA bandwidth on a phone.
 
 Note on `dynamic-resolution` (phase 6): the render-scale governor

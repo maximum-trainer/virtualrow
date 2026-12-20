@@ -138,7 +138,29 @@ describe('taa resolve (taa.wgsl)', () => {
     expect(wgsl.match(/return vec4<f32>\([^;]*, depthHere\);/g)?.length).toBe(4);
     // …and a mismatch against the reprojected depth keeps this frame only.
     expect(wgsl).toContain('let depthHere = 1.0 - textureLoad(depthTex, px, 0);');
-    expect(wgsl).toContain('if (abs(histDepth - expected) > TAA_DEPTH_TOLERANCE * max(expected, 1e-5)) {');
-    expect(wgsl.indexOf('let histDepth')).toBeLessThan(wgsl.indexOf('let clipped'));
+    // Only when this surface is nearer than anything one pixel around its
+    // spot last frame: a jittering silhouette keeps its history.
+    expect(wgsl).toContain('histNearest = max(histNearest, textureLoad(historyTex, q, 0).a);');
+    expect(wgsl).toContain('if (expected > histNearest * (1.0 + TAA_DEPTH_TOLERANCE) + 1e-5) {');
+    expect(wgsl.indexOf('var histNearest')).toBeLessThan(wgsl.indexOf('let clipped'));
+  });
+});
+
+describe('taa replaces MSAA and FXAA', () => {
+  it('turns the tier anti-aliasing off where TAA runs, and leaves it alone otherwise', async () => {
+    const { antialiasWithTaa } = await import('../msaa');
+    for (const mode of ['msaa', 'fxaa', 'msaa+fxaa', 'none'] as const) {
+      expect(antialiasWithTaa(mode, true)).toBe('none');
+      expect(antialiasWithTaa(mode, false)).toBe(mode);
+    }
+  });
+
+  it('applies it to the render targets and to the post-FX FXAA alike', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    expect(readFileSync(join(here, '..', 'renderTargets.ts'), 'utf8')).toContain('antialias: antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures))');
+    expect(readFileSync(join(here, '..', 'rideScene.ts'), 'utf8')).toContain('fxaa: postFxaaFor(antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures))),');
   });
 });

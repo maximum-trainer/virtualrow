@@ -13,7 +13,7 @@
 /// <reference types="@webgpu/types" />
 
 import type { WaterSsrCapturePass } from '../passes/waterSsrCapture';
-import { createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount, type MsaaResolvePass } from './msaa';
+import { antialiasWithTaa, createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount, taaOn, type MsaaResolvePass } from './msaa';
 import type { PostFxHandle } from './postFx';
 import type { RideSceneOpts } from './rideSceneTypes';
 import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap, type ObservedCanvasSize } from './surface';
@@ -26,7 +26,7 @@ export interface RenderTargetsDeps {
   /** The lit passes' HDR format. */
   format: GPUTextureFormat;
   telemetry: TelemetryHandles;
-  opts: Pick<RideSceneOpts, 'tier'>;
+  opts: Pick<RideSceneOpts, 'tier' | 'graphicsFeatures'>;
 }
 
 export type RenderTargets = Awaited<ReturnType<typeof createRenderTargets>>;
@@ -38,8 +38,9 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
   // backing store, CSS size x the tier-capped device pixel ratio, which the
   // render targets and the frame graph use.
   // FR8 — `__VIRTUALROW_DPR_CAP` replaces the tier's ratio cap, for tests.
+  const tierCaps = tierCapsFor(opts.tier);
   const surfaceCaps = withDprCap(
-    tierCapsFor(opts.tier),
+    { ...tierCaps, antialias: antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures)) },
     (globalThis as { __VIRTUALROW_DPR_CAP?: unknown }).__VIRTUALROW_DPR_CAP,
   );
   let observedSize: ObservedCanvasSize | null = null;
