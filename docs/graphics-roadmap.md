@@ -121,6 +121,14 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
 
 - [x] `camera-framing` (experimental): chase horizon at NDC 0.3 with a
       waterline floor. Detail +2.1 %, flat −2.5 %, GPU unchanged.
+      Later the side view too: a route survey (reports/gfx/survey2) showed
+      its frames as water to the top edge, because on narrow water
+      `sideOffsetMetres` brings the camera in close at the open-water 2.2 m
+      height, looking steeply down. With the flag the side camera's height
+      scales with its distance out (`framedSideUpMetres`, never below
+      0.9 m), and it aims for the horizon like the chase view
+      (reports/gfx/survey3, sideframe1): the bank, its trees and the hills
+      are in the frame.
 - [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
       colour, ambient tint and shadow strength, plus the hue of the sky a
       side face looks at. A cheap analytic stand-in for SH lighting from the sky.
