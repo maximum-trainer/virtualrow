@@ -842,7 +842,17 @@ phone the stack costs less than 0.1 ms in all.
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
-  statistics, for a second opinion that is not hand-picked.
+  statistics, for a second opinion that is not hand-picked. **Tried (2026-12-21),
+  not adopted:** `pyiqa` 0.1.17 on CPU torch 2.16 (CLIP-IQA no longer loads:
+  it needs `torch.jit.load`). On the nine catalogue shots (reports/gfx/iqa1)
+  MUSIQ, TOPIQ-NR and MANIQA all score the plain engine above the full stack
+  on 9 of 9 (MUSIQ 67 → 55); NIQE prefers the stack on 8 of 9. Leave-one-out
+  (loo1) puts TOPIQ's whole gap on `taa` (0.155 of 0.163), and the frames
+  show why: without TAA the oar reflections stair-step and the trees
+  sparkle. Models trained on photographs read aliasing as sharpness, so they
+  rank the cleaner frame lower. Not a second opinion this renderer can use;
+  NIQE alone agreed with the eye, and only weakly. The blind A/B page is
+  the judge instead.
 - A blind A/B page: two frames side by side, the rower picks one. That's the
   final judge for features the numbers disagree on. **Built (2026-12-21):**
   `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes
