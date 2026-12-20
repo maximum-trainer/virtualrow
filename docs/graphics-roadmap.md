@@ -319,8 +319,15 @@ flat water. The folds go (reports/gfx/flat1, survey side 95), and the boat
 sits level instead of tilted with a triangle; the waves stay in the
 shading. What goes is the slow tilting of the whole river that the chase
 camera saw as a roll: an art call, so it stays off. GPU unchanged on every
-default shot (flat2). `water-swell-mesh` stays planned for a swell that
-is really drawn.
+default shot (flat2).
+
+`water-swell-mesh` assessed, not built: the strip's layout (two vertices a
+station, `uint16` indices) is shared by `routeWaterFootprint`,
+`createStripSurface` and the shore distances, so a drawn swell needs its
+own camera-following grid, joined to the strip without a seam, with the
+boat on it. That is a large engine feature for a ±0.27 m swell that adds
+little over the waves the shading already draws. Recommended instead:
+graduate `water-flat-strip` once art direction accepts losing the tilt.
 
 ### Phase 5: Textured kit, ongoing
 
