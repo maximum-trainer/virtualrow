@@ -21,6 +21,7 @@
     { href: c.site.repoUrl, label: 'GitHub' },
   ]}
   footerLinks={c.footer.links}
+  support={{ href: c.site.supportUrl, label: c.site.supportLabel }}
 >
   <section class="hero" aria-labelledby="dev-heading">
     <div class="wrap">

@@ -23,6 +23,7 @@ vi.mock('chart.js', () => {
 
 import * as exporters from '../lib/utils/exporters';
 import Harness from './fixtures/SessionSummaryHarness.svelte';
+import { StravaNotLinked, StravaUploadRejected } from '../lib/adapters/stravaPushService';
 import { Effect } from 'effect';
 import {
   UploadAuthExpired,
@@ -107,13 +108,13 @@ function renderSummary(
   options: {
     uploadActivity?: ReturnType<typeof uploadMock>;
     c2Preference?: { isEnabled: () => boolean; setEnabled: (v: boolean) => void; subscribe: (fn: (v: boolean) => void) => () => void };
-    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null };
+    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null; hydrateFromStore?: () => Promise<unknown> };
     c2Push?: { push: ReturnType<typeof vi.fn> };
   } = {},
 ) {
   const uploadActivity = options.uploadActivity ?? uploadMock();
   const c2Preference = options.c2Preference ?? { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} };
-  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null };
+  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null };
   const c2Push = options.c2Push ?? { push: vi.fn(async () => ({ status: 'not-linked' as const })) };
   render(Harness, {
     session: makeSession(),
@@ -237,7 +238,7 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     await waitFor(() => expect(click).toHaveBeenCalled());
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement;
-    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
+    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14-0800.fit');
   });
 
   it('dismisses with Done whether or not the row was saved (AC4.5)', async () => {
@@ -388,6 +389,15 @@ describe('SessionSummary — guest and demo rows are never uploaded (issue #221,
     expect(screen.getByText('5.00 km')).toBeTruthy();
   });
 
+  it('names a signed-in demo row\'s FIT file like any row (#1574)', async () => {
+    const trigger = vi.spyOn(exporters, 'triggerBlobDownload').mockImplementation(() => {});
+    renderSummary({ isDemo: true });
+    await fireEvent.click(screen.getByRole('button', { name: /download \.fit/i }));
+    await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
+    expect(trigger.mock.calls[0]![2]).toMatch(/-\d{4}-\d{2}-\d{2}-\d{4}\.fit$/);
+    trigger.mockRestore();
+  });
+
   it('never calls uploadActivity for a guest or a demo row (AC5.4)', async () => {
     const uploadActivity = uploadMock();
 
@@ -498,12 +508,35 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'u' }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: false, getAccessToken: () => null },
+      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null },
       c2Push: { push },
     });
     await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('recovers a link made in an earlier session from D1 before pushing (Dan 12-18)', async () => {
+    // A new tab starts with no Logbook link in sessionStorage; without the
+    // recovery the push was skipped unless the profile page was opened first.
+    const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 7, resultUrl: 'https://log.concept2.com/profile/me/log/7' }));
+    const c2Auth = {
+      isLinked: false,
+      getAccessToken: () => (c2Auth.isLinked ? 'c2-access' : null),
+      hydrateFromStore: vi.fn(async () => {
+        c2Auth.isLinked = true;
+        return { id: '1', username: 'dan' };
+      }),
+    };
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth,
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    await screen.findByTestId('session-summary-c2-pushed');
+    expect(c2Auth.hydrateFromStore).toHaveBeenCalledOnce();
+    expect(push).toHaveBeenCalledWith(expect.anything(), 'c2-access');
   });
 
   it('pushes to the Logbook and shows the link when preference is on and the account is linked', async () => {
@@ -618,5 +651,125 @@ describe('SessionSummary — a race row (#1514 UX-06 FR3)', () => {
   it('shows no Race block for a free row', () => {
     renderSummary();
     expect(screen.queryByTestId('session-summary-race')).toBeNull();
+  });
+});
+
+// #417 — Strava is a yes/no profile setting: a finished signed-in row goes up
+// on its own when the summary shows, with no button and no intervals.icu save.
+describe('SessionSummary — automatic Strava push (#417)', () => {
+  const stravaAuth = { getFreshAccessToken: () => Effect.succeed<string | null>('strava-access') };
+
+  function renderStrava(
+    enabled: boolean,
+    push: ReturnType<typeof vi.fn>,
+    props: Partial<{ isDemo: boolean; authUser: AuthUser | null; session: WorkoutSession }> = {},
+  ) {
+    const sync = vi.fn(async () => undefined);
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => enabled },
+      syncStravaPreference: sync,
+      stravaAuth,
+      stravaPush: { push },
+      ...props,
+    });
+    return { sync };
+  }
+
+  it('posts the row without a click when the setting is on, and links the activity', async () => {
+    const push = vi.fn(() =>
+      Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/99' }),
+    );
+    const { sync } = renderStrava(true, push);
+    const pushed = await screen.findByTestId('session-summary-strava-pushed');
+    expect(pushed.textContent).toContain('Posted to Strava');
+    expect(within(pushed).getByRole('link', { name: /view on strava/i }).getAttribute('href')).toBe(
+      'https://www.strava.com/activities/99',
+    );
+    expect(sync).toHaveBeenCalledOnce();
+    expect(push).toHaveBeenCalledOnce();
+    const [, bytes, auth] = push.mock.calls[0] as unknown as [WorkoutSession, Uint8Array, unknown];
+    expect(bytes.byteLength).toBeGreaterThan(0);
+    expect(auth).toBe(stravaAuth);
+  });
+
+  it('#1578 uploads the finish screenshot and links it in the description', async () => {
+    const push = vi.fn(() => Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/1' }));
+    const shot = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    const upload = vi.fn(() => Effect.succeed<string | null>('https://api.test/media/abc.jpg'));
+    const session = makeSession();
+    render(Harness, {
+      session,
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => true },
+      syncStravaPreference: async () => undefined,
+      stravaAuth,
+      stravaPush: { push },
+      screenshotFor: async (id: string) => (id === session.id ? shot : null),
+      sessionMedia: { upload },
+    });
+    await screen.findByTestId('session-summary-strava-pushed');
+    expect(upload).toHaveBeenCalledWith(session.id, shot);
+    const options = (push.mock.calls[0] as unknown as [unknown, unknown, unknown, { description: string }])[3];
+    expect(options.description).toBe('Rowed on VirtualRow.\nScreenshot of the finish: https://api.test/media/abc.jpg');
+  });
+
+  it('#1578 still posts, without a link, when there is no screenshot', async () => {
+    const push = vi.fn(() => Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/1' }));
+    renderStrava(true, push);
+    await screen.findByTestId('session-summary-strava-pushed');
+    const options = (push.mock.calls[0] as unknown as [unknown, unknown, unknown, { description: string }])[3];
+    expect(options.description).toBe('Rowed on VirtualRow.');
+  });
+
+  it('posts nothing when the setting is off', async () => {
+    const push = vi.fn();
+    const { sync } = renderStrava(false, push);
+    await waitFor(() => expect(sync).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-strava-pushing')).toBeNull();
+  });
+
+  it('never posts a demo row or a signed-out row', async () => {
+    const push = vi.fn();
+    renderStrava(true, push, { isDemo: true });
+    renderStrava(true, push, { authUser: null });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('says so when the row is already on Strava', async () => {
+    const push = vi.fn(() =>
+      Effect.succeed({ status: 'already-uploaded' as const, activityUrl: 'https://www.strava.com/activities/7' }),
+    );
+    renderStrava(true, push);
+    expect((await screen.findByTestId('session-summary-strava-pushed')).textContent).toContain('already on Strava');
+  });
+
+  it('stays quiet when the setting is on but nothing is linked', async () => {
+    const push = vi.fn(() => Effect.fail(new StravaNotLinked({ message: 'not linked' })));
+    renderStrava(true, push);
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId('session-summary-strava-error')).toBeNull();
+  });
+
+  it('shows a failure with a retry that posts again', async () => {
+    const push = vi
+      .fn()
+      .mockReturnValueOnce(Effect.fail(new StravaUploadRejected({ httpStatus: 400, message: 'Bad file.' })))
+      .mockReturnValueOnce(Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/5' }));
+    renderStrava(true, push);
+    const err = await screen.findByTestId('session-summary-strava-error');
+    expect(err.textContent).toContain('Bad file.');
+    await fireEvent.click(screen.getByTestId('session-summary-strava-retry'));
+    await screen.findByTestId('session-summary-strava-pushed');
+    expect(push).toHaveBeenCalledTimes(2);
   });
 });

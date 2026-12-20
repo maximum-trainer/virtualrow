@@ -146,34 +146,46 @@ const intersects = (a: LabelExclusion, b: LabelExclusion): boolean =>
  * meets a box moves just below it, or just above it when below would leave
  * the canvas; one that meets a label already placed moves down a chip's
  * height. Order is kept: earlier labels (nearest first) win their place.
+ * #1582 FR2 — no chip is placed partly above the top of the view: a label
+ * there moves down to the edge, and one that finds no clear place inside the
+ * view is left out rather than drawn over the HUD or clipped.
  */
 export const keepLabelsClear = <T extends { readonly x: number; readonly y: number; readonly text: string }>(
   labels: readonly T[],
   exclusions: readonly LabelExclusion[],
   canvasHeight: number,
 ): T[] => {
-  if (exclusions.length === 0) return labels.slice();
   const placed: LabelExclusion[] = [];
-  return labels.map((label) => {
+  const out: T[] = [];
+  const fits = (y: number): boolean => y >= REMOTE_CHIP_HEIGHT_PX && y <= canvasHeight;
+  for (const label of labels) {
     const w = remoteChipWidthPx(label.text);
-    let y = label.y;
+    let y = Math.max(label.y, REMOTE_CHIP_HEIGHT_PX);
+    let clear = false;
     // Each step clears one obstacle; a handful is enough for the HUD's few boxes.
     for (let step = 0; step < 12; step += 1) {
       const box = chipBox(label.x, y, w);
       const hud = exclusions.find((e) => intersects(e, box));
       if (hud) {
         const below = hud.bottom + REMOTE_CHIP_HEIGHT_PX + GAP_PX;
-        y = below <= canvasHeight ? below : hud.top - GAP_PX;
+        const above = hud.top - GAP_PX;
+        if (fits(below)) y = below;
+        else if (fits(above)) y = above;
+        else break;
         continue;
       }
       const chip = placed.find((p) => intersects(p, box));
       if (chip) {
         y = chip.bottom + REMOTE_CHIP_HEIGHT_PX;
+        if (!fits(y)) break;
         continue;
       }
+      clear = true;
       break;
     }
+    if (!clear) continue;
     placed.push(chipBox(label.x, y, w));
-    return y === label.y ? label : { ...label, y };
-  });
+    out.push(y === label.y ? label : { ...label, y });
+  }
+  return out;
 };

@@ -82,14 +82,16 @@ export function slugify(text: string): string {
 
 /**
  * The filename a session's activity file is saved or uploaded under
- * (issue #221, AC4.4), e.g. `charles-river-2026-03-14.fit`.
+ * (issue #221, AC4.4), e.g. `charles-river-2026-03-14-0930.fit`.
  *
  * Shared by the download button and the upload service so the athlete's disk
  * and their training log agree on what the row is called.
  */
 export function activityFileName(session: WorkoutSession, extension = 'fit'): string {
-  const date = new Date(session.startTime).toISOString().slice(0, 10);
-  return `${slugify(session.routeName)}-${date}.${extension}`;
+  // #1574 — route name and start time (UTC, to the minute): `route-2026-12-18-1750.fit`.
+  const iso = new Date(session.startTime).toISOString();
+  const stamp = `${iso.slice(0, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}`;
+  return `${slugify(session.routeName)}-${stamp}.${extension}`;
 }
 
 /**

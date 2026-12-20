@@ -480,7 +480,12 @@ describe('RoutesStore map data for the demo route and guests', () => {
     });
 
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
-    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+    // #1574 — signed out, the prefetch reads bundles only.
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'b' }),
+      undefined,
+      { bundleOnly: true },
+    );
   });
 
   it('the prefetch leaves the demo route out', async () => {
@@ -675,5 +680,67 @@ describe('RoutesStore landscape', () => {
       globalThis.fetch = realFetch;
       resetDemoRouteBundleCache();
     }
+  });
+});
+
+// #1574 D1-a — a guest rows any pre-baked catalogue course; its map data is
+// read from the bundle only (Dan, 23 Nov: guests need no external map data).
+describe('RoutesStore — a guest on a catalogue course (#1574)', () => {
+  const course = route('rownative-48', {
+    source: 'rownative',
+    externalId: '48',
+    coordinates: [
+      { lat: 51.5, lng: -0.9 },
+      { lat: 51.51, lng: -0.9 },
+    ],
+  });
+
+  function withLandscape(services: Services) {
+    const load = vi.fn(async () => ({}) as never);
+    const bundles = { load: vi.fn(async () => ({ bundle: null, status: 'missing' })), forget: vi.fn() };
+    Object.assign(services, { landscapeService: { load }, landscapeBundles: bundles });
+    return { load, bundles };
+  }
+
+  it('enriches it bundle-only and loads its landscape offline', async () => {
+    const services = stubServices([course]);
+    const { load } = withLandscape(services);
+    const store = new RoutesStore(services);
+    store.load();
+    store.selectRoute(course);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(
+      course,
+      expect.any(Function),
+      { bundleOnly: true },
+    );
+    expect(load).toHaveBeenCalledWith(course.coordinates, { offline: true });
+  });
+
+  it('a signed-in athlete still enriches live', async () => {
+    const services = stubServices([course]);
+    const { load } = withLandscape(services);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(course);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(course, expect.any(Function));
+    expect(load).toHaveBeenCalledWith(course.coordinates);
+  });
+
+  it('a guest retry stays bundle-only', () => {
+    const services = stubServices([course]);
+    withLandscape(services);
+    const store = new RoutesStore(services);
+    store.load();
+    store.retryEnrichment(course);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(
+      course,
+      expect.any(Function),
+      { bundleOnly: true },
+    );
   });
 });

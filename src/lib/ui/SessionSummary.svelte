@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
-  import { Either } from 'effect';
+  import { Effect, Either } from 'effect';
   import { runEither } from '../entry/runEffect';
   import { getAuth } from './authContext';
   import { getServices } from './servicesContext';
@@ -30,16 +30,21 @@
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
   import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
-  import { getC2AuthService, type C2AuthService } from '../adapters/c2AuthService';
+  import type { C2AuthService } from '../adapters/c2AuthService';
+  import { sharedC2Auth } from './sharedC2';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
-  import { authService as defaultAuthService } from '../adapters/authService';
   import {
     onSaveFailure as defaultOnSaveFailure,
     saveCompletedSession as defaultSaveCompletedSession,
     type WorkoutStoreSaveFailure,
   } from '../adapters/localStorageWorkoutStore';
   import { crashReporterService } from '../adapters/crashReporterService';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { stravaPushPreferenceStore, type StravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
+  import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../adapters/stravaPushService';
+  import { stravaDescription, type SessionMediaClient } from '../adapters/sessionMediaClient';
+  import { rowScreenshotFor } from './rowScreenshot';
+  import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
   import './SessionSummary.css';
 
   interface Props {
@@ -90,6 +95,25 @@
     c2Auth?: C2AuthService;
     /** Injected in tests to stub the Concept2 push. */
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    /** #417 — the yes/no "post my rows to Strava" setting. Tests pass a fresh store. */
+    stravaPreference?: Pick<StravaPushPreferenceStore, 'isEnabled'>;
+    /** #417 — pull the setting from the athlete's other devices before deciding. */
+    syncStravaPreference?: () => Promise<void>;
+    /** #417 — the Strava link the upload authenticates with. */
+    stravaAuth?: StravaPushAuth;
+    /** #417 — the upload itself. Tests pass a stub. */
+    stravaPush?: {
+      push: (
+        session: WorkoutSession,
+        bytes: Uint8Array,
+        auth: StravaPushAuth,
+        options?: StravaPushOptions,
+      ) => Effect.Effect<StravaPushed, StravaPushError>;
+    };
+    /** #1578 — the end-of-row screenshot for this row, if one was grabbed. */
+    screenshotFor?: (sessionId: string) => Promise<Blob | null>;
+    /** #1578 — keeps the screenshot and answers its public link. */
+    sessionMedia?: SessionMediaClient;
     /**
      * #1170 FR1 — subscribe to persistence failures emitted by the local
      * workout store. Defaults to the module singleton; tests swap in a
@@ -122,8 +146,14 @@
     race = null,
     onFullResults,
     c2Preference = c2PushPreferenceStore,
-    c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
+    c2Auth = sharedC2Auth(),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
+    stravaPreference = stravaPushPreferenceStore,
+    syncStravaPreference = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
+    stravaAuth = sharedStravaAuth(),
+    stravaPush = sharedStravaPush(),
+    screenshotFor = rowScreenshotFor,
+    sessionMedia = sharedSessionMedia(),
     subscribeSaveFailures = defaultOnSaveFailure,
     retrySave = defaultSaveCompletedSession,
     reportCrash = (input) => {
@@ -208,7 +238,8 @@
     // Phase 5 — chain the Logbook push onto a successful save when the
     // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
     // Guest and demo rows are already ruled out by `canUpload` above.
-    if (c2Preference.isEnabled() && c2Auth.isLinked) {
+    // A new tab has no link in sessionStorage yet: recover it from D1 first.
+    if (c2Preference.isEnabled() && (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null)) {
       await pushToC2();
     }
   }
@@ -227,8 +258,47 @@
     }
   }
 
-  async function handleDownload() {
+  // #417 — Strava is a profile setting, not a button: when the athlete has
+  // said yes, every finished signed-in row goes up as soon as the summary
+  // shows, whether or not it is saved to intervals.icu. Demo and guest rows
+  // never reach it (`canUpload`). Strava's external_id makes a repeat a no-op.
+  let stravaStatus = $state<
+    | { phase: 'off' }
+    | { phase: 'pushing' }
+    | { phase: 'pushed'; url: string; result: StravaPushed['status'] }
+    | { phase: 'error'; message: string }
+  >({ phase: 'off' });
+
+  async function pushToStrava(): Promise<void> {
+    stravaStatus = { phase: 'pushing' };
     const bytes = await encode(session);
+    // #1578 — Strava's API takes no photos, so the finish screenshot goes
+    // up to VirtualRow and the description links it. No screenshot, no link.
+    const shot = await screenshotFor(session.id).catch(() => null);
+    const shotUrl = shot ? await Effect.runPromise(sessionMedia.upload(session.id, shot)) : null;
+    const outcome = await runEither(stravaPush.push(session, bytes, stravaAuth, { description: stravaDescription(shotUrl) }));
+    if (Either.isRight(outcome)) {
+      stravaStatus = { phase: 'pushed', url: outcome.right.activityUrl, result: outcome.right.status };
+    } else if (outcome.left._tag === 'StravaNotLinked') {
+      // Setting on but no link on this device or in D1: say nothing rather
+      // than nag on every row; the profile page shows the state.
+      stravaStatus = { phase: 'off' };
+    } else {
+      stravaStatus = { phase: 'error', message: outcome.left.message };
+    }
+  }
+
+  onMount(() => {
+    if (!canUpload || !hasSamples) return;
+    void syncStravaPreference()
+      .catch(() => undefined)
+      .then(() => (stravaPreference.isEnabled() ? pushToStrava() : undefined));
+  });
+
+  async function handleDownload() {
+    // #1574 D4-b — a demo row's activity name says it is simulated.
+    const named = isDemo ? { ...session, routeName: `Simulated demo - ${session.routeName}` } : session;
+    const bytes = await encode(named);
     triggerBlobDownload(bytes as BlobPart, 'application/octet-stream', activityFileName(session));
   }
 
@@ -415,6 +485,24 @@
     {:else if c2Status.phase === 'error'}
       <p class="session-summary-error" role="alert" data-testid="session-summary-c2-error">
         Concept2 Logbook push failed: {c2Status.message}
+      </p>
+    {/if}
+
+    {#if stravaStatus.phase === 'pushing'}
+      <p class="session-summary-saved" data-testid="session-summary-strava-pushing">Posting to Strava…</p>
+    {:else if stravaStatus.phase === 'pushed'}
+      <p class="session-summary-saved" data-testid="session-summary-strava-pushed">
+        {stravaStatus.result === 'already-uploaded'
+          ? 'This row is already on Strava.'
+          : stravaStatus.result === 'processing'
+            ? 'Sent to Strava. It will appear there in a moment.'
+            : 'Posted to Strava.'}
+        <a href={stravaStatus.url} target="_blank" rel="noreferrer">View on Strava</a>
+      </p>
+    {:else if stravaStatus.phase === 'error'}
+      <p class="session-summary-error" role="alert" data-testid="session-summary-strava-error">
+        Strava upload failed: {stravaStatus.message}
+        <button type="button" class="btn-session-retry" data-testid="session-summary-strava-retry" onclick={pushToStrava}>Retry</button>
       </p>
     {/if}
 

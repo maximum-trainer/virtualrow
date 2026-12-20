@@ -16,6 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
+  import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -288,6 +289,10 @@
   $effect(() => {
     if (auth.user?.id) void sharedPresenceOptInSync()?.sync();
   });
+  // #417 — so is the "post my rows to Strava" setting.
+  $effect(() => {
+    if (auth.user?.id) void sharedStravaPushSync()?.sync();
+  });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);
   });
@@ -305,10 +310,14 @@
   // the course and show the Row screen (App.tsx's deep-link effect, held until
   // auth is ready so a shared link survives a sign-in round trip).
   $effect(() => {
-    deepLink.run(!auth.isLoading, (route) => {
-      routes.routeImported(route);
-      void goto(`${base}/`);
-    });
+    deepLink.run(
+      !auth.isLoading,
+      (route) => {
+        routes.routeImported(route);
+        void goto(`${base}/`);
+      },
+      { guest: !auth.user },
+    );
   });
 
   // The three screens, as App.tsx's ViewMode. Derived from the route so the

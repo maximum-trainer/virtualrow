@@ -15,6 +15,8 @@
     socialImageAlt: string;
     nav: readonly Link[];
     footerLinks: readonly Link[];
+    /** #1395 — "Buy me a coffee", from `site.supportUrl` in content.json. */
+    support: Link;
     modal?: boolean;
     extraScript?: string;
     children: Snippet;
@@ -28,6 +30,7 @@
     socialImageAlt,
     nav,
     footerLinks,
+    support,
     modal = false,
     extraScript = '',
     children,
@@ -92,6 +95,7 @@
           {/if}
         </li>
       {/each}
+      <li><a href={support.href} target="_blank" rel="noopener">{support.label}</a></li>
     </ul>
   </div>
 </footer>

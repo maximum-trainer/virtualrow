@@ -55,6 +55,7 @@ jobs:
     name: GPU jobs gate (main only, from 2027-01-01)
     if: github.event_name != 'pull_request' || github.event.label.name == 'regen-marketing-shots'
     runs-on: ubuntu-24.04
+    permissions: {}
     outputs:
       enabled: ${{ steps.decide.outputs.enabled }}
     steps:

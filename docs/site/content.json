@@ -6,7 +6,9 @@
     "socialImage": "/virtualrow/screenshot-rower-3d-golden-canvas.png",
     "socialImageAlt": "A single scull at golden hour in VirtualRow, with the live rowing HUD",
     "canonical": "https://maximum-trainer.github.io/virtualrow/",
-    "repoUrl": "https://github.com/maximum-trainer/virtualrow"
+    "repoUrl": "https://github.com/maximum-trainer/virtualrow",
+    "supportUrl": "https://buymeacoffee.com/sandeater",
+    "supportLabel": "Buy me a coffee"
   },
   "nav": [
     {
