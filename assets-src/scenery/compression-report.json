@@ -2213,9 +2213,9 @@
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
       "bytesBefore": 1249024,
-      "bytesAfter": 300988,
+      "bytesAfter": 296688,
       "trianglesBefore": 52980,
-      "trianglesAfter": 41444,
+      "trianglesAfter": 41340,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2230,9 +2230,9 @@
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
       "bytesBefore": 1281464,
-      "bytesAfter": 302728,
+      "bytesAfter": 298788,
       "trianglesBefore": 54832,
-      "trianglesAfter": 41782,
+      "trianglesAfter": 41678,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2247,9 +2247,9 @@
     "scull": {
       "path": "public/assets/boat/scull.glb",
       "bytesBefore": 247228,
-      "bytesAfter": 62088,
+      "bytesAfter": 57972,
       "trianglesBefore": 8256,
-      "trianglesAfter": 5594,
+      "trianglesAfter": 5490,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -5314,9 +5314,9 @@
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
       "bytesBefore": 2898696,
-      "bytesAfter": 665956,
+      "bytesAfter": 662664,
       "trianglesBefore": 140176,
-      "trianglesAfter": 140176,
+      "trianglesAfter": 140072,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,
@@ -5331,9 +5331,9 @@
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
       "bytesBefore": 2931132,
-      "bytesAfter": 678044,
+      "bytesAfter": 674944,
       "trianglesBefore": 142028,
-      "trianglesAfter": 142028,
+      "trianglesAfter": 141924,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,
@@ -5348,9 +5348,9 @@
     "scull.lod0_hq": {
       "path": "public/assets/boat/scull.lod0_hq.glb",
       "bytesBefore": 1896852,
-      "bytesAfter": 417744,
+      "bytesAfter": 414420,
       "trianglesBefore": 95452,
-      "trianglesAfter": 95452,
+      "trianglesAfter": 95348,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,
