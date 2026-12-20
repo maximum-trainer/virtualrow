@@ -53,6 +53,14 @@ describe('shipGameSession (#1086)', () => {
     expect(payload['deployEnv']).toBeDefined();
   });
 
+  // #1612 FR1 — the Worker reads `account` to tell guest rows apart.
+  it('sends whether the row was a guest\'s', () => {
+    const sendBeacon = vi.fn((_url: string, _body: string) => true);
+    shipGameSession({ ...INPUT, account: 'guest', outcome: 'abandoned' }, { prefs: PREFS, apiBaseUrl: 'https://api.test', sendBeacon });
+    const body = sendBeacon.mock.calls[0]?.[1] ?? '{}';
+    expect(JSON.parse(body)).toMatchObject({ account: 'guest', outcome: 'abandoned' });
+  });
+
   it('is a no-op when the user has opted out', () => {
     localStorage.setItem(GAME_TELEMETRY_ENABLED_KEY, 'false');
     const sendBeacon = vi.fn(() => true);
