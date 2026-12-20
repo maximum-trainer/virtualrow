@@ -12,6 +12,7 @@ import {
 import { WATER_EFFECTS_WGSL } from '../plan/waterEffects';
 import { WATER_SSR_WGSL } from '../plan/waterSsr';
 import { KELVIN_WGSL, buildKelvinField } from '../plan/kelvinWake';
+import { PANORAMA_WGSL } from '../plan/horizonPanorama';
 import waterWgsl from './water.wgsl?raw';
 
 import type { ShadowResources } from './bank';
@@ -36,6 +37,7 @@ export const WATER_SHADER_CODE =
   WATER_EFFECTS_WGSL +
   WATER_SSR_WGSL +
   KELVIN_WGSL +
+  PANORAMA_WGSL +
   waterWgsl;
 
 /** Position (`float32x3`) in buffer 0, shore distances (`float32x2`) in buffer 1. */
@@ -65,7 +67,7 @@ export interface WaterBindingInputs {
 }
 
 export interface WaterBindings {
-  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch, shoreline field). */
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch, shoreline field, horizon panorama). */
   apply(pass: GPURenderPassEncoder): void;
   /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
@@ -73,6 +75,8 @@ export interface WaterBindings {
   setRippleInput(view: GPUTextureView): void;
   /** #1601 — the shoreline field (distance, canopy); a 1×1 stand-in until then. */
   setShoreField(view: GPUTextureView): void;
+  /** #1600 — the horizon panorama; a clear 1×1 stand-in (nothing to reflect) until then. */
+  setPanorama(view: GPUTextureView): void;
   dispose(): void;
 }
 
@@ -122,6 +126,8 @@ export const createWaterBindings = (
   let rippleView = standInRipple.createView();
   const standInShore = standIn(`${label}-shore-standin`, 'rg8unorm');
   let shoreView = standInShore.createView();
+  const standInPanorama = standIn(`${label}-panorama-standin`, 'rgba16float');
+  let panoramaView = standInPanorama.createView();
   const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
       label: `${label}-ssr`,
@@ -133,6 +139,7 @@ export const createWaterBindings = (
         { binding: 3, resource: kelvinSampler },
         { binding: 4, resource: rippleView },
         { binding: 5, resource: shoreView },
+        { binding: 6, resource: panoramaView },
       ],
     });
   let reflectionBindGroup = reflectionGroup(colourView, depthView);
@@ -156,11 +163,16 @@ export const createWaterBindings = (
       shoreView = view;
       reflectionBindGroup = reflectionGroup(colourView, depthView);
     },
+    setPanorama(view) {
+      panoramaView = view;
+      reflectionBindGroup = reflectionGroup(colourView, depthView);
+    },
     dispose() {
       standInColour.destroy();
       standInDepth.destroy();
       standInRipple.destroy();
       standInShore.destroy();
+      standInPanorama.destroy();
       kelvinTexture.destroy();
     },
   };

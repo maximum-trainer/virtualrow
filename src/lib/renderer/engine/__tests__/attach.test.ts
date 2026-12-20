@@ -130,8 +130,9 @@ describe('attach', () => {
     // the colour-pass count drops by one.) Rain overlay is opt-in
     // (default off) and is not counted here. #731 FR3 — plus the MSAA
     // depth resolve at medium (the test tier). #1134 FR1 — plus the
-    // water SSR capture, which is on from medium upward.
-    expect(renderer._telemetry.renderStats.draws).toBe(12);
+    // water SSR capture, which is on from medium upward. #1600 — plus the
+    // first slice of the horizon panorama's bake (medium and up).
+    expect(renderer._telemetry.renderStats.draws).toBe(13);
     renderer.dispose();
   });
 

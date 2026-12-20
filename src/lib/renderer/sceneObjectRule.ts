@@ -32,6 +32,7 @@ export interface GeometryAllowlistEntry {
 
 /** Sorted by path; one entry per file. */
 export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
+  { file: 'src/lib/renderer/engine/horizonPanorama.ts', role: 'infrastructure', reason: '#1600 — re-draws the kit\'s static casters into the horizon panorama the water reflects.' },
   { file: 'src/lib/renderer/engine/msaa.ts', role: 'infrastructure', reason: 'Resolves the multisampled target with a full-screen triangle.' },
   { file: 'src/lib/renderer/engine/postFx.ts', role: 'infrastructure', reason: 'Bloom, SSAO, DOF and FXAA full-screen passes.' },
   { file: 'src/lib/renderer/engine/sceneryMeshBuffers.ts', role: 'kit', reason: 'Uploads the decoded kit GLB vertex and index buffers.' },
