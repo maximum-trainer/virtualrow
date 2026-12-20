@@ -53,7 +53,7 @@ import {
 import { OnWaterRide, storedOnWaterSettings, type OnWaterSettings } from './onWaterRide';
 import { progressForFinishedRow } from './progressOnFinish';
 import type { RowProgress } from '../adapters/progressStore';
-import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
+import { shipGameSession, type DeviceKind, type Outcome } from '../adapters/gameSessionTelemetry';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
 import { demoteAutoTier } from '../adapters/autoTierStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
@@ -170,6 +170,11 @@ export interface RideSessionDeps {
   demoteAutoTier: (from: RowPerformanceSummary['tier']) => void;
   /** #1145 — Erg / On-water mode, factor and headwind (the stored choices by default). */
   onWaterSettings: () => OnWaterSettings;
+  /**
+   * #1612 FR2 — run `cb` when the page goes away (`pagehide`); returns the
+   * teardown. Injected so a test can fire it. Optional for older fakes.
+   */
+  onPageHide?: (cb: () => void) => () => void;
 }
 
 const defaultDeps = (): RideSessionDeps => ({
@@ -188,6 +193,11 @@ const defaultDeps = (): RideSessionDeps => ({
   rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
   demoteAutoTier: (from) => demoteAutoTier(from),
   onWaterSettings: storedOnWaterSettings,
+  onPageHide: (cb) => {
+    if (typeof window === 'undefined') return () => undefined;
+    window.addEventListener('pagehide', cb);
+    return () => window.removeEventListener('pagehide', cb);
+  },
 });
 
 export class RideSessionStore {
@@ -615,8 +625,14 @@ export class RideSessionStore {
     this.#deps.bluetoothService.on('data', onPm5);
     this.#deps.ftmsBluetoothService.on('data', onFtms);
     this.#deps.heartRateBluetoothService.on('heartRate', onHr);
+    // #1612 FR2 — a row the rower leaves by closing the tab or navigating
+    // away still counts: it goes as `abandoned`. If the page comes back
+    // from the back/forward cache and the row finishes, its `completed`
+    // beacon replaces this one on the Worker.
+    const offPageHide = this.#deps.onPageHide?.(() => this.#shipAbandonedRow()) ?? (() => undefined);
 
     return () => {
+      offPageHide();
       this.#deps.bluetoothService.off('data', onPm5);
       this.#deps.ftmsBluetoothService.off('data', onFtms);
       this.#deps.heartRateBluetoothService.off('heartRate', onHr);
@@ -871,7 +887,13 @@ export class RideSessionStore {
 
     const discard = this.#discarding;
     this.#discarding = false;
-    if (!completed || discard) return;
+    if (!completed) return;
+    // #1612 FR2 — a discarded row is not kept, but it was rowed: it counts
+    // as `abandoned` in the usage telemetry.
+    if (discard) {
+      this.#shipRow(completed, wasDemo, 'abandoned');
+      return;
+    }
     // #1578 — grab the scene as the row ends, before the row screen goes,
     // for the Strava post. Signed-in, non-demo rows only (the ones posted).
     if (!wasDemo && !completed.isGuest) captureRowScreenshot(completed.id);
@@ -882,42 +904,10 @@ export class RideSessionStore {
 
     // #1086 — fire-and-forget session-level telemetry; no-op when opted out
     // or when no API base URL is configured (guests and signed-in alike).
-    try {
-      const deviceKind: DeviceKind = wasDemo
-        ? 'demo'
-        : completed.rowerType === 'ftms'
-          ? 'ftms-ble'
-          : completed.rowerType === 'pm5'
-            ? 'pm5-ble'
-            : 'unknown';
-      const startedAt = completed.startTime.getTime();
-      const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
-      const perf = this.#deps.rowPerformance.read();
-      // #1187 FR5 — the governor spent its cheaper steps: the next row on
-      // `auto` starts a tier lower rather than rebuilding this one mid-row.
-      if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
-      this.#deps.shipGameSession({
-        id: completed.id,
-        startedAt,
-        endedAt,
-        elapsedMs: Math.max(0, endedAt - startedAt),
-        routeId: completed.routeId,
-        routeName: completed.routeName,
-        selectedDurationS: completed.duration > 0 ? Math.round(completed.duration) : null,
-        playerCount: 1,
-        deviceKind,
-        deviceLabel: null,
-        tier: perf?.tier ?? null,
-        outcome: 'completed',
-        renderScale: perf ? perf.renderScale : null,
-        governorSteps: perf ? perf.governorSteps : null,
-        frameP50Ms: perf ? perf.frameP50Ms : null,
-        frameP95Ms: perf ? perf.frameP95Ms : null,
-        gpuP95Ms: perf ? perf.gpuP95Ms : null,
-      });
-    } catch (err) {
-      console.warn('[RideSession] game-telemetry ship failed:', err);
-    }
+    const perf = this.#shipRow(completed, wasDemo, 'completed');
+    // #1187 FR5 — the governor spent its cheaper steps: the next row on
+    // `auto` starts a tier lower rather than rebuilding this one mid-row.
+    if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
 
     if (completed.isGuest) {
       this.guestCompletedSession = completed;
@@ -956,6 +946,59 @@ export class RideSessionStore {
   discardWorkout(): void {
     this.#discarding = true;
     this.endWorkout();
+  }
+
+  /**
+   * #1086 / #1612 — one session beacon for `row`. Returns the row's draw
+   * cost so the caller can act on it. Never throws: telemetry must not get
+   * in the way of ending a row.
+   */
+  #shipRow(row: WorkoutSession, wasDemo: boolean, outcome: Outcome): RowPerformanceSummary | null {
+    try {
+      const deviceKind: DeviceKind = wasDemo
+        ? 'demo'
+        : row.rowerType === 'ftms'
+          ? 'ftms-ble'
+          : row.rowerType === 'pm5'
+            ? 'pm5-ble'
+            : 'unknown';
+      const startedAt = row.startTime.getTime();
+      // Wall-clock time: `deps.now` is a monotonic frame clock, not epoch ms.
+      const endedAt = Math.max(startedAt, row.endTime ? row.endTime.getTime() : Date.now());
+      const perf = this.#deps.rowPerformance.read();
+      this.#deps.shipGameSession({
+        id: row.id,
+        startedAt,
+        endedAt,
+        elapsedMs: endedAt - startedAt,
+        routeId: row.routeId,
+        routeName: row.routeName,
+        selectedDurationS: row.duration > 0 ? Math.round(row.duration) : null,
+        playerCount: 1,
+        deviceKind,
+        deviceLabel: null,
+        tier: perf?.tier ?? null,
+        outcome,
+        renderScale: perf ? perf.renderScale : null,
+        governorSteps: perf ? perf.governorSteps : null,
+        frameP50Ms: perf ? perf.frameP50Ms : null,
+        frameP95Ms: perf ? perf.frameP95Ms : null,
+        gpuP95Ms: perf ? perf.gpuP95Ms : null,
+        account: row.isGuest ? 'guest' : 'signed-in',
+      });
+      return perf;
+    } catch (err) {
+      console.warn('[RideSession] game-telemetry ship failed:', err);
+      return null;
+    }
+  }
+
+  /** #1612 FR2 — the page is going away mid-row: ship the row as abandoned. */
+  #shipAbandonedRow(): void {
+    if (this.#session.sessionState === 'idle') return;
+    const row = this.#deps.workoutService.getCurrentSession();
+    if (!row) return;
+    this.#shipRow(row, this.#session.isDemoMode, 'abandoned');
   }
 
   /** #1514 FR4 — is this race's row the one finished on this device? */
