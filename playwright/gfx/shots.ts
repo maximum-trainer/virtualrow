@@ -113,6 +113,18 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     time: 12.5,
     viewport: PHONE,
   },
+  {
+    // The rower's own view, facing astern: the stern deck, the water behind,
+    // the crews following and the banks (GFX_SURVEY=cockpit, 2026-12-21).
+    id: 'cockpit-crews-midday',
+    focus: 'The rower\'s view astern: stern deck, wake, following crews, banks',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'cockpit',
+    progress: 0.55,
+    time: 12.5,
+    viewport: DESKTOP,
+  },
 ];
 
 export interface GfxVariant {
