@@ -214,7 +214,7 @@ Splatting needs textured ground: relax the rule for the terrain path.
 | Flag | What |
 |---|---|
 | `water-shoreline` | Depth-faded colour near the banks, a foam line, refraction |
-| `water-contact` | Water darkens where a hull, blade, buoy or pier meets it (added) |
+| `water-contact` | Water darkens where a hull, blade, buoy or pier meets it (added; removed, superseded by `hull-contact`) |
 | `boat-waterline` | The boat floats on the drawn swell at its draft (added) |
 
 
@@ -285,9 +285,9 @@ drop.
 +0.05 to +0.07 ms on the desktop shots for at most 1.2 % of pixels changed,
 mostly a barely darker band under the hull in the side view, where
 `hull-contact` and `boat-waterline` already draw the waterline, and a little
-along the far bank. Verdict: superseded by `hull-contact`, left off and out
-of the stack; it can be deleted (shader block, flag, tests) when the branch
-is reviewed.
+along the far bank. Verdict: superseded by `hull-contact`. Removed (flag,
+shader block, constants, tests); the stack renders the same, pixel for
+pixel (reports/gfx/rmc1 against halo1).
 
 `water-reflections` retuned: the kit mirror was switched off on water
 within 8 m of the camera (fading in by 20 m), for the chase camera's view

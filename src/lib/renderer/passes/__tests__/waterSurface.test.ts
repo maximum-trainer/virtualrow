@@ -214,26 +214,16 @@ describe('broken-up surface (water-detail)', () => {
   });
 });
 
-describe('contact shading (water-contact)', () => {
+describe('contact shading (water-contact, removed)', () => {
   const water = read('water.wgsl');
 
-  it('compiles the flag into the shader, off when omitted', async () => {
+  it('is gone: hull-contact replaced it (reports/gfx/contact9)', async () => {
     const { waterFeatureWgsl } = await import('../water');
-    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CONTACT: bool = false;');
-    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-contact').flags;
-    expect(waterFeatureWgsl(on)).toContain('const WATER_CONTACT: bool = true;');
-  });
-
-  it('darkens water beside a surface in the capture within a hand-span of its depth, only where the capture runs', () => {
-    expect(water).toContain('if (WATER_CONTACT && fx.flags.z > 0.5) {');
-    expect(water).toContain('col = col * (1.0 - CONTACT_STRENGTH * contact);');
-    // A fixed world radius, so a far hull is not ringed wider than a near one.
-    expect(water).toContain('let radiusPx = CONTACT_M * frame.proj[1][1] * 0.5 * sz.y / dMe;');
-    // After the Fresnel mix (body and reflection alike), before the sun lobe.
-    const at = water.indexOf('if (WATER_CONTACT && fx.flags.z > 0.5) {');
-    expect(at).toBeGreaterThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
-    expect(at).toBeLessThan(water.indexOf("// The sun's lobe"));
+    const { GRAPHICS_FEATURE_IDS } = await import('../../../scene/graphicsFeatures');
+    expect(GRAPHICS_FEATURE_IDS).not.toContain('water-contact');
+    expect(waterFeatureWgsl(undefined)).not.toContain('WATER_CONTACT:');
+    expect(water).not.toContain('WATER_CONTACT');
+    expect(water).not.toContain('CONTACT_M');
   });
 });
 
