@@ -300,3 +300,19 @@ describe('short ripples near the camera (water-capillary)', () => {
   });
 });
 
+
+describe('water-flat-strip: no folds where the swell tilts the strip triangles', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_FLAT_STRIP: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-flat-strip').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_FLAT_STRIP: bool = true;');
+  });
+
+  it('leaves the swell out of the geometry while the flag is on', () => {
+    expect(water).toContain('let dy = select(waterSwell(position.xz, frame.time), 0.0, WATER_FLAT_STRIP);');
+  });
+});

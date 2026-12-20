@@ -57,3 +57,17 @@ describe('createStripSurface', () => {
     expect(surface.at(0, 10, 0)).toBeNull();
   });
 });
+
+describe('water-flat-strip: the strip drawn without the swell', () => {
+  const strip = buildWaterStrip(null, { divisions: 8 });
+  const flat = createStripSurface(strip, { swell: false });
+
+  it('law: the boat floats on flat water wherever the strip is, at any time', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -19, max: 19, noNaN: true }), fc.double({ min: -349, max: -1, noNaN: true }), fc.double({ min: 0, max: 100, noNaN: true }), (x, z, t) => {
+        const at = flat.at(x, z, t)!;
+        return Math.abs(at.y - WATER_SURFACE_Y) < 1e-6 && Math.abs(at.gx) < 1e-9 && Math.abs(at.gz) < 1e-9;
+      }),
+    );
+  });
+});

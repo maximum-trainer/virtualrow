@@ -218,6 +218,7 @@ Splatting needs textured ground: relax the rule for the terrain path.
 | `water-contact` | Water darkens where a hull, blade, buoy or pier meets it (added; removed, superseded by `hull-contact`) |
 | `boat-waterline` | The boat floats on the drawn swell at its draft (added) |
 | `water-swell-mesh` | The swell drawn on a strip fine enough to hold it, so the river shows no straight folds (added, planned) |
+| `water-flat-strip` | The strip drawn without the swell: no folds, the boat level on the same flat water (added) |
 
 
 Status (2026-12-20): `water-reflections` is **experimental** (medium and up,
@@ -310,6 +311,16 @@ go (seam3); shading at the flat surface, TAA off and SSAO off leave them
 on flat water (`createStripSurface`), or a strip subdivided near the camera
 finely enough for a 7 m wave (a few metres a cell across a band of the
 river), with the boat on the same surface.
+
+Built the first option as `water-flat-strip` (added, **experimental**,
+from `basic`): the vertex stage leaves the swell out, and
+`createStripSurface(strip, { swell: false })` floats the boat on the same
+flat water. The folds go (reports/gfx/flat1, survey side 95), and the boat
+sits level instead of tilted with a triangle; the waves stay in the
+shading. What goes is the slow tilting of the whole river that the chase
+camera saw as a roll: an art call, so it stays off. GPU unchanged on every
+default shot (flat2). `water-swell-mesh` stays planned for a swell that
+is really drawn.
 
 ### Phase 5: Textured kit, ongoing
 

@@ -42,7 +42,12 @@ const CELL_M = 25;
  * The strip's triangles as `buildWaterStrip` indexes them — (L_i, R_i,
  * L_i+1) and (R_i, R_i+1, L_i+1) — bucketed on a grid for lookup.
  */
-export const createStripSurface = (strip: Pick<WaterStripGeometry, 'positions'>): StripSurface => {
+/**
+ * `water-flat-strip` (docs/graphics-roadmap.md) — `swell: false` when the
+ * water is drawn without the swell, so the boat floats on what is drawn.
+ */
+export const createStripSurface = (strip: Pick<WaterStripGeometry, 'positions'>, options: { swell: boolean } = { swell: true }): StripSurface => {
+  const swellAt = (x: number, z: number, t: number): number => (options.swell ? waterSwell(x, z, t) : 0);
   const p = strip.positions;
   const stations = Math.floor(p.length / 6);
   // Vertex v of the strip: station floor(v / 2), left (even) or right (odd).
@@ -92,9 +97,9 @@ export const createStripSurface = (strip: Pick<WaterStripGeometry, 'positions'>)
       const u = (dx * e2z - e2x * dz) / det;
       const v = (e1x * dz - dx * e1z) / det;
       if (u < -1e-9 || v < -1e-9 || u + v > 1 + 1e-9) continue;
-      const ha = vy(a) + waterSwell(ax, az, t);
-      const hb = vy(b) + waterSwell(vx(b), vz(b), t);
-      const hc = vy(c) + waterSwell(vx(c), vz(c), t);
+      const ha = vy(a) + swellAt(ax, az, t);
+      const hb = vy(b) + swellAt(vx(b), vz(b), t);
+      const hc = vy(c) + swellAt(vx(c), vz(c), t);
       const d1 = hb - ha;
       const d2 = hc - ha;
       // The plane through the three: h = ha + u·d1 + v·d2, with u, v linear in (x, z).

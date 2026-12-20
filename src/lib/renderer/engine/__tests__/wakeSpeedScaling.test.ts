@@ -192,7 +192,7 @@ describe('#1166 — water-pass wake rings scale their height with speed', () => 
 describe('#1166 — foam is not buried by the water swell', () => {
   it('the swell clearance covers the water pass vertex swell plus the foam bias', () => {
     // The water vertex stage calls `waterSwell` (plan/waterSwell.ts).
-    expect(wgslSource('water.wgsl')).toContain('let dy = waterSwell(position.xz, frame.time);');
+    expect(wgslSource('water.wgsl')).toContain('let dy = select(waterSwell(position.xz, frame.time), 0.0, WATER_FLAT_STRIP);');
     const m = WATER_SWELL_WGSL.match(/return sin\(w\) \* ([0-9.]+) \+ sin\([^)]*\) \* ([0-9.]+);/);
     expect(m, 'waterSwell amplitude').not.toBeNull();
     const swell = Number(m?.[1]) + Number(m?.[2]);
