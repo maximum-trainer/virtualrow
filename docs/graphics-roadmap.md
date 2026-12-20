@@ -417,6 +417,13 @@ sky gradient is flat, so the ripples only show by the clouds they mirror.
 With `water-body` the phone chase view gains drifting cloud-lit patches.
 A/B twice (reports/gfx/cloff1-2, clon1-2): +0.03 ms on the phone shots,
 +0.05-0.08 ms on desktop high.
+Later a route survey (reports/gfx/survey2) showed oil-slick rings in the
+near water: 1200 m up, a few degrees of ripple moved the deck sample
+hundreds of metres, folding each cloud's cover edge into bands of cloud
+tint and blue sky. Bisected to `sky-world` (reports/gfx/rings1-2). The deck
+is now mirrored off the ripples' mean (`CLOUD_RIPPLE` 0.25, like the SSR's
+`SSR_RIPPLE`): soft cloud shapes, no rings (reports/gfx/rings3), GPU
+unchanged.
 
 `wake-natural` (**experimental**, from `low`): the lab's frozen frames never
 showed the wake, but in motion (`GFX_MOTION=1`, reports/gfx/motion1) the
