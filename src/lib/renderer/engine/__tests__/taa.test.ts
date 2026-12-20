@@ -127,3 +127,18 @@ describe('taa targets (renderTargets)', () => {
     for (const s of scenes) expect(s).toContain('GPUTextureUsage.COPY_DST');
   });
 });
+
+describe('taa resolve (taa.wgsl)', () => {
+  it('drops the history where last frame showed another surface: an oar over water', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'passes', 'taa.wgsl'), 'utf8');
+    // The history carries each frame's depth in alpha…
+    expect(wgsl.match(/return vec4<f32>\([^;]*, depthHere\);/g)?.length).toBe(4);
+    // …and a mismatch against the reprojected depth keeps this frame only.
+    expect(wgsl).toContain('let depthHere = 1.0 - textureLoad(depthTex, px, 0);');
+    expect(wgsl).toContain('if (abs(histDepth - expected) > TAA_DEPTH_TOLERANCE * max(expected, 1e-5)) {');
+    expect(wgsl.indexOf('let histDepth')).toBeLessThan(wgsl.indexOf('let clipped'));
+  });
+});
