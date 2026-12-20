@@ -239,6 +239,24 @@ melt into the horizon colour. GPU +0.4 %.
 sky's horizon colour by distance, with wavelength-dependent extinction and a
 Mie glow toward the sun at medium and up (#893 FR2). Not worth a second pass.
 
+**The whole experimental stack** (2026-12-20, reports/gfx/stack1, Radeon VII):
+`camera-framing, sky-ibl, scenery-pbr, foliage-cards, water-reflections,
+water-shoreline, water-detail, bank-detail, sky-world` against every flag off.
+Palette +9.1 %, colourfulness +3.7 %, contrast +5.4 %, 56 % of pixels changed.
+GPU p50 1.71 → 2.03 ms (+19 %), most of it the card trees at high:
+
+| Shot | Off (ms) | All (ms) |
+|---|---|---|
+| phone-chase-low | 0.80 | 0.84 |
+| phone-chase-medium | 1.14 | 1.25 |
+| high-water-dawn | 1.70 | 1.80 |
+| side-bank-overcast | 2.03 | 2.37 |
+| bow-crew-midday | 2.01 | 2.49 |
+| chase-bank-golden | 2.09 | 2.71 |
+| chase-bridge-midday | 2.18 | 2.75 |
+
+Next: confirm on a real phone, then graduate flags to `ready` by `minTier`.
+
 Note on `dynamic-resolution` (phase 6): the render-scale governor
 (#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
 on integrated GPUs. What is left is tuning it on a phone.
