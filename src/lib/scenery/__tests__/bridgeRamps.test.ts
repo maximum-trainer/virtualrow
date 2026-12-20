@@ -7,7 +7,7 @@ import {
   rampFootprint,
   embankmentHedges,
   HEDGE_MODEL,
-  HEDGE_TREE_MODEL,
+  HEDGE_TREE_MODELS,
   HEDGE_SPACING_METRES,
   RAMP_GRADIENT,
   type RampWorld,
@@ -313,7 +313,7 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
 
   it('grows each shrub on the lower slope or just past the toe, at the slope\'s height there', () => {
     for (const h of hedges) {
-      expect([HEDGE_MODEL, HEDGE_TREE_MODEL]).toContain(h.id);
+      expect([HEDGE_MODEL, ...HEDGE_TREE_MODELS]).toContain(h.id);
       const piece = embankments.find((q) => Math.abs(local(q, h.position[0], h.position[2]).along) <= 5 * q.scaleX + 1e-6)!;
       const toe = 14 * piece.scaleZ;
       const crest = 5 * piece.scaleZ;
@@ -321,7 +321,8 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
       expect(across).toBeGreaterThan(crest + (toe - crest) * 0.25);
       expect(across).toBeLessThan(toe + 2);
       expect(h.position[1]).toBeCloseTo(slopeHeight(piece, across), 6);
-      expect(h.scale).toBeGreaterThan(0.4);
+      // The oak's model is a quarter taller than the birch's, so its scale runs lower.
+      expect(h.scale).toBeGreaterThan(0.35);
       expect(h.scale).toBeLessThan(1.2);
     }
   });
@@ -337,6 +338,12 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
     });
     expect(planted.length).toBeGreaterThan(5);
     for (const h of planted) expect(wetFoot(h.position[0], h.position[2])).toBe(false);
+  });
+
+  it('mixes its trees like a real hedgerow: field maple, oak and birch, not one species in a row', () => {
+    expect(HEDGE_TREE_MODELS).toEqual(['e20-field-maple', 'e04-english-oak', 'e06-white-birch']);
+    const species = new Set(hedges.filter((h) => HEDGE_TREE_MODELS.includes(h.id)).map((h) => h.id));
+    expect(species.size).toBe(3);
   });
 
   it('grows in clumps with gaps, not an even row: some neighbours close, some slots empty', () => {
@@ -359,7 +366,7 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
   });
 
   it('stands a tree in the hedgerow now and then, so it reads past the scrub\'s draw distance', () => {
-    const trees = hedges.filter((h) => h.id === HEDGE_TREE_MODEL).length;
+    const trees = hedges.filter((h) => HEDGE_TREE_MODELS.includes(h.id)).length;
     expect(trees / hedges.length).toBeGreaterThan(0.1);
     expect(trees / hedges.length).toBeLessThan(0.4);
   });

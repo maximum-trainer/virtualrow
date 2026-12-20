@@ -535,6 +535,12 @@ of diamonds. At 10–30 px a small octahedron reads as a diamond, and the
 budget leaves no room for rounder lobes. The birch's lollipop look is its
 leaf-card crown, a model question for `build-tree-cards.mjs`.
 
+Instead the hedgerow mixes its trees (reports/gfx/hedge11): field maple
+40 %, oak 30 %, birch 30 %, as real hedgerow standards are, each with its
+own scale range (the oak's lower, its model a quarter taller). The far row
+now reads as broad, varied crowns rather than a planted avenue of birches.
+No added cost (the run came out 0.08–0.11 ms lower, which is noise).
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast

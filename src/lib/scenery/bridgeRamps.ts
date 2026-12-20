@@ -446,9 +446,16 @@ export const HEDGE_MODEL = 'e09-alder-scrub';
 /**
  * About one plant in four is a tree: scrub is ground detail, drawn only to
  * 250 m, and a hedgerow's standard trees carry it past that (to 400 m, then
- * as their far form).
+ * as their far form). Mixed as a real hedgerow's are, mostly field maple and
+ * oak with some birch: one species in a row read as a planted avenue. Each
+ * with its scale range, the oak's smaller since its model is taller.
  */
-export const HEDGE_TREE_MODEL = 'e06-white-birch';
+const HEDGE_TREES: readonly { id: string; upTo: number; scale: readonly [number, number] }[] = [
+  { id: 'e20-field-maple', upTo: 0.4, scale: [0.5, 0.9] },
+  { id: 'e04-english-oak', upTo: 0.7, scale: [0.38, 0.68] },
+  { id: 'e06-white-birch', upTo: 1, scale: [0.45, 0.85] },
+];
+export const HEDGE_TREE_MODELS: readonly string[] = HEDGE_TREES.map((t) => t.id);
 const HEDGE_TREE_SHARE = 0.25;
 export const HEDGE_SPACING_METRES = 8;
 /** The embankment's authored half width at its crest (its 10 m top). */
@@ -521,12 +528,15 @@ export const embankmentHedges = (
               break;
             }
             if (!placed) return;
-            const tree = hedgeHash(s * 7.3, i + side) < HEDGE_TREE_SHARE;
+            const size = hedgeHash(i, s);
+            const tree = hedgeHash(s * 7.3, i + side) < HEDGE_TREE_SHARE
+              ? HEDGE_TREES.find((t) => hedgeHash(s * 2.9, i - side) < t.upTo)
+              : undefined;
             out.push({
-              id: tree ? HEDGE_TREE_MODEL : HEDGE_MODEL,
+              id: tree ? tree.id : HEDGE_MODEL,
               position: placed,
               rotationY: s * 2 * Math.PI,
-              scale: tree ? 0.45 + 0.4 * hedgeHash(i, s) : 0.6 + 0.6 * hedgeHash(i, s),
+              scale: tree ? tree.scale[0] + (tree.scale[1] - tree.scale[0]) * size : 0.6 + 0.6 * size,
             });
           });
         }
