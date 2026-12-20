@@ -55,6 +55,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'foliage-wind',
   'foliage-cards',
   'kit-facades',
+  'kit-ridges',
   'bank-grass',
   'terrain-heightmap',
   'terrain-splat',
@@ -120,6 +121,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
+  },
+  'kit-ridges': {
+    minTier: 'low',
+    phase: 5,
+    status: 'experimental',
+    summary: 'The backdrop hills two kilometres off are ridgelines with a broken crest, not smooth ellipsoid domes',
   },
   'kit-facades': {
     minTier: 'low',
@@ -229,6 +236,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'foliage-wind': partial['foliage-wind'] === true,
   'foliage-cards': partial['foliage-cards'] === true,
   'kit-facades': partial['kit-facades'] === true,
+  'kit-ridges': partial['kit-ridges'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,
