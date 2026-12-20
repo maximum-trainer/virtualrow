@@ -184,6 +184,8 @@ Splatting needs textured ground: relax the rule for the terrain path.
 | Flag | What |
 |---|---|
 | `water-shoreline` | Depth-faded colour near the banks, a foam line, refraction |
+| `water-contact` | Water darkens where a hull, blade, buoy or pier meets it (added) |
+| `boat-waterline` | The boat floats on the drawn swell at its draft (added) |
 
 
 Status (2026-12-20): `water-reflections` is **experimental** (medium and up,
@@ -218,6 +220,27 @@ its width wandering along the shore) in place of the sky the guard used to
 put there. GPU +0.3 %. A wide band computed from the reflected ray's run to
 the bank was tried and dropped: screen-derivative gradients of the shore
 distance are too noisy (blocky), and the SSR does that job now.
+
+`boat-waterline` (added to the plan, **experimental**, from `low`): the
+scull's origin is its waterline, but it was lifted 20 cm so the swell
+(±0.27 m, vertex-displaced) never came through the shell. The boat
+didn't ride the swell, so it hovered with daylight under it in a trough
+and still met crests. Now the CPU evaluates the same swell
+(`plan/waterSwell.ts`, one source with the shader) on the strip's
+triangles. The strip is one vertex per bank and a row every ~10 m, so the
+drawn surface is a plane per triangle, not the swell. The hull rests on it
+at bow, middle and stern (a triangle edge runs down the river) and
+pitches with it. It sits 12 cm above it (keel on the water, room for the
+stroke's trim). No roll: rolling the 3 m oar span buried a blade. The old
+lift stays on lake polygons and in the turning basins. Same GPU cost
+(reports/gfx/float3, float4; in motion, float-motion).
+
+`water-contact` (added, **experimental**, from `medium`): eight taps in the
+SSR capture darken water within 0.45 m of a captured surface. Measured
++2 % GPU for little: a hull, seen from the chase camera, rarely has a
+captured surface that close in depth beside it; only the blades show it
+(reports/gfx/contact2). A candidate to drop unless a better test (a
+proper hull-footprint term once the boat's pose reaches the water) pays.
 
 ### Phase 5: Textured kit, ongoing
 

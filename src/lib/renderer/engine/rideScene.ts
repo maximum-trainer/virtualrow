@@ -102,6 +102,7 @@ import {
   fleetWaterHalfWidth,
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
+import { createStripSurface } from '../plan/waterSwell';
 import { lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
 import { basinBuoyPosition, basinTurnFor, basinsForCurve } from '../plan/basinFootprint';
 import { assetUrl } from '../../utils/assetUrl';
@@ -275,7 +276,11 @@ export const createRideScene = async (
   // A smoke page with no route lays its scenery out around the fallback
   // ribbon: nothing is taken out there.
   const hasRouteCurve = waterCurveSource !== fallbackCurveSource;
-  const routeWater = routeWaterFootprint(buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress }));
+  const routeStrip = buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress });
+  const routeWater = routeWaterFootprint(routeStrip);
+  // `boat-waterline` — the player's boat floats on the strip the water draws (`plan/waterSwell.ts`).
+  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip) : null;
+  const floatOnWater = floatOn ? (x: number, z: number) => floatOn.at(x, z, frame.time) : undefined;
   // #748 FR2 — the two turning-basin discs are water too: scenery and bank
   // triangles over them give way to the water pass that draws the discs
   // (#929). On the fallback smoke-page curve we still add them so smoke
@@ -1036,7 +1041,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       smoothedFrame?.laneOffsetM ?? 0, // #1404 FR1 — a regatta boat rows in its own lane
-      { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
+      { reversible: !!opts.reversible, motion: playerMotion, basinTurn, surface: floatOnWater },
     );
     // #1146 — the birds, the coach launch and the people on the bank.
     sceneLife.update(
