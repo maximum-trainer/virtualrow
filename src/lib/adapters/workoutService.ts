@@ -4,6 +4,7 @@ import type {
   Coordinate,
   HeartRateSample,
   PM5Data,
+  RowerType,
   Split,
   WorkoutProgress,
   WorkoutSession,
@@ -165,10 +166,11 @@ export class WorkoutService {
     routeId: string,
     routeName: string,
     structuredWorkoutId?: string,
-    rowerType?: 'pm5' | 'ftms',
+    rowerType?: RowerType,
     hrConnectedAtStart?: boolean,
     isGuest?: boolean,
     routeCoordinates?: Coordinate[],
+    smartRowWarmup?: PM5Data | null,
   ): WorkoutSession {
     const session: WorkoutSession = {
       // #1147 FR4 — two sessions started in the same millisecond (a quick
@@ -194,6 +196,14 @@ export class WorkoutService {
 
     this.currentSession = session;
     this.normaliser.reset();
+    // The pulley is already streaming. Baseline its counters before the first stroke.
+    if (rowerType === 'smartrow') {
+      this.normaliser.next({
+        distance: smartRowWarmup?.distance ?? 0,
+        strokeCount: smartRowWarmup?.strokeCount,
+        elapsedTime: 0,
+      });
+    }
     this.latestReading = null;
     this.restMetres = 0;
     this.restSeconds = 0;
@@ -226,7 +236,7 @@ export class WorkoutService {
     // 2 000 m / 8:00 piece watched 20 s before the first pull reported 8:20
     // and a slower average pace than the monitor. Fall back to wall-clock
     // only when no PM5 reading arrived at all.
-    if (this.currentSession.duration <= 0) {
+    if (this.currentSession.duration <= 0 && this.currentSession.rowerType !== 'smartrow') {
       this.currentSession.duration =
         Math.floor(
           (this.currentSession.endTime.getTime() -
@@ -428,6 +438,9 @@ export class WorkoutService {
       if (data.dragFactor != null) this.currentSession.dragFactor = data.dragFactor;
       return;
     }
+    if (this.currentSession.rowerType === 'smartrow' && !this.latestReading) {
+      this.currentSession.startTime = new Date();
+    }
     const reading = this.normaliser.next(data);
     this.updateSessionWithReading(reading);
   }
@@ -506,6 +519,7 @@ export class WorkoutService {
   updateSessionHeartRate(bpm: number, source: 'strap' | 'pm5' = 'strap') {
     if (!this.currentSession) return;
     const session = this.currentSession;
+    if (session.rowerType === 'smartrow' && !this.latestReading) return;
     if (!session.heartRateSamples) {
       session.heartRateSamples = [];
     }

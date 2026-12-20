@@ -55,6 +55,7 @@
   import { presenceRowState } from '$lib/domain/presenceWire';
   import { presenceMark } from '$lib/ui/presenceMark';
   import { presenceService as stubPresenceService } from '$lib/adapters/presenceService';
+  import { runEither } from '$lib/entry/runEffect';
   import { getServices } from '$lib/ui/servicesContext';
   import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
@@ -318,6 +319,11 @@
   // `auto` follows the intervals.icu profile, otherwise male. The engine stays
   // free of this policy — it just loads the GLB url the shell resolves.
   const resolvedCrew = $derived(resolveCrew(auth.user?.gender ?? null, crewPreference.preference));
+
+  const smartRow = getServices().smartRowBluetoothService;
+  const smartRowCurve = $derived(
+    session.smartRow.relativeCurve === ride.smartRowWarmupCurve ? null : session.smartRow.relativeCurve,
+  );
 
   // #1083 Phase 4 — wire the local presence publisher and the live-rowers
   // roster. The publisher's lifecycle is tied to the route: it opens a
@@ -754,7 +760,19 @@
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
-          {#if session.pm5WorkoutNotice}
+          {#if session.activeRowerType === 'smartrow' && !session.selectedRowerConnected}
+            <div class="activity-pm5-notice" role="status">
+              {session.smartRow.error ?? 'SmartRow disconnected. Pull the handle to wake the pulley.'}
+              <button
+                type="button"
+                class="btn btn-connect"
+                disabled={session.smartRow.status === 'connecting'}
+                onclick={() => void runEither(smartRow.connect())}
+              >
+                {session.smartRow.status === 'connecting' ? 'Connecting…' : 'Reconnect SmartRow'}
+              </button>
+            </div>
+          {:else if session.pm5WorkoutNotice}
             <!-- #1315 FR3 — once, when the PM5 could not take the workout. -->
             <p class="activity-pm5-notice" role="status" data-testid="pm5-workout-notice">
               {session.pm5WorkoutNotice}
@@ -787,8 +805,8 @@
             strokeVersion={ride.strokeVersion}
             splitTarget={workout.current ? targetSplitOf(workout.progress?.currentSegment) : null}
             target={hudTarget}
-            totalStrokes={ride.pm5Data?.strokeCount ?? null}
-            forceCurve={ride.pm5Data?.forceCurve ?? null}
+            totalStrokes={session.activeRowerType === 'smartrow' ? ride.reading?.strokes ?? null : ride.pm5Data?.strokeCount ?? null}
+            forceCurve={session.activeRowerType === 'smartrow' ? smartRowCurve : ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
             presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}

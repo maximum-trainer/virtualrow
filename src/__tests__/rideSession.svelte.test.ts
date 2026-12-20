@@ -20,6 +20,7 @@ vi.mock('../lib/ui/progressOnFinish', () => progress);
 const screenshot = vi.hoisted(() => ({ captureRowScreenshot: vi.fn() }));
 vi.mock('../lib/ui/rowScreenshot', () => screenshot);
 
+import { WorkoutService } from '../lib/adapters/workoutService';
 import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
 import type {
   RideSessionSession,
@@ -198,6 +199,59 @@ describe('RideSessionStore', () => {
     });
     stop();
     teardown();
+  });
+
+  function smartRowRide(warmup: PM5Data | null) {
+    let emit: (data: PM5Data) => void = () => {};
+    const workoutService = new WorkoutService();
+    const { ride, session } = setup({ deps: {
+      workoutService,
+      smartRowBluetoothService: {
+        snapshot: { status: 'connected', error: null, reading: warmup, relativeCurve: null },
+        on(_, listener) { emit = listener; },
+        off() { emit = () => {}; },
+      },
+    } });
+    const teardown = ride.init();
+    session.activeRowerType = 'smartrow';
+    session.sessionState = 'active';
+    session.sessionActive = true;
+    ride.onStarted(workoutService.startSession('r', 'Lake', undefined, 'smartrow', false, false, [], warmup));
+    return { ride, emit, teardown };
+  }
+
+  it.each([true, false])('excludes SmartRow warm-up counters (known at start: %s)', (known) => {
+    const warmup = packet({ elapsedTime: 40, distance: 125, power: 180, strokeCount: known ? 29 : 0 });
+    const { ride, emit, teardown } = smartRowRide(warmup);
+    emit({ ...warmup, elapsedTime: 54, distance: 124 });
+    emit({ ...warmup, elapsedTime: 55, distance: 124 });
+    expect(ride.pm5Data).toBeNull();
+    expect(ride.workoutElapsedTimeMs).toBe(0);
+    emit(packet({ elapsedTime: 60, distance: 137, power: 187, strokeCount: 30 }));
+    expect(ride.reading).toMatchObject({ d: 12, t: 0, strokes: known ? 1 : 0 });
+    emit(packet({ elapsedTime: 61, distance: 0, strokeCount: 0 }));
+    emit(packet({ elapsedTime: 63, distance: 142, power: 200, strokeCount: 31 }));
+    expect(ride.reading).toMatchObject({ d: 17, t: 3, strokes: known ? 2 : 1 });
+    // A reconnect can start the pulley counters from zero again.
+    emit(packet({ elapsedTime: 64, distance: 1, strokeCount: 0 }));
+    emit(packet({ elapsedTime: 66, distance: 6, strokeCount: 1 }));
+    expect(ride.reading).toMatchObject({ d: 22, strokes: known ? 3 : 2 });
+    teardown();
+  });
+
+  it('keeps the SmartRow clocks at zero until the first stroke and counts its metres without a warm-up', () => {
+    vi.useFakeTimers();
+    const { ride, emit, teardown } = smartRowRide(null);
+    ride.setActive(true);
+    vi.advanceTimersByTime(15_000);
+    expect(ride.workoutElapsedTimeMs).toBe(0);
+    expect(ride.ghostElapsedMs).toBe(0);
+    emit(packet({ elapsedTime: 18, distance: 2, strokeCount: 1, power: 90 }));
+    vi.advanceTimersByTime(1);
+    expect(ride.strokeAt).not.toBeNull();
+    expect(ride.reading).toMatchObject({ d: 2, t: 0, strokes: 1 });
+    teardown();
+    vi.useRealTimers();
   });
 
   it('feeds a simulated PM5 frame from the debug panel into the session', () => {
