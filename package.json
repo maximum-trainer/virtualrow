@@ -67,7 +67,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@garmin/fitsdk": "^21.214.0",
-    "@gltf-transform/core": "^4.5.0",
+    "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.0",
     "@gltf-transform/functions": "^4.5.0",
     "@playwright/test": "^1.65.2",
