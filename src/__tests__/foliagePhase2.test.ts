@@ -289,7 +289,7 @@ describe('#1185 GPU check fixes', () => {
     const mesh = readFileSync(resolve(__dirname, '../lib/renderer/passes/sceneryMesh.wgsl'), 'utf8');
     const sprite = readFileSync(resolve(__dirname, '../lib/renderer/passes/scenery.wgsl'), 'utf8');
     expect(mesh).toMatch(/winterLeafKept\(in\.worldPos, in\.worldDist\)/);
-    expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunLit\)/);
+    expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunVis\)/);
     expect(mesh).toMatch(/let bare = leaf && season == 3u && !evergreen;/);
     expect(mesh).toMatch(/if \(leaf && !bare\) \{/);
     for (const src of [mesh, sprite]) expect(src).not.toMatch(/0\.06711056[^\n]*WINTER_LEAF_SHARE/);
