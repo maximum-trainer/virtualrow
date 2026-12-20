@@ -182,6 +182,9 @@ export const createWaterPolygonPass = async ({
     setShoreField(view: GPUTextureView) {
       bindings.setShoreField(view);
     },
+    setPanorama(view: GPUTextureView) {
+      bindings.setPanorama(view);
+    },
     footprint: { positions: mesh.positions, indices: mesh.indices },
     name: 'water-polygon',
     encode(ctx: FrameContext) {

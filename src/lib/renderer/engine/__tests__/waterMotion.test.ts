@@ -118,3 +118,31 @@ describe('#1601 shoreline field', () => {
     expect(motion.update(frame()).shore).toBeNull();
   });
 });
+
+describe('#1600 the panorama rides with the water motion', () => {
+  const sources = () => ({
+    frameUniforms: {} as GPUBuffer,
+    lightingUniforms: {} as GPUBuffer,
+    scenery: { staticCasterVersion: 0, forEachShadowCasterIn: vi.fn() },
+  });
+
+  it('from medium: the bake goes first, then the ripples, both before the water', async () => {
+    const motion = await createWaterMotion(makeMockDevice(), 'medium', createPuddleDecalState(), undefined, sources());
+    expect(motion.passes.map((p) => p.name)).toEqual(['horizon-panorama', motion.pass!.name]);
+    const setPanorama = vi.fn();
+    motion.connect({ setPanorama });
+    const device = makeMockDevice();
+    for (let i = 0; i < 9; i += 1) {
+      motion.update(frame({ boatX: 0, boatZ: 0 }));
+      for (const p of motion.passes) p.encode({ encoder: device.createCommandEncoder() } as unknown as FrameContext);
+    }
+    expect(motion.update(frame({ boatX: 0, boatZ: 0 })).panorama).not.toBeNull();
+    expect(setPanorama).toHaveBeenCalledTimes(1);
+  });
+
+  it('low: no bake, the sky reflection stays (FR5)', async () => {
+    const motion = await createWaterMotion(makeMockDevice(), 'low', createPuddleDecalState(), undefined, sources());
+    expect(motion.passes).toEqual([]);
+    expect(motion.update(frame()).panorama).toBeNull();
+  });
+});

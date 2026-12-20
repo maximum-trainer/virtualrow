@@ -742,7 +742,7 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
-    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)]),
+    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }),
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
@@ -767,7 +767,7 @@ export const createRideScene = async (
     bankPass,
     sceneryPass,
     ...(waterSsrCapture ? [waterSsrCapture] : []),
-    ...(waterMotion.pass ? [waterMotion.pass] : []),
+    ...waterMotion.passes,
     waterPass,
     ...(waterDebugPass ? [waterDebugPass] : []),
     boatPass,
@@ -1074,7 +1074,7 @@ export const createRideScene = async (
     lastWakeTime = frame.time;
     // #894 FR1 wake rings; #1602 the Kelvin wedge and the blade-ripple patch.
     const motion = waterMotion.update({ boatX: wakeBx!, boatZ: wakeBz!, heading: boatPlacement.heading, speedMps: wakeSpeed, intensity: wakeIntensity, moving: wakeMoving, dt: wakeDt });
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity, motion.kelvin, motion.ripple, motion.shore);
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity, motion.kelvin, motion.ripple, motion.shore, motion.panorama);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by

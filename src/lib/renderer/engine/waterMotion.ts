@@ -10,6 +10,8 @@
 import type { FrameContext, Pass } from './frameGraph';
 import { computePipelineAsync } from './pipelineAsync';
 import { tierCapsFor } from './tierCaps';
+import { createHorizonPanorama, type PanoramaReceiver, type PanoramaSources } from './horizonPanorama';
+import type { PanoramaFx } from '../plan/horizonPanorama';
 import type { PuddleDecalState } from './puddleDecals';
 import { kelvinFxFor, type KelvinFx } from '../plan/kelvinWake';
 import { buildShoreField, canopyDiscs, type CanopyDisc, type ShoreGeometry } from '../plan/shoreField';
@@ -63,27 +65,31 @@ export interface WaterMotionFrame {
 }
 
 export interface WaterMotion {
-  /** The ripple compute pass (null below medium); goes before the water. */
+  /** The ripple compute pass (null below medium). */
   readonly pass: Pass | null;
-  /** Hand the ripple patch to the water pass, and bake its shoreline field (#1601). */
-  connect(water: Partial<RippleReceiver>): void;
-  /** This frame's wedge, patch and field, for `writeWaterFx`. */
-  update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null; shore: ShoreFieldFx | null };
+  /** Every pass, in order (#1600 panorama bake, then the ripples); they go before the water. */
+  readonly passes: readonly Pass[];
+  /** Hand the ripple patch and the panorama to the water pass, and bake its shoreline field (#1601). */
+  connect(water: Partial<RippleReceiver & PanoramaReceiver>): void;
+  /** This frame's wedge, patch, field and panorama, for `writeWaterFx`. */
+  update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null; shore: ShoreFieldFx | null; panorama: PanoramaFx | null };
   dispose(): void;
 }
+
+type ShoreMotion = Omit<WaterMotion, 'passes' | 'update'> & { update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null; shore: ShoreFieldFx | null } };
 
 /** #1601 AC3 — what the last shoreline bake cost, for the PR record and telemetry. */
 export const shoreFieldStats = { size: 0, bakeMs: 0, bytes: 0 };
 
 const WORKGROUP = 8;
 
-type RippleMotion = Omit<WaterMotion, 'update' | 'dispose'> & { update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null } };
+type RippleMotion = Omit<WaterMotion, 'passes' | 'update' | 'dispose'> & { update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null } };
 
 /**
  * #1601 — wraps the ripple motion with the shoreline field: baked once from
  * the water pass's own triangles and the canopy when the water connects.
  */
-const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly CanopyDisc[], motion: RippleMotion): WaterMotion => {
+const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly CanopyDisc[], motion: RippleMotion): ShoreMotion => {
   const size = tierCapsFor(tier).shoreFieldSize;
   let shore: ShoreFieldFx | null = null;
   let texture: GPUTexture | null = null;
@@ -109,12 +115,40 @@ const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly 
   };
 };
 
+/**
+ * #1600 — the water's inputs from the scene: the ripples and shoreline field
+ * (above) and, from medium up, the horizon panorama baked from `panorama`.
+ */
 export const createWaterMotion = (
   device: GPUDevice,
   tier: string | undefined,
   puddles: PuddleDecalState,
   canopySource: CanopySource = () => [[], []],
-): Promise<WaterMotion> => {
+  panorama: PanoramaSources | null = null,
+): Promise<WaterMotion> =>
+  Promise.all([
+    createShoreMotion(device, tier, puddles, canopySource),
+    panorama ? createHorizonPanorama(device, tier, panorama) : Promise.resolve(null),
+  ]).then(([motion, pano]) => ({
+    pass: motion.pass,
+    passes: [...(pano ? [pano.pass] : []), ...(motion.pass ? [motion.pass] : [])],
+    connect(water) {
+      motion.connect(water);
+      pano?.connect(water);
+    },
+    update: (f) => ({ ...motion.update(f), panorama: pano ? pano.update({ boatX: f.boatX, boatZ: f.boatZ, dt: f.dt }) : null }),
+    dispose() {
+      motion.dispose();
+      pano?.pass.dispose();
+    },
+  }));
+
+const createShoreMotion = (
+  device: GPUDevice,
+  tier: string | undefined,
+  puddles: PuddleDecalState,
+  canopySource: CanopySource,
+): Promise<ShoreMotion> => {
   const t = tier ?? 'medium';
   const canopy = (): CanopyDisc[] => canopyDiscs(...canopySource());
   const n = tierCapsFor(t).rippleGridSize;

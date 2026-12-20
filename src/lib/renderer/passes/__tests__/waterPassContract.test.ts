@@ -139,10 +139,11 @@ describe('#1602 waterProgram bindings', () => {
     bindings.setReflectionInputs({} as GPUTextureView, {} as GPUTextureView);
     bindings.setRippleInput({} as GPUTextureView);
     bindings.setShoreField({} as GPUTextureView);
-    expect(group2()).toHaveLength(4);
-    for (const g of group2()) expect(g.bindings).toEqual([0, 1, 2, 3, 4, 5]);
+    bindings.setPanorama({} as GPUTextureView);
+    expect(group2()).toHaveLength(5);
+    for (const g of group2()) expect(g.bindings).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(device.__log.createdTextures.map((t) => t.label)).toEqual(
-      expect.arrayContaining(['water-test-kelvin', 'water-test-ripple-standin', 'water-test-shore-standin']),
+      expect.arrayContaining(['water-test-kelvin', 'water-test-ripple-standin', 'water-test-shore-standin', 'water-test-panorama-standin']),
     );
   });
 });
