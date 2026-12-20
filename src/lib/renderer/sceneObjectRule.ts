@@ -37,6 +37,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/engine/sceneryMeshBuffers.ts', role: 'kit', reason: 'Uploads the decoded kit GLB vertex and index buffers.' },
   { file: 'src/lib/renderer/engine/sceneryPass.ts', role: 'procedural-in-scope', reason: 'Sprite and cone-stack flora, reeds and rocks; trees move to the tier-E kit (#890 FR2, FR11).' },
   { file: 'src/lib/renderer/engine/shadowStage.ts', role: 'infrastructure', reason: 'Re-draws the lit groups into the shadow cascades.' },
+  { file: 'src/lib/renderer/engine/taa.ts', role: 'infrastructure', reason: 'The temporal anti-aliasing resolve, a full-screen triangle (graphics roadmap `taa`).' },
   { file: 'src/lib/renderer/engine/textures.ts', role: 'infrastructure', reason: 'Generates mip levels with a full-screen blit.' },
   { file: 'src/lib/renderer/engine/uniforms.ts', role: 'infrastructure', reason: 'Packs uniform blocks; its integer arrays are not geometry.' },
   { file: 'src/lib/renderer/passes/bank.ts', role: 'exception', reason: 'Draws the geographic bank strip (#623 exception).' },
