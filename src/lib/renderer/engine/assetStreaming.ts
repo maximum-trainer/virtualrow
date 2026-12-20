@@ -153,6 +153,8 @@ export interface SceneryLoaderDeps {
   distanceTier?: string | undefined;
   /** `foliage-cards` — load the trees that have one from their leaf-card build. */
   foliageCards?: boolean | undefined;
+  /** `kit-facades` — load the OSM buildings from their facade build. */
+  facades?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -172,7 +174,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];

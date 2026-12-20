@@ -24,5 +24,16 @@ export const sceneryFolderFor = (id: string): string => {
  * flag is on (outside the kit, so `build:assets` never re-simplifies it);
  * every other model, and every tree with the flag off, from its kit folder.
  */
-export const sceneryAssetDirFor = (id: string, foliageCards: boolean, cardIds: ReadonlySet<string>): string =>
-  foliageCards && cardIds.has(id) ? 'flora/tree-cards' : `scenery/${sceneryFolderFor(id)}`;
+export const sceneryAssetDirFor = (
+  id: string,
+  foliageCards: boolean,
+  cardIds: ReadonlySet<string>,
+  facades = false,
+): string => {
+  if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
+  // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
+  // rower sees, not only the street front (`SCENERY_FACADES=1
+  // scripts/build_scenery.py`), served beside the kit with the same rungs.
+  if (facades && id.startsWith('d-osm-')) return 'buildings/facades';
+  return `scenery/${sceneryFolderFor(id)}`;
+};

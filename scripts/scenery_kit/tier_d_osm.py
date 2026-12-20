@@ -301,3 +301,99 @@ def d_osm_church_large():  # 20 x 10 x 32 (nave + aisles + west tower + spire)
     p.append((box(2400,300,3400,(-7500,3700,1700)), OSM_RES_TRIM))
     p.append((box(1800,200,3000,(-7500,3750,1500)), OSM_HOUSE_DOOR))
     return "d-osm","20000 x 10000 x 32000mm (OSM church large)",p
+
+# --- `kit-facades` (docs/graphics-roadmap.md) ---
+# The recipes above glaze the street front only, so from the river (the
+# side, the back) a house reads as a blank box. With SCENERY_FACADES=1 the
+# build adds windows to the walls a rower sees as well; the default build
+# is unchanged. The facade set ships beside the kit, in
+# `public/assets/buildings/facades/`, and loads only while the flag is on.
+FACADES = os.environ.get("SCENERY_FACADES") == "1"
+
+def _spread(length, step, margin=1200):
+    """Window centres along a wall: as many as fit `step` apart, centred."""
+    n = max(1, int((length - 2 * margin) // step) + 1)
+    return [(i - (n - 1) / 2) * step for i in range(n)]
+
+# The pane stands GLASS_PROUD mm off the wall: with the 0.1 m near plane the
+# depth buffer resolves about 5 cm at 300 m, and a pane any closer to its
+# wall breaks up into it there.
+GLASS_PROUD = 200
+
+def facade_windows(w, d, zs, ww, wh, step, faces="bls", avoid=(), cx=0, xs=None):
+    """Glazing on the back (b) and the two sides (s) of a w × d block centred
+    on (cx, 0): a window `ww` wide and `wh` tall at every height in `zs`,
+    `step` apart. A window whose centre falls inside an `avoid` rectangle
+    (xmin, xmax, ymin, ymax) — a turret, a tower — is left out."""
+    out = []
+    def clear(x, y):
+        return not any(a[0] <= x <= a[1] and a[2] <= y <= a[3] for a in avoid)
+    for z in zs:
+        if "b" in faces:
+            for xo in (xs if xs is not None else _spread(w, step)):
+                if clear(cx + xo, -d / 2):
+                    out.append((box(ww, GLASS_PROUD + 40, wh, (cx + xo, -(d / 2 + GLASS_PROUD / 2 - 20), z)), OSM_COM_GLAZE))
+        if "s" in faces:
+            for yo in _spread(d, step):
+                for sx in (-1, 1):
+                    x = cx + sx * w / 2
+                    if clear(x, yo):
+                        out.append((box(GLASS_PROUD + 40, ww, wh, (x + sx * (GLASS_PROUD / 2 - 20), yo, z)), OSM_COM_GLAZE))
+    return out
+
+def _with_facades(fn, *extra):
+    """The recipe, plus `extra` (a list of parts, or a function of none
+    returning one) when the facade build is on."""
+    def build():
+        kind, desc, p = fn()
+        if FACADES:
+            for e in extra:
+                p = p + (e() if callable(e) else e)
+        return kind, desc, p
+    build.__name__ = fn.__name__
+    return build
+
+def _church_large_glazing():
+    # The nave lancets above sit inside the aisle and the clerestory floats
+    # above the nave wall; the facade build glazes the walls themselves.
+    p = []
+    for xo in range(-3000, 12001, 2500):
+        for ys in (-1, 1):
+            p.append((box(800, GLASS_PROUD + 40, 2000, (xo, ys * (5000 + GLASS_PROUD / 2 - 20), 6200)), OSM_COM_GLAZE))   # clerestory
+            p.append((box(600, GLASS_PROUD + 40, 2200, (xo, ys * (8000 + GLASS_PROUD / 2 - 20), 2100)), OSM_COM_GLAZE))   # aisle lancets
+    return p
+
+d_osm_residential_small = _with_facades(d_osm_residential_small,
+    facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+d_osm_residential_medium = _with_facades(d_osm_residential_medium,
+    facade_windows(14000, 10000, (2200, 5400, 8600), 900, 1400, 3300))
+d_osm_residential_large = _with_facades(d_osm_residential_large,
+    facade_windows(18000, 14000, [1800 + i * 3200 for i in range(7)], 1400, 1600, 2300, faces="s"))
+d_osm_commercial_small = _with_facades(d_osm_commercial_small,
+    facade_windows(12000, 8000, (1800, 4400), 900, 1200, 3600))
+d_osm_industrial_small = _with_facades(d_osm_industrial_small,
+    facade_windows(15000, 10000, (2600,), 1600, 1200, 5500, faces="s"),
+    facade_windows(15000, 10000, (2600,), 1600, 1200, 0, faces="b", xs=(-2500, 2500)))
+d_osm_industrial_medium = _with_facades(d_osm_industrial_medium,
+    facade_windows(30000, 15000, (5600,), 1600, 1400, 3000, faces="b", xs=[x + 1500 for x in range(-15000, 13501, 3000)]))
+d_osm_house_small = _with_facades(d_osm_house_small,
+    facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+d_osm_house_medium = _with_facades(d_osm_house_medium,
+    facade_windows(12000, 9000, (1600, 4000), 1200, 1400, 3400),
+    facade_windows(12000, 9000, (1600,), 1200, 1400, 0, faces="b", xs=(-3800, 3800)))
+d_osm_house_large = _with_facades(d_osm_house_large,
+    facade_windows(16000, 12000, (2200, 6000, 10000), 1100, 1600, 3000,
+                   avoid=((-8400, -3100, -8600, -3400),)))
+d_osm_apartments_small = _with_facades(d_osm_apartments_small,
+    facade_windows(14000, 9000, (2000, 5000), 1200, 1400, 2400))
+d_osm_apartments_medium = _with_facades(d_osm_apartments_medium,
+    facade_windows(22000, 12000, [2200 + i * 3100 for i in range(4)], 1300, 1600, 2400,
+                   xs=list(range(-9500, 9501, 2400))))
+d_osm_apartments_large = _with_facades(d_osm_apartments_large,
+    facade_windows(30000, 15000, [2000 + i * 2900 for i in range(9)], 1300, 1700, 2200,
+                   xs=list(range(-13500, 13501, 2200))))
+d_osm_church_small = _with_facades(d_osm_church_small,
+    facade_windows(8000, 5000, (2000,), 600, 1400, 0, faces="b", xs=(-1800, 1800)))
+d_osm_church_medium = _with_facades(d_osm_church_medium,
+    facade_windows(12000, 7000, (3100,), 700, 2200, 0, faces="b", cx=2000, xs=(-3500, -500, 3500)))
+d_osm_church_large = _with_facades(d_osm_church_large, _church_large_glazing)
