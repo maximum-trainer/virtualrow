@@ -18,6 +18,8 @@ import {
 export type DeviceKind = 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown';
 export type Tier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
 export type Outcome = 'completed' | 'abandoned' | 'disconnected';
+/** #1612 — whether the rower was signed in when the row started. */
+export type Account = 'guest' | 'signed-in';
 
 export const ANON_USER_ID_KEY = 'virtualrow:anonUserId';
 
@@ -44,6 +46,8 @@ export interface GameSessionTelemetryInput {
   frameP50Ms?: number | null;
   frameP95Ms?: number | null;
   gpuP95Ms?: number | null;
+  /** #1612 — guest (not signed in) or signed-in row; the row's own `isGuest`. */
+  account?: Account | null;
 }
 
 export interface GameSessionTelemetryPayload extends GameSessionTelemetryInput {
