@@ -26,7 +26,8 @@ import { WATER_SSR_WGSL } from '../plan/waterSsr';
 export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n`;
 
-export interface WaterPassOptions {
+/** What both water passes (strip and #493 lake polygons) are fed besides geometry. */
+export interface WaterSurfaceOptions {
   device: GPUDevice;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
@@ -37,6 +38,9 @@ export interface WaterPassOptions {
   shadow: ShadowResources;
   /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
   graphics?: GraphicsFeatureFlags | undefined;
+}
+
+export interface WaterPassOptions extends WaterSurfaceOptions {
   /**
    * Route curve the water follows. Null → straight-line smoke fallback.
    */
@@ -141,15 +145,38 @@ export const createWaterPass = async ({
   lightingUniforms,
   fxUniforms,
   shadow,
+  graphics,
   curve = null,
   edgesForProgress,
-  graphics,
 }: WaterPassOptions): Promise<WaterPass> => {
+  // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
+  // water-strip buffers. One `drawIndexed` covers strip + both basins.
+  const stripOnly = buildWaterStrip(curve, { edgesForProgress });
+  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
+  return createWaterSurfacePass({ device, format, frameUniforms, lightingUniforms, fxUniforms, shadow, graphics }, geom, 'water');
+};
+
+/** The water's geometry: XYZ positions, per-vertex (left, right) shore distances, triangles. */
+export interface WaterSurfaceGeometry {
+  positions: Float32Array;
+  shore: Float32Array;
+  indices: Uint16Array | Uint32Array;
+}
+
+/**
+ * One water program for every water body (#493 FR4): the strip and the lake
+ * polygons differ only in their geometry, so both are drawn here.
+ */
+export const createWaterSurfacePass = async (
+  { device, format, frameUniforms, lightingUniforms, fxUniforms, shadow, graphics }: WaterSurfaceOptions,
+  geom: WaterSurfaceGeometry,
+  label: string,
+): Promise<WaterPass> => {
   const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
-  const module = device.createShaderModule({ label: 'water', code });
+  const module = device.createShaderModule({ label, code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
-    label: 'water',
+    label,
     layout: 'auto',
     vertex: {
       module,
@@ -207,10 +234,6 @@ export const createWaterPass = async ({
     });
   let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
 
-  // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
-  // water-strip buffers. One `drawIndexed` covers strip + both basins.
-  const stripOnly = buildWaterStrip(curve, { edgesForProgress });
-  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
   const positionBuffer = device.createBuffer({
     label: 'water-pos',
     size: geom.positions.byteLength,
@@ -235,11 +258,11 @@ export const createWaterPass = async ({
     setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
       reflectionBindGroup = reflectionGroup(colour, depth);
     },
-    name: 'water',
+    name: label,
     encode(ctx: FrameContext) {
       if (disposed) return;
       const pass = ctx.encoder.beginRenderPass({
-        label: 'water',
+        label,
         colorAttachments: [
           {
             view: ctx.swapView,
@@ -259,7 +282,7 @@ export const createWaterPass = async ({
       pass.setBindGroup(2, reflectionBindGroup);
       pass.setVertexBuffer(0, positionBuffer);
       pass.setVertexBuffer(1, shoreBuffer);
-      pass.setIndexBuffer(indexBuffer, 'uint16');
+      pass.setIndexBuffer(indexBuffer, geom.indices instanceof Uint32Array ? 'uint32' : 'uint16');
       pass.drawIndexed(geom.indices.length);
       pass.end();
     },

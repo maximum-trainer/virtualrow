@@ -606,7 +606,9 @@ export const createRideScene = async (
         format,
         frameUniforms,
         lightingUniforms,
+        fxUniforms: waterFxUniforms,
         shadow: shadowResources,
+        graphics: opts.graphicsFeatures,
         polygons: polygonLakes,
       })
     : Promise.resolve(null);
