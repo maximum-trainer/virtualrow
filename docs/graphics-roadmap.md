@@ -507,6 +507,11 @@ the bank). One plant in four is a birch, because scrub is ground detail
 drawn only to 250 m and the trees carry the row further (reports/gfx/hedge1-4).
 Cost +0.04 to +0.17 ms on the bridge shots, none elsewhere. Seasons: the
 crowns take the season's tint like every kit leaf (`vegetationPalette.ts`).
+Then clumped (reports/gfx/hedge9 vs hedge10): an even row on the far
+embankment read as a fence of lollipops against the sky. Per 8 m slot about
+one in five stays empty and about three in ten grow a second plant
+1.2–2.4 m along; sizes vary more (scrub 0.6–1.2, birch 0.45–0.85). Same
+plant count, same cost. The far birch is still the kit's lollipop far form.
 
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
