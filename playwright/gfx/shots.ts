@@ -114,6 +114,17 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     viewport: PHONE,
   },
   {
+    // Dusk: the lowest sun, the lit windows (#846) and the darkest water.
+    id: 'chase-bridge-dusk',
+    focus: 'Dusk: low light, lit windows, the bridge and the water at its darkest',
+    tier: 'high',
+    lighting: 'dusk',
+    view: 'chase',
+    progress: 0.25,
+    time: 12.5,
+    viewport: DESKTOP,
+  },
+  {
     // The rower's own view, facing astern: the stern deck, the water behind,
     // the crews following and the banks (GFX_SURVEY=cockpit, 2026-12-21).
     id: 'cockpit-crews-midday',

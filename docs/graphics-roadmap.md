@@ -542,6 +542,17 @@ spread ±70° around one wind direction, slope falling as the wavelength's
 character (longer diagonal swells, more texture in the bow view), but the
 fine even stripes stay and no view is clearly better. Not worth a flag.
 
+Checked, for art direction: dusk on high. The lab had no dusk shot; it
+gains `chase-bridge-dusk` (the bridge, chase view). On high, auto-exposure
+lifts the dark frame toward the daylight key (up to +0.7 EV), and dusk's
+own bias (+0.25 EV, a quarter stop for its half-strength sun) is applied
+after it on purpose (#730), so dusk meters as bright as midday: mean luma
+131 with or without the overhaul's flags, 96 with auto-exposure off
+(reports/gfx/dusk1-2), where the frame reads warmer and like evening. A
+mood-keeping exposure (a lower key for a darker scene, or no bias where
+the meter already lifts) is the option, but how dark dusk should be on
+high is an art call, and `low-sun-lift` goes the other way on phones.
+
 Tried and dropped, `tonemap-agx` (reports/gfx/agx1): the minimal AgX
 fit (inset matrix, log2 over −12.47…+4.03 EV, sixth-order sigmoid, outset,
 then `pow 2.2` since the swapchain is `bgra8unorm` and the ACES fit's
