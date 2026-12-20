@@ -17,8 +17,8 @@
 // The camera's motion is the only motion it knows: a moving object falls
 // back to the clip, which is what keeps it from ghosting.
 
-// Disocclusion: how far (as a share of the distance) last frame's depth may
-// stray from where this surface should have been before the history is dropped.
+// Disocclusion: how much nearer (as a share of the distance) this surface may
+// be than anything around its spot last frame before the history is dropped.
 const TAA_DEPTH_TOLERANCE = 0.12;
 
 struct Taa {
@@ -117,15 +117,25 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (prevClip.w <= 0.0 || any(prevUv < vec2<f32>(0.0)) || any(prevUv > vec2<f32>(1.0))) {
     return vec4<f32>(current, depthHere);
   }
-  // Disocclusion: if last frame's depth where this surface should have been
-  // is not this surface's depth, the history there shows something else —
-  // the water an oar has just swept past. A thin oar puts the water in its
-  // own 3×3 box, so the colour clip alone keeps the water and the oar fades.
-  // Compared as 1 − depth, which runs as 1 / distance, so the tolerance is
-  // a share of the distance.
-  let histDepth = textureLoad(historyTex, clamp(vec2<i32>(prevUv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1)), 0).a;
+  // Disocclusion: this surface was nowhere near this spot last frame. An
+  // oar that has moved puts the water in its own thin 3×3 colour box, so the
+  // colour clip alone keeps the water's history and the oar fades. Last
+  // frame's depths (1 − depth in the history's alpha) are searched one pixel
+  // around the reprojected spot: if this surface is nearer than all of them,
+  // the history shows something behind it, and only this frame counts. A
+  // silhouette jittering by under a pixel finds itself there and keeps its
+  // history; the far side of a moved edge is left to the colour clip.
+  // 1 − depth runs as 1 / distance, so the tolerance is a share of the distance.
+  let prevPx = vec2<i32>(prevUv * vec2<f32>(size));
+  var histNearest = 0.0;
+  for (var hy = -1; hy <= 1; hy++) {
+    for (var hx = -1; hx <= 1; hx++) {
+      let q = clamp(prevPx + vec2<i32>(hx, hy), vec2<i32>(0), size - vec2<i32>(1));
+      histNearest = max(histNearest, textureLoad(historyTex, q, 0).a);
+    }
+  }
   let expected = 1.0 - prevClip.z / prevClip.w;
-  if (abs(histDepth - expected) > TAA_DEPTH_TOLERANCE * max(expected, 1e-5)) {
+  if (expected > histNearest * (1.0 + TAA_DEPTH_TOLERANCE) + 1e-5) {
     return vec4<f32>(current, depthHere);
   }
 

@@ -123,7 +123,7 @@ import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
-import { postFxaaFor } from './msaa';
+import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
@@ -719,7 +719,7 @@ export const createRideScene = async (
     chromaticAberration: chromaticAberrationEnabled(tierCaps),
     // #731 FR3 / FR6 — FXAA on basic and low; MSAA on medium and high;
     // both on extra-high.
-    fxaa: postFxaaFor(tierCaps.antialias),
+    fxaa: postFxaaFor(antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures))),
   };
   const [
     shadowStage,
@@ -745,7 +745,7 @@ export const createRideScene = async (
     oarSplashPassPending,
     puddlePassPending,
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }).then((p) => (opts.graphicsFeatures?.taa === true ? createTaa(device, format, p) : withoutTaa(p))),
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
