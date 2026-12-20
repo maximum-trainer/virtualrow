@@ -203,7 +203,7 @@ Confirm that reading before the work starts.
 
 | Flag | What |
 |---|---|
-| `terrain-heightmap` | DEM relief for banks and hills (Copernicus 30 m where licensed; Open-Meteo 90 m today) |
+| `terrain-heightmap` | DEM relief for banks and hills (Copernicus 30 m where licensed; Open-Meteo 90 m today). Mostly in the engine outside the flag: the bank follows the route's elevation profile (#745, `plan/bankRelief.ts`) and the horizon hills are kit landforms placed from the #762 elevation grid (#763, `scenery/horizonRelief.ts`). Left: a true heightfield mesh for the land between, which the GLB-first rule would need to allow as a geographic strip |
 | `terrain-splat` | Splat-textured ground (grass, soil, mud, rock) with a wet band at the shoreline |
 
 **Decision needed (team):** the art direction bans textures on tier-f hills.
