@@ -322,6 +322,24 @@ GPU p50 1.71 → 2.03 ms (+19 %), most of it the card trees at high:
 | chase-bank-golden | 2.09 | 2.71 |
 | chase-bridge-midday | 2.18 | 2.75 |
 
+Again later the same day (reports/gfx/stack2), with `taa, kit-facades,
+boat-waterline` added and the window, reflection and calm-patch fixes in:
+GPU p50 1.83 → 2.13 ms (+16 %; the baseline moved with the dev fixes),
+palette +16 %, colourfulness +3 %, contrast +4 %. Detail −15 % is mostly
+TAA's anti-aliasing. high-water-dawn had gone glassy (flat 61 → 79 %): from
+above one calm gust patch fills the frame, so the calm floor is now 0.65 /
+0.7 of the ripple (flat 70 % with `water-detail` alone, reports/gfx/hwd2).
+
+| Shot | Off (ms) | All (ms) |
+|---|---|---|
+| phone-chase-low | 0.86 | 1.06 (TAA forced on; its tier starts at medium) |
+| phone-chase-medium | 1.22 | 1.32 |
+| high-water-dawn | 1.83 | 1.99 |
+| side-bank-overcast | 2.19 | 2.46 |
+| bow-crew-midday | 2.16 | 2.62 |
+| chase-bank-golden | 2.24 | 2.73 |
+| chase-bridge-midday | 2.35 | 2.76 |
+
 Next: confirm on a real phone, then graduate flags to `ready` by `minTier`.
 
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
