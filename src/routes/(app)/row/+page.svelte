@@ -72,6 +72,8 @@
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
   import { paceTargetGap, targetSplitOf } from '$lib/ui/paceTargetGap';
   import { rowSoFar } from '$lib/domain/rowSoFar';
+  import { resolveZones, zoneOf } from '$lib/domain/heartRateZones';
+  import { heartRateProfileStore } from '$lib/adapters/heartRateProfileStore';
   import { getOpenSettings } from '$lib/ui/settingsContext';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
@@ -552,6 +554,12 @@
   let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
   $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
 
+  // #1610 — the heart-rate tile's training zone (intervals.icu zones, else
+  // the profile's max heart rate).
+  let heartRateProfile = $state(heartRateProfileStore.get());
+  $effect(() => heartRateProfileStore.subscribe((next) => (heartRateProfile = next)));
+  const heartRateZones = $derived(resolveZones(heartRateProfile));
+
   // Ride loop target in the HUD-friendly `distance | time | null` shape.
   // #1138 FR2 — a free row and a route row have no finish-line projection.
   const hudTarget = $derived.by<
@@ -790,6 +798,7 @@
             strokeRate={ride.pm5Data?.cadence ?? null}
             power={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
             heartRate={ride.latestHeartRate}
+            hrZone={zoneOf(ride.latestHeartRate, heartRateZones)}
             distanceMeters={ride.currentSession.distance}
             elapsedMs={ride.workoutElapsedTimeMs}
             paused={session.sessionState === 'paused'}

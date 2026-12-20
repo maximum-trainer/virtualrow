@@ -17,6 +17,7 @@
   import { onMount } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
   import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
+  import { refreshRowingZones, sharedHeartRateProfileSync } from '$lib/ui/sharedHeartRate';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -292,6 +293,13 @@
   // #417 — so is the "post my rows to Strava" setting.
   $effect(() => {
     if (auth.user?.id) void sharedStravaPushSync()?.sync();
+  });
+  // #1610 — so is the heart-rate profile; the rowing zones come fresh from
+  // intervals.icu on each sign-in (D1).
+  $effect(() => {
+    const athleteId = auth.user?.id;
+    if (!athleteId) return;
+    void sharedHeartRateProfileSync()?.sync().then(() => refreshRowingZones(athleteId));
   });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);

@@ -38,6 +38,7 @@
   import type { StrokeLog } from '../domain/strokeLog';
   import PauseCard from './PauseCard.svelte';
   import type { RowSoFar } from '../domain/rowSoFar';
+  import type { HeartRateZone } from '../domain/heartRateZones';
   import './RowHud.css';
 
   interface Props {
@@ -151,6 +152,8 @@
     pauseSummary?: RowSoFar | null;
     /** #1608 FR1 — the pause card's Settings button. */
     onSettings?: (() => void) | null;
+    /** #1610 FR2 — the live heart rate's training zone; null, no colour and no label. */
+    hrZone?: HeartRateZone | null;
   }
 
   let {
@@ -192,7 +195,11 @@
     splitTarget = null,
     pauseSummary = null,
     onSettings = null,
+    hrZone = null,
   }: Props = $props();
+
+  /** #1610 — the zone on a five-step colour scale, whatever the number of zones. */
+  const zoneBand = (z: HeartRateZone): number => (z.of <= 1 ? 5 : Math.round(((z.zone - 1) / (z.of - 1)) * 4) + 1);
 
   // #1607 FR4 — the stroke panel opens from a HUD button and remembers it (D1: closed by default).
   let strokePanelOpen = $state(strokePanelPreferenceStore.get().open);
@@ -514,9 +521,13 @@
          have to be retaught where they are. -->
     <div class="activity-stats-grid" data-count={tiles.length}>
       {#each tiles as metric (metric)}
-        <div class="activity-stat-card" data-metric={metric}>
+        <div
+          class="activity-stat-card"
+          data-metric={metric}
+          data-zone-band={metric === 'hr' && hrZone ? zoneBand(hrZone) : undefined}
+        >
           <span class="activity-stat-label">{hudTileLabel(metric, width)}</span>
-          <span class="activity-stat-value">{valueFor(metric)}</span>
+          <span class="activity-stat-value">{valueFor(metric)}{#if metric === 'hr' && hrZone}<span class="activity-stat-zone" data-testid="hr-zone" aria-label="zone {hrZone.zone}"> {hrZone.label}</span>{/if}</span>
           {#if metric === 'split' && paceGap}
             <!-- #1606 — the gap to the pace band; the words carry it, the colour repeats it (FR2). -->
             <span class="activity-stat-target" data-gap={paceGap.kind} data-testid="split-target-gap">
