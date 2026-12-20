@@ -37,6 +37,7 @@
     "gfx:capture": "npx playwright test --config=playwright/playwright.config.gfx.ts",
     "gfx:report": "node scripts/gfx-quality/report.mjs",
     "gfx:measure": "node scripts/gfx-quality/measure.mjs",
+    "gfx:ab": "node scripts/gfx-quality/ab.mjs",
     "test:marketing": "npx playwright test --config=playwright/playwright.config.marketing.ts",
     "test:mutation": "stryker run",
     "test:mutation:ci": "stryker run --concurrency 4",
