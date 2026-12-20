@@ -71,6 +71,8 @@ const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // `water-reflections` — no kit reflection on water nearer the camera than
 // this (the player's boat from above), full from 2.5× it.
 const KIT_SSR_NEAR_M = 8.0;
+// `water-reflections` — the share of the ripple slope the mirror image keeps.
+const SSR_RIPPLE = 0.12;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -226,10 +228,17 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // under the chase camera, where the only reflection is the player's own
     // boat seen from above: its mirror image is hidden under the hull.
     let kit = fx.flags.w > 0.5;
-    let rr = normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z));
+    // `water-reflections` — the mirror image follows the ripples' mean, not
+    // each ripple: seen at a few degrees, a 3° ripple swings the reflected
+    // ray 6°, into the sky or under the water, and the bank never showed.
+    // A pixel out there averages many ripples, so the march uses the normal
+    // with its slope scaled down; the sky keeps the full ripple.
+    let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));
+    let rm = select(r, reflect(-v, nMirror), kit);
+    let rr = normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z));
     var hit: vec4<f32>;
     if (kit) {
-      hit = ssrHitTight(in.worldPos, rr);
+      hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));
       hit.a = hit.a * smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist);
     } else {
       hit = ssrHit(in.worldPos, rr);

@@ -37,9 +37,18 @@ export const SSR_TIGHT_PER_STEP = 2;
 export const SSR_TIGHT_MIN_M = 0.25;
 export const ssrTightThickness = (step: number): number => Math.max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M);
 
-/** Distance along the ray of step `i` (0-based). */
-export const ssrStepDistance = (i: number): number =>
-  (SSR_FIRST_STEP_M * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
+/**
+ * `water-reflections` — metres the first step adds per metre of the water's
+ * distance from the camera. Water 100 m out mirrors a bank or a bridge tens
+ * to hundreds of metres beyond it, past the reach of fixed steps (~143 m);
+ * steps in proportion to the distance stay about the same on screen.
+ */
+export const SSR_STEP_PER_M = 0.02;
+export const ssrFirstStep = (camDist: number): number => SSR_FIRST_STEP_M + camDist * SSR_STEP_PER_M;
+
+/** Distance along the ray of step `i` (0-based), from a first step of `first` metres. */
+export const ssrStepDistance = (i: number, first: number = SSR_FIRST_STEP_M): number =>
+  (first * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
 
 const mulPoint = (m: Mat4, p: Vec3): [number, number, number, number] => [
   m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!,
@@ -64,10 +73,12 @@ export const ssrMarch = (
   sceneDepth: (u: number, v: number) => number,
   /** The slab behind the depth buffer that counts as a hit, by step length. */
   thickness: (step: number) => number = () => SSR_THICKNESS_M,
+  /** The first step, metres (`ssrFirstStep` for the tight march). */
+  firstStep: number = SSR_FIRST_STEP_M,
 ): { u: number; v: number; weight: number } | null => {
   for (let i = 0; i < SSR_STEPS; i += 1) {
-    const t = ssrStepDistance(i);
-    const step = t - (i > 0 ? ssrStepDistance(i - 1) : 0);
+    const t = ssrStepDistance(i, firstStep);
+    const step = t - (i > 0 ? ssrStepDistance(i - 1, firstStep) : 0);
     const q: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
     const c = mulPoint(viewProj, q);
     if (c[3] <= 1e-4) return null;
@@ -122,11 +133,16 @@ fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
 }
 const SSR_TIGHT_PER_STEP: f32 = ${SSR_TIGHT_PER_STEP.toFixed(3)};
 const SSR_TIGHT_MIN_M: f32 = ${SSR_TIGHT_MIN_M.toFixed(3)};
-// \`water-reflections\` — \`ssrHit\` with a slab of twice the step (\`ssrTightThickness\`).
-fn ssrHitTight(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
+const SSR_STEP_PER_M: f32 = ${SSR_STEP_PER_M.toFixed(3)};
+fn ssrFirstStep(camDist: f32) -> f32 {
+  return SSR_FIRST_STEP_M + camDist * SSR_STEP_PER_M;
+}
+// \`water-reflections\` — \`ssrHit\` with a slab of twice the step (\`ssrTightThickness\`),
+// from a first step that grows with the water's distance (\`ssrFirstStep\`).
+fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
   let size = vec2<f32>(textureDimensions(ssrDepth));
   var t = 0.0;
-  var step = SSR_FIRST_STEP_M;
+  var step = firstStep;
   for (var i = 0u; i < SSR_STEPS; i = i + 1u) {
     t = t + step;
     let c = frame.viewProj * vec4<f32>(p + r * t, 1.0);

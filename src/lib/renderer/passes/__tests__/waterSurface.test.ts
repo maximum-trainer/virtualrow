@@ -75,7 +75,9 @@ describe('kit reflections (water-reflections)', () => {
 
   it('marches tight, and only one march per fragment, when the kit is in the capture', () => {
     expect(water).toContain('let kit = fx.flags.w > 0.5;');
-    expect(water).toContain('hit = ssrHitTight(in.worldPos, rr);');
+    expect(water).toContain('hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));');
+    // The mirror image follows the ripples' mean slope.
+    expect(water).toContain('let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));');
     expect(water).toContain('hit = ssrHit(in.worldPos, rr);');
     expect(water).not.toMatch(/select\(ssrHit/);
   });
