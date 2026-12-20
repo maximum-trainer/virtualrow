@@ -70,6 +70,8 @@
   import LandscapeAttribution from '$lib/ui/LandscapeAttribution.svelte';
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
   import { paceTargetGap, targetSplitOf } from '$lib/ui/paceTargetGap';
+  import { rowSoFar } from '$lib/domain/rowSoFar';
+  import { getOpenSettings } from '$lib/ui/settingsContext';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
@@ -96,6 +98,8 @@
 
   const session = getSessionStore();
   const ride = getRideSession();
+  // #1608 FR1 — the pause card's Settings opens the layout's gear panel.
+  const openSettings = getOpenSettings() ?? null;
   const routes = getRoutesStore();
   // #1425 (RR-27) FR5 — a "row with" link (`/row?route=<id>&with=<playerId>`)
   // opens that route's dialog with the rower chosen.
@@ -783,6 +787,8 @@
             layout={hudLayout}
             {immersive}
             paceGap={workout.current && !racePlan.hideWorkout ? paceTargetGap(workout.progress, workout.progress?.currentSegment) : null}
+            pauseSummary={session.sessionState === 'paused' ? rowSoFar(ride.currentSession) : null}
+            onSettings={openSettings}
             strokeLog={ride.strokeLog}
             strokeVersion={ride.strokeVersion}
             splitTarget={workout.current ? targetSplitOf(workout.progress?.currentSegment) : null}
