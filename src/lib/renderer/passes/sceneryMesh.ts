@@ -9,6 +9,7 @@
  */
 
 import type { FrameContext, Pass } from '../engine/frameGraph';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { KIT_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
@@ -531,7 +532,17 @@ export interface CreateSceneryMeshPassOptions {
   receiveShadows?: boolean;
   /** #847 FR4 — the season index (`seasonIndex`): 0 spring, 1 summer (default), 2 autumn, 3 winter. */
   season?: number;
+  /**
+   * Graphics-overhaul flags (docs/graphics-roadmap.md). `sky-ibl` and
+   * `scenery-pbr` compile into the shader as constants; omitted = all off.
+   */
+  graphics?: GraphicsFeatureFlags | undefined;
 }
+
+/** The WGSL constants the graphics-overhaul flags compile to in `sceneryMesh.wgsl`. */
+export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const SKY_IBL: bool = ${graphics?.['sky-ibl'] === true};\n` +
+  `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n`;
 
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
 export const SCENERY_SHADOW_GROUP = 2 as const;
@@ -565,6 +576,7 @@ export const createSceneryMeshPass = async ({
   lightingUniforms: liveLighting,
   receiveShadows = false,
   season = 1,
+  graphics,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
   // #847 FR4 + #846 FR9 / #890 FR3 + #1040 FR1 —
@@ -584,7 +596,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },

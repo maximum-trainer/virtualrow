@@ -80,13 +80,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'scenery-pbr': {
     minTier: 'medium',
     phase: 1,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Scenery shader reads roughness/metalness: GGX specular on kit materials',
   },
   'sky-ibl': {
     minTier: 'medium',
     phase: 1,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Image-based ambient and specular from the sky dome (SH + prefiltered env)',
   },
   'aerial-perspective': {
