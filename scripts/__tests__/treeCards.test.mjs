@@ -181,7 +181,7 @@ describe('leafAtlas', () => {
   });
 });
 
-describe('reed cards (e11)', () => {
+describe('reed cards (e11, f03)', () => {
   const atlas = paintLeafAtlas(64);
   const tile = 64;
   const ox = (REED_TILE % ATLAS_COLUMNS) * tile;
@@ -261,7 +261,7 @@ describe('reed cards (e11)', () => {
       expect(EVERGREEN_KIT_IDS).toContain(id);
       const assets = join(dirname(fileURLToPath(import.meta.url)), '../../public/assets');
       expect(existsSync(join(assets, `flora/tree-cards/${id}.glb`))).toBe(true);
-      expect(existsSync(join(assets, `scenery/tier-e/${id}.glb`))).toBe(true);
+      expect(existsSync(join(assets, `scenery/tier-${id[0]}/${id}.glb`))).toBe(true);
     }
   });
 });

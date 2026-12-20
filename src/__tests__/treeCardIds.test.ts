@@ -8,7 +8,8 @@ import { loadGlb } from '../lib/scenery/glbLoader';
 
 const ROOT = path.resolve(__dirname, '../..');
 const CARDS = path.join(ROOT, 'public/assets/flora/tree-cards');
-const TIER_E = path.join(ROOT, 'public/assets/scenery/tier-e');
+/** The kit folder a card model replaces: tier-e trees, and the tier-f reed margin. */
+const kitDir = (id: string): string => path.join(ROOT, 'public/assets/scenery', `tier-${id[0]}`);
 const RUNGS = ['', '.lod1', '.lod0_hq', '.far'];
 
 interface GltfJson {
@@ -25,15 +26,15 @@ const json = (file: string): GltfJson => {
 describe('TREE_CARD_IDS (foliage-cards)', () => {
   const ids = [...TREE_CARD_IDS];
 
-  it('lists the deciduous and conifer kit trees, each a tier-e id', () => {
+  it('lists the deciduous and conifer kit trees (and the reed margin), each a kit id', () => {
     expect(ids.length).toBeGreaterThanOrEqual(30);
-    for (const id of ids) expect(fs.existsSync(path.join(TIER_E, `${id}.glb`)), id).toBe(true);
+    for (const id of ids) expect(fs.existsSync(path.join(kitDir(id), `${id}.glb`)), id).toBe(true);
   });
 
   it('carries every rung the CAD tree has, so the LOD ladder is the same', () => {
     for (const id of ids) {
       for (const rung of RUNGS) {
-        const cad = fs.existsSync(path.join(TIER_E, `${id}${rung}.glb`));
+        const cad = fs.existsSync(path.join(kitDir(id), `${id}${rung}.glb`));
         expect(fs.existsSync(path.join(CARDS, `${id}${rung}.glb`)), `${id}${rung}`).toBe(cad);
       }
     }
@@ -53,7 +54,7 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
   it('tags the leaves as cards on the shared atlas, in the CAD tree’s leaf colours', () => {
     for (const id of ids) {
       const cards = json(path.join(CARDS, `${id}.glb`));
-      const cad = json(path.join(TIER_E, `${id}.glb`));
+      const cad = json(path.join(kitDir(id), `${id}.glb`));
       expect(cards.images?.map((i) => i.uri)).toEqual(['../leaf-cards.png']);
       const leaves = (cards.materials ?? []).filter((m) => m.extras?.leaf === true);
       expect(leaves.length, id).toBeGreaterThan(0);

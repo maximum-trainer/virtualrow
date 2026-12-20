@@ -250,6 +250,20 @@ describe('tierFLook (#1132)', () => {
     expect(look.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
   });
 
+  it('keeps a leaf card a card, and an evergreen card (the reed margin) evergreen', async () => {
+    const { tierFLook } = await import('../sceneryMeshBuffers');
+    const { LEAF_CARD_CODE_OFFSET, LEAF_CARD_MARK, LEAF_CODE_DECIDUOUS, LEAF_CODE_EVERGREEN } = await import(
+      '../../../scenery/vegetationPalette'
+    );
+    // vertex 0 = card leaf, vertex 1 = solid leaf (the sedge mat)
+    const colors = new Float32Array([0.09, 0.22, 0.05, 1, 0.09, 0.22, 0.05, 1]);
+    const uvs = new Float32Array([0, 0, LEAF_CARD_MARK, 0, 0, 1]);
+    const decid = tierFLook(colors, uvs);
+    expect([decid.uvs[2], decid.uvs[5]]).toEqual([LEAF_CODE_DECIDUOUS + LEAF_CARD_CODE_OFFSET, LEAF_CODE_DECIDUOUS]);
+    const ever = tierFLook(colors, uvs, undefined, true);
+    expect([ever.uvs[2], ever.uvs[5]]).toEqual([LEAF_CODE_EVERGREEN + LEAF_CARD_CODE_OFFSET, LEAF_CODE_EVERGREEN]);
+  });
+
   it('preserves alpha and is pure (new buffer, inputs unchanged)', async () => {
     const { tierFLook } = await import('../sceneryMeshBuffers');
     const colors = new Float32Array([0.1, 0.1, 0.1, 0.5]);

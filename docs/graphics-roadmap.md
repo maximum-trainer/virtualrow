@@ -169,6 +169,13 @@ above them. The clump is crossed two-sided cards: blades in the kit's
 `SCRUBG` green, plumes in its `REED_HEAD`, both leaf cards (so they sway, cut
 out, and keep through winter as evergreens). A/B twice (reports/gfx/reedoff1-2,
 reedon1-2): GPU unchanged.
+The bank's reed margin (`f03-bank-reed-margin`, tier-f) follows: its 54 CAD
+stems become green blade cards with plumes over the kit's own sedge mat,
+which is kept. `tierFLook` now keeps a card a card, and the margin is
+evergreen like the e11 clump. Tan blades were tried and dropped: the
+crown colouring normalises every leaf to one luminance, and at that
+brightness tan reads as autumn red. A/B twice (margoff/margon 1-2): GPU
+−0.01 to −0.03 ms.
 Still open:
 a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
 

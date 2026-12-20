@@ -152,22 +152,27 @@ export const vegetationLook = (
  * {@link TIER_F_ROCK_GAIN}. The leaf vertices are also tagged
  * `LEAF_CODE_DECIDUOUS` in the third UV lane so the vegetation shader
  * applies its seasonal jitter and rim-light paths, keeping foliage look
- * continuous across the LOD seam between tier-E and tier-F. Pure.
+ * continuous across the LOD seam between tier-E and tier-F. An evergreen
+ * model (the reed margin) takes `LEAF_CODE_EVERGREEN`, and a leaf card keeps
+ * its card code, as in {@link vegetationLook}. Pure.
  */
 export const tierFLook = (
   colors: Float32Array,
   uvs: Float32Array,
   roles?: Uint8Array,
+  evergreen = false,
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
+  const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c);
     const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
-    if (leaf) outUvs[v * 3 + 2] = LEAF_CODE_DECIDUOUS;
+    // `foliage-cards` — a card leaf (the reed margin) stays a card.
+    if (leaf) outUvs[v * 3 + 2] = uvs[v * 3 + 2] === LEAF_CARD_MARK ? code + LEAF_CARD_CODE_OFFSET : code;
   }
   return { colors: outColors, uvs: outUvs };
 };

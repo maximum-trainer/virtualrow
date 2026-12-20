@@ -197,9 +197,59 @@ const buildRung = async (id, cad, habit, rung) => {
  * (reeds are evergreen: they stay through winter).
  */
 export const REEDS = {
-  'e11-reed-bed-clump': { blade: '#5E7A46', plume: '#C8BC9A', radius: 0.55 },
+  'e11-reed-bed-clump': { blade: '#5E7A46', plume: '#C8BC9A', shape: { radius: 0.55 }, rungs: { '': 8, '.lod0_hq': 14 } },
+  // The bank's reed margin: an 8.4 m strip over its CAD sedge mat (kept),
+  // green blades with plumes, 0.9 to 1.9 m tall.
+  'f03-bank-reed-margin': {
+    // No tan blades: the engine's crown colouring reads tan leaves as autumn red.
+    blade: '#5E7A46',
+    plume: '#C8BC9A',
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 2.2] }, minShare: 0.48 },
+    rungs: { '': 28, '.lod0_hq': 48 },
+  },
 };
-const REED_RUNGS = { '': 8, '.lod0_hq': 14 };
+const TIER_OF = (id) => path.join(ROOT, 'public', 'assets', 'scenery', `tier-${id[0]}`);
+
+/** A CAD model's height (m), and the primitives lying wholly below `belowMm` (the f03 mat), as plain geometry. */
+const readCadGround = async (id, belowMm) => {
+  const doc = await io.read(path.join(TIER_OF(id), `${id}.glb`));
+  const b = getBounds(doc.getRoot().listScenes()[0]);
+  const ground = [];
+  if (belowMm !== undefined) {
+    for (const node of doc.getRoot().listNodes()) {
+      const mesh = node.getMesh();
+      if (!mesh) continue;
+      const m = node.getWorldMatrix();
+      for (const prim of mesh.listPrimitives()) {
+        const pos = prim.getAttribute('POSITION');
+        const count = pos.getCount();
+        const positions = new Float32Array(count * 3);
+        let top = -Infinity;
+        let bottom = Infinity;
+        for (let i = 0; i < count; i += 1) {
+          const [x, y, z] = pos.getElement(i, []);
+          positions.set([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]], i * 3);
+          top = Math.max(top, positions[i * 3 + 1]);
+          bottom = Math.min(bottom, positions[i * 3 + 1]);
+        }
+        // The mat only: not the stems, nor their bottom caps standing on it.
+        if (top > belowMm || bottom > 30) continue;
+        const nrm = prim.getAttribute('NORMAL');
+        const normals = new Float32Array(count * 3);
+        for (let i = 0; i < count; i += 1) normals.set(nrm ? nrm.getElement(i, []) : [0, 1, 0], i * 3);
+        const idx = prim.getIndices();
+        ground.push({
+          positions,
+          normals,
+          indices: idx ? Uint32Array.from(idx.getArray()) : Uint32Array.from({ length: count }, (_, i) => i),
+          colour: prim.getMaterial()?.getBaseColorFactor() ?? [0.5, 0.5, 0.5, 1],
+        });
+      }
+    }
+  }
+  return { height: b.max[1] / 1000, ground };
+};
 
 const srgbToLinear = (hex) =>
   [0, 2, 4].map((i) => {
@@ -208,12 +258,29 @@ const srgbToLinear = (hex) =>
   });
 
 const buildReedRung = async (id, cad, reed, count) => {
-  const { blades, plumes } = reedClump({ height: cad.height, radius: reed.radius, count }, seedOf(id) + count);
+  const { blades, plumes } = reedClump({ ...reed.shape, height: cad.height, count }, seedOf(id) + count);
   const doc = new Document();
   const buffer = doc.createBuffer();
   const mesh = doc.createMesh(id);
   const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
-  for (const [name, quads, hex] of [['leaf:reed', blades, reed.blade], ['leaf:reed-plume', plumes, reed.plume]]) {
+  // The CAD ground kept under the cards (flat colour, no texture).
+  cad.ground.forEach((g, k) => {
+    const mat = doc.createMaterial(`ground-${k}`).setBaseColorFactor(g.colour).setMetallicFactor(0).setRoughnessFactor(0.9);
+    mesh.addPrimitive(
+      doc
+        .createPrimitive()
+        .setAttribute('POSITION', accessor('VEC3', g.positions))
+        .setAttribute('NORMAL', accessor('VEC3', g.normals))
+        .setIndices(accessor('SCALAR', g.indices))
+        .setMaterial(mat),
+    );
+  });
+  const layers = [
+    ['leaf:reed', blades.filter((q) => !q.tan), reed.blade],
+    ...(reed.tan ? [['leaf:reed-tan', blades.filter((q) => q.tan), reed.tan]] : []),
+    ['leaf:reed-plume', plumes, reed.plume],
+  ].filter(([, quads]) => quads.length > 0);
+  for (const [name, quads, hex] of layers) {
     const geom = quadMesh(quads);
     const mat = doc
       .createMaterial(name)
@@ -240,7 +307,7 @@ const buildReedRung = async (id, cad, reed, count) => {
   json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
-  for (const m of json.materials) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
+  for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
   return { bytes: withJson(glb, json), cards: blades.length + plumes.length };
 };
 
@@ -289,10 +356,10 @@ const main = async () => {
       if (fs.existsSync(path.join(OUT, `${id}.glb`))) built.push(id);
       continue;
     }
-    const cad = await readCadTree(id);
+    const cad = await readCadGround(id, reed.keepBelowMm);
     const summary = [];
-    for (const [suffix, count] of Object.entries(REED_RUNGS)) {
-      if (suffix && !fs.existsSync(path.join(TIER_E, `${id}${suffix}.glb`))) continue;
+    for (const [suffix, count] of Object.entries(reed.rungs)) {
+      if (suffix && !fs.existsSync(path.join(TIER_OF(id), `${id}${suffix}.glb`))) continue;
       const out = await buildReedRung(id, cad, reed, count);
       fs.writeFileSync(path.join(OUT, `${id}${suffix}.glb`), out.bytes);
       summary.push(`${suffix || 'lod0'} ${out.cards} cards ${(out.bytes.length / 1024).toFixed(0)} KB`);
@@ -305,7 +372,7 @@ const main = async () => {
     IDS_TS,
     `// Generated by scripts/build-tree-cards.mjs — do not edit.
 /**
- * \`foliage-cards\` — the tier-e trees with a leaf-card build under
+ * \`foliage-cards\` — the kit trees and reeds with a leaf-card build under
  * \`public/assets/flora/tree-cards/\` (every rung the CAD tree has).
  */
 export const TREE_CARD_IDS: ReadonlySet<string> = new Set<string>([
