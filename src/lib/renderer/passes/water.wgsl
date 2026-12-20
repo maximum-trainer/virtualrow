@@ -64,6 +64,8 @@ struct WaterFx {
   // (zw); speed m/s, bow-wave intensity, table slope scale, on (0/1).
   kelvin: vec4<f32>,
   kelvinB: vec4<f32>,
+  // #1602 FR2 — the blade-ripple patch: corner (xy), side in metres (z), on (w).
+  ripple: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
@@ -90,6 +92,18 @@ fn finishChequer(p: vec2<f32>) -> f32 {
 // (u, v) in rg and height in b, each 0.5 ± 0.5.
 @group(2) @binding(2) var kelvinTex: texture_2d<f32>;
 @group(2) @binding(3) var kelvinSampler: sampler;
+// #1602 FR2 — the blade-ripple patch (`engine/waterMotion.ts`): slope
+// (∂h/∂x, ∂h/∂z) in rg, height in b; a flat 1×1 stand-in below medium.
+@group(2) @binding(4) var rippleTex: texture_2d<f32>;
+
+// #1602 FR2 — the ripple patch's slope at `p`; zero outside the patch
+// (the simulation fades its own edges).
+fn rippleSlope(p: vec2<f32>) -> vec2<f32> {
+  if (fx.ripple.w < 0.5) { return vec2<f32>(0.0); }
+  let uv = (p - fx.ripple.xy) / fx.ripple.z;
+  if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return vec2<f32>(0.0); }
+  return textureSampleLevel(rippleTex, kelvinSampler, uv, 0.0).rg;
+}
 
 // #1602 FR1 — the Kelvin wedge at `p` (world XZ): slope (xy) and height share (z): the table looked
 // up behind the stern in boat space, its wavelength scaled by the speed
@@ -191,6 +205,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let kw = kelvinWave(in.worldXZ) / max(1.0, frame.chopScale);
     g = g + kw.xy * KELVIN_NORMAL_GAIN;
     kelvinShade = 1.0 + KELVIN_SHADE * kw.z;
+    // #1602 FR2 — the blade ripples and the stern's push, every boat's.
+    g = g + rippleSlope(in.worldXZ);
   }
   let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));
   // #730 FR4: Overcast softens the shadow (strength < 1); 1 is today's.

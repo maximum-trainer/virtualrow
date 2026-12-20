@@ -5,6 +5,7 @@ import { makeMockDevice, type MockDevice } from '../../__tests__/_mockWebGPU';
 import { createWaterPass, createWaterFxBuffer } from '../water';
 import { createWaterPolygonPass } from '../waterPolygon';
 import type { ShadowResources } from '../bank';
+import { createWaterBindings, createWaterPipeline } from '../waterProgram';
 
 /**
  * #1599 FR4 — the river strip and the lake polygons draw with one water
@@ -120,5 +121,27 @@ describe('#1599 water passes share one program and feed all of it', () => {
     for (const [group, binding] of declared) {
       expect(built.groups.get(group)?.has(binding), `@group(${group}) @binding(${binding})`).toBe(true);
     }
+  });
+});
+
+describe('#1602 waterProgram bindings', () => {
+  it('rebinds group 2 with the ripple patch and keeps the reflection capture', async () => {
+    const device = makeMockDevice();
+    const pipeline = await createWaterPipeline(device, 'rgba8unorm', 'water-test');
+    const bindings = createWaterBindings(device, pipeline, 'water-test', {
+      frameUniforms: buffer(device, 'frame'),
+      lightingUniforms: buffer(device, 'lighting'),
+      fxUniforms: createWaterFxBuffer(device),
+      shadow: shadowFor(device),
+    });
+    const group2 = () => device.__log.bindGroups.filter((g) => g.group === 2);
+    expect(group2()).toHaveLength(1);
+    bindings.setReflectionInputs({} as GPUTextureView, {} as GPUTextureView);
+    bindings.setRippleInput({} as GPUTextureView);
+    expect(group2()).toHaveLength(3);
+    for (const g of group2()) expect(g.bindings).toEqual([0, 1, 2, 3, 4]);
+    expect(device.__log.createdTextures.map((t) => t.label)).toEqual(
+      expect.arrayContaining(['water-test-kelvin', 'water-test-ripple-standin']),
+    );
   });
 });

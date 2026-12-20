@@ -48,7 +48,7 @@ import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
-import { kelvinFxFor } from '../plan/kelvinWake';
+import { createWaterMotion } from './waterMotion';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { airborneOarDripCount, clearOarDrips, createOarSplashState } from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
@@ -653,8 +653,7 @@ export const createRideScene = async (
       ? opts.route.waterDetectionSummary
       : EMPTY_WATER_DETECTION_SUMMARY,
   );
-  // Polygon tessellation can be empty (all rings clipped away or
-  // malformed); fall back to the strip rather than drop water entirely.
+  // An empty lake tessellation (rings clipped away or malformed) falls back to the strip.
   const waterPassPending = polygonWaterPassPending.then(
     (polygonWater) =>
       polygonWater ??
@@ -669,8 +668,7 @@ export const createRideScene = async (
         edgesForProgress: stripEdgesForProgress,
       }),
   );
-  // #890 FR3 — the buildings pass has been retired; its draw is now one
-  // of the kit-mesh instanced draws in `sceneryMeshPass`.
+  // #890 FR3 — buildings draw as kit meshes in `sceneryMeshPass`.
   const cloudsPassPending = tierCaps.drawClouds
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })
     : Promise.resolve(null);
@@ -698,10 +696,9 @@ export const createRideScene = async (
   const oarSplashPassPending = tierCaps.drawOarSplash
     ? createOarSplashPass({ device, format, frameUniforms, state: oarSplashState })
     : Promise.resolve(null);
-  // #1164 — puddle ring decals at each extraction, shared by every boat.
-  // Gated by the same tier cap as the short-lived oar-splash pass.
+  // #1164 — puddle decals at each extraction, every boat; #1602 FR4: only where the ripple field (FR2) is off.
   const puddleState = createPuddleDecalState();
-  const puddlePassPending = tierCaps.drawOarSplash
+  const puddlePassPending = tierCaps.drawOarSplash && tierCaps.rippleGridSize === 0
     ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
     : Promise.resolve(null);
 
@@ -732,6 +729,7 @@ export const createRideScene = async (
     wakePass,
     oarSplashPass,
     puddlePass,
+    waterMotion,
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
@@ -744,15 +742,14 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
+    createWaterMotion(device, opts.tier, puddleState),
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
 
-  // #894 FR4 / #1134 — from medium up (`drawWaterSsr`) the water reflects
-  // what is drawn before it (bank, sprite flora): a capture of the frame so
-  // far runs just ahead of it. Since #1599 the lake polygons share the
-  // strip's program and reflect the same way.
+  // #894 FR4 / #1134 — from medium up the water (river and, #1599, lakes) reflects a
+  // capture of what is drawn before it; #1602 its ripple patch is connected after.
   const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
   const waterSsrCapture =
     tierCaps.drawWaterSsr && reflectingWater
@@ -761,6 +758,7 @@ export const createRideScene = async (
         )
       : null;
   targets.connectSsr(waterSsrCapture);
+  waterMotion.connect(waterPass);
 
   const passes: Pass[] = [
     shadowStage,
@@ -769,6 +767,7 @@ export const createRideScene = async (
     bankPass,
     sceneryPass,
     ...(waterSsrCapture ? [waterSsrCapture] : []),
+    ...(waterMotion.pass ? [waterMotion.pass] : []),
     waterPass,
     ...(waterDebugPass ? [waterDebugPass] : []),
     boatPass,
@@ -1087,10 +1086,9 @@ export const createRideScene = async (
       { intensity: wakeIntensity, bowWave: true },
     );
     lastWakeTime = frame.time;
-    // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    // #1602 FR1 — the Kelvin wedge behind the stern, while the boat is moving.
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity,
-      wakeMoving ? kelvinFxFor(wakeBx!, wakeBz!, boatPlacement.heading, wakeSpeed, wakeIntensity) : null);
+    // #894 FR1 wake rings; #1602 the Kelvin wedge and the blade-ripple patch.
+    const motion = waterMotion.update({ boatX: wakeBx!, boatZ: wakeBz!, heading: boatPlacement.heading, speedMps: wakeSpeed, intensity: wakeIntensity, moving: wakeMoving, dt: wakeDt });
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity, motion.kelvin, motion.ripple);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by

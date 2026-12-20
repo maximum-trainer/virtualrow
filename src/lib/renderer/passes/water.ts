@@ -6,6 +6,7 @@ import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 import type { KelvinFx } from '../plan/kelvinWake';
+import type { RippleFx } from '../engine/waterMotion';
 
 import type { ShadowResources } from './bank';
 import { createWaterBindings, createWaterPipeline } from './waterProgram';
@@ -34,13 +35,15 @@ export interface WaterPassOptions {
 export interface WaterPass extends Pass {
   /** Bind the reflection capture (`waterSsrCapture`); the 1×1 stand-in until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
+  /** #1602 FR2 — bind the blade-ripple patch (`waterMotion`); a flat stand-in until then. */
+  setRippleInput(view: GPUTextureView): void;
 }
 
 /**
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */;
 
 export type { KelvinFx } from '../plan/kelvinWake';
 
@@ -96,6 +99,7 @@ export const packWaterFx = (
   type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
   finish: FinishLineFx | null = null,
   kelvin: KelvinFx | null = null,
+  ripple: RippleFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -125,6 +129,11 @@ export const packWaterFx = (
   out[k + 5] = kelvin?.intensity ?? 0;
   out[k + 6] = kelvin?.slopeScale ?? 0;
   out[k + 7] = kelvin && kelvin.intensity > 0 ? 1 : 0;
+  // #1602 FR2 — `ripple`: the patch's corner (xy), side (z), on (w).
+  out[k + 8] = ripple?.originX ?? 0;
+  out[k + 9] = ripple?.originZ ?? 0;
+  out[k + 10] = ripple?.extent ?? 1;
+  out[k + 11] = ripple ? 1 : 0;
   return out;
 };
 
@@ -169,6 +178,9 @@ export const createWaterPass = async ({
   return {
     setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
       bindings.setReflectionInputs(colour, depth);
+    },
+    setRippleInput(view: GPUTextureView) {
+      bindings.setRippleInput(view);
     },
     name: 'water',
     encode(ctx: FrameContext) {

@@ -2,7 +2,6 @@
 // `rideScene.ts`: the frame block, the lighting a condition sets, the water
 // effects and the shadow cascades.
 import { kelvinFxFor } from '../../plan/kelvinWake';
-import { WATER_FX_FLOATS } from '../../passes/water';
 import { describe, expect, it, vi } from 'vitest';
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { vec3 } from '../../math/vec3';
@@ -174,7 +173,7 @@ describe('createFrameUniforms', () => {
       const data = call![2] as Float32Array;
       uniforms.dispose();
       releaseTelemetry();
-      return data[WATER_FX_FLOATS - 1]!;
+      return data[55]!;
     };
     expect(kelvinOn('medium')).toBe(1);
     expect(kelvinOn('low')).toBe(0);
