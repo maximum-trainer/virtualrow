@@ -1542,6 +1542,13 @@ body {
   }
 }
 
+/* #1605 FR2 — in the Immersive row view the stage covers the window, so the
+   header and the guest line under it stand down on every screen size (D2). */
+body:has(.activity-view--immersive) .app-header--rowing,
+body:has(.activity-view--immersive) .signed-out-notice--rowing {
+  display: none;
+}
+
 /* The metric strip and the controls live on the stage now, and are styled with
    it in `RowHud.css` (#335). What stays here is the button itself, which is a
    button wherever it is put. */

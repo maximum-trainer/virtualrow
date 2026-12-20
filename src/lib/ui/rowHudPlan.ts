@@ -84,7 +84,20 @@ export const DEFAULT_NARROW: readonly HudMetric[] = ['split', 'spm', 'hr', 'dist
 export interface HudLayout {
   readonly wide: readonly HudMetric[] | null;
   readonly narrow: readonly HudMetric[] | null;
+  /** #1605 FR1 — the row view; unset is {@link DEFAULT_ROW_VIEW}. */
+  readonly view?: RowView | undefined;
 }
+
+/**
+ * #1605 — Immersive: the stage fills the window mid-row, the numbers stand
+ * bare over the scene and the buttons fade when the rower is idle. Classic:
+ * the layout before it (#1136).
+ */
+export type RowView = 'immersive' | 'classic';
+/** #1605 D1 — new rowers get Immersive, on every screen size (D2). */
+export const DEFAULT_ROW_VIEW: RowView = 'immersive';
+export const isRowView = (value: unknown): value is RowView => value === 'immersive' || value === 'classic';
+export const rowViewOf = (layout: HudLayout | null | undefined): RowView => layout?.view ?? DEFAULT_ROW_VIEW;
 
 /**
  * The tiles to render at `viewportWidth`. Falls back to the default when the

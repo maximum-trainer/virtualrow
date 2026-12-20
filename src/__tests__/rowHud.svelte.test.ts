@@ -350,3 +350,93 @@ describe('RowHud — leaving the row screen mid-row (#1514 UX-06 FR5)', () => {
     expect(onStay).toHaveBeenCalledOnce();
   });
 });
+
+describe('RowHud — the Immersive row view (#1605)', () => {
+  beforeEach(() => {
+    setViewport(1280);
+    vi.useFakeTimers();
+  });
+
+  it('Classic (immersive off) never fades and draws as before', async () => {
+    const { container } = render(RowHud, props());
+    const hud = container.querySelector('.row-hud')!;
+    expect(hud.classList.contains('row-hud--immersive')).toBe(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR4: fades the buttons after 4 s idle; any input or focus brings them back', async () => {
+    const { container } = render(RowHud, props({ immersive: true }));
+    const hud = container.querySelector('.row-hud')!;
+    expect(hud.classList.contains('row-hud--immersive')).toBe(true);
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    await fireEvent.pointerMove(window);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    await fireEvent.focusIn(container.querySelector('.btn-end-workout')!);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR4: nothing fades while the leave confirm is open', async () => {
+    const leaveConfirm = { onSave: vi.fn(), onDiscard: vi.fn(), onStay: vi.fn() };
+    const { container } = render(RowHud, props({ immersive: true, leaveConfirm }));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(container.querySelector('.row-hud')!.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR5: the tiles stay DOM text', () => {
+    const { container } = render(RowHud, props({ immersive: true }));
+    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    expect(values).toContain('2:00');
+    vi.useRealTimers();
+  });
+});
+
+/** jsdom has no PointerEvent: a pointerdown that carries its pointer type. */
+const pointerDown = (el: Element, pointerType: string): void => {
+  const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  el.dispatchEvent(event);
+};
+
+describe('RowHud — a tap on a faded button (#1605 FR4)', () => {
+  beforeEach(() => {
+    setViewport(1280);
+    vi.useFakeTimers();
+  });
+
+  it('a finger on a faded button only wakes the controls; the next tap presses it', async () => {
+    const onPause = vi.fn();
+    const { container } = render(RowHud, props({ immersive: true, onPause }));
+    const hud = container.querySelector('.row-hud')!;
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    const pause = container.querySelector<HTMLButtonElement>('.activity-controls .btn-activity-control')!;
+    pointerDown(pause, 'touch');
+    await fireEvent.click(pause);
+    expect(onPause).not.toHaveBeenCalled();
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    pointerDown(pause, 'touch');
+    await fireEvent.click(pause);
+    expect(onPause).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('a mouse click presses the button (the mouse woke the controls getting there)', async () => {
+    const onPause = vi.fn();
+    const { container } = render(RowHud, props({ immersive: true, onPause }));
+    await vi.advanceTimersByTimeAsync(4_100);
+    const pause = container.querySelector<HTMLButtonElement>('.activity-controls .btn-activity-control')!;
+    pointerDown(pause, 'mouse');
+    await fireEvent.click(pause);
+    expect(onPause).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+});
