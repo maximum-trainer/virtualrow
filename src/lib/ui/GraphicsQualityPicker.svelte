@@ -11,9 +11,13 @@
   interface Props {
     quality: GraphicsQuality;
     onChange: (quality: GraphicsQuality) => void;
+    /** #1603 FR1 — under Auto, the tier it picked (`autoTierStatus`). */
+    autoStatus?: string | undefined;
+    /** #1603 FR2 — forget the measured tier so the next row checks the device again. */
+    onRecheck?: (() => void) | undefined;
   }
 
-  let { quality, onChange }: Props = $props();
+  let { quality, onChange, autoStatus = undefined, onRecheck = undefined }: Props = $props();
 </script>
 
 <fieldset class="graphics-quality">
@@ -32,4 +36,14 @@
       </button>
     {/each}
   </div>
+  {#if quality === 'auto' && autoStatus}
+    <div class="graphics-quality-auto">
+      <p class="graphics-quality-status" data-testid="graphics-auto-status" aria-live="polite">{autoStatus}</p>
+      {#if onRecheck}
+        <button type="button" class="graphics-quality-recheck" data-testid="graphics-recheck" onclick={() => onRecheck?.()}>
+          Check this device again
+        </button>
+      {/if}
+    </div>
+  {/if}
 </fieldset>

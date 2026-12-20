@@ -21,6 +21,7 @@
   import { LANDSCAPE_CREDITS_FULL } from '../adapters/landscapeService';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import type { GraphicsQuality } from './graphicsQuality.svelte';
+  import { autoTierStatus, clearAutoTier, readAutoTierEntry } from '../adapters/autoTierStore';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
 
@@ -69,6 +70,18 @@
   let laptopTilesOpen = $state(
     typeof window !== 'undefined' && window.innerWidth >= WIDE_HUD_MIN_PX,
   );
+
+  // #1603 FR1 — the tier Auto picked, re-read each time the panel opens (a row
+  // may have measured or stepped it down since).
+  let autoStatus = $state(autoTierStatus(readAutoTierEntry()));
+  $effect(() => {
+    if (isOpen) autoStatus = autoTierStatus(readAutoTierEntry());
+  });
+  // #1603 FR2 — forget the measured tier; the next row on Auto measures again.
+  function recheckDevice() {
+    clearAutoTier();
+    autoStatus = autoTierStatus(null);
+  }
 
   // Keep the UI in step with external writes (AC8).
   $effect(() => crashReportsPreferenceStore.subscribe((next) => (enabled = next)));
@@ -373,7 +386,7 @@
         <!-- #1523 (UX-15) FR1 — the quality picker, also in the production build. -->
         <section class="settings-section" aria-labelledby="settings-graphics-title" data-testid="settings-graphics">
           <h3 id="settings-graphics-title">Graphics</h3>
-          <GraphicsQualityPicker quality={graphics.quality} onChange={graphics.setQuality} />
+          <GraphicsQualityPicker quality={graphics.quality} onChange={graphics.setQuality} {autoStatus} onRecheck={recheckDevice} />
           <p class="settings-helper">Auto picks for this device. Choose a lower level if rows stutter.</p>
         </section>
       {/if}
