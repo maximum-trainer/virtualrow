@@ -809,6 +809,29 @@ normals.
   phone tier budget in `RENDER_BUDGET`, measured over 10 minutes for thermals.
 - Download budget: KTX2 everywhere, streamed scenery, a cap per route.
 
+### Cost of the stack, leave-one-out (2026-12-21)
+
+Each flag's cost is the full stack's GPU time less the stack without it,
+240 frames a shot (reports/gfx/loo1). Noise is about ±0.02 ms
+(`low-sun-lift`, which does nothing on high, reads +0.016). The whole
+stack: desktop high 2.35 → 2.87 ms, phone medium 1.21 → 1.30 ms.
+
+| Flag | chase-bridge-midday (high, desktop) | phone-chase-medium |
+|---|---|---|
+| `foliage-cards` | +0.23 | ≈0 |
+| `embankment-hedges` | +0.22 | ≈0 |
+| `sky-world` | +0.08 | +0.05 |
+| `bank-detail` | +0.05 | +0.02 |
+| `kit-facades` | +0.05 | +0.02 |
+| `water-capillary`, `water-detail`, `water-caustics`, `sky-ibl`, `scenery-pbr`, `hull-contact` | +0.02–0.03 each | ≤0.01 each |
+| `water-shoreline`, `boat-waterline`, `wake-natural`, `water-body`, `kit-ridges`, `water-reflections`, `camera-framing` | within noise | within noise |
+| `taa` | −0.41 (cheaper than the multisampling it replaces) | −0.04 |
+
+The two biggest are vegetation on desktop high, where they cost the plant
+count near a bridge (the hedges already take the scenery's LOD rungs and
+draw distances: the ramp instances join `sceneryInstanceMats`). On the
+phone the stack costs less than 0.1 ms in all.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
