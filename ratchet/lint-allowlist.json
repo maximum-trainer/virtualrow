@@ -135,7 +135,6 @@
     "src/lib/renderer/plan/instancePools.ts",
     "src/lib/renderer/plan/scullInstances.ts",
     "src/lib/renderer/plan/skyModel.ts",
-    "src/lib/renderer/plan/strokeMonitor.ts",
     "src/lib/renderer/plan/waterWaves.ts",
     "src/lib/renderer/renderStats.ts",
     "src/lib/scene/constants.ts",
