@@ -139,6 +139,9 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
       is already lower, is unchanged. The rower now sees the banks, the
       buildings, the sky and the crews astern (cock3). GPU +0.16 ms on
       the cockpit frames, for the scenery now in view.
+      The lab catalogue gains `cockpit-crews-midday` (1280×720, high,
+      survey point 0.55), so the rower's own view is measured with the
+      rest; at full size it shows the same change (reports/gfx/cock4).
 - [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
       colour, ambient tint and shadow strength, plus the hue of the sky a
       side face looks at. A cheap analytic stand-in for SH lighting from the sky.
