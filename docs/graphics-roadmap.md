@@ -424,6 +424,12 @@ aliasing but the resolved 8-16 m trains, whose faces alternately mirror the
 bright horizon and show the dark body at grazing Fresnel. A wave-spectrum
 or shading change is the lever, not filtering. An earlier long-wave/chop
 rebalance was marginal too.
+Also tried for the featureless near water in the phone views: a darker river
+body (auto-exposure lifts the frame back, the ripples stay invisible:
+looking down, the reflected sky is flat) and sunlight into the body by each
+facet's n·L (reports/gfx/ssson1-2): either imperceptible once capped, or
+dark blotches from the 16 m swells at a low sun. In motion the near water
+carries the oar puddles and wake rings, which frozen frames never show.
 
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
