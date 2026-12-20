@@ -208,6 +208,14 @@ distance are too noisy (blocky), and the SSR does that job now.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
   palette gate, which was written for flat colours.
 
+`water-detail` (added to the plan, **experimental**, from `low`): the twelve-
+sine water read as regular horizontal bands edge-on, over most of every
+frame. The same wave table is now fed a position warped by slow noise and
+wave/chop scales that gust in drifting 34 m patches (cat's paws): bent
+crests, calm and ruffled stretches. Colourfulness +4.8 %, GPU +1.1 %
+(+0.02 ms on the phone shots). Lake polygon water now shares the strip's
+pipeline, so it gets every water flag too (it had not compiled since #894).
+
 Note on `dynamic-resolution` (phase 6): the render-scale governor
 (#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
 on integrated GPUs. What is left is tuning it on a phone.

@@ -51,7 +51,7 @@ describe('shared water surface (#734)', () => {
   it('drops the sin(x)·cos(z) checkerboard for the wave table, Fresnel and a sun lobe (FR1, FR2)', () => {
     const wgsl = read('water.wgsl');
     expect(wgsl).not.toMatch(/sin\(in\.worldXZ\.x[^)]*\)\s*\*\s*cos\(in\.worldXZ\.y/);
-    expect(wgsl).toContain('waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale)');
+    expect(wgsl).toContain('waterSlope(waveAt, frame.time, camDist, waveScale, chopScale)');
     expect(wgsl).toContain('skyColourToward(');
     expect(wgsl).toContain('pow(1.0 - nv, 5.0)');
     expect(wgsl).toContain('WATER_SPECULAR_POWER');
@@ -96,9 +96,9 @@ describe('shoreline (water-shoreline)', () => {
   it('compiles the flag into the shader as a constant, off when omitted', async () => {
     const { waterFeatureWgsl } = await import('../water');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(waterFeatureWgsl(undefined)).toBe('const WATER_SHORELINE: bool = false;\n');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SHORELINE: bool = false;\n');
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-shoreline').flags;
-    expect(waterFeatureWgsl(on)).toBe('const WATER_SHORELINE: bool = true;\n');
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SHORELINE: bool = true;\n');
   });
 
   it('mirrors the bank in the water along the shore, before the Fresnel mix', () => {
@@ -108,5 +108,30 @@ describe('shoreline (water-shoreline)', () => {
     expect(water).toContain('reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);');
     // The band's width wanders along the bank, not a ruled line.
     expect(water).toContain('let width = SHORE_MIRROR_M * (0.7 + 0.6 * wander);');
+  });
+});
+
+describe('broken-up surface (water-detail)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader beside the shoreline one', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_DETAIL: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-detail').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_DETAIL: bool = true;');
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SHORELINE: bool = false;');
+  });
+
+  it('feeds the same wave table a warped position and gusting wave and chop scales', () => {
+    // Flag off, the arguments are the frame's: what the CPU twin mirrors.
+    expect(water).toContain('var waveAt = in.worldXZ;\n  var waveScale = frame.waveScale;\n  var chopScale = frame.chopScale;');
+    const detail = water.indexOf('if (WATER_DETAIL) {');
+    expect(detail).toBeGreaterThan(0);
+    expect(detail).toBeLessThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
+    expect(water.match(/waterSlope\(/g)).toHaveLength(1);
+    // Gust patches drift downwind with time, so they are not painted on.
+    expect(water).toMatch(/fn waterNoise\(p: vec2<f32>\) -> f32/);
+    expect(water).toContain('WATER_GUST_DRIFT * frame.time');
   });
 });

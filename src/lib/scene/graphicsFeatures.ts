@@ -58,6 +58,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'terrain-heightmap',
   'terrain-splat',
   'water-shoreline',
+  'water-detail',
   'water-reflections',
   'kit-textured',
   'dynamic-resolution',
@@ -138,6 +139,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
   },
+  'water-detail': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Breaks the regular wave bands into wind-gust patches and bent crests (same wave table, no extra trains)',
+  },
   'water-reflections': {
     minTier: 'medium',
     phase: 4,
@@ -183,6 +190,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
+  'water-detail': partial['water-detail'] === true,
   'water-reflections': partial['water-reflections'] === true,
   'kit-textured': partial['kit-textured'] === true,
   'dynamic-resolution': partial['dynamic-resolution'] === true,
