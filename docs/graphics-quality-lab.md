@@ -119,3 +119,17 @@ git unless their licence is recorded.
 3. Open `contact-sheet.png` with the image reader, and individual frames or
    diffs from `report.md`'s links where a number moved.
 4. Quote the variant table and attach the contact sheet in the PR.
+
+## Blind A/B
+
+For a look the numbers cannot settle, judge it blind:
+
+```bash
+npm run gfx:ab -- reports/gfx/<run> <variantA> <variantB> [--seed 7]
+```
+
+It writes `reports/gfx/<run>/ab-<seed>/index.html`. Every shot both variants
+captured becomes a pair, on random sides and in random order, the frames
+copied under neutral names. Click the better frame (or "No difference"), then
+"Show the result" for the tally and which side was which. The same seed gives
+the same page, so a set of picks can be scored again later.

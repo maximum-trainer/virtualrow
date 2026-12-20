@@ -844,7 +844,12 @@ phone the stack costs less than 0.1 ms in all.
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
   statistics, for a second opinion that is not hand-picked.
 - A blind A/B page: two frames side by side, the rower picks one. That's the
-  final judge for features the numbers disagree on.
+  final judge for features the numbers disagree on. **Built (2026-12-21):**
+  `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes
+  `<runDir>/ab-<seed>/index.html`; the frames are copied under neutral names,
+  sides and order are shuffled by the seed, and the variants show only after
+  "Show the result". Pages for the open art calls (`water-flat-strip`,
+  `low-sun-lift`, dusk metering) are in `reports/gfx/decide/`.
 
 ## Risks
 
