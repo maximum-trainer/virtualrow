@@ -181,7 +181,7 @@ describe('leafAtlas', () => {
   });
 });
 
-describe('reed cards (e11, f03)', () => {
+describe('reed and grass cards (e11, f03, f18, f20)', () => {
   const atlas = paintLeafAtlas(64);
   const tile = 64;
   const ox = (REED_TILE % ATLAS_COLUMNS) * tile;
@@ -236,6 +236,13 @@ describe('reed cards (e11, f03)', () => {
     expect(Array.from(geom.indices.slice(0, 12))).toEqual([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
   });
 
+  it('grows a grass tuft as blades alone, when asked for no plumes', () => {
+    const tuft = reedClump({ height: 0.6, radius: 0.25, count: 6, plumes: false }, 5);
+    expect(tuft.blades).toHaveLength(6);
+    expect(tuft.plumes).toHaveLength(0);
+    for (const q of tuft.blades) expect(q.top).toBeLessThanOrEqual(0.6 + 1e-9);
+  });
+
   it('maps blades to the blade part of the reed tile and plumes to the plume part', () => {
     const { blades, plumes } = reedClump({ height: 2.6, radius: 0.55, count: 6 }, 3);
     const u0 = (REED_TILE % ATLAS_COLUMNS) / ATLAS_COLUMNS;
@@ -256,7 +263,7 @@ describe('reed cards (e11, f03)', () => {
     for (const v of vs(plumes)) expect(v).toBeLessThanOrEqual(line + 1e-6);
   });
 
-  it('replaces only kit reed clumps the engine treats as evergreen, with their rungs built', () => {
+  it('replaces only kit reed and grass clumps the engine treats as evergreen, with their rungs built', () => {
     for (const id of Object.keys(REEDS)) {
       expect(EVERGREEN_KIT_IDS).toContain(id);
       const assets = join(dirname(fileURLToPath(import.meta.url)), '../../public/assets');

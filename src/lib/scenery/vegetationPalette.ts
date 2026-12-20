@@ -71,7 +71,8 @@ export const isSeasonChoice = (v: unknown): v is SeasonChoice =>
 /**
  * Kit trees that keep their crowns in winter (conifers, cypress, palm, reeds,
  * and since #1185 the evergreen broadleaves and the stone pine, which used to
- * drop their leaves with the oaks), and the bank's reed margin.
+ * drop their leaves with the oaks), and the bank's reed margin, reed
+ * stands and grass tufts (as leaf cards they would otherwise thin to twigs).
  */
 export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e07-eastern-white-pine',
@@ -80,6 +81,8 @@ export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e11-reed-bed-clump',
   'e15-palm',
   'f03-bank-reed-margin',
+  'f18-grass-tuft-clump',
+  'f20-reed-stand',
   'e27-live-oak',
   'e28-mediterranean-stone-pine',
   'e29-olive',

@@ -208,6 +208,14 @@ export const REEDS = {
     shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 2.2] }, minShare: 0.48 },
     rungs: { '': 28, '.lod0_hq': 48 },
   },
+  // A reed stand: the e11 treatment for twelve 22 mm straw stems.
+  'f20-reed-stand': { blade: '#5E7A46', plume: '#C8BC9A', shape: { radius: 0.45 }, rungs: { '': 8, '.lod0_hq': 14 } },
+  // A grass tuft: blades only, in the kit's grass green.
+  'f18-grass-tuft-clump': {
+    blade: '#5E8A46',
+    shape: { radius: 0.22, minShare: 0.6, plumes: false },
+    rungs: { '': 5, '.lod0_hq': 8 },
+  },
 };
 const TIER_OF = (id) => path.join(ROOT, 'public', 'assets', 'scenery', `tier-${id[0]}`);
 
