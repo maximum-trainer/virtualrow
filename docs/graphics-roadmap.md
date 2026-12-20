@@ -137,6 +137,11 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
       dusk about two in five 3 m "rooms" glow, at their own strengths
       (reports/gfx/glass3).
 - [ ] `tonemap-agx`: the composite already uses ACES, so this is a smaller win than first thought.
+      Probed 2026-12-20 (reports/gfx/agx1): the minimal AgX fit, exposure
+      matched to ACES at mid-grey (× 1.333), lifts the shadows and compresses
+      the highlights. The frames, already hazy, came out grey and washed out.
+      Not worth a flag as is; only with a "punchy" look (more contrast and
+      saturation) and a reason, such as clipped sun highlights.
 
 ### Phase 2: Vegetation, 4–8 weeks, the biggest perceived gap
 
