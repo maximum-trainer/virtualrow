@@ -28,6 +28,9 @@ struct Frame {
 // shared default buffer, so z has no effect on unbaked kit rungs.
 // w (#1146 FR1): the water state's wind strength, 0..1, for the sway.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
+// `foliage-cards` — a leaf card's alpha test, and how much it sharpens per mip.
+const LEAF_CARD_CUTOFF: f32 = 0.5;
+const LEAF_CARD_MIP_SHARPEN: f32 = 0.3;
 // One record per instance (112 B, `SCENERY_INSTANCE_BYTES`). #1142 FR3 —
 // `paint.x` is a scull blade's pattern code (0 none), `paint.y` its base and
 // `paint.z` its accent colour, packed sRGB (`bladePattern.ts`). `tint.rgb` is
@@ -91,7 +94,8 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let seed = treeSeed(foot.x, foot.z);
   // #1146 FR1 — crowns, reeds and flags sway in the wind. A leaf is a
   // vertex the decoder coded 2 (deciduous) or 3 (evergreen) in uv.z.
-  let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
+  // A `foliage-cards` leaf card is coded 6 or 7 (leaf code + 4).
+  let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;
   let rest = model * vec4<f32>(in.position, 1.0);
   let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
   // #1323 — normals by the cofactor of the model's 3x3, not the model
@@ -126,17 +130,25 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
-  let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  let texelA = textureSample(albedoTex, albedoSampler, in.uv.xy);
+  let texel = texelA.rgb;
+  // `foliage-cards` — how many atlas texels this pixel covers, for the
+  // card's alpha test below (taken here, in uniform control flow).
+  let atlasTexels = vec2<f32>(textureDimensions(albedoTex));
+  let uvDx = dpdx(in.uv.xy) * atlasTexels;
+  let uvDy = dpdy(in.uv.xy) * atlasTexels;
   // #1194 FR5 — world-space derivatives for the material atlas's
   // textureSampleGrad below, taken here in uniform control flow.
   let dWx = dpdx(in.worldPos);
   let dWy = dpdy(in.worldPos);
-  let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
+  // A leaf card (uv.z 6 deciduous, 7 evergreen) samples the leaf atlas too.
+  let card = in.uv.z > 5.5;
+  let textured = (in.uv.z > 0.5 && in.uv.z < 1.5) || card;
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
   // the species crown, nudged per tree, in the season.
-  let leaf = in.uv.z > 1.5 && in.uv.z < 3.5;
-  let evergreen = leaf && in.uv.z > 2.5;
+  let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;
+  let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);
   // #1142 FR3 — a scull blade (uv.z 4, uv.xy along / across the spoon)
   // wears its instance's club colours: base, accent and pattern.
   let paint = instances[in.instance].paint;
@@ -186,6 +198,15 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // cell, not per screen pixel (which drew a dotted screen door), filling
     // back to a twig haze with distance.
     if (season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+      discard;
+    }
+  }
+  // `foliage-cards` — cut the leaf cluster out of its card. Box mips average
+  // the alpha away, thinning a far crown to nothing; sharpening it by the mip
+  // level keeps the crown's coverage at every distance.
+  if (card) {
+    let mip = max(0.0, 0.5 * log2(max(dot(uvDx, uvDx), dot(uvDy, uvDy))));
+    if (texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF) {
       discard;
     }
   }

@@ -110,7 +110,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'foliage-cards': {
     minTier: 'high',
     phase: 2,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
   },
   'bank-grass': {

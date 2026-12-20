@@ -13,6 +13,8 @@
 
 import type { GlbPrimitive, GlbTextureRef } from '../../scenery/glbLoader';
 import {
+  LEAF_CARD_CODE_OFFSET,
+  LEAF_CARD_MARK,
   LEAF_CODE_DECIDUOUS,
   LEAF_CODE_EVERGREEN,
   crownColour,
@@ -138,7 +140,7 @@ export const vegetationLook = (
     const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
-    if (leaf) outUvs[v * 3 + 2] = code;
+    if (leaf) outUvs[v * 3 + 2] = uvs[v * 3 + 2] === LEAF_CARD_MARK ? code + LEAF_CARD_CODE_OFFSET : code;
   }
   return { colors: outColors, uvs: outUvs };
 };
@@ -215,7 +217,7 @@ export const mergeSceneryPrimitives = (
       for (let v = 0; v < primVerts; v += 1) {
         uvs[(vertBase + v) * 3] = p.uvs[v * 2]!;
         uvs[(vertBase + v) * 3 + 1] = p.uvs[v * 2 + 1]!;
-        uvs[(vertBase + v) * 3 + 2] = 1;
+        uvs[(vertBase + v) * 3 + 2] = p.leafCard ? LEAF_CARD_MARK : 1;
       }
     }
     const [r, g, b, a] = p.baseColor;

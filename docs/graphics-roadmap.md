@@ -117,6 +117,19 @@ with the others.
 
 Exit: realism improves on every shot; `medium` stays inside its budget.
 
+Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
+
+- [x] `camera-framing` (experimental): chase horizon at NDC 0.3 with a
+      waterline floor. Detail +2.1 %, flat −2.5 %, GPU unchanged.
+- [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
+      colour, ambient tint and shadow strength, plus the hue of the sky a
+      side face looks at. A cheap analytic stand-in for SH lighting from the sky.
+      Colourfulness +4.6 %, GPU +3 % (~0.06 ms).
+- [x] `scenery-pbr` (experimental): GGX sun highlight (roughness 0.7 kit,
+      0.08 glass) and Schlick sky reflection on glazing. Small on these
+      shots (few windows in view); GPU +1 %.
+- [ ] `tonemap-agx`: the composite already uses ACES, so this is a smaller win than first thought.
+
 ### Phase 2: Vegetation, 4–8 weeks, the biggest perceived gap
 
 | Flag | What |
@@ -128,6 +141,20 @@ Exit: realism improves on every shot; `medium` stays inside its budget.
 Content pipeline: generate trees with Blender from Python (Sapling-style
 generator, deterministic seeds, like `build_scenery.py` today) or ingest CC0
 photoscans, then bake atlases with `build-flora-atlas.mjs` and KTX2.
+
+Status (2026-12-20): `foliage-cards` is **experimental**, without Blender.
+`scripts/build-tree-cards.mjs` grows a branching skeleton per species,
+fitted to the CAD tree's bounds and using its colours. It clothes the skeleton in
+alpha-tested leaf-cluster cards whose normals point out of the crown, and
+writes LOD0 / `.lod1` / `.lod0_hq` (the CAD `.far` rung is reused) to
+`public/assets/flora/tree-cards/`. That folder is outside the kit, so
+`build:assets` never touches it. A procedurally painted atlas
+(`public/assets/flora/leaf-cards.png`) holds the leaf sprays and the kit's
+bark families. The engine marks card leaves `uv.z` 6/7 and alpha-tests them
+with a cutoff that adjusts to the mip level, so far crowns keep their coverage.
+All 33 deciduous and conifer trees (summer and autumn) are built; palm, reeds and the woodland blocks stay CAD.
+Still open: alpha in the shadow-depth pass (cards cast square shadows),
+a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
 
 **Decision needed (team):** leaf cards *inside a GLB* are authored kit
 geometry, not the procedural "billboard cards for trees" that #957 forbids.

@@ -16,3 +16,13 @@ export const sceneryFolderFor = (id: string): string => {
   const prefix = id[0]?.toLowerCase() ?? 'a';
   return `tier-${'abcdefglw'.includes(prefix) ? prefix : 'a'}`;
 };
+
+/**
+ * `foliage-cards` (docs/graphics-roadmap.md phase 2): the folder under
+ * `public/assets/` a model loads from. A tree with a leaf-card build
+ * (`scripts/build-tree-cards.mjs`) loads from `flora/tree-cards/` while the
+ * flag is on (outside the kit, so `build:assets` never re-simplifies it);
+ * every other model, and every tree with the flag off, from its kit folder.
+ */
+export const sceneryAssetDirFor = (id: string, foliageCards: boolean, cardIds: ReadonlySet<string>): string =>
+  foliageCards && cardIds.has(id) ? 'flora/tree-cards' : `scenery/${sceneryFolderFor(id)}`;

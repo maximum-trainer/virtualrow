@@ -24,7 +24,7 @@
  */
 
 import { MeshoptDecoder } from 'meshoptimizer';
-import { materialLeafRole } from './vegetationPalette';
+import { materialLeafCard, materialLeafRole } from './vegetationPalette';
 
 /** glTF enums we care about. */
 const GL_UNSIGNED_BYTE = 5121;
@@ -95,6 +95,8 @@ export interface GlbPrimitive {
    * says neither; the vegetation look then reads the colour.
    */
   leafRole?: 'leaf' | 'wood';
+  /** `foliage-cards` — an alpha-tested leaf-cluster card (`extras.card`). */
+  leafCard?: boolean;
 }
 
 export interface GlbModel {
@@ -156,7 +158,7 @@ interface GltfTextureInfo {
 
 interface GltfMaterial {
   name?: string;
-  extras?: { leaf?: unknown };
+  extras?: { leaf?: unknown; card?: unknown };
   pbrMetallicRoughness?: {
     baseColorFactor?: readonly number[];
     baseColorTexture?: GltfTextureInfo;
@@ -591,6 +593,7 @@ export const loadGlb = async (
       const material = materialIndex !== undefined ? json.materials?.[materialIndex] : undefined;
       const leafRole = materialLeafRole(material?.name, material?.extras);
       if (leafRole) primitive.leafRole = leafRole;
+      if (materialLeafCard(material?.extras)) primitive.leafCard = true;
       const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
       if (base) primitive.baseColorTexture = base;
       const normal = await textureRef(material?.normalTexture);
