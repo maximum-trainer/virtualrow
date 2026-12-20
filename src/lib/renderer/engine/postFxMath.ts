@@ -315,3 +315,21 @@ export const fxaa = (img: (x: number, y: number) => Vec3, x: number, y: number):
   const lB = luma(rgbB);
   return lB < lMin || lB > lMax ? rgbA : rgbB;
 };
+
+/**
+ * `low-sun-lift` (docs/graphics-roadmap.md): stops of exposure added for a
+ * low sun on a tier that does not meter (`drawAutoExposure` off: basic to
+ * medium). A phone looks down at the river, and in a low sun the water body
+ * is near black there (reports/gfx/dark1); half the high tiers' metered lift
+ * fixed the golden view but flattened a midday sky (ae5), so it follows the
+ * sun: all of it from LOW_SUN_FULL_DEG down, none from LOW_SUN_NONE_DEG up.
+ */
+export const LOW_SUN_LIFT_EV = 0.35;
+const LOW_SUN_FULL_DEG = 10;
+const LOW_SUN_NONE_DEG = 35;
+
+export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number => {
+  if (metered) return 0;
+  const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);
+  return LOW_SUN_LIFT_EV * (1 - x * x * (3 - 2 * x));
+};

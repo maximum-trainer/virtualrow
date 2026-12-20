@@ -42,6 +42,7 @@ import { createShadowAtlas } from './shadowAtlas';
 import { shadowConfigFor } from './shadowConfig';
 import type { ShadowStage } from './shadowStage';
 import type { TelemetryHandles } from './telemetry';
+import { lowSunLiftEv } from './postFxMath';
 import type { BuildingTierCaps } from './tierCaps';
 import {
   createFrameUniformBuffer,
@@ -62,8 +63,8 @@ import { WAKE_MAX_INTERPOLATION_METRES } from './wakeParticles';
 export interface FrameUniformsDeps {
   device: GPUDevice;
   telemetry: TelemetryHandles;
-  opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun'>;
-  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter'>;
+  opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun' | 'graphicsFeatures'>;
+  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawAutoExposure'>;
 }
 
 /** The passes the lighting and the cascades reach, bound once they are built. */
@@ -200,7 +201,9 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
     packFrameLighting(l, lightingScratch);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
-    targets?.postFx.setExposureBias(l.exposureBias);
+    // `low-sun-lift` — a low sun lifted on the tiers that do not meter.
+    const lift = opts.graphicsFeatures?.['low-sun-lift'] === true ? lowSunLiftEv(l.sunElevationDeg, tierCaps.drawAutoExposure) : 0;
+    targets?.postFx.setExposureBias(l.exposureBias + lift);
     // #846 FR9 — windows light up toward evening. Routed through the kit
     // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
     // whose vertices carry the kit's sentinel glass colour.

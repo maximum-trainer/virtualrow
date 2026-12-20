@@ -107,3 +107,28 @@ describe('postFxMath', () => {
     expect(ao).toBeCloseTo(1, 4);
   });
 });
+
+describe('low-sun-lift', () => {
+  it('lifts a low sun on a tier that does not meter, and nothing else', async () => {
+    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
+    expect(LOW_SUN_LIFT_EV).toBeCloseTo(0.35);
+    expect(lowSunLiftEv(8, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // golden
+    expect(lowSunLiftEv(2, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // dusk
+    expect(lowSunLiftEv(55, false)).toBe(0); // midday
+    expect(lowSunLiftEv(40, false)).toBe(0); // overcast
+    expect(lowSunLiftEv(8, true)).toBe(0); // high meters already
+  });
+
+  it('law: never negative, never past the cap, and a lower sun is never lifted less', async () => {
+    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
+    const fc = (await import('fast-check')).default;
+    fc.assert(
+      fc.property(fc.double({ min: -10, max: 90, noNaN: true }), fc.double({ min: -10, max: 90, noNaN: true }), (a, b) => {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        expect(lowSunLiftEv(lo, false)).toBeGreaterThanOrEqual(lowSunLiftEv(hi, false));
+        expect(lowSunLiftEv(a, false)).toBeGreaterThanOrEqual(0);
+        expect(lowSunLiftEv(a, false)).toBeLessThanOrEqual(LOW_SUN_LIFT_EV);
+      }),
+    );
+  });
+});

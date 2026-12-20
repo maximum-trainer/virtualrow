@@ -109,6 +109,7 @@ with the others.
 | Flag | What | Notes |
 |---|---|---|
 | `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
+| `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
@@ -467,6 +468,16 @@ Followed up with prototypes, nothing kept:
   bias (#730, a quarter stop per halving of the sun) gives golden only
   +0.04 EV since its sun is authored at 0.9. A condition-aware lift for
   low sun is the open option, for art direction.
+
+Built as `low-sun-lift` (added to the plan, **experimental**, from
+`basic`; `lowSunLiftEv` in `engine/postFxMath.ts`, applied with the
+condition's bias in `engine/frameUniforms.ts`): +0.35 EV for a sun at
+10° or lower, easing to none from 35°, only on tiers that do not meter
+(basic to medium). Dawn, golden hour and dusk get the whole lift; midday
+and overcast get none. Measured on the full stack (reports/gfx/lift1):
+phone low golden mean 86 → 104, lower frame 52 → 68, sky 138 → 157, no
+clipped pixels; the other six shots are identical, and the cost is zero.
+Left off until art direction agrees with the brighter low sun.
 
 Tried and dropped, `tonemap-agx` (reports/gfx/agx1): the minimal AgX
 fit (inset matrix, log2 over −12.47…+4.03 EV, sixth-order sigmoid, outset,

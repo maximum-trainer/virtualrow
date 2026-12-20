@@ -53,6 +53,31 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  it('low-sun-lift: a low sun is lifted on a tier that does not meter, while the flag is on', async () => {
+    const { lowSunLiftEv } = await import('../postFxMath');
+    const golden = conditionsToFrameLighting('golden');
+    const biasFor = (tier: 'low' | 'high', on: boolean): number => {
+      const device = makeMockDevice();
+      const telemetry = createTelemetry(() => undefined);
+      const graphicsFeatures = on ? { 'low-sun-lift': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier, graphicsFeatures } as never, tierCaps: tierCapsFor(tier) });
+      const setExposureBias = vi.fn();
+      uniforms.bind({
+        postFx: { setExposureBias },
+        sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
+        shadowStage: stage(),
+      });
+      uniforms.applyLighting(golden);
+      uniforms.dispose();
+      releaseTelemetry();
+      return setExposureBias.mock.calls.at(-1)![0] as number;
+    };
+    expect(biasFor('low', false)).toBeCloseTo(golden.exposureBias, 9);
+    expect(biasFor('low', true)).toBeCloseTo(golden.exposureBias + lowSunLiftEv(golden.sunElevationDeg, false), 9);
+    expect(biasFor('low', true)).toBeGreaterThan(biasFor('low', false) + 0.3);
+    expect(biasFor('high', true)).toBeCloseTo(golden.exposureBias, 9);
+  });
+
   it('writes the frame block with the eye as its camera position', () => {
     const { uniforms, writes } = build();
     writes.mockClear();
