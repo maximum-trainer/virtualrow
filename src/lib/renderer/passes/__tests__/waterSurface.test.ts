@@ -14,7 +14,7 @@ import {
   AERIAL_FOG_WGSL,
   WATER_SURFACE_WGSL,
 } from '../../engine/shaderSnippets';
-import { WATER_BODY_COLOUR, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
+import { WATER_BODY_COLOUR, WATER_CAPILLARY_TRAINS, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
 
 const passesDir = dirname(fileURLToPath(import.meta.url)) + '/..';
 const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
@@ -57,7 +57,8 @@ describe('shared water surface (#734)', () => {
     expect(wgsl).toContain('WATER_SPECULAR_POWER');
     // FR3: the far water still dissolves through the shared horizon haze.
     expect(wgsl).toContain('horizonAlpha(camDist)');
-    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1);
+    // The twelve trains and the detail octave, plus the `water-capillary` trains.
+    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1 + WATER_CAPILLARY_TRAINS.length);
   });
 });
 
@@ -279,6 +280,24 @@ describe('the hull meets the water (hull-contact)', () => {
     expect(water).toContain('hull: vec4<f32>,');
     expect(water).toContain('if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {');
     expect(water).toContain('col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
+  });
+});
+
+describe('short ripples near the camera (water-capillary)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CAPILLARY: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-capillary').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CAPILLARY: bool = true;');
+  });
+
+  it('adds them to the slope at the warped position, fading by their size on screen', () => {
+    const at = water.indexOf('if (WATER_CAPILLARY) {');
+    expect(at).toBeGreaterThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
+    expect(water).toContain('g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);');
   });
 });
 

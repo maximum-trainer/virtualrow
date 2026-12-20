@@ -146,6 +146,71 @@ ${trainWgsl(WATER_DETAIL_OCTAVE, 'detail')}
 `;
 
 /**
+ * `water-capillary` — the short ripples a breeze raises, seen only near the
+ * camera: the table's shortest octave is 0.55 m, and the foreground water
+ * read as soft blobs. Three trains, their lines well apart, each fading out
+ * with distance and as it shrinks on screen (under about 2.5 pixels a
+ * crest it could only alias). The water shader takes them at the
+ * `water-detail` warped position, so they never draw a regular hatch.
+ */
+export const WATER_CAPILLARY_TRAINS: readonly WaveTrain[] = [
+  { angle: 0.54, wavelength: 0.26, slope: 0.055, phase: 0.3 },
+  { angle: 1.75, wavelength: 0.34, slope: 0.055, phase: 1.7 },
+  { angle: 2.85, wavelength: 0.45, slope: 0.055, phase: 4.1 },
+];
+export const CAPILLARY_FADE = { near: 4, far: 16 } as const;
+/**
+ * A breeze's ripples are short-crested: each train's crest dies away over
+ * about this many of its wavelengths along its length. Long crests from
+ * three trains interfere into a regular hatch (reports/gfx/cap2).
+ */
+export const CAPILLARY_CREST_WAVES = 5;
+
+/** The crest-length envelope, 0..1, of a capillary train at (x, z). */
+const crestEnvelope = (w: WaveTrain, x: number, z: number): number => {
+  const k = (2 * Math.PI) / w.wavelength;
+  return 0.5 + 0.5 * Math.cos((k / CAPILLARY_CREST_WAVES) * (-Math.sin(w.angle) * x + Math.cos(w.angle) * z) + w.phase * 2.3);
+};
+
+/** How much of a capillary train shows at a distance and pixel footprint (metres per pixel). */
+export const capillaryWeight = (wavelength: number, distance: number, footprint: number): number =>
+  (1 - smoothstep(CAPILLARY_FADE.near, CAPILLARY_FADE.far, distance)) * (1 - smoothstep(wavelength / 5, wavelength / 2, footprint));
+
+/** The capillary trains' slope (dh/dx, dh/dz): the CPU twin of `waterCapillary`. */
+export const capillarySlope = (
+  x: number,
+  z: number,
+  t: number,
+  distance: number,
+  footprint: number,
+  chopScale = 1,
+): [number, number] => {
+  const acc: [number, number] = [0, 0];
+  for (const w of WATER_CAPILLARY_TRAINS) {
+    const weight = capillaryWeight(w.wavelength, distance, footprint) * chopScale;
+    if (weight > 0) addTrain(acc, w, x, z, t, weight * crestEnvelope(w, x, z));
+  }
+  return acc;
+};
+
+/** WGSL for `waterCapillary(p, t, dist, footprint, chop) -> vec2<f32>`. */
+export const waterCapillaryWgsl = (): string => `
+fn waterCapillary(p: vec2<f32>, t: f32, dist: f32, footprint: f32, chop: f32) -> vec2<f32> {
+  var g = vec2<f32>(0.0, 0.0);
+  let near = 1.0 - smoothstep(${f(CAPILLARY_FADE.near)}, ${f(CAPILLARY_FADE.far)}, dist);
+  if (near <= 0.0) {
+    return g;
+  }
+${WATER_CAPILLARY_TRAINS.map((w) => {
+  const kc = (2 * Math.PI) / w.wavelength / CAPILLARY_CREST_WAVES;
+  const envelope = `(0.5 + 0.5 * cos(${f(kc)} * (${f(-Math.sin(w.angle))} * p.x + ${f(Math.cos(w.angle))} * p.y) + ${f(w.phase * 2.3)}))`;
+  return trainWgsl(w, `near * (1.0 - smoothstep(${f(w.wavelength / 5)}, ${f(w.wavelength / 2)}, footprint)) * chop * ${envelope}`);
+}).join('\n')}
+  return g;
+}
+`;
+
+/**
  * `water-caustics` — the surface's curvature (the Laplacian of its height)
  * from the twelve trains, without the detail octave (whose one direction
  * would draw stripes). Where it is negative a crest bends sunlight together
