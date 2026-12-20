@@ -23,7 +23,7 @@ describe('shared water surface (#734)', () => {
   it('the shared water program builds its shader from the sky, water, effects and SSR snippets (FR5, #894, #1599)', () => {
     const program = read('waterProgram.ts').replace(/\s+/g, ' ');
     expect(program).toContain(
-      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl',
+      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + KELVIN_WGSL + waterWgsl',
     );
   });
 
