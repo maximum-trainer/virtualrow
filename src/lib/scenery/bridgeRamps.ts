@@ -437,7 +437,8 @@ export const planBridgeRamps = (
  * `embankment-hedges` (docs/graphics-roadmap.md) — the kit embankment is one
  * green wedge stretched over up to 300 m, and from the water it read as a
  * plain slab. Real ones grow a hedgerow along their foot: shrubs on both
- * sides, every `HEDGE_SPACING_METRES` give or take a hashed jitter, from
+ * sides, about one plant every `HEDGE_SPACING_METRES` in hashed clumps
+ * and gaps (an even row read as a fence of lollipops from afar), from
  * the toe (hiding its hard edge) up the lower slope. Where the foot is in
  * the water (an approach running along the bank) they climb the slope.
  */
@@ -457,6 +458,15 @@ const EMBANKMENT_CREST_HALF = 5;
  * up to 0.2 of jitter): scrub along the foot and up the lower slope.
  */
 const HEDGE_CLIMBS: readonly number[] = [0.0, 0.3, 0.55];
+/**
+ * A hedgerow grows in clumps, not as an even row: about one slot in five is
+ * left empty and about three in ten grow a second plant a step along, so
+ * the count (and the cost) stays near one plant a slot.
+ */
+const HEDGE_GAP_SHARE = 0.22;
+const HEDGE_CLUMP_SHARE = 0.3;
+/** How far along a clump's second plant stands from its first, in metres. */
+const HEDGE_CLUMP_STEP: readonly [number, number] = [1.2, 2.4];
 
 export interface HedgePlant {
   id: string;
@@ -489,27 +499,35 @@ export const embankmentHedges = (
       for (const side of [-1, 1]) {
         for (let i = 0; i < count; i += 1) {
           const seed = hedgeHash(piece.position[0] + i * 1.7, piece.position[2] + side * 3.1);
-          const along = -length / 2 + (i + 0.5) * (length / count) + (seed - 0.5) * 0.4 * HEDGE_SPACING_METRES;
-          // From just past the toe up the lower slope; where that is in the
-          // water (an approach running along the bank), further up.
-          let placed: [number, number, number] | null = null;
-          for (const climb of HEDGE_CLIMBS) {
-            const up = climb + 0.2 * hedgeHash(seed, i);
-            const inset = up * (toe - crest);
-            const across = side * (toe - inset);
-            const x = piece.position[0] + ux * along - uz * across;
-            const z = piece.position[2] + uz * along + ux * across;
-            if (onWater(x, z)) continue;
-            placed = [x, ground + up * (piece.position[1] - ground), z];
-            break;
-          }
-          if (!placed) continue;
-          const tree = hedgeHash(seed * 7.3, i + side) < HEDGE_TREE_SHARE;
-          out.push({
-            id: tree ? HEDGE_TREE_MODEL : HEDGE_MODEL,
-            position: placed,
-            rotationY: seed * 2 * Math.PI,
-            scale: tree ? 0.55 + 0.25 * hedgeHash(i, seed) : 0.7 + 0.4 * hedgeHash(i, seed),
+          const slot = hedgeHash(seed * 3.9, i - side);
+          if (slot < HEDGE_GAP_SHARE) continue;
+          const first = -length / 2 + (i + 0.5) * (length / count) + (seed - 0.5) * 0.4 * HEDGE_SPACING_METRES;
+          const step = HEDGE_CLUMP_STEP[0] + (HEDGE_CLUMP_STEP[1] - HEDGE_CLUMP_STEP[0]) * hedgeHash(seed, i * 2.3);
+          const clump = slot > 1 - HEDGE_CLUMP_SHARE ? [first, first + step] : [first];
+          clump.forEach((along, k) => {
+            if (Math.abs(along) > length / 2) return;
+            const s = k === 0 ? seed : hedgeHash(seed * 5.1, i + 0.5);
+            // From just past the toe up the lower slope; where that is in the
+            // water (an approach running along the bank), further up.
+            let placed: [number, number, number] | null = null;
+            for (const climb of HEDGE_CLIMBS) {
+              const up = climb + 0.2 * hedgeHash(s, i);
+              const inset = up * (toe - crest);
+              const across = side * (toe - inset);
+              const x = piece.position[0] + ux * along - uz * across;
+              const z = piece.position[2] + uz * along + ux * across;
+              if (onWater(x, z)) continue;
+              placed = [x, ground + up * (piece.position[1] - ground), z];
+              break;
+            }
+            if (!placed) return;
+            const tree = hedgeHash(s * 7.3, i + side) < HEDGE_TREE_SHARE;
+            out.push({
+              id: tree ? HEDGE_TREE_MODEL : HEDGE_MODEL,
+              position: placed,
+              rotationY: s * 2 * Math.PI,
+              scale: tree ? 0.45 + 0.4 * hedgeHash(i, s) : 0.6 + 0.6 * hedgeHash(i, s),
+            });
           });
         }
       }

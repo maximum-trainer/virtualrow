@@ -295,7 +295,7 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
         && Math.abs(local(piece, h.position[0], h.position[2]).across) < 30);
       const expected = 2 * Math.floor(length / HEDGE_SPACING_METRES);
       expect(mine.length).toBeGreaterThanOrEqual(expected * 0.8);
-      expect(mine.length).toBeLessThanOrEqual(expected + 2);
+      expect(mine.length).toBeLessThanOrEqual(expected * 1.3 + 2);
       expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across > 0)).toBe(true);
       expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across < 0)).toBe(true);
     }
@@ -337,6 +337,25 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
     });
     expect(planted.length).toBeGreaterThan(5);
     for (const h of planted) expect(wetFoot(h.position[0], h.position[2])).toBe(false);
+  });
+
+  it('grows in clumps with gaps, not an even row: some neighbours close, some slots empty', () => {
+    const gaps: number[] = [];
+    for (const piece of embankments) {
+      for (const side of [-1, 1]) {
+        const along = hedges
+          .map((h) => local(piece, h.position[0], h.position[2]))
+          .filter((l) => Math.abs(l.across) < 30 && Math.sign(l.across) === side && Math.abs(l.along) <= 5 * piece.scaleX + 1e-6)
+          .map((l) => l.along)
+          .sort((a, b) => a - b);
+        for (let i = 1; i < along.length; i += 1) gaps.push(along[i]! - along[i - 1]!);
+      }
+    }
+    expect(gaps.length).toBeGreaterThan(10);
+    const close = gaps.filter((g) => g < 3).length / gaps.length;
+    const wide = gaps.filter((g) => g > 1.6 * HEDGE_SPACING_METRES).length / gaps.length;
+    expect(close).toBeGreaterThan(0.15);
+    expect(wide).toBeGreaterThan(0.08);
   });
 
   it('stands a tree in the hedgerow now and then, so it reads past the scrub\'s draw distance', () => {
