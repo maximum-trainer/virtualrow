@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import { basinsForCurve } from '../plan/basinFootprint';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
@@ -49,7 +50,13 @@ export interface BankGrassConfig {
   tileSize?: number;
 }
 
+/** The WGSL constant the `bank-detail` flag compiles to in `bank.wgsl`. */
+export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n`;
+
 export interface BankPassOptions {
+  /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
+  graphics?: GraphicsFeatureFlags | undefined;
   device: GPUDevice;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
@@ -159,9 +166,10 @@ export const createBankPass = async ({
   lakeShoreOnWater,
   landCover,
   season = 1,
+  graphics,
 }: BankPassOptions): Promise<BankPass> => {
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
+  const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
     + bankBiomeWgsl() + bankShoreWgsl() + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
