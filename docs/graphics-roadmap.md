@@ -217,6 +217,7 @@ Splatting needs textured ground: relax the rule for the terrain path.
 | `water-shoreline` | Depth-faded colour near the banks, a foam line, refraction |
 | `water-contact` | Water darkens where a hull, blade, buoy or pier meets it (added; removed, superseded by `hull-contact`) |
 | `boat-waterline` | The boat floats on the drawn swell at its draft (added) |
+| `water-swell-mesh` | The swell drawn on a strip fine enough to hold it, so the river shows no straight folds (added, planned) |
 
 
 Status (2026-12-20): `water-reflections` is **experimental** (medium and up,
@@ -296,6 +297,19 @@ of its own boat from above. The side camera stands 5-12 m out, so the
 crew was never mirrored there. At 2 m the side view shows the rower and
 hull in the water and the chase view no smear (reports/gfx/near0-1);
 GPU unchanged (nearA/B).
+
+`water-swell-mesh` (added to the plan, **planned**): the side survey
+(reports/gfx/surv13) shows straight seams across the river, where the
+wave pattern bends. They are folds in the geometry: `waterSwell` (a 7 m
+wave, ±0.27 m) displaces the strip per vertex, and the strip
+(`plan/waterStrip.ts`) is one pair of vertices across the river with long
+segments, so each triangle is a differently tilted flat. The "roll" the
+chase camera sees is those tilts. Checked: with the swell zeroed the seams
+go (seam3); shading at the flat surface, TAA off and SSAO off leave them
+(seam4-8). Fix: either a flat strip, with `boat-waterline` floating the boat
+on flat water (`createStripSurface`), or a strip subdivided near the camera
+finely enough for a 7 m wave (a few metres a cell across a band of the
+river), with the boat on the same surface.
 
 ### Phase 5: Textured kit, ongoing
 
