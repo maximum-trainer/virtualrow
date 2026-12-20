@@ -335,3 +335,30 @@ describe('SettingsPanel map credits (#1524 UX-16 FR4)', () => {
     expect(credits).toContain('Copernicus DEM GLO-90');
   });
 });
+
+describe('SettingsPanel row view (#1605 FR1)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('offers Immersive (picked for a new rower) and Classic, and keeps the choice', async () => {
+    const { HudLayoutPreferenceStore } = await import('../lib/adapters/hudLayoutPreferenceStore');
+    const { rowViewOf } = await import('../lib/ui/rowHudPlan');
+    const store = new HudLayoutPreferenceStore();
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+      hudLayoutStore: store,
+    });
+    const immersive = screen.getByTestId<HTMLInputElement>('settings-row-view-immersive');
+    const classic = screen.getByTestId<HTMLInputElement>('settings-row-view-classic');
+    expect(immersive.checked).toBe(true);
+    expect(classic.checked).toBe(false);
+    await fireEvent.click(classic);
+    flushSync();
+    expect(rowViewOf(store.get())).toBe('classic');
+    expect(classic.checked).toBe(true);
+  });
+});

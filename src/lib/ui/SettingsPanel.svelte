@@ -18,11 +18,12 @@
   import { presenceNameStore as defaultPresenceName, type PresenceNameStore } from '../adapters/presenceNameStore';
   import { GUEST_NAME, isValidHandle, presenceDisplayName, profileShortName, type PresenceNameMode } from '../domain/presenceName';
   import HudTilePicker from './HudTilePicker.svelte';
+  import { hudLayoutPreferenceStore as defaultHudLayout, type HudLayoutPreferenceStore } from '../adapters/hudLayoutPreferenceStore';
   import { LANDSCAPE_CREDITS_FULL } from '../adapters/landscapeService';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import type { GraphicsQuality } from './graphicsQuality.svelte';
   import { autoTierStatus, clearAutoTier, readAutoTierEntry } from '../adapters/autoTierStore';
-  import { WIDE_HUD_MIN_PX } from './rowHudPlan';
+  import { WIDE_HUD_MIN_PX, rowViewOf, type RowView } from './rowHudPlan';
   import './SettingsPanel.css';
 
   interface Props {
@@ -46,6 +47,8 @@
     graphics?: { quality: GraphicsQuality; setQuality: (quality: GraphicsQuality) => void } | undefined;
     /** #1523 FR7 — where Preferences (rower, boat and accounts) lives. */
     preferencesHref?: string | undefined;
+    /** #1605 FR1 — where the row view is kept; defaults to the app's HUD layout store. */
+    hudLayoutStore?: Pick<HudLayoutPreferenceStore, 'get' | 'setView' | 'subscribe'>;
   }
 
   let {
@@ -58,6 +61,7 @@
     profileName = null,
     graphics = undefined,
     preferencesHref = undefined,
+    hudLayoutStore = defaultHudLayout,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -81,6 +85,15 @@
   function recheckDevice() {
     clearAutoTier();
     autoStatus = autoTierStatus(null);
+  }
+
+  // #1605 FR1 — Immersive (the default) or Classic.
+  // svelte-ignore state_referenced_locally
+  let rowView = $state<RowView>(rowViewOf(hudLayoutStore.get()));
+  $effect(() => hudLayoutStore.subscribe((next) => (rowView = rowViewOf(next))));
+  function setRowView(next: RowView) {
+    rowView = next;
+    hudLayoutStore.setView(next);
   }
 
   // Keep the UI in step with external writes (AC8).
@@ -293,6 +306,32 @@
       <!-- #1523 (UX-15) FR2 — what the row screen shows and says. -->
       <section class="settings-section" aria-labelledby="settings-row-screen-title">
         <h3 id="settings-row-screen-title">Row screen</h3>
+        <!-- #1605 FR1 — the row view. -->
+        <fieldset class="settings-subsection" data-testid="settings-row-view">
+          <legend>Row view</legend>
+          <label class="settings-toggle-row">
+            <input
+              type="radio"
+              name="row-view"
+              value="immersive"
+              data-testid="settings-row-view-immersive"
+              checked={rowView === 'immersive'}
+              onchange={() => setRowView('immersive')}
+            />
+            <span class="settings-toggle-label">Immersive: the scene fills the screen, buttons fade when idle</span>
+          </label>
+          <label class="settings-toggle-row">
+            <input
+              type="radio"
+              name="row-view"
+              value="classic"
+              data-testid="settings-row-view-classic"
+              checked={rowView === 'classic'}
+              onchange={() => setRowView('classic')}
+            />
+            <span class="settings-toggle-label">Classic: the scene in a card, numbers on panels</span>
+          </label>
+        </fieldset>
         <!-- #1251 D1 — the rower picks the phone tiles (#1138's narrow layout). -->
         <section class="settings-subsection" aria-labelledby="settings-phone-tiles-title">
           <h4 id="settings-phone-tiles-title">Phone tiles</h4>

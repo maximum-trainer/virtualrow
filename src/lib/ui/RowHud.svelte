@@ -31,6 +31,7 @@
   import LiveRowersPanel from './LiveRowersPanel.svelte';
   import type { LiveRowerRow } from '../domain/liveRowerRows';
   import { END_ROW_QUESTION } from './rowLeaveGuard';
+  import { createIdleFade } from './idleFade';
   import './RowHud.css';
 
   interface Props {
@@ -115,6 +116,11 @@
      * "End your row?" with Save, Discard and Keep rowing. Null, not asked.
      */
     leaveConfirm?: { onSave: () => void; onDiscard: () => void; onStay: () => void } | null;
+    /**
+     * #1605 — the Immersive row view: the tiles stand bare over the scene
+     * and the buttons fade after a few idle seconds (FR3, FR4).
+     */
+    immersive?: boolean;
   }
 
   let {
@@ -149,6 +155,7 @@
     controlsLocked = false,
     endConfirm = null,
     leaveConfirm = null,
+    immersive = false,
   }: Props = $props();
 
   let confirmingEnd = $state(false);
@@ -156,6 +163,48 @@
     if (endConfirm) confirmingEnd = true;
     else onEnd();
   };
+
+  // #1605 FR4 — in Immersive the buttons and the camera chip fade when the
+  // rower is idle; any pointer or key input, or focus on one, brings them
+  // back, and an open confirm holds them up.
+  let idle = $state(false);
+  let hudEl = $state<HTMLDivElement | null>(null);
+  const fade = createIdleFade((next) => (idle = next));
+  $effect(() => {
+    if (!immersive) {
+      fade.hold(true);
+      return;
+    }
+    fade.hold(false);
+    const wake = () => fade.activity();
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    for (const e of events) window.addEventListener(e, wake, { passive: true });
+    hudEl?.addEventListener('focusin', wake);
+    // A finger on a faded button only wakes the controls: the tap that
+    // follows is not a press of a button the rower could not see.
+    let swallow = false;
+    const onDown = (event: PointerEvent) => {
+      swallow = idle && event.pointerType === 'touch' && event.target instanceof Element && !!event.target.closest('.activity-controls, .row-hud-actions');
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!swallow) return;
+      swallow = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    hudEl?.addEventListener('pointerdown', onDown, true);
+    hudEl?.addEventListener('click', onClick, true);
+    return () => {
+      for (const e of events) window.removeEventListener(e, wake);
+      hudEl?.removeEventListener('focusin', wake);
+      hudEl?.removeEventListener('pointerdown', onDown, true);
+      hudEl?.removeEventListener('click', onClick, true);
+    };
+  });
+  $effect(() => {
+    if (immersive) fade.hold(!!leaveConfirm || confirmingEnd);
+  });
+  $effect(() => () => fade.dispose());
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
   // the panel keeps the last one either way, so it never blinks out.
@@ -291,7 +340,7 @@
   const shownPresence = $derived(presence && !(presence.dismissible && presenceDismissed) ? presence : null);
 </script>
 
-<div class="row-hud">
+<div class="row-hud{immersive ? ' row-hud--immersive' : ''}{immersive && idle ? ' row-hud--idle' : ''}" bind:this={hudEl}>
   <div class="row-hud-actions">
     {#if camera}
       <button
