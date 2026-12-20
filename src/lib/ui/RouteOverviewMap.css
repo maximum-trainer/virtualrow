@@ -175,3 +175,46 @@
   border-radius: 3px;
   z-index: 2;
 }
+
+/* #1598 FR1: Map / Terrain / Satellite switcher, top-right over the map. */
+.route-overview-map__layers {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.6);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.route-overview-map__layer {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: #e8e8e8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.route-overview-map__layer + .route-overview-map__layer {
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.route-overview-map__layer[aria-pressed='true'] {
+  background: #00b4ff;
+  color: #06121a;
+  font-weight: 600;
+}
+
+.route-overview-map__layer:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* Long satellite credits wrap rather than run under the switcher. */
+.route-overview-map__attribution {
+  max-width: calc(100% - 8px);
+}

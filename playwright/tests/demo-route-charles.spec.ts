@@ -21,6 +21,7 @@ const FORBIDDEN_HOSTS = [
   /^https:\/\/api\.open-meteo\.com\//,
   /^https:\/\/api\.opentopodata\.org\//,
   /^https:\/\/tile\.openstreetmap\.org\//,
+  /^https:\/\/tiles\.maps\.eox\.at\//, // #1598 AC4
   /^https:\/\/tiles\.openfreemap\.org\//,
   /^https:\/\/raw\.githubusercontent\.com\/rownative\//,
   /^https:\/\/biketerra\.com\//,

@@ -1,4 +1,5 @@
 import type { Coordinate } from '../types/index';
+import { backdropTemplate, tileUrl, type RouteMapLayer } from './mapTileLayers';
 
 /**
  * #505 Phase 2d (D3-b): per-card OSM tile backdrop math.
@@ -17,7 +18,7 @@ export interface TileSpec {
   z: number;
   x: number;
   y: number;
-  /** Full OSM tile URL. */
+  /** Full tile URL. */
   url: string;
   /** Geographic bbox (west, south, east, north) of this tile, in degrees. */
   bbox: [number, number, number, number];
@@ -83,17 +84,18 @@ export function pickBackdropZoom(
 }
 
 /**
- * The OSM tile covering `center` at `zoom`, with its canonical URL and the
- * geographic bbox the tile covers.
+ * The tile covering `center` at `zoom`, with its URL on `layer`'s provider
+ * (#1598 FR4; OSM unless told otherwise) and the geographic bbox it covers.
+ * Every provider here is Web Mercator, so the tile maths is shared.
  */
-export function osmTileFor(center: Coordinate, zoom: number): TileSpec {
+export function osmTileFor(center: Coordinate, zoom: number, layer: RouteMapLayer = 'map'): TileSpec {
   const n = Math.pow(2, zoom);
   const x = Math.floor(((center.lng + 180) / 360) * n);
   const latRad = (center.lat * Math.PI) / 180;
   const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
   const clampedX = ((x % n) + n) % n;
   const clampedY = Math.max(0, Math.min(n - 1, y));
-  const url = `https://tile.openstreetmap.org/${zoom}/${clampedX}/${clampedY}.png`;
+  const url = tileUrl(backdropTemplate(layer), zoom, clampedX, clampedY);
   const west = (clampedX / n) * 360 - 180;
   const east = ((clampedX + 1) / n) * 360 - 180;
   const northLat =
