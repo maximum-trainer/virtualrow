@@ -23,9 +23,11 @@ import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
 import type { RaceRowRecord } from './raceRowSummary';
 import { splitsFrom, type Split } from '../utils/sessionSummary';
-import type { RowReading } from '../domain/rowReading';
+import { REBASE_METRE_THRESHOLD, type RowReading } from '../domain/rowReading';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
+import type { SmartRowBluetoothPort } from '../ports';
+import { smartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { workoutService } from '../adapters/workoutService';
@@ -156,6 +158,11 @@ export interface RideSessionDeps {
    */
   ftmsBluetoothService: RowerEventSource &
     Partial<Pick<FTMSBluetoothService, 'pauseRow' | 'resumeRow' | 'stopRow'>>;
+  smartRowBluetoothService: {
+    readonly snapshot: SmartRowBluetoothPort['snapshot'];
+    on(event: 'data', listener: (data: PM5Data) => void): void;
+    off(event: 'data', listener: (data: PM5Data) => void): void;
+  };
   heartRateBluetoothService: RowerEventSource;
   pm5Simulator: Pick<typeof pm5Simulator, 'addListener' | 'removeListener' | 'stop'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'stop'>;
@@ -181,6 +188,7 @@ const defaultDeps = (): RideSessionDeps => ({
   workoutService,
   bluetoothService,
   ftmsBluetoothService,
+  smartRowBluetoothService,
   heartRateBluetoothService,
   pm5Simulator,
   heartRateSimulator,
@@ -200,11 +208,40 @@ const defaultDeps = (): RideSessionDeps => ({
   },
 });
 
+// SmartRow repeats cached watts on every packet. Wait for actual movement.
+// The normaliser handles distance dips and resets. Stroke counts arrive
+// separately and can still be unknown when the user starts a workout.
+function smartRowFrames(last: PM5Data | null) {
+  let firstStrokeTime: number | undefined;
+  const baseline = last?.distance ?? 0;
+  let lateOffset = baseline && !last?.strokeCount ? undefined : 0;
+  return (data: PM5Data): PM5Data | null => {
+    // When the warm-up count was missing, the first count supplies its offset.
+    // A restarted pulley reports a new, smaller count and distance.
+    const count = data.strokeCount ?? 0;
+    if (count && count < (lateOffset ?? 0) && data.distance < baseline - REBASE_METRE_THRESHOLD) lateOffset = 0;
+    lateOffset ??= count || undefined;
+    const strokeCount = Math.max(0, count - (lateOffset ?? 0));
+    if (firstStrokeTime === undefined) {
+      const newStroke = strokeCount > (last?.strokeCount ?? 0);
+      if (!newStroke && (!isStrokeReading(data) || data.distance <= baseline)) return null;
+      firstStrokeTime = data.elapsedTime;
+    }
+    return {
+      ...data, strokeCount,
+      elapsedTime: Math.max(0, data.elapsedTime - firstStrokeTime),
+    };
+  };
+}
+
 export class RideSessionStore {
   #deps: RideSessionDeps;
   #session: RideSessionSession;
   #routes: RideSessionRoutes;
   #auth: RideSessionAuth;
+
+  #smartRowFrame = smartRowFrames(null);
+  smartRowWarmupCurve = $state.raw<readonly number[] | null>(null);
 
   // Live state read by the workout view each frame.
   pm5Data = $state<PM5Data | null>(null);
@@ -598,7 +635,7 @@ export class RideSessionStore {
 
   /**
    * Subscribe to the rower and heart-rate services for the app's lifetime and
-   * return a teardown. Only the selected rower drives the session; both stay
+   * return a teardown. Only the selected rower drives the session; all stay
    * subscribed so a device left connected on the other tab does not interleave
    * its frames (App.tsx `activeRowerTypeRef`).
    */
@@ -622,6 +659,12 @@ export class RideSessionStore {
       this.#deps.raf(() => this.#syncHeartRateWindow());
     };
 
+    const onSmartRow = (data: PM5Data) => {
+      if (this.#session.activeRowerType !== 'smartrow' || !this.#session.sessionActive) return;
+      const frame = this.#smartRowFrame(data);
+      if (frame) this.#handleData(frame);
+    };
+    this.#deps.smartRowBluetoothService.on('data', onSmartRow);
     this.#deps.bluetoothService.on('data', onPm5);
     this.#deps.ftmsBluetoothService.on('data', onFtms);
     this.#deps.heartRateBluetoothService.on('heartRate', onHr);
@@ -633,6 +676,7 @@ export class RideSessionStore {
 
     return () => {
       offPageHide();
+      this.#deps.smartRowBluetoothService.off('data', onSmartRow);
       this.#deps.bluetoothService.off('data', onPm5);
       this.#deps.ftmsBluetoothService.off('data', onFtms);
       this.#deps.heartRateBluetoothService.off('heartRate', onHr);
@@ -659,6 +703,7 @@ export class RideSessionStore {
   setActive(active: boolean): void {
     if (active) {
       if (this.#activityTimer !== null) return;
+      if (this.#session.activeRowerType === 'smartrow' && !this.#strokeSeen) return;
       const startTime = Date.now();
       this.ghostElapsedMs = 0;
       this.#ghostTickAt = startTime;
@@ -731,6 +776,13 @@ export class RideSessionStore {
   onStarted(session: WorkoutSession | null): void {
     this.currentSession = session ?? null;
     if (session) this.#deps.rowPerformance.begin();
+    if (session?.rowerType === 'smartrow') {
+      // The pulley is already streaming. Baseline its counters before the first
+      // stroke, without using warm-up watts to start the countdown.
+      const { reading: last, relativeCurve } = this.#deps.smartRowBluetoothService.snapshot;
+      this.smartRowWarmupCurve = relativeCurve;
+      this.#smartRowFrame = smartRowFrames(last);
+    }
   }
 
   /**
@@ -1156,8 +1208,10 @@ export class RideSessionStore {
 
     // The first stroke starts the countdown from a timer, not from the frame
     // below: a software renderer draws about a frame a second.
-    if (this.#session.sessionActive && !this.#strokeSeen && isStrokeReading(data)) {
+    const newSmartRowStroke = this.#session.activeRowerType === 'smartrow' && (reading?.strokes ?? 0) > 0;
+    if (this.#session.sessionActive && !this.#strokeSeen && (isStrokeReading(data) || newSmartRowStroke)) {
       this.#strokeSeen = true;
+      if (this.#session.activeRowerType === 'smartrow') this.setActive(true);
       const at = Date.now();
       setTimeout(() => {
         if (this.#strokeSeen) this.strokeAt = at;

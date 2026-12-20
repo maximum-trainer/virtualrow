@@ -38,6 +38,7 @@
   import { debugPreferencesStore } from '$lib/adapters/debugPreferencesStore';
   import BluetoothDevice from '$lib/ui/BluetoothDevice.svelte';
   import { lastDragFactorFor } from '$lib/ui/lastDragFactor';
+  import SmartRowDevice from '$lib/ui/SmartRowDevice.svelte';
   import FTMSDevice from '$lib/ui/FTMSDevice.svelte';
   import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';
   import RouteMap from '$lib/ui/RouteMap.svelte';
@@ -213,9 +214,18 @@
         >
           FTMS
         </button>
+        <button
+          class="device-selector-tab {session.activeRowerType === 'smartrow' ? 'active' : ''}"
+          onclick={() => session.setActiveRowerType('smartrow')}
+          type="button"
+        >
+          SmartRow
+        </button>
       </div>
       {#if session.activeRowerType === 'pm5'}
         <BluetoothDevice gender={auth.user?.gender} lastDragFactor={lastDragFactorFor(auth.user?.id)} />
+      {:else if session.activeRowerType === 'smartrow'}
+        <SmartRowDevice pulleyState={session.smartRow} sessionActive={session.sessionActive} />
       {:else}
         <FTMSDevice />
       {/if}

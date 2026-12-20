@@ -83,7 +83,7 @@
     /** #1138 — stroke count since the start, for metres-per-stroke. */
     totalStrokes?: number | null;
     /**
-     * #1137 FR2 — the latest PM5 stroke's force curve (Newtons). Null on
+     * Latest stroke for display (PM5 Newtons or relative SmartRow samples). Null on
      * FTMS and before the first curve; the panel then stays hidden.
      */
     forceCurve?: readonly number[] | null;
@@ -370,8 +370,7 @@
   </div>
 
   {#if showForceCurve}
-    <!-- #1137 FR2 — live force curve, under the corner actions. Only a PM5
-         sends curves, so FTMS rows never show it. -->
+    <!-- The panel scales the samples without labelling an absolute force. -->
     <div class="row-hud-force-curve">
       <ForceCurvePanel curve={latestCurve} />
     </div>
