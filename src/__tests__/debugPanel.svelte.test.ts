@@ -115,6 +115,22 @@ describe('DebugPanel (#542 port of the App debug window)', () => {
     expect(debugPreferencesStore.getLakeOutlines()).toBe(true);
   });
 
+  it('pins graphics-overhaul flags in this browser and goes back to the tier', async () => {
+    render(DebugPanel, baseProps());
+    const section = screen.getByTestId('debug-gfx-features');
+    expect(section.textContent).toContain('Following the quality tier');
+    const pbr = screen.getByTestId('debug-gfx-scenery-pbr') as HTMLInputElement;
+    expect(pbr.checked).toBe(false);
+    await fireEvent.click(pbr);
+    expect(pbr.checked).toBe(true);
+    expect(localStorage.getItem('virtualrow:gfx-features')).toContain('scenery-pbr');
+    expect(localStorage.getItem('virtualrow:gfx-features')).toContain('-taa');
+    expect(section.textContent).toContain('Pinned in this browser');
+    await fireEvent.click(screen.getByRole('button', { name: 'Follow the quality tier' }));
+    expect(localStorage.getItem('virtualrow:gfx-features')).toBeNull();
+    expect((screen.getByTestId('debug-gfx-scenery-pbr') as HTMLInputElement).checked).toBe(false);
+  });
+
   it('reports the telemetry count and clears it', async () => {
     telemetry.events = [{ at: 1000, kind: 'contextLost' }];
     render(DebugPanel, baseProps());

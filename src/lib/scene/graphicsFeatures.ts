@@ -1,0 +1,305 @@
+/**
+ * Graphics-overhaul feature flags (docs/graphics-roadmap.md).
+ *
+ * Every visual change the roadmap makes ships behind one of these flags, off
+ * by default, so the old and new look can be compared frame for frame
+ * (`npm run gfx:measure`) and a change that does not pay for itself can be
+ * switched off without a revert.
+ *
+ * The user never sees these flags. What they see is the Graphics quality
+ * setting: a feature whose status is `ready` turns on from its `minTier` up.
+ * The flags are the developer layer over that default — force a feature on to
+ * try it before it is ready, off to compare or to kill a regression.
+ *
+ * A flag is resolved from layered specs, each applied over the last:
+ *
+ *   1. defaults: the tier's (`ready` features at or above `minTier`), else off;
+ *   2. the build: `VITE_GFX_FEATURES` (how a deploy turns a flag on for everyone);
+ *   3. the browser: `localStorage['virtualrow:gfx-features']` (the 🐛 panel);
+ *   4. the URL: `?gfx=...` (links and the capture tooling).
+ *
+ * Layers 3 and 4 are developer switches and are ignored in a production
+ * bundle (`DEBUG_TOOLS`, #1047): there only the build decides.
+ *
+ * A spec is a list of tokens split on commas or whitespace: `name` turns a
+ * flag on, `-name` turns it off, `all` / `none` set every flag. Tokens apply
+ * left to right; unknown names are reported and change nothing.
+ */
+
+import type { PerformanceMode } from './constants';
+
+export type GraphicsFeatureStatus = 'planned' | 'experimental' | 'ready';
+
+export interface GraphicsFeatureInfo {
+  /** Roadmap phase (docs/graphics-roadmap.md). */
+  readonly phase: number;
+  /**
+   * `planned`: no consumer yet, toggling it changes nothing.
+   * `experimental`: wired, reachable only through a flag.
+   * `ready`: on by default from `minTier` up — it has graduated into the
+   * user's Graphics quality setting.
+   */
+  readonly status: GraphicsFeatureStatus;
+  /** The weakest quality tier that turns a `ready` feature on by default. */
+  readonly minTier: PerformanceMode;
+  readonly summary: string;
+}
+
+export const GRAPHICS_FEATURE_IDS = [
+  'camera-framing',
+  'tonemap-agx',
+  'scenery-pbr',
+  'sky-ibl',
+  'aerial-perspective',
+  'taa',
+  'foliage-wind',
+  'foliage-cards',
+  'bank-grass',
+  'terrain-heightmap',
+  'terrain-splat',
+  'water-shoreline',
+  'kit-textured',
+  'dynamic-resolution',
+] as const;
+
+export type GraphicsFeature = (typeof GRAPHICS_FEATURE_IDS)[number];
+
+export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeatureInfo>> = {
+  'camera-framing': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'planned',
+    summary: 'Horizon height and camera pitch per aspect ratio: portrait phones show the world, not 45% empty water',
+  },
+  'tonemap-agx': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'planned',
+    summary: 'AgX tone map and per-condition exposure instead of the current curve',
+  },
+  'scenery-pbr': {
+    minTier: 'medium',
+    phase: 1,
+    status: 'planned',
+    summary: 'Scenery shader reads roughness/metalness: GGX specular on kit materials',
+  },
+  'sky-ibl': {
+    minTier: 'medium',
+    phase: 1,
+    status: 'planned',
+    summary: 'Image-based ambient and specular from the sky dome (SH + prefiltered env)',
+  },
+  'aerial-perspective': {
+    minTier: 'low',
+    phase: 1,
+    status: 'planned',
+    summary: 'Distance in-scatter and extinction tied to the sky model',
+  },
+  taa: {
+    minTier: 'medium',
+    phase: 1,
+    status: 'planned',
+    summary: 'Temporal anti-aliasing with jitter, replacing FXAA on medium and up',
+  },
+  'foliage-wind': {
+    minTier: 'low',
+    phase: 2,
+    status: 'planned',
+    summary: 'Vertex wind sway on leaf/bark materials, driven by the water state',
+  },
+  'foliage-cards': {
+    minTier: 'high',
+    phase: 2,
+    status: 'planned',
+    summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
+  },
+  'bank-grass': {
+    minTier: 'high',
+    phase: 2,
+    status: 'planned',
+    summary: 'GPU-instanced grass and reed blades along the bank strips',
+  },
+  'terrain-heightmap': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'planned',
+    summary: 'DEM-driven bank and hill relief (#762) instead of flat strips',
+  },
+  'terrain-splat': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'planned',
+    summary: 'Texture-splatted ground (grass, soil, mud, rock) with a wet shoreline band',
+  },
+  'water-shoreline': {
+    minTier: 'medium',
+    phase: 4,
+    status: 'planned',
+    summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
+  },
+  'kit-textured': {
+    minTier: 'high',
+    phase: 5,
+    status: 'planned',
+    summary: 'Textured PBR kit variants (CC0 photoscans / generated) where a kit has one',
+  },
+  'dynamic-resolution': {
+    minTier: 'basic',
+    phase: 6,
+    status: 'planned',
+    summary: 'Render scale follows GPU time so mobile holds its frame budget',
+  },
+};
+
+export type GraphicsFeatureFlags = Readonly<Record<GraphicsFeature, boolean>>;
+
+export const isGraphicsFeature = (name: string): name is GraphicsFeature =>
+  GRAPHICS_FEATURE_IDS.some((id) => id === name);
+
+const allFlags = (on: boolean): GraphicsFeatureFlags => {
+  const flags: Record<string, boolean> = {};
+  for (const id of GRAPHICS_FEATURE_IDS) flags[id] = on;
+  return withEveryFeature(flags);
+};
+
+/** Rebuild a total record from a partial one; a missing key reads as off. */
+const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsFeatureFlags => ({
+  'camera-framing': partial['camera-framing'] === true,
+  'tonemap-agx': partial['tonemap-agx'] === true,
+  'scenery-pbr': partial['scenery-pbr'] === true,
+  'sky-ibl': partial['sky-ibl'] === true,
+  'aerial-perspective': partial['aerial-perspective'] === true,
+  taa: partial['taa'] === true,
+  'foliage-wind': partial['foliage-wind'] === true,
+  'foliage-cards': partial['foliage-cards'] === true,
+  'bank-grass': partial['bank-grass'] === true,
+  'terrain-heightmap': partial['terrain-heightmap'] === true,
+  'terrain-splat': partial['terrain-splat'] === true,
+  'water-shoreline': partial['water-shoreline'] === true,
+  'kit-textured': partial['kit-textured'] === true,
+  'dynamic-resolution': partial['dynamic-resolution'] === true,
+});
+
+/** Every flag off: today's look. */
+export const DEFAULT_GRAPHICS_FEATURES: GraphicsFeatureFlags = allFlags(false);
+
+export interface GraphicsFeatureSpecApplied {
+  readonly flags: GraphicsFeatureFlags;
+  /** Tokens that named no flag, in the order they appeared. */
+  readonly unknown: readonly string[];
+}
+
+/** Apply one spec over `base`. Null, undefined and blank specs change nothing. */
+export const applyGraphicsFeatureSpec = (
+  base: GraphicsFeatureFlags,
+  spec: string | null | undefined,
+): GraphicsFeatureSpecApplied => {
+  const unknown: string[] = [];
+  let flags: GraphicsFeatureFlags = base;
+  for (const token of (spec ?? '').split(/[\s,]+/)) {
+    if (token === '') continue;
+    if (token === 'all' || token === 'none') {
+      flags = allFlags(token === 'all');
+      continue;
+    }
+    const off = token.startsWith('-');
+    const name = off ? token.slice(1) : token.startsWith('+') ? token.slice(1) : token;
+    if (isGraphicsFeature(name)) flags = { ...flags, [name]: !off };
+    else unknown.push(token);
+  }
+  return { flags, unknown };
+};
+
+/**
+ * The canonical spec for `flags`: every flag named, `-` for off. Applying it
+ * over any base yields `flags` exactly, so a stored spec pins the whole set
+ * even when the build turns some flags on.
+ */
+export const formatGraphicsFeatureSpec = (flags: GraphicsFeatureFlags): string =>
+  GRAPHICS_FEATURE_IDS.map((id) => (flags[id] ? id : `-${id}`)).join(',');
+
+export const enabledGraphicsFeatures = (flags: GraphicsFeatureFlags): GraphicsFeature[] =>
+  GRAPHICS_FEATURE_IDS.filter((id) => flags[id]);
+
+const TIER_ORDER: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+
+const tierRank = (tier: string | undefined): number => TIER_ORDER.findIndex((t) => t === tier);
+
+/**
+ * The defaults for a quality tier: each `ready` feature whose `minTier` is at
+ * or below it. An unknown or missing tier gets no features.
+ */
+export const graphicsFeaturesForTier = (tier: string | undefined): GraphicsFeatureFlags => {
+  const rank = tierRank(tier);
+  const flags: Record<string, boolean> = {};
+  for (const id of GRAPHICS_FEATURE_IDS) {
+    const info = GRAPHICS_FEATURES[id];
+    flags[id] = rank >= 0 && info.status === 'ready' && tierRank(info.minTier) <= rank;
+  }
+  return withEveryFeature(flags);
+};
+
+export interface GraphicsFeatureSources {
+  /** The resolved quality tier the defaults come from. */
+  readonly tier?: string | undefined;
+  readonly build?: string | null | undefined;
+  readonly stored?: string | null | undefined;
+  readonly url?: string | null | undefined;
+  /** False in a production bundle: the stored and URL layers are ignored. */
+  readonly debugTools: boolean;
+}
+
+export const resolveGraphicsFeatures = (sources: GraphicsFeatureSources): GraphicsFeatureSpecApplied => {
+  const layers = sources.debugTools ? [sources.build, sources.stored, sources.url] : [sources.build];
+  const unknown: string[] = [];
+  let flags = graphicsFeaturesForTier(sources.tier);
+  for (const layer of layers) {
+    const applied = applyGraphicsFeatureSpec(flags, layer);
+    flags = applied.flags;
+    unknown.push(...applied.unknown);
+  }
+  return { flags, unknown };
+};
+
+// --- Browser access -------------------------------------------------------
+
+export const GRAPHICS_FEATURES_STORAGE_KEY = 'virtualrow:gfx-features';
+export const GRAPHICS_FEATURES_URL_PARAM = 'gfx';
+/** Where a debug or test build publishes the resolved set for the tooling. */
+export const GRAPHICS_FEATURES_GLOBAL = '__VIRTUALROW_GFX_FEATURES';
+
+/** The slice of `Window` the flags read; structural so tests pass plain objects. */
+export interface GraphicsFeatureHost {
+  readonly location?: { readonly search?: string } | undefined;
+  readonly localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
+}
+
+export const readStoredGraphicsFeatureSpec = (host: GraphicsFeatureHost | undefined): string | null => {
+  try {
+    return host?.localStorage?.getItem(GRAPHICS_FEATURES_STORAGE_KEY) ?? null;
+  } catch {
+    // Private windows and blocked site data throw here; no override then.
+    return null;
+  }
+};
+
+export const readUrlGraphicsFeatureSpec = (host: GraphicsFeatureHost | undefined): string | null => {
+  try {
+    return new URLSearchParams(host?.location?.search ?? '').get(GRAPHICS_FEATURES_URL_PARAM);
+  } catch {
+    return null;
+  }
+};
+
+/** Pin the whole flag set in this browser (the 🐛 panel), or clear the pin with null. */
+export const writeStoredGraphicsFeatures = (
+  host: GraphicsFeatureHost | undefined,
+  flags: GraphicsFeatureFlags | null,
+): void => {
+  try {
+    if (flags === null) host?.localStorage?.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    else host?.localStorage?.setItem(GRAPHICS_FEATURES_STORAGE_KEY, formatGraphicsFeatureSpec(flags));
+  } catch {
+    // Remembering is a convenience; not remembering is not a failure.
+  }
+};
