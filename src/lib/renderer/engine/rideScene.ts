@@ -48,6 +48,7 @@ import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
+import { kelvinFxFor } from '../plan/kelvinWake';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { airborneOarDripCount, clearOarDrips, createOarSplashState } from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
@@ -1074,7 +1075,8 @@ export const createRideScene = async (
     // speed: emission rate, spread and height all follow
     // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
     // monitor's pace, or last frame's measured travel when there is none.
-    const wakeIntensity = bowWaveIntensity(wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed()));
+    const wakeSpeed = wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed());
+    const wakeIntensity = bowWaveIntensity(wakeSpeed);
     updateWake(
       wakeState,
       wakeBx!,
@@ -1086,7 +1088,9 @@ export const createRideScene = async (
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
+    // #1602 FR1 — the Kelvin wedge behind the stern, while the boat is moving.
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity,
+      wakeMoving ? kelvinFxFor(wakeBx!, wakeBz!, boatPlacement.heading, wakeSpeed, wakeIntensity) : null);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
