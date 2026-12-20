@@ -8,6 +8,7 @@ import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterE
 import type { KelvinFx } from '../plan/kelvinWake';
 import type { RippleFx, ShoreFieldFx } from '../engine/waterMotion';
 import type { ShoreGeometry } from '../plan/shoreField';
+import type { PanoramaFx } from '../plan/horizonPanorama';
 
 import type { ShadowResources } from './bank';
 import { createWaterBindings, createWaterPipeline } from './waterProgram';
@@ -40,6 +41,8 @@ export interface WaterPass extends Pass {
   setRippleInput(view: GPUTextureView): void;
   /** #1601 — bind the shoreline field (`waterMotion`); a stand-in until then. */
   setShoreField(view: GPUTextureView): void;
+  /** #1600 — bind the live horizon panorama (`waterMotion`); a clear stand-in until then. */
+  setPanorama(view: GPUTextureView): void;
   /** #1601 — the triangles this pass draws, for the shoreline field. */
   readonly footprint: ShoreGeometry;
 }
@@ -48,7 +51,7 @@ export interface WaterPass extends Pass {
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */ + 4 /* #1601 shore field */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */ + 4 /* #1601 shore field */ + 4 /* #1600 panorama */;
 
 export type { KelvinFx } from '../plan/kelvinWake';
 
@@ -106,6 +109,7 @@ export const packWaterFx = (
   kelvin: KelvinFx | null = null,
   ripple: RippleFx | null = null,
   shoreField: ShoreFieldFx | null = null,
+  panorama: PanoramaFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -145,6 +149,11 @@ export const packWaterFx = (
   out[k + 13] = shoreField?.originZ ?? 0;
   out[k + 14] = shoreField?.extent ?? 1;
   out[k + 15] = shoreField ? 1 : 0;
+  // #1600 — `panorama`: the live bake's eye (xyz), on (w).
+  out[k + 16] = panorama?.eyeX ?? 0;
+  out[k + 17] = panorama?.eyeY ?? 0;
+  out[k + 18] = panorama?.eyeZ ?? 0;
+  out[k + 19] = panorama ? 1 : 0;
   return out;
 };
 
@@ -195,6 +204,9 @@ export const createWaterPass = async ({
     },
     setShoreField(view: GPUTextureView) {
       bindings.setShoreField(view);
+    },
+    setPanorama(view: GPUTextureView) {
+      bindings.setPanorama(view);
     },
     footprint: { positions: geom.positions, indices: geom.indices },
     name: 'water',

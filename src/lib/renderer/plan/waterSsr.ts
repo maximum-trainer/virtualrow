@@ -1,5 +1,6 @@
 /**
- * #894 FR4 — partial screen-space reflections on the water, extra-high only.
+ * #894 FR4 — partial screen-space reflections on the water, medium and up
+ * (`tierCaps.drawWaterSsr`, raised from extra-high by #1134).
  *
  * Before the water draws, `waterSsrCapture` copies what is already on
  * screen (sky, bank, OSM buildings, sprite flora) and its depth. The water
@@ -9,7 +10,8 @@
  * in for the sky's along that ray. One depth-comparison bounce, no
  * refinement: a bank or a building appears upside down in the water,
  * fading where the ray leaves the screen or runs far. Kit models and the
- * boat draw after the water and are not reflected (the "partial").
+ * boat draw after the water and are not in it (the "partial"); #1600's
+ * horizon panorama (`horizonPanorama.ts`) reflects the kit where SSR misses.
  *
  * `ssrMarch` is the CPU twin of `WATER_SSR_WGSL`'s `ssrHit`, for tests.
  */

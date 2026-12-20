@@ -49,3 +49,13 @@ describe('waterSsr (#894 FR4)', () => {
     expect(WATER_SSR_WGSL).toContain('fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
   });
 });
+
+describe('#1600 FR6 — the SSR docs say which tiers draw it', () => {
+  it('names medium and up, as tierCaps.drawWaterSsr does, not "extra-high only"', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+    for (const src of [read('../waterSsr.ts'), read('../../engine/tierCaps.ts')]) expect(src).not.toMatch(/reflections[^\n]*extra-high only|\(extra-high\)\. \*\//);
+    expect(read('../waterSsr.ts')).toMatch(/medium and up/);
+  });
+});

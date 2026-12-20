@@ -109,7 +109,7 @@ export interface BuildingTierCaps {
   drawWaterWake: boolean;
   /** #894 FR3 — sun glitter: a tight specular sparkle on the water. Medium and up. */
   drawWaterGlitter: boolean;
-  /** #894 FR4 — partial screen-space reflections of the bank and buildings (extra-high). */
+  /** #894 FR4 — partial screen-space reflections of the bank and buildings; medium and up since #1134. */
   drawWaterSsr: boolean;
   /** #893 FR1, FR2, FR4 — the Hosek-Wilkie sky and spectral aerial perspective. Medium and up. */
   drawSkyModel: boolean;
@@ -124,6 +124,9 @@ export interface BuildingTierCaps {
   rippleGridSize: number;
   /** #1601 FR1 — shoreline distance + canopy field texels a side; 0 = per-vertex distance only. */
   shoreFieldSize: number;
+  /** #1600 FR1 / FR5 / D1 — the horizon panorama the water reflects (texels); 0 = sky only. Medium and up. */
+  panoramaWidth: number;
+  panoramaHeight: number;
   /**
    * #712 FR6 / D6 — soft cap on the number of OSM / kit buildings drawn per
    * `~500m` route segment, so a `small-city` profile can't blow FR10 gpuMs on
@@ -203,6 +206,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: false,
     drawSkyModel: false,
     polygonWaterMaxVertices: 256,
+    panoramaWidth: 0,
+    panoramaHeight: 0,
     rippleGridSize: 0,
     shoreFieldSize: 0,
     maxBuildingsPerSegment: 0,
@@ -245,6 +250,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: false,
     drawSkyModel: false,
     polygonWaterMaxVertices: 512,
+    panoramaWidth: 0,
+    panoramaHeight: 0,
     rippleGridSize: 0,
     shoreFieldSize: 512,
     maxBuildingsPerSegment: 8,
@@ -287,6 +294,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 1024,
+    panoramaWidth: 1024,
+    panoramaHeight: 128,
     rippleGridSize: 128,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 16,
@@ -329,6 +338,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 2048,
+    panoramaWidth: 2048,
+    panoramaHeight: 256,
     rippleGridSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 32,
@@ -371,6 +382,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 4096,
+    panoramaWidth: 2048,
+    panoramaHeight: 256,
     rippleGridSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 64,
