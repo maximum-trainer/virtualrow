@@ -22,6 +22,13 @@ export const LEAF_TILES = {
   needle: [4, 5],
   small: [6, 7],
 };
+/**
+ * The last bark-row slot holds reeds (`foliage-cards`, `e11`): a plume in the
+ * top {@link REED_PLUME_SHARE} of the tile, tall blades below it. Cut out like
+ * the leaf tiles, not pasted opaque.
+ */
+export const REED_TILE = 11;
+export const REED_PLUME_SHARE = 0.25;
 
 const srgbByte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
 
@@ -178,6 +185,39 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
     }
   }
 
+  // Reeds: tall narrow blades from the bottom, leaning and bending a little,
+  // under a plume of short drooping strokes on a stem (top quarter).
+  {
+    const r = rng(seed * 409 + REED_TILE);
+    const [ox, oy] = tileOrigin(REED_TILE);
+    const plumeBottom = oy + tileSize * REED_PLUME_SHARE;
+    for (let k = 0; k < 24; k += 1) {
+      const sx = ox + tileSize * (0.1 + 0.8 * r());
+      const sy = oy + tileSize - 8 * S;
+      const len = (sy - plumeBottom - 6 * S) * (0.55 + 0.45 * r());
+      const angle = -Math.PI / 2 + (r() - 0.5) * 0.35;
+      // A blade in two segments, the upper one bent further over.
+      const mx = sx + Math.cos(angle) * len * 0.55;
+      const my = sy + Math.sin(angle) * len * 0.55;
+      const bend = angle + (r() < 0.5 ? -1 : 1) * (0.08 + r() * 0.2);
+      leaf(r, sx, sy, angle, len * 0.6, 0.06 + r() * 0.03, 0.7 + r() * 0.25, 0.25);
+      leaf(r, mx, my, bend, len * 0.48, 0.05 + r() * 0.02, 0.75 + r() * 0.25, 0.6);
+    }
+    for (let k = 0; k < 3; k += 1) {
+      const cx = ox + tileSize * (0.3 + 0.2 * k + (r() - 0.5) * 0.08);
+      const top = oy + 10 * S + r() * 8 * S;
+      const bottom = plumeBottom - 4 * S;
+      twig(cx, bottom, cx + (r() - 0.5) * 8 * S, top, 1.1 * S, 0.5);
+      for (let j = 0; j < 26; j += 1) {
+        const t = j / 26;
+        const py = top + (bottom - top) * t * 0.9;
+        const side = j % 2 === 0 ? 1 : -1;
+        const droop = Math.PI / 2 - side * (0.55 + r() * 0.5);
+        leaf(r, cx, py, droop, (10 + r() * 9) * S * (1 - 0.4 * t), 0.35, 0.8 + r() * 0.2, 0.9);
+      }
+    }
+  }
+
   // Keep a clear border so mips never bleed one tile into the next.
   const border = Math.round(6 * S);
   const data = new Uint8Array(width * height * 4);
@@ -185,7 +225,7 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const i = y * width + x;
-      if (y >= barkRow) {
+      if (y >= barkRow && Math.floor(x / tileSize) + ATLAS_COLUMNS * 2 !== REED_TILE) {
         // `bark[tile]`: RGBA8 at tileSize², pasted opaque; an empty slot is mid grey.
         const tile = ATLAS_COLUMNS * 2 + Math.floor(x / tileSize);
         const src = bark[tile];

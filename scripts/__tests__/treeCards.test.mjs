@@ -14,8 +14,13 @@ import {
   placeCards,
   rng,
 } from '../tree-cards/treeGen.mjs';
-import { ATLAS_COLUMNS, ATLAS_ROWS, BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from '../tree-cards/leafAtlas.mjs';
-import { RUNGS, SPECIES } from '../build-tree-cards.mjs';
+import { ATLAS_COLUMNS, ATLAS_ROWS, BARK_TILES, LEAF_TILES, REED_PLUME_SHARE, REED_TILE, paintLeafAtlas, tileCoverage } from '../tree-cards/leafAtlas.mjs';
+import { quadMesh, reedClump } from '../tree-cards/reedGen.mjs';
+import { REEDS, RUNGS, SPECIES } from '../build-tree-cards.mjs';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EVERGREEN_KIT_IDS } from '../../src/lib/scenery/vegetationPalette';
 
 const oak = { height: 18, crownRadius: 8, trunkShare: 0.25, limbs: 6, spread: 0.8 };
 
@@ -173,5 +178,90 @@ describe('leafAtlas', () => {
     const y = 2 * 64 + 10;
     const i = (y * withBark.width + x) * 4;
     expect(Array.from(withBark.data.slice(i, i + 4))).toEqual([200, 200, 200, 255]);
+  });
+});
+
+describe('reed cards (e11)', () => {
+  const atlas = paintLeafAtlas(64);
+  const tile = 64;
+  const ox = (REED_TILE % ATLAS_COLUMNS) * tile;
+  const oy = Math.floor(REED_TILE / ATLAS_COLUMNS) * tile;
+  const alphaAt = (x, y) => atlas.data[(y * atlas.width + x) * 4 + 3];
+  const coverage = (y0, y1) => {
+    let n = 0;
+    let c = 0;
+    for (let y = oy + y0; y < oy + y1; y += 1) for (let x = ox; x < ox + tile; x += 1, n += 1) if (alphaAt(x, y) >= 128) c += 1;
+    return c / n;
+  };
+  const plumeRows = Math.round(tile * REED_PLUME_SHARE);
+
+  it('takes the free slot of the bark row, cut out like a leaf tile, grey, with a clear border', () => {
+    expect(Object.values(BARK_TILES)).not.toContain(REED_TILE);
+    expect(Math.floor(REED_TILE / ATLAS_COLUMNS)).toBe(2);
+    expect(tileCoverage(atlas, REED_TILE)).toBeGreaterThan(0.12);
+    for (let k = 0; k < tile; k += 1) {
+      for (const [x, y] of [[ox + k, oy], [ox, oy + k], [ox + k, oy + tile - 1], [ox + tile - 1, oy + k]]) expect(alphaAt(x, y)).toBe(0);
+    }
+    for (let y = oy; y < oy + tile; y += 1) {
+      for (let x = ox; x < ox + tile; x += 1) {
+        const i = (y * atlas.width + x) * 4;
+        expect(atlas.data[i]).toBe(atlas.data[i + 1]);
+        expect(atlas.data[i + 1]).toBe(atlas.data[i + 2]);
+      }
+    }
+  });
+
+  it('paints plumes above the plume line and blades below it', () => {
+    expect(coverage(0, plumeRows)).toBeGreaterThan(0.08);
+    expect(coverage(plumeRows, tile)).toBeGreaterThan(0.12);
+    // Nothing straddles the line, so neither card shows the other's colour.
+    for (let x = ox; x < ox + tile; x += 1) expect(alphaAt(x, oy + plumeRows)).toBeLessThan(128);
+  });
+
+  it('builds a deterministic clump of two-sided cards within the CAD footprint and height', () => {
+    const shape = { height: 2.6, radius: 0.55, count: 8 };
+    const a = reedClump(shape, 11);
+    expect(reedClump(shape, 11)).toEqual(a);
+    expect(a.blades).toHaveLength(8);
+    expect(a.plumes).toHaveLength(4);
+    for (const q of [...a.blades, ...a.plumes]) {
+      expect(Math.hypot(q.base[0], q.base[2])).toBeLessThanOrEqual(shape.radius + 0.2);
+      expect(q.top).toBeLessThanOrEqual(shape.height + 1e-9);
+      expect(q.bottom).toBeGreaterThanOrEqual(0);
+      expect(q.top).toBeGreaterThan(q.bottom);
+    }
+    const geom = quadMesh(a.blades);
+    expect(geom.indices.length).toBe(a.blades.length * 12);
+    // The second winding faces the other way.
+    expect(Array.from(geom.indices.slice(0, 12))).toEqual([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
+  });
+
+  it('maps blades to the blade part of the reed tile and plumes to the plume part', () => {
+    const { blades, plumes } = reedClump({ height: 2.6, radius: 0.55, count: 6 }, 3);
+    const u0 = (REED_TILE % ATLAS_COLUMNS) / ATLAS_COLUMNS;
+    const v0 = Math.floor(REED_TILE / ATLAS_COLUMNS) / ATLAS_ROWS;
+    const th = 1 / ATLAS_ROWS;
+    const line = v0 + th * REED_PLUME_SHARE;
+    const vs = (quads) => {
+      const uv = quadMesh(quads).uvs;
+      const out = [];
+      for (let i = 0; i < uv.length; i += 2) {
+        expect(uv[i]).toBeGreaterThanOrEqual(u0 - 1e-6);
+        expect(uv[i]).toBeLessThanOrEqual(u0 + 1 / ATLAS_COLUMNS + 1e-6);
+        out.push(uv[i + 1]);
+      }
+      return out;
+    };
+    for (const v of vs(blades)) expect(v).toBeGreaterThanOrEqual(line - 1e-6);
+    for (const v of vs(plumes)) expect(v).toBeLessThanOrEqual(line + 1e-6);
+  });
+
+  it('replaces only kit reed clumps the engine treats as evergreen, with their rungs built', () => {
+    for (const id of Object.keys(REEDS)) {
+      expect(EVERGREEN_KIT_IDS).toContain(id);
+      const assets = join(dirname(fileURLToPath(import.meta.url)), '../../public/assets');
+      expect(existsSync(join(assets, `flora/tree-cards/${id}.glb`))).toBe(true);
+      expect(existsSync(join(assets, `scenery/tier-e/${id}.glb`))).toBe(true);
+    }
   });
 });

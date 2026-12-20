@@ -162,6 +162,13 @@ bark families. The engine marks card leaves `uv.z` 6/7 and alpha-tests them
 with a cutoff that adjusts to the mip level, so far crowns keep their coverage.
 All 33 deciduous and conifer trees (summer and autumn) are built; palm, reeds and the woodland blocks stay CAD.
 Cards cut their leaves out of the shadow map too (a cutout depth pipeline).
+Reed beds (`e11-reed-bed-clump`) are cards too now: the CAD clump was sixteen
+20 mm square straw sticks, which read as glowing yellow columns on summer
+banks. The atlas's free bark-row slot (tile 11) holds reed blades with plumes
+above them. The clump is crossed two-sided cards: blades in the kit's
+`SCRUBG` green, plumes in its `REED_HEAD`, both leaf cards (so they sway, cut
+out, and keep through winter as evergreens). A/B twice (reports/gfx/reedoff1-2,
+reedon1-2): GPU unchanged.
 Still open:
 a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
 
