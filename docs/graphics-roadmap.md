@@ -506,7 +506,7 @@ climbing the slope where the foot stands in the water (an approach along
 the bank). One plant in four is a birch, because scrub is ground detail
 drawn only to 250 m and the trees carry the row further (reports/gfx/hedge1-4).
 Cost +0.04 to +0.17 ms on the bridge shots, none elsewhere. Seasons: the
-summer kit only, for now.
+crowns take the season's tint like every kit leaf (`vegetationPalette.ts`).
 
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
@@ -549,6 +549,13 @@ texels a pixel (3×3 colour, 3×3 depth, 3×3 last-frame depth); every
 neighbourhood is now a five-tap cross, about 18 reads, and the centre is
 read once. -0.03 to -0.07 ms per shot (reports/gfx/taaA vs taaB); edges a
 touch sharper, the clip box tighter.
+
+Next on that list, `kit-facades` (+0.06 ms on phone low): each glazed pane
+is a closed CadQuery box, 12 triangles, whose back face lies inside the
+wall and whose 20 cm sides are slivers; apartments-large goes from 1,728 to
+4,428 triangles. A pane as one outward quad would draw the same window for
+2. Open: it needs the CadQuery toolchain (`scripts/build_scenery.py
+SCENERY_FACADES=1`), not installed on the machine this was measured on.
 
 TAA now **replaces** the tier's MSAA and FXAA (`antialiasWithTaa`): no 4×
 targets, no FXAA. Against MSAA (reports/gfx/taa2, Radeon VII): GPU −3.3 % over
