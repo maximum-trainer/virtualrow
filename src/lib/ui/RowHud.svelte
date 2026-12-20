@@ -32,6 +32,7 @@
   import type { LiveRowerRow } from '../domain/liveRowerRows';
   import { END_ROW_QUESTION } from './rowLeaveGuard';
   import { createIdleFade } from './idleFade';
+  import type { PaceTargetGap } from './paceTargetGap';
   import './RowHud.css';
 
   interface Props {
@@ -121,6 +122,8 @@
      * and the buttons fade after a few idle seconds (FR3, FR4).
      */
     immersive?: boolean;
+    /** #1606 — the gap to the current segment's pace band, under the split; null hides the line. */
+    paceGap?: PaceTargetGap | null;
   }
 
   let {
@@ -156,6 +159,7 @@
     endConfirm = null,
     leaveConfirm = null,
     immersive = false,
+    paceGap = null,
   }: Props = $props();
 
   let confirmingEnd = $state(false);
@@ -435,6 +439,13 @@
         <div class="activity-stat-card" data-metric={metric}>
           <span class="activity-stat-label">{hudTileLabel(metric, width)}</span>
           <span class="activity-stat-value">{valueFor(metric)}</span>
+          {#if metric === 'split' && paceGap}
+            <!-- #1606 — the gap to the pace band; the words carry it, the colour repeats it (FR2). -->
+            <span class="activity-stat-target" data-gap={paceGap.kind} data-testid="split-target-gap">
+              <span aria-hidden="true">{paceGap.text}</span>
+              <span class="sr-only">{paceGap.label}</span>
+            </span>
+          {/if}
         </div>
       {/each}
     </div>
