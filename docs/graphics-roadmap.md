@@ -809,6 +809,13 @@ normals.
   phone tier budget in `RENDER_BUDGET`, measured over 10 minutes for thermals.
 - Download budget: KTX2 everywhere, streamed scenery, a cap per route.
 
+Tried and dropped, a closer phone chase camera (near1): 5 m back instead
+of 7 m, same angle, on the portrait phone shots. The rower grows from a
+small figure to a readable one, but the hull then fills the lower third and
+its stern runs off the bottom edge; the frame trades scenery for white
+hull. The portrait chase framing (#1186) stays; a better fix would aim
+lower rather than come closer, and that is an art call.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,
