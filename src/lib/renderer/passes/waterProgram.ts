@@ -1,0 +1,127 @@
+/// <reference types="@webgpu/types" />
+
+import {
+  HORIZON_BLEND,
+  HORIZON_HAZE_WGSL,
+  SKY_COLOUR_WGSL,
+  AERIAL_FOG_WGSL,
+  WATER_SURFACE_WGSL,
+  SAMPLE_SHADOW_WGSL,
+  SHADOW_UNIFORMS_WGSL,
+} from '../engine/shaderSnippets';
+import { WATER_EFFECTS_WGSL } from '../plan/waterEffects';
+import { WATER_SSR_WGSL } from '../plan/waterSsr';
+import waterWgsl from './water.wgsl?raw';
+
+import type { ShadowResources } from './bank';
+import { renderPipelineAsync } from '../engine/pipelineAsync';
+import { sceneMultisample } from '../engine/msaa';
+
+/**
+ * #1599 FR1 — the one water program. The river strip (`water.ts`) and the
+ * lake polygons (`waterPolygon.ts`) both build their pipeline and bind
+ * groups here, so the WGSL, the vertex layout (position at 0, the
+ * left/right shore distance at 1) and the bindings (frame, lighting, fx;
+ * shadow; SSR capture) cannot drift apart again. The lake pass once built
+ * `water.wgsl` without its snippets and did not compile.
+ */
+export const WATER_SHADER_CODE =
+  SHADOW_UNIFORMS_WGSL +
+  SAMPLE_SHADOW_WGSL +
+  HORIZON_HAZE_WGSL +
+  SKY_COLOUR_WGSL +
+  AERIAL_FOG_WGSL +
+  WATER_SURFACE_WGSL +
+  WATER_EFFECTS_WGSL +
+  WATER_SSR_WGSL +
+  waterWgsl;
+
+/** Position (`float32x3`) in buffer 0, shore distances (`float32x2`) in buffer 1. */
+export const WATER_VERTEX_BUFFERS: GPUVertexBufferLayout[] = [
+  { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+  { arrayStride: 8, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x2' }] },
+];
+
+export const createWaterPipeline = async (device: GPUDevice, format: GPUTextureFormat, label: string): Promise<GPURenderPipeline> => {
+  const module = device.createShaderModule({ label, code: WATER_SHADER_CODE });
+  return renderPipelineAsync(device, {
+    multisample: sceneMultisample(device),
+    label,
+    layout: 'auto',
+    vertex: { module, entryPoint: 'vs_main', buffers: WATER_VERTEX_BUFFERS },
+    fragment: { module, entryPoint: 'fs_main', targets: [{ format, blend: HORIZON_BLEND }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth32float' },
+  });
+};
+
+export interface WaterBindingInputs {
+  frameUniforms: GPUBuffer;
+  lightingUniforms: GPUBuffer;
+  fxUniforms: GPUBuffer;
+  shadow: ShadowResources;
+}
+
+export interface WaterBindings {
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture). */
+  apply(pass: GPURenderPassEncoder): void;
+  /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
+  setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
+  dispose(): void;
+}
+
+export const createWaterBindings = (
+  device: GPUDevice,
+  pipeline: GPURenderPipeline,
+  label: string,
+  { frameUniforms, lightingUniforms, fxUniforms, shadow }: WaterBindingInputs,
+): WaterBindings => {
+  const bindGroup = device.createBindGroup({
+    label,
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: frameUniforms } },
+      { binding: 1, resource: { buffer: lightingUniforms } },
+      { binding: 2, resource: { buffer: fxUniforms } },
+    ],
+  });
+  const shadowBindGroup = device.createBindGroup({
+    label: `${label}-shadow`,
+    layout: pipeline.getBindGroupLayout(1),
+    entries: [
+      { binding: 0, resource: { buffer: shadow.uniforms } },
+      { binding: 1, resource: shadow.atlasView },
+      { binding: 2, resource: shadow.cmpSampler },
+    ],
+  });
+  // #894 FR4 — the reflection inputs: 1×1 stand-ins until a capture binds.
+  const standIn = (name: string, f: GPUTextureFormat): GPUTexture =>
+    device.createTexture({ label: name, size: { width: 1, height: 1 }, format: f, usage: GPUTextureUsage.TEXTURE_BINDING });
+  const standInColour = standIn(`${label}-ssr-colour-standin`, 'rgba8unorm');
+  const standInDepth = standIn(`${label}-ssr-depth-standin`, 'r32float');
+  const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
+    device.createBindGroup({
+      label: `${label}-ssr`,
+      layout: pipeline.getBindGroupLayout(2),
+      entries: [
+        { binding: 0, resource: colour },
+        { binding: 1, resource: depth },
+      ],
+    });
+  let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
+
+  return {
+    apply(pass) {
+      pass.setBindGroup(0, bindGroup);
+      pass.setBindGroup(1, shadowBindGroup);
+      pass.setBindGroup(2, reflectionBindGroup);
+    },
+    setReflectionInputs(colour, depth) {
+      reflectionBindGroup = reflectionGroup(colour, depth);
+    },
+    dispose() {
+      standInColour.destroy();
+      standInDepth.destroy();
+    },
+  };
+};
