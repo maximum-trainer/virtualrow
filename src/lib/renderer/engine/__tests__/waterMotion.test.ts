@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
-import { createWaterMotion } from '../waterMotion';
+import { createWaterMotion, shoreFieldStats } from '../waterMotion';
 import { createPuddleDecalState, updatePuddleDecals } from '../puddleDecals';
 import type { FrameContext } from '../frameGraph';
 import { tierCapsFor } from '../tierCaps';
@@ -82,5 +82,39 @@ describe('#1602 createWaterMotion', () => {
     expect(puddles.spawnCount).toBe(2);
     motion.update(frame());
     expect(puddles.spawnCount).toBe(2);
+  });
+});
+
+/** #1601 — the shoreline field, baked once from the water's own triangles. */
+const quad = {
+  positions: new Float32Array([0, 0, 0, 100, 0, 0, 100, 0, 100, 0, 0, 100]),
+  indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+};
+
+describe('#1601 shoreline field', () => {
+  it('low bakes a 512² field from the footprint and canopy, binds it, and reports it each frame', async () => {
+    const device = makeMockDevice();
+    const canopy = vi.fn(() => [[{ id: 'e01', instances: [{ position: [-3, 0, 50] as [number, number, number], scale: 1 }] }], []] as const);
+    const motion = await createWaterMotion(device, 'low', createPuddleDecalState(), () => [[...canopy()[0]], []]);
+    const setShoreField = vi.fn();
+    motion.connect({ setShoreField, footprint: quad });
+    motion.connect({ setShoreField, footprint: quad });
+    expect(setShoreField).toHaveBeenCalledTimes(1);
+    expect(canopy).toHaveBeenCalledTimes(1);
+    expect(device.__log.createdTextures.map((t) => t.label)).toContain('shore-field');
+    expect(shoreFieldStats.size).toBe(512);
+    const shore = motion.update(frame()).shore!;
+    expect(shore.extent).toBeGreaterThan(100);
+    expect(shore.originX).toBeLessThan(0);
+    motion.dispose();
+  });
+
+  it('basic gets no field (the shader keeps the per-vertex distance)', async () => {
+    const device = makeMockDevice();
+    const motion = await createWaterMotion(device, 'basic', createPuddleDecalState());
+    const setShoreField = vi.fn();
+    motion.connect({ setShoreField, footprint: quad });
+    expect(setShoreField).not.toHaveBeenCalled();
+    expect(motion.update(frame()).shore).toBeNull();
   });
 });
