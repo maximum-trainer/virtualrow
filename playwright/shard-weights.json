@@ -9,6 +9,7 @@
     "default:settings-graphics.spec.ts": 30,
     "default:settings-graphics-recheck.spec.ts": 20,
     "default:row-immersive.spec.ts": 45,
+    "default:stroke-panel.spec.ts": 120,
     "default:crash-detection.spec.ts": 31,
     "default:crash-telemetry.spec.ts": 30,
     "default:crew-model-loading.spec.ts": 69,

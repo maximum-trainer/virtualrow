@@ -1,0 +1,102 @@
+import { render, fireEvent } from '@testing-library/svelte';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import StrokePanel from '../lib/ui/StrokePanel.svelte';
+import { StrokeLog } from '../lib/domain/strokeLog';
+import { ReadingNormaliser, type RawReading } from '../lib/domain/rowReading';
+import { STROKE_PANEL_KEY } from '../lib/adapters/strokePanelPreferenceStore';
+
+// #1607 — the panel draws what the log says: FR1 table, FR2 curve, FR3 trends.
+
+function pm5Log(strokes = 12): StrokeLog {
+  const n = new ReadingNormaliser();
+  n.next({ elapsedTime: 0, distance: 0, strokeCount: 0 });
+  const log = new StrokeLog();
+  for (let i = 1; i <= strokes; i++) {
+    const peak = 400 + (i % 5) * 20;
+    const raw: RawReading = {
+      elapsedTime: i * 2,
+      distance: i * 50,
+      strokeCount: i,
+      pace: 115 + (i % 3),
+      power: 200 + i,
+      cadence: 28,
+      heartRate: 140 + i,
+      driveLength: 1.4,
+      driveTime: 0.8,
+      strokeRecoveryTime: 1.6,
+      strokeDistance: 10,
+      peakDriveForce: peak,
+      workPerStroke: 600,
+      forceCurve: [0, peak / 2, peak, peak / 2, 0],
+    };
+    log.push(n.next(raw));
+  }
+  return log;
+}
+
+function ftmsLog(): StrokeLog {
+  const n = new ReadingNormaliser();
+  n.next({ elapsedTime: 0, distance: 0, strokeCount: 0 });
+  const log = new StrokeLog();
+  for (let i = 1; i <= 4; i++) log.push(n.next({ elapsedTime: i * 2, distance: i * 10, strokeCount: i, pace: 120, power: 180, cadence: 26 }));
+  return log;
+}
+
+describe('StrokePanel.svelte (#1607)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('asks for a stroke before the first one', () => {
+    const { getByText } = render(StrokePanel, { log: new StrokeLog(), version: 0, onClose: vi.fn() });
+    expect(getByText('Row a stroke to fill the panel.')).toBeTruthy();
+  });
+
+  it('FR1: a PM5 row fills the table with this stroke, the last 10 and the workout', () => {
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    const table = getByTestId('stroke-panel-table');
+    const power = table.querySelector('tr[data-metric="power"]')!;
+    const cells = Array.from(power.querySelectorAll('td')).map((td) => td.textContent);
+    expect(cells).toEqual(['212', '208', '207']);
+    expect(table.querySelector('tr[data-metric="ratio"] td')?.textContent).toBe('1:2.0');
+    expect(table.querySelector('tr[data-metric="steadiness"]')).not.toBeNull();
+  });
+
+  it('AC3: an FTMS row shows only the fields it has', () => {
+    const { getByTestId, queryByTestId } = render(StrokePanel, { log: ftmsLog(), version: 1, onClose: vi.fn() });
+    const metrics = Array.from(getByTestId('stroke-panel-table').querySelectorAll('tbody tr')).map((tr) => tr.getAttribute('data-metric'));
+    expect(metrics).toEqual(['split', 'power', 'spm', 'speed', 'steadiness']);
+    expect(queryByTestId('stroke-panel-curve')).toBeNull();
+  });
+
+  it('FR2: draws the best stroke dashed and switches it to peak force', async () => {
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    expect(getByTestId('stroke-panel-best').getAttribute('d')).toMatch(/^M/);
+    expect(getByTestId('stroke-panel-curve').querySelector('.curve-band')).not.toBeNull();
+    await fireEvent.click(getByTestId('stroke-panel-best-by'));
+    expect(getByTestId('stroke-panel-best-by').textContent).toBe('peak force');
+    expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).bestBy).toBe('peakForce');
+  });
+
+  it('FR3: the trends tab has sparklines, the target line and the 500 m splits', async () => {
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(30), version: 1, splitTarget: 116, onClose: vi.fn() });
+    await fireEvent.click(getByTestId('stroke-panel-tab-trends'));
+    const trends = getByTestId('stroke-panel-trends');
+    const metrics = Array.from(trends.querySelectorAll('.stroke-panel-spark')).map((s) => s.getAttribute('data-metric'));
+    expect(metrics).toEqual(['split', 'power', 'spm', 'hr']);
+    expect(getByTestId('stroke-panel-target')).toBeTruthy();
+    // 30 strokes × 50 m = 1500 m: three splits.
+    expect(getByTestId('stroke-panel-splits').querySelectorAll('tbody tr')).toHaveLength(3);
+  });
+
+  it('remembers the tab', async () => {
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    await fireEvent.click(getByTestId('stroke-panel-tab-trends'));
+    expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).tab).toBe('trends');
+  });
+
+  it('closes from its own button', async () => {
+    const onClose = vi.fn();
+    const { getByLabelText } = render(StrokePanel, { log: pm5Log(), version: 1, onClose });
+    await fireEvent.click(getByLabelText('Close the stroke panel'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});

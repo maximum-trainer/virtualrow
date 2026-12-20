@@ -733,6 +733,40 @@
   }
 }
 
+/* #1607 FR4 — the stroke panel. Wide: top-left under the corner actions,
+   where the force curve sits (the minimap holds the top-right), no lower
+   than the stage's middle. Phone: a sheet over the strip. Both are HUD
+   occluders, so the boat is framed in what is left. */
+.row-hud-stroke-panel {
+  position: absolute;
+  top: calc(var(--space-lg) + 44px + var(--space-sm));
+  left: var(--space-lg);
+  width: 320px;
+  max-height: calc(50% - var(--space-lg) - 44px - var(--space-sm));
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+@media (max-width: 599px) {
+  .row-hud-stroke-panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 55%;
+  }
+  .btn-hud-strokes-label {
+    display: none;
+  }
+}
+
+.btn-hud-strokes {
+  gap: 4px;
+}
+
 /* #1513 FR4 — the "Leave the race?" question in place of the controls. Layout only. */
 .row-hud .activity-end-confirm {
   display: flex;
