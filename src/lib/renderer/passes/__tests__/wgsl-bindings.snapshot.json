@@ -505,6 +505,38 @@
       "resourceType": 0
     }
   ],
+  "taa.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "sceneTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 1,
+      "name": "depthTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "historyTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 3,
+      "name": "historySampler",
+      "resourceType": 4
+    },
+    {
+      "group": 0,
+      "binding": 4,
+      "name": "taa",
+      "resourceType": 0
+    }
+  ],
   "wakeParticles.wgsl": [
     {
       "group": 0,

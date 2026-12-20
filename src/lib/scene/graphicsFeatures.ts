@@ -102,7 +102,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   taa: {
     minTier: 'medium',
     phase: 1,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Temporal anti-aliasing with jitter, replacing FXAA on medium and up',
   },
   'foliage-wind': {

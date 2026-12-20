@@ -128,6 +128,7 @@ import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
+import { createTaa, withoutTaa } from './taa';
 import {
   conditionsToFrameLighting,
   isLightingConditions,
@@ -743,7 +744,8 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
+    // `taa` — the resolve runs ahead of post-FX, in the same pass.
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }).then((p) => (opts.graphicsFeatures?.taa === true ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
@@ -1201,6 +1203,7 @@ export const createRideScene = async (
     // #727 FR1 — kit scenery draws only the cells inside this view.
     sceneryMeshPass.setView(frame.viewProj, eye);
     overlays.update(rideFrame, ghostInfo, ghostSuppressed, extraGhostsActive, frame.viewProj, width, height, viewportInsets);
+    postFx.prepareFrame({ ...frame, camPos: eye }, targets.pixelWidth, targets.pixelHeight);
     uniforms.writeFrame(eye);
     // #1187 FR5 — the governor may shed the farthest cascade.
     uniforms.writeShadows(eye, target, up, fovY, width, height, viewportInsets, governor.cascadesShed);

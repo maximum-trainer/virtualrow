@@ -99,3 +99,28 @@ describe('mat4', () => {
     expect(out[15]).toBe(1);
   });
 });
+
+describe('mat4Invert (taa)', () => {
+  it('undoes any well-conditioned affine-and-projective matrix (property)', async () => {
+    const fc = await import('fast-check');
+    const { mat4Invert, mat4Multiply, mat4Perspective, mat4LookAt, mat4 } = await import('../mat4');
+    const coord = fc.double({ min: -50, max: 50, noNaN: true });
+    fc.assert(
+      fc.property(coord, coord, coord, fc.double({ min: 0.4, max: 1.4, noNaN: true }), fc.double({ min: 0.5, max: 2.5, noNaN: true }), (x, y, z, fov, aspect) => {
+        const view = mat4LookAt(mat4(), vec3(x, y + 1, z), vec3(x + 3, y, z - 7), vec3(0, 1, 0));
+        const proj = mat4Perspective(mat4(), fov, aspect, 0.1, 4000);
+        const m = mat4Multiply(mat4(), proj, view);
+        const inv = mat4Invert(mat4(), m);
+        expect(inv).not.toBeNull();
+        const id = mat4Multiply(mat4(), m, inv!);
+        for (let i = 0; i < 16; i++) expect(id[i]!).toBeCloseTo(i % 5 === 0 ? 1 : 0, 3);
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('returns null for a singular matrix', async () => {
+    const { mat4Invert, mat4 } = await import('../mat4');
+    expect(mat4Invert(mat4(), new Float32Array(16))).toBeNull();
+  });
+});
