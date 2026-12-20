@@ -87,7 +87,9 @@ struct VsIn {
 };
 
 struct VsOut {
-  @builtin(position) clip: vec4<f32>,
+  // `foliage-cards` — invariant, so the cut-out pre-pass and the lit pass
+  // (depth test `equal`) land on the very same depth.
+  @builtin(position) @invariant clip: vec4<f32>,
   @location(0) worldNormal: vec3<f32>,
   @location(1) worldDist: f32,
   @location(2) color: vec4<f32>,
@@ -141,6 +143,54 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   return out;
 }
 
+// `foliage-cards` — every fragment the lit pass throws away outside
+// alpha-to-coverage: a winter twig gap, a card's cut-out, the reveal and
+// far-rung dithers. The pre-pass (`fs_cutout`) lays down depth by it,
+// so the lit pass can test `equal` and light each pixel once.
+fn cutAway(in: VsOut, alpha: f32, uvDx: vec2<f32>, uvDy: vec2<f32>) -> bool {
+  let card = in.uv.z > 5.5;
+  let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;
+  let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);
+  let season = u32(vegetation.x + 0.5);
+  if (leaf && season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+    return true;
+  }
+  if (card && !CARD_A2C) {
+    let mip = max(0.0, 0.5 * log2(max(dot(uvDx, uvDx), dot(uvDy, uvDy))));
+    if (alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF) {
+      return true;
+    }
+  }
+  let reveal = meshParams.reveal;
+  var revealA = select(clamp((frame.time - reveal.x) / reveal.y, 0.0, 1.0), 1.0, in.worldDist > reveal.z);
+  if (reveal.w > 0.0) {
+    revealA = min(revealA, clamp((reveal.w - in.worldDist) / (0.2 * reveal.w), 0.0, 1.0));
+  }
+  let fadeIn = meshParams.motion.yz;
+  let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
+  if (revealA < 1.0 || fadeInA < 1.0) {
+    let px = floor(in.clip.xy);
+    let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+    if (noise >= revealA || (1.0 - noise) > fadeInA) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// `foliage-cards` — the depth-only pre-pass for meshes with leaf cards.
+@fragment
+fn fs_cutout(in: VsOut) -> @location(0) vec4<f32> {
+  let texelA = textureSample(albedoTex, albedoSampler, in.uv.xy);
+  let atlasTexels = vec2<f32>(textureDimensions(albedoTex));
+  let uvDx = dpdx(in.uv.xy) * atlasTexels;
+  let uvDy = dpdy(in.uv.xy) * atlasTexels;
+  if (cutAway(in, texelA.a, uvDx, uvDy)) {
+    discard;
+  }
+  return vec4<f32>(0.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
@@ -189,7 +239,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let roofCode = code / 32u;
     let nW = normalize(in.worldNormal);
     let up = nW.y > 0.6;
-    let glazing = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+    let glazing = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
     if (!glazing && (!up || roofCode > 0u)) {
       let tile = select((code % 32u) - 1u, roofCode - 1u, up);
       let sideX = abs(nW.x) > abs(nW.z);

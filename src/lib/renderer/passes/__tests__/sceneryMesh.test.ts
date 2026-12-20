@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  cardsDepthPrepass,
   createSceneryMeshPass,
   isKitWindowColour,
   SCENERY_INSTANCE_BYTES,
@@ -61,6 +62,8 @@ const makeDevice = () => {
     createRenderPipeline: vi.fn(() => ({
       getBindGroupLayout: vi.fn(() => ({})),
     })),
+    createPipelineLayout: vi.fn((desc: GPUPipelineLayoutDescriptor) => ({ desc })),
+    createBindGroupLayout: vi.fn((desc: GPUBindGroupLayoutDescriptor) => ({ desc })),
     createBuffer: vi.fn((_desc?: GPUBufferDescriptor) => makeBuffer()),
     createTexture: vi.fn(() => ({ createView: vi.fn(() => ({})), destroy: vi.fn() })),
     createSampler: vi.fn(() => ({})),
@@ -841,11 +844,56 @@ describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
     expect(await pipelines(undefined, 4)).toMatchObject({ sceneryMesh: false });
   });
 
+  it('gives card meshes a depth pre-pass, and a lit pass that tests equal, only without alpha-to-coverage', async () => {
+    const { setSceneSampleCount } = await import('../../engine/msaa');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    expect(cardsDepthPrepass(cards, 1)).toBe(true);
+    expect(cardsDepthPrepass(cards, 4)).toBe(false);
+    expect(cardsDepthPrepass(undefined, 1)).toBe(false);
+    const pipelines = async (graphics: typeof cards | undefined, samples: number) => {
+      const { device } = makeDevice();
+      setSceneSampleCount(device, samples);
+      await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), graphics });
+      const descs = (device.createRenderPipeline as unknown as { mock: { calls: [GPURenderPipelineDescriptor][] } }).mock.calls.map((c) => c[0]);
+      return new Map(descs.map((d) => [d.label, d]));
+    };
+    const on = await pipelines(cards, 1);
+    const cutout = on.get('sceneryMesh-cutout');
+    const lit = on.get('sceneryMesh-cards-lit');
+    expect(cutout?.fragment?.entryPoint).toBe('fs_cutout');
+    expect(cutout?.depthStencil).toMatchObject({ depthWriteEnabled: true, depthCompare: 'less' });
+    expect(lit?.fragment?.entryPoint).toBe('fs_main');
+    expect(lit?.depthStencil).toMatchObject({ depthWriteEnabled: false, depthCompare: 'equal' });
+    // One explicit layout for all three: an `auto` pipeline's layouts bind
+    // only its own bind groups.
+    expect(cutout?.layout).toBe(lit?.layout);
+    expect(on.get('sceneryMesh')?.layout).toBe(cutout?.layout);
+    expect(cutout?.layout).not.toBe('auto');
+    expect((await pipelines(cards, 4)).has('sceneryMesh-cutout')).toBe(false);
+    expect((await pipelines(undefined, 1)).has('sceneryMesh-cutout')).toBe(false);
+  });
+
+  it('cuts away in the pre-pass exactly what the lit pass discards, on an invariant position', () => {
+    expect(sceneryMeshWgsl).toContain('@builtin(position) @invariant clip: vec4<f32>');
+    const cutout = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn fs_cutout('), sceneryMeshWgsl.indexOf('fn fs_main('));
+    expect(cutout).toContain('if (cutAway(in, texelA.a, uvDx, uvDy)) {');
+    const cut = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn cutAway('), sceneryMeshWgsl.indexOf('fn fs_cutout('));
+    // Each discard of fs_main outside alpha-to-coverage has its twin here.
+    expect(cut).toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(cut).toContain('if (card && !CARD_A2C) {');
+    expect(cut).toContain('alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
+    expect(cut).toContain('noise >= revealA || (1.0 - noise) > fadeInA');
+    const main = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn fs_main('));
+    expect(main.match(/discard;/g)).toHaveLength(cut.match(/return true;/g)!.length + 1);
+  });
+
   it('writes a crisp coverage for a card and alpha 1 for everything else', () => {
     // The alpha width is taken with the other derivatives, before any discard.
+    const main = sceneryMeshWgsl.indexOf('fn fs_main(');
     const width = sceneryMeshWgsl.indexOf('let cardAlphaWidth = fwidth(texelA.a)');
-    expect(width).toBeGreaterThan(0);
-    expect(width).toBeLessThan(sceneryMeshWgsl.indexOf('discard;'));
+    expect(width).toBeGreaterThan(main);
+    expect(width).toBeLessThan(sceneryMeshWgsl.indexOf('discard;', main));
     expect(sceneryMeshWgsl).toContain('cardCoverage = clamp((cardAlpha - LEAF_CARD_CUTOFF) / max(cardAlphaWidth, 1e-4) + 0.5, 0.0, 1.0);');
     expect(sceneryMeshWgsl).toMatch(/return vec4<f32>\(mix\(col, hazed, inst\.fx\.w\), in\.color\.a \* inst\.fx\.x \* cardCoverage\);/);
   });
