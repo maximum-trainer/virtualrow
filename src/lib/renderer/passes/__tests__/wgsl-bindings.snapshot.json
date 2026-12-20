@@ -537,6 +537,18 @@
       "binding": 1,
       "name": "ssrDepth",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 2,
+      "name": "kelvinTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 3,
+      "name": "kelvinSampler",
+      "resourceType": 4
     }
   ],
   "waterDebug.wgsl": [

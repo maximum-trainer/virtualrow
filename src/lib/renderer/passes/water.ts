@@ -5,6 +5,7 @@ import type { RouteCurve } from '../math/curve';
 import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
+import type { KelvinFx } from '../plan/kelvinWake';
 
 import type { ShadowResources } from './bank';
 import { createWaterBindings, createWaterPipeline } from './waterProgram';
@@ -39,7 +40,9 @@ export interface WaterPass extends Pass {
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */;
+
+export type { KelvinFx } from '../plan/kelvinWake';
 
 /** #1183 FR4 — depth of the chequered band before the finish line, metres. */
 export const FINISH_BAND_DEPTH_M = 5;
@@ -92,6 +95,7 @@ export const packWaterFx = (
   reflections = false,
   type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
   finish: FinishLineFx | null = null,
+  kelvin: KelvinFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -111,6 +115,16 @@ export const packWaterFx = (
   out[f + 5] = FINISH_BAND_CELL_M;
   out[f + 6] = finish ? 1 : 0;
   out[f + 7] = 0;
+  // #1602 FR1 — `kelvin` (stern xy, direction zw), `kelvinB` (speed, intensity, slope scale, on).
+  const k = f + 8;
+  out[k] = kelvin?.sternX ?? 0;
+  out[k + 1] = kelvin?.sternZ ?? 0;
+  out[k + 2] = kelvin?.dirX ?? 0;
+  out[k + 3] = kelvin?.dirZ ?? 0;
+  out[k + 4] = kelvin?.speedMps ?? 0;
+  out[k + 5] = kelvin?.intensity ?? 0;
+  out[k + 6] = kelvin?.slopeScale ?? 0;
+  out[k + 7] = kelvin && kelvin.intensity > 0 ? 1 : 0;
   return out;
 };
 
