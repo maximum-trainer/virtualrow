@@ -433,6 +433,16 @@ per-water-type tint. reports/gfx/body1, against the full stack: detail +36 %,
 contrast +72 %, flat area −13 %, colourfulness −43 % (the cyan was most of
 it), GPU unchanged. Reads as a river at every time of day in the lab shots.
 
+Checked, kept: the phone low shot (golden hour, looking down) has a near-black
+lower half. A per-flag bisect (reports/gfx/dark1) puts it all on
+`water-body`: bottom-third luma 44 with it, 134 without (the cyan). Low and
+medium have no auto-exposure, but it would not rescue this frame on high
+either: it meters the whole frame, bright sky included, and is capped at
+±0.7 EV. A murky river seen from above in a low sun is that dark; the
+patch behind the stern is the hull's long shadow (it stays with
+`hull-contact` off). Left for art direction if a lighter golden river is
+wanted: it is the preset's light, not the body colour, that sets it.
+
 `sky-world` now also puts its cloud deck in the water: the deck moved into
 a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
 wind, time)`) that the clouds pass looks up from the camera and the water
