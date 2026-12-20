@@ -217,7 +217,7 @@ export interface WorkoutSession {
    * interval) or `rest`. Absent when no structured workout ran.
    */
   intervalBoundaries?: IntervalBoundary[];
-  rowerType?: 'pm5' | 'ftms' | undefined; // Which rower device was connected at session start
+  rowerType?: RowerType | undefined; // Which rower device was connected at session start
   hrConnectedAtStart?: boolean | undefined; // Whether HR monitor was connected when session started
   /**
    * #1127 FR1 — which device supplied the HR samples on this row. Set the
@@ -304,7 +304,7 @@ export interface WorkoutSummary {
   isActive: boolean;
   isGuest?: boolean;
   structuredWorkoutId?: string;
-  rowerType?: 'pm5' | 'ftms';
+  rowerType?: RowerType;
   hrConnectedAtStart?: boolean;
   uploadedActivityId?: string;
   dragFactor?: number;
@@ -350,7 +350,9 @@ export interface Split {
   timestamp: Date;
 }
 
-// PM5 device data
+export type RowerType = 'pm5' | 'ftms' | 'smartrow';
+
+/** Shared live readings from the selected rower. */
 export interface PM5Data {
   pace?: number | undefined; // seconds per 500m (optional, may not always be available)
   distance: number; // in meters
@@ -710,7 +712,7 @@ declare global {
      * meant a renamed method broke the suite at runtime instead of at build.
      */
     __workoutService?: {
-      startSession(routeId: string, routeName: string, structuredWorkoutId?: string, rowerType?: 'pm5' | 'ftms', hrConnectedAtStart?: boolean, isGuest?: boolean): WorkoutSession;
+      startSession(routeId: string, routeName: string, structuredWorkoutId?: string, rowerType?: RowerType, hrConnectedAtStart?: boolean, isGuest?: boolean): WorkoutSession;
       getCurrentSession(): WorkoutSession | null;
       getAllSessions(): WorkoutSession[];
       endSession(): WorkoutSession | null;
