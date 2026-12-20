@@ -636,6 +636,12 @@ export interface WorkoutProgress {
    * jumped from a hidden tab or a BLE reconnect.
    */
   boundariesCrossed?: IntervalBoundaryEvent[];
+  /**
+   * #1606 FR1 — the rolling pace mean (s/500 m) the pace compliance was
+   * judged on, so the split tile's gap to the band reads the same number.
+   * Absent while there is no usable pace sample.
+   */
+  paceWindowMean?: number;
   deviations?: {
     pace?: number;
     power?: number;
