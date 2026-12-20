@@ -452,6 +452,22 @@ bridge and the far water washed out; phone medium (midday) from 106 to 134,
 with the sky blown to white. A phone would need metering that also weighs
 the horizon, not simply the high tiers' meter.
 
+Followed up with prototypes, nothing kept:
+- Metering the whole frame, sky included, changed nothing: both phone views
+  still hit the +0.7 EV cap (ae2). They are darker on average than the
+  meter's key wherever it looks.
+- Is high pinned at the cap since `water-body` darkened the river? No
+  (ae3/ae4, high shots with the meter forced off): on horizon views the
+  meter moves things moderately, even down (bow 138 → 124); only the
+  looking-down high-water-dawn is lifted hard (70 → 110), as on a phone.
+- Half the lift (+0.35 EV cap, ae5): phone low golden 86 → 104 with
+  readable water and the bridge intact; phone medium midday 106 → 120,
+  where the sky loses contrast that it had without any lift. So the lift
+  a looking-down view wants depends on the light, and the per-condition
+  bias (#730, a quarter stop per halving of the sun) gives golden only
+  +0.04 EV since its sun is authored at 0.9. A condition-aware lift for
+  low sun is the open option, for art direction.
+
 `sky-world` now also puts its cloud deck in the water: the deck moved into
 a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
 wind, time)`) that the clouds pass looks up from the camera and the water
