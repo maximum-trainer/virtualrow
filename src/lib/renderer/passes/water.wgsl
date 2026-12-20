@@ -71,6 +71,11 @@ const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // `water-reflections` — no kit reflection on water nearer the camera than
 // this (the player's boat from above), full from 2.5× it.
 const KIT_SSR_NEAR_M = 8.0;
+// `water-contact` — how close (metres, in depth and around) a surface in the
+// capture must be to darken the water, and by how much at most.
+const CONTACT_M = 0.45;
+const CONTACT_STRENGTH = 0.5;
+const CONTACT_GAIN = 2.5;
 // `water-reflections` — the share of the ripple slope the mirror image keeps.
 const SSR_RIPPLE = 0.12;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
@@ -143,9 +148,9 @@ struct VSOut {
 fn vs_main(@location(0) position: vec3<f32>, @location(1) shore: vec2<f32>) -> VSOut {
   // Larger wave amplitude so the river visibly rolls under the chase
   // camera; the previous 8/4 cm reads as still water from a 2.6 m cam.
-  let k = vec2<f32>(0.9, 0.2);
-  let w = dot(k, position.xz) + frame.time * 1.3;
-  let dy = sin(w) * 0.18 + sin(w * 1.9 + 0.4) * 0.09;
+  // `waterSwell` (plan/waterSwell.ts): `boat-waterline` floats the boat
+  // on the very surface this draws.
+  let dy = waterSwell(position.xz, frame.time);
   let p = vec3<f32>(position.x, position.y + dy, position.z);
 
   var out: VSOut;
@@ -277,6 +282,33 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);
   }
   var col = mix(body, reflected, fresnel);
+  // `water-contact` — where a hull, a blade, a buoy or a pier meets the
+  // water, the water beside it is shaded: the object hides part of the sky
+  // and is often wet and dark at its foot. Eight taps around the fragment,
+  // CONTACT_M out in the world, look in the reflection capture (which holds
+  // the kit while `water-reflections` runs) for a surface within CONTACT_M
+  // of this fragment's depth. Open water has nothing there and is untouched.
+  if (WATER_CONTACT && fx.flags.z > 0.5) {
+    let sz = vec2<f32>(textureDimensions(ssrDepth));
+    let c0 = frame.viewProj * vec4<f32>(in.worldPos, 1.0);
+    let uv0 = vec2<f32>(c0.x / c0.w * 0.5 + 0.5, 0.5 - c0.y / c0.w * 0.5);
+    let dMe = ssrLinearDepth(c0.z / c0.w);
+    let radiusPx = CONTACT_M * frame.proj[1][1] * 0.5 * sz.y / dMe;
+    var contact = 0.0;
+    if (radiusPx > 1.0) {
+      let spin = glitterHash(floor(uv0 * sz)) * 6.2832;
+      for (var k = 0u; k < 8u; k = k + 1u) {
+        let a = spin + f32(k) * 0.7854;
+        let reach = radiusPx * (0.35 + 0.65 * fract(f32(k) * 0.618));
+        let q = clamp(uv0 * sz + vec2<f32>(cos(a), sin(a)) * reach, vec2<f32>(0.0), sz - 1.0);
+        let d = ssrLinearDepth(textureLoad(ssrDepth, vec2<i32>(q), 0).r);
+        contact = contact + 1.0 - smoothstep(CONTACT_M * 0.5, CONTACT_M, abs(d - dMe));
+      }
+      // A hull on one side fills two or three taps at most; that is full contact.
+      contact = min(1.0, contact / 8.0 * CONTACT_GAIN);
+    }
+    col = col * (1.0 - CONTACT_STRENGTH * contact);
+  }
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
   let hv = normalize(v + normalize(frame.sunDir));

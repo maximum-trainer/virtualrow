@@ -31,7 +31,7 @@ describe('shared water surface (#734)', () => {
   });
 
   it('water.ts adds the wake and shore-foam snippet (#894)', () => {
-    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl');
+    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
@@ -135,5 +135,28 @@ describe('broken-up surface (water-detail)', () => {
     // Gust patches drift downwind with time, so they are not painted on.
     expect(water).toMatch(/fn waterNoise\(p: vec2<f32>\) -> f32/);
     expect(water).toContain('WATER_GUST_DRIFT * frame.time');
+  });
+});
+
+describe('contact shading (water-contact)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CONTACT: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-contact').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CONTACT: bool = true;');
+  });
+
+  it('darkens water beside a surface in the capture within a hand-span of its depth, only where the capture runs', () => {
+    expect(water).toContain('if (WATER_CONTACT && fx.flags.z > 0.5) {');
+    expect(water).toContain('col = col * (1.0 - CONTACT_STRENGTH * contact);');
+    // A fixed world radius, so a far hull is not ringed wider than a near one.
+    expect(water).toContain('let radiusPx = CONTACT_M * frame.proj[1][1] * 0.5 * sz.y / dMe;');
+    // After the Fresnel mix (body and reflection alike), before the sun lobe.
+    const at = water.indexOf('if (WATER_CONTACT && fx.flags.z > 0.5) {');
+    expect(at).toBeGreaterThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
+    expect(at).toBeLessThan(water.indexOf("// The sun's lobe"));
   });
 });
