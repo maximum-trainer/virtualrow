@@ -137,6 +137,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let atlasTexels = vec2<f32>(textureDimensions(albedoTex));
   let uvDx = dpdx(in.uv.xy) * atlasTexels;
   let uvDy = dpdy(in.uv.xy) * atlasTexels;
+  let cardAlphaWidth = fwidth(texelA.a);
   // #1194 FR5 — world-space derivatives for the material atlas's
   // textureSampleGrad below, taken here in uniform control flow.
   let dWx = dpdx(in.worldPos);
@@ -204,9 +205,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // `foliage-cards` — cut the leaf cluster out of its card. Box mips average
   // the alpha away, thinning a far crown to nothing; sharpening it by the mip
   // level keeps the crown's coverage at every distance.
+  // With MSAA (`CARD_A2C`) the edge becomes coverage, a pixel wide.
+  var cardCoverage = 1.0;
   if (card) {
     let mip = max(0.0, 0.5 * log2(max(dot(uvDx, uvDx), dot(uvDy, uvDy))));
-    if (texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF) {
+    let cardAlpha = texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN);
+    if (CARD_A2C) {
+      cardCoverage = clamp((cardAlpha - LEAF_CARD_CUTOFF) / max(cardAlphaWidth, 1e-4) + 0.5, 0.0, 1.0);
+      if (cardCoverage <= 0.0) {
+        discard;
+      }
+    } else if (cardAlpha < LEAF_CARD_CUTOFF) {
       discard;
     }
   }
@@ -369,8 +378,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (inst.fx.w < 0.0) {
     let strength = -inst.fx.w;
     let land = toSky * vec3<f32>(0.62, 0.68, 0.78) * (0.85 + 0.3 * halfLambert);
-    return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x);
+    return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x * cardCoverage);
   }
   let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));
-  return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x);
+  return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x * cardCoverage);
 }
