@@ -205,6 +205,67 @@ fn skyColourToward(dir: vec3<f32>) -> vec3<f32> {
 `;
 
 /**
+ * `sky-world` — the cloud deck, seen along a world ray from a point (`origin`): the
+ * clouds pass looks up it from the camera, the water along its reflected
+ * ray. `worldCloudsToward(ray, origin, wind, time)` gives a straight
+ * (colour, cover). Needs `lighting` and {@link SKY_COLOUR_WGSL}.
+ */
+export const WORLD_CLOUDS_WGSL = /* wgsl */ `
+// The deck's height above the viewer, the size of a noise cell on it
+// (metres), and the wind's drift in deck cells per wind unit (the
+// screen-space clouds' scroll, rescaled).
+const CLOUD_DECK_M = 1200.0;
+const CLOUD_SCALE_M = 2400.0;
+const CLOUD_DRIFT = 0.35;
+
+fn cloudHash(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
+  p3 = p3 + dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+fn cloudNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2<f32>(1.0, 0.0)), u.x), mix(cloudHash(i + vec2<f32>(0.0, 1.0)), cloudHash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+
+// Four octaves where the deck is near overhead; the fine ones fade out as
+// the ray grazes the deck, where they would alias into shimmer.
+fn cloudFbm(p: vec2<f32>, fine: f32) -> f32 {
+  var sum = cloudNoise(p) * 0.52 + cloudNoise(p * 2.03 + vec2<f32>(13.0, 7.0)) * 0.28;
+  sum = sum + (cloudNoise(p * 4.11 + vec2<f32>(3.7, 17.1)) * 0.13 + cloudNoise(p * 8.3 + vec2<f32>(23.0, 5.0)) * 0.07) * fine;
+  return sum + 0.2 * 0.5 * (1.0 - fine);
+}
+
+fn worldCloudsToward(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32) -> vec4<f32> {
+  if (ray.y < 0.012) {
+    return vec4<f32>(0.0);
+  }
+  let scroll = wind * CLOUD_DRIFT * (time - floor(time / 1024.0) * 1024.0);
+  let deck = (origin.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;
+  let fine = smoothstep(0.05, 0.2, ray.y);
+  let density = cloudFbm(deck * 2.5 + scroll, fine);
+  // #730: more cover lowers the threshold (Overcast closes the gaps).
+  let shift = lighting.zenith.w;
+  let cover = smoothstep(0.46 - shift, 0.72 - shift, density);
+  // A thick core is darker underneath; thin edges toward the sun glow.
+  let core = smoothstep(0.62 - shift, 0.88 - shift, density);
+  let s = normalize(frame.sunDir);
+  let silver = pow(max(dot(ray, s), 0.0), 6.0) * (1.0 - core) * 0.35;
+  let shade = (0.84 + 0.16 * max(s.y, 0.0)) * mix(1.0, 0.74, core) + silver;
+  var col = vec3<f32>(shade) * lighting.cloudTint.rgb;
+  // Far away the deck melts into the haze: toward the horizon colour, and
+  // thinner, until it is gone at the horizon itself.
+  let far = 1.0 - smoothstep(0.012, 0.22, ray.y);
+  col = mix(col, skyColourToward(ray), far * 0.75);
+  let alpha = cover * lighting.horizonCool.w * (1.0 - far * far) * smoothstep(0.012, 0.05, ray.y);
+  return vec4<f32>(col, alpha);
+}
+`;
+
+/**
  * #725 VP-07 FR6 — aerial perspective, one curve for every lit pass (bank,
  * water, buildings, kit scenery, sprite scenery, boat). Nothing within
  * {@link AERIAL_FOG_START_M} of the camera is touched, so near scenery keeps

@@ -26,7 +26,7 @@ describe('shared water surface (#734)', () => {
 
   it.each(['water.ts'])('%s builds its shader from the shared sky and water snippets (FR5)', (f) => {
     expect(read(f)).toContain(
-      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL',
+      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL',
     );
   });
 
@@ -142,6 +142,26 @@ describe('river-coloured body (water-body)', () => {
     const [r, g, b] = river as [number, number, number];
     expect(Math.abs(g - b) / Math.max(g, b)).toBeLessThan(0.25);
     expect(r / g).toBeGreaterThan(WATER_BODY_COLOUR[0] / WATER_BODY_COLOUR[1]);
+  });
+});
+
+describe('mirrored clouds (sky-world)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the deck into the water when the sky has one', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CLOUDS: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-world').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CLOUDS: bool = true;');
+  });
+
+  it('lays the cloud deck over the reflected sky, from the water, before any hit replaces it', () => {
+    const at = water.indexOf('if (WATER_CLOUDS) {');
+    expect(at).toBeGreaterThan(water.indexOf('var sky = skyColourToward(skyDir);'));
+    expect(at).toBeLessThan(water.indexOf('var reflected = sky;'));
+    expect(water).toContain('let deck = worldCloudsToward(skyDir, in.worldPos, frame._pad2.xy, frame.time);');
+    expect(water).toContain('sky = mix(sky, deck.rgb, deck.a);');
   });
 });
 
