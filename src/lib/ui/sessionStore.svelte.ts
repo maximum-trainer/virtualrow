@@ -18,8 +18,10 @@
  * slice. Services are injected (defaulting to the production singletons) so a
  * test can supply stubs, mirroring {@link RoutesStore} / {@link AuthStore}.
  */
-import type { WaterRoute } from '../types/index';
+import type { SmartRowBluetoothPort } from '../ports';
+import type { WaterRoute, RowerType } from '../types/index';
 import { bluetoothService } from '../adapters/bluetoothService';
+import { smartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import { ftmsBluetoothService, type FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { workoutService } from '../adapters/workoutService';
@@ -31,7 +33,7 @@ import { pm5WorkoutProgrammingEnabled } from '../adapters/pm5WorkoutProgrammingF
 import type { GhostChoice } from './ghostChoice';
 
 export type SessionState = 'idle' | 'active' | 'paused';
-export type RowerType = 'pm5' | 'ftms';
+export type { RowerType } from '../types/index';
 
 /** The slice of a BLE service the store subscribes to for connection state. */
 interface EventService {
@@ -47,6 +49,7 @@ export interface SessionStoreDeps {
   pm5WorkoutProgrammingEnabled?: () => boolean;
   /** #1147 FR1 — `beginRow` resets and starts an FTMS rower that supports it. */
   ftmsBluetoothService: EventService & Partial<Pick<FTMSBluetoothService, 'beginRow'>>;
+  smartRowBluetoothService: Pick<SmartRowBluetoothPort, 'on' | 'off' | 'snapshot'>;
   heartRateBluetoothService: EventService;
   workoutService: Pick<typeof workoutService, 'startSession' | 'getCurrentSession'>;
   audioService: Pick<typeof audioService, 'getVolume' | 'setVolume' | 'enable' | 'disable'>;
@@ -58,6 +61,7 @@ const defaultDeps = (): SessionStoreDeps => ({
   bluetoothService,
   pm5WorkoutProgrammingEnabled,
   ftmsBluetoothService,
+  smartRowBluetoothService,
   heartRateBluetoothService,
   workoutService,
   audioService,
@@ -69,7 +73,7 @@ export class SessionStore {
   #deps: SessionStoreDeps;
 
   // Device selection and connection. The selected rower drives the session;
-  // both services stay subscribed so a device left connected on the other tab
+  // all services stay subscribed so a device left connected on the other tab
   // does not interleave its frames (App.tsx `activeRowerTypeRef`).
   activeRowerType = $state<RowerType>('pm5');
   /**
@@ -79,6 +83,7 @@ export class SessionStore {
   pm5WorkoutNotice = $state<string | null>(null);
   pm5Connected = $state(false);
   ftmsConnected = $state(false);
+  smartRow = $state.raw<SmartRowBluetoothPort['snapshot']>(smartRowBluetoothService.snapshot);
   hrConnected = $state(false);
   // #1522 (UX-14) FR1 — what the real devices say, kept apart from the demo's
   // stand-ins so ending a demo puts the panel back as it really is.
@@ -120,9 +125,11 @@ export class SessionStore {
   // Guards a double-start from rapid clicks or a re-entrant call.
   #starting = false;
 
-  readonly activeRowerLabel = $derived(this.activeRowerType === 'pm5' ? 'PM5' : 'FTMS');
+  readonly activeRowerLabel = $derived(({ pm5: 'PM5', ftms: 'FTMS', smartrow: 'SmartRow' })[this.activeRowerType]);
   readonly selectedRowerConnected = $derived(
-    this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected,
+    this.activeRowerType === 'smartrow'
+      ? this.smartRow.status === 'connected'
+      : this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected,
   );
   /** #1522 (UX-14) FR1 — the rower on the panel is the demo's, not a real machine. */
   rowerSimulated = $state(false);
@@ -138,6 +145,10 @@ export class SessionStore {
    * so a workout still saw the device after the Row screen unmounted.
    */
   init(): () => void {
+    const pulley = this.#deps.smartRowBluetoothService;
+    const onSmartRow = () => { this.smartRow = pulley.snapshot; };
+    onSmartRow();
+    pulley.on('state', onSmartRow);
     const onPm5Connected = () => {
       this.#realPm5 = true;
       this.rowerSimulated = false;
@@ -206,6 +217,7 @@ export class SessionStore {
     this.#deps.heartRateBluetoothService.on('disconnected', onHrDisconnected);
 
     return () => {
+      pulley.off('state', onSmartRow);
       this.#deps.bluetoothService.off('connected', onPm5Connected);
       this.#deps.bluetoothService.off('disconnected', onPm5Disconnected);
       this.#deps.bluetoothService.off('reconnecting', onPm5Reconnecting);
@@ -270,6 +282,7 @@ export class SessionStore {
         this.hrConnected,
         isGuestSession,
         route.coordinates,
+        ...(this.activeRowerType === 'smartrow' ? [this.smartRow.reading] : []),
       );
       this.currentWorkout.start();
       this.sessionState = 'active';

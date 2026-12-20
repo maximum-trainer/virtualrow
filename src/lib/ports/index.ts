@@ -16,6 +16,7 @@
 import type {
   Concept2BluetoothService,
 } from '../adapters/bluetoothService';
+import type { SmartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { HeartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import type { RouteService } from '../adapters/routeService';
@@ -60,6 +61,11 @@ export type PM5BluetoothPort = Pick<
 export type FTMSBluetoothPort = Pick<
   FTMSBluetoothService,
   'connect' | 'disconnect' | 'getLatestData' | 'isConnected' | 'on' | 'off'
+>;
+
+export type SmartRowBluetoothPort = Pick<
+  SmartRowBluetoothService,
+  'connect' | 'disconnect' | 'reset' | 'snapshot' | 'on' | 'off' | 'diagnostics'
 >;
 
 /** Port for an external heart-rate monitor BLE integration. */
@@ -307,6 +313,7 @@ export interface Services {
   intervalsIcuWorkoutService: IntervalsIcuWorkoutPort;
   pm5BluetoothService: PM5BluetoothPort;
   ftmsBluetoothService: FTMSBluetoothPort;
+  smartRowBluetoothService: SmartRowBluetoothPort;
   heartRateBluetoothService: HeartRateBluetoothPort;
   authService: AuthPort;
   rownativeService: RownativePort;
