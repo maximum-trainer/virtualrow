@@ -555,6 +555,12 @@
       "binding": 4,
       "name": "rippleTex",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 5,
+      "name": "shoreTex",
+      "resourceType": 3
     }
   ],
   "waterDebug.wgsl": [

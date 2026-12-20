@@ -12,6 +12,10 @@ import { computePipelineAsync } from './pipelineAsync';
 import { tierCapsFor } from './tierCaps';
 import type { PuddleDecalState } from './puddleDecals';
 import { kelvinFxFor, type KelvinFx } from '../plan/kelvinWake';
+import { buildShoreField, canopyDiscs, type CanopyDisc, type ShoreGeometry } from '../plan/shoreField';
+
+/** #1601 — the kit trees and sprite flora that shade the water, read when it connects. */
+export type CanopySource = () => Parameters<typeof canopyDiscs>;
 import {
   bladeImpulsesSince,
   packRippleStep,
@@ -34,9 +38,18 @@ export interface RippleFx {
   extent: number;
 }
 
-/** A water pass that can sample the ripple patch. */
+/** #1601 — where the water finds the shoreline field (`packWaterFx`). */
+export interface ShoreFieldFx {
+  originX: number;
+  originZ: number;
+  extent: number;
+}
+
+/** A water pass that can sample the ripple patch and the shoreline field. */
 export interface RippleReceiver {
   setRippleInput(view: GPUTextureView): void;
+  setShoreField(view: GPUTextureView): void;
+  readonly footprint: ShoreGeometry;
 }
 
 export interface WaterMotionFrame {
@@ -52,22 +65,65 @@ export interface WaterMotionFrame {
 export interface WaterMotion {
   /** The ripple compute pass (null below medium); goes before the water. */
   readonly pass: Pass | null;
-  /** Hand the ripple patch to the water pass. */
+  /** Hand the ripple patch to the water pass, and bake its shoreline field (#1601). */
   connect(water: Partial<RippleReceiver>): void;
-  /** This frame's wedge and patch, for `writeWaterFx`. */
-  update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null };
+  /** This frame's wedge, patch and field, for `writeWaterFx`. */
+  update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null; shore: ShoreFieldFx | null };
+  dispose(): void;
 }
+
+/** #1601 AC3 — what the last shoreline bake cost, for the PR record and telemetry. */
+export const shoreFieldStats = { size: 0, bakeMs: 0, bytes: 0 };
 
 const WORKGROUP = 8;
 
-export const createWaterMotion = (device: GPUDevice, tier: string | undefined, puddles: PuddleDecalState): Promise<WaterMotion> => {
-  const n = tierCapsFor(tier).rippleGridSize;
+type RippleMotion = Omit<WaterMotion, 'update' | 'dispose'> & { update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null } };
+
+/**
+ * #1601 — wraps the ripple motion with the shoreline field: baked once from
+ * the water pass's own triangles and the canopy when the water connects.
+ */
+const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly CanopyDisc[], motion: RippleMotion): WaterMotion => {
+  const size = tierCapsFor(tier).shoreFieldSize;
+  let shore: ShoreFieldFx | null = null;
+  let texture: GPUTexture | null = null;
+  return {
+    pass: motion.pass,
+    connect(water) {
+      motion.connect(water);
+      if (size === 0 || !water.footprint || !water.setShoreField || texture) return;
+      const t0 = performance.now();
+      const field = buildShoreField({ size, water: [water.footprint], canopy: canopy() });
+      if (!field) return;
+      texture = device.createTexture({ label: 'shore-field', size: { width: size, height: size }, format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+      device.queue.writeTexture({ texture }, field.data, { bytesPerRow: size * 2 }, { width: size, height: size });
+      water.setShoreField(texture.createView());
+      shore = { originX: field.originX, originZ: field.originZ, extent: field.extent };
+      Object.assign(shoreFieldStats, { size, bakeMs: performance.now() - t0, bytes: field.data.byteLength });
+    },
+    update: (f) => ({ ...motion.update(f), shore }),
+    dispose() {
+      motion.pass?.dispose?.();
+      texture?.destroy();
+    },
+  };
+};
+
+export const createWaterMotion = (
+  device: GPUDevice,
+  tier: string | undefined,
+  puddles: PuddleDecalState,
+  canopySource: CanopySource = () => [[], []],
+): Promise<WaterMotion> => {
+  const t = tier ?? 'medium';
+  const canopy = (): CanopyDisc[] => canopyDiscs(...canopySource());
+  const n = tierCapsFor(t).rippleGridSize;
   if (n === 0) {
-    return Promise.resolve({
+    return Promise.resolve(withShoreField(device, t, canopy, {
       pass: null,
       connect: () => undefined,
       update: (f) => ({ kelvin: f.moving ? kelvinFxFor(f.boatX, f.boatZ, f.heading, f.speedMps, f.intensity) : null, ripple: null }),
-    });
+    }));
   }
   const state = (label: string): GPUTexture =>
     device.createTexture({ label, size: { width: n, height: n }, format: 'rg32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
@@ -83,7 +139,7 @@ export const createWaterMotion = (device: GPUDevice, tier: string | undefined, p
   return Promise.all([
     computePipelineAsync(device, { label: 'ripple-step', layout: 'auto', compute: { module: stepModule, entryPoint: 'cs_step' } }),
     computePipelineAsync(device, { label: 'ripple-export', layout: 'auto', compute: { module: exportModule, entryPoint: 'cs_export' } }),
-  ]).then(([stepPipeline, exportPipeline]) => buildRippleMotion(device, puddles, n, states, exported, stepPipeline, exportPipeline));
+  ]).then(([stepPipeline, exportPipeline]) => withShoreField(device, t, canopy, buildRippleMotion(device, puddles, n, states, exported, stepPipeline, exportPipeline)));
 };
 
 const buildRippleMotion = (
@@ -94,7 +150,7 @@ const buildRippleMotion = (
   exported: GPUTexture,
   stepPipeline: GPUComputePipeline,
   exportPipeline: GPUComputePipeline,
-): WaterMotion => {
+): RippleMotion => {
   const cell = RIPPLE_EXTENT_M / n;
   // One uniform per sub-step: a buffer written twice before a submit holds only the last write.
   const stepUniforms = Array.from({ length: RIPPLE_MAX_STEPS_PER_FRAME }, (_, k) =>
