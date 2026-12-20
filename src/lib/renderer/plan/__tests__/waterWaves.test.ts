@@ -12,6 +12,8 @@ import {
   WATER_BODY_COLOUR,
   waterSlope,
   waterSlopeWgsl,
+  waterLaplacian,
+  waterLaplacianWgsl,
   trainWeight,
   type WaterShadeInput,
 } from '../waterWaves';
@@ -197,5 +199,37 @@ describe('water-state scaling (#1146 FR5)', () => {
 
   it('the WGSL takes the water state as arguments', () => {
     expect(waterSlopeWgsl()).toContain('fn waterSlope(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32)');
+  });
+});
+
+describe('water-caustics: the surface curvature', () => {
+  it('law: equals the divergence of the twelve trains\' slope (no detail octave)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -200, max: 200, noNaN: true }),
+        fc.double({ min: -200, max: 200, noNaN: true }),
+        fc.double({ min: 0, max: 600, noNaN: true }),
+        fc.double({ min: 0.2, max: 2, noNaN: true }),
+        fc.double({ min: 0.2, max: 2, noNaN: true }),
+        (x, z, t, wave, chop) => {
+          const e = 1e-3;
+          const far = 1e4; // past the detail octave's fade
+          const [ax] = waterSlope(x + e, z, t, far, wave, chop);
+          const [bx] = waterSlope(x - e, z, t, far, wave, chop);
+          const [, az] = waterSlope(x, z + e, t, far, wave, chop);
+          const [, bz] = waterSlope(x, z - e, t, far, wave, chop);
+          const div = (ax - bx) / (2 * e) + (az - bz) / (2 * e);
+          expect(waterLaplacian(x, z, t, wave, chop)).toBeCloseTo(div, 3);
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it('generates a WGSL twin with one sine per train', () => {
+    const wgsl = waterLaplacianWgsl();
+    expect(wgsl).toContain('fn waterLaplacian(p: vec2<f32>, t: f32, wave: f32, chop: f32) -> f32 {');
+    expect(wgsl.match(/\bsin\(/g)?.length).toBe(WATER_WAVE_TRAINS.length);
+    expect(wgsl).not.toMatch(/\bcos\(/);
   });
 });

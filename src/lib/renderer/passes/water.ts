@@ -30,6 +30,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_DETAIL: bool = ${graphics?.['water-detail'] === true};\n` +
   `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n` +
   `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n` +
+  `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
   // `sky-world` — the water mirrors the sky's cloud deck.
   `const WATER_CLOUDS: bool = ${graphics?.['sky-world'] === true};\n`;
 

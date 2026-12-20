@@ -133,7 +133,7 @@ describe('river-coloured body (water-body)', () => {
 
   it('swaps the pool cyan for a dark, less saturated river body, keeping the per-type tint', () => {
     expect(water).toContain('let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);');
-    expect(water).toContain('let body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);');
+    expect(water).toContain('var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);');
     const river = rgb('RIVER_BODY');
     // Seen from above the body is most of the pixel: it must be dark enough
     // for the 2-5 % of sky it reflects to show the ripples.
@@ -231,3 +231,32 @@ describe('contact shading (water-contact)', () => {
     expect(at).toBeLessThan(water.indexOf("// The sun's lobe"));
   });
 });
+
+describe('light through the ripples (water-caustics)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CAUSTICS: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-caustics').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CAUSTICS: bool = true;');
+  });
+
+  it('brightens the body where crests focus sunlight, near the camera only, in the sun', () => {
+    const at = water.indexOf('if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {');
+    expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
+    expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
+    expect(water).toContain('let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near);');
+  });
+
+  it('keeps the trough darkening well under the crest brightening', () => {
+    const num = (name: string): number => Number(new RegExp(`const ${name} = ([0-9.]+);`).exec(water)?.[1]);
+    expect(num('CAUSTIC_DARK')).toBeLessThan(0.5);
+    expect(num('CAUSTIC_STRENGTH')).toBeGreaterThan(0);
+    expect(num('CAUSTIC_STRENGTH') * (1 + num('CAUSTIC_DARK'))).toBeLessThan(1);
+    expect(num('CAUSTIC_NEAR_M')).toBeLessThan(num('CAUSTIC_FAR_M'));
+  });
+});
+

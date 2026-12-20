@@ -435,6 +435,18 @@ at 45 % of the alpha: a faint turbulent patch off the stern, the oar puddles
 and wake rings unchanged (reports/gfx/wake1-2). Fewer live patches, so it
 can only cost less.
 
+`water-caustics` (**experimental**, from `low`): seen from above, the near
+water was a flat sheet. At that angle only 2-3 % is reflected sky, and the
+sky overhead is even, so neither the ripples nor the clouds show. Ripple
+crests focus sunlight into the water: the body is lifted where the surface
+curves down and a little darker under the troughs (`waterLaplacian`, the
+closed-form Laplacian of the twelve trains, one sine each; the detail
+octave is left out, its single direction drew stripes, reports/gfx/caus1),
+fading out from 15 to 40 m. A finite-difference prototype cost +0.03 to
++0.07 ms; the analytic one costs +0.00 to +0.02 ms (reports/gfx/caus4).
+The high camera gains dappled light, the phone chase soft patches near
+the boat.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast
