@@ -65,12 +65,14 @@ export interface WaterBindingInputs {
 }
 
 export interface WaterBindings {
-  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch). */
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch, shoreline field). */
   apply(pass: GPURenderPassEncoder): void;
   /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
   /** #1602 FR2 — the blade-ripple patch (slope, height); a flat 1×1 stand-in until then. */
   setRippleInput(view: GPUTextureView): void;
+  /** #1601 — the shoreline field (distance, canopy); a 1×1 stand-in until then. */
+  setShoreField(view: GPUTextureView): void;
   dispose(): void;
 }
 
@@ -118,6 +120,8 @@ export const createWaterBindings = (
   let colourView = standInColour.createView();
   let depthView = standInDepth.createView();
   let rippleView = standInRipple.createView();
+  const standInShore = standIn(`${label}-shore-standin`, 'rg8unorm');
+  let shoreView = standInShore.createView();
   const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
       label: `${label}-ssr`,
@@ -128,6 +132,7 @@ export const createWaterBindings = (
         { binding: 2, resource: kelvinView },
         { binding: 3, resource: kelvinSampler },
         { binding: 4, resource: rippleView },
+        { binding: 5, resource: shoreView },
       ],
     });
   let reflectionBindGroup = reflectionGroup(colourView, depthView);
@@ -147,10 +152,15 @@ export const createWaterBindings = (
       rippleView = view;
       reflectionBindGroup = reflectionGroup(colourView, depthView);
     },
+    setShoreField(view) {
+      shoreView = view;
+      reflectionBindGroup = reflectionGroup(colourView, depthView);
+    },
     dispose() {
       standInColour.destroy();
       standInDepth.destroy();
       standInRipple.destroy();
+      standInShore.destroy();
       kelvinTexture.destroy();
     },
   };

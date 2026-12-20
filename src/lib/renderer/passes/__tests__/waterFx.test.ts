@@ -7,8 +7,8 @@ import { createWakeTrail } from '../../plan/waterEffects';
 
 describe('packWaterFx (#1134 FR3, FR4)', () => {
   it('lays out flags, then the per-type tint (rgb + still), then the wake trail', () => {
-    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) + 4 (ripple) = 60 floats.
-    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8 + 4);
+    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) + 4 (ripple) + 4 (#1601 shore field) = 64 floats.
+    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8 + 4 + 4);
   });
 
   it('packs the per-type tint into slots 4..7', () => {
@@ -99,7 +99,7 @@ describe('#1602 FR1 — the Kelvin wake block', () => {
       intensity: 0.5,
       slopeScale: 3,
     });
-    expect(WATER_FX_FLOATS).toBe(60);
+    expect(WATER_FX_FLOATS).toBe(64);
     expect(Array.from(out.slice(48, 56))).toEqual([2, -7, 0, -1, 4, 0.5, 3, 1]);
   });
 
@@ -115,5 +115,13 @@ describe('#1602 FR1 — the Kelvin wake block', () => {
     const out = new Float32Array(WATER_FX_FLOATS);
     packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, { originX: -16, originZ: 4, extent: 32 });
     expect(Array.from(out.slice(56, 60))).toEqual([-16, 4, 32, 1]);
+  });
+
+  it('#1601: packs the shoreline field corner, side and on after the ripple patch', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, null, { originX: -300, originZ: 120, extent: 900 });
+    expect(Array.from(out.slice(60, 64))).toEqual([-300, 120, 900, 1]);
+    packWaterFx(out, true, false, createWakeTrail(), 0);
+    expect(out[63]).toBe(0);
   });
 });

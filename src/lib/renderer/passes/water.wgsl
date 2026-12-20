@@ -66,6 +66,8 @@ struct WaterFx {
   kelvinB: vec4<f32>,
   // #1602 FR2 — the blade-ripple patch: corner (xy), side in metres (z), on (w).
   ripple: vec4<f32>,
+  // #1601 — the shoreline field: corner (xy), side in metres (z), on (w).
+  shoreField: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
@@ -95,6 +97,20 @@ fn finishChequer(p: vec2<f32>) -> f32 {
 // #1602 FR2 — the blade-ripple patch (`engine/waterMotion.ts`): slope
 // (∂h/∂x, ∂h/∂z) in rg, height in b; a flat 1×1 stand-in below medium.
 @group(2) @binding(4) var rippleTex: texture_2d<f32>;
+// #1601 — the shoreline field (`plan/shoreField.ts`): signed metres to the
+// shore in r (0.5 ± d / 64), tree canopy cover in g; a 1×1 stand-in where
+// the tier bakes none.
+@group(2) @binding(5) var shoreTex: texture_2d<f32>;
+const SHORE_FIELD_RANGE_M: f32 = 32.0;
+
+// #1601 — (metres to the shore, canopy cover) at `p`; (1e3, 0) off the field.
+fn shoreFieldAt(p: vec2<f32>) -> vec2<f32> {
+  if (fx.shoreField.w < 0.5) { return vec2<f32>(1000.0, 0.0); }
+  let uv = (p - fx.shoreField.xy) / fx.shoreField.z;
+  if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return vec2<f32>(1000.0, 0.0); }
+  let t = textureSampleLevel(shoreTex, kelvinSampler, uv, 0.0);
+  return vec2<f32>((t.r - 0.5) * 2.0 * SHORE_FIELD_RANGE_M, t.g);
+}
 
 // #1602 FR2 — the ripple patch's slope at `p`; zero outside the patch
 // (the simulation fades its own edges).
@@ -208,6 +224,16 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // #1602 FR2 — the blade ripples and the stern's push, every boat's.
     g = g + rippleSlope(in.worldXZ);
   }
+  // #1601 — lake vertices carry shore.y < 0: the shoreline field, finer
+  // than the lake mesh, gives their shore distance; the river keeps its own
+  // per-vertex banks (FR4). The field's canopy channel shades both.
+  let lakeVertex = in.shore.y < 0.0;
+  var shoreDist = select(min(in.shore.x, in.shore.y), in.shore.x, lakeVertex);
+  let field = shoreFieldAt(in.worldXZ);
+  if (lakeVertex && field.x < 999.0) { shoreDist = max(field.x, 0.0); }
+  // FR3 — calmer water in the last few metres of a lake's edge.
+  let edgeCalm = select(1.0, mix(0.45, 1.0, smoothstep(0.0, 8.0, shoreDist)), lakeVertex);
+  g = g * edgeCalm;
   let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));
   // #730 FR4: Overcast softens the shadow (strength < 1); 1 is today's.
   var lit = sampleShadow(in.worldPos, in.viewZ);
@@ -228,7 +254,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // it reflects. #1134 FR4 — the per-type tint (`fx.tint.rgb`) nudges the
   // base body for each WaterBodyType (river keeps multiplier 1 so the
   // river baseline is unchanged).
-  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * kelvinShade;
+  // #1601 FR3 — beyond the last shadow cascade, the canopy over the water
+  // shades it (the cascades draw the near trees' own shadows).
+  let csmFar = shadows.cascadeSplits[max(shadows.cascadeCount, 1u) - 1u];
+  lit = lit * (1.0 - 0.45 * field.y * smoothstep(csmFar * 0.85, csmFar, in.viewZ));
+  // FR3 — a lake's water darkens toward its shore.
+  let edgeDark = select(1.0, mix(0.78, 1.0, smoothstep(0.0, 6.0, shoreDist)), lakeVertex);
+  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * edgeDark * kelvinShade;
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
@@ -244,8 +276,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // dark blob on open water. Fade the SSR contribution out over the
     // first 3 m of shore distance, so near-bank water uses the sky and
     // only open water keeps the mirror.
-    let nearBank = min(in.shore.x, in.shore.y);
-    let ssrGuard = smoothstep(0.5, 3.0, nearBank);
+    let ssrGuard = smoothstep(0.5, 3.0, shoreDist);
     reflected = mix(sky, hit.rgb, hit.a * ssrGuard);
   }
   // #1190 FR2 — a reflection must never read darker than 0.5× the local
@@ -282,7 +313,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // speckle on top, so no camera sees a faceted edge.
   let foamCell = glitterHash(floor(in.worldXZ / 0.2));
   let foam = (1.0 - fx.tint.w)
-    * jitteredShoreFoam(min(in.shore.x, in.shore.y), foamCell)
+    * jitteredShoreFoam(shoreDist, foamCell)
     * (0.55 + 0.45 * foamCell);
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // #1183 FR4 — the finish line's chequered band, painted on the water so it

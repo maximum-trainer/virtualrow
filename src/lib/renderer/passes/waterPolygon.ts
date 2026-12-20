@@ -92,8 +92,10 @@ function tessellateAll(
     const distances = polygonShoreDistances(mesh.positions, [polygon.outer, ...polygon.holes]);
     const shore = new Float32Array(distances.length * 2);
     for (let v = 0; v < distances.length; v++) {
+      // #1601 — y < 0 marks a lake vertex: the shoreline field, where the
+      // tier bakes one, gives the finer distance in the shader.
       shore[v * 2] = distances[v]!;
-      shore[v * 2 + 1] = distances[v]!;
+      shore[v * 2 + 1] = -1;
     }
 
     positionChunks.push(mesh.positions);
@@ -177,6 +179,10 @@ export const createWaterPolygonPass = async ({
     setRippleInput(view: GPUTextureView) {
       bindings.setRippleInput(view);
     },
+    setShoreField(view: GPUTextureView) {
+      bindings.setShoreField(view);
+    },
+    footprint: { positions: mesh.positions, indices: mesh.indices },
     name: 'water-polygon',
     encode(ctx: FrameContext) {
       if (disposed) return;
