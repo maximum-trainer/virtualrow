@@ -128,6 +128,14 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
 - [x] `scenery-pbr` (experimental): GGX sun highlight (roughness 0.7 kit,
       0.08 glass) and Schlick sky reflection on glazing. Small on these
       shots (few windows in view); GPU +1 %.
+      Later: the glazing branch had never run. The shader looked for the
+      sentinel glass by its sRGB value (b > 0.5), but the vertex colour is
+      the GLB's linear 0.392, so neither this nor the #846 FR9 dusk window
+      glow (flags off too) ever lit a pane. Fixed (`isKitWindowColour`,
+      tested against every kit palette colour). The pane is now a dark
+      neutral reflecting at least 30 % sky, not the marker blue, and at
+      dusk about two in five 3 m "rooms" glow, at their own strengths
+      (reports/gfx/glass3).
 - [ ] `tonemap-agx`: the composite already uses ACES, so this is a smaller win than first thought.
 
 ### Phase 2: Vegetation, 4–8 weeks, the biggest perceived gap
