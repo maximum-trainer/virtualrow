@@ -299,6 +299,16 @@ describe('SettingsPanel layout (#1523 UX-15)', () => {
     expect(graphics.setQuality).toHaveBeenCalledWith('low');
   });
 
+  it('#1603 FR1/FR2: shows the tier Auto picked and re-checks the device', async () => {
+    localStorage.setItem('virtualrow:auto-tier:v1', JSON.stringify({ tier: 'low', source: 'governor', storedAt: Date.now() }));
+    render(SettingsPanel, { ...base(), graphics: { quality: 'auto' as const, setQuality: vi.fn() } });
+    const status = screen.getByTestId('graphics-auto-status');
+    expect(status.textContent).toBe('Auto (now: Low, lowered to keep rows smooth)');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check this device again' }));
+    expect(localStorage.getItem('virtualrow:auto-tier:v1')).toBeNull();
+    expect(screen.getByTestId('graphics-auto-status').textContent).toBe('Auto (checks this device on your next row)');
+  });
+
   it('FR2: sections in order of use: Row with others, Row screen, Graphics, Diagnostics', () => {
     render(SettingsPanel, { ...base(), graphics: { quality: 'auto' as const, setQuality: vi.fn() } });
     const titles = Array.from(document.querySelectorAll('.settings-panel h3')).map((h) => h.textContent?.trim());
