@@ -213,7 +213,9 @@ sine water read as regular horizontal bands edge-on, over most of every
 frame. The same wave table is now fed a position warped by slow noise and
 wave/chop scales that gust in drifting 34 m patches (cat's paws): bent
 crests, calm and ruffled stretches. Colourfulness +4.8 %, GPU +1.1 %
-(+0.02 ms on the phone shots). Lake polygon water now shares the strip's
+(+0.02 ms on the phone shots). Retuned after a phone check: the gusts weighted
+the short trains, but the bands come from the long ones, so the swell now
+gusts 0.45–1.3× and the warp is ±5 m (reports/gfx/wd2). Lake polygon water now shares the strip's
 pipeline, so it gets every water flag too (it had not compiled since #894).
 
 `bank-detail` (added to the plan, phase 3, **experimental**, from `low`): the
