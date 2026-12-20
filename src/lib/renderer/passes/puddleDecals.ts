@@ -11,12 +11,18 @@ import type { PuddleDecalState } from '../engine/puddleDecals';
 import puddleWgsl from './puddleDecals.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+
+/** `wake-natural` — puddles as soft swirls instead of white rings. */
+export const puddleFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const PUDDLE_NATURAL: bool = ${graphics?.['wake-natural'] === true};\n`;
 
 export interface PuddleDecalsPassOptions {
   device: GPUDevice;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
   state: PuddleDecalState;
+  graphics?: GraphicsFeatureFlags | undefined;
 }
 
 export const createPuddleDecalsPass = async ({
@@ -24,8 +30,9 @@ export const createPuddleDecalsPass = async ({
   format,
   frameUniforms,
   state,
+  graphics,
 }: PuddleDecalsPassOptions): Promise<Pass> => {
-  const module = device.createShaderModule({ label: 'puddle-decals', code: puddleWgsl });
+  const module = device.createShaderModule({ label: 'puddle-decals', code: puddleFeatureWgsl(graphics) + puddleWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'puddle-decals',

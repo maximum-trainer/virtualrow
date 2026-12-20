@@ -451,6 +451,13 @@ at 45 % of the alpha: a faint turbulent patch off the stern, the oar puddles
 and wake rings unchanged (reports/gfx/wake1-2). Fewer live patches, so it
 can only cost less.
 
+`wake-natural` also takes the blade puddles: in motion (reports/gfx/motion3)
+each extraction left a crisp white annulus, a ruled ring no oar leaves.
+With the flag a puddle is the swirl a blade really leaves, a slightly
+darker smoothed patch with a faint rim broken round the circle
+(`naturalPuddle` in `puddleDecals.wgsl`; reports/gfx/motion4). Same draw,
+no new cost.
+
 `water-caustics` (**experimental**, from `low`): seen from above, the near
 water was a flat sheet. At that angle only 2-3 % is reflected sky, and the
 sky overhead is even, so neither the ripples nor the clouds show. Ripple
