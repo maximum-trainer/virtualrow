@@ -68,7 +68,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'camera-framing': {
     minTier: 'basic',
     phase: 1,
-    status: 'planned',
+    status: 'experimental',
     summary: 'Horizon height and camera pitch per aspect ratio: portrait phones show the world, not 45% empty water',
   },
   'tonemap-agx': {
