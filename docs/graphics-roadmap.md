@@ -468,6 +468,19 @@ Followed up with prototypes, nothing kept:
   +0.04 EV since its sun is authored at 0.9. A condition-aware lift for
   low sun is the open option, for art direction.
 
+Tried and dropped, `tonemap-agx` (reports/gfx/agx1): the minimal AgX
+fit (inset matrix, log2 over −12.47…+4.03 EV, sixth-order sigmoid, outset,
+then `pow 2.2` since the swapchain is `bgra8unorm` and the ACES fit's
+output is written as is), with an input gain of 1.333 so middle grey lands
+where ACES puts it. No GPU cost, and it does what it promises: a bright
+orange keeps its hue (ACES skews it toward yellow) and the shadows lift
+(0.05 → 0.085). But the frames sit mostly above middle grey, where AgX's
+shoulder is much lower (white 0.66 against 0.80): mean luma fell 7–25
+points on every shot, the midday water lost its blue and the phone views
+went muddy. Getting the look back means more gain and a punchy look
+(saturation, contrast) on top, which amounts to re-tuning AgX into the
+ACES look. The flag stays planned.
+
 `sky-world` now also puts its cloud deck in the water: the deck moved into
 a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
 wind, time)`) that the clouds pass looks up from the camera and the water
