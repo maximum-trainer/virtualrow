@@ -490,6 +490,9 @@ export class WorkoutProgressController {
 
     this.progress.isOnTarget = isOnTarget;
     this.progress.deviationPercent = worst ?? 0;
+    // #1606 FR1 — the split tile's gap reads the same rolling mean.
+    if (windowPace !== undefined) this.progress.paceWindowMean = windowPace;
+    else delete this.progress.paceWindowMean;
     const hasAny =
       deviations.pace !== undefined ||
       deviations.power !== undefined ||
