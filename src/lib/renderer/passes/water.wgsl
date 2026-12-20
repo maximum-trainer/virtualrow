@@ -78,6 +78,11 @@ const CONTACT_STRENGTH = 0.5;
 const CONTACT_GAIN = 2.5;
 // `water-reflections` — the share of the ripple slope the mirror image keeps.
 const SSR_RIPPLE = 0.12;
+// `sky-world` — the cloud deck's mirror image follows the ripples' mean too:
+// 1200 m up, a few degrees of ripple moved the sample hundreds of metres and
+// folded each cloud's edge into rings of cloud tint and blue sky (an oil
+// slick). The ripples still show in the sky gradient and the Fresnel.
+const CLOUD_RIPPLE = 0.25;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -237,7 +242,10 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // the reflected ray points up, where the sky gradient is flat: the
   // ripples only show by what they mirror, and that is the cloud deck.
   if (WATER_CLOUDS) {
-    let deck = worldCloudsToward(skyDir, in.worldPos, frame._pad2.xy, frame.time);
+    let nDeck = normalize(vec3<f32>(n.x * CLOUD_RIPPLE, 1.0, n.z * CLOUD_RIPPLE));
+    let rDeck = reflect(-v, nDeck);
+    let deckDir = vec3<f32>(rDeck.x, max(rDeck.y, 0.0), rDeck.z);
+    let deck = worldCloudsToward(deckDir, in.worldPos, frame._pad2.xy, frame.time);
     sky = mix(sky, deck.rgb, deck.a);
   }
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);

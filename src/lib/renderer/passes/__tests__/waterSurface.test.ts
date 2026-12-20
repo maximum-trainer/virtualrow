@@ -160,8 +160,21 @@ describe('mirrored clouds (sky-world)', () => {
     const at = water.indexOf('if (WATER_CLOUDS) {');
     expect(at).toBeGreaterThan(water.indexOf('var sky = skyColourToward(skyDir);'));
     expect(at).toBeLessThan(water.indexOf('var reflected = sky;'));
-    expect(water).toContain('let deck = worldCloudsToward(skyDir, in.worldPos, frame._pad2.xy, frame.time);');
+    expect(water).toContain('let deck = worldCloudsToward(deckDir, in.worldPos, frame._pad2.xy, frame.time);');
     expect(water).toContain('sky = mix(sky, deck.rgb, deck.a);');
+  });
+
+  it('mirrors the deck off the ripples\' mean, not each ripple (no oil-slick rings)', () => {
+    // 1200 m up, a 3° ripple moves the sample ~60 m per metre of water: each
+    // cloud's cover edge folded into rings of cloud tint and blue sky.
+    const k = /const CLOUD_RIPPLE = ([0-9.]+);/.exec(water);
+    expect(k).not.toBeNull();
+    const ripple = Number(k?.[1]);
+    expect(ripple).toBeGreaterThan(0);
+    expect(ripple).toBeLessThan(0.5);
+    expect(water).toContain('let nDeck = normalize(vec3<f32>(n.x * CLOUD_RIPPLE, 1.0, n.z * CLOUD_RIPPLE));');
+    expect(water).toContain('let rDeck = reflect(-v, nDeck);');
+    expect(water).toContain('let deckDir = vec3<f32>(rDeck.x, max(rDeck.y, 0.0), rDeck.z);');
   });
 });
 
