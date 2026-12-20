@@ -68,6 +68,10 @@ export interface MockGPULog {
   shaderModules: { label: string; code: string }[];
   /** #731 — render passes that resolve a colour attachment, by label. */
   resolvingPasses: string[];
+  /** #1599 — every render pipeline descriptor, as passed. */
+  renderPipelineDescriptors: GPURenderPipelineDescriptor[];
+  /** #1599 — every bind group: its label, the group index of its auto layout and its binding numbers. */
+  bindGroups: { label: string; group: number; bindings: number[] }[];
 }
 
 export interface MockDevice extends GPUDevice {
@@ -90,6 +94,8 @@ export const makeMockDevice = (): MockDevice => {
     pipelineSampleCounts: [],
     shaderModules: [],
     resolvingPasses: [],
+    renderPipelineDescriptors: [],
+    bindGroups: [],
   };
 
   let resolveLost: (reason: GPUDeviceLostInfo) => void = () => undefined;
@@ -113,7 +119,7 @@ export const makeMockDevice = (): MockDevice => {
   const makePipeline = (label: string): GPURenderPipeline =>
     ({
       label,
-      getBindGroupLayout: () => ({ label: 'auto' }) as GPUBindGroupLayout,
+      getBindGroupLayout: (group: number) => ({ label: 'auto', __group: group }) as unknown as GPUBindGroupLayout,
     }) as unknown as GPURenderPipeline;
 
   const makeComputePipeline = (label: string): GPUComputePipeline =>
@@ -190,6 +196,7 @@ export const makeMockDevice = (): MockDevice => {
     createRenderPipeline: (desc: GPURenderPipelineDescriptor) => {
       const p = makePipeline((desc.label ?? '') as string);
       log.createdPipelines.push((desc.label ?? '') as string);
+      log.renderPipelineDescriptors.push(desc);
       log.pipelineSampleCounts.push({ label: (desc.label ?? '') as string, count: desc.multisample?.count ?? 1 });
       return p;
     },
@@ -198,7 +205,15 @@ export const makeMockDevice = (): MockDevice => {
       log.createdComputePipelines.push((desc.label ?? '') as string);
       return p;
     },
-    createBindGroup: () => ({}) as unknown as GPUBindGroup,
+    createBindGroup: (desc: GPUBindGroupDescriptor) => {
+      const layout = desc?.layout as unknown as { __group?: number } | undefined;
+      log.bindGroups.push({
+        label: (desc?.label ?? '') as string,
+        group: layout?.__group ?? -1,
+        bindings: [...(desc?.entries ?? [])].map((e) => e.binding),
+      });
+      return {} as unknown as GPUBindGroup;
+    },
     createTexture: (desc?: GPUTextureDescriptor) => {
       log.createdTextures.push({ label: (desc?.label ?? '') as string, sampleCount: desc?.sampleCount ?? 1 });
       return ({
