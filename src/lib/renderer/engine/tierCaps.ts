@@ -120,6 +120,8 @@ export interface BuildingTierCaps {
    *  verbatim (islands are already small). Caps are generous: the
    *  cost is the ear-clip, not the GPU draw. */
   polygonWaterMaxVertices: number;
+  /** #1602 FR2 / D1 — blade-ripple height field cells a side (32 m patch); 0 = off (puddle decals stay). */
+  rippleGridSize: number;
   /**
    * #712 FR6 / D6 — soft cap on the number of OSM / kit buildings drawn per
    * `~500m` route segment, so a `small-city` profile can't blow FR10 gpuMs on
@@ -199,6 +201,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: false,
     drawSkyModel: false,
     polygonWaterMaxVertices: 256,
+    rippleGridSize: 0,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
     maxSkylineInstances: 0,
@@ -239,6 +242,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: false,
     drawSkyModel: false,
     polygonWaterMaxVertices: 512,
+    rippleGridSize: 0,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
     maxSkylineInstances: 20,
@@ -279,6 +283,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 1024,
+    rippleGridSize: 128,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
     maxSkylineInstances: 40,
@@ -319,6 +324,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 2048,
+    rippleGridSize: 256,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
     maxSkylineInstances: 60,
@@ -359,6 +365,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 4096,
+    rippleGridSize: 256,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
     maxSkylineInstances: 80,

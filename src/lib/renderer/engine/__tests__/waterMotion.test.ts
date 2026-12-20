@@ -1,0 +1,86 @@
+/// <reference types="@webgpu/types" />
+import { describe, expect, it, vi } from 'vitest';
+
+import { makeMockDevice } from '../../__tests__/_mockWebGPU';
+import { createWaterMotion } from '../waterMotion';
+import { createPuddleDecalState, updatePuddleDecals } from '../puddleDecals';
+import type { FrameContext } from '../frameGraph';
+import { tierCapsFor } from '../tierCaps';
+import { RIPPLE_EXTENT_M, RIPPLE_STEP_S } from '../../plan/rippleField';
+
+/** #1602 — the wedge and the ripple patch, frame by frame. */
+
+const frame = (over: Partial<Parameters<Awaited<ReturnType<typeof createWaterMotion>>['update']>[0]> = {}) => ({
+  boatX: 5,
+  boatZ: -20,
+  heading: 0,
+  speedMps: 4,
+  intensity: 0.9,
+  moving: true,
+  dt: 1 / 60,
+  ...over,
+});
+
+const encodeOnce = (device: ReturnType<typeof makeMockDevice>, pass: { encode(ctx: FrameContext): void }): void => {
+  pass.encode({ encoder: device.createCommandEncoder() } as unknown as FrameContext);
+};
+
+describe('#1602 createWaterMotion', () => {
+  it('below medium: the wedge only, no ripple pass (FR4: puddle decals stay)', async () => {
+    const motion = await createWaterMotion(makeMockDevice(), 'low', createPuddleDecalState());
+    expect(motion.pass).toBeNull();
+    const out = motion.update(frame());
+    expect(out.kelvin?.intensity).toBeCloseTo(0.9, 6);
+    expect(out.ripple).toBeNull();
+    expect(motion.update(frame({ moving: false })).kelvin).toBeNull();
+  });
+
+  it('from medium: steps the patch at a fixed rate and exports its slope once a frame', async () => {
+    const device = makeMockDevice();
+    const motion = await createWaterMotion(device, 'medium', createPuddleDecalState());
+    expect(motion.pass).not.toBeNull();
+    expect(device.__log.createdComputePipelines).toEqual(expect.arrayContaining(['ripple-step', 'ripple-export']));
+    const out = motion.update(frame({ dt: 2 * RIPPLE_STEP_S + 1e-6 }));
+    expect(out.ripple?.extent).toBe(RIPPLE_EXTENT_M);
+    // The patch is centred on the boat, to the cell.
+    expect(out.ripple!.originX + RIPPLE_EXTENT_M / 2).toBeCloseTo(5, 0);
+    encodeOnce(device, motion.pass!);
+    expect(device.__log.computeDispatches).toBe(3); // two steps + the export
+    // Nothing more to do until time passes.
+    encodeOnce(device, motion.pass!);
+    expect(device.__log.computeDispatches).toBe(3);
+  });
+
+  it('never runs more than three steps however long the frame', async () => {
+    const device = makeMockDevice();
+    const motion = await createWaterMotion(device, 'high', createPuddleDecalState());
+    motion.update(frame({ dt: 1 }));
+    encodeOnce(device, motion.pass!);
+    expect(device.__log.computeDispatches).toBe(4);
+  });
+
+  it('reads its grid size from tierCaps (#455 AC3: no inline tier strings)', async () => {
+    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
+      const motion = await createWaterMotion(makeMockDevice(), tier, createPuddleDecalState());
+      expect(motion.pass !== null).toBe(tierCapsFor(tier).rippleGridSize > 0);
+    }
+  });
+
+  it('hands the slope texture to the water pass', async () => {
+    const motion = await createWaterMotion(makeMockDevice(), 'medium', createPuddleDecalState());
+    const setRippleInput = vi.fn();
+    motion.connect({ setRippleInput });
+    expect(setRippleInput).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR3: reads blade extractions from the shared puddle pool without draining it', async () => {
+    const puddles = createPuddleDecalState();
+    const motion = await createWaterMotion(makeMockDevice(), 'medium', puddles);
+    const args = { boatKey: 'fleet-1', boatWorldX: 0, boatWorldZ: 0, boatHeadingRadians: 0, strokeAmplitude: 1, dtSeconds: 0 };
+    updatePuddleDecals(puddles, { ...args, warpedPhase: 0.5 });
+    updatePuddleDecals(puddles, { ...args, warpedPhase: 0.6 });
+    expect(puddles.spawnCount).toBe(2);
+    motion.update(frame());
+    expect(puddles.spawnCount).toBe(2);
+  });
+});

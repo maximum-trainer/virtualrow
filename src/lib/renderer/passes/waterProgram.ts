@@ -65,10 +65,12 @@ export interface WaterBindingInputs {
 }
 
 export interface WaterBindings {
-  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table). */
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch). */
   apply(pass: GPURenderPassEncoder): void;
   /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
+  /** #1602 FR2 — the blade-ripple patch (slope, height); a flat 1×1 stand-in until then. */
+  setRippleInput(view: GPUTextureView): void;
   dispose(): void;
 }
 
@@ -112,6 +114,10 @@ export const createWaterBindings = (
   device.queue.writeTexture({ texture: kelvinTexture }, kelvin.data, { bytesPerRow: kelvin.width * 4 }, { width: kelvin.width, height: kelvin.height });
   const kelvinView = kelvinTexture.createView();
   const kelvinSampler = device.createSampler({ label: `${label}-kelvin`, magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
+  const standInRipple = standIn(`${label}-ripple-standin`, 'rgba16float');
+  let colourView = standInColour.createView();
+  let depthView = standInDepth.createView();
+  let rippleView = standInRipple.createView();
   const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
       label: `${label}-ssr`,
@@ -121,9 +127,10 @@ export const createWaterBindings = (
         { binding: 1, resource: depth },
         { binding: 2, resource: kelvinView },
         { binding: 3, resource: kelvinSampler },
+        { binding: 4, resource: rippleView },
       ],
     });
-  let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
+  let reflectionBindGroup = reflectionGroup(colourView, depthView);
 
   return {
     apply(pass) {
@@ -132,11 +139,18 @@ export const createWaterBindings = (
       pass.setBindGroup(2, reflectionBindGroup);
     },
     setReflectionInputs(colour, depth) {
+      colourView = colour;
+      depthView = depth;
       reflectionBindGroup = reflectionGroup(colour, depth);
+    },
+    setRippleInput(view) {
+      rippleView = view;
+      reflectionBindGroup = reflectionGroup(colourView, depthView);
     },
     dispose() {
       standInColour.destroy();
       standInDepth.destroy();
+      standInRipple.destroy();
       kelvinTexture.destroy();
     },
   };
