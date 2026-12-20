@@ -165,17 +165,27 @@ describe('the triangle budget (#1142 FR2)', () => {
     expect(glbTriangleCount(boat(file))).toBeLessThanOrEqual(BUDGET[file]!);
   });
 
-  it.each(ALL)('%s carries the wing rigger, slide, stretcher and stroke coach', (file) => {
+  it.each(ALL)('%s carries the wing rigger, slide and stretcher', (file) => {
     const names = new Set(
       (parseGlbJson(boat(file)).nodes ?? []).map((node) => (node as { name?: string }).name).filter(Boolean),
     );
-    for (const part of ['Track_L', 'Track_R', 'FootStretcher', 'Monitor_Body', 'Monitor_Screen', 'LeftRig_Stay3', 'RightRig_Stay3']) {
+    for (const part of ['Track_L', 'Track_R', 'FootStretcher', 'LeftRig_Stay3', 'RightRig_Stay3']) {
       expect(names, `${file} is missing ${part}`).toContain(part);
     }
     // The wing meets itself over the centreline behind the slide.
     const wing = worldBounds(file, (name) => /^(Left|Right)Rig_Stay3$/.test(name));
     expect(wing!.min[0]).toBeLessThan(0.05);
     expect(wing!.max[0]).toBeGreaterThan(-0.05);
+  });
+
+  // Dan, 2026-12-20: the stroke-coach box on its stem over the foot plate sat
+  // in the hands' path and got in the way of the rower's stroke. No scull
+  // carries it any more.
+  it.each(ALL)('%s carries no stroke-coach box over the foot plate', (file) => {
+    const names = (parseGlbJson(boat(file)).nodes ?? [])
+      .map((node) => (node as { name?: string }).name)
+      .filter((name): name is string => typeof name === 'string');
+    expect(names.filter((name) => name.startsWith('Monitor'))).toEqual([]);
   });
 });
 
