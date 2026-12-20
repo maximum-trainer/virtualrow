@@ -515,16 +515,22 @@ export const embankmentHedges = (
             if (Math.abs(along) > length / 2) return;
             const s = k === 0 ? seed : hedgeHash(seed * 5.1, i + 0.5);
             // From just past the toe up the lower slope; where that is in the
-            // water (an approach running along the bank), further up.
+            // water (an approach running along the bank), further up. The
+            // wedge falls from the bridge end (`along` -length / 2) to its
+            // foot, where it ends in a point: each batter is one plane, so
+            // the toe closes in to the crest and the slope's height shrinks
+            // with `down`. A plant placed by the bridge end's section hung
+            // metres above the slope down the ramp.
+            const down = Math.min(1, Math.max(0, along / length + 0.5));
+            const toeHere = toe - down * (toe - crest);
             let placed: [number, number, number] | null = null;
             for (const climb of HEDGE_CLIMBS) {
               const up = climb + 0.2 * hedgeHash(s, i);
-              const inset = up * (toe - crest);
-              const across = side * (toe - inset);
+              const across = side * (toeHere - up * (toeHere - crest));
               const x = piece.position[0] + ux * along - uz * across;
               const z = piece.position[2] + uz * along + ux * across;
               if (onWater(x, z)) continue;
-              placed = [x, ground + up * (piece.position[1] - ground), z];
+              placed = [x, ground + up * (1 - down) * (piece.position[1] - ground), z];
               break;
             }
             if (!placed) return;
