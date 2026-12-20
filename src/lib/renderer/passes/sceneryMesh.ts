@@ -65,8 +65,8 @@ export const packMeshParams = (
  * `SceneryInstance` in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
  */
 /**
- * The CPU twin of \`sceneryMesh.wgsl\`'s \`isWindow\`: the kit's sentinel glass
- * (\`OSM_COM_GLAZE\`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
+ * The CPU twin of `sceneryMesh.wgsl`'s `isWindow`: the kit's sentinel glass
+ * (`OSM_COM_GLAZE`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
  */
 export const isKitWindowColour = (r: number, g: number, b: number): boolean => b > 0.3 && b > g * 4.5 && b > r * 10;
 
@@ -584,6 +584,43 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
 const cardAlphaToCoverage = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): boolean =>
   graphics?.['foliage-cards'] === true && sampleCount > 1;
 
+/** The opaque scenery pipelines' layout, written out: groups 0 (frame), 1 (mesh) and the shadow group. */
+const sceneryPipelineLayout = (device: GPUDevice, receiveShadows: boolean): GPUPipelineLayout => {
+  // Read here, not at module load: tests run without the WebGPU globals.
+  const SCENERY_STAGES = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const frame = device.createBindGroupLayout({
+    label: 'sceneryMesh-frame-layout',
+    entries: [0, 1, 2].map((binding) => ({ binding, visibility: SCENERY_STAGES, buffer: { type: 'uniform' as const } })),
+  });
+  const mesh = device.createBindGroupLayout({
+    label: 'sceneryMesh-mesh-layout',
+    entries: [
+      { binding: 1, visibility: SCENERY_STAGES, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: SCENERY_STAGES, buffer: { type: 'uniform' } },
+      { binding: 3, visibility: SCENERY_STAGES, texture: { sampleType: 'float' } },
+      { binding: 4, visibility: SCENERY_STAGES, sampler: { type: 'filtering' } },
+    ],
+  });
+  const shadow = receiveShadows
+    ? device.createBindGroupLayout({
+        label: 'sceneryMesh-shadow-layout',
+        entries: [
+          { binding: 0, visibility: SCENERY_STAGES, buffer: { type: 'uniform' } },
+          { binding: 1, visibility: SCENERY_STAGES, texture: { sampleType: 'depth' } },
+          { binding: 2, visibility: SCENERY_STAGES, sampler: { type: 'comparison' } },
+        ],
+      })
+    : null;
+  return device.createPipelineLayout({ label: 'sceneryMesh-shared', bindGroupLayouts: shadow ? [frame, mesh, shadow] : [frame, mesh] });
+};
+
+/**
+ * `foliage-cards` — whether the card trees get a depth pre-pass: wherever
+ * their cut-out is a discard, not alpha-to-coverage (no MSAA, e.g. `taa`).
+ */
+export const cardsDepthPrepass = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): boolean =>
+  graphics?.['foliage-cards'] === true && !cardAlphaToCoverage(graphics, sampleCount);
+
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
 export const SCENERY_SHADOW_GROUP = 2 as const;
 
@@ -647,18 +684,50 @@ export const createSceneryMeshPass = async ({
     // #1040 FR1 — scalar AO, 1.0 for meshes that inherit the default buffer.
     { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'float32' }] },
   ];
+  // `foliage-cards` pre-pass — explicit layouts: a layout taken from an
+  // `auto` pipeline binds only that pipeline's bind groups.
+  const cardsPrepass = cardsDepthPrepass(graphics, sceneMultisample(device).count ?? 1);
+  const sharedLayout = cardsPrepass ? sceneryPipelineLayout(device, receiveShadows) : null;
   const pipeline = await renderPipelineAsync(device, {
     multisample: {
       ...sceneMultisample(device),
       ...(cardAlphaToCoverage(graphics, sceneMultisample(device).count ?? 1) ? { alphaToCoverageEnabled: true } : {}),
     },
     label: 'sceneryMesh',
-    layout: 'auto',
+    layout: sharedLayout ?? 'auto',
     vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
     fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
     primitive: { topology: 'triangle-list', cullMode: 'back' },
     depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' },
   });
+  // `foliage-cards` without alpha-to-coverage — a depth pre-pass for meshes
+  // with leaf cards. A shader that may discard and writes depth loses early
+  // depth rejection, so every leaf layer was lit in full. The pre-pass lays
+  // down the cards' depth through `fs_cutout`; the lit pass then tests
+  // `equal`, writes no depth, and lights each pixel once. All three share
+  // `sharedLayout`, so the same bind groups serve them.
+  const [cutoutPipeline, cardsLitPipeline] = sharedLayout
+    ? await Promise.all([
+        renderPipelineAsync(device, {
+          multisample: sceneMultisample(device),
+          label: 'sceneryMesh-cutout',
+          layout: sharedLayout,
+          vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
+          fragment: { module, entryPoint: 'fs_cutout', targets: [{ format, writeMask: 0 }] },
+          primitive: { topology: 'triangle-list', cullMode: 'back' },
+          depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' },
+        }),
+        renderPipelineAsync(device, {
+          multisample: sceneMultisample(device),
+          label: 'sceneryMesh-cards-lit',
+          layout: sharedLayout,
+          vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
+          fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
+          primitive: { topology: 'triangle-list', cullMode: 'back' },
+          depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' },
+        }),
+      ])
+    : [null, null];
   // #728 FR2 — the race ghost: the same mesh, blended over what is behind
   // it. It tests against the scene's depth but does not write it, so the
   // water and the player's boat stay visible through it.
@@ -1429,6 +1498,48 @@ export const createSceneryMeshPass = async ({
     }
   };
 
+  /**
+   * A mesh with no translucent instance: its LOD rungs over the cells in
+   * view. The `foliage-cards` pre-pass and the lit pass both draw through
+   * this, so their depths match draw for draw.
+   */
+  const drawOpaque = (
+    pass: GPURenderPassEncoder,
+    mesh: RegisteredMesh,
+    bindMesh: (geometry: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup) => void,
+  ): void => {
+    if (viewSet && splitsLod(mesh)) {
+      // #973 FR5 — HQ for < 40 m on high / extra-high (when present).
+      if (splitsHq(mesh)) {
+        const hq = runsIn(mesh, viewPlanes, false, 'near-hq');
+        if (hq.count > 0) {
+          bindMesh(mesh.lod0_hq!, mesh.bindGroup);
+          for (let r = 0; r < hq.count; r += 1) draw(pass, mesh.lod0_hq!, hq.runs[r * 2 + 1]!, hq.runs[r * 2]);
+        }
+      }
+      // #727 FR4 — LOD0 for the near cells, LOD1 for the far ones.
+      const near = runsIn(mesh, viewPlanes, false, 'near');
+      if (near.count > 0) {
+        bindMesh(mesh, mesh.bindGroup);
+        for (let r = 0; r < near.count; r += 1) draw(pass, mesh, near.runs[r * 2 + 1]!, near.runs[r * 2]);
+      }
+      const far = runsIn(mesh, viewPlanes, false, 'far');
+      if (far.count > 0) {
+        bindMesh(mesh.lod1!, mesh.bindGroup);
+        for (let r = 0; r < far.count; r += 1) draw(pass, mesh.lod1!, far.runs[r * 2 + 1]!, far.runs[r * 2]);
+      }
+      drawFarRung(pass, mesh, bindMesh);
+      return;
+    }
+    // #727 FR1 — only the cells in view.
+    const { runs, count } = runsIn(mesh, viewSet ? viewPlanes : null);
+    if (count > 0) {
+      bindMesh(mesh, mesh.bindGroup);
+      for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1]!, runs[r * 2]);
+    }
+    if (viewSet) drawFarRung(pass, mesh, bindMesh);
+  };
+
   /** Draw each run of instances whose translucent flag equals `want`. */
   const drawRuns = (pass: GPURenderPassEncoder, mesh: RegisteredMesh, want: 0 | 1): void => {
     let i = 0;
@@ -1588,45 +1699,38 @@ export const createSceneryMeshPass = async ({
       // shared zero-UV / one-AO defaults, mostly) is not bound again: at 4x
       // CPU these binds were the largest self time of the low-tier frame.
       const bindMesh = meshBinder(pass);
+      const prepassed = (mesh: RegisteredMesh): boolean =>
+        cutoutPipeline !== null && mesh.hasCards && mesh.translucentCount === 0 && mesh.instanceCount > 0;
+      const setFrame = (p: GPURenderPipeline): void => {
+        pass.setPipeline(p);
+        pass.setBindGroup(0, frameBind);
+        if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
+      };
+      if (cutoutPipeline) {
+        // The pre-pass draws exactly what the lit pass will; its draws are
+        // not counted twice in the frame's stats.
+        const counted = { draws: stats.draws, instances: stats.instances, farInstances: stats.farInstances, triangles: stats.triangles };
+        setFrame(cutoutPipeline);
+        for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
+        Object.assign(stats, counted);
+        setFrame(pipeline);
+      }
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
         if (mesh.translucentCount > 0) translucentMeshes += 1;
         if (mesh.translucentCount === mesh.instanceCount) continue;
+        if (prepassed(mesh)) continue;
         if (mesh.translucentCount === 0) {
-          if (viewSet && splitsLod(mesh)) {
-            // #973 FR5 — HQ for < 40 m on high / extra-high (when present).
-            if (splitsHq(mesh)) {
-              const hq = runsIn(mesh, viewPlanes, false, 'near-hq');
-              if (hq.count > 0) {
-                bindMesh(mesh.lod0_hq!, mesh.bindGroup);
-                for (let r = 0; r < hq.count; r += 1) draw(pass, mesh.lod0_hq!, hq.runs[r * 2 + 1]!, hq.runs[r * 2]);
-              }
-            }
-            // #727 FR4 — LOD0 for the near cells, LOD1 for the far ones.
-            const near = runsIn(mesh, viewPlanes, false, 'near');
-            if (near.count > 0) {
-              bindMesh(mesh, mesh.bindGroup);
-              for (let r = 0; r < near.count; r += 1) draw(pass, mesh, near.runs[r * 2 + 1]!, near.runs[r * 2]);
-            }
-            const far = runsIn(mesh, viewPlanes, false, 'far');
-            if (far.count > 0) {
-              bindMesh(mesh.lod1!, mesh.bindGroup);
-              for (let r = 0; r < far.count; r += 1) draw(pass, mesh.lod1!, far.runs[r * 2 + 1]!, far.runs[r * 2]);
-            }
-            drawFarRung(pass, mesh, bindMesh);
-            continue;
-          }
-          // #727 FR1 — only the cells in view.
-          const { runs, count } = runsIn(mesh, viewSet ? viewPlanes : null);
-          if (count > 0) {
-            bindMesh(mesh, mesh.bindGroup);
-            for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1]!, runs[r * 2]);
-          }
-          if (viewSet) drawFarRung(pass, mesh, bindMesh);
+          drawOpaque(pass, mesh, bindMesh);
           continue;
         }
         bindMesh(mesh, mesh.bindGroup);
         drawRuns(pass, mesh, 0);
+      }
+      if (cardsLitPipeline) {
+        setFrame(cardsLitPipeline);
+        for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
+        setFrame(pipeline);
       }
       // #728 FR2 — translucent instances last, over everything opaque
       // this pass drew (or in `translucentPass`, after the water).

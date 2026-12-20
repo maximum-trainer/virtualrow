@@ -342,6 +342,17 @@ above one calm gust patch fills the frame, so the calm floor is now 0.65 /
 
 Next: confirm on a real phone, then graduate flags to `ready` by `minTier`.
 
+Where the stack's cost goes (reports/gfx/cost1, dropping one flag at a time
+from the full stack on the three heavy shots): `foliage-cards` ≈ 0.25 ms,
+`taa` saves 0.15–0.2 ms against the MSAA it replaces, `kit-facades` ≈ 0.05–0.1
+ms, `water-reflections` ≈ 0. The cards were costly because a shader that may
+`discard` and writes depth loses early depth rejection, so every overlapping
+leaf layer was lit in full. With TAA (no MSAA, so no alpha-to-coverage) the
+card meshes now get a depth-only pre-pass (`fs_cutout`, the same cut-out
+as the lit shader through `cutAway`) and are then lit with depth `equal`,
+once per pixel. A/B back to back, twice (reports/gfx/off1-2, on1-2): −0.07
+to −0.17 ms per frame, the same image.
+
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×
