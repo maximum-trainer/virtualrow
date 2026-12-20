@@ -548,3 +548,32 @@ describe('RowHud pause card (#1608)', () => {
     expect(queryByTestId('pause-card')).toBeNull();
   });
 });
+
+describe('RowHud camera nudges (#1609 FR2)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('offers closer, further, orbit and, once nudged, reset beside the view chip', async () => {
+    setViewport(1280);
+    const camera = new CameraViewStore();
+    const { getByLabelText, queryByTestId } = render(RowHud, props({ camera }));
+    expect(queryByTestId('camera-nudge-reset')).toBeNull();
+    await fireEvent.click(getByLabelText('Camera closer (=)'));
+    await fireEvent.click(getByLabelText('Turn the camera left ([)'));
+    expect(camera.nudge).toEqual({ distance: 0.9, orbitDeg: 10 });
+    await fireEvent.click(queryByTestId('camera-nudge-reset')!);
+    expect(camera.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+  });
+
+  it('has no orbit on bow and no nudges in the cockpit (FR5)', () => {
+    setViewport(1280);
+    const bow = new CameraViewStore();
+    bow.set('bow');
+    const a = render(RowHud, props({ camera: bow }));
+    expect(a.container.querySelector('[aria-label="Turn the camera left ([)"]')).toBeNull();
+    expect(a.container.querySelector('[aria-label="Camera closer (=)"]')).not.toBeNull();
+    const cockpit = new CameraViewStore();
+    cockpit.set('cockpit');
+    const b = render(RowHud, props({ camera: cockpit }));
+    expect(b.container.querySelector('[data-testid="camera-nudges"]')).toBeNull();
+  });
+});
