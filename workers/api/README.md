@@ -55,3 +55,20 @@ query parameters, and object keys that name a secret are redacted. A daily cron
 (`17 3 * * *` UTC) deletes events after 90 days, except those of a run with a
 problem report, and deletes problem reports after 365 days. Triage starts at
 the `v_error_groups_7d` view.
+
+## Session telemetry (#1086, #1612)
+
+One anonymous row per rowing session at `POST /api/telemetry/session`, from
+guests and signed-in rowers alike (opt-out on the Profile page). The payload
+carries `account: 'guest' | 'signed-in'` (#1612; older clients send none) and
+`outcome`. A row that ends normally is `completed`; a row discarded, or left
+mid-row by closing the tab or navigating away (`pagehide`), is `abandoned`.
+A later beacon for an `abandoned` row (the page came back from the
+back/forward cache) replaces it; any other replay is a no-op.
+
+`GET /api/telemetry/stats?days=N` (bearer `TELEMETRY_READ_KEY`) returns the
+daily aggregate rows, which keep `guest_sessions`, `guest_elapsed_ms` and
+`guest_users` per day, and a `guest` summary for the window: `sessions`,
+distinct `riders`, `elapsedMs`, `completed`, `abandoned`, `demo` and
+`routes`. The summary reads the row-level table (kept 90 days) and leaves
+local builds out.

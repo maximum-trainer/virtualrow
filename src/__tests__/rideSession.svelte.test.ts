@@ -1217,6 +1217,94 @@ describe('RideSessionStore', () => {
       expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
     });
 
+    // #1612 FR1 — the beacon says whether the rower was signed in.
+    it('marks a guest row "guest" and a signed-in row "signed-in" in the session telemetry', () => {
+      const base = {
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      };
+      const ship = vi.fn(() => true);
+      const perf = { begin: vi.fn(), read: () => null };
+      setup({ session: { ...base, id: 'g8', isGuest: true } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } }).ride.endWorkout();
+      setup({ auth: athlete, session: { ...base, id: 's10', isGuest: false } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } }).ride.endWorkout();
+      expect(ship).toHaveBeenNthCalledWith(1, expect.objectContaining({ id: 'g8', account: 'guest', outcome: 'completed' }));
+      expect(ship).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 's10', account: 'signed-in', outcome: 'completed' }));
+    });
+
+    it('marks a signed-out demo row "guest" with the demo device', () => {
+      const ship = vi.fn(() => true);
+      const { ride, session } = setup({
+        session: { id: 'd9', isGuest: true, distance: 500, duration: 0, rowerType: 'pm5', routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000), endTime: new Date(31_000) } as unknown as WorkoutSession,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      session.isDemoMode = true;
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(expect.objectContaining({ account: 'guest', deviceKind: 'demo' }));
+    });
+
+    // #1612 FR2 — rows that never reach the summary still count.
+    it('ships a discarded guest row as abandoned and keeps nothing', () => {
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        session: { id: 'g9', isGuest: true, distance: 300, duration: 0, rowerType: 'ftms', routeId: 'thames', routeName: 'Thames', startTime: new Date(1_000), endTime: new Date(91_000) } as unknown as WorkoutSession,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.discardWorkout();
+      expect(ship).toHaveBeenCalledTimes(1);
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'g9', account: 'guest', outcome: 'abandoned', elapsedMs: 90_000, deviceKind: 'ftms-ble' }),
+      );
+      expect(ride.guestCompletedSession).toBeNull();
+    });
+
+    it('ships the row in progress as abandoned when the page goes away mid-row', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(121_000);
+      try {
+        let hide: (() => void) | null = null;
+        const off = vi.fn();
+        const ship = vi.fn(() => true);
+        const { ride, session } = setup({
+          session: { id: 'g10', isGuest: true, distance: 400, duration: 0, rowerType: 'pm5', routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000) } as unknown as WorkoutSession,
+          deps: {
+            shipGameSession: ship,
+            rowPerformance: { begin: vi.fn(), read: () => null },
+            onPageHide: (cb) => {
+              hide = cb;
+              return off;
+            },
+          },
+        });
+        const teardown = ride.init();
+        session.sessionState = 'active';
+        hide!();
+        expect(ship).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'g10', account: 'guest', outcome: 'abandoned', startedAt: 1_000, endedAt: 121_000, elapsedMs: 120_000 }),
+        );
+        teardown();
+        expect(off).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('ships nothing on page hide when no row is under way', () => {
+      let hide: (() => void) | null = null;
+      const ship = vi.fn(() => true);
+      const { ride, session } = setup({
+        deps: { shipGameSession: ship, onPageHide: (cb) => ((hide = cb), () => undefined) },
+      });
+      ride.init();
+      session.sessionState = 'idle';
+      hide!();
+      expect(ship).not.toHaveBeenCalled();
+    });
+
     it('sends a guest row to the guest summary and never stores it (AC5.1)', () => {
       const completed = { id: 'g1', isGuest: true, distance: 1500 } as unknown as WorkoutSession;
       const { ride } = setup({ auth: athlete, session: completed });
