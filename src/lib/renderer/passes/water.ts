@@ -2,24 +2,12 @@
 
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
-import {
-  HORIZON_BLEND,
-  HORIZON_HAZE_WGSL,
-  SKY_COLOUR_WGSL,
-  AERIAL_FOG_WGSL,
-  WATER_SURFACE_WGSL,
-  SAMPLE_SHADOW_WGSL,
-  SHADOW_UNIFORMS_WGSL,
-} from '../engine/shaderSnippets';
 import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
-import { WATER_EFFECTS_WGSL, WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
-import waterWgsl from './water.wgsl?raw';
+import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 
 import type { ShadowResources } from './bank';
-import { renderPipelineAsync } from '../engine/pipelineAsync';
-import { sceneMultisample } from '../engine/msaa';
-import { WATER_SSR_WGSL } from '../plan/waterSsr';
+import { createWaterBindings, createWaterPipeline } from './waterProgram';
 
 export interface WaterPassOptions {
   device: GPUDevice;
@@ -136,67 +124,9 @@ export const createWaterPass = async ({
   curve = null,
   edgesForProgress,
 }: WaterPassOptions): Promise<WaterPass> => {
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
-  const module = device.createShaderModule({ label: 'water', code });
-  const pipeline = await renderPipelineAsync(device, {
-    multisample: sceneMultisample(device),
-    label: 'water',
-    layout: 'auto',
-    vertex: {
-      module,
-      entryPoint: 'vs_main',
-      buffers: [
-        {
-          arrayStride: 12,
-          attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
-        },
-        {
-          arrayStride: 8,
-          attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x2' }],
-        },
-      ],
-    },
-    fragment: { module, entryPoint: 'fs_main', targets: [{ format, blend: HORIZON_BLEND }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: {
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-      format: 'depth32float',
-    },
-  });
-  const bindGroup = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frameUniforms } },
-      { binding: 1, resource: { buffer: lightingUniforms } },
-      { binding: 2, resource: { buffer: fxUniforms } },
-    ],
-  });
-  const shadowBindGroup = device.createBindGroup({
-    label: 'water-shadow',
-    layout: pipeline.getBindGroupLayout(1),
-    entries: [
-      { binding: 0, resource: { buffer: shadow.uniforms } },
-      { binding: 1, resource: shadow.atlasView },
-      { binding: 2, resource: shadow.cmpSampler },
-    ],
-  });
-
-  // #894 FR4 — the reflection inputs: 1×1 stand-ins until a capture binds.
-  const standIn = (label: string, f: GPUTextureFormat): GPUTexture =>
-    device.createTexture({ label, size: { width: 1, height: 1 }, format: f, usage: GPUTextureUsage.TEXTURE_BINDING });
-  const standInColour = standIn('water-ssr-colour-standin', 'rgba8unorm');
-  const standInDepth = standIn('water-ssr-depth-standin', 'r32float');
-  const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
-    device.createBindGroup({
-      label: 'water-ssr',
-      layout: pipeline.getBindGroupLayout(2),
-      entries: [
-        { binding: 0, resource: colour },
-        { binding: 1, resource: depth },
-      ],
-    });
-  let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
+  // #1599 FR1 — the program and bindings are shared with the lake pass.
+  const pipeline = await createWaterPipeline(device, format, 'water');
+  const bindings = createWaterBindings(device, pipeline, 'water', { frameUniforms, lightingUniforms, fxUniforms, shadow });
 
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
@@ -224,7 +154,7 @@ export const createWaterPass = async ({
   let disposed = false;
   return {
     setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
-      reflectionBindGroup = reflectionGroup(colour, depth);
+      bindings.setReflectionInputs(colour, depth);
     },
     name: 'water',
     encode(ctx: FrameContext) {
@@ -245,9 +175,7 @@ export const createWaterPass = async ({
         },
       });
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.setBindGroup(1, shadowBindGroup);
-      pass.setBindGroup(2, reflectionBindGroup);
+      bindings.apply(pass);
       pass.setVertexBuffer(0, positionBuffer);
       pass.setVertexBuffer(1, shoreBuffer);
       pass.setIndexBuffer(indexBuffer, 'uint16');
@@ -257,8 +185,7 @@ export const createWaterPass = async ({
     dispose() {
       if (disposed) return;
       disposed = true;
-      standInColour.destroy();
-      standInDepth.destroy();
+      bindings.dispose();
       positionBuffer.destroy();
       shoreBuffer.destroy();
       indexBuffer.destroy();
