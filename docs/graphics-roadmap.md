@@ -524,6 +524,17 @@ one in five stays empty and about three in ten grow a second plant
 1.2–2.4 m along; sizes vary more (scrub 0.6–1.2, birch 0.45–0.85). Same
 plant count, same cost. The far birch is still the kit's lollipop far form.
 
+Tried and dropped, `far-lobes` (reports/gfx/lobes1): the far rung past
+400 m (`build-scenery-far.mjs`, one icosahedron fitted to the leaf
+vertices) rebuilt as three octahedra fitted to k-means clusters of the leaf
+vertices, the same 24 crown triangles and the same cost. Two problems. The
+bow shot's "lollipop" birches are nearer than 400 m, drawn from the
+leaf-card LOD1, so it did not touch them. And a tall crown split into three
+stacked octahedra: the Lombardy poplars in the golden shot became a chain
+of diamonds. At 10–30 px a small octahedron reads as a diamond, and the
+budget leaves no room for rounder lobes. The birch's lollipop look is its
+leaf-card crown, a model question for `build-tree-cards.mjs`.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast
