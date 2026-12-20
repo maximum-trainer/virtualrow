@@ -768,11 +768,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\n',
     );
     // `bank-detail` carries its grass onto the kit's grassy ground.
     const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
@@ -782,6 +782,19 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(sceneryFeatureWgsl(cards, 4)).toContain('const CARD_A2C: bool = true;');
     expect(sceneryFeatureWgsl(cards, 1)).toContain('const CARD_A2C: bool = false;');
     expect(sceneryFeatureWgsl(undefined, 4)).toContain('const CARD_A2C: bool = false;');
+  });
+
+  it('taa: the fade dither moves every frame, so TAA resolves it into a fade instead of a checkerboard', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const taa = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'taa').flags;
+    expect(sceneryFeatureWgsl(taa)).toContain('const TEMPORAL_DITHER: bool = true;');
+    // One noise for the depth pre-pass and the lit pass, so they cut the same pixels.
+    expect(sceneryMeshWgsl.match(/52\.9829189/g)).toHaveLength(1);
+    expect(sceneryMeshWgsl.match(/ditherNoise\(in\.clip\.xy\)/g)).toHaveLength(2);
+    // The per-frame shift is the TAA jitter in the projection: none without TAA.
+    expect(sceneryMeshWgsl).toContain('if (TEMPORAL_DITHER) {');
+    expect(sceneryMeshWgsl).toContain('frame.proj[2].xy');
   });
 
   it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {

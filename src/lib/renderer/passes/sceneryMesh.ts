@@ -576,7 +576,9 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   `const SKY_IBL: bool = ${graphics?.['sky-ibl'] === true};\n` +
   `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n` +
   `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n` +
-  `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n`;
+  `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n` +
+  // `taa` — the fade dither moves with the jitter (`ditherNoise`).
+  `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its
