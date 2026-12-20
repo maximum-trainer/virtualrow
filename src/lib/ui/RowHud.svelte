@@ -36,6 +36,8 @@
   import StrokePanel from './StrokePanel.svelte';
   import { strokePanelPreferenceStore } from '../adapters/strokePanelPreferenceStore';
   import type { StrokeLog } from '../domain/strokeLog';
+  import PauseCard from './PauseCard.svelte';
+  import type { RowSoFar } from '../domain/rowSoFar';
   import './RowHud.css';
 
   interface Props {
@@ -133,6 +135,10 @@
     strokeVersion?: number;
     /** #1607 FR3 — the current segment's target split, for the trends' line. */
     splitTarget?: number | null;
+    /** #1608 FR1 — the row so far, for the pause card; null, no card. */
+    pauseSummary?: RowSoFar | null;
+    /** #1608 FR1 — the pause card's Settings button. */
+    onSettings?: (() => void) | null;
   }
 
   let {
@@ -172,6 +178,8 @@
     strokeLog = null,
     strokeVersion = 0,
     splitTarget = null,
+    pauseSummary = null,
+    onSettings = null,
   }: Props = $props();
 
   // #1607 FR4 — the stroke panel opens from a HUD button and remembers it (D1: closed by default).
@@ -470,6 +478,10 @@
     </p>
   {/if}
 
+  {#if paused && !controlsLocked && pauseSummary && !leaveConfirm && !confirmingEnd}
+    <PauseCard summary={pauseSummary} {onResume} onRestart={onReset} onEnd={requestEnd} {onSettings} />
+  {/if}
+
   <div class="row-hud-strip">
     <!-- The class names are the ones the panel below the stage used. The
          tiles moved and were restyled; they are still the same six numbers,
@@ -515,13 +527,8 @@
           >
             {paused ? '▶ Resume' : '⏸ Pause'}
           </button>
-          <button
-            class="btn btn-activity-control btn-activity-control--subtle"
-            onclick={onReset}
-            type="button"
-          >
-            ↺ Reset
-          </button>
+          <!-- #1608 FR2 — no Reset here: one stray tap wiped the row's clock.
+               It is "Restart row" on the pause card, and asks first. -->
         {/if}
         <button
           class="btn btn-activity-control btn-activity-control--danger btn-end-workout"
