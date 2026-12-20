@@ -362,6 +362,15 @@ per-water-type tint. reports/gfx/body1, against the full stack: detail +36 %,
 contrast +72 %, flat area −13 %, colourfulness −43 % (the cyan was most of
 it), GPU unchanged. Reads as a river at every time of day in the lab shots.
 
+`sky-world` now also puts its cloud deck in the water: the deck moved into
+a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
+wind, time)`) that the clouds pass looks up from the camera and the water
+along its reflected ray. Looking down, the reflected ray points where the
+sky gradient is flat, so the ripples only show by the clouds they mirror.
+With `water-body` the phone chase view gains drifting cloud-lit patches.
+A/B twice (reports/gfx/cloff1-2, clon1-2): +0.03 ms on the phone shots,
++0.05-0.08 ms on desktop high.
+
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×

@@ -7,6 +7,7 @@ import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createSkyPass, skyFeatureWgsl } from '../sky';
 import { createCloudsPass } from '../clouds';
 import { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } from '../../../scene/graphicsFeatures';
+import { WORLD_CLOUDS_WGSL } from '../../engine/shaderSnippets';
 
 /**
  * `sky-world` — the sky dome and the clouds were drawn in screen space: the
@@ -52,8 +53,18 @@ describe('world-space sky and clouds (sky-world)', () => {
     expect(clouds).toContain('if (SKY_WORLD) {');
     // Where the ray meets the deck, in world metres: the clouds stay put as
     // the camera turns and recede toward the horizon.
-    expect(clouds).toContain('let deck = (frame.camPos.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;');
+    // The deck is shared (the water mirrors it): the pass feeds it its own
+    // camera, wind and time.
+    expect(clouds).toContain('return worldCloudsToward(viewRay(ndc), frame.camPos, frame.wind.xy, frame.time);');
+    expect(WORLD_CLOUDS_WGSL).toContain('fn worldCloudsToward(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32) -> vec4<f32> {');
+    expect(WORLD_CLOUDS_WGSL).toContain('let deck = (origin.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;');
     // The far deck melts into the sky's own horizon colour.
-    expect(clouds).toContain('skyColourToward(ray)');
+    expect(WORLD_CLOUDS_WGSL).toContain('skyColourToward(ray)');
+  });
+
+  it('builds the clouds pass with the shared deck', async () => {
+    const device = makeMockDevice();
+    await createCloudsPass({ device, format: 'bgra8unorm', frameUniforms: buffer('frame'), lightingUniforms: buffer('lighting'), graphics: on });
+    expect(device.__log.shaderModules.at(-1)?.code).toContain(WORLD_CLOUDS_WGSL);
   });
 });

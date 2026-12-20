@@ -231,7 +231,15 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
-  let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
+  let skyDir = vec3<f32>(r.x, max(r.y, 0.0), r.z);
+  var sky = skyColourToward(skyDir);
+  // `sky-world` — the clouds overhead, mirrored. Looking down at the water
+  // the reflected ray points up, where the sky gradient is flat: the
+  // ripples only show by what they mirror, and that is the cloud deck.
+  if (WATER_CLOUDS) {
+    let deck = worldCloudsToward(skyDir, in.worldPos, frame._pad2.xy, frame.time);
+    sky = mix(sky, deck.rgb, deck.a);
+  }
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);
   // #894 FR4 — at extra-high, the bank and the buildings the reflected ray
   // meets stand in for the sky along it.

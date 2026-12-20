@@ -7,6 +7,7 @@ import {
   HORIZON_BLEND,
   HORIZON_HAZE_WGSL,
   SKY_COLOUR_WGSL,
+  WORLD_CLOUDS_WGSL,
   AERIAL_FOG_WGSL,
   WATER_SURFACE_WGSL,
   SAMPLE_SHADOW_WGSL,
@@ -28,7 +29,9 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n` +
   `const WATER_DETAIL: bool = ${graphics?.['water-detail'] === true};\n` +
   `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n` +
-  `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n`;
+  `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n` +
+  // `sky-world` — the water mirrors the sky's cloud deck.
+  `const WATER_CLOUDS: bool = ${graphics?.['sky-world'] === true};\n`;
 
 /** What both water passes (strip and #493 lake polygons) are fed besides geometry. */
 export interface WaterSurfaceOptions {
@@ -176,7 +179,7 @@ export const createWaterSurfacePass = async (
   geom: WaterSurfaceGeometry,
   label: string,
 ): Promise<WaterPass> => {
-  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + waterWgsl;
+  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + waterWgsl;
   const module = device.createShaderModule({ label, code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

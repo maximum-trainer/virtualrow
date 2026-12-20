@@ -3,7 +3,7 @@
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import cloudsWgsl from './clouds.wgsl?raw';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
-import { SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
+import { SKY_COLOUR_WGSL, WORLD_CLOUDS_WGSL } from '../engine/shaderSnippets';
 import { skyFeatureWgsl } from './sky';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
@@ -26,7 +26,7 @@ export const createCloudsPass = async ({
   graphics,
 }: CloudsPassOptions): Promise<Pass> => {
   // `sky-world` — the deck melts into the sky's horizon colour (SKY_COLOUR_WGSL).
-  const module = device.createShaderModule({ label: 'clouds', code: skyFeatureWgsl(graphics) + SKY_COLOUR_WGSL + cloudsWgsl });
+  const module = device.createShaderModule({ label: 'clouds', code: skyFeatureWgsl(graphics) + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + cloudsWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'clouds',
