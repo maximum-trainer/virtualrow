@@ -6,7 +6,8 @@ import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 import type { KelvinFx } from '../plan/kelvinWake';
-import type { RippleFx } from '../engine/waterMotion';
+import type { RippleFx, ShoreFieldFx } from '../engine/waterMotion';
+import type { ShoreGeometry } from '../plan/shoreField';
 
 import type { ShadowResources } from './bank';
 import { createWaterBindings, createWaterPipeline } from './waterProgram';
@@ -37,13 +38,17 @@ export interface WaterPass extends Pass {
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
   /** #1602 FR2 — bind the blade-ripple patch (`waterMotion`); a flat stand-in until then. */
   setRippleInput(view: GPUTextureView): void;
+  /** #1601 — bind the shoreline field (`waterMotion`); a stand-in until then. */
+  setShoreField(view: GPUTextureView): void;
+  /** #1601 — the triangles this pass draws, for the shoreline field. */
+  readonly footprint: ShoreGeometry;
 }
 
 /**
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */ + 4 /* #1601 shore field */;
 
 export type { KelvinFx } from '../plan/kelvinWake';
 
@@ -100,6 +105,7 @@ export const packWaterFx = (
   finish: FinishLineFx | null = null,
   kelvin: KelvinFx | null = null,
   ripple: RippleFx | null = null,
+  shoreField: ShoreFieldFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -134,6 +140,11 @@ export const packWaterFx = (
   out[k + 9] = ripple?.originZ ?? 0;
   out[k + 10] = ripple?.extent ?? 1;
   out[k + 11] = ripple ? 1 : 0;
+  // #1601 — `shoreField`: the field's corner (xy), side (z), on (w).
+  out[k + 12] = shoreField?.originX ?? 0;
+  out[k + 13] = shoreField?.originZ ?? 0;
+  out[k + 14] = shoreField?.extent ?? 1;
+  out[k + 15] = shoreField ? 1 : 0;
   return out;
 };
 
@@ -182,6 +193,10 @@ export const createWaterPass = async ({
     setRippleInput(view: GPUTextureView) {
       bindings.setRippleInput(view);
     },
+    setShoreField(view: GPUTextureView) {
+      bindings.setShoreField(view);
+    },
+    footprint: { positions: geom.positions, indices: geom.indices },
     name: 'water',
     encode(ctx: FrameContext) {
       if (disposed) return;
