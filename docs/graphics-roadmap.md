@@ -156,7 +156,7 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
 | Flag | What |
 |---|---|
 | `foliage-cards` | New `tier-e2` kit: textured leaf-cluster cards with an atlas, alpha-to-coverage, LODs to a far impostor |
-| `foliage-wind` | Vertex sway on leaf/bark materials, driven by the water state (#1146) |
+| `foliage-wind` | Vertex sway on leaf/bark materials, driven by the water state (#1146). Already in the engine outside the flag (`plan/sceneryWind.ts`: crowns, reeds and flags sway with a gust wave); what is left, per-leaf flutter, is sub-pixel past ~15 m and not worth a flag |
 | `bank-grass` | GPU-instanced grass and reed blades on the bank strips |
 
 Content pipeline: generate trees with Blender from Python (Sapling-style
@@ -667,7 +667,7 @@ instead of domes. 1 % of pixels change, +1,600 triangles, GPU unchanged.
 
 | Flag | What |
 |---|---|
-| `dynamic-resolution` | Render scale follows GPU time so a phone holds its budget when it heats up |
+| `dynamic-resolution` | Render scale follows GPU time so a phone holds its budget when it heats up. Already in the engine outside the flag: the GPU governor (#1187, `plan/gpuGovernor.ts`) steps render scale 1 → 0.85 → 0.7, then cascades, then the tier |
 
 - A TWA with Bubblewrap and Digital Asset Links on the Pages origin; Play
   Store listing.
