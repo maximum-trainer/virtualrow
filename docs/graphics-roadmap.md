@@ -281,6 +281,14 @@ water instead of on it, most clearly from the high and phone cameras.
 GPU unchanged (reports/gfx/hull1-2). `water-contact` stays a candidate to
 drop.
 
+`water-contact` checked again on top of the full stack (reports/gfx/contact9):
++0.05 to +0.07 ms on the desktop shots for at most 1.2 % of pixels changed,
+mostly a barely darker band under the hull in the side view, where
+`hull-contact` and `boat-waterline` already draw the waterline, and a little
+along the far bank. Verdict: superseded by `hull-contact`, left off and out
+of the stack; it can be deleted (shader block, flag, tests) when the branch
+is reviewed.
+
 `water-reflections` retuned: the kit mirror was switched off on water
 within 8 m of the camera (fading in by 20 m), for the chase camera's view
 of its own boat from above. The side camera stands 5-12 m out, so the
