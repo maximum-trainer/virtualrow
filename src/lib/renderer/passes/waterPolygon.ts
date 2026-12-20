@@ -174,6 +174,9 @@ export const createWaterPolygonPass = async ({
     setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
       bindings.setReflectionInputs(colour, depth);
     },
+    setRippleInput(view: GPUTextureView) {
+      bindings.setRippleInput(view);
+    },
     name: 'water-polygon',
     encode(ctx: FrameContext) {
       if (disposed) return;
