@@ -405,6 +405,16 @@ With `water-body` the phone chase view gains drifting cloud-lit patches.
 A/B twice (reports/gfx/cloff1-2, clon1-2): +0.03 ms on the phone shots,
 +0.05-0.08 ms on desktop high.
 
+Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
+(`water-filter`: fade a train as its phase step across the pixel footprint,
+taken along its own direction, nears Nyquist), against the high-contrast
+white streaks on overcast and golden views. With `taa` on it changed 1 % of
+pixels (SSIM 0.993) for +0.02 ms (reports/gfx/filter1). The streaks are not
+aliasing but the resolved 8-16 m trains, whose faces alternately mirror the
+bright horizon and show the dark body at grazing Fresnel. A wave-spectrum
+or shading change is the lever, not filtering. An earlier long-wave/chop
+rebalance was marginal too.
+
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×
