@@ -1381,3 +1381,13 @@ describe('kit grass (bank-detail on kit ground)', () => {
     expect(src).toContain('KIT_GRASS_WGSL');
   });
 });
+
+describe('gelcoat hull (scenery-pbr)', () => {
+  it('gives a gloss vertex (uv.z < 0) a sharp highlight and a Fresnel reflection, behind SCENERY_PBR', () => {
+    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5;');
+    expect(sceneryMeshWgsl).toContain('let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);');
+    const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
+    expect(at).toBeGreaterThan(0);
+    expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');
+  });
+});
