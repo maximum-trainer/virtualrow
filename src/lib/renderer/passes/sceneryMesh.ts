@@ -250,6 +250,12 @@ export const SCENERY_LOD0_HQ_METRES = 40;
  */
 export const AO_STRENGTH_DEFAULT = 0.75;
 
+/** `foliage-cards` — whether a (u, v, code) buffer holds a leaf card (code 6 or 7). */
+const hasLeafCards = (uvs: Float32Array): boolean => {
+  for (let i = 2; i < uvs.length; i += 3) if (uvs[i]! > 5.5) return true;
+  return false;
+};
+
 /** One level of detail's vertex and index buffers. */
 interface MeshGeometry {
   positionBuffer: GPUBuffer;
@@ -259,6 +265,8 @@ interface MeshGeometry {
   uvBuffer: GPUBuffer | null;
   /** #1040 FR1 — per-vertex scalar AO; null draws from the shared 1.0-fill default. */
   aoBuffer: GPUBuffer | null;
+  /** `foliage-cards` — some vertex is a leaf card (uv.z 6, 7). */
+  hasCards: boolean;
   vertexCount: number;
   colorByteLength: number;
   indexBuffer: GPUBuffer;
@@ -321,6 +329,8 @@ interface RegisteredMesh {
   uvBuffer: GPUBuffer | null;
   /** #1040 FR1 — the LOD0's AO buffer, or null when the mesh inherits the shared default. */
   aoBuffer: GPUBuffer | null;
+  /** `foliage-cards` — the LOD0 has leaf cards (its rungs carry their own flag). */
+  hasCards: boolean;
   vertexCount: number;
   /** #846 FR5 — the albedo texture bound, or null for the shared white one. */
   albedo: GPUTexture | null;
@@ -386,6 +396,13 @@ export interface SceneryMeshSnapshot {
   readonly instanceCount: number;
   /** #688 — whether this mesh opts into the shadow-depth cascade. */
   readonly castsShadow: boolean;
+  /** #846 FR5 — this rung's (u, v, code) buffer; null when it has none. */
+  readonly uvBuffer: GPUBuffer | null;
+  /**
+   * `foliage-cards` — the albedo to cut leaf cards out of the shadow map
+   * with; null for a mesh without cards, or before its atlas has loaded.
+   */
+  readonly cutoutTexture: GPUTexture | null;
 }
 
 /** #737 VP-19 FR2 — what the lit mesh pass drew this frame. */
@@ -848,6 +865,7 @@ export const createSceneryMeshPass = async ({
       colorBuffer,
       uvBuffer,
       aoBuffer,
+      hasCards: uvBuffer !== null && hasLeafCards(uvs!),
       vertexCount,
       colorByteLength: colors.byteLength,
       indexBuffer,
@@ -1043,6 +1061,7 @@ export const createSceneryMeshPass = async ({
       colorBuffer,
       uvBuffer: lod0.uvBuffer,
       aoBuffer: lod0.aoBuffer,
+      hasCards: lod0.hasCards,
       vertexCount: lod0.vertexCount,
       albedo: null,
       meshEntries,
@@ -1277,6 +1296,9 @@ export const createSceneryMeshPass = async ({
     shadowSnapshot.instanceSize = mesh.instanceSize;
     shadowSnapshot.instanceCount = mesh.instanceCount;
     shadowSnapshot.castsShadow = mesh.castsShadow;
+    const geometry = lod ?? mesh;
+    shadowSnapshot.uvBuffer = geometry.uvBuffer;
+    shadowSnapshot.cutoutTexture = geometry.hasCards && geometry.uvBuffer ? mesh.albedo : null;
     return shadowSnapshot;
   };
   const destroyMesh = (mesh: RegisteredMesh): void => {
@@ -1452,36 +1474,16 @@ export const createSceneryMeshPass = async ({
     forEachActiveMesh(cb) {
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
-        cb({
-          id: mesh.id,
-          positionBuffer: mesh.positionBuffer,
-          indexBuffer: mesh.indexBuffer,
-          indexFormat: mesh.indexFormat,
-          indexCount: mesh.indexCount,
-          instanceBuffer: mesh.instanceBuffer,
-          instanceOffset: mesh.instanceOffset,
-          instanceSize: mesh.instanceSize,
-          instanceCount: mesh.instanceCount,
-          castsShadow: mesh.castsShadow,
-        });
+        // A fresh record: these callers may keep it past the callback.
+        cb({ ...snapshotOf(mesh) });
       }
     },
     forEachActiveShadowCaster(cb) {
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
         if (!mesh.castsShadow) continue;
-        cb({
-          id: mesh.id,
-          positionBuffer: mesh.positionBuffer,
-          indexBuffer: mesh.indexBuffer,
-          indexFormat: mesh.indexFormat,
-          indexCount: mesh.indexCount,
-          instanceBuffer: mesh.instanceBuffer,
-          instanceOffset: mesh.instanceOffset,
-          instanceSize: mesh.instanceSize,
-          instanceCount: mesh.instanceCount,
-          castsShadow: mesh.castsShadow,
-        });
+        // A fresh record: these callers may keep it past the callback.
+        cb({ ...snapshotOf(mesh) });
       }
     },
     encode(ctx: FrameContext) {

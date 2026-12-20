@@ -733,6 +733,40 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
   });
 });
 
+describe('leaf-card shadows (foliage-cards)', () => {
+  it('cuts a card out of the shadow map as the lit pass cuts it out of the frame', () => {
+    expect(sceneryMeshDepthWgsl).toMatch(/fn vs_cutout\(/);
+    expect(sceneryMeshDepthWgsl).toMatch(/fn fs_cutout\(/);
+    expect(sceneryMeshDepthWgsl).toContain('in.uv.z > 5.5 && a * (1.0 + mip * CUTOUT_MIP_SHARPEN) < CUTOUT_CUTOFF');
+    // Same cut-off and sharpening as the lit pass.
+    expect(sceneryMeshDepthWgsl).toContain('const CUTOUT_CUTOFF: f32 = 0.5;');
+    expect(sceneryMeshWgsl).toContain('const LEAF_CARD_CUTOFF: f32 = 0.5;');
+    expect(sceneryMeshDepthWgsl).toContain('const CUTOUT_MIP_SHARPEN: f32 = 0.3;');
+    expect(sceneryMeshWgsl).toContain('const LEAF_CARD_MIP_SHARPEN: f32 = 0.3;');
+  });
+
+  it('builds the cutout pipeline beside the plain one, on the same cascade and mesh layouts', async () => {
+    const { createSceneryMeshDepthPipeline } = await import('../sceneryMeshDepth');
+    const { makeMockDevice } = await import('../../__tests__/_mockWebGPU');
+    const created: GPURenderPipelineDescriptor[] = [];
+    const device = makeMockDevice();
+    const make = device.createRenderPipeline.bind(device);
+    device.createRenderPipeline = (desc: GPURenderPipelineDescriptor) => {
+      created.push(desc);
+      return make(desc);
+    };
+    const depth = await createSceneryMeshDepthPipeline(device);
+    expect(depth.cutoutPipeline).toBeTruthy();
+    expect(depth.textureLayout).toBeTruthy();
+    const cutout = created.find((d) => d.label === 'sceneryMeshDepth-cutout');
+    expect(cutout?.vertex.entryPoint).toBe('vs_cutout');
+    expect(cutout?.fragment?.entryPoint).toBe('fs_cutout');
+    // position + (u, v, code), the lit pass's UV layout.
+    const buffers = [...(cutout?.vertex.buffers ?? [])];
+    expect([...(buffers[1]?.attributes ?? [])][0]?.format).toBe('float32x3');
+  });
+});
+
 describe('leaf cards (foliage-cards)', () => {
   it('treats a card (uv.z 6, 7) as a leaf that sways, seasons and samples the atlas', () => {
     expect(sceneryMeshWgsl).toContain('let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;');
@@ -811,6 +845,35 @@ describe('culling by cell (#727)', () => {
     const seenSouth: string[] = [];
     p.forEachShadowCasterIn(south, (m) => seenSouth.push(m.id));
     expect(seenSouth).toContain('tree');
+  });
+
+  it('hands the shadow stage a leaf-card mesh with its UVs and albedo, to cut the cards out (foliage-cards)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    // A tree whose crown vertex is a card (uv.z 6), and a plain textured wall (uv.z 1).
+    p.register(makeInput({ id: 'card-tree', uvs: new Float32Array([0, 0, 0, 0.5, 0.5, 6, 1, 1, 6]) }));
+    p.register(makeInput({ id: 'wall', uvs: new Float32Array([0, 0, 1, 1, 0, 1, 1, 1, 1]) }));
+    p.setInstances('card-tree', [at(0, -50)]);
+    p.setInstances('wall', [at(0, -60)]);
+    const atlas = { label: 'atlas', createView: () => ({}) } as unknown as GPUTexture;
+    const brick = { label: 'brick', createView: () => ({}) } as unknown as GPUTexture;
+    p.setAlbedo('card-tree', atlas);
+    p.setAlbedo('wall', brick);
+    const seen = new Map<string, { uv: boolean; cutout: GPUTexture | null }>();
+    p.forEachShadowCasterIn(lookingNorth(), (m) => seen.set(m.id, { uv: m.uvBuffer !== null, cutout: m.cutoutTexture }));
+    expect(seen.get('card-tree')).toEqual({ uv: true, cutout: atlas });
+    // A mesh without cards writes plain depth, whatever its texture.
+    expect(seen.get('wall')?.cutout).toBeNull();
+  });
+
+  it('casts a card tree plainly until its atlas has loaded (foliage-cards)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(makeInput({ id: 'card-tree', uvs: new Float32Array([0, 0, 6, 0.5, 0.5, 6, 1, 1, 6]) }));
+    p.setInstances('card-tree', [at(0, -50)]);
+    const cutouts: (GPUTexture | null)[] = [];
+    p.forEachShadowCasterIn(lookingNorth(), (m) => cutouts.push(m.cutoutTexture));
+    expect(cutouts).toEqual([null]);
   });
 
   it('unregisters a mesh, freeing its buffers and its resident bytes (FR3, FR5)', async () => {

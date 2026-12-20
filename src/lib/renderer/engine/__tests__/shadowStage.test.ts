@@ -253,4 +253,72 @@ describe('shadowStage (#566 P6, updated #890 FR3)', () => {
     ]);
     stage.dispose();
   });
+
+  it('cuts leaf cards out of the shadow map, and writes plain depth for the rest (foliage-cards)', async () => {
+    const device = makeMockDevice();
+    const atlas = createShadowAtlas(device, 512, 1);
+    const telemetry: import('../shadowStage').ShadowTelemetry = emptyTelemetry();
+    const buffer = (label: string) => ({ label }) as unknown as GPUBuffer;
+    const snapshot = (id: string, cutout: boolean) => ({
+      id,
+      positionBuffer: buffer(`${id}-pos`),
+      indexBuffer: buffer(`${id}-idx`),
+      indexFormat: 'uint16' as const,
+      indexCount: 3,
+      instanceBuffer: buffer(`${id}-inst`),
+      instanceOffset: 0,
+      instanceSize: 112,
+      instanceCount: 1,
+      castsShadow: true,
+      uvBuffer: buffer(`${id}-uv`),
+      cutoutTexture: cutout ? ({ createView: () => ({}) } as unknown as GPUTexture) : null,
+    });
+    const sceneryMeshPass = {
+      forEachShadowCasterIn: (_vp: Float32Array, cb: (m: unknown, runs: Uint32Array, n: number) => void) => {
+        cb(snapshot('barn', false), new Uint32Array([0, 1]), 1);
+        cb(snapshot('oak', true), new Uint32Array([0, 1]), 1);
+        cb(snapshot('shed', false), new Uint32Array([0, 1]), 1);
+      },
+    } as unknown as import('../../passes/sceneryMesh').SceneryMeshPass;
+    const stage = await createShadowStage({ device, atlas, scenePools: [], telemetry, sceneryMeshPass });
+    const log: string[] = [];
+    const encoder = device.createCommandEncoder();
+    const begin = encoder.beginRenderPass.bind(encoder);
+    encoder.beginRenderPass = (desc: GPURenderPassDescriptor) => {
+      const pass = begin(desc);
+      pass.setPipeline = (p: GPURenderPipeline) => void log.push(`pipeline ${p.label}`);
+      pass.setVertexBuffer = (slot: number, b: GPUBuffer | null) => void log.push(`vb${slot} ${b?.label ?? ''}`);
+      pass.drawIndexed = () => void log.push('draw');
+      return pass;
+    };
+    const ctx = {
+      device,
+      encoder,
+      swapView: {} as GPUTextureView,
+      outputView: {} as GPUTextureView,
+      depthView: {} as GPUTextureView,
+      width: 1,
+      height: 1,
+      frame: {} as unknown as import('../frameGraph').FrameUniforms,
+      colorCleared: false,
+      depthCleared: false,
+    };
+    stage.payload.cascadeCount = 1;
+    stage.payload.cascades[0] = { viewProj: new Float32Array(16), refresh: true };
+    stage.encode(ctx);
+    const kit = log.slice(log.findIndex((l) => l === 'pipeline sceneryMeshDepth'));
+    expect(kit).toEqual([
+      'pipeline sceneryMeshDepth',
+      'vb0 barn-pos',
+      'draw',
+      'pipeline sceneryMeshDepth-cutout',
+      'vb0 oak-pos',
+      'vb1 oak-uv',
+      'draw',
+      'pipeline sceneryMeshDepth',
+      'vb0 shed-pos',
+      'draw',
+    ]);
+    stage.dispose();
+  });
 });
