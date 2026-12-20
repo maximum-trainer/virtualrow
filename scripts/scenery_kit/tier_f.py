@@ -619,3 +619,61 @@ def f47():  # distant town skyline 100x20x35
         x=-46000+i*6000; h=random.uniform(12000,35000); w=random.uniform(3500,5500)
         p.append((box(w,8000,h,(x,0,h/2)), SKYLINE))
     return "f","100000 x 20000 x 35000mm (backdrop, tiles)",p
+
+
+# `kit-ridges` (docs/graphics-roadmap.md) — the mid-row backdrop hills were
+# ellipsoids: from two kilometres a rower saw smooth grey domes. With
+# SCENERY_RIDGES=1 they are ruled lofts through jagged cross-sections
+# instead: a fractal crest line (midpoint displacement, seeded) that is
+# highest at the middle section and falls away to the front and back, so the
+# silhouette is a ridgeline and the faceted slopes catch the light. Without
+# the variable the build is unchanged.
+RIDGES = os.environ.get("SCENERY_RIDGES") == "1"
+
+
+def _crest(n, seed, rough, peaks):
+    """A crest line of n + 1 heights in [0, 1]: peaks (x in [0, 1], height) shaped by midpoint displacement."""
+    rng = random.Random(seed)
+    xs = [i / n for i in range(n + 1)]
+    # Rounded peaks (a raised cosine), so the hills roll rather than spike.
+    base = [max(h * 0.5 * (1.0 + math.cos(math.pi * min(1.0, abs(x - px) / w))) for px, h, w in peaks) for x in xs]
+    noise = [0.0] * (n + 1)
+    step, amp = n, rough
+    while step > 1:
+        half = step // 2
+        for i in range(half, n, step):
+            noise[i] = (noise[i - half] + noise[i + half]) / 2 + rng.uniform(-amp, amp)
+        step, amp = half, amp * 0.55
+    return [max(0.02, min(1.0, b + d * (0.25 + b))) for b, d in zip(base, noise)]
+
+
+def _ridge(width, depth, height, seed, peaks, rough=0.22, n=48, sections=((-1.0, 0.06), (-0.45, 0.62), (0.0, 1.0), (0.5, 0.55), (1.0, 0.05))):
+    """A ridge `width` x `depth` x `height` mm, crest along x, lofted through `sections` (y as a share of depth / 2, height share)."""
+    crest = _crest(n, seed, rough, peaks)
+    wires = []
+    for k, (ys, hs) in enumerate(sections):
+        y = ys * depth / 2
+        # Each section wanders a little along the crest, so the slopes are not ruled planes.
+        jitter = random.Random(seed * 31 + k)
+        top = [cq.Vector(-width / 2 + width * i / n, y, max(1.0, height * hs * c * jitter.uniform(0.85, 1.1)))
+               for i, c in enumerate(crest)]
+        pts = [cq.Vector(width / 2, y, 0.0), cq.Vector(-width / 2, y, 0.0)] + top
+        wires.append(cq.Wire.makePolygon(pts, close=True))
+    return cq.Workplane().add(cq.Solid.makeLoft(wires, ruled=True))
+
+
+def _f46_ridges():  # far hill ridge 200x60x42, a crest line
+    p = []
+    p.append((_ridge(200000, 60000, 42000, 46, ((0.22, 0.8, 0.6), (0.58, 1.0, 0.6), (0.9, 0.62, 0.5)), rough=0.05, n=40), HILLFAR))
+    return "f", "200000 x 60000 x 42000mm (backdrop, tiles)", p
+
+
+def _f10_ridges():  # rolling meadow ridge 60x40x12, a gentle crest line
+    p = []
+    p.append((_ridge(60000, 40000, 11000, 10, ((0.3, 0.9, 0.8), (0.72, 1.0, 0.8)), rough=0.05, n=24), GRASS))
+    return "f", "60000 x 40000 x 12000mm (tiles)", p
+
+
+if RIDGES:
+    f46 = _f46_ridges
+    f10 = _f10_ridges

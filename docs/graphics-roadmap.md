@@ -401,6 +401,18 @@ Note on `dynamic-resolution` (phase 6): the render-scale governor
 (#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
 on integrated GPUs. What is left is tuning it on a phone.
 
+`kit-ridges` (added to the plan, **experimental**, from `low`): the mid-row
+backdrop hills two kilometres off (`f46-hill-ridge-far`, `f10-ridge-rolling-
+meadow`, on most routes' horizons) were ellipsoids, so a rower saw smooth
+grey domes. With `SCENERY_RIDGES=1`, `build_scenery.py` builds them as ruled
+lofts through five jagged cross-sections: a seeded midpoint-displacement
+crest over raised-cosine peaks, highest at the middle section. The GLBs then
+get the kit's post-processing, one joined primitive, and smooth normals (the
+loft's per-face normals shaded each facet in vertical stripes), and are
+served from `public/assets/backdrop/ridges/` with every rung the kit has.
+The default build is unchanged. reports/gfx/ridges5: the horizon is a ridgeline
+instead of domes. 1 % of pixels change, +1,600 triangles, GPU unchanged.
+
 ### Phase 6: Android, 3–4 weeks, in parallel from phase 1
 
 | Flag | What |

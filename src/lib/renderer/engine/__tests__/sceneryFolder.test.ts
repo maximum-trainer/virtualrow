@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { RIDGE_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -63,5 +63,31 @@ describe('sceneryAssetDirFor (kit-facades)', () => {
     const facades = new Set(readdirSync(join(assets, 'buildings/facades')));
     expect(kit.length).toBeGreaterThan(0);
     expect(kit.filter((f) => !facades.has(f))).toEqual([]);
+  });
+});
+
+describe('sceneryAssetDirFor (kit-ridges)', () => {
+  const none = new Set<string>();
+
+  it('loads the backdrop hills from their ridge build while the flag is on', () => {
+    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, true)).toBe('backdrop/ridges');
+    expect(sceneryAssetDirFor('f10-ridge-rolling-meadow', false, none, false, true)).toBe('backdrop/ridges');
+  });
+
+  it('keeps the kit hills with the flag off, and every other tier-f model', () => {
+    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, false)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f11-hillside-wooded', false, none, false, true)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('d-osm-house-large', false, none, true, true)).toBe('buildings/facades');
+  });
+
+  it('ships every rung the kit has for each rebuilt hill', () => {
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const ridges = new Set(readdirSync(join(assets, 'backdrop/ridges')));
+    for (const id of RIDGE_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !ridges.has(f))).toEqual([]);
+    }
   });
 });
