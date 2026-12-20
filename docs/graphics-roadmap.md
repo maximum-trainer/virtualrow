@@ -1,0 +1,193 @@
+# Graphics roadmap
+
+_Long-term plan for a large step up in VirtualRow's scene quality, with an
+Android phone as the main target. Started 2026-12-20 on the
+`claude/graphics-overhaul` branch. Companion: [graphics-quality-lab.md](graphics-quality-lab.md),
+the tooling that measures every step._
+
+## Where the look comes from today
+
+The engine is not the bottleneck. It already has cascaded shadows, SSAO, bloom,
+depth of field, SSR water, particles and weather. What limits the picture is
+the **content** and a few **self-imposed rules**:
+
+| Measured (`gfx:report`, base rung, 2026-12-20) | |
+|---|---|
+| Kit materials with any texture | 0% in every tier except tier-e (17%, bark) |
+| Kit materials with a normal map | 0 of ~1,600 |
+| Mean triangles per kit model | 500 – 4,000 |
+| Scenery on disk | 51 MB (all rungs) |
+
+- **The kit is CAD solids with flat colours.** `scripts/scenery_kit/` builds every
+  tree, hill and bank from CadQuery primitives. That suits buoys, docks and
+  bridges. For anything organic it reads as a toy set, and
+  [art-direction.md](art-direction.md) says so itself. Better prompts to the LLM
+  that writes CadQuery won't fix it: the medium is the ceiling.
+- **The rules cap it.** ≤24 colours per biome, no textures on tier-f hills, a
+  scenery shader that ignores roughness and metalness, flat strips for ground
+  until #762, and no billboard cards for trees.
+- **The rower, boat and water are already at a higher level** than the scenery
+  around them. That gap is what the eye catches first.
+- **The framing hides the world.** A survey of the demo route
+  (`GFX_SURVEY=chase,side,high`) found about 80% of every chase frame is
+  water: the camera sits low and the horizon sits near the top. In portrait on a
+  phone, the boat is mid-screen with roughly 45% empty water below it. That is
+  the cheapest quality lever on the list.
+
+## Platform decision
+
+**Stay on the WebGPU web app, and ship it to Android as a Trusted Web Activity.**
+
+- WebGPU is a Vulkan/Metal-class API. What it lacks (hardware ray tracing, mesh
+  shaders, bindless resources) is not usable on a phone GPU anyway. Chrome on
+  Android 12+ ships WebGPU on Qualcomm and ARM GPUs.
+- On a phone the real limits are the same for web and native: GPU power,
+  thermal throttling, memory and download size.
+- A TWA (Bubblewrap) runs the deployed app in Chrome. WebGPU and Web Bluetooth
+  (PM5/FTMS) keep working, and it is a Play Store app. A plain WebView wrapper
+  (default Capacitor) would lose Web Bluetooth.
+- A native engine (Unity URP, Godot, Unreal) means rewriting the renderer, the
+  UI, BLE, FIT export and sync. What it really buys is an asset ecosystem, and
+  phase 5 gets most of that through CC0 and generated assets.
+
+**Revisit at the phase 2 exit** with numbers: if a mid-range Android phone
+cannot hold the `medium` tier at 30 fps with phase 1–2 features on, evaluate a
+native client for the scene alone.
+
+## How every change ships
+
+1. **Behind a flag, off by default.** Flags live in
+   `src/lib/scene/graphicsFeatures.ts`. They are set by the build
+   (`VITE_GFX_FEATURES`), the 🐛 panel ("Graphics features (roadmap)") or the
+   URL (`?gfx=scenery-pbr,-taa`). Outside production only the build counts.
+   A pass reads `opts.graphicsFeatures` at creation.
+2. **Measured before and after.**
+   `GFX_VARIANTS="baseline=none;candidate=none,<flag>" npm run gfx:measure -- --against <last run>`.
+   The PR carries `report.md` and the contact sheet.
+3. **Graduated into the user's Graphics quality setting, not a new switch.**
+   When a feature is proven, its status becomes `ready` and it turns on from
+   its `minTier` up. Rowers keep the one control they already have. The flag
+   stays as a developer override and a kill switch.
+4. **Retired.** Once a feature has been `ready` on production for a release
+   with no regressions, the old path and the flag are deleted.
+
+### Graduation criteria (per feature)
+
+- The contact sheet looks better, reviewed by a person, not just by the numbers.
+- **realism** (distance to the reference photos) improves on the shots in the
+  feature's scope and gets worse on none beyond the noise floor.
+- GPU p95 stays inside `RENDER_BUDGET[minTier]`, and the frame-pacing spec
+  passes on the laptop and on the reference Android phone.
+- The download-size increase is stated, and the phone tier stays within its
+  budget (set in phase 6).
+- Unit tests for the new pure logic, and a visual baseline re-recorded with the
+  `visual-baseline` label.
+
+## Phases
+
+Rough sizes assume one developer with an agent. Phases 1 and 5 can overlap
+with the others.
+
+### Phase 0: Foundations (this branch)
+
+- [x] Graphics flags with tier graduation, a 🐛-panel UI and engine plumbing.
+- [x] Quality lab: GPU capture per shot × variant, image metrics, diff heat
+      maps, contact sheet, kit statistics, run-to-run comparison.
+- [ ] Add a **narrow-river route** to the shot catalogue. The Charles basin is
+      wide, so banks are small in frame; a prebaked river route (like the
+      guest-row fixtures) puts the scenery where the camera can judge it.
+- [ ] Record the **baseline run** on the laptop and keep it as the
+      `--against` reference.
+- [ ] Gather 20–40 **reference photos** of real rowing venues (own photos,
+      or CC0) in `reports/gfx-reference/`. Same framing as the shots: chase
+      height, river with banks, a mix of light conditions.
+- [ ] **Android capture**: run the lab against Chrome on a phone over
+      `adb` (Playwright `_android` or CDP), so cost numbers come from the target.
+
+### Phase 1: Light and image, 2–4 weeks, cheap per millisecond
+
+| Flag | What | Notes |
+|---|---|---|
+| `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
+| `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
+| `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
+| `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
+| `aerial-perspective` | In-scatter and extinction by distance from the sky model | Depth for hills and far banks |
+| `taa` | Jittered temporal AA, replacing FXAA from medium up | Kills foliage shimmer; prerequisite for alpha-tested leaves |
+
+Exit: realism improves on every shot; `medium` stays inside its budget.
+
+### Phase 2: Vegetation, 4–8 weeks, the biggest perceived gap
+
+| Flag | What |
+|---|---|
+| `foliage-cards` | New `tier-e2` kit: textured leaf-cluster cards with an atlas, alpha-to-coverage, LODs to a far impostor |
+| `foliage-wind` | Vertex sway on leaf/bark materials, driven by the water state (#1146) |
+| `bank-grass` | GPU-instanced grass and reed blades on the bank strips |
+
+Content pipeline: generate trees with Blender from Python (Sapling-style
+generator, deterministic seeds, like `build_scenery.py` today) or ingest CC0
+photoscans, then bake atlases with `build-flora-atlas.mjs` and KTX2.
+
+**Decision needed (team):** leaf cards *inside a GLB* are authored kit
+geometry, not the procedural "billboard cards for trees" that #957 forbids.
+Confirm that reading before the work starts.
+
+### Phase 3: Terrain, with #762, 4–6 weeks
+
+| Flag | What |
+|---|---|
+| `terrain-heightmap` | DEM relief for banks and hills (Copernicus 30 m where licensed; Open-Meteo 90 m today) |
+| `terrain-splat` | Splat-textured ground (grass, soil, mud, rock) with a wet band at the shoreline |
+
+**Decision needed (team):** the art direction bans textures on tier-f hills.
+Splatting needs textured ground: relax the rule for the terrain path.
+
+### Phase 4: Water edge, 2–3 weeks
+
+| Flag | What |
+|---|---|
+| `water-shoreline` | Depth-faded colour near the banks, a foam line, refraction |
+
+### Phase 5: Textured kit, ongoing
+
+| Flag | What |
+|---|---|
+| `kit-textured` | Textured PBR variants beside the CAD kit (boathouses, bridges, quays, landmarks) |
+
+- An **ingest tool** that normalises external GLBs into the kit: scale,
+  upright, decimate, LODs, KTX2, baked AO, and a licence record per file.
+  Sources are CC0 libraries (Poly Haven, Quaternius), our own photogrammetry,
+  and open image-to-3D models (Hunyuan3D, TRELLIS) for one-off landmarks.
+- **Decision needed (team):** exempt textured variants from the ≤24-swatch
+  palette gate, which was written for flat colours.
+
+### Phase 6: Android, 3–4 weeks, in parallel from phase 1
+
+| Flag | What |
+|---|---|
+| `dynamic-resolution` | Render scale follows GPU time so a phone holds its budget when it heats up |
+
+- A TWA with Bubblewrap and Digital Asset Links on the Pages origin; Play
+  Store listing.
+- A reference phone (mid-range, Adreno 6xx/7xx class) and a budget phone. A
+  phone tier budget in `RENDER_BUDGET`, measured over 10 minutes for thermals.
+- Download budget: KTX2 everywhere, streamed scenery, a cap per route.
+
+### Phase 7: Measurement upgrades, when needed
+
+- Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
+  statistics, for a second opinion that is not hand-picked.
+- A blind A/B page: two frames side by side, the rower picks one. That's the
+  final judge for features the numbers disagree on.
+
+## Risks
+
+- **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
+  and per-tier texture sizes are required from the first textured asset.
+- **Fill rate on phones.** Alpha-tested foliage and TAA are the expensive
+  parts. They need `dynamic-resolution` and per-tier density.
+- **Art-direction drift.** Three looks in one frame was the problem #1132
+  fixed. Graduate features biome by biome, not one object at a time.
+- **Metric gaming.** More edges is not more realism. The contact sheet and a
+  person's eye decide. The numbers catch regressions and confirm direction.

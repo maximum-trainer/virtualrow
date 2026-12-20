@@ -1,0 +1,120 @@
+# Graphics quality lab
+
+_Measures what the [graphics roadmap](graphics-roadmap.md) changes: it
+photographs frozen frames on a real GPU, once per flag variant, and turns them
+into numbers, diffs and one contact sheet. It is for people and for agents. An
+agent reads `report.md`, then opens `contact-sheet.png` to look._
+
+## Quick start
+
+```bash
+# Today's look vs every graphics flag forced on (the default variants):
+PW_LOCAL_CHROME=/usr/bin/chromium GFX_HEADLESS=1 npm run gfx:measure
+
+# A feature under work, against an earlier run:
+GFX_VARIANTS="baseline=none;pbr=none,scenery-pbr" \
+  PW_LOCAL_CHROME=/usr/bin/chromium GFX_HEADLESS=1 \
+  npm run gfx:measure -- --against reports/gfx/<earlier-run>
+
+# Just the report, on the newest run under reports/gfx:
+npm run gfx:report
+```
+
+The capture builds the app and serves it at the deploy's base path, like
+`test:e2e`. Set `BASE_URL` to use a server that is already running. Output goes
+to `reports/gfx/<timestamp>/` (git-ignored).
+
+It needs a **hardware WebGPU adapter**. The engine declines SwiftShader, and a
+declined shot is recorded as `declined` in the report, not as a failure. On
+the Radeon VII laptop, headless system Chromium works (`GFX_HEADLESS=1`). If a
+machine's headless path returns blank frames, drop `GFX_HEADLESS` to run
+headful. It is never run in CI: a baseline is a picture of one machine.
+
+## Inputs
+
+| Env | Default | |
+|---|---|---|
+| `GFX_VARIANTS` | `baseline=none;all=all` | `name=spec;…`. A spec is a `?gfx=` string ([graphicsFeatures.ts](../src/lib/scene/graphicsFeatures.ts)), pinned in localStorage before load. Start with `none,` to ignore the tier's defaults. The first variant is the baseline. |
+| `GFX_SHOTS` | all | Comma-separated ids from [playwright/gfx/shots.ts](../playwright/gfx/shots.ts) |
+| `GFX_SURVEY` | — | `chase,side,high,…`: ten points along the demo route per view, at 640×360, instead of the catalogue. Use it to choose shots |
+| `GFX_SETTLE_MS` | 10000 | Forced-render settle time before the shutter |
+| `GFX_COST_FRAMES` | 60 | Frames sampled for GPU/CPU cost after the shot |
+| `GFX_OUT` | `reports/gfx/<timestamp>` | Run folder |
+| `GFX_HEADLESS` | off | `1` for headless |
+| `GFX_CHANNEL` / `PW_LOCAL_CHROME` | Playwright Chromium | Browser: `chrome`, or a path such as `/usr/bin/chromium` |
+
+Report flags: `--baseline <variant>`, `--reference <dir>`, `--against <runDir>`, `--no-assets`.
+
+## What each shot pins
+
+Tier (`__VIRTUALROW_PERFORMANCE_MODE`), lighting and camera view
+(localStorage), the scene clock and boat position (`__ROWER3D_FREEZE`), the
+GPU governor at scale 1.0 (released after the shutter, before the cost
+sample), and the flag set. Every DOM overlay is hidden, so the frame is the
+canvas alone.
+
+Each capture's JSON records the flags the app **actually applied**
+(`window.__VIRTUALROW_GFX_FEATURES`, published by debug and test builds). The
+capture fails if a variant names an unknown flag.
+
+## Outputs
+
+| File | |
+|---|---|
+| `report.md` | Findings, variant means with % change vs baseline, a table per shot, the kit table |
+| `report.html` | The same next to every frame and diff |
+| `report.json` | Everything; what `--against` reads |
+| `contact-sheet.png` | Shots down, variant and diff ×4 across (a grid, for one-variant runs) |
+| `diff/<variant>/<shot>.png` | Heat map of the change vs baseline: black is unchanged |
+| `<variant>/<shot>.png/.json` | The frame, flags, adapter, render stats, cost |
+
+## Metrics
+
+All computed in [imageMetrics.mjs](../scripts/gfx-quality/imageMetrics.mjs) on
+the whole frame, and per horizontal third in `report.json` (in a chase view the
+top third is where the world shows).
+
+| Metric | Meaning | Better |
+|---|---|---|
+| detail | Mean Sobel gradient of luminance | ↑ (to a point) |
+| edgeDensity | Share of pixels on an edge | ↑ (to a point) |
+| flatFraction | Share of pixels whose 5×5 neighbourhood has no texture: the flat-shaded "toy" signal | ↓ |
+| paletteRichness | Colours (5 bits a channel) that each cover ≥0.01% of the frame | ↑ |
+| colourfulness | Hasler–Süsstrunk | match the photos |
+| contrastRms, entropy, clipLow/High | Tonal range, information, crushed blacks / blown whites | entropy ↑, clip ↓ |
+| **realism** | RMS z-score of the metrics above against the reference photos | ↓ |
+| SSIM, changed %, meanAbsDiff, PSNR | Difference vs the baseline variant | — |
+| GPU / CPU ms p50, p95 | `__ROWER3D_FRAME_STATS` over forced frames | ↓ |
+| tris, draws | `__ROWER3D_RENDER_STATS` | within `RENDER_BUDGET` |
+
+The kit table comes from [assetStats.mjs](../scripts/gfx-quality/assetStats.mjs):
+the GLB JSON chunks under `public/assets/scenery` (triangles, materials,
+textured share, normal maps, bytes), per tier and LOD rung.
+
+### Reference photos
+
+`realism` needs real photographs in `reports/gfx-reference/` (or
+`--reference <dir>`). Use your own photos of rowing water, or CC0 ones, framed
+like the shots: from a few metres above the water, river and banks in view, in
+different light. Twenty or more make the spread meaningful. They stay out of
+git unless their licence is recorded.
+
+### Reading the numbers
+
+- **Two identical variants measure the noise floor.** With no flag wired,
+  `baseline` and `all` differ by a few pixels at most (2026-12-20: 0.00%
+  changed, SSIM 1.0000). A finding like "changed no pixels" on a real variant
+  means the flag has no consumer or did not apply.
+- **Numbers confirm direction; eyes decide.** More edges can be more noise. Look
+  at the contact sheet before believing a delta.
+- **Cost numbers are relative**: forced frames on one machine. Pacing and
+  stalls are the frame-pacing spec's job (`webgpu-frame-pacing.spec.ts`).
+
+## For agents
+
+1. Run `gfx:measure` with the variant under work against the last baseline
+   run.
+2. Read `report.md` first: findings, then the variant table.
+3. Open `contact-sheet.png` with the image reader, and individual frames or
+   diffs from `report.md`'s links where a number moved.
+4. Quote the variant table and attach the contact sheet in the PR.
