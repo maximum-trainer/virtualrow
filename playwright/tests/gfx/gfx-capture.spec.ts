@@ -1,0 +1,200 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, expect, type Page } from '../../fixtures/crash-watch';
+import {
+  forceRender,
+  installRideHarness,
+  pinGpuGovernor,
+  pinTier,
+  readHealth,
+  startDemoRide,
+  waitForRideOutcome,
+} from '../helpers/engineRide';
+import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
+import { parseVariants, selectShots, surveyShots, type GfxShot, type GfxVariant } from '../../gfx/shots';
+
+/**
+ * Graphics-quality lab capture (docs/graphics-quality-lab.md).
+ *
+ * For every shot × flag variant: pin the tier, lighting, camera view and the
+ * graphics flags, freeze the scene, let it settle, photograph the canvas, then
+ * release the GPU governor pin and sample what the frame costs. Writes
+ *
+ *   <GFX_OUT>/<variant>/<shot>.png   the frame
+ *   <GFX_OUT>/<variant>/<shot>.json  flags applied, adapter, draws, GPU ms
+ *   <GFX_OUT>/run.json               the run's shots and variants
+ *
+ * `npm run gfx:report -- <GFX_OUT>` turns that into metrics and a comparison.
+ *
+ * Needs a hardware WebGPU adapter: the engine declines SwiftShader, and a
+ * declined shot is recorded as such rather than failing the run. Not part of
+ * CI; it runs on the laptop (`npm run gfx:capture`).
+ */
+
+const OUT = path.resolve(
+  process.env.GFX_OUT ?? path.join('reports', 'gfx', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')),
+);
+const SHOTS = surveyShots(process.env.GFX_SURVEY) ?? selectShots(process.env.GFX_SHOTS);
+const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
+const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
+const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
+
+
+test.use({
+  // Playwright's full Chromium by default (headful runs it, not the headless
+  // shell, so navigator.gpu is there). GFX_CHANNEL=chrome for Chrome Stable,
+  // PW_LOCAL_CHROME=/usr/bin/chromium for a system build.
+  ...(process.env.GFX_CHANNEL ? { channel: process.env.GFX_CHANNEL } : {}),
+  // Headful by default: Chrome's headless path on Linux does not land the
+  // WebGPU swap chain in screenshots (marketing-screenshots.spec.ts).
+  headless: process.env.GFX_HEADLESS === '1',
+  launchOptions: {
+    ...(process.env.PW_LOCAL_CHROME ? { executablePath: process.env.PW_LOCAL_CHROME } : {}),
+    args: [
+      '--enable-unsafe-webgpu',
+      ...(process.platform === 'linux' ? ['--enable-features=Vulkan', '--use-angle=vulkan'] : []),
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      ...(process.env.PW_EXTRA_CHROME_ARGS ?? '').split(/\s+/).filter((a) => a !== ''),
+    ],
+  },
+  viewport: null,
+});
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(() => {
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(
+    path.join(OUT, 'run.json'),
+    JSON.stringify({ startedAt: new Date().toISOString(), shots: SHOTS, variants: VARIANTS }, null, 2),
+  );
+});
+
+async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
+  await page.addInitScript(
+    ({ lighting, view, freeze, spec }) => {
+      try {
+        localStorage.setItem('virtualrow:conditions', lighting);
+        localStorage.setItem('virtualrow:camera-view', view);
+        // Pins the whole flag set the same way the 🐛 panel does; `none,...`
+        // makes the variant independent of the tier's defaults.
+        localStorage.setItem('virtualrow:gfx-features', spec);
+      } catch {
+        // Private mode would leave the defaults; the JSON records what applied.
+      }
+      (window as unknown as { __ROWER3D_FREEZE?: unknown }).__ROWER3D_FREEZE = freeze;
+    },
+    { lighting: shot.lighting, view: shot.view, freeze: { progress: shot.progress, time: shot.time }, spec: variant.spec },
+  );
+}
+
+const percentile = (values: number[], p: number): number | null => {
+  const sorted = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? null;
+};
+
+for (const variant of VARIANTS) {
+  for (const shot of SHOTS) {
+    test(`gfx ${variant.name} / ${shot.id}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const dir = path.join(OUT, variant.name);
+      fs.mkdirSync(dir, { recursive: true });
+      const record = (extra: Record<string, unknown>) =>
+        fs.writeFileSync(
+          path.join(dir, `${shot.id}.json`),
+          JSON.stringify({ shot, variant, capturedAt: new Date().toISOString(), ...extra }, null, 2),
+        );
+
+      const pageErrors: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+
+      await page.setViewportSize(shot.viewport);
+      await installRideHarness(page);
+      await pinGpuGovernor(page);
+      await pinTier(page, shot.tier);
+      await pinShot(page, shot, variant);
+      await startDemoRide(page);
+
+      if ((await waitForRideOutcome(page, 60_000)) !== 'ready') {
+        const health = await readHealth(page);
+        record({ outcome: 'declined', fallbackReason: health?.fallbackReason ?? 'unknown' });
+        test.skip(true, `engine declined (${health?.fallbackReason ?? 'unknown'}): needs a hardware WebGPU adapter`);
+        return;
+      }
+
+      const canvas = page.locator('.rower3d-canvas-container canvas').first();
+      await expect(canvas).toBeVisible({ timeout: 20_000 });
+
+      const settleStart = Date.now();
+      while (Date.now() - settleStart < SETTLE_MS) {
+        await forceRender(page);
+        await page.waitForTimeout(250);
+      }
+      await assertCanvasNotBlank(page, canvas);
+      // Everything but the canvas goes: HUD, mini-map, place captions, badges.
+      // `visibility` (not `display`) so no layout moves and the canvas, which
+      // re-asserts `visible`, still shows inside its hidden ancestors.
+      await page.addStyleTag({
+        content:
+          'body * { visibility: hidden !important; } ' +
+          '.rower3d-canvas-container, .rower3d-canvas-container canvas { visibility: visible !important; }',
+      });
+      await forceRender(page);
+      await page.waitForTimeout(300);
+      await canvas.screenshot({ path: path.join(dir, `${shot.id}.png`), animations: 'disabled', timeout: 30_000 });
+
+      // Release the governor pin and sample what this frame costs. The image
+      // is already taken, so a render-scale step from here on cannot touch it.
+      await page.evaluate(() => {
+        delete (window as unknown as { __ROWER3D_FORCE_GPU_MS?: number }).__ROWER3D_FORCE_GPU_MS;
+      });
+      const gpuMs: number[] = [];
+      const cpuMs: number[] = [];
+      for (let i = 0; i < COST_FRAMES; i += 1) {
+        await forceRender(page);
+        await page.waitForTimeout(16);
+        const frame = await page.evaluate(
+          () => (window as unknown as { __ROWER3D_FRAME_STATS?: { gpuMs?: number; cpuMs?: number } }).__ROWER3D_FRAME_STATS,
+        );
+        if (frame?.gpuMs !== undefined) gpuMs.push(frame.gpuMs);
+        if (frame?.cpuMs !== undefined) cpuMs.push(frame.cpuMs);
+      }
+
+      const probe = await page.evaluate(() => {
+        const w = window as unknown as Record<string, unknown>;
+        return {
+          features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
+          renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
+          health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+        };
+      });
+      const adapter = await page.evaluate(async () => {
+        const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<{ info?: Record<string, string> } | null> } }).gpu;
+        const a = await gpu?.requestAdapter();
+        return a?.info ? { vendor: a.info['vendor'], architecture: a.info['architecture'], description: a.info['description'] } : null;
+      });
+
+      record({
+        outcome: 'captured',
+        features: probe.features,
+        renderStats: probe.renderStats,
+        health: probe.health,
+        adapter,
+        cost: {
+          frames: COST_FRAMES,
+          gpuMsP50: percentile(gpuMs, 0.5),
+          gpuMsP95: percentile(gpuMs, 0.95),
+          cpuMsP50: percentile(cpuMs, 0.5),
+          cpuMsP95: percentile(cpuMs, 0.95),
+        },
+        pageErrors,
+      });
+
+      // A misspelt flag would silently photograph the wrong variant.
+      const unknownFlags = (probe.features as { unknown?: string[] } | null)?.unknown ?? [];
+      expect(unknownFlags, `unknown graphics flags in variant "${variant.name}"`).toEqual([]);
+    });
+  }
+}

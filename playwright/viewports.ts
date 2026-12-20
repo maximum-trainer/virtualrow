@@ -67,10 +67,16 @@ export const VISUAL_SPEC = '**/visual/*.spec.ts';
  */
 export const MARKETING_SCREENSHOTS_SPEC = '**/visual/marketing-screenshots.spec.ts';
 
+/**
+ * The graphics-quality lab capture (docs/graphics-quality-lab.md). Local, on a
+ * hardware GPU, through `playwright.config.gfx.ts` only.
+ */
+export const GFX_SPEC = '**/gfx/*.spec.ts';
+
 /** The matrix as Playwright projects, plus a `default` project for every other spec. */
 export function responsiveProjects(): Project[] {
   return [
-    { name: 'default', testIgnore: [RESPONSIVE_SPEC, ENDURANCE_SPEC, HEAVY_SPEC, VISUAL_SPEC] },
+    { name: 'default', testIgnore: [RESPONSIVE_SPEC, ENDURANCE_SPEC, HEAVY_SPEC, VISUAL_SPEC, GFX_SPEC] },
     ...RESPONSIVE_VIEWPORTS.map((v) => ({
       name: v.name,
       testMatch: RESPONSIVE_SPEC,
