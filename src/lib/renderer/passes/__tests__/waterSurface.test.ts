@@ -136,6 +136,12 @@ describe('broken-up surface (water-detail)', () => {
     expect(water).toMatch(/fn waterNoise\(p: vec2<f32>\) -> f32/);
     expect(water).toContain('WATER_GUST_DRIFT * frame.time');
   });
+
+  it('keeps ripples in a calm patch: seen from above, one patch fills the frame', () => {
+    expect(water).toContain('const WATER_GUST_CALM = 0.65;');
+    expect(water).toContain('waveScale = waveScale * mix(WATER_SWELL_CALM, 1.3, smoothstep(0.2, 0.8, gustNoise));');
+    expect(water).toContain('const WATER_SWELL_CALM = 0.7;');
+  });
 });
 
 describe('contact shading (water-contact)', () => {
