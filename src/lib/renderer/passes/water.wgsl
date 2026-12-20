@@ -158,6 +158,12 @@ const WATER_WARP_M = 5.0;
 const RIVER_BODY: vec3<f32> = vec3<f32>(0.048, 0.100, 0.095);
 const WATER_GUST_CALM = 0.65;
 const WATER_SWELL_CALM = 0.7;
+// `water-capillary` — the short ripples show in cat's paws this many metres
+// across, drifting with the gusts, with smoother water between (noise
+// below .x: none, above .y: all). One 34 m gust patch covers the whole
+// 16 m ripple zone, and evenly spread the three trains drew a crosshatch.
+const CAPILLARY_PAW_M = 3.5;
+const CAPILLARY_PAW_EDGE = vec2<f32>(0.3, 0.7);
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -219,7 +225,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // `water-capillary` — the short ripples near the camera (`plan/waterWaves.ts`),
   // each fading as it shrinks on screen; fwidth here, in uniform control flow.
   if (WATER_CAPILLARY) {
-    g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);
+    let paws = smoothstep(CAPILLARY_PAW_EDGE.x, CAPILLARY_PAW_EDGE.y, waterNoise(in.worldXZ / CAPILLARY_PAW_M - WATER_GUST_DRIFT * frame.time / CAPILLARY_PAW_M));
+    g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);
   }
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {

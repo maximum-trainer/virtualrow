@@ -480,6 +480,17 @@ golden chase (cap2); the crests are now short, dying away over about five
 wavelengths along their length, as a breeze's ripples do (cap3).
 `capillarySlope` is the CPU twin, under property tests. +0.00 to +0.02 ms.
 
+`water-capillary` in patches: a chase-route survey (640×360, close to a
+phone's frame) showed a crosshatch in the near water that went away without
+the flag (reports/gfx/survey5 vs survey6). Not aliasing: fading the trains
+earlier by pixel footprint (gone under 4 px a wavelength) changed nothing,
+so it was reverted. One 34 m gust patch covers the whole 16 m ripple zone,
+so the three trains lay evenly over it. The ripples now show in cat's paws
+about 3.5 m across that drift with the gusts (`CAPILLARY_PAW_M`). Measured as
+Laplacian energy in the bottom third of the survey frames: 39.5 without the
+ripples, 42.4 with them evenly, 41.0 in paws (reports/gfx/survey8), so about
+half the hatch is gone. No cost.
+
 Checked and kept: in the phone low shot (golden hour) the bridge turns
 from grey to terracotta with `sky-ibl` (bisect, reports/gfx/brg1). The
 piers face the low sun behind the camera and take its colour; off, the
