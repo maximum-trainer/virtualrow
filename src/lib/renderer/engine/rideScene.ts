@@ -710,7 +710,7 @@ export const createRideScene = async (
   // Gated by the same tier cap as the short-lived oar-splash pass.
   const puddleState = createPuddleDecalState();
   const puddlePassPending = tierCaps.drawOarSplash
-    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
+    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
 
   const postCaps: PostFxCaps = {
