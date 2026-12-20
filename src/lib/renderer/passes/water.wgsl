@@ -68,6 +68,8 @@ struct WaterFx {
   ripple: vec4<f32>,
   // #1601 — the shoreline field: corner (xy), side in metres (z), on (w).
   shoreField: vec4<f32>,
+  // #1600 — the live horizon panorama: the bake eye (xyz), on (w).
+  panorama: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
@@ -102,6 +104,58 @@ fn finishChequer(p: vec2<f32>) -> f32 {
 // the tier bakes none.
 @group(2) @binding(5) var shoreTex: texture_2d<f32>;
 const SHORE_FIELD_RANGE_M: f32 = 32.0;
+// #1600 — the horizon panorama (`plan/horizonPanorama.ts`): the kit scenery
+// round the horizon, as PANORAMA_SLICES perspective slices side by side,
+// alpha 0 where there is none; a clear 1×1 stand-in below medium.
+@group(2) @binding(6) var panoTex: texture_2d<f32>;
+
+// #1600 FR3 — what the panorama holds along the reflected ray `r` leaving
+// the water at `p`, parallax-corrected against the proxy cylinder round
+// the bake eye; alpha 0 where it holds nothing (the sky stands in).
+fn panoramaAt(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
+  if (fx.panorama.w < 0.5) { return vec4<f32>(0.0); }
+  let eye = fx.panorama.xyz;
+  var d = r;
+  let q = p.xz - eye.xz;
+  let a = dot(r.xz, r.xz);
+  let b = dot(q, r.xz);
+  let c = dot(q, q) - PANORAMA_PROXY_RADIUS_M * PANORAMA_PROXY_RADIUS_M;
+  let disc = b * b - a * c;
+  if (a > 1e-8 && disc >= 0.0) {
+    let t = (-b + sqrt(disc)) / a;
+    if (t > 0.0) { d = normalize(p + r * t - eye); }
+  }
+  let tau = 6.28318530718;
+  var az = atan2(d.x, -d.z);
+  if (az < 0.0) { az = az + tau; }
+  let k = min(floor(az / tau * PANORAMA_SLICES), PANORAMA_SLICES - 1.0);
+  let yaw = (k + 0.5) * tau / PANORAMA_SLICES;
+  let fwd = d.x * sin(yaw) - d.z * cos(yaw);
+  let right = d.x * cos(yaw) + d.z * sin(yaw);
+  if (fwd <= 1e-6) { return vec4<f32>(0.0); }
+  let tanUp = d.y / fwd;
+  if (tanUp > PANORAMA_TAN_TOP) { return vec4<f32>(0.0); }
+  let dims = vec2<f32>(textureDimensions(panoTex));
+  let half = 0.5 * PANORAMA_SLICES / dims.x;
+  let local = clamp(0.5 + 0.5 * right / fwd / PANORAMA_TAN_HALF, half, 1.0 - half);
+  let v = clamp((PANORAMA_TAN_TOP - tanUp) / (PANORAMA_TAN_TOP - PANORAMA_TAN_BOTTOM), 0.0, 1.0 - 0.5 / dims.y);
+  // A 3×3 grid of taps, kept inside this slice, wider down the slice than
+  // across: the bake's silhouette is hard-edged (alpha 0 or 1 per texel),
+  // and the laptop (12-20) showed it as hard, outlined patches on the
+  // water. A real far shore's reflection is smeared, most of all
+  // vertically.
+  let texel = vec2<f32>(PANORAMA_SLICES / dims.x, 1.0 / dims.y) * PANORAMA_BLUR_TEXELS;
+  var acc = vec4<f32>(0.0);
+  for (var i = 0; i < 9; i = i + 1) {
+    let o = vec2<f32>(f32(i % 3) - 1.0, (f32(i / 3) - 1.0) * 2.0) * texel;
+    let uv = vec2<f32>(
+      (k + clamp(local + o.x, half, 1.0 - half)) / PANORAMA_SLICES,
+      clamp(v + o.y, 0.0, 1.0 - 0.5 / dims.y),
+    );
+    acc = acc + textureSampleLevel(panoTex, kelvinSampler, uv, 0.0);
+  }
+  return acc / 9.0;
+}
 
 // #1601 — (metres to the shore, canopy cover) at `p`; (1e3, 0) off the field.
 fn shoreFieldAt(p: vec2<f32>) -> vec2<f32> {
@@ -265,9 +319,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);
-  // #894 FR4 — at extra-high, the bank and the buildings the reflected ray
+  // #894 FR4 — from medium up, the bank and the buildings the reflected ray
   // meets stand in for the sky along it.
-  var reflected = sky;
+  // #1600 FR3 / FR4 — where nothing nearer is hit, the horizon panorama
+  // (the kit's trees, buildings and hills) stands in for the sky along the
+  // perturbed reflected ray. The #1190 near-bank fade applies to it too.
+  let nearGuard = smoothstep(0.5, 3.0, shoreDist);
+  // The panorama is looked up along a calmer normal than the one that
+  // lights the surface: the full wave normal swung the ray between the far
+  // shore and the open sky and broke the shore into blobs (laptop, 12-20).
+  let rPano = reflect(-v, normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, PANORAMA_NORMAL_SHARE)));
+  let pano = panoramaAt(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.0), rPano.z)));
+  // The bake writes opaque texels over a clear (0, 0, 0, 0) target, so a
+  // filtered sample is premultiplied: blending it as straight alpha mixed
+  // black into every edge (the dark outlines seen on the laptop, 12-20).
+  var reflected = sky * (1.0 - pano.a * nearGuard) + pano.rgb * nearGuard;
   if (fx.flags.z > 0.5 && camDist < 400.0) {
     let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
     // #1190 FR1 — on a water fragment close to a bank the reflected ray is
@@ -276,8 +342,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // dark blob on open water. Fade the SSR contribution out over the
     // first 3 m of shore distance, so near-bank water uses the sky and
     // only open water keeps the mirror.
-    let ssrGuard = smoothstep(0.5, 3.0, shoreDist);
-    reflected = mix(sky, hit.rgb, hit.a * ssrGuard);
+    reflected = mix(reflected, hit.rgb, hit.a * nearGuard);
   }
   // #1190 FR2 — a reflection must never read darker than 0.5× the local
   // water colour, so a shadowed canopy pixel can't paint an inky patch.
