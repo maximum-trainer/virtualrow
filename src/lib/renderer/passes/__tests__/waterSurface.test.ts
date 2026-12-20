@@ -65,3 +65,19 @@ describe('water body colour (#734, #732 FR4)', () => {
     expect(water).toContain('let body = WATER_BODY * lighting.waterTint.rgb');
   });
 });
+
+describe('kit reflections (water-reflections)', () => {
+  const water = read('water.wgsl');
+
+  it('marches tight, and only one march per fragment, when the kit is in the capture', () => {
+    expect(water).toContain('let kit = fx.flags.w > 0.5;');
+    expect(water).toContain('hit = ssrHitTight(in.worldPos, rr);');
+    expect(water).toContain('hit = ssrHit(in.worldPos, rr);');
+    expect(water).not.toMatch(/select\(ssrHit/);
+  });
+
+  it('fades the kit reflection out on the water right under the chase camera', () => {
+    expect(water).toContain('const KIT_SSR_NEAR_M = 8.0;');
+    expect(water).toContain('smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist)');
+  });
+});

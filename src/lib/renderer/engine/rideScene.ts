@@ -134,6 +134,7 @@ import {
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
+import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
 import { createFrameUniforms } from './frameUniforms';
@@ -757,24 +758,12 @@ export const createRideScene = async (
       : null;
   targets.connectSsr(waterSsrCapture);
 
-  const passes: Pass[] = [
-    shadowStage,
-    skyPass,
-    ...(cloudsPass ? [cloudsPass] : []),
-    bankPass,
-    sceneryPass,
-    ...(waterSsrCapture ? [waterSsrCapture] : []),
-    waterPass,
-    ...(waterDebugPass ? [waterDebugPass] : []),
-    boatPass,
-    sceneryMeshPass,
-    ...(rainPass ? [rainPass] : []),
-    ...(wakePass ? [wakePass] : []),
-    ...(oarSplashPass ? [oarSplashPass] : []),
-    ...(puddlePass ? [puddlePass] : []),
-    ...(msaaResolvePass ? [msaaResolvePass] : []),
-    postFx.pass,
-  ];
+  // `water-reflections` — the opaque kit ahead of the SSR capture (`framePasses.ts`).
+  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass };
+  const waterReflections = opts.graphicsFeatures?.['water-reflections'] === true;
+  const reflectKit = kitReflects(waterReflections, passSet);
+  sceneryMeshPass.setTranslucentDeferred(reflectKit);
+  const passes: Pass[] = framePasses(passSet, waterReflections);
   // #584 AC3: GPU frame-time timer. null on adapters without `timestamp-query`
   // (CI's SwiftShader among them), where gpuMs stays 0 and the frame is
   // unchanged.
@@ -1084,7 +1073,7 @@ export const createRideScene = async (
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by

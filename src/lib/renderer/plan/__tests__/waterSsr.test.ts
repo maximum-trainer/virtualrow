@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mat4, mat4LookAt, mat4Multiply, mat4Perspective } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
-import { SSR_STEPS, WATER_SSR_WGSL, linearDepth, ssrMarch, ssrStepDistance } from '../waterSsr';
+import { SSR_STEPS, SSR_THICKNESS_M, WATER_SSR_WGSL, linearDepth, ssrMarch, ssrStepDistance, ssrTightThickness } from '../waterSsr';
 
 const camera = () => {
   const proj = mat4Perspective(mat4(), (60 * Math.PI) / 180, 16 / 9, 0.1, 1000);
@@ -47,5 +47,45 @@ describe('waterSsr (#894 FR4)', () => {
 
   it('declares the shader twin', () => {
     expect(WATER_SSR_WGSL).toContain('fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
+  });
+
+  describe('tight thickness (water-reflections)', () => {
+    it('grows with the step, from a quarter metre', () => {
+      expect(ssrTightThickness(0.1)).toBe(0.25);
+      expect(ssrTightThickness(4)).toBe(8);
+      // Never thinner than the old fixed slab past a long step.
+      expect(ssrTightThickness(ssrStepDistance(SSR_STEPS - 1) - ssrStepDistance(SSR_STEPS - 2))).toBeGreaterThan(SSR_THICKNESS_M);
+    });
+
+    it('does not report a thin oar the ray passes well behind (the speckle)', () => {
+      const { proj, viewProj } = camera();
+      // An oar 2 m ahead covers the lower screen; the ray from the water
+      // 4 m ahead starts and stays metres behind it, never touching it.
+      const oar = (_u: number, v: number) => (v > 0.45 ? ndcAt(proj, 2) : 1);
+      const p: [number, number, number] = [0, 0, -4];
+      const toP = [0, -1.5, -4];
+      const l = Math.hypot(...toP);
+      const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
+      const loose = ssrMarch(p, r, viewProj, proj, oar);
+      const tight = ssrMarch(p, r, viewProj, proj, oar, ssrTightThickness);
+      expect(loose).not.toBeNull();
+      expect(tight).toBeNull();
+    });
+
+    it('still finds the building across the water', () => {
+      const { proj, viewProj } = camera();
+      const wall = (_u: number, v: number) => (v < 0.55 ? ndcAt(proj, 30) : 1);
+      const p: [number, number, number] = [0, 0, -12];
+      const toP = [0, -1.5, -12];
+      const l = Math.hypot(...toP);
+      const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
+      expect(ssrMarch(p, r, viewProj, proj, wall, ssrTightThickness)).not.toBeNull();
+    });
+
+    it('declares the tight shader twin beside the loose one', () => {
+      expect(WATER_SSR_WGSL).toContain('fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
+      expect(WATER_SSR_WGSL).toContain('fn ssrHitTight(p: vec3<f32>, r: vec3<f32>) -> vec4<f32>');
+      expect(WATER_SSR_WGSL).toContain('max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)');
+    });
   });
 });

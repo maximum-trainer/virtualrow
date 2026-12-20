@@ -480,6 +480,43 @@ describe('createSceneryMeshPass', () => {
       expect(setPipeline.mock.calls[0]![0]).not.toBe(setPipeline.mock.calls[1]![0]);
     });
 
+    it('defers the translucent draws to their own pass, after the water (water-reflections)', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(makeInput({ id: 'hull', maxInstances: 4 }));
+      const ghost = { model: mat4Identity(mat4()), tint: [0.6, 1, 0.3, 1] as const, alpha: 0.6 };
+      p.setInstances('hull', [mat4Identity(mat4()), ghost]);
+      p.setTranslucentDeferred(true);
+      const main = encode(p);
+      expect(main.drawIndexed.mock.calls.map((c) => [c[1], c[4] ?? 0])).toEqual([[1, 0]]);
+      expect(main.setPipeline).toHaveBeenCalledTimes(1);
+      const later = makePass();
+      p.translucentPass.encode({
+        encoder: { beginRenderPass: vi.fn(() => later.pass) },
+        swapView: {},
+        depthView: {},
+      } as unknown as Parameters<typeof p.encode>[0]);
+      expect(p.translucentPass.name).toBe('sceneryMesh-translucent');
+      expect(later.drawIndexed.mock.calls.map((c) => [c[1], c[4] ?? 0])).toEqual([[1, 1]]);
+      expect(later.setPipeline).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the translucent pass idle while the draws stay in the main pass', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(makeInput({ id: 'hull', maxInstances: 4 }));
+      p.setInstances('hull', [mat4Identity(mat4()), { model: mat4Identity(mat4()), tint: [0.6, 1, 0.3, 1], alpha: 0.6 }]);
+      const begin = vi.fn(() => makePass().pass);
+      p.translucentPass.encode({ encoder: { beginRenderPass: begin }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+      expect(begin).not.toHaveBeenCalled();
+      expect(encode(p).drawIndexed).toHaveBeenCalledTimes(2);
+      // Deferred, but nothing translucent: no pass at all.
+      p.setInstances('hull', [mat4Identity(mat4())]);
+      p.setTranslucentDeferred(true);
+      p.translucentPass.encode({ encoder: { beginRenderPass: begin }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+      expect(begin).not.toHaveBeenCalled();
+    });
+
     it('builds the translucent pipeline with alpha blending and no depth write', async () => {
       const { device } = makeDevice();
       await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });

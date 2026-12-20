@@ -431,6 +431,18 @@
       "binding": 0,
       "name": "instances",
       "resourceType": 1
+    },
+    {
+      "group": 2,
+      "binding": 0,
+      "name": "cutoutTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 1,
+      "name": "cutoutSampler",
+      "resourceType": 4
     }
   ],
   "sky.wgsl": [
