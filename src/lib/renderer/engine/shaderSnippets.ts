@@ -420,3 +420,51 @@ export const HORIZON_BLEND: GPUBlendState = {
   // Keep the target's alpha opaque whatever the fragment's is.
   alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
 };
+
+/**
+ * `bank-detail` on the kit — the bank's grass look (dry patches ~20 m,
+ * clumps ~2 m near the camera, a ~60 m tone wander, saturation pulled back)
+ * on plain green kit ground: bridge-ramp embankments, sedge mats, lawns.
+ * Those are one flat colour per model, so a 100 m embankment read as a
+ * painted wall. Projected on the plane the face is closest to, so a batter
+ * gets it as well as a top. The constants are `bank.wgsl`'s, so kit ground
+ * and the bank beside it dry out alike.
+ */
+export const KIT_GRASS_WGSL = /* wgsl */ `
+const KIT_GRASS_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
+const KIT_GRASS_DRY_SHARE = 0.65;
+const KIT_GRASS_SATURATION = 0.7;
+
+fn kitGrassHash(p: vec2<f32>) -> f32 {
+  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+fn kitGrassNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = kitGrassHash(i);
+  let b = kitGrassHash(i + vec2<f32>(1.0, 0.0));
+  let c = kitGrassHash(i + vec2<f32>(0.0, 1.0));
+  let d = kitGrassHash(i + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Plain kit grass: clearly green, and dark as ground is (not a painted sign).
+fn isKitGrass(c: vec3<f32>) -> bool {
+  return c.g > c.r * 1.15 && c.g > c.b * 1.2 && dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) < 0.4;
+}
+
+fn kitGrassDetail(col: vec3<f32>, worldPos: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
+  let a = abs(n);
+  let p = select(select(worldPos.xy, worldPos.zy, a.x > a.z), worldPos.xz, a.y > 0.6);
+  let near = 1.0 - smoothstep(90.0, 320.0, dist);
+  let patchN = kitGrassNoise(p / 19.0) * 0.7 + kitGrassNoise(p / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
+  let dry = smoothstep(0.4, 0.66, patchN);
+  var c = mix(col, col * KIT_GRASS_DRY_TINT, dry * KIT_GRASS_DRY_SHARE);
+  let clumps = mix(1.0, 0.7 + 0.5 * kitGrassNoise(p / 1.8 + vec2<f32>(2.7, 0.4)), near);
+  let wander = 0.9 + 0.2 * kitGrassNoise(p / 61.0 + vec2<f32>(8.8, 3.3));
+  c = c * clumps * wander;
+  return mix(vec3<f32>(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))), c, KIT_GRASS_SATURATION);
+}
+`;

@@ -767,9 +767,16 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
   it('compiles each flag into a WGSL constant, off when omitted', async () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(sceneryFeatureWgsl(undefined)).toBe('const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\n');
+    expect(sceneryFeatureWgsl(undefined)).toBe(
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\n',
+    );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
-    expect(sceneryFeatureWgsl(on)).toBe('const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\n');
+    expect(sceneryFeatureWgsl(on)).toBe(
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\n',
+    );
+    // `bank-detail` carries its grass onto the kit's grassy ground.
+    const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
+    expect(sceneryFeatureWgsl(bank)).toContain('const KIT_GRASS: bool = true;');
     // Cards get alpha-to-coverage only where the scene is multisampled.
     const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
     expect(sceneryFeatureWgsl(cards, 4)).toContain('const CARD_A2C: bool = true;');
@@ -1346,5 +1353,31 @@ describe('kit window detection', () => {
     expect(sceneryMeshWgsl).toContain('const WINDOW_MIN_B = 0.3;');
     expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_G = 4.5;');
     expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_R = 10.0;');
+  });
+});
+
+describe('kit grass (bank-detail on kit ground)', () => {
+  it('mottles only plain green kit ground: not leaves, textures, buildings or blades', () => {
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GRASS');
+    expect(at).toBeGreaterThan(0);
+    const guard = sceneryMeshWgsl.slice(at, sceneryMeshWgsl.indexOf('{', at));
+    for (const term of ['!leaf', '!textured', 'paint.w < 0.5', 'paint.x < 0.5', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
+    expect(sceneryMeshWgsl).toContain('albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);');
+  });
+
+  it('matches the bank: the same dry tint, dry share and saturation as bank-detail', async () => {
+    const { KIT_GRASS_WGSL } = await import('../../engine/shaderSnippets');
+    const bank = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../bank.wgsl'), 'utf8');
+    const value = (src: string, name: string): string => src.match(new RegExp(`const ${name}[^=]*= ([^;]+);`))?.[1] ?? 'missing';
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_DRY_TINT')).toBe(value(bank, 'BANK_DRY_TINT'));
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_DRY_SHARE')).toBe(value(bank, 'BANK_DRY_SHARE'));
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_SATURATION')).toBe(value(bank, 'BANK_SATURATION'));
+  });
+
+  it('parses with the scenery shader, and is linked into it', async () => {
+    const { KIT_GRASS_WGSL } = await import('../../engine/shaderSnippets');
+    expect(() => new WgslReflect(KIT_GRASS_WGSL)).not.toThrow();
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../sceneryMesh.ts'), 'utf8');
+    expect(src).toContain('KIT_GRASS_WGSL');
   });
 });

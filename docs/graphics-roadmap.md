@@ -304,6 +304,13 @@ bank and ground were one flat, saturated green. Dry straw patches (~20 m),
 darker clumps (~2 m, near only) and a tone wander, then saturation × 0.7.
 A modest gain: the bank is ~10 px tall in most shots. GPU +2 % (0.02–0.05 ms).
 A stopgap until `bank-grass` (instanced kit grass clumps, GLB-first).
+The same flag now carries that grass onto plain green kit ground
+(`KIT_GRASS_WGSL`): bridge-ramp embankments (`c26`), sedge mats and lawns
+were one flat colour per model, so a 100 m embankment read as a painted
+wall. Untextured, non-leaf, non-building vertices that are clearly green
+and ground-dark take the bank's three noise scales and saturation,
+projected on the face's nearest plane so batters get them too. A/B twice
+(grassoff/grasson 1-2): GPU within noise (+0.00 to +0.01 ms).
 
 `sky-world` (added to the plan, phase 1, **experimental**, from `low`): the
 sky dome was a screen-space gradient (bottom of the screen to the top, at

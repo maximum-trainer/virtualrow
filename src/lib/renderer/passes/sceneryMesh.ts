@@ -19,6 +19,7 @@ import type { ShadowResources } from './bank';
 import {
   AERIAL_FOG_WGSL,
   HORIZON_HAZE_WGSL,
+  KIT_GRASS_WGSL,
   lightingBindingWgsl,
   SAMPLE_SHADOW_WGSL,
   SHADOW_UNIFORMS_WGSL,
@@ -574,7 +575,8 @@ export interface CreateSceneryMeshPassOptions {
 export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, sampleCount = 1): string =>
   `const SKY_IBL: bool = ${graphics?.['sky-ibl'] === true};\n` +
   `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n` +
-  `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n`;
+  `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n` +
+  `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its
@@ -673,7 +675,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
