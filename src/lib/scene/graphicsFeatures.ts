@@ -59,6 +59,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'terrain-splat',
   'water-shoreline',
   'water-detail',
+  'bank-detail',
   'water-reflections',
   'kit-textured',
   'dynamic-resolution',
@@ -145,6 +146,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Breaks the regular wave bands into wind-gust patches and bent crests (same wave table, no extra trains)',
   },
+  'bank-detail': {
+    minTier: 'low',
+    phase: 3,
+    status: 'experimental',
+    summary: 'Grass bank with dry patches, darker clumps and a natural saturation instead of one flat green',
+  },
   'water-reflections': {
     minTier: 'medium',
     phase: 4,
@@ -191,6 +198,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
   'water-detail': partial['water-detail'] === true,
+  'bank-detail': partial['bank-detail'] === true,
   'water-reflections': partial['water-reflections'] === true,
   'kit-textured': partial['kit-textured'] === true,
   'dynamic-resolution': partial['dynamic-resolution'] === true,

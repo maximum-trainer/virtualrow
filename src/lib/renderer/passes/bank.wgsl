@@ -198,6 +198,12 @@ fn fieldPattern(worldXZ: vec2<f32>, dist: f32, inventedHedges: f32) -> vec4<f32>
 }
 
 // Smooth value noise, 0..1, one lattice cell per unit.
+// `bank-detail` — straw-dry grass (a multiplier on green), how far a dry
+// patch goes towards it, and the saturation kept.
+const BANK_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
+const BANK_DRY_SHARE = 0.65;
+const BANK_SATURATION = 0.7;
+
 fn valueNoise(p: vec2<f32>) -> f32 {
   let i = floor(p);
   let f = fract(p);
@@ -456,6 +462,20 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   col = col * boost;
   // #1185 FR6 — the grass and bank follow the season the trees are in.
   col = seasonalGround(col, u32(grass.season + 0.5));
+  // `bank-detail` — real grass is not one green: it dries to straw in
+  // patches, grows in darker clumps and is less saturated than a lawn
+  // swatch. Three scales of value noise: dry patches (~20 m), clumps
+  // (~2 m, near only: they fade with the texture past the middle
+  // distance) and a tone wander (~60 m). Then pull the saturation back.
+  if (BANK_DETAIL) {
+    let patchN = valueNoise(in.worldXZ / 19.0) * 0.7 + valueNoise(in.worldXZ / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
+    let dry = smoothstep(0.4, 0.66, patchN);
+    col = mix(col, col * BANK_DRY_TINT, dry * BANK_DRY_SHARE);
+    let clumps = mix(1.0, 0.7 + 0.5 * valueNoise(in.worldXZ / 1.8 + vec2<f32>(2.7, 0.4)), 1.0 - farTex);
+    let wander = 0.9 + 0.2 * valueNoise(in.worldXZ / 61.0 + vec2<f32>(8.8, 3.3));
+    col = col * clumps * wander;
+    col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);
+  }
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring
   // the term `floraSolid.wgsl` and `sceneryMesh.wgsl` already use. The

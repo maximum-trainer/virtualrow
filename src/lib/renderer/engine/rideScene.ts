@@ -568,7 +568,7 @@ export const createRideScene = async (
   const bankGrassProfile: SceneryProfile = explicitProfile ?? dominantGrassProfile(null);
   const bankGrassStrength = shaderGrassStrengthFor((opts.tier ?? 'medium') as PerformanceMode);
   const bankPassPending = createBankPass({
-    device,
+    device, graphics: opts.graphicsFeatures,
     format,
     frameUniforms,
     lightingUniforms,

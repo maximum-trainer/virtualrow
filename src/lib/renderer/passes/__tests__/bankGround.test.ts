@@ -254,3 +254,26 @@ describe('the ground from the map land cover (#764 FR1-FR3, FR9)', () => {
     expect(wgsl).toContain('case 5u, 9u, 11u: { w.a.w = 1.0; }');
   });
 });
+
+describe('bank detail (bank-detail)', () => {
+  const bank = read('bank.wgsl');
+
+  it('compiles the flag into the shader as a constant, off when omitted', async () => {
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(bankFeatureWgsl(undefined)).toBe('const BANK_DETAIL: bool = false;\n');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toBe('const BANK_DETAIL: bool = true;\n');
+    expect(read('bank.ts')).toContain('const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL');
+  });
+
+  it('varies the grass after the season tint and before the light: dry patches, clumps, less saturation', () => {
+    const detail = bank.indexOf('if (BANK_DETAIL) {');
+    expect(detail).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
+    expect(detail).toBeLessThan(bank.indexOf('let shaded = col * shade;'));
+    expect(bank).toContain('col = mix(col, col * BANK_DRY_TINT, dry * BANK_DRY_SHARE);');
+    expect(bank).toContain('col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);');
+    // The clumps fade with the texture past the middle distance, so far
+    // ground does not shimmer.
+    expect(bank).toMatch(/let clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
+  });
+});

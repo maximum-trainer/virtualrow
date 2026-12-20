@@ -216,6 +216,16 @@ crests, calm and ruffled stretches. Colourfulness +4.8 %, GPU +1.1 %
 (+0.02 ms on the phone shots). Lake polygon water now shares the strip's
 pipeline, so it gets every water flag too (it had not compiled since #894).
 
+`bank-detail` (added to the plan, phase 3, **experimental**, from `low`): the
+bank and ground were one flat, saturated green. Dry straw patches (~20 m),
+darker clumps (~2 m, near only) and a tone wander, then saturation × 0.7.
+A modest gain: the bank is ~10 px tall in most shots. GPU +2 % (0.02–0.05 ms).
+A stopgap until `bank-grass` (instanced kit grass clumps, GLB-first).
+
+`aerial-perspective`: largely in place already. `applyFog` in-scatters the
+sky's horizon colour by distance, with wavelength-dependent extinction and a
+Mie glow toward the sun at medium and up (#893 FR2). Not worth a second pass.
+
 Note on `dynamic-resolution` (phase 6): the render-scale governor
 (#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
 on integrated GPUs. What is left is tuning it on a phone.
