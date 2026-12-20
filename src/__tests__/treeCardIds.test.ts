@@ -13,7 +13,7 @@ const RUNGS = ['', '.lod1', '.lod0_hq', '.far'];
 
 interface GltfJson {
   images?: { uri?: string }[];
-  materials?: { name?: string; extras?: { leaf?: boolean; card?: boolean } }[];
+  materials?: { name?: string; extras?: { leaf?: boolean; card?: boolean }; pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
 }
 
 const json = (file: string): GltfJson => {
@@ -39,6 +39,17 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
     }
   });
 
+  const palette = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/scenery/palette.json'), 'utf8')) as {
+    biomes: Record<string, { swatches: { srgbHex: string }[] }>;
+  };
+  const KIT_SWATCHES = new Set(Object.values(palette.biomes).flatMap((b) => b.swatches.map((w) => w.srgbHex.toLowerCase())));
+  const srgbHex = (linear: readonly number[]): string =>
+    '#' +
+    linear
+      .slice(0, 3)
+      .map((c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0'))
+      .join('');
+
   it('tags the leaves as cards on the shared atlas, in the CAD tree’s leaf colours', () => {
     for (const id of ids) {
       const cards = json(path.join(CARDS, `${id}.glb`));
@@ -48,7 +59,13 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
       expect(leaves.length, id).toBeGreaterThan(0);
       for (const m of leaves) expect(m.extras?.card, `${id} ${m.name}`).toBe(true);
       const cadLeaves = new Set((cad.materials ?? []).filter((m) => m.name?.startsWith('leaf:')).map((m) => m.name));
-      for (const m of leaves) expect(cadLeaves.has(m.name), `${id} ${m.name}`).toBe(true);
+      if (cadLeaves.size > 0) {
+        for (const m of leaves) expect(cadLeaves.has(m.name), `${id} ${m.name}`).toBe(true);
+      } else {
+        // A clump the kit draws without leaf materials (the reed bed's straw
+        // sticks): its cards take colours from the kit palette instead.
+        for (const m of leaves) expect(KIT_SWATCHES.has(srgbHex(m.pbrMetallicRoughness?.baseColorFactor ?? [])), `${id} ${m.name}`).toBe(true);
+      }
     }
     expect(fs.existsSync(path.join(ROOT, 'public/assets/flora/leaf-cards.png'))).toBe(true);
   });

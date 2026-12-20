@@ -27,6 +27,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
+import { quadMesh, reedClump } from './tree-cards/reedGen.mjs';
 import { BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from './tree-cards/leafAtlas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -189,6 +190,60 @@ const buildRung = async (id, cad, habit, rung) => {
   return { bytes: withJson(glb, json), cards: tree.cards.length, triangles };
 };
 
+/**
+ * Reed beds as cards (the CAD clump is sixteen square straw sticks): blades
+ * in a kit green, plumes in the kit's reed-head colour, per rung the CAD
+ * clump has. Both are leaf cards, so they sway, cut out and take the season
+ * (reeds are evergreen: they stay through winter).
+ */
+export const REEDS = {
+  'e11-reed-bed-clump': { blade: '#5E7A46', plume: '#C8BC9A', radius: 0.55 },
+};
+const REED_RUNGS = { '': 8, '.lod0_hq': 14 };
+
+const srgbToLinear = (hex) =>
+  [0, 2, 4].map((i) => {
+    const c = parseInt(hex.slice(1 + i, 3 + i), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+
+const buildReedRung = async (id, cad, reed, count) => {
+  const { blades, plumes } = reedClump({ height: cad.height, radius: reed.radius, count }, seedOf(id) + count);
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const mesh = doc.createMesh(id);
+  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  for (const [name, quads, hex] of [['leaf:reed', blades, reed.blade], ['leaf:reed-plume', plumes, reed.plume]]) {
+    const geom = quadMesh(quads);
+    const mat = doc
+      .createMaterial(name)
+      .setBaseColorFactor([...srgbToLinear(hex), 1])
+      .setMetallicFactor(0)
+      .setRoughnessFactor(0.8)
+      .setAlphaMode('MASK')
+      .setAlphaCutoff(0.5);
+    mat.setExtras({ leaf: true, card: true });
+    mesh.addPrimitive(
+      doc
+        .createPrimitive()
+        .setAttribute('POSITION', accessor('VEC3', new Float32Array(mm(Array.from(geom.positions)))))
+        .setAttribute('NORMAL', accessor('VEC3', geom.normals))
+        .setAttribute('TEXCOORD_0', accessor('VEC2', geom.uvs))
+        .setIndices(accessor('SCALAR', geom.indices))
+        .setMaterial(mat),
+    );
+  }
+  doc.createScene().addChild(doc.createNode(id).setMesh(mesh));
+  await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
+  const glb = Buffer.from(await io.writeBinary(doc));
+  const json = readJson(glb);
+  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
+  json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+  json.textures = [{ sampler: 0, source: 0 }];
+  for (const m of json.materials) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
+  return { bytes: withJson(glb, json), cards: blades.length + plumes.length };
+};
+
 const main = async () => {
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
@@ -204,7 +259,7 @@ const main = async () => {
   await sharp(Buffer.from(atlas.data), { raw: { width: atlas.width, height: atlas.height, channels: 4 } })
     .png({ compressionLevel: 9, palette: false })
     .toFile(ATLAS);
-  const coverage = [0, 1, 2, 3, 4, 5, 6, 7].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
+  const coverage = [0, 1, 2, 3, 4, 5, 6, 7, 11].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
   console.log(`atlas  ${path.relative(ROOT, ATLAS)}  coverage per tile ${coverage}`);
 
   const built = [];
@@ -228,6 +283,22 @@ const main = async () => {
       console.log(`${id.padEnd(36)} ${cad.height.toFixed(1)} m × ⌀${(cad.crownRadius * 2).toFixed(1)} m  ${summary.join(' · ')}`);
       built.push(id);
     }
+  }
+  for (const [id, reed] of Object.entries(REEDS)) {
+    if (prefixes.length > 0 && !prefixes.some((p) => id.startsWith(p))) {
+      if (fs.existsSync(path.join(OUT, `${id}.glb`))) built.push(id);
+      continue;
+    }
+    const cad = await readCadTree(id);
+    const summary = [];
+    for (const [suffix, count] of Object.entries(REED_RUNGS)) {
+      if (suffix && !fs.existsSync(path.join(TIER_E, `${id}${suffix}.glb`))) continue;
+      const out = await buildReedRung(id, cad, reed, count);
+      fs.writeFileSync(path.join(OUT, `${id}${suffix}.glb`), out.bytes);
+      summary.push(`${suffix || 'lod0'} ${out.cards} cards ${(out.bytes.length / 1024).toFixed(0)} KB`);
+    }
+    console.log(`${id.padEnd(36)} ${cad.height.toFixed(1)} m  ${summary.join(' · ')}`);
+    built.push(id);
   }
   built.sort();
   fs.writeFileSync(
