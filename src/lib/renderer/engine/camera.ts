@@ -419,6 +419,12 @@ export const cameraTarget = (
       boat[1]! + COCKPIT_LOOK_HEIGHT_METRES,
       boat[2]! - tangent[2]! * COCKPIT_LOOK_METRES,
     );
+    // `camera-framing` — looking 11° down, the cockpit's water ran to the
+    // top of a wide stage: no bank, no sky (reports/gfx/surv14). Raise the
+    // aim to the same horizon as the chase. The chase's waterline floor
+    // (the boat far below the eye) does not apply: the stern deck is under
+    // the eye and stays in frame (`cameraFraming.test.ts`).
+    if (framing === true) aimForHorizon(out, FRAMED_HORIZON_NDC, -1);
     return out;
   }
 

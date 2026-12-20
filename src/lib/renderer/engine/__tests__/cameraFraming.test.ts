@@ -104,8 +104,29 @@ describe('camera-framing', () => {
     for (const aspect of [WIDE, PHONE]) {
       expect(Array.from(target(aspect, true).position)).toEqual(Array.from(target(aspect, false).position));
     }
-    for (const view of ['bow', 'stern', 'high', 'cockpit'] as const) {
+    for (const view of ['bow', 'stern', 'high'] as const) {
       expect(Array.from(target(WIDE, true, view).lookAt)).toEqual(Array.from(target(WIDE, false, view).lookAt));
+    }
+  });
+
+  it('cockpit: the rower facing astern sees the banks and sky, the stern deck still in frame', () => {
+    // The cockpit looked 11° down from 1.05 m: on a wide stage the water ran
+    // to the top edge, with no bank or sky (reports/gfx/surv14, cock1).
+    const astern = vec3(0, 0, -1);
+    for (const aspect of [WIDE, 16 / 9, PHONE]) {
+      const before = target(aspect, false, 'cockpit');
+      const after = target(aspect, true, 'cockpit');
+      expect(Array.from(after.position)).toEqual(Array.from(before.position));
+      const was = horizonY(before, aspect, vec3(), astern);
+      const now = horizonY(after, aspect, vec3(), astern);
+      // Down to the target where it stood above it; a portrait phone's is already lower.
+      if (was > FRAMED_HORIZON_NDC) expect(now, `aspect ${aspect}`).toBeCloseTo(FRAMED_HORIZON_NDC, 3);
+      else expect(now).toBeCloseTo(was, 6);
+      expect(now).toBeGreaterThanOrEqual(Math.min(was, FRAMED_HORIZON_NDC) - 1e-3);
+      // Never above the horizon: the look-at stays under the eye.
+      expect(after.lookAt[1]!).toBeLessThan(after.position[1]!);
+      // The stern deck, 2.5 m astern at deck height, stays inside the stage.
+      expect(ndcY(viewProjOf(after, aspect), [0, 0.25, -2.5])).toBeGreaterThan(-1);
     }
   });
 
