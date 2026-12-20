@@ -66,7 +66,7 @@ describe('water body colour (#734, #732 FR4)', () => {
     const [r, g, b] = WATER_BODY_COLOUR;
     expect(WATER_SURFACE_WGSL).toContain(`const WATER_BODY: vec3<f32> = vec3<f32>(${r.toFixed(3)}, ${g.toFixed(3)}, ${b.toFixed(3)});`);
     const water = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'water.wgsl'), 'utf8');
-    expect(water).toContain('let body = WATER_BODY * lighting.waterTint.rgb');
+    expect(water).toContain('let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);');
   });
 });
 
@@ -110,6 +110,38 @@ describe('shoreline (water-shoreline)', () => {
     expect(water).toContain('reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);');
     // The band's width wanders along the bank, not a ruled line.
     expect(water).toContain('let width = SHORE_MIRROR_M * (0.7 + 0.6 * wander);');
+  });
+});
+
+describe('river-coloured body (water-body)', () => {
+  const water = read('water.wgsl');
+  const rgb = (name: string): number[] => {
+    const m = new RegExp(`const ${name}: vec3<f32> = vec3<f32>\\(([^)]*)\\);`).exec(water);
+    expect(m).not.toBeNull();
+    return m![1]!.split(',').map(Number);
+  };
+  const luma = ([r, g, b]: number[]): number => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+
+  it('compiles the flag into the shader beside the other water flags', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_BODY_NATURAL: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-body').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_BODY_NATURAL: bool = true;');
+    expect(waterFeatureWgsl(on)).toContain('const WATER_DETAIL: bool = false;');
+  });
+
+  it('swaps the pool cyan for a dark, less saturated river body, keeping the per-type tint', () => {
+    expect(water).toContain('let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);');
+    expect(water).toContain('let body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);');
+    const river = rgb('RIVER_BODY');
+    // Seen from above the body is most of the pixel: it must be dark enough
+    // for the 2-5 % of sky it reflects to show the ripples.
+    expect(luma(river)).toBeLessThan(0.35 * luma([...WATER_BODY_COLOUR]));
+    // Less saturated: green and blue close, red not far below.
+    const [r, g, b] = river as [number, number, number];
+    expect(Math.abs(g - b) / Math.max(g, b)).toBeLessThan(0.25);
+    expect(r / g).toBeGreaterThan(WATER_BODY_COLOUR[0] / WATER_BODY_COLOUR[1]);
   });
 });
 
