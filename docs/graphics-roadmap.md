@@ -130,6 +130,15 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
       0.9 m), and it aims for the horizon like the chase view
       (reports/gfx/survey3, sideframe1): the bank, its trees and the hills
       are in the frame.
+      Later the cockpit view too: its survey (reports/gfx/surv14) showed
+      only water and the stern deck, the banks at or past the top edge,
+      since the eye looks 11° down (#1142 FR5, to see a stroke coach that
+      is ~53° down and never in frame). With the flag it aims for the
+      same horizon, without the chase's waterline floor (the stern deck is
+      under the eye and stays in frame); a portrait phone, whose horizon
+      is already lower, is unchanged. The rower now sees the banks, the
+      buildings, the sky and the crews astern (cock3). GPU +0.16 ms on
+      the cockpit frames, for the scenery now in view.
 - [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
       colour, ambient tint and shadow strength, plus the hue of the sky a
       side face looks at. A cheap analytic stand-in for SH lighting from the sky.
