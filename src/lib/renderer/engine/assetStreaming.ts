@@ -67,10 +67,11 @@ import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { createDecodeReuse } from './decodeReuse';
-import { loadKitAlbedo } from './kitTextureLoader';
+import { createKitAlbedoCache, loadKitAlbedo } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { sceneryFolderFor } from './sceneryFolder';
+import { sceneryAssetDirFor, sceneryFolderFor } from './sceneryFolder';
+import { TREE_CARD_IDS } from '../../scenery/treeCardIds';
 import {
   createRegistrationQueue,
   FIRST_FRAME_LOOKAHEAD_METERS,
@@ -150,6 +151,8 @@ export interface SceneryLoaderDeps {
   tierCaps: Pick<BuildingTierCaps, 'fleetCount' | 'drawSceneryHq' | 'shadowSceneryHq' | 'farTreeMetres'>;
   /** #1184 FR7 — the View distance tier, which scales how far kit trees draw. */
   distanceTier?: string | undefined;
+  /** `foliage-cards` — load the trees that have one from their leaf-card build. */
+  foliageCards?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -169,6 +172,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
@@ -349,7 +353,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const loadSceneryModel = async (id: string, opts: { hq?: boolean } = {}): Promise<DecodedSceneryLods> => {
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
-    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
+    const dir = assetDirFor(base);
+    const url = assetUrl(`/assets/${dir}/${base}.glb`);
     const folder = sceneryFolderFor(base);
     const look: SceneryLook = folder === 'tier-e' ? 'vegetation' : folder === 'tier-f' ? 'tier-f' : 'none';
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
@@ -374,11 +379,11 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq && opts.hq !== false;
     const decoded = await decodeOnce(id, url, look);
     const lod1 = hasLod
-      ? await decodeOnce(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
+      ? await decodeOnce(`${id}.lod1`, assetUrl(`/assets/${dir}/${base}.lod1.glb`), look)
           .catch(() => undefined)
       : undefined;
     const lod0_hq = hasHq
-      ? await decodeOnce(`${id}.lod0_hq`, assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`), look).catch(
+      ? await decodeOnce(`${id}.lod0_hq`, assetUrl(`/assets/${dir}/${base}.lod0_hq.glb`), look).catch(
           () => undefined,
         )
       : undefined;
@@ -386,7 +391,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // last (it is a couple of KB) so the first frame is unchanged.
     const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
     const far = hasFar
-      ? await decodeOnce(`${id}.far`, assetUrl(`/assets/scenery/${folder}/${base}.far.glb`), look).catch(() => undefined)
+      ? await decodeOnce(`${id}.far`, assetUrl(`/assets/${dir}/${base}.far.glb`), look).catch(() => undefined)
       : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
@@ -412,20 +417,22 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     return atlasPromise;
   };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
-  const kitTextures: GPUTexture[] = [];
+  // Shared by image URL: every tree of a bark family, and every card tree's
+  // leaf atlas, is one texture.
+  const kitAlbedos = createKitAlbedoCache((glbUrl, ref) => loadKitAlbedo(device, glbUrl, ref));
   let kitTexturesReleased = false;
   const registerSceneryModel = (id: string, decoded: DecodedSceneryLods, revealAt?: number): void => {
     // #846 FR5 — a model whose material points at a texture draws with it
     // once it has loaded; until then (and if it never does) its flat colour.
     if (decoded.albedo) {
-      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
-      void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
+      const glbUrl = assetUrl(`/assets/${assetDirFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
+      void kitAlbedos.load(glbUrl, decoded.albedo).then((texture) => {
         if (!texture) return;
+        // Landed after the scene went: free it (a second destroy is a no-op).
         if (kitTexturesReleased) {
           texture.destroy();
           return;
         }
-        kitTextures.push(texture);
         sceneryMeshPass.setAlbedo(id, texture);
       });
     }
@@ -499,7 +506,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const dispose = (): void => {
     decoderPool.dispose();
     kitTexturesReleased = true;
-    for (const texture of kitTextures) texture.destroy();
+    for (const texture of kitAlbedos.textures()) texture.destroy();
     void atlasPromise?.then((atlas) => atlas?.texture.destroy());
     strokeMonitorTexture?.destroy();
   };

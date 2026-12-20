@@ -520,8 +520,9 @@ describe('createSceneryMeshPass', () => {
       expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
       expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
       expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
-      // Leaves stay uv.z 2 and 3, so a blade or loom is never read as a crown.
-      expect(sceneryMeshWgsl).toMatch(/let leaf = in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5;/);
+      // Leaves stay uv.z 2 and 3 (and cards 6, 7), so a blade or loom is never read as a crown.
+      expect(sceneryMeshWgsl).toMatch(/let leaf = \(in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5\) \|\| card;/);
+      expect(sceneryMeshWgsl).toMatch(/let card = in\.uv\.z > 5\.5;/);
     });
 
     it('scales the distance haze by the instance share, so the ghost can opt out', () => {
@@ -729,6 +730,25 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     // Off, the sun tint is white and the ambient is the fixed midday one.
     expect(sceneryMeshWgsl).toContain('var sunTint = vec3<f32>(1.0);');
     expect(sceneryMeshWgsl).toContain('var ambientLit = ambient;');
+  });
+});
+
+describe('leaf cards (foliage-cards)', () => {
+  it('treats a card (uv.z 6, 7) as a leaf that sways, seasons and samples the atlas', () => {
+    expect(sceneryMeshWgsl).toContain('let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;');
+    expect(sceneryMeshWgsl).toContain('let card = in.uv.z > 5.5;');
+    expect(sceneryMeshWgsl).toContain('let textured = (in.uv.z > 0.5 && in.uv.z < 1.5) || card;');
+    expect(sceneryMeshWgsl).toContain('let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;');
+    expect(sceneryMeshWgsl).toContain('let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);');
+  });
+
+  it('cuts the card out by its alpha, sharpened by the mip so far crowns keep their coverage', () => {
+    expect(sceneryMeshWgsl).toContain('texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
+    // The derivatives are taken before any discard (uniform control flow).
+    const deriv = sceneryMeshWgsl.indexOf('let uvDx = dpdx(in.uv.xy)');
+    const firstDiscard = sceneryMeshWgsl.indexOf('discard;');
+    expect(deriv).toBeGreaterThan(0);
+    expect(deriv).toBeLessThan(firstDiscard);
   });
 });
 

@@ -16,6 +16,8 @@ const prim = (over: Partial<GlbPrimitive>): GlbPrimitive => {
   if (over.ao) base.ao = over.ao;
   if (over.uvs) base.uvs = over.uvs;
   if (over.baseColorTexture) base.baseColorTexture = over.baseColorTexture;
+  if (over.leafRole) base.leafRole = over.leafRole;
+  if (over.leafCard) base.leafCard = over.leafCard;
   return base;
 };
 
@@ -186,6 +188,48 @@ describe('vegetationLook (#847 FR3, FR5)', () => {
     expect(look.uvs[2]).toBe(0);
     expect(look.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
     expect(vegetationLook(colors, uvs, true).uvs[5]).toBe(LEAF_CODE_EVERGREEN);
+  });
+});
+
+describe('leaf-card crowns (foliage-cards, docs/graphics-roadmap.md)', () => {
+  const atlas = { uri: '../../flora/leaf-cards.png' };
+  const quad = (over: Partial<GlbPrimitive>): GlbPrimitive =>
+    prim({
+      positions: new Float32Array(12),
+      normals: new Float32Array(12),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      uvs: new Float32Array([0, 1, 0.5, 1, 0.5, 0.5, 0, 0.5]),
+      baseColorTexture: atlas,
+      ...over,
+    });
+
+  it('keeps a card atlas UVs and marks it, apart from the textured bark', async () => {
+    const { LEAF_CARD_MARK } = await import('../../../scenery/vegetationPalette');
+    const merged = mergeSceneryPrimitives([quad({ leafRole: 'wood' }), quad({ leafRole: 'leaf', leafCard: true })]);
+    expect(Array.from(merged.uvs.slice(0, 3))).toEqual([0, 1, 1]);
+    expect(Array.from(merged.uvs.slice(12, 15))).toEqual([0, 1, LEAF_CARD_MARK]);
+    expect(merged.albedo).toBe(atlas);
+  });
+
+  it('codes a card leaf apart from a solid one, deciduous and evergreen', async () => {
+    const { vegetationLook } = await import('../sceneryMeshBuffers');
+    const { LEAF_CARD_MARK, LEAF_CODE_DECIDUOUS, LEAF_CODE_EVERGREEN, LEAF_CARD_CODE_OFFSET } = await import('../../../scenery/vegetationPalette');
+    const colors = new Float32Array([0.05, 0.15, 0.03, 1, 0.05, 0.15, 0.03, 1]);
+    const uvs = new Float32Array([0.2, 0.3, LEAF_CARD_MARK, 0, 0, 0]);
+    const roles = new Uint8Array([1, 1]);
+    const deciduous = vegetationLook(colors, uvs, false, roles);
+    expect(deciduous.uvs[2]).toBe(LEAF_CODE_DECIDUOUS + LEAF_CARD_CODE_OFFSET);
+    expect(deciduous.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
+    // The card keeps its atlas UV.
+    expect(Array.from(deciduous.uvs.slice(0, 2))).toEqual([Math.fround(0.2), Math.fround(0.3)]);
+    expect(vegetationLook(colors, uvs, true, roles).uvs[2]).toBe(LEAF_CODE_EVERGREEN + LEAF_CARD_CODE_OFFSET);
+  });
+
+  it('reads the card flag off the material extras', async () => {
+    const { materialLeafCard } = await import('../../../scenery/vegetationPalette');
+    expect(materialLeafCard({ leaf: true, card: true })).toBe(true);
+    expect(materialLeafCard({ leaf: true })).toBe(false);
+    expect(materialLeafCard(undefined)).toBe(false);
   });
 });
 

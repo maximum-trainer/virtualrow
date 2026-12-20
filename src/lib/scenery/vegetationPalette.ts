@@ -117,6 +117,18 @@ export const materialLeafRole = (
 /** Per-vertex material code in the third UV lane (`sceneryMesh`): 2 a deciduous leaf, 3 an evergreen one. */
 export const LEAF_CODE_DECIDUOUS = 2;
 export const LEAF_CODE_EVERGREEN = 3;
+/**
+ * `foliage-cards` — a leaf-cluster card: an alpha-tested quad cut from the
+ * leaf atlas (`scripts/build-tree-cards.mjs`). The merge marks its vertices
+ * {@link LEAF_CARD_MARK}; the vegetation look then codes them the leaf code
+ * plus {@link LEAF_CARD_CODE_OFFSET} (6 deciduous, 7 evergreen), past the
+ * scull's blade (4) and loom (5).
+ */
+export const LEAF_CARD_CODE_OFFSET = 4;
+export const LEAF_CARD_MARK = 6;
+
+/** Whether a material is a leaf card (`extras.card`, set by the card-tree builder). */
+export const materialLeafCard = (extras: { readonly leaf?: unknown; readonly card?: unknown } | undefined): boolean => extras?.card === true;
 
 const lum = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
