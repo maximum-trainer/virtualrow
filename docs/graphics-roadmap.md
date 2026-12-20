@@ -112,7 +112,7 @@ with the others.
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
-| `aerial-perspective` | In-scatter and extinction by distance from the sky model | Depth for hills and far banks |
+| `aerial-perspective` | In-scatter and extinction by distance from the sky model | Depth for hills and far banks. Already in the engine outside the flag: `applyFog` (`AERIAL_FOG_WGSL`, #893) fogs toward the sky's own colour in each direction, takes the blue first with distance and adds a warm Mie glow toward a low sun |
 | `taa` | Jittered temporal AA, replacing FXAA from medium up | Kills foliage shimmer; prerequisite for alpha-tested leaves |
 
 Exit: realism improves on every shot; `medium` stays inside its budget.
