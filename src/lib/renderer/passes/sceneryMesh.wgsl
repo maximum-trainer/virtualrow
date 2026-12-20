@@ -232,7 +232,27 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
   // #1185 — a crown passes light: its own shadow and the ground-facing
   // ambient are softened, with a floor (`foliageShade`).
-  let shade = select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf) * aoMul;
+  // `sky-ibl` (docs/graphics-roadmap.md): the kit takes the conditions' sun
+  // and ambient like the bank does (`lighting.*` are tints, 1 at midday), and
+  // a side face takes the hue of the sky it faces, so a low sun warms the
+  // faces turned to it and cools the rest. Off, the fixed midday light.
+  var sunTint = vec3<f32>(1.0);
+  var ambientLit = ambient;
+  var sunVis = sunLit;
+  if (SKY_IBL) {
+    sunTint = lighting.sun.rgb;
+    if (lighting.sun.w < 1.0) {
+      sunVis = mix(1.0, sunLit, lighting.sun.w);
+    }
+    let lum = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let facing = skyColourToward(normalize(vec3<f32>(n.x, 0.15, n.z) + vec3<f32>(1e-4, 0.0, 0.0)));
+    let overhead = skyColourToward(vec3<f32>(0.0, 1.0, 0.0));
+    let hue = (facing / max(dot(facing, lum), 1e-3)) / max(overhead / max(dot(overhead, lum), 1e-3), vec3<f32>(1e-3));
+    let side = 1.0 - abs(n.y);
+    ambientLit = ambient * lighting.ambient.rgb * mix(vec3<f32>(1.0), clamp(hue, vec3<f32>(0.6), vec3<f32>(1.6)), 0.45 * side);
+  }
+  let leafShade = foliageShade(n.y, halfLambert, sunVis) * select(vec3<f32>(1.0), mix(lighting.ambient.rgb, sunTint, halfLambert * sunVis), SKY_IBL);
+  let shade = select(ambientLit + halfLambert * halfLambert * 0.75 * sunVis * sunTint, leafShade, leaf) * aoMul;
   let inst = instances[in.instance];
   var lit = albedo * shade;
   // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel
@@ -244,6 +264,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // the extrusion-pass's abstract geometry; the authored kit ships them
   // in the GLB's materials.
   let isWindow = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+  // `scenery-pbr` — glass reflects the sky it faces (Schlick Fresnel, a
+  // floor so a pane seen square-on still reads as glass), before the dusk
+  // glow is added over it.
+  let v = normalize(in.toCamera);
+  let nDotV = max(dot(n, v), 1e-3);
+  if (SCENERY_PBR && isWindow) {
+    let r = reflect(-v, n);
+    let env = select(skyColourToward(r) * lighting.ambient.rgb, vec3<f32>(0.16, 0.18, 0.17) * lighting.ambient.rgb, r.y < 0.0);
+    let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
+    lit = mix(lit, env, clamp(0.35 + fresnel, 0.0, 0.9));
+  }
   if (isWindow) {
     let dusk = vegetation.y;
     // A warm candle-cream against the cool sentinel glass, scaled by the
@@ -259,8 +290,26 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.
     lit = shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH));
-    let nDotV = dot(n, normalize(in.toCamera));
-    lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(nDotV)) * shade;
+    let rimNDotV = dot(n, v);
+    lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(rimNDotV)) * shade;
+  }
+  // `scenery-pbr` — a GGX sun highlight (Smith-Schlick visibility, F0 0.04):
+  // matte kit surfaces (roughness 0.7) catch a soft sheen at a low sun,
+  // glass (0.08) a sharp glint. Crowns keep their own rim instead.
+  if (SCENERY_PBR && !leaf) {
+    let nDotL = max(dot(n, sun), 0.0);
+    if (nDotL > 0.0) {
+      let h = normalize(sun + v);
+      let rough = select(0.7, 0.08, isWindow);
+      let a2 = rough * rough * rough * rough;
+      let nh = max(dot(n, h), 0.0);
+      let dd = nh * nh * (a2 - 1.0) + 1.0;
+      let distribution = a2 / (3.14159265 * dd * dd);
+      let k = rough * rough * 0.5;
+      let vis = 1.0 / ((nDotL * (1.0 - k) + k) * (nDotV * (1.0 - k) + k) * 4.0);
+      let fh = 0.04 + 0.96 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+      lit = lit + sunTint * min(distribution * vis * fh, 8.0) * nDotL * sunVis * 0.6 * aoMul;
+    }
   }
   // #728 FR2 / #713 D3a — per-instance tint. `flat` holds the tint's
   // brightness whatever the light, so the ghost reads the same at dusk
@@ -278,7 +327,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     inst.tint.a >= 0.0,
   );
   if (inst.fx.y > 0.0) {
-    let v = normalize(in.toCamera);
     let fresnel = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 4.0);
     col = col + vec3<f32>(0.55, 1.0, 0.25) * fresnel * inst.fx.y;
   }

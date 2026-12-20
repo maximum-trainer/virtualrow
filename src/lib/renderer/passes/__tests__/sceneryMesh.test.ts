@@ -705,7 +705,30 @@ describe('shadow receive (#734 FR4)', () => {
     expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
     // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
     // ambient + sun composition is unchanged.
-    expect(sceneryMeshWgsl).toContain('select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf)');
+    // `sky-ibl` routes the shadow through `sunVis` (sunLit, eased by the
+    // conditions' shadow strength), still on the sun term alone.
+    expect(sceneryMeshWgsl).toContain('var sunVis = sunLit;');
+    expect(sceneryMeshWgsl).toContain('select(ambientLit + halfLambert * halfLambert * 0.75 * sunVis * sunTint, leafShade, leaf)');
+    expect(sceneryMeshWgsl).toContain('foliageShade(n.y, halfLambert, sunVis)');
+  });
+});
+
+describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
+  it('compiles each flag into a WGSL constant, off when omitted', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(sceneryFeatureWgsl(undefined)).toBe('const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\n');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
+    expect(sceneryFeatureWgsl(on)).toBe('const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\n');
+  });
+
+  it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
+    expect(sceneryMeshWgsl).toContain('if (SKY_IBL) {');
+    expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && isWindow) {');
+    expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && !leaf) {');
+    // Off, the sun tint is white and the ambient is the fixed midday one.
+    expect(sceneryMeshWgsl).toContain('var sunTint = vec3<f32>(1.0);');
+    expect(sceneryMeshWgsl).toContain('var ambientLit = ambient;');
   });
 });
 
@@ -1070,6 +1093,6 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
     expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
-    expect(sceneryMeshWgsl).toContain('rimLight(abs(nDotV))');
+    expect(sceneryMeshWgsl).toContain('rimLight(abs(rimNDotV))');
   });
 });

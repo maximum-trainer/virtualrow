@@ -486,7 +486,7 @@ export const createRideScene = async (
     createBoatPass({ device, format, frameUniforms, lightingUniforms, mesh: boatMesh }),
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
-    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season }),
+    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season, graphics: opts.graphicsFeatures }),
     // #1222 (#1189 FR5) — the mip-generation pipelines every streamed kit
     // texture uses, compiled off the GPU process's main thread now rather
     // than synchronously at the first upload mid-row.
