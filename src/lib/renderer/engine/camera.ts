@@ -440,10 +440,11 @@ export const cameraTarget = (
     ? Math.max(framedBack / 2, framedBack - Math.max(0, chaseLagMetres))
     : offset.back;
 
+  const camUp = framing === true && view === 'side' ? framedSideUpMetres(side) : up;
   vec3Set(
     out.position,
     boat[0]! - tangent[0]! * back + perpX * side,
-    boat[1]! + up,
+    boat[1]! + camUp,
     boat[2]! - tangent[2]! * back + perpZ! * side,
   );
   if (ceilingAt) {
@@ -463,14 +464,16 @@ export const cameraTarget = (
     boat[1]! + (offset.lookUp ?? 0),
     boat[2]! + tangent[2]! * offset.ahead,
   );
-  if (framing === true && view === 'chase') {
+  // The side view too (with its height above): the frame was water to its
+  // top edge.
+  if (framing === true && (view === 'chase' || view === 'side')) {
     aimForHorizon(out, FRAMED_HORIZON_NDC, FRAMED_WATERLINE_MIN_NDC);
   }
   return out;
 };
 
 /**
- * `camera-framing` — the chase camera aims for the horizon, not the boat: the
+ * `camera-framing` — the chase and side cameras aim for the horizon, not the boat: the
  * water's horizon at `FRAMED_HORIZON_NDC` in the stage (NDC; 0.3 is ~35% from
  * the top), below the mini-map and place caption. At the #937 aim (boat at
  * the centre) a phone showed the world only as a strip under them.
@@ -482,6 +485,21 @@ export const cameraTarget = (
  */
 export const FRAMED_HORIZON_NDC = 0.3;
 export const FRAMED_WATERLINE_MIN_NDC = -0.25;
+/**
+ * `camera-framing` — the side camera never drops below this (m), clear of
+ * the swell the water pass rolls (up to ~0.27 m).
+ */
+export const FRAMED_SIDE_MIN_UP_METRES = 0.9;
+
+/**
+ * `camera-framing` — the side camera's height for its distance out: on
+ * narrow water `sideOffsetMetres` brings it in, and at the open-water height
+ * it then looked steeply down, with the boat's blades reaching out of the
+ * frame and water to its top edge. Lowered in proportion, it keeps the
+ * open-water view's angle down to the boat.
+ */
+export const framedSideUpMetres = (sideMetres: number): number =>
+  Math.max(FRAMED_SIDE_MIN_UP_METRES, SIDE_CAMERA_UP_METRES * Math.min(1, Math.abs(sideMetres) / SIDE_CAMERA_OFFSET_METRES));
 
 /**
  * Re-aim `out`, keeping its position and heading: only the look-at's height

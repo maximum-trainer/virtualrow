@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   FRAMED_HORIZON_NDC,
+  FRAMED_SIDE_MIN_UP_METRES,
   FRAMED_WATERLINE_MIN_NDC,
   cameraTarget,
+  framedSideUpMetres,
   createCameraRig,
   createRigTarget,
   stepCameraRig,
@@ -98,11 +100,11 @@ describe('camera-framing', () => {
     }
   });
 
-  it('moves only the aim, not the camera, and leaves other views alone', () => {
+  it('moves only the aim, not the camera, and leaves the other views but side alone', () => {
     for (const aspect of [WIDE, PHONE]) {
       expect(Array.from(target(aspect, true).position)).toEqual(Array.from(target(aspect, false).position));
     }
-    for (const view of ['side', 'bow', 'stern', 'high', 'cockpit'] as const) {
+    for (const view of ['bow', 'stern', 'high', 'cockpit'] as const) {
       expect(Array.from(target(WIDE, true, view).lookAt)).toEqual(Array.from(target(WIDE, false, view).lookAt));
     }
   });
@@ -136,5 +138,66 @@ describe('camera-framing', () => {
     const band = boatBand(rig.applied, PHONE, vec3(0, 0, z));
     expect(band.lo).toBeGreaterThan(-0.95);
     expect(horizonY(rig.applied, PHONE)).toBeLessThan(FRAMED_HORIZON_NDC + 0.05);
+  });
+});
+
+/** The water's horizon straight ahead of a camera, whichever way it looks. */
+const lookHorizonY = (cam: RigTarget, aspect: number): number => {
+  const dx = c(cam.lookAt, 0) - c(cam.position, 0);
+  const dz = c(cam.lookAt, 2) - c(cam.position, 2);
+  const d = Math.hypot(dx, dz);
+  return ndcY(viewProjOf(cam, aspect), [c(cam.position, 0) + (dx / d) * 20_000, 0, c(cam.position, 2) + (dz / d) * 20_000]);
+};
+
+describe('camera-framing: the side view', () => {
+  it.each([
+    { name: 'phone portrait', aspect: PHONE },
+    { name: '16:9', aspect: 16 / 9 },
+    { name: 'the wide row stage', aspect: WIDE },
+  ])('brings the horizon down from the top of the frame on $name, the boat staying in view', ({ aspect }) => {
+    const before = target(aspect, false, 'side');
+    const after = target(aspect, true, 'side');
+    expect(Array.from(after.position)).toEqual(Array.from(before.position));
+    const was = lookHorizonY(before, aspect);
+    const waterline = boatBand(after, aspect).waterline;
+    if (was <= FRAMED_HORIZON_NDC) expect(Array.from(after.lookAt)).toEqual(Array.from(before.lookAt));
+    else if (waterline > FRAMED_WATERLINE_MIN_NDC + 1e-6) expect(lookHorizonY(after, aspect)).toBeCloseTo(FRAMED_HORIZON_NDC, 3);
+    else expect(waterline).toBeCloseTo(FRAMED_WATERLINE_MIN_NDC, 3);
+    const band = boatBand(after, aspect);
+    expect(band.lo).toBeGreaterThan(-0.95);
+    expect(band.hi).toBeLessThan(0.95);
+  });
+
+  it('on narrow water, where the side camera comes in close, still lifts the horizon off the top', () => {
+    const edges = { left: 8, right: 8 };
+    const at = (framing: boolean) =>
+      cameraTarget({ boat: vec3(), tangent: TANGENT, velocityMps: 0, view: 'side', bendSign: 0, aspect: WIDE, waterEdges: edges, framing }, createRigTarget());
+    expect(lookHorizonY(at(true), WIDE)).toBeLessThan(lookHorizonY(at(false), WIDE));
+    const band = boatBand(at(true), WIDE);
+    if (band.waterline > FRAMED_WATERLINE_MIN_NDC + 1e-6) expect(lookHorizonY(at(true), WIDE)).toBeCloseTo(FRAMED_HORIZON_NDC, 3);
+    else expect(band.waterline).toBeCloseTo(FRAMED_WATERLINE_MIN_NDC, 3);
+    // The whole boat, blades included, stays in the stage.
+    expect(band.lo).toBeGreaterThan(-0.95);
+    expect(band.hi).toBeLessThan(0.95);
+    // Lower in proportion, never into the swell.
+    expect(at(true).position[1]).toBeLessThan(at(false).position[1]!);
+    expect(at(true).position[1]).toBeGreaterThanOrEqual(FRAMED_SIDE_MIN_UP_METRES);
+  });
+
+  it('law: the side camera\'s height is monotone in its distance out, between the floor and the open-water height', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 30, noNaN: true }), fc.double({ min: 0, max: 30, noNaN: true }), (a, b) => {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        expect(framedSideUpMetres(lo)).toBeLessThanOrEqual(framedSideUpMetres(hi));
+        expect(framedSideUpMetres(-hi)).toBe(framedSideUpMetres(hi));
+        expect(framedSideUpMetres(hi)).toBeGreaterThanOrEqual(FRAMED_SIDE_MIN_UP_METRES);
+        expect(framedSideUpMetres(hi)).toBeLessThanOrEqual(2.2);
+      }),
+    );
+  });
+
+  it('changes nothing in the side view with the flag off', () => {
+    const plain = cameraTarget({ boat: vec3(), tangent: TANGENT, velocityMps: 0, view: 'side', bendSign: 0, aspect: WIDE }, createRigTarget());
+    expect(Array.from(target(WIDE, false, 'side').lookAt)).toEqual(Array.from(plain.lookAt));
   });
 });
