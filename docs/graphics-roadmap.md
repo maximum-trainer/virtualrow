@@ -470,6 +470,16 @@ fading out from 15 to 40 m. A finite-difference prototype cost +0.03 to
 The high camera gains dappled light, the phone chase soft patches near
 the boat.
 
+`water-capillary` (**experimental**, from `low`): the foreground water read
+as soft blobs in every survey frame (reports/gfx/survey4): the table's
+shortest octave is 0.55 m. Three short trains (0.26-0.45 m, their lines
+well apart) join the slope near the camera, fading out from 4 to 16 m and,
+per train, as it shrinks under ~2.5 pixels a crest (`fwidth`), so they
+cannot alias. Long crests from three trains drew a regular hatch in the
+golden chase (cap2); the crests are now short, dying away over about five
+wavelengths along their length, as a breeze's ripples do (cap3).
+`capillarySlope` is the CPU twin, under property tests. +0.00 to +0.02 ms.
+
 Checked and kept: in the phone low shot (golden hour) the bridge turns
 from grey to terracotta with `sky-ibl` (bisect, reports/gfx/brg1). The
 piers face the low sun behind the camera and take its colour; off, the

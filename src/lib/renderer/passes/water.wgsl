@@ -216,6 +216,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     waveScale = waveScale * mix(WATER_SWELL_CALM, 1.3, smoothstep(0.2, 0.8, gustNoise));
   }
   var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
+  // `water-capillary` — the short ripples near the camera (`plan/waterWaves.ts`),
+  // each fading as it shrinks on screen; fwidth here, in uniform control flow.
+  if (WATER_CAPILLARY) {
+    g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);
+  }
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;

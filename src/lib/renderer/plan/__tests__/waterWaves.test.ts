@@ -233,3 +233,64 @@ describe('water-caustics: the surface curvature', () => {
     expect(wgsl).not.toMatch(/\bcos\(/);
   });
 });
+
+describe('water-capillary: the short ripples near the camera', () => {
+  it('runs a few short trains in directions apart from each other and from the main table', async () => {
+    const { WATER_CAPILLARY_TRAINS } = await import('../waterWaves');
+    expect(WATER_CAPILLARY_TRAINS.length).toBe(3);
+    for (const w of WATER_CAPILLARY_TRAINS) {
+      expect(w.wavelength).toBeGreaterThanOrEqual(0.25);
+      expect(w.wavelength).toBeLessThan(WATER_DETAIL_OCTAVE.wavelength);
+    }
+    const lines = WATER_CAPILLARY_TRAINS.map((w) => ((w.angle % Math.PI) + Math.PI) % Math.PI);
+    for (let i = 0; i < lines.length; i += 1) {
+      for (let j = i + 1; j < lines.length; j += 1) {
+        const d = Math.abs(lines[i]! - lines[j]!);
+        expect(Math.min(d, Math.PI - d)).toBeGreaterThan(0.4);
+      }
+    }
+  });
+
+  it('law: fades with distance and with each train\'s size on screen, never adds beyond its slope', async () => {
+    const { capillarySlope, capillaryWeight, CAPILLARY_FADE, WATER_CAPILLARY_TRAINS } = await import('../waterWaves');
+    const maxSlope = WATER_CAPILLARY_TRAINS.reduce((a, w) => a + w.slope, 0);
+    fc.assert(
+      fc.property(
+        fc.double({ min: -50, max: 50, noNaN: true }),
+        fc.double({ min: -50, max: 50, noNaN: true }),
+        fc.double({ min: 0, max: 100, noNaN: true }),
+        fc.double({ min: 0, max: 60, noNaN: true }),
+        fc.double({ min: 0, max: 0.5, noNaN: true }),
+        (x, z, t, dist, footprint) => {
+          const [gx, gz] = capillarySlope(x, z, t, dist, footprint, 1);
+          expect(Math.hypot(gx, gz)).toBeLessThanOrEqual(maxSlope + 1e-9);
+          if (dist >= CAPILLARY_FADE.far) expect(Math.hypot(gx, gz)).toBe(0);
+          for (const w of WATER_CAPILLARY_TRAINS) {
+            // Under 2.5 pixels a crest, a train is gone: it would only alias.
+            if (footprint >= w.wavelength / 2) expect(capillaryWeight(w.wavelength, dist, footprint)).toBe(0);
+          }
+        },
+      ),
+    );
+  });
+
+  it('short-crested: each ripple\'s crest dies away along its length, so three trains draw no lattice', async () => {
+    const { capillarySlope, WATER_CAPILLARY_TRAINS, CAPILLARY_CREST_WAVES } = await import('../waterWaves');
+    expect(CAPILLARY_CREST_WAVES).toBeGreaterThanOrEqual(3);
+    expect(CAPILLARY_CREST_WAVES).toBeLessThanOrEqual(8);
+    // Walk along one train's crest line: the slope it adds rises and falls.
+    const w = WATER_CAPILLARY_TRAINS[0]!;
+    const [cx, cz] = [-Math.sin(w.angle), Math.cos(w.angle)];
+    const along = Array.from({ length: 40 }, (_, i) => {
+      const s = i * w.wavelength * 0.5;
+      const [gx, gz] = capillarySlope(cx * s, cz * s, 0, 0, 0, 1);
+      return Math.hypot(gx, gz);
+    });
+    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(0.05);
+  });
+
+  it('generates a WGSL twin taking the pixel footprint', async () => {
+    const { waterCapillaryWgsl } = await import('../waterWaves');
+    expect(waterCapillaryWgsl()).toContain('fn waterCapillary(p: vec2<f32>, t: f32, dist: f32, footprint: f32, chop: f32) -> vec2<f32> {');
+  });
+});
