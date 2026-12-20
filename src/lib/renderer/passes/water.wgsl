@@ -60,6 +60,9 @@ struct WaterFx {
   trail: array<vec4<f32>, 8>,
   finish: vec4<f32>,
   finishBand: vec4<f32>,
+  // `hull-contact` — the boat's waterline: x, z, then its axis (sin, cos of
+  // the heading); zero when there is no boat.
+  hull: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
@@ -349,6 +352,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       contact = min(1.0, contact / 8.0 * CONTACT_GAIN);
     }
     col = col * (1.0 - CONTACT_STRENGTH * contact);
+  }
+  // `hull-contact` — the wet line and the sky the hull hides: the water is
+  // darker right along the hull's waterline (`plan/hullContact.ts`).
+  if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {
+    let rel = in.worldXZ - fx.hull.xy;
+    col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));
   }
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.

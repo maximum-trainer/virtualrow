@@ -64,6 +64,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-body',
   'water-caustics',
   'embankment-hedges',
+  'hull-contact',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -185,6 +186,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'A hedgerow of kit shrubs along the foot of each bridge-ramp embankment, which otherwise reads as a plain green slab',
   },
+  'hull-contact': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The water darkens along the hull\'s waterline, so the boat sits in the water instead of on it',
+  },
   'wake-natural': {
     minTier: 'low',
     phase: 4,
@@ -266,6 +273,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-body': partial['water-body'] === true,
   'water-caustics': partial['water-caustics'] === true,
   'embankment-hedges': partial['embankment-hedges'] === true,
+  'hull-contact': partial['hull-contact'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,

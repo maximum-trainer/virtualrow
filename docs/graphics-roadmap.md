@@ -272,6 +272,15 @@ captured surface that close in depth beside it; only the blades show it
 (reports/gfx/contact2). A candidate to drop unless a better test (a
 proper hull-footprint term once the boat's pose reaches the water) pays.
 
+`hull-contact` (**experimental**, from `low`) is that better test: the
+boat's pose (position and heading, as the wake uses them) now reaches the
+water in the fx uniform, and the water darkens within 0.35 m of the hull's
+tapered waterline (`plan/hullContact.ts`, a CPU twin with property tests
+and the WGSL built from the same numbers). The white hull sits in the
+water instead of on it, most clearly from the high and phone cameras.
+GPU unchanged (reports/gfx/hull1-2). `water-contact` stays a candidate to
+drop.
+
 ### Phase 5: Textured kit, ongoing
 
 | Flag | What |

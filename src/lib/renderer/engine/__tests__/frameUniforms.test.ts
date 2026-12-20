@@ -149,6 +149,17 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  it('hull-contact: hands the boat\'s heading to the water, at the boat', () => {
+    const { uniforms, writes } = build('extra-high');
+    writes.mockClear();
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, 0);
+    const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+    const data = Array.from(call![2] as Float32Array);
+    expect(data.slice(48, 52)).toEqual([3, 4, 0, 1]);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
   it('stamps the wake ring with the speed-scaled strength it is given (#1166)', () => {
     const packed = (strength: number): number[] => {
       const { uniforms, writes } = build('extra-high');

@@ -31,7 +31,7 @@ describe('shared water surface (#734)', () => {
   });
 
   it('water.ts adds the wake and shore-foam snippet (#894)', () => {
-    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + waterWgsl');
+    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + HULL_CONTACT_WGSL + waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
@@ -257,6 +257,24 @@ describe('light through the ripples (water-caustics)', () => {
     expect(num('CAUSTIC_STRENGTH')).toBeGreaterThan(0);
     expect(num('CAUSTIC_STRENGTH') * (1 + num('CAUSTIC_DARK'))).toBeLessThan(1);
     expect(num('CAUSTIC_NEAR_M')).toBeLessThan(num('CAUSTIC_FAR_M'));
+  });
+});
+
+describe('the hull meets the water (hull-contact)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_HULL_CONTACT: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'hull-contact').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_HULL_CONTACT: bool = true;');
+  });
+
+  it('shades the water in the boat\'s frame, from the pose the fx uniform carries', () => {
+    expect(water).toContain('hull: vec4<f32>,');
+    expect(water).toContain('if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {');
+    expect(water).toContain('col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
   });
 });
 
