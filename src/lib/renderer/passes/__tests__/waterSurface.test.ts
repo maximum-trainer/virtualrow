@@ -20,7 +20,11 @@ const passesDir = dirname(fileURLToPath(import.meta.url)) + '/..';
 const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
 
 describe('shared water surface (#734)', () => {
-  it.each(['water.ts', 'waterPolygon.ts'])('%s builds its shader from the shared sky and water snippets (FR5)', (f) => {
+  it('waterPolygon.ts draws through the strip pass, so it compiles the same WGSL (FR5, waterPolygonPass.test.ts)', () => {
+    expect(read('waterPolygon.ts')).toContain('return createWaterSurfacePass(');
+  });
+
+  it.each(['water.ts'])('%s builds its shader from the shared sky and water snippets (FR5)', (f) => {
     expect(read(f)).toContain(
       'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL',
     );

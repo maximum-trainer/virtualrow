@@ -1,32 +1,18 @@
 /// <reference types="@webgpu/types" />
 
-import type { FrameContext, Pass } from '../engine/frameGraph';
-import {
-  HORIZON_BLEND,
-  HORIZON_HAZE_WGSL,
-  SKY_COLOUR_WGSL,
-  AERIAL_FOG_WGSL,
-  WATER_SURFACE_WGSL,
-  SAMPLE_SHADOW_WGSL,
-  SHADOW_UNIFORMS_WGSL,
-} from '../engine/shaderSnippets';
 import {
   buildPolygonWater,
   clipPolygonToDisc,
   type PolygonWithHoles,
   type Vec2XZ,
 } from '../plan/waterPolygon';
-import waterWgsl from './water.wgsl?raw';
-
-import type { ShadowResources } from './bank';
-import { renderPipelineAsync } from '../engine/pipelineAsync';
-import { sceneMultisample } from '../engine/msaa';
+import { createWaterSurfacePass, type WaterPass, type WaterSurfaceOptions } from './water';
 
 /**
  * Polygon-water pass (#493 Phase 3b / FR4). Draws the OSM polygon water
- * at `WATER_SURFACE_Y` using the same vertex / fragment program as the
- * swept-ribbon water pass (`water.wgsl`), so colour, waves and shadow
- * receive are identical — only the geometry differs.
+ * at `WATER_SURFACE_Y` through `createWaterSurfacePass`, the strip's own
+ * pipeline (`water.wgsl` and every snippet it needs), so colour, waves,
+ * wake, shadows and reflections are identical — only the geometry differs.
  *
  * Takes a projected set of polygon-with-holes in **scene XZ** (metres);
  * the engine's rideScene handles the lat/lng → local-frame projection
@@ -36,13 +22,7 @@ import { sceneMultisample } from '../engine/msaa';
  * construction time; a Phase 3b follow-up will rebuild the geometry
  * each frame as the disc centre moves.
  */
-export interface WaterPolygonPassOptions {
-  device: GPUDevice;
-  format: GPUTextureFormat;
-  frameUniforms: GPUBuffer;
-  /** #730 VP-12 — the conditions lighting block (`packFrameLighting`). */
-  lightingUniforms: GPUBuffer;
-  shadow: ShadowResources;
+export interface WaterPolygonPassOptions extends WaterSurfaceOptions {
   /** Polygons in scene XZ, already projected and tier-simplified. */
   polygons: PolygonWithHoles[];
   /** Centre of the view-radius disc in scene XZ. Defaults to origin. */
@@ -106,100 +86,29 @@ function tessellateAll(
   return { positions, indices, triangleCount };
 }
 
+/**
+ * A lake's shore distance, the same at every vertex. The tessellation has no
+ * interior vertices, so a per-vertex distance to the ring would read 0
+ * everywhere and draw the shore foam and the mirrored-bank lip across the
+ * whole lake. Lakes are still water: the strip's shore features stay off.
+ */
+export const POLYGON_SHORE_DISTANCE_M = 1000;
+
+/** The (left, right) shore distances for `vertexCount` lake vertices. */
+export const polygonShore = (vertexCount: number): Float32Array =>
+  new Float32Array(vertexCount * 2).fill(POLYGON_SHORE_DISTANCE_M);
+
 export const createWaterPolygonPass = async ({
-  device,
-  format,
-  frameUniforms,
-  lightingUniforms,
-  shadow,
   polygons,
   discCentre,
   discRadius,
-}: WaterPolygonPassOptions): Promise<Pass | null> => {
+  ...surface
+}: WaterPolygonPassOptions): Promise<WaterPass | null> => {
   const mesh = tessellateAll(polygons, discCentre, discRadius);
   if (mesh.indices.length === 0) return null;
-
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + waterWgsl;
-  const module = device.createShaderModule({ label: 'water-polygon', code });
-  const pipeline = await renderPipelineAsync(device, {
-    multisample: sceneMultisample(device),
-    label: 'water-polygon',
-    layout: 'auto',
-    vertex: {
-      module,
-      entryPoint: 'vs_main',
-      buffers: [
-        {
-          arrayStride: 12,
-          attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
-        },
-      ],
-    },
-    fragment: { module, entryPoint: 'fs_main', targets: [{ format, blend: HORIZON_BLEND }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: {
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-      format: 'depth32float',
-    },
-  });
-  const bindGroup = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frameUniforms } },
-      { binding: 1, resource: { buffer: lightingUniforms } },
-    ],
-  });
-  const shadowBindGroup = device.createBindGroup({
-    label: 'water-polygon-shadow',
-    layout: pipeline.getBindGroupLayout(1),
-    entries: [
-      { binding: 0, resource: { buffer: shadow.uniforms } },
-      { binding: 1, resource: shadow.atlasView },
-      { binding: 2, resource: shadow.cmpSampler },
-    ],
-  });
-
-  const positionBuffer = device.createBuffer({
-    label: 'water-polygon-pos',
-    size: mesh.positions.byteLength,
-    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(positionBuffer, 0, mesh.positions as BufferSource);
-  const indexBuffer = device.createBuffer({
-    label: 'water-polygon-idx',
-    size: mesh.indices.byteLength,
-    usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(indexBuffer, 0, mesh.indices as BufferSource);
-
-  let disposed = false;
-  return {
-    name: 'water-polygon',
-    encode(ctx: FrameContext) {
-      if (disposed) return;
-      const pass = ctx.encoder.beginRenderPass({
-        label: 'water-polygon',
-        colorAttachments: [{ view: ctx.swapView, loadOp: 'load', storeOp: 'store' }],
-        depthStencilAttachment: {
-          view: ctx.depthView,
-          depthLoadOp: 'load',
-          depthStoreOp: 'store',
-        },
-      });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.setBindGroup(1, shadowBindGroup);
-      pass.setVertexBuffer(0, positionBuffer);
-      pass.setIndexBuffer(indexBuffer, 'uint32');
-      pass.drawIndexed(mesh.indices.length);
-      pass.end();
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      positionBuffer.destroy();
-      indexBuffer.destroy();
-    },
-  };
+  return createWaterSurfacePass(
+    surface,
+    { positions: mesh.positions, shore: polygonShore(mesh.positions.length / 3), indices: mesh.indices },
+    'water-polygon',
+  );
 };
