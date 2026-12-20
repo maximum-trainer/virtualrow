@@ -6,11 +6,13 @@
 //
 //   1. reproject — where this pixel's surface was last frame, from its depth
 //      and one matrix (last frame's view-projection × the inverse of this
-//      frame's). The depth is the nearest in the 3×3 block, so an edge takes
+//      frame's). The depth is the nearest in the five-tap cross, so an edge takes
 //      the foreground's motion and does not smear the background into it;
-//   2. clip — the history is held inside the colour box of this pixel's 3×3
+//   2. clip — the history is held inside the colour box of this pixel's
 //      neighbourhood (variance clipping, in YCoCg), so a surface that moved
-//      on its own (an oar, the boat, a passing crew) cannot leave a ghost;
+//      on its own (an oar, the boat, a passing crew) cannot leave a ghost.
+//      Every neighbourhood is a five-tap cross, not a 3×3 block: about 18
+//      texel reads a pixel instead of 30, which is what a phone pays for;
 //   3. blend — a tenth of this frame into the history, weighted by inverse
 //      luminance so a bright speck does not flash.
 //
@@ -20,6 +22,15 @@
 // Disocclusion: how much nearer (as a share of the distance) this surface may
 // be than anything around its spot last frame before the history is dropped.
 const TAA_DEPTH_TOLERANCE = 0.12;
+
+// The centre and its four neighbours.
+const TAA_CROSS = array<vec2<i32>, 5>(
+  vec2<i32>(0, 0),
+  vec2<i32>(1, 0),
+  vec2<i32>(-1, 0),
+  vec2<i32>(0, 1),
+  vec2<i32>(0, -1),
+);
 
 struct Taa {
   // Clip space of this frame → clip space of the last one.
@@ -93,21 +104,20 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     return vec4<f32>(current, depthHere);
   }
 
-  var m1 = vec3<f32>(0.0);
-  var m2 = vec3<f32>(0.0);
-  var lo = vec3<f32>(1e9);
-  var hi = vec3<f32>(-1e9);
-  var nearest = 1.0;
-  for (var dy = -1; dy <= 1; dy++) {
-    for (var dx = -1; dx <= 1; dx++) {
-      let q = clamp(px + vec2<i32>(dx, dy), vec2<i32>(0), size - vec2<i32>(1));
-      let c = toYCoCg(tame(textureLoad(sceneTex, q, 0).rgb));
-      m1 = m1 + c;
-      m2 = m2 + c * c;
-      lo = min(lo, c);
-      hi = max(hi, c);
-      nearest = min(nearest, textureLoad(depthTex, q, 0));
-    }
+  let centre = toYCoCg(tame(current));
+  var m1 = centre;
+  var m2 = centre * centre;
+  var lo = centre;
+  var hi = centre;
+  var nearest = textureLoad(depthTex, px, 0);
+  for (var k = 1; k < 5; k++) {
+    let q = clamp(px + TAA_CROSS[k], vec2<i32>(0), size - vec2<i32>(1));
+    let c = toYCoCg(tame(textureLoad(sceneTex, q, 0).rgb));
+    m1 = m1 + c;
+    m2 = m2 + c * c;
+    lo = min(lo, c);
+    hi = max(hi, c);
+    nearest = min(nearest, textureLoad(depthTex, q, 0));
   }
 
   let ndc = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
@@ -118,7 +128,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     return vec4<f32>(current, depthHere);
   }
   // Disocclusion: this surface was nowhere near this spot last frame. An
-  // oar that has moved puts the water in its own thin 3×3 colour box, so the
+  // oar that has moved puts the water in its own thin colour box, so the
   // colour clip alone keeps the water's history and the oar fades. Last
   // frame's depths (1 − depth in the history's alpha) are searched one pixel
   // around the reprojected spot: if this surface is nearer than all of them,
@@ -128,11 +138,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // 1 − depth runs as 1 / distance, so the tolerance is a share of the distance.
   let prevPx = vec2<i32>(prevUv * vec2<f32>(size));
   var histNearest = 0.0;
-  for (var hy = -1; hy <= 1; hy++) {
-    for (var hx = -1; hx <= 1; hx++) {
-      let q = clamp(prevPx + vec2<i32>(hx, hy), vec2<i32>(0), size - vec2<i32>(1));
-      histNearest = max(histNearest, textureLoad(historyTex, q, 0).a);
-    }
+  for (var k = 0; k < 5; k++) {
+    let q = clamp(prevPx + TAA_CROSS[k], vec2<i32>(0), size - vec2<i32>(1));
+    histNearest = max(histNearest, textureLoad(historyTex, q, 0).a);
   }
   let expected = 1.0 - prevClip.z / prevClip.w;
   if (expected > histNearest * (1.0 + TAA_DEPTH_TOLERANCE) + 1e-5) {
@@ -140,8 +148,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   }
 
   // Variance box (mean ± 1σ), inside the plain min/max box.
-  let mean = m1 / 9.0;
-  let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3<f32>(0.0)));
+  let mean = m1 / 5.0;
+  let sigma = sqrt(max(m2 / 5.0 - mean * mean, vec3<f32>(0.0)));
   let boxLo = max(lo, mean - sigma);
   let boxHi = min(hi, mean + sigma);
 

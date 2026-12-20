@@ -542,6 +542,14 @@ dashed. The test searches last frame's depths one pixel around the spot, so a
 jittering silhouette keeps its history (a single-pixel test dropped it there
 and left the leaf edges stair-stepped). Still to watch on a phone.
 
+`taa` made cheaper for phones: a per-flag cost bisect of the phone shots
+(reports/gfx/cost1) put TAA first (+0.10 ms on phone low), then
+`kit-facades` (+0.06) and `sky-world` (+0.03). The resolve read about 30
+texels a pixel (3×3 colour, 3×3 depth, 3×3 last-frame depth); every
+neighbourhood is now a five-tap cross, about 18 reads, and the centre is
+read once. -0.03 to -0.07 ms per shot (reports/gfx/taaA vs taaB); edges a
+touch sharper, the clip box tighter.
+
 TAA now **replaces** the tier's MSAA and FXAA (`antialiasWithTaa`): no 4×
 targets, no FXAA. Against MSAA (reports/gfx/taa2, Radeon VII): GPU −3.3 % over
 all shots (chase-bank-golden 2.87 → 2.70 ms, phone-chase-medium 1.32 → 1.30),
