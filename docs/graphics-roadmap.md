@@ -153,7 +153,8 @@ writes LOD0 / `.lod1` / `.lod0_hq` (the CAD `.far` rung is reused) to
 bark families. The engine marks card leaves `uv.z` 6/7 and alpha-tests them
 with a cutoff that adjusts to the mip level, so far crowns keep their coverage.
 All 33 deciduous and conifer trees (summer and autumn) are built; palm, reeds and the woodland blocks stay CAD.
-Still open: alpha in the shadow-depth pass (cards cast square shadows),
+Cards cut their leaves out of the shadow map too (a cutout depth pipeline).
+Still open:
 a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
 
 **Decision needed (team):** leaf cards *inside a GLB* are authored kit
