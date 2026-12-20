@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 
+import { HULL_CONTACT_WGSL } from '../plan/hullContact';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { RouteCurve } from '../math/curve';
@@ -31,6 +32,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n` +
   `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n` +
   `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
+  `const WATER_HULL_CONTACT: bool = ${graphics?.['hull-contact'] === true};\n` +
   // `sky-world` — the water mirrors the sky's cloud deck.
   `const WATER_CLOUDS: bool = ${graphics?.['sky-world'] === true};\n`;
 
@@ -70,7 +72,7 @@ export interface WaterPass extends Pass {
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 4 /* hull */;
 
 /** #1183 FR4 — depth of the chequered band before the finish line, metres. */
 export const FINISH_BAND_DEPTH_M = 5;
@@ -124,6 +126,8 @@ export const packWaterFx = (
   reflections: boolean | 'kit' = false,
   type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
   finish: FinishLineFx | null = null,
+  /** `hull-contact` — the boat's waterline pose (`heading` as the wake's: axis = (sin, cos)). */
+  hull: { x: number; z: number; heading: number } | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -143,6 +147,10 @@ export const packWaterFx = (
   out[f + 5] = FINISH_BAND_CELL_M;
   out[f + 6] = finish ? 1 : 0;
   out[f + 7] = 0;
+  out[f + 8] = hull?.x ?? 0;
+  out[f + 9] = hull?.z ?? 0;
+  out[f + 10] = hull ? Math.sin(hull.heading) : 0;
+  out[f + 11] = hull ? Math.cos(hull.heading) : 0;
   return out;
 };
 
@@ -180,7 +188,7 @@ export const createWaterSurfacePass = async (
   geom: WaterSurfaceGeometry,
   label: string,
 ): Promise<WaterPass> => {
-  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + waterWgsl;
+  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + HULL_CONTACT_WGSL + waterWgsl;
   const module = device.createShaderModule({ label, code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

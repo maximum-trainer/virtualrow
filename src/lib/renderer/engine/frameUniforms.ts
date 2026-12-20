@@ -250,6 +250,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
+    /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz). */
+    hullHeading?: number,
   ): void => {
   // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
   if (tierCaps.drawWaterWake) {
@@ -262,7 +264,10 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   device.queue.writeBuffer(
     waterFxUniforms,
     0,
-    packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx) as BufferSource,
+    packWaterFx(
+      waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
+      hullHeading === undefined ? null : { x: wakeBx, z: wakeBz, heading: hullHeading },
+    ) as BufferSource,
   );
   };
 
