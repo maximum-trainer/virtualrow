@@ -17,6 +17,10 @@
 // The camera's motion is the only motion it knows: a moving object falls
 // back to the clip, which is what keeps it from ghosting.
 
+// Disocclusion: how far (as a share of the distance) last frame's depth may
+// stray from where this surface should have been before the history is dropped.
+const TAA_DEPTH_TOLERANCE = 0.12;
+
 struct Taa {
   // Clip space of this frame → clip space of the last one.
   reproject: mat4x4<f32>,
@@ -81,8 +85,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let size = vec2<i32>(textureDimensions(sceneTex));
   let px = vec2<i32>(in.pos.xy);
   let current = textureLoad(sceneTex, px, 0).rgb;
+  // The history keeps this frame's depth in alpha, for the next frame's
+  // disocclusion test (composite and bloom read rgb only), as 1 − depth:
+  // the history is half float, which is fine near 0 and coarse near 1.
+  let depthHere = 1.0 - textureLoad(depthTex, px, 0);
   if (taa.params.y > 0.5) {
-    return vec4<f32>(current, 1.0);
+    return vec4<f32>(current, depthHere);
   }
 
   var m1 = vec3<f32>(0.0);
@@ -107,7 +115,18 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let prevNdc = prevClip.xy / prevClip.w;
   let prevUv = vec2<f32>(prevNdc.x * 0.5 + 0.5, 0.5 - prevNdc.y * 0.5);
   if (prevClip.w <= 0.0 || any(prevUv < vec2<f32>(0.0)) || any(prevUv > vec2<f32>(1.0))) {
-    return vec4<f32>(current, 1.0);
+    return vec4<f32>(current, depthHere);
+  }
+  // Disocclusion: if last frame's depth where this surface should have been
+  // is not this surface's depth, the history there shows something else —
+  // the water an oar has just swept past. A thin oar puts the water in its
+  // own 3×3 box, so the colour clip alone keeps the water and the oar fades.
+  // Compared as 1 − depth, which runs as 1 / distance, so the tolerance is
+  // a share of the distance.
+  let histDepth = textureLoad(historyTex, clamp(vec2<i32>(prevUv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1)), 0).a;
+  let expected = 1.0 - prevClip.z / prevClip.w;
+  if (abs(histDepth - expected) > TAA_DEPTH_TOLERANCE * max(expected, 1e-5)) {
+    return vec4<f32>(current, depthHere);
   }
 
   // Variance box (mean ± 1σ), inside the plain min/max box.
@@ -121,5 +140,5 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
 
   // Blend in the tamed space, so a bright speck is weighed like the rest.
   let blended = mix(clipped, tame(current), taa.params.x);
-  return vec4<f32>(max(untame(blended), vec3<f32>(0.0)), 1.0);
+  return vec4<f32>(max(untame(blended), vec3<f32>(0.0)), depthHere);
 }

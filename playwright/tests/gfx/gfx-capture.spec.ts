@@ -38,6 +38,10 @@ const SHOTS = surveyShots(process.env.GFX_SURVEY) ?? selectShots(process.env.GFX
 const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
 const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
+// GFX_MOTION=1: no freeze. The demo ride rows live, so the frame is caught
+// mid-motion (camera, oars, crew): what a temporal effect has to survive.
+// Not comparable pixel for pixel between variants; judge it by eye.
+const MOTION = process.env.GFX_MOTION === '1';
 
 
 test.use({
@@ -83,7 +87,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       } catch {
         // Private mode would leave the defaults; the JSON records what applied.
       }
-      (window as unknown as { __ROWER3D_FREEZE?: unknown }).__ROWER3D_FREEZE = freeze;
+      if (freeze) (window as unknown as { __ROWER3D_FREEZE?: unknown }).__ROWER3D_FREEZE = freeze;
       // The season follows today's date otherwise, so the same run would
       // look different in December and in June.
       (window as unknown as { __ROWER3D_SEASON?: string }).__ROWER3D_SEASON = season;
@@ -91,7 +95,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
     {
       lighting: shot.lighting,
       view: shot.view,
-      freeze: { progress: shot.progress, time: shot.time },
+      freeze: MOTION ? null : { progress: shot.progress, time: shot.time },
       spec: variant.spec,
       season: shot.season ?? GFX_DEFAULT_SEASON,
     },

@@ -266,9 +266,12 @@ luminance. Runs ahead of post-FX in the same pass and copies the result
 into the scene target, so nothing else changes. In frozen lab frames it
 converges: the lattice moiré and stair-stepped reeds smooth out, textures
 soften slightly. GPU +7 % on desktop high, phone-chase-medium 1.25 → 1.34 ms.
-**Not yet checked in motion**: without per-object motion vectors an oar or
-the crew relies on the clip to avoid ghosting, so watch them on a device
-before this graduates. Worth trying after that: TAA in place of 4× MSAA at
+Checked in motion with the lab's `GFX_MOTION=1` (reports/gfx/taa-motion,
+taa-motion2): with the colour clip alone the thin oar shafts faded to almost
+nothing (the water sits in their own 3×3 box), so the history now carries
+1 − depth in alpha and is dropped where last frame's depth does not match the
+reprojected one. Oars and blades stay solid; thin shafts look slightly
+dashed. Still to watch on a phone before this graduates. Worth trying after that: TAA in place of 4× MSAA at
 medium, which would save the MSAA bandwidth on a phone.
 
 Note on `dynamic-resolution` (phase 6): the render-scale governor
