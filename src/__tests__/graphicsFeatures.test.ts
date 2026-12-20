@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import {
+  DEFAULT_GRAPHICS_FEATURES,
+  GRAPHICS_FEATURES,
+  GRAPHICS_FEATURE_IDS,
+  GRAPHICS_FEATURES_STORAGE_KEY,
+  applyGraphicsFeatureSpec,
+  enabledGraphicsFeatures,
+  graphicsFeaturesForTier,
+  formatGraphicsFeatureSpec,
+  isGraphicsFeature,
+  readStoredGraphicsFeatureSpec,
+  readUrlGraphicsFeatureSpec,
+  resolveGraphicsFeatures,
+  writeStoredGraphicsFeatures,
+  type GraphicsFeatureFlags,
+} from '../lib/scene/graphicsFeatures';
+import { publishGraphicsFeatures, readGraphicsFeatures } from '../lib/adapters/graphicsFeatureSource';
+
+const flagsArb: fc.Arbitrary<GraphicsFeatureFlags> = fc
+  .array(fc.boolean(), { minLength: GRAPHICS_FEATURE_IDS.length, maxLength: GRAPHICS_FEATURE_IDS.length })
+  .map((bits) => applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, GRAPHICS_FEATURE_IDS.filter((_, i) => bits[i]).join(',')).flags);
+
+const tokenArb = fc.oneof(
+  fc.constantFrom(...GRAPHICS_FEATURE_IDS),
+  fc.constantFrom(...GRAPHICS_FEATURE_IDS).map((id) => `-${id}`),
+  fc.constantFrom('all', 'none'),
+  fc.stringMatching(/^[a-z]{1,8}$/),
+);
+const specArb = fc.array(tokenArb, { maxLength: 8 }).map((tokens) => tokens.join(','));
+
+const memoryStorage = (initial: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    data,
+  };
+};
+
+describe('graphics feature catalogue', () => {
+  it('describes every flag id, with a phase and summary', () => {
+    for (const id of GRAPHICS_FEATURE_IDS) {
+      expect(GRAPHICS_FEATURES[id].summary.length).toBeGreaterThan(0);
+      expect(GRAPHICS_FEATURES[id].phase).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('defaults every flag off, so the shipped look is unchanged', () => {
+    expect(enabledGraphicsFeatures(DEFAULT_GRAPHICS_FEATURES)).toEqual([]);
+  });
+});
+
+describe('applyGraphicsFeatureSpec', () => {
+  it('turns named flags on and dash-named flags off, left to right', () => {
+    const { flags, unknown } = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr, taa -taa +sky-ibl');
+    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'sky-ibl']);
+    expect(unknown).toEqual([]);
+  });
+
+  it('reports unknown names without changing anything', () => {
+    const { flags, unknown } = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'raytracing,-bloom2');
+    expect(flags).toEqual(DEFAULT_GRAPHICS_FEATURES);
+    expect(unknown).toEqual(['raytracing', '-bloom2']);
+  });
+
+  it('law: `all` and `none` reset every flag before the tokens after them', () => {
+    fc.assert(
+      fc.property(flagsArb, specArb, (base, rest) => {
+        const all = applyGraphicsFeatureSpec(base, `all,${rest}`).flags;
+        const fromAll = applyGraphicsFeatureSpec(applyGraphicsFeatureSpec(base, 'all').flags, rest).flags;
+        expect(all).toEqual(fromAll);
+        expect(enabledGraphicsFeatures(applyGraphicsFeatureSpec(base, 'none').flags)).toEqual([]);
+      }),
+    );
+  });
+
+  it('law: applying a spec twice equals applying it once', () => {
+    fc.assert(
+      fc.property(flagsArb, specArb, (base, spec) => {
+        const once = applyGraphicsFeatureSpec(base, spec).flags;
+        expect(applyGraphicsFeatureSpec(once, spec).flags).toEqual(once);
+      }),
+    );
+  });
+
+  it('law: a blank or missing spec is the identity', () => {
+    fc.assert(
+      fc.property(flagsArb, fc.constantFrom(null, undefined, '', ' , '), (base, spec) => {
+        expect(applyGraphicsFeatureSpec(base, spec).flags).toEqual(base);
+      }),
+    );
+  });
+});
+
+describe('formatGraphicsFeatureSpec', () => {
+  it('law: the canonical spec pins the whole set over any base', () => {
+    fc.assert(
+      fc.property(flagsArb, flagsArb, (flags, base) => {
+        expect(applyGraphicsFeatureSpec(base, formatGraphicsFeatureSpec(flags)).flags).toEqual(flags);
+      }),
+    );
+  });
+
+  it('names only known flags', () => {
+    fc.assert(
+      fc.property(flagsArb, (flags) => {
+        for (const token of formatGraphicsFeatureSpec(flags).split(',')) {
+          expect(isGraphicsFeature(token.replace(/^-/, ''))).toBe(true);
+        }
+      }),
+    );
+  });
+});
+
+describe('graphicsFeaturesForTier', () => {
+  const tierArb = fc.constantFrom('basic', 'low', 'medium', 'high', 'extra-high', 'auto', undefined);
+
+  it('law: a tier only ever turns on ready features at or above their minTier', () => {
+    const order = ['basic', 'low', 'medium', 'high', 'extra-high'];
+    fc.assert(
+      fc.property(tierArb, (tier) => {
+        for (const id of enabledGraphicsFeatures(graphicsFeaturesForTier(tier))) {
+          expect(GRAPHICS_FEATURES[id].status).toBe('ready');
+          expect(order.indexOf(GRAPHICS_FEATURES[id].minTier)).toBeLessThanOrEqual(order.indexOf(tier ?? ''));
+        }
+      }),
+    );
+  });
+
+  it('law: raising the tier never turns a feature off', () => {
+    const order = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+    for (let i = 1; i < order.length; i += 1) {
+      const lower = graphicsFeaturesForTier(order[i - 1]);
+      const higher = graphicsFeaturesForTier(order[i]);
+      for (const id of GRAPHICS_FEATURE_IDS) if (lower[id]) expect(higher[id]).toBe(true);
+    }
+  });
+
+  it('turns nothing on for an unknown or missing tier', () => {
+    expect(graphicsFeaturesForTier(undefined)).toEqual(DEFAULT_GRAPHICS_FEATURES);
+    expect(graphicsFeaturesForTier('ultra')).toEqual(DEFAULT_GRAPHICS_FEATURES);
+  });
+});
+
+describe('resolveGraphicsFeatures', () => {
+  it('layers build, then stored, then URL', () => {
+    const { flags } = resolveGraphicsFeatures({
+      build: 'scenery-pbr,taa',
+      stored: '-taa,sky-ibl',
+      url: '-sky-ibl,foliage-wind',
+      debugTools: true,
+    });
+    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'foliage-wind']);
+  });
+
+  it('law: without debug tools (production) only the build decides', () => {
+    fc.assert(
+      fc.property(specArb, specArb, specArb, (build, stored, url) => {
+        const resolved = resolveGraphicsFeatures({ build, stored, url, debugTools: false }).flags;
+        expect(resolved).toEqual(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, build).flags);
+      }),
+    );
+  });
+
+  it('collects unknown tokens from every layer it reads', () => {
+    const { unknown } = resolveGraphicsFeatures({ build: 'x', stored: 'y', url: 'z', debugTools: true });
+    expect(unknown).toEqual(['x', 'y', 'z']);
+  });
+});
+
+describe('browser access', () => {
+  it('reads the ?gfx= switch and the stored pin', () => {
+    const storage = memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'taa' });
+    const host = { location: { search: '?review=1&gfx=scenery-pbr,-taa' }, localStorage: storage };
+    expect(readUrlGraphicsFeatureSpec(host)).toBe('scenery-pbr,-taa');
+    expect(readStoredGraphicsFeatureSpec(host)).toBe('taa');
+    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags)).toEqual([
+      'scenery-pbr',
+      'sky-ibl',
+    ]);
+  });
+
+  it('ignores the stored pin and URL in production', () => {
+    const host = {
+      location: { search: '?gfx=all' },
+      localStorage: memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'all' }),
+    };
+    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'extra-high', false, undefined).flags)).toEqual([]);
+  });
+
+  it('treats a throwing storage as no pin', () => {
+    const host = {
+      localStorage: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
+        removeItem: () => {
+          throw new Error('blocked');
+        },
+      },
+    };
+    expect(readStoredGraphicsFeatureSpec(host)).toBeNull();
+    expect(() => writeStoredGraphicsFeatures(host, DEFAULT_GRAPHICS_FEATURES)).not.toThrow();
+    expect(readStoredGraphicsFeatureSpec(undefined)).toBeNull();
+    expect(readUrlGraphicsFeatureSpec(undefined)).toBeNull();
+  });
+
+  it('writes a canonical pin and clears it with null', () => {
+    const storage = memoryStorage();
+    const host = { localStorage: storage };
+    const flags = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'taa').flags;
+    writeStoredGraphicsFeatures(host, flags);
+    expect(storage.data.get(GRAPHICS_FEATURES_STORAGE_KEY)).toBe(formatGraphicsFeatureSpec(flags));
+    writeStoredGraphicsFeatures(host, null);
+    expect(storage.data.has(GRAPHICS_FEATURES_STORAGE_KEY)).toBe(false);
+  });
+
+  it('publishes the resolved set for the tooling, but not in production', () => {
+    const applied = resolveGraphicsFeatures({ url: 'taa,bogus', debugTools: true });
+    const target: Record<string, unknown> = {};
+    publishGraphicsFeatures(target, applied, true);
+    expect(target['__VIRTUALROW_GFX_FEATURES']).toEqual({ enabled: ['taa'], unknown: ['bogus'] });
+    const prod: Record<string, unknown> = {};
+    publishGraphicsFeatures(prod, applied, false);
+    expect(prod).toEqual({});
+  });
+});

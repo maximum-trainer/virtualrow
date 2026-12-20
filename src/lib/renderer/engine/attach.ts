@@ -37,6 +37,7 @@ import {
   type TelemetryHandles,
 } from './telemetry';
 import { testSeamsEnabled } from '../../deployEnv';
+import { publishGraphicsFeatures, readGraphicsFeatures } from '../../adapters/graphicsFeatureSource';
 
 
 /** #803 — the longest the warm-up waits for the GPU before the ride starts anyway. */
@@ -356,7 +357,12 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // smoke page that passes a palette through.
     // #730: a device-lost rebuild relights with the latest conditions, not
     // the ones the ride started with.
-    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets } as unknown as Parameters<typeof createRideScene>[3];
+    // Graphics-overhaul flags (docs/graphics-roadmap.md): the tier's defaults
+    // under the build / 🐛-panel / `?gfx=` overrides, read once per build.
+    const win = typeof window === 'undefined' ? undefined : window;
+    const graphics = readGraphicsFeatures(win, opts.tier);
+    publishGraphicsFeatures(win, graphics);
+    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets, graphicsFeatures: graphics.flags } as unknown as Parameters<typeof createRideScene>[3];
     publishPendingPhase(telemetry, 'building-scene');
     const handle = await createRideScene(canvas, session.state.device, telemetry, sceneOpts, session);
     // #803 — let the GPU process finish compiling and uploading before the
