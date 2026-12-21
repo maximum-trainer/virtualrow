@@ -105,6 +105,8 @@ const SCATTER_GAIN = 4.0;
 const SCATTER_STRENGTH = 0.35;
 const SCATTER_NEAR_M = 12.0;
 const SCATTER_FAR_M = 30.0;
+// `water-diffuse-light` — the scatter left under a sky with no direct sun.
+const DIFFUSE_SCATTER_FLOOR = 0.4;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -310,12 +312,16 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // shows the ripples.
   let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);
   var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
+  // `water-diffuse-light` — the share of direct light: under overcast the
+  // sun is a third of its strength (the shadow strength), and caustics and
+  // scatter, which both need a sun, scale with it (reports/gfx/oc1).
+  let direct = select(1.0, clamp(lighting.sun.w, 0.0, 1.0), WATER_DIFFUSE_LIGHT);
   if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
     let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);
     let f = -lap * CAUSTIC_GAIN;
     let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
     let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
-    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near);
+    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);
   }
   // `water-scatter` — looking steeply down at the water near the camera,
   // Fresnel is near F0, the body is the whole pixel, and the body did not
@@ -327,7 +333,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let away = -toCam.xz / max(camDist, 0.001);
     let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);
     let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
-    body = body * (1.0 + SCATTER_STRENGTH * facing * near);
+    body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));
   }
   // `water-far-calm` — a pixel of far water seen edge-on averages many
   // slopes: its mirrored sky and Fresnel are a calmer surface's, or the
