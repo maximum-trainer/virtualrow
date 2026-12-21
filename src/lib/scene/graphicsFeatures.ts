@@ -85,6 +85,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-launch-hull',
   'osm-terraces',
   'treeline-cards',
+  'depth-near',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -298,6 +299,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'depth-near': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The camera\'s near plane at 0.5 m, not 0.1 m, on every view but the cockpit: five times finer depth at every distance, so distant windows and other detail stop merging into their walls',
+  },
   'treeline-cards': {
     minTier: 'low',
     phase: 2,
@@ -449,6 +456,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-launch-hull': partial['kit-launch-hull'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
+  'depth-near': partial['depth-near'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

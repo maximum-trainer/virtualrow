@@ -27,7 +27,7 @@ import dofWgsl from '../passes/dofBlur.wgsl?raw';
 import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
 import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY } from './postFxMath';
-import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
+import { CAMERA_FAR_M, CAMERA_NEAR_M, depthTunedUniforms, nearFromProjection } from './cameraRange';
 import { buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
 
@@ -264,12 +264,14 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const ssaoUniforms = ssaoPipeline
     ? device.createBuffer({ label: 'ssao-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (ssaoUniforms) {
+  const writeSsaoUniforms = (near: number): void => {
+    if (!ssaoUniforms) return;
     const b = new Float32Array(4);
     b[0] = 0.01; // radiusUV
-    b[1] = 4.0; // strength
+    b[1] = depthTunedUniforms(near).ssaoStrength; // 4 at the 0.1 m near plane
     device.queue.writeBuffer(ssaoUniforms, 0, b as BufferSource);
-  }
+  };
+  writeSsaoUniforms(CAMERA_NEAR_M);
   // #732 FR3 — the AO is computed at half resolution and blurred with a
   // depth-aware (bilateral) filter before the composite upsamples it.
   const ssaoBlurModule = caps.ssao ? device.createShaderModule({ label: 'ssao-blur', code: ssaoBlurWgsl }) : null;
@@ -286,13 +288,15 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const ssaoBlurUniforms = ssaoBlurPipeline
     ? device.createBuffer({ label: 'ssao-blur-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (ssaoBlurUniforms) {
+  const writeSsaoBlurUniforms = (near: number): void => {
+    if (!ssaoBlurUniforms) return;
     const b = new Float32Array(4);
-    b[0] = CAMERA_NEAR_M;
+    b[0] = near;
     b[1] = CAMERA_FAR_M;
     b[2] = BILATERAL_DEPTH_SIGMA;
     device.queue.writeBuffer(ssaoBlurUniforms, 0, b as BufferSource);
-  }
+  };
+  writeSsaoBlurUniforms(CAMERA_NEAR_M);
 
   // --- DOF ---
   const dofModule = caps.dof ? device.createShaderModule({ label: 'dof', code: dofWgsl }) : null;
@@ -309,13 +313,18 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const dofUniforms = dofPipeline
     ? device.createBuffer({ label: 'dof-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (dofUniforms) {
+  const writeDofUniforms = (near: number): void => {
+    if (!dofUniforms) return;
+    const tuned = depthTunedUniforms(near);
     const b = new Float32Array(4);
-    b[0] = 0.995; // focusDepth (nonlinear z) — far-focus by default
-    b[1] = 0.004; // focusRange
+    b[0] = tuned.dofFocusDepth; // focusDepth (nonlinear z) — far-focus by default; 0.995 at 0.1 m
+    b[1] = tuned.dofFocusRange; // focusRange; 0.004 at 0.1 m
     b[2] = 2.0; // blurRadius (px)
     device.queue.writeBuffer(dofUniforms, 0, b as BufferSource);
-  }
+  };
+  writeDofUniforms(CAMERA_NEAR_M);
+  // `depth-near` — the near plane the depth-tuned uniforms were last written for.
+  let tunedNear = CAMERA_NEAR_M;
 
   // --- FXAA (#731 FR3): the last pass, from an LDR copy of the frame. ---
   const fxaaModule = caps.fxaa ? device.createShaderModule({ label: 'fxaa', code: fxaaWgsl }) : null;
@@ -468,6 +477,15 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
 
   const encode = (ctx: FrameContext): void => {
     if (disposed || !currentInputs) return;
+    // `depth-near` — the view's near plane moves with the camera (the cockpit
+    // keeps 0.1 m), and SSAO and DOF read raw depth tuned at 0.1 m.
+    const near = nearFromProjection(ctx.frame.proj);
+    if (Number.isFinite(near) && Math.abs(near - tunedNear) > 1e-4) {
+      tunedNear = near;
+      writeSsaoUniforms(near);
+      writeSsaoBlurUniforms(near);
+      writeDofUniforms(near);
+    }
     stats.encoded = 0;
     stats.mipsEncoded = 0;
 
