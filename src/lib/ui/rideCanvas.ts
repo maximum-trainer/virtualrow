@@ -65,6 +65,8 @@ export interface RideFrame {
    * cutover). Optional: the engine defaults to chase.
    */
   readonly view?: RideCameraView;
+  /** #1609 — the rower's nudge to that view (distance multiplier, orbit degrees). Optional: today's framing. */
+  readonly cameraNudge?: { readonly distance: number; readonly orbitDeg: number } | undefined;
   /**
    * The route is being looped (#647). When true, boat placement wraps
    * `distanceMeters` modulo the route length instead of clamping at the finish;

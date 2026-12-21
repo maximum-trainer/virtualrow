@@ -71,3 +71,22 @@ describe('copyRideFrame', () => {
     expect(dst.startOffsetM).toBeUndefined();
   });
 });
+
+describe('copyRideFrame (#1609)', () => {
+  it("carries the camera nudge with the view", () => {
+    const base: RideFrame = {
+      paceSPer500: 0,
+      distanceMeters: 0,
+      cadence: 0,
+      isPlaying: true,
+      holdBoat: false,
+      finished: false,
+      intensityFactor: 1,
+      elapsedSeconds: 0,
+      ghost: null,
+    };
+    const dst = copyRideFrame({ ...base }, { ...base, view: 'side', cameraNudge: { distance: 1.4, orbitDeg: -20 } });
+    expect(dst.view).toBe('side');
+    expect(dst.cameraNudge).toEqual({ distance: 1.4, orbitDeg: -20 });
+  });
+});

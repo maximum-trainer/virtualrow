@@ -72,7 +72,19 @@
      * passes its `CameraViewStore`, the same one `V` cycles). Omitted, the
      * corner shows the fullscreen button alone.
      */
-    camera?: { readonly view: CameraView; cycle: () => void } | null;
+    camera?: {
+      readonly view: CameraView;
+      cycle: () => void;
+      /** #1609 — nudge the current view; omitted, no nudge buttons. */
+      readonly nudge?: { readonly distance: number; readonly orbitDeg: number };
+      readonly canNudge?: boolean;
+      readonly canOrbit?: boolean;
+      closer?: () => void;
+      further?: () => void;
+      orbitLeft?: () => void;
+      orbitRight?: () => void;
+      resetNudge?: () => void;
+    } | null;
     /**
      * #1138 — rower-configurable tile layout. When null or empty for a given
      * width the default list for that width is shown (FR4).
@@ -386,6 +398,20 @@
         <span class="btn-hud-camera-icon" aria-hidden="true">🎥</span>
         <span class="btn-hud-camera-label">{CAMERA_VIEW_LABEL[camera.view]}</span>
       </button>
+      {#if camera.canNudge && camera.closer && camera.further}
+        <!-- #1609 FR2 — nudge the view: closer, further, orbit, reset. -->
+        <div class="row-hud-camera-nudges" role="group" aria-label="Move the camera" data-testid="camera-nudges">
+          <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Camera closer (=)" title="Closer (=)" onclick={camera.closer}>＋</button>
+          <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Camera further (-)" title="Further (-)" onclick={camera.further}>－</button>
+          {#if camera.canOrbit && camera.orbitLeft && camera.orbitRight}
+            <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Turn the camera left ([)" title="Turn left ([)" onclick={camera.orbitLeft}>⟲</button>
+            <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Turn the camera right (])" title="Turn right (])" onclick={camera.orbitRight}>⟳</button>
+          {/if}
+          {#if camera.nudge && (camera.nudge.distance !== 1 || camera.nudge.orbitDeg !== 0) && camera.resetNudge}
+            <button type="button" class="btn-hud-action btn-hud-nudge" data-testid="camera-nudge-reset" aria-label="Reset the camera view" title="Reset view" onclick={camera.resetNudge}>↺</button>
+          {/if}
+        </div>
+      {/if}
     {/if}
     <button
       type="button"
