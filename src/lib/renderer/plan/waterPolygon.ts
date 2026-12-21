@@ -265,11 +265,15 @@ export function buildPolygonWater(polygon: PolygonWithHoles): PolygonWaterGeomet
     .filter((h) => h.length >= 3)
     .map((h) => (signedArea(h) < 0 ? h : reverse(h)));
 
-  // Merge holes into outer, large holes first — bridging the biggest hole
-  // first means later bridges don't cut through earlier ones.
+  // Merge holes into outer from the rightmost anchor in (earcut's order,
+  // mirrored: our bridges leave a hole's rightmost vertex). Biggest-first
+  // let a bridge from an inner island reach the ring past a seam it could
+  // not use: five equal islands lost 11 % of a round lake (fast-check seed
+  // 1526751951). Size breaks a tie.
+  const rightmost = (ring: Vec2XZ[]): number => ring.reduce((m, v) => Math.max(m, v.x), -Infinity);
   const sortedHoles = holes
-    .map((h) => ({ ring: h, size: Math.abs(signedArea(h)) }))
-    .sort((a, b) => b.size - a.size);
+    .map((h) => ({ ring: h, size: Math.abs(signedArea(h)), right: rightmost(h) }))
+    .sort((a, b) => b.right - a.right || b.size - a.size);
 
   let ring = outer.slice();
   sortedHoles.forEach((h, n) => {
