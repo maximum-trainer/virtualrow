@@ -227,6 +227,15 @@ export const panoramaElevationFade = (tanUp: number): number => {
   return 1 - t * t * (3 - 2 * t);
 };
 
+/**
+ * #1615 (laptop pass 5) — the panorama a water fragment keeps: the fade by
+ * the flat mirror ray's elevation (from `toEye`, unit, water to camera; no
+ * wave moves it, so near water stays out however a wave tilts its ray) times
+ * the fade by the lookup ray's own `lookupTan`. CPU twin of `water.wgsl`.
+ */
+export const panoramaWaterFade = (toEye: readonly [number, number, number], lookupTan: number): number =>
+  panoramaElevationFade(toEye[1] / Math.max(Math.hypot(toEye[0], toEye[2]), 1e-4)) * panoramaElevationFade(lookupTan);
+
 type Rgb = readonly [number, number, number];
 
 /**

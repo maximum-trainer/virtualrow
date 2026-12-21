@@ -9,6 +9,7 @@ import {
   PANORAMA_WGSL,
   panoramaBlend,
   panoramaElevationFade,
+  panoramaWaterFade,
   panoramaLookupDir,
   panoramaSchedule,
   panoramaSliceViewProj,
@@ -210,5 +211,39 @@ describe('#1615 — near-boat water does not reflect the panorama as patches (la
     expect(wgsl).toMatch(/smoothstep\(PANORAMA_FADE_TAN_LO, PANORAMA_FADE_TAN_HI, tanUp\)/);
     expect(PANORAMA_WGSL).toContain('const PANORAMA_FADE_TAN_LO: f32');
     expect(PANORAMA_WGSL).toContain('const PANORAMA_FADE_TAN_HI: f32');
+  });
+});
+
+describe('#1615 — a wave cannot tip near-boat water back into the panorama (laptop pass 5, 12-21)', () => {
+  // Pass 5 left a small dark-rimmed island at the old patch: there a wave
+  // tilted the lookup ray under 3 degrees. The fade now also follows the
+  // flat mirror ray, which no wave moves.
+  const camH = 2.6;
+  const toEye = (d: number): [number, number, number] => {
+    const l = Math.hypot(d, camH);
+    return [-d / l, camH / l, 0];
+  };
+
+  it('near water (8–20 m) gets no panorama even when the wave lays the lookup ray flat', () => {
+    for (const d of [8, 12, 16, 20]) expect(panoramaWaterFade(toEye(d), 0)).toBeLessThan(0.01);
+  });
+
+  it('far water (80 m) keeps it in full', () => {
+    const v = toEye(80);
+    expect(panoramaWaterFade(v, v[1] / Math.hypot(v[0], v[2]) * 0.6)).toBeGreaterThan(0.99);
+  });
+
+  it('is the product of the flat-ray and lookup-ray fades', () => {
+    const v = toEye(40);
+    const flat = v[1] / Math.hypot(v[0], v[2]);
+    expect(panoramaWaterFade(v, 0.07)).toBeCloseTo(panoramaElevationFade(flat) * panoramaElevationFade(0.07), 9);
+  });
+
+  it('water.wgsl scales the panorama by the flat-ray fade too', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { dirname, join } = await import('node:path');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'passes', 'water.wgsl'), 'utf8');
+    expect(wgsl).toMatch(/smoothstep\(PANORAMA_FADE_TAN_LO, PANORAMA_FADE_TAN_HI, flatTan\)/);
   });
 });
