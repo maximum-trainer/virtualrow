@@ -1756,8 +1756,8 @@ check shows the room.
 
 **3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
 the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
-`low-sun-lift`, and the high tier's metering at dusk. `low-clouds` is new
-(+0.05 ms on the low phone) and has no page yet.
+`low-sun-lift`, and the high tier's metering at dusk. `low-clouds` (+0.05 ms on
+the low phone) has its page too (`decide/clouds/ab-26`).
 
 **Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
 (90 s of rowing per tier) built once as shipped and once with
