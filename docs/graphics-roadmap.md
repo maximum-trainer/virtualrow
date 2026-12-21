@@ -1485,12 +1485,17 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 | `kit-ridges` | low | Smooth grey domes on the horizon | within noise |
 | `sky-world` | low | Sky dome out of step with fog and water; clouds slid with the camera | +0.05-0.08 ms |
 | `taa` | medium | Shimmering edges; cheaper than the multisampling it replaces | -0.41 ms high, -0.04 ms phone |
+| `flat-horizon` | low | An invented alpine range round flat country (course 277) | ≤ +0.01 ms |
+| `water-open-edges` | low | A line of shore foam across open water where an out-and-back's legs overlap (course 257) | none measurable |
 
 **2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
 `water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
-`embankment-hedges` and `foliage-cards` (the last two are the dearest:
+`embankment-hedges`, `kit-treeline`, `kit-woodhill`, `relief-wooded`,
+`parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
+`water-fine-ripples` and `foliage-cards` (`embankment-hedges` and
+`foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
 
