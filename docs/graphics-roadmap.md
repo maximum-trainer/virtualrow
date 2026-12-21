@@ -1062,19 +1062,26 @@ packing (exact within 1 km, where water detection reads it): on 179's
 published water 366 kB to 86 kB gzipped. With that and the new trimming a
 re-bake should leave room for Glasgow's riverside buildings.
 
-**Seven courses baked without their river.** Course 179 in the lab is a
-55 m canal between fields, with half its line (225 of 446 samples) on land:
-its published bundle carries no traced waterway, only the straight chain
-from gate to gate, which cuts across the Clyde's bends. The bake log says
-why. The waterway walk has a 180 s budget, and for 179 it was Scotland's
-first query, so the budget ran out on the 582 s Geofabrik download; the
-walk is aborted but the download goes on. The same shape (a gate chain,
-then the region's first download) shows on 116, 177, 180 (Scotland,
-Massachusetts), 230, 231 (us-northeast, 2,621 s) and 238 (Washington), and
-all seven publish no traced line. Against the recorded Overpass answer the
-walk traces 179 to 21.5 km of the Clyde. The bake now loads the area around
-a course's gates before its walk. These seven need a dispatched re-bake;
-the nightly run only re-bakes courses whose file changed.
+**Glasgow baked without its river.** Course 179 in the lab is a 55 m
+canal between fields, with half its line (225 of 446 samples) on land: its
+published bundle carries no traced waterway, only the straight chain from
+gate to gate across the Clyde's bends. The cause is its name. "CCRC -"
+marked every course of that club as sea (#756 FR3, from its Aberdeenshire
+coast series), and a sea course gets no waterway walk; Castle to Crane is
+the club's row up the Clyde. The rule now needs one of the club's coastal
+places (Stonehaven, Catterline) in the name. A first guess, that the walk's
+180 s budget ran out on Scotland's 582 s Geofabrik download, was wrong for
+179: a local re-bake with the area loaded first still gave a gate chain.
+The bake does now load a course's area before its walk (harmless, and it
+may be what left 230 and 231 on the Seekonk untraced; unconfirmed, that
+needs the 1.8 GB us-northeast extract). Of the other courses that baked
+untraced after a first download, 116, 180 and 238 are lakes by name and 177
+is sea, as they should be.
+
+The local re-bake of 179 with today's packer also checks the bundle fixes:
+1,985 kB down to 400 kB gzipped, and the landmark coverage up from 2 typed
+and 2 generic to 15 and 11. 179 then needs a dispatched re-bake once this
+lands; the nightly run only re-bakes courses whose file changed.
 
 ### Candidate: the water right under the camera (2026-12-21)
 
