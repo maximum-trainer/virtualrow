@@ -1565,6 +1565,16 @@ low footprint (reports/gfx/ot7, `cockpit-crews-midday` lower left). GPU
 unchanged against ot4 within noise.
 Frame pacing with them: all five tiers held.
 
+### Green walls beside the bridge, checked (2026-12-21)
+
+On `phone-chase-low` both approaches to the road bridge read as flat green
+walls. Tried: dressing the embankment wedge's bridge-end face (`c26`, the
+model's -x, the only vertical face) in the abutment's stone under
+`ramp-turf`. No change in the frames (reports/gfx/rw1): that face stands
+behind the abutment. What reads as a wall is the 1:1.5 batter seen
+head-on from the water, which is how a grass embankment looks from there.
+Reverted.
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a
