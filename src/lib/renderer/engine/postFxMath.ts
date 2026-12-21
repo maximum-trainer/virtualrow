@@ -211,6 +211,23 @@ export const EXPOSURE_METER_TOP = 0.4;
 export const EXPOSURE_KEY = 0.3;
 
 /**
+ * `water-body` — the key's scale with the natural water body. The metered
+ * region is 0.39-0.45x as bright with it (tone-mapped, reports/gfx/key1;
+ * auto-exposure off): the key was set on the old bright water, so the meter
+ * sat at its +0.7 EV clamp and washed the sky and banks out, and a lake,
+ * nearly all water below the horizon, read as white haze. Chosen on the
+ * frames (key2-3, keys-0.6/0.75): 0.44 and 0.6 made the river frames darker
+ * than the plain engine (dusk 65-83 against 120); 0.75 gives the lake the
+ * plain engine's clarity (top-band contrast 20.8 against 21.9; it was 12.7)
+ * and takes the river frames 10-20 % down from the milky lift.
+ */
+export const WATER_BODY_KEY_SCALE = 0.75;
+
+/** The metered key for these flags: scaled down with `water-body`. */
+export const exposureKeyFor = (graphics: { readonly 'water-body'?: boolean } | undefined): number =>
+  graphics?.['water-body'] === true ? EXPOSURE_KEY * WATER_BODY_KEY_SCALE : EXPOSURE_KEY;
+
+/**
  * FR2 — the multiplier auto-exposure applies for a metered average
  * luminance: `EXPOSURE_KEY` over it, clamped to ±0.7 EV.
  * Mirrors the composite shader.

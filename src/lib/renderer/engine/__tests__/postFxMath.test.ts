@@ -132,3 +132,23 @@ describe('low-sun-lift', () => {
     );
   });
 });
+
+describe('exposure key under water-body', () => {
+  it('keeps the authored key without water-body', async () => {
+    const { exposureKeyFor, EXPOSURE_KEY } = await import('../postFxMath');
+    expect(exposureKeyFor(undefined)).toBe(EXPOSURE_KEY);
+    expect(exposureKeyFor({ 'water-body': false })).toBe(EXPOSURE_KEY);
+  });
+
+  it('follows the darker natural water down: less lift than the old key', async () => {
+    const { exposureKeyFor, EXPOSURE_KEY, WATER_BODY_KEY_SCALE, autoExposureScale } = await import('../postFxMath');
+    expect(exposureKeyFor({ 'water-body': true })).toBeCloseTo(EXPOSURE_KEY * WATER_BODY_KEY_SCALE, 9);
+    expect(WATER_BODY_KEY_SCALE).toBeGreaterThan(0.44);
+    expect(WATER_BODY_KEY_SCALE).toBeLessThan(1);
+    // A lower key asks for less lift: on the darker scene the meter now
+    // lifts less than it did, toward the plain engine's exposure.
+    const darker = EXPOSURE_KEY * 0.44;
+    expect(exposureKeyFor({ 'water-body': true }) / darker).toBeLessThan(EXPOSURE_KEY / darker);
+    expect(autoExposureScale(darker)).toBeGreaterThan(1);
+  });
+});

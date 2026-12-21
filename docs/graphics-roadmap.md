@@ -878,6 +878,23 @@ bridge and the buildings read, no false sun, no seams.
 At dusk (surv19) too: dark enough to read as evening, not black (with
 `low-sun-lift`), the lit windows (#846) show, no seams.
 
+#### `water-body` re-keys the auto-exposure (2026-12-21)
+
+The lake survey (GFX_ROUTE=1) showed the full stack's lake as white haze:
+sky, far bank and ridges washed out, top-band contrast 12.7 against the
+plain engine's 21.9. Leave-one-out (haze1) puts it all on `water-body`. On
+high the meter reads the lower 60 % of the frame against a key set on the
+old bright water (#732); the natural body darkens that region to 0.39-0.45x
+(key1), more than the ±0.7 EV clamp, so on every high frame the meter sat
+at +0.7 EV, and a lake, all water below the horizon, read as haze. The
+"dusk as bright as midday" note above is the same lift. With `water-body`
+the key now scales by 0.75 (`exposureKeyFor`, `postFxMath.ts`; the
+composite's `EXPOSURE_KEY` is set per pipeline): chosen on the frames, as
+0.44 and 0.6 took the river frames darker than the plain engine. The lake
+gets its blue sky, clouds and ridges back (contrast 20.8); river frames
+come down 10-20 % from the milky lift, dusk reads warmer. Medium and below
+do not meter and are unchanged.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,

@@ -26,7 +26,7 @@ import ssaoWgsl from '../passes/ssao.wgsl?raw';
 import dofWgsl from '../passes/dofBlur.wgsl?raw';
 import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
-import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV } from './postFxMath';
+import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY } from './postFxMath';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
 import { buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
@@ -72,7 +72,13 @@ export interface PostFxOptions {
   vignetteStrength?: number;
   /** `taa-sharpen`: the composite's clamped sharpen strength; 0 (default) is off. */
   sharpen?: number;
+  /** The auto-exposure key (`exposureKeyFor`); default `EXPOSURE_KEY`. */
+  exposureKey?: number;
 }
+
+/** The composite shader with its auto-exposure key set (`exposureKeyFor`). */
+export const compositeWgslFor = (key: number): string =>
+  compositeWgsl.replace('const EXPOSURE_KEY: f32 = 0.30;', `const EXPOSURE_KEY: f32 = ${key};`);
 
 export interface PostFxInputs {
   sceneView: GPUTextureView;
@@ -156,7 +162,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   });
 
   // --- Composite pipeline ---
-  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgsl });
+  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgslFor(opts.exposureKey ?? EXPOSURE_KEY) });
   const compositePipeline = await renderPipelineAsync(device, {
     label: 'composite',
     layout: 'auto',
