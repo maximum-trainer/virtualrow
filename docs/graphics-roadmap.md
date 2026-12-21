@@ -1930,7 +1930,9 @@ Re-run the same day with `relief-wooded`, `kit-woodhill` and
 of measured rowing each). And again with `kit-bridge-detail`: every tier
 passes. And again with `glass-variety`, `kit-launch-hull` and
 `osm-terraces` added (40 flags): all five tiers held (1.6 min of measured
-rowing each).
+rowing each). Again with the water savings (`water-clouds-coarse`,
+`water-ssr-cull`, pace14) and then `water-far-calm` on top (48 flags,
+pace15): all five tiers pass.
 
 **Before any of them:** a check on a real phone (the reference
 and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
