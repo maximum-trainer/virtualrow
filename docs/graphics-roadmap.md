@@ -1375,6 +1375,21 @@ from `public/assets/backdrop/treeline/` behind `kit-treeline` (off).
 reports/gfx/tl1: the columns become a wood's edge; 0.5-0.7 % of pixels
 change on the shots that show it, GPU unchanged.
 
+### The skyline strip: tried a roofline, kept the towers (2026-12-21)
+
+On Seattle's horizon (course 237) the distant town skyline
+(`f47-skyline-strip`, sixteen slim boxes 12 to 35 m tall) reads as a
+castle's battlements. Tried a `kit-skyline` build in the treeline's way:
+thirteen buildings 7 to 20 m wide, mostly mid-rise, two rows, three stone
+tones, inside the kit's envelope and triangle count. Measured (reports/gfx/
+sk237, skcat): worse. Seattle's became a few big blocks round a gap, a gate
+more than a town, and in Boston's cockpit shot the slim towers read
+correctly as a distant downtown and the roofline did not. Reverted. The
+towers are right for a city's skyline; what reads wrong in Seattle is a
+skyline standing alone in open land, which is a placement question
+(`silhouetteFamilyFor` picks the built family from the route's dominant
+profile), not the model's.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
