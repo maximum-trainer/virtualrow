@@ -2173,6 +2173,7 @@ full sun unchanged.
 
 Frame pacing with the whole stack (50 flags, `water-flat-strip` and
 `water-diffuse-light` added; pace17): 5/5 tiers held.
+Again after the body's greying (pace18): 5/5.
 
 Also looked at, kept: golden-hour water at full resolution (gs1). Its
 bright crests and dark troughs across the middle distance read as real
