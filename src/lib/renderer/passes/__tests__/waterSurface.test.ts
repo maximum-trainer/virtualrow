@@ -255,6 +255,36 @@ describe('light through the ripples (water-caustics)', () => {
   });
 });
 
+// Seen from the phone's chase camera the water under the boat is a flat dark
+// teal: looking steeply down, Fresnel is near F0 and the body is the whole
+// pixel, and the body does not depend on the ripples (reports/gfx/look1).
+describe('the ripples show in the near water (water-scatter)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SCATTER: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-scatter').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SCATTER: bool = true;');
+  });
+
+  it('shades the body by the slope toward the camera, near the camera only', () => {
+    const at = water.indexOf('if (WATER_SCATTER && camDist < SCATTER_FAR_M) {');
+    expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
+    expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near);');
+  });
+
+  it('stays a modulation: never black, never more than half again as bright', () => {
+    const num = (name: string): number => Number(new RegExp(`const ${name} = ([0-9.]+);`).exec(water)?.[1]);
+    expect(num('SCATTER_STRENGTH')).toBeGreaterThan(0);
+    expect(num('SCATTER_STRENGTH')).toBeLessThanOrEqual(0.5);
+    expect(num('SCATTER_NEAR_M')).toBeLessThan(num('SCATTER_FAR_M'));
+    expect(water).toContain('let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);');
+  });
+});
+
 describe('the hull meets the water (hull-contact)', () => {
   const water = read('water.wgsl');
 
