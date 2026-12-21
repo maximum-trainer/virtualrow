@@ -957,10 +957,15 @@ placement off), not the elevation grid or the route's elevation profile
 (both flattened), not the land-cover or building layers alone; it goes
 with the whole landscape bundle (`GFX_LANDSCAPE=0`). Mount Auburn
 Cemetery's hill is right there, so it may be real ground dressed as lawn.
-Also open: the route reports one bridge span (Weeks Footbridge, tier-r)
-where the course passes about five; whether the others are drawn by a
-path this telemetry does not list is unchecked. The lab now records
-relief, grounding, spans and ramps per shot to make this quicker.
+The one bridge span was the lab's doing: it answered Overpass with the
+water-only fixture, so the ride had no crossings (the lab now adds the
+bundle's scenery elements). With them, a real bug showed (96c43002):
+crossings were placed by route point index, not distance, and a bridge's
+sidewalks counted as bridges of their own, so River Street stood as three
+14.5 m cantilevers 50 m apart with 240 m embankments on both banks.
+Course 61 now has its six real bridges: 23 spans to 7, 46 embankments to
+14. The lab records relief, grounding, spans, ramps and crossings per
+shot.
 
 Not a graphics fix, recorded for the backlog: a course given only as gate
 points is rowed along straight legs between them, and where a leg cuts a
