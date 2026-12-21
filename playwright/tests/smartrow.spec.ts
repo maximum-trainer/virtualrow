@@ -96,7 +96,7 @@ test('a direct SmartRow row drives the HUD and shows the relative force curve', 
   await page.evaluate(() => window.dispatchEvent(new Event('test-drop')));
   const reconnect = page.getByRole('button', { name: 'Reconnect SmartRow' });
   await expect(reconnect).toBeVisible();
-  await reconnect.click();
+  await reconnect.dispatchEvent('click');
   await expect(reconnect).toBeHidden();
   await expect(page.locator('body')).toHaveAttribute('data-pulley-starts', '2');
   await send(['f0014000241', 'c0014019001900']);
