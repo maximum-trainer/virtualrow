@@ -21,7 +21,7 @@
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
-  import { TierProbe } from '$lib/ui/tierProbe.svelte';
+  import { RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
@@ -207,10 +207,6 @@
   // water strip. Shell's `WaterRoute` carries none of this, so adapt it, and
   // pass whatever enrichment the routes store already has cached so the water
   // bends with the OSM-measured river (#570 AC2 + #549 scenery slice).
-  // #764 — the route's map landscape (#762), once it has loaded.
-  const selectedLandscape = $derived(
-    routes.selectedRoute ? routes.routeLandscapes[routes.selectedRoute.id] ?? null : null,
-  );
   const selectedEnrichment = $derived(
     routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] ?? null : null,
   );
@@ -262,12 +258,34 @@
   // #1187 FR6 — with quality on auto and nothing measured on this device yet,
   // build candidate tiers behind the loading screen, time each one's warm-up
   // frames on the GPU, and keep the highest that fits (stored for 30 days).
+  // #1629 FR1 — the candidates are built on one fixed scene (the bundled
+  // Charles demo) and its gpuMs is held to the display's frame time, with
+  // RENDER_BUDGET's per-tier GPU cost predicting the tiers not yet built.
   const tierProbe = new TierProbe({
     start: 'medium',
+    weights: RENDER_BUDGET_TIER_WEIGHTS,
+    keptSceneDiffers: () => {
+      const fixed = routes.probeSceneRoute();
+      return fixed !== null && routes.selectedRoute != null && routes.selectedRoute.id !== fixed.id;
+    },
     onPick: (tier) => writeAutoTier(tier, 'probe'),
   });
-  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) tierProbe.begin();
+  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) {
+    routes.prepareProbeScene();
+    tierProbe.begin();
+  }
   onDestroy(() => tierProbe.dispose());
+  const scene = $derived.by(() => {
+    const fixed = routes.probeSceneRoute();
+    return probeScene({
+      searching: tierProbe.searching,
+      selected: routes.selectedRoute,
+      fixed,
+      fixedReady: fixed !== null && !!routes.routeEnrichments[fixed.id],
+    });
+  });
+  const sceneEnrichment = $derived(scene.route ? routes.routeEnrichments[scene.route.id] ?? null : null);
+  const sceneLandscape = $derived(scene.route ? routes.routeLandscapes[scene.route.id] ?? null : null);
   const resolvedTier = $derived.by(() => {
     if (typeof window === 'undefined') return undefined;
     return graphics?.performanceMode ?? tierProbe.tier ?? resolvePerformanceMode();
@@ -279,7 +297,7 @@
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
     measureAttach('route', () =>
-      toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, selectedLandscape),
+      toEngineRouteCached(scene.route, sceneEnrichment, resolvedTier, sceneLandscape),
     ),
   );
 
@@ -696,7 +714,7 @@
             tier={resolvedTier}
             distanceTier={resolvedDistance}
             route={engineRoute}
-            routeId={routes.selectedRoute?.id}
+            routeId={scene.route?.id}
             {testMode}
             getFrame={() => ({ ...ride.frame(), view: cameraView.view, cameraNudge: cameraView.nudge })}
             crew={resolvedCrew}
@@ -712,7 +730,9 @@
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
             onLoadCount={(phase, done, total) => (loadCounts = new Map(loadCounts).set(phase, { done, total }))}
-            onWarmupCost={(cost) => tierProbe.report(cost)}
+            onWarmupCost={(cost) => {
+              if (scene.measure) tierProbe.report(cost);
+            }}
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}
             {remoteRowersSource}

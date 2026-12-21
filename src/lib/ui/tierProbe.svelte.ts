@@ -9,8 +9,20 @@
  * that last scene has warmed up too, so the loading screen covers the swap.
  * A scene that never reports (a stalled load) counts as over budget after
  * `timeoutMs`.
+ *
+ * #1629 FR1 — the device check: the candidate tiers are built on a short
+ * fixed scene (the page builds the bundled Charles demo while `searching`),
+ * and with `weights` the search predicts each tier's gpuMs from RENDER_BUDGET's
+ * per-tier GPU cost. When the kept scene is the rower's own route
+ * (`keptSceneDiffers`), the probe stays active until that scene has warmed up.
  */
-import { nextTierProbe, type ProbeTier, type TierCost } from '../domain/tierProbeSearch';
+import { nextTierProbe, PROBE_TIERS, type ProbeTier, type TierCost, type TierCostWeights } from '../domain/tierProbeSearch';
+import { RENDER_BUDGET } from '../renderer/renderBudget';
+
+/** #1629 — each tier's `RENDER_BUDGET.gpuMs`: what its scene costs the GPU against the others. */
+export const RENDER_BUDGET_TIER_WEIGHTS: TierCostWeights = Object.fromEntries(
+  PROBE_TIERS.map((t) => [t, RENDER_BUDGET[t].gpuMs]),
+) as Record<ProbeTier, number>;
 
 export interface WarmupCost {
   readonly p95Ms: number | null;
@@ -22,6 +34,14 @@ export interface TierProbeOptions {
   /** The search is over: store the tier. `measured` is false when the GPU could not be timed. */
   readonly onPick: (tier: ProbeTier, measured: boolean) => void;
   readonly timeoutMs?: number;
+  /** #1629 — predict untried tiers from one measurement (`RENDER_BUDGET_TIER_WEIGHTS`). */
+  readonly weights?: TierCostWeights;
+  /**
+   * #1629 — true when the candidates were built on a fixed scene and the kept
+   * tier must be built again on the rower's route, so the loading screen
+   * stays up until that scene warms up too.
+   */
+  readonly keptSceneDiffers?: () => boolean;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
@@ -37,11 +57,16 @@ export class TierProbe {
 
   readonly #opts: TierProbeOptions;
   readonly #results: TierCost[] = [];
-  #picked = false;
+  #picked = $state(false);
   #timer: unknown = null;
 
   constructor(opts: TierProbeOptions) {
     this.#opts = opts;
+  }
+
+  /** #1629 — candidate tiers are being built and measured (the page shows the fixed scene). */
+  get searching(): boolean {
+    return this.active && !this.#picked;
   }
 
   /** The tiers built so far and what each cost. */
@@ -69,7 +94,7 @@ export class TierProbe {
   }
 
   #advance(): void {
-    const step = nextTierProbe(this.#opts.start, this.#results);
+    const step = nextTierProbe(this.#opts.start, this.#results, this.#opts.weights);
     if (step.kind === 'try') {
       this.tier = step.tier;
       this.#arm();
@@ -79,7 +104,7 @@ export class TierProbe {
     const onScreen = this.tier;
     this.tier = step.tier;
     this.#opts.onPick(step.tier, step.measured);
-    if (onScreen === step.tier) this.active = false;
+    if (onScreen === step.tier && this.#opts.keptSceneDiffers?.() !== true) this.active = false;
     else this.#arm();
   }
 
@@ -103,3 +128,17 @@ export class TierProbe {
     this.#disarm();
   }
 }
+
+/**
+ * #1629 FR1 — the route the ride page builds, and whether its warm-up counts.
+ * While searching, the fixed scene (the demo) is built; its warm-up is only
+ * measured once its map data has landed, so a bare-water first build is not
+ * mistaken for the scene. No fixed scene: the rower's route, as before #1629.
+ */
+export const probeScene = <R>(s: {
+  readonly searching: boolean;
+  readonly selected: R | null;
+  readonly fixed: R | null;
+  readonly fixedReady: boolean;
+}): { route: R | null; measure: boolean } =>
+  s.searching && s.fixed !== null ? { route: s.fixed, measure: s.fixedReady } : { route: s.selected, measure: true };

@@ -370,6 +370,20 @@ export class RoutesStore {
       : this.#enrichment.enrichRoute(route, onPhase, { bundleOnly: true });
   }
 
+  /**
+   * #1629 FR1 — the fixed scene the Auto device check measures: the bundled
+   * Charles demo, whose map data is same-origin for every visitor.
+   */
+  probeSceneRoute(): WaterRoute | null {
+    return this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null;
+  }
+
+  /** #1629 — bring the device check's scene's map data in, without selecting it. */
+  prepareProbeScene(): void {
+    const route = this.probeSceneRoute();
+    if (route) this.#enrich(route);
+  }
+
   /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */
   selectRoute(route: WaterRoute): void {
     this.#hasPreselected = true;
