@@ -1590,6 +1590,30 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### Blank walls on far blocks: depth precision, not the kit (2026-12-21)
+
+In the cockpit shot the tan blocks across the basin show a wall without a
+window (bd1). They are `d-osm-residential-large` and `-medium`, 570-700 m
+off. The kit's own panes stand 50 mm off their walls in 80 mm slabs; the
+facade build's added panes stand 200 mm off. Tried: every thin pane of the
+facade build rebuilt 200 mm proud like the added ones (LOD0 only; HQ frames
+them at recipe size). Lab pp1/pp2: no visible change on those blocks,
++0.03 to +0.18 ms (the deep panes no longer merge with the wall:
+residential-large 1,476 to 2,316 triangles, apartments-large 2,178 to
+4,428). Reverted. Standard-Z depth32float with the 0.1 m near plane
+resolves about 5 cm at 300 m and 20 cm at 600 m, so no pane depth a
+building can carry survives there.
+
+The fix is reversed-Z (near at 1, far at 0 in a float buffer: nearly even
+precision with distance), which `mat4Perspective`'s comment leaves for
+later. It touches every pipeline's `depthCompare` (24 in 18 files), the 3
+depth clears, the sky and clouds' fixed depth (0.9999), the MSAA depth
+resolve, SSAO and its blur, DOF, water SSR, TAA's depth reads and the
+frustum planes the GPU cull takes from view-projection; it would remove
+distance z-fighting everywhere, not only these windows. A phase-4 item
+behind a flag, measured per pass; at 2 px a window, not worth its risk
+for these blocks alone.
+
 ### Lobed treeline crowns, tried and not kept (2026-12-21)
 
 Near the start of the demo route the `kit-treeline` strip stands 50-70 m
