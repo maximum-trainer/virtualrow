@@ -193,23 +193,27 @@ export const surveyShots = (raw: string | undefined): GfxShot[] | null => {
   if (!raw || raw.trim() === '') return null;
   const views = raw.split(',').map((v) => v.trim());
   const known: readonly GfxView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
-  const bad = views.filter((v) => !known.some((k) => k === v));
+  // `phone`: the chase view as the main target sees it, portrait at a
+  // phone's pixel ratio on the medium tier.
+  const bad = views.filter((v) => v !== 'phone' && !known.some((k) => k === v));
   if (bad.length > 0) throw new Error(`GFX_SURVEY: unknown view(s) ${bad.join(', ')}`);
-  return known
+  const points = (name: string, make: (progress: number) => Omit<GfxShot, 'id' | 'focus' | 'progress'>): GfxShot[] =>
+    Array.from({ length: 10 }, (_, i) => {
+      const progress = Math.round((0.05 + i * 0.1) * 100) / 100;
+      return {
+        id: `survey-${name}-${String(Math.round(progress * 100)).padStart(2, '0')}`,
+        focus: `Survey: ${name} at ${progress}`,
+        progress,
+        ...make(progress),
+      };
+    });
+  const desktop = known
     .filter((view) => views.includes(view))
     .flatMap((view) =>
-      Array.from({ length: 10 }, (_, i) => {
-        const progress = Math.round((0.05 + i * 0.1) * 100) / 100;
-        return {
-          id: `survey-${view}-${String(Math.round(progress * 100)).padStart(2, '0')}`,
-          focus: `Survey: ${view} at ${progress}`,
-          tier: 'high' as const,
-          lighting: 'midday' as const,
-          view,
-          progress,
-          time: 12.5,
-          viewport: { width: 640, height: 360 },
-        };
-      }),
+      points(view, () => ({ tier: 'high', lighting: 'midday', view, time: 12.5, viewport: { width: 640, height: 360 } })),
     );
+  const phone = views.includes('phone')
+    ? points('phone', () => ({ tier: 'medium', lighting: 'midday', view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
+    : [];
+  return [...desktop, ...phone];
 };

@@ -833,6 +833,17 @@ its stern runs off the bottom edge; the frame trades scenery for white
 hull. The portrait chase framing (#1186) stays; a better fix would aim
 lower rather than come closer, and that is an art call.
 
+Surveyed: the phone (`GFX_SURVEY=phone`, chase view portrait at a phone's
+pixel ratio, medium; reports/gfx/surv16). Ten points, no seams, floating
+objects or framing faults. One finding: at 0.85 the boat heads toward the
+high sun and the steep portrait view looks straight into its glint, a
+soft bright blob with blocky inner cells some 300 px across. It is the
+engine's own sun lobe and glitter (in the plain engine too, blot1: not
+`sky-world`, `water-caustics` or `water-reflections`). Real glint there is
+a field of fine sparkles, not a blob; a sparkle-field glint (many tiny
+sun images from the ripple normals, fading with distance) is the
+candidate, and an art call.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,
