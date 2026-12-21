@@ -9,6 +9,7 @@ import {
   rippleNear,
   rippleNoise,
   rippleNoiseGrad,
+  rippleHash,
   rippleHeight,
   rippleSlope,
 } from '../waterRipples';
@@ -147,5 +148,24 @@ describe('rippleSlope with crests', () => {
     expect(WATER_RIPPLES_WGSL).toContain('fn rippleNoiseValue(p: vec2<f32>) -> f32');
     expect(WATER_RIPPLES_WGSL).toContain('if (WATER_CREST_RIPPLES) {');
     expect(WATER_RIPPLES_WGSL).toContain('og = og * -sign(rippleNoiseValue(q) - 0.5);');
+  });
+});
+
+// The sine hash breaks down at large arguments: a GPU's f32 sin of a few
+// million turns correlated along lines, and out at the course (cells near
+// 7,000) the crests showed straight streaks and sawtooth edges (hs1). The
+// cell is wrapped to [0, 289) before it is hashed.
+describe('rippleHash wraps the cell', () => {
+  const cell = fc.integer({ min: -100_000, max: 100_000 });
+  it('repeats every 289 cells, so the sine never sees a large argument', () => {
+    fc.assert(fc.property(cell, cell, (x, y) => {
+      expect(rippleHash(x + 289, y)).toBe(rippleHash(x, y));
+      expect(rippleHash(x, y - 289)).toBe(rippleHash(x, y));
+    }));
+  });
+
+  it('the WGSL twin wraps the same way', () => {
+    expect(WATER_RIPPLES_WGSL).toContain('let w = c - 289.0 * floor(c / 289.0);');
+    expect(WATER_RIPPLES_WGSL).toContain('return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);');
   });
 });

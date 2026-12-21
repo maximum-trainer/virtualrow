@@ -36,8 +36,16 @@ const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** A repeatable 0..1 per integer cell. */
-export const rippleHash = (cx: number, cy: number): number => fract(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453);
+/**
+ * A repeatable 0..1 per integer cell. The cell is wrapped to [0, 289) first:
+ * a GPU's f32 sine of a few million turns correlated along lines, which the
+ * crests drew as straight streaks out on the course (reports/gfx/hs1).
+ */
+export const rippleHash = (cx: number, cy: number): number => {
+  const wx = cx - 289 * Math.floor(cx / 289);
+  const wy = cy - 289 * Math.floor(cy / 289);
+  return fract(Math.sin(wx * 127.1 + wy * 311.7) * 43758.5453);
+};
 
 /** Smooth value noise in [0, 1]: a smoothstep blend of the four corner hashes. */
 export const rippleNoise = (x: number, y: number): number => {
@@ -142,7 +150,8 @@ const f = (n: number): string => {
 /** WGSL for `rippleHash`, `rippleNoiseGrad` and `waterRippleNoise(p, t, footprint, scale)`. */
 export const WATER_RIPPLES_WGSL = /* wgsl */ `
 fn rippleHash(c: vec2<f32>) -> f32 {
-  return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let w = c - 289.0 * floor(c / 289.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 fn rippleNoiseGrad(p: vec2<f32>) -> vec2<f32> {
