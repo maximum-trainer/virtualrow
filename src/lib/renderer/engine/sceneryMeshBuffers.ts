@@ -132,6 +132,18 @@ export const barkNaturalColour = (
   return [bark[0] / Math.max(textureMean[0], 0.02), bark[1] / Math.max(textureMean[1], 0.02), bark[2] / Math.max(textureMean[2], 0.02)];
 };
 
+/** {@link scaleMeshColors} with a gain per channel, alpha untouched. Pure. */
+export const scaleMeshChannels = (colors: Float32Array, gain: readonly [number, number, number]): Float32Array => {
+  const out = new Float32Array(colors.length);
+  for (let i = 0; i + 3 < colors.length; i += 4) {
+    out[i] = colors[i]! * gain[0];
+    out[i + 1] = colors[i + 1]! * gain[1];
+    out[i + 2] = colors[i + 2]! * gain[2];
+    out[i + 3] = colors[i + 3]!;
+  }
+  return out;
+};
+
 /**
  * #847 FR3, FR5 — a kit tree's colours: each leaf vertex takes its species'
  * crown colour at a display-referred brightness and is flagged in the third

@@ -49,10 +49,27 @@ export const sceneryAssetDirFor = (
   return `scenery/${sceneryFolderFor(id)}`;
 };
 
+/** The bridge approach's earth embankment (`bridgeRamps.ts`), which `ramp-turf` regrasses. */
+const RAMP_EMBANKMENT_ID = 'c26-ramp-embankment';
+
 /**
  * Which tone pass a model's colours take on decode, by its folder: tier-E
  * vegetation (with the `bark-natural` trunks when the flag is on), tier-F
- * landscape, everything else as authored.
+ * landscape, the bridge embankment as turf under `ramp-turf`, everything
+ * else as authored.
  */
-export const sceneryLookFor = (folder: string, barkNatural: boolean): SceneryLook =>
-  folder === 'tier-e' ? (barkNatural ? 'vegetation-bark' : 'vegetation') : folder === 'tier-f' ? 'tier-f' : 'none';
+export const sceneryLookFor = (
+  folder: string,
+  barkNatural: boolean,
+  id = '',
+  rampTurf = false,
+): SceneryLook =>
+  rampTurf && id === RAMP_EMBANKMENT_ID
+    ? 'turf'
+    : folder === 'tier-e'
+      ? barkNatural
+        ? 'vegetation-bark'
+        : 'vegetation'
+      : folder === 'tier-f'
+        ? 'tier-f'
+        : 'none';

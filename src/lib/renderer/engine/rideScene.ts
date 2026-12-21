@@ -508,7 +508,7 @@ export const createRideScene = async (
     device,
     sceneryMeshPass,
     tierCaps,
-    distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true, barkNatural: opts.graphicsFeatures?.['bark-natural'] === true,
+    distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true, barkNatural: opts.graphicsFeatures?.['bark-natural'] === true, rampTurf: opts.graphicsFeatures?.['ramp-turf'] === true,
     facades: opts.graphicsFeatures?.['kit-facades'] === true,
     ridges: opts.graphicsFeatures?.['kit-ridges'] === true,
     glbDecoderPool: opts.glbDecoderPool,

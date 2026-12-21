@@ -312,3 +312,11 @@ describe('tierFLook (#1132)', () => {
     expect(look.colors[3]).toBe(0.5);
   });
 });
+
+describe('scaleMeshChannels', () => {
+  it('scales each channel by its own gain and keeps alpha', async () => {
+    const { scaleMeshChannels } = await import('../sceneryMeshBuffers');
+    const out = scaleMeshChannels(new Float32Array([0.1, 0.2, 0.3, 0.5, 1, 1, 1, 1]), [2, 3, 0.5]);
+    expect(Array.from(out)).toEqual(Array.from(new Float32Array([0.2, 0.6, 0.15, 0.5, 2, 3, 0.5, 1])));
+  });
+});

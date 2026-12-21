@@ -235,6 +235,24 @@ plane and birch stay pale (reports/gfx/bark4): side-bank trunks go from
 Three tunings on the way (bark1-3) were too dark, unchanged (clamped by the
 ceiling) and birch-white.
 
+#### `ramp-turf` (2026-12-21)
+
+In both bridge shots a dark green wall stood at each end of the bridge: the
+approach embankment (`c26-ramp-embankment`, #1323), whose batter faces the
+river. The kit paints it `ALGAE` (#4A5E3E), the waterline-slime green, so
+it read as a slab, not a grass bank. `ramp-turf` (experimental, from `low`)
+scales its colours per channel at decode, in linear light, from `ALGAE` to
+the kit's bank `GRASS` (#5E8A46), keeping its baked AO; a test checks the
+gain against the built GLB's material. At midday the embankments now carry
+the bank on up to the deck; at dusk they are backlit and stay dark, but
+green (reports/gfx/turf1). Decode-time only, no GPU cost. A kit rebuild
+with the colour changed in `tier_c_ramps.py` would do the same without a
+flag once it graduates.
+
+The c02 road bridge's LOD0 builds its rail posts and never adds them to
+its parts; the HQ rung has its own, so it only shows past the HQ distance.
+Left for the next kit rebuild.
+
 ### Phase 3: Terrain, with #762, 4–6 weeks
 
 | Flag | What |

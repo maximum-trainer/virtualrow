@@ -30,6 +30,22 @@ import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { spanAxisWorld, type BridgeSpanProfile } from './bridgeSpan';
 
+/**
+ * `ramp-turf` — the embankment wedge (`c26`) is authored in the kit's
+ * `ALGAE` (#4A5E3E), the waterline-slime green, and its batter faces the
+ * river as one dark wall. Under the flag its colours scale per channel to the
+ * kit's bank `GRASS` (#5E8A46), keeping any baked shading.
+ */
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** The kit stores this tier's colours in linear light (the GLB's `mat_0` is ALGAE decoded). */
+const KIT_ALGAE = [0x4a, 0x5e, 0x3e].map((c) => srgbToLinear(c / 255));
+const KIT_GRASS = [0x5e, 0x8a, 0x46].map((c) => srgbToLinear(c / 255));
+export const RAMP_TURF_GAIN: readonly [number, number, number] = [
+  KIT_GRASS[0]! / KIT_ALGAE[0]!,
+  KIT_GRASS[1]! / KIT_ALGAE[1]!,
+  KIT_GRASS[2]! / KIT_ALGAE[2]!,
+];
+
 /** Design gradients (rise over run) by what the deck carries. */
 export const RAMP_GRADIENT: Readonly<Record<RampCarriage, number>> = {
   road: 0.06,

@@ -399,3 +399,18 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
   });
 });
 
+
+describe('RAMP_TURF_GAIN (ramp-turf)', () => {
+  it('turns the built embankment colour into the kit bank grass, in linear light', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { RAMP_TURF_GAIN } = await import('../bridgeRamps');
+    const glb = readFileSync('public/assets/scenery/tier-c/c26-ramp-embankment.glb');
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
+      materials: { pbrMetallicRoughness: { baseColorFactor: number[] } }[];
+    };
+    const authored = json.materials[0]!.pbrMetallicRoughness.baseColorFactor;
+    const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    const grass = [0x5e, 0x8a, 0x46].map(lin);
+    for (let c = 0; c < 3; c += 1) expect(authored[c]! * RAMP_TURF_GAIN[c]!).toBeCloseTo(grass[c]!, 3);
+  });
+});
