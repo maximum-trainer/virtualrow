@@ -1438,9 +1438,13 @@ leg's water, and the shore foam, the mirrored bank lip and the near-bank
 SSR fade all treated it as a bank. `water-open-edges` (off):
 `openStripSides` probes 3 m past each strip edge and, where the probe lands
 on the route's water (strip and turning basins), gives that side the
-lake's 1,000 m shore distance, so no bank is drawn there. Behind a flag
-because a strip folded round a hairpin can cover its own inner bank, and
-there the bank would lose its foam too. reports/gfx/oe1: the line and the
+lake's 1,000 m shore distance, so no bank is drawn there. A worry that a
+strip folded round a hairpin would lose its inner bank does not hold: it
+folds only where the river is wider than the turn's radius, and then the
+two legs' water does join there. A probe from a row whose measured width
+steps out to the next row's stays outside that wider quad too (it sits on
+the row's own cross-line); a test with an along-course gap to guard it
+showed nothing to guard. reports/gfx/oe1: the line and the
 wedge are gone, with and without `water-flat-strip` (which had added a
 second line beside the boat). Catalogue (oecat) changes at most 0.21 % of
 pixels, course 1 (lake water) none; GPU unchanged. The lab's course 175
