@@ -22,6 +22,7 @@
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { appViewFor, pageTitleFor } from '$lib/ui/appView';
+  import { landingRedirect } from '$lib/ui/landingRedirect';
   import '../../index.css';
   import '../../App.css';
   import { startTelemetry } from '$lib/utils/telemetryBoot';
@@ -130,7 +131,14 @@
     (window as unknown as Record<string, unknown>).__TEST_LOAD_ROUTE = (
       name: string,
       lngLat: readonly (readonly number[])[],
-    ): string => routes.loadTestRoute(name, lngLat).id;
+    ): string => {
+      const id = routes.loadTestRoute(name, lngLat).id;
+      // Like picking a course on the Routes map: the Row screen opens on it.
+      // A signed-in rower with no route is sent to the map, maybe while
+      // this runs, so go to the Row screen whichever page is showing.
+      if (appViewFor(page.url.pathname, base) !== 'workout') void goto(`${base}/`, { replaceState: true });
+      return id;
+    };
     (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_CHOICE = (
       choice: GhostChoiceSeam,
     ): void => {
@@ -182,12 +190,23 @@
   const sound = new SoundSubscriptions();
   const deepLink = setDeepLink(new RownativeDeepLinkRunner());
 
-  // #1515 (UX-07) FR2 — back to the page the rower signed in from.
+  // #1515 (UX-07) FR2 — back to the page the rower signed in from. A
+  // signed-in rower with no route goes to the Routes map instead of the Row
+  // screen's empty "Pick a route" page, straight after sign-in and later.
   $effect(() => {
-    const back = auth.returnTo;
-    if (!back || !auth.user) return;
-    auth.returnTo = null;
-    void goto(back, { replaceState: true });
+    const next = landingRedirect({
+      base,
+      pathname: page.url.pathname,
+      authLoading: auth.isLoading,
+      signedIn: auth.user !== null,
+      returnTo: auth.returnTo,
+      routesLoaded: routes.routes.length > 0,
+      hasSelectedRoute: routes.selectedRoute !== null,
+      deepLinkPending: deepLink.status.kind === 'loading',
+    });
+    if (!next) return;
+    if (next.clearReturn) auth.returnTo = null;
+    void goto(next.to, { replaceState: true });
   });
 
   onMount(() => {
