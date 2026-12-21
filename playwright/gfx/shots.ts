@@ -136,6 +136,17 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     pixelRatio: PHONE_PIXEL_RATIO,
   },
   {
+    id: 'phone-start-medium',
+    focus: 'The start, on a mid-range phone: the boathouse and pontoon a session opens on, drawn without the HQ rungs',
+    tier: 'medium',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.004,
+    time: 12.5,
+    viewport: PHONE,
+    pixelRatio: PHONE_PIXEL_RATIO,
+  },
+  {
     id: 'phone-chase-low',
     focus: 'Android framing at the low tier: what a budget phone sees',
     tier: 'low',
