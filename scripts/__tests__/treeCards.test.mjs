@@ -6,7 +6,10 @@ import {
   ATLAS_GRID,
   DEFAULT_SHAPE,
   barkMesh,
+  CROWN_AO_FLOOR,
+  CROWN_AO_FOOT,
   cardMesh,
+  crownAo,
   crownEnvelope,
   envelopeDepth,
   growSkeleton,
@@ -270,5 +273,56 @@ describe('reed and grass cards (e11, f03, f18, f20)', () => {
       expect(existsSync(join(assets, `flora/tree-cards/${id}.glb`))).toBe(true);
       expect(existsSync(join(assets, `scenery/tier-${id[0]}/${id}.glb`))).toBe(true);
     }
+  });
+});
+
+// The kit's CAD trees carry a baked `_AO`; the card trees had none, so with
+// `foliage-cards` a crown lost its depth and read as one flat green. The
+// envelope gives it for free: a card deep in the crown, or low in it, sits
+// in the shade of the leaves around and above it.
+describe('crown AO', () => {
+  const env = crownEnvelope({ height: 18, crownRadius: 8, trunkShare: 0.25 });
+  const [cx, cy, cz] = env.centre;
+  const [rx, ry] = env.radii;
+
+  it('is open on the upper skin and darkest at the core', () => {
+    expect(crownAo(env, [cx, cy + ry, cz])).toBeCloseTo(1, 6);
+    expect(crownAo(env, [cx, cy, cz])).toBeCloseTo(CROWN_AO_FLOOR * (CROWN_AO_FOOT + (1 - CROWN_AO_FOOT) / 2), 6);
+  });
+
+  it('shades the underside more than the top at the same depth', () => {
+    expect(crownAo(env, [cx, cy - ry * 0.9, cz])).toBeLessThan(crownAo(env, [cx, cy + ry * 0.9, cz]));
+    expect(crownAo(env, [cx + rx * 0.9, cy - 2, cz])).toBeLessThan(crownAo(env, [cx + rx * 0.9, cy + 2, cz]));
+  });
+
+  it('stays in [floor × foot, 1] anywhere, inside the crown or out', () => {
+    const c = fc.double({ min: -30, max: 30, noNaN: true });
+    fc.assert(fc.property(c, c, c, (x, y, z) => {
+      const ao = crownAo(env, [x, y, z]);
+      expect(ao).toBeGreaterThanOrEqual(CROWN_AO_FLOOR * CROWN_AO_FOOT - 1e-9);
+      expect(ao).toBeLessThanOrEqual(1);
+    }));
+  });
+
+  it('growTree gives the envelope of the whole crown, one stem or a clump', () => {
+    for (const shape of [oak, { ...oak, stems: 3, stemSpread: 0.35 }]) {
+      const tree = growTree(shape, 9, 400);
+      expect(tree.envelope.radii.every((r) => r > 0)).toBe(true);
+      const inside = tree.cards.filter((c) => envelopeDepth(tree.envelope, c.centre) <= 1.15).length;
+      expect(inside / tree.cards.length).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('cardMesh writes one AO byte per vertex, the same over each card, when given the envelope', () => {
+    const skeleton = growSkeleton(oak, 3);
+    const cards = placeCards(skeleton, { ...DEFAULT_SHAPE, ...oak }, 3, 80);
+    const mesh = cardMesh(cards, skeleton.envelope);
+    expect(mesh.ao).toBeInstanceOf(Uint8Array);
+    expect(mesh.ao.length).toBe(mesh.positions.length / 3);
+    cards.forEach((card, i) => {
+      const expected = Math.round(crownAo(skeleton.envelope, card.centre) * 255);
+      for (let k = 0; k < 8; k += 1) expect(mesh.ao[i * 8 + k]).toBe(expected);
+    });
+    expect(cardMesh(cards).ao).toBeUndefined();
   });
 });
