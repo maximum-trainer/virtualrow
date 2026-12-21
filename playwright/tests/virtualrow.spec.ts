@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import { captureTestEvidence, captureErrorEvidence, highlightElement, annotateElement, clearAnnotations, captureGameplayCanvas } from '../utils/screenshot-helper';
 import { expectSceneAlive, SCENE_READY_TIMEOUT_MS } from '../utils/scene-health';
 import { simPortsForWorker } from '../utils/simPorts';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const simServerPath = path.resolve(__dirname, '../simulators/sim-server.js');
@@ -280,7 +281,9 @@ async function waitForHRConnected(page: Page, timeout = 10_000): Promise<void> {
 
 // Helper: connect FTMS device (used in FTMS tests)
 async function connectFtms(page: Page) {
-  await page.click('button:has-text("FTMS")');
+  // #1627 — the machine type is chosen in the devices pop-up (or the profile).
+  await openDevices(page);
+  await page.getByTestId('device-type-ftms').click();
   await page.click('button:has-text("Connect FTMS Rower")');
   await page.waitForFunction(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -361,28 +364,35 @@ test.describe('device and connectivity guards', () => {
     await page.goto('./');
   });
 
-  test('only PM5 and FTMS are available rower device options', async ({ page }) => {
-    const tabs = page.locator('.device-selector-tabs .device-selector-tab');
-    await expect(tabs).toHaveCount(2);
-    await expect(tabs.nth(0)).toHaveText('PM5');
-    await expect(tabs.nth(1)).toHaveText('FTMS');
+  test('#1627 FR4 — a visitor with no stored choice picks PM5, FTMS or SmartRow in the devices pop-up', async ({ page }) => {
+    // The Row screen has no device sidebar any more (FR3), only the chip.
+    await expect(page.locator('.device-selector-tab')).toHaveCount(0);
+    await expect(page.getByTestId('device-status-chip')).toContainText('PM5: Not connected');
+    await page.locator('.btn-start-workout').click();
+    const tabs = page.getByTestId('devices-dialog').locator('.device-selector-tab');
+    await expect(tabs).toHaveText(['PM5', 'FTMS', 'SmartRow']);
   });
 
-  test('#1509 UX-01 — a row can start without a heart-rate monitor', async ({ page }) => {
+  test('#1509 UX-01 / #1627 FR2 — a row can start without a heart-rate monitor', async ({ page }) => {
     const startBtn = page.locator('.btn-start-workout');
-    await expect(startBtn).toHaveText(/Connect PM5 First/);
-    await expect(startBtn).toBeDisabled();
+    await expect(startBtn).toHaveText(/Start Workout/);
+    await expect(startBtn).toBeEnabled();
 
-    // PM5 only — no strap. The button is ready and says the row skips HR.
+    // Start with nothing connected opens the pop-up; Start row waits for the machine.
+    await startBtn.click();
+    const popupStart = page.getByTestId('devices-dialog-start');
+    await expect(popupStart).toBeDisabled();
+
+    // PM5 only — no strap. Start row is ready and the pop-up says the row skips HR.
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
-    await expect(startBtn).toBeEnabled({ timeout: 5000 });
-    await expect(startBtn).toHaveText(/Start Workout/);
+    await expect(popupStart).toBeEnabled({ timeout: 5000 });
     await expect(page.getByTestId('hr-optional-note')).toHaveText(
       'No heart-rate monitor: this row is recorded without heart rate.',
     );
+    await expect(page.getByTestId('devices-dialog-row-without-hr')).toBeEnabled();
 
-    // Connecting a strap removes the note.
+    // Connecting a strap removes the note and the "Row without HR" choice.
     await page.evaluate(() => {
       const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
       const hrContainer = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
@@ -390,10 +400,12 @@ test.describe('device and connectivity guards', () => {
     });
     await waitForHRConnected(page);
     await expect(page.getByTestId('hr-optional-note')).toHaveCount(0);
+    await expect(page.getByTestId('devices-dialog-row-without-hr')).toHaveCount(0);
   });
 
   test('session persists rowerType and hrConnectedAtStart when activity ends', async ({ page }) => {
     // Connect both PM5 and HR
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
 
@@ -403,6 +415,7 @@ test.describe('device and connectivity guards', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
 
     // Verify start button is enabled
     const startBtn = page.locator('.btn-start-workout');
@@ -455,11 +468,12 @@ test.describe('FTMS rower device support', () => {
   });
 
   test('device discovery: FTMS rower is selectable in the rower device panel', async ({ page }) => {
-    await page.click('button:has-text("FTMS")');
+    await openDevices(page);
+    await page.getByTestId('device-type-ftms').click();
     await expect(page.locator('button:has-text("Connect FTMS Rower")')).toBeVisible();
   });
 
-  test('live metrics: SPM and split update from FTMS simulator within 500ms', async ({ page }) => {
+  test('live metrics: the split updates from FTMS simulator within 500ms', async ({ page }) => {
     await connectFtms(page);
 
     await page.evaluate(() => {
@@ -476,8 +490,10 @@ test.describe('FTMS rower device support', () => {
       simWindow.__ftmsChar?._dispatch(view);
     });
 
-    await expect(page.locator('.metric:has(.metric-label:has-text("Rate")) .metric-value')).toContainText('24', { timeout: 500 });
-    await expect(page.locator('.metric:has(.metric-label:has-text("Pace")) .metric-value')).toContainText('120.0', { timeout: 500 });
+    // #1627 D4 — the device panel keeps one live test value (the split); the
+    // rate and the rest show in the row HUD.
+    // The frame's instantaneous pace field reads 12000 s/500 m (0x2ee0), shown m:ss.
+    await expect(page.locator('.metric:has(.metric-label:has-text("Pace")) .metric-value')).toHaveText('200:00', { timeout: 500 });
   });
 
   test('long session: simulated 30-minute FTMS session completes with stable connection', async ({ page }) => {
@@ -538,10 +554,12 @@ test.describe('Simulated e2e route playback', () => {
     await captureTestEvidence(page, testInfo, '01-initial-page-load');
 
     // Connect PM5
+    await openDevices(page);
     await page.waitForSelector('button:has-text("Connect PM5")');
     await annotateElement(page, 'button:has-text("Connect PM5")', 'PM5 Connect Button', 'bottom');
     await captureTestEvidence(page, testInfo, '02-before-pm5-connect');
     await clearAnnotations(page);
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     // Waited for, not hoped for.
     //
@@ -570,6 +588,7 @@ test.describe('Simulated e2e route playback', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page, 10_000);
+    await closeDevices(page);
     const hrStatusSelector = '.bluetooth-device-container:has(.device-name:has-text("Heart Rate Monitor")) .device-status';
     await highlightElement(page, hrStatusSelector, 'green');
     await annotateElement(page, hrStatusSelector, 'HR Monitor Connected', 'right');
@@ -864,6 +883,7 @@ test.describe('Simulated e2e route playback', () => {
     await captureTestEvidence(page, testInfo, '01-multi-route-initial-load');
 
     // Connect PM5
+    await openDevices(page);
     await page.waitForSelector('button:has-text("Connect PM5")');
     await page.click('button:has-text("Connect PM5")');
     // Waited for, not hoped for.
@@ -884,6 +904,7 @@ test.describe('Simulated e2e route playback', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page, 10_000);
+    await closeDevices(page);
     await captureTestEvidence(page, testInfo, '02-multi-route-devices-connecting');
 
     // Select first route and start
@@ -1091,6 +1112,7 @@ test.describe('Simulated e2e route playback', () => {
     await page.goto('./');
 
     // Connect PM5
+    await openDevices(page);
     await page.waitForSelector('button:has-text("Connect PM5")');
     await page.click('button:has-text("Connect PM5")');
     let pm5Connected = false;
@@ -1110,6 +1132,7 @@ test.describe('Simulated e2e route playback', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page, 10_000).catch(() => console.warn('HR Monitor connect timeout'));
+    await closeDevices(page);
 
     // Select route and start
     if (pm5Connected && (await selectRoute(page, 'Charles River - DeWolfe to Soldiers Field Rev F', 7000)) !== 'started') {
@@ -1235,6 +1258,7 @@ test.describe('docs screenshots — other route heroes', () => {
     await waitForRowScreen(page);
 
     // Connect PM5 + HR once; subsequent routes reuse the same connections.
+    await openDevices(page);
     await page.waitForSelector('button:has-text("Connect PM5")');
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
@@ -1246,6 +1270,7 @@ test.describe('docs screenshots — other route heroes', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
 
     for (const route of otherRoutes) {
       // The Routes screen is where a different course is picked (issue #219, R3).
@@ -1367,6 +1392,7 @@ test.describe('PM5 data pipeline across view switches', () => {
     await page.addInitScript({ content: initScript });
     await page.goto('./');
 
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
 
@@ -1378,6 +1404,7 @@ test.describe('PM5 data pipeline across view switches', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
   });
 
   test('BLE frames still reach the workout session after the view switches to workout', async ({ page }) => {
@@ -1452,6 +1479,7 @@ test.describe('the start and the finish of a row (#336)', () => {
     await page.addInitScript({ content: initScript });
     await page.goto('./');
 
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
 
@@ -1463,6 +1491,7 @@ test.describe('the start and the finish of a row (#336)', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
   });
 
   test('holds the boat at the start until a 3-2-1 from the first stroke says row', async ({ page }) => {
@@ -1592,6 +1621,7 @@ test.describe('FTMS data pipeline across view switches', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
 
     await page.evaluate(() => {
       (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click();
@@ -1623,6 +1653,7 @@ test.describe('activity distance integrity', () => {
     await page.goto('./');
 
     // Connect PM5
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
 
@@ -1636,6 +1667,7 @@ test.describe('activity distance integrity', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
 
     // Start workout via the UI start button.
     await page.evaluate(() => {
@@ -1755,6 +1787,7 @@ test.describe('racing a ghost', () => {
     await page.addInitScript({ content: initScript });
     await page.goto('./');
 
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
     await page.evaluate(() => {
@@ -1765,6 +1798,7 @@ test.describe('racing a ghost', () => {
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
+    await closeDevices(page);
 
     // A slow pace boat: 5:00/500 m is 1.67 m/s, so the row overtakes it.
     // Clicked through the DOM rather than with a real pointer: SwiftShader

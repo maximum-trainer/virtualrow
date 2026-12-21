@@ -1,5 +1,5 @@
 <!--
-  HeartRateMonitor — BLE heart-rate connect panel with a current/average/max
+  HeartRateMonitor — BLE heart-rate connect panel with a current-bpm (#1627 D4)
   readout (#542 P1, port of HeartRateMonitor.tsx). Same DOM, class names and
   copy so the device specs keep passing; CSS stays global.
 
@@ -17,15 +17,16 @@
     onSample?: (bpm: number) => void;
     onConnected?: () => void;
     onDisconnected?: () => void;
+    /** #1627 — mounted in the profile and the pop-up, often after connecting elsewhere. */
+    initiallyConnected?: boolean;
   }
 
-  let { onSample, onConnected, onDisconnected }: Props = $props();
+  let { onSample, onConnected, onDisconnected, initiallyConnected = false }: Props = $props();
 
-  let connected = $state(false);
+  // svelte-ignore state_referenced_locally
+  let connected = $state(initiallyConnected);
   let isConnecting = $state(false);
   let current = $state<number | null>(null);
-  let avg = $state<number | null>(null);
-  let max = $state<number | null>(null);
   let error = $state<string | null>(null);
   // #1522 (UX-14) FR2 — beats with no monitor connected come from the
   // simulator: say so, rather than "Disconnected" over live numbers.
@@ -57,12 +58,6 @@
           const bpm = latestBpm;
           if (bpm == null) return;
           current = bpm;
-          const samples = heartRateBluetoothService.getSamples();
-          const values = samples.map((s) => s.bpm);
-          if (values.length) {
-            avg = Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
-            max = values.reduce((m, v) => (v > m ? v : m), values[0]);
-          }
         });
       }
     };
@@ -145,20 +140,11 @@
     </div>
   {/if}
 
+  <!-- #1627 D4 — one live value, to test the strap; the row HUD has the rest. -->
   <div class="metrics-grid">
-    <div class="metric">
+    <div class="metric" data-testid="device-test-readout">
       <div class="metric-label">Current</div>
       <div class="metric-value">{current ?? '--'}</div>
-      <div class="metric-unit">bpm</div>
-    </div>
-    <div class="metric">
-      <div class="metric-label">Average</div>
-      <div class="metric-value">{avg ?? '--'}</div>
-      <div class="metric-unit">bpm</div>
-    </div>
-    <div class="metric">
-      <div class="metric-label">Max</div>
-      <div class="metric-value">{max ?? '--'}</div>
       <div class="metric-unit">bpm</div>
     </div>
   </div>

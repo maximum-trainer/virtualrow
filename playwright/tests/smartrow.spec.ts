@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures/crash-watch';
+import { openDevices, closeDevices } from '../utils/devices';
 
 // Drive the real SmartRow client through its Bluetooth boundary. The pulley
 // is already at 125 m when Start Workout is pressed.
@@ -47,20 +48,25 @@ test('a direct SmartRow row drives the HUD and shows the relative force curve', 
   }, frames);
 
   await page.goto('./');
-  await page.getByRole('button', { name: 'SmartRow', exact: true }).click({ timeout: 15000 });
+  // #1627 — the machine is chosen and paired in the devices pop-up; the Row
+  // screen's chip says how it stands.
   const start = page.locator('.btn-start-workout');
-  await expect(start).toBeDisabled();
+  const chip = page.getByTestId('device-status-chip-rower');
+  await openDevices(page);
+  await page.getByTestId('device-type-smartrow').click({ timeout: 15000 });
+  await expect(chip).toContainText('SmartRow: Not connected');
   await page.getByRole('button', { name: 'Connect SmartRow', exact: true }).click();
-  await expect(start).toBeEnabled();
+  await expect(chip).toContainText('SmartRow: Connected');
   await expect(page.locator('body')).toHaveAttribute('data-pulley-starts', '1');
-  await page.getByRole('button', { name: 'FTMS', exact: true }).click();
-  await expect(start).toBeDisabled();
-  await page.getByRole('button', { name: 'SmartRow', exact: true }).click();
-  await expect(start).toBeEnabled();
+  await page.getByTestId('device-type-ftms').click();
+  await expect(chip).toContainText('FTMS: Not connected');
+  await page.getByTestId('device-type-smartrow').click();
+  await expect(chip).toContainText('SmartRow: Connected');
   // Open Debug after pairing so the trace must include earlier notifications.
   await send(['\u0006']);
   await expect(page.getByRole('button', { name: 'Reset counters' })).toBeEnabled();
   await send(['\u0006', '\r\n', 'UNREADABLE-PAYLOAD']);
+  await closeDevices(page);
   await page.getByRole('button', { name: '🐛 Debug' }).click();
   const trace = page.getByTestId('smartrow-diagnostics');
   await expect(trace).toContainText('Packets 4', { timeout: 2500 });
@@ -79,8 +85,12 @@ test('a direct SmartRow row drives the HUD and shows the relative force curve', 
   await page.getByRole('button', { name: 'Copy SmartRow log' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-copied', /Packets 9[\s\S]*c Power ×1[\s\S]*Automatic reset sent/);
   await page.getByRole('button', { name: '✕', exact: true }).click();
-  await expect(page.locator('.device-panel--selection')).toContainText('180 W');
+  await openDevices(page);
+  await expect(page.getByTestId('devices-dialog')).toContainText('180 W');
+  await closeDevices(page);
+  // No heart-rate strap: Start opens the pop-up, whose Start row needs only the rower.
   await start.click();
+  await page.getByTestId('devices-dialog-start').click();
   await page.waitForURL(/\/row\/?$/, { timeout: 15000 });
   await expect(page.locator('body')).toHaveAttribute('data-pulley-starts', '1');
   await send(['f0012500241', 'c0012518001800']);
