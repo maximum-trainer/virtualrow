@@ -403,3 +403,15 @@ describe('water-glint: the near sun glint breaks into sparkles, not a blob', () 
     expect(water).toMatch(/let glintNear = 1\.0 - smoothstep\(GLINT_NEAR_M, GLINT_FAR_M, camDist\)/);
   });
 });
+
+// The glint cells are 6 cm: out on the course a cell index is near 20,000,
+// and a GPU's f32 sine of the millions that makes turns correlated along
+// lines (the ripple hash showed it, reports/gfx/hs1). Wrapped first.
+describe('glitterHash wraps its cell', () => {
+  it('hashes the cell modulo 289, never the raw world cell', () => {
+    const water = read('water.wgsl');
+    const fn = water.slice(water.indexOf('fn glitterHash('), water.indexOf('}', water.indexOf('fn glitterHash(')));
+    expect(fn).toContain('let w = c - 289.0 * floor(c / 289.0);');
+    expect(fn).toContain('sin(dot(w, vec2<f32>(127.1, 311.7)))');
+  });
+});

@@ -129,8 +129,17 @@ fn wakeField(p: vec2<f32>) -> f32 {
   return h;
 }
 
-// #894 FR3 — a repeatable 0..1 per glitter cell.
+// #894 FR3 — a repeatable 0..1 per glitter cell. Wrapped to [0, 289) first:
+// a GPU's f32 sine of the millions a 6 cm cell index reaches out on the
+// course turns correlated along lines (reports/gfx/hs1).
 fn glitterHash(c: vec2<f32>) -> f32 {
+  let w = c - 289.0 * floor(c / 289.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+// `water-detail` — a repeatable 0..1 per noise cell. Its cells are metres
+// across, so the sine's argument stays small: not wrapped.
+fn waterNoiseHash(c: vec2<f32>) -> f32 {
   return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
@@ -139,10 +148,10 @@ fn waterNoise(p: vec2<f32>) -> f32 {
   let c = floor(p);
   let f = p - c;
   let u = f * f * (3.0 - 2.0 * f);
-  let a = glitterHash(c);
-  let b = glitterHash(c + vec2<f32>(1.0, 0.0));
-  let d = glitterHash(c + vec2<f32>(0.0, 1.0));
-  let e = glitterHash(c + vec2<f32>(1.0, 1.0));
+  let a = waterNoiseHash(c);
+  let b = waterNoiseHash(c + vec2<f32>(1.0, 0.0));
+  let d = waterNoiseHash(c + vec2<f32>(0.0, 1.0));
+  let e = waterNoiseHash(c + vec2<f32>(1.0, 1.0));
   return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
 }
 
