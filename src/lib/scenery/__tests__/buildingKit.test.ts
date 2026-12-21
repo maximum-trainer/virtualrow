@@ -316,6 +316,16 @@ describe('buildingSpecToKitInstances (osm-terraces, repeated kit buildings)', ()
     expect(house.instances).toHaveLength(1);
   });
 
+  it('repeats the hipped three-storey block too, a row of hipped houses where one roof was stretched', () => {
+    const { assetId, instances } = buildingSpecToKitInstances(
+      { x: 0, z: 0, halfWidth: 28, halfDepth: 5, height: 13, tagKind: 'residential', yaw: 0 },
+      KIT_LOOKUP,
+      { terraces: true },
+    );
+    expect(assetId).toBe('d-osm-residential-medium');
+    expect(instances).toHaveLength(4);
+  });
+
   it('groups the repeated instances under their kit building', () => {
     const groups = buildingSpecsToSceneryGlbs([block], KIT_LOOKUP, { terraces: true });
     expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);

@@ -19,6 +19,8 @@ import type { SceneryModelFootprint } from '../utils/sceneryManifest';
  * `REPEAT_MAX_ROWS` deep.
  */
 export const REPEATED_KIT_IDS: ReadonlySet<string> = new Set([
+  'd-osm-residential-medium',
+  'd-osm-house-medium',
   'd-osm-residential-large',
   'd-osm-commercial-small',
   'd-osm-commercial-medium',

@@ -1558,6 +1558,11 @@ long block with window-sized windows. Cost with it (ot4): GPU +0.17-0.29
 ms in the bank and cockpit shots, +0.04 ms on the phone.
 Frame pacing with every flag on and the repeated buildings: all five
 tiers held (1.6 min of measured rowing each).
+The hipped three-storey block (`residential-medium`, 32 buildings on the
+Charles demo at a median 4.3x) and the gabled `house-medium` repeat too: a
+row of hipped houses where one giant hipped roof was stretched over a long
+low footprint (reports/gfx/ot7, `cockpit-crews-midday` lower left). GPU
+unchanged against ot4 within noise.
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
