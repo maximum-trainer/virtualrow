@@ -75,6 +75,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-scatter',
   'water-fine-ripples',
   'bark-natural',
+  'ramp-turf',
   'upscale-sharp',
   'wake-natural',
   'boat-waterline',
@@ -263,6 +264,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Tree trunks decoded from their authored sRGB colour and held near their crown, not lifted into glowing orange poles',
   },
+  'ramp-turf': {
+    minTier: 'low',
+    phase: 5,
+    status: 'experimental',
+    summary: 'Bridge approach embankments in the bank grass colour, not a dark waterline-algae wall',
+  },
   'upscale-sharp': {
     minTier: 'low',
     phase: 1,
@@ -361,6 +368,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-scatter': partial['water-scatter'] === true,
   'water-fine-ripples': partial['water-fine-ripples'] === true,
   'bark-natural': partial['bark-natural'] === true,
+  'ramp-turf': partial['ramp-turf'] === true,
   'upscale-sharp': partial['upscale-sharp'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,

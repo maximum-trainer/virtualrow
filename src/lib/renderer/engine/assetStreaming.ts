@@ -159,6 +159,8 @@ export interface SceneryLoaderDeps {
   ridges?: boolean | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
   barkNatural?: boolean | undefined;
+  /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
+  rampTurf?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -361,7 +363,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const dir = assetDirFor(base);
     const url = assetUrl(`/assets/${dir}/${base}.glb`);
     const folder = sceneryFolderFor(base);
-    const look = sceneryLookFor(folder, deps.barkNatural === true);
+    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true);
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
     // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf

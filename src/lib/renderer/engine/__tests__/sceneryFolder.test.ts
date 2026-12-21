@@ -107,3 +107,14 @@ describe('sceneryLookFor', () => {
     }
   });
 });
+
+describe('sceneryLookFor with ramp-turf', () => {
+  it('regrasses only the bridge embankment, only under the flag', async () => {
+    const { sceneryLookFor } = await import('../sceneryFolder');
+    expect(sceneryLookFor('tier-c', false, 'c26-ramp-embankment', true)).toBe('turf');
+    expect(sceneryLookFor('tier-c', false, 'c26-ramp-embankment', false)).toBe('none');
+    expect(sceneryLookFor('tier-c', false, 'c25-ramp-abutment', true)).toBe('none');
+    const { RAMP_EMBANKMENT_MODEL } = await import('../../../scenery/bridgeRamps');
+    expect(sceneryLookFor('tier-c', false, RAMP_EMBANKMENT_MODEL, true)).toBe('turf');
+  });
+});
