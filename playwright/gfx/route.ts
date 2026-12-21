@@ -156,7 +156,13 @@ export async function importGfxRoute(page: Page, id: string, viewport: { width: 
     (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW = now;
   }, GFX_IMPORT_NOW);
   await page.getByRole('button', { name: /^Import$/ }).click();
-  await expect(page.locator('.route-map-info-overlay h2')).toBeVisible({ timeout: 60_000 });
+  // A course the importer declines (course 175: it starts and finishes in
+  // the same place and has no traced path) shows why at once: say so,
+  // instead of timing out on the overlay a minute later.
+  const declined = page.getByRole('region', { name: 'Rownative course import' }).getByRole('alert');
+  const overlay = page.locator('.route-map-info-overlay h2');
+  await expect(overlay.or(declined)).toBeVisible({ timeout: 60_000 });
+  if (await declined.isVisible()) throw new Error(`GFX_ROUTE=${id}: the importer declined it: ${(await declined.innerText()).trim()}`);
   await page.evaluate(() => {
     delete (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW;
   });
