@@ -6,6 +6,7 @@ import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { expectSceneAlive } from '../utils/scene-health';
 import { describeSceneHealth } from '../../src/lib/utils/sceneHealth';
 import { loadTestRoute } from './helpers/loadTestRoute';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #272 - row a route from one end to the other, and see what breaks.
@@ -71,6 +72,7 @@ async function waitForDeviceConnected(page: Page, label: string) {
 }
 
 async function connectHardwareAndStart(page: Page) {
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   // DOM click: a locator retry loop would toggle Connect/Disconnect.
@@ -82,6 +84,7 @@ async function connectHardwareAndStart(page: Page) {
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
   await page.evaluate(() =>
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click(),
