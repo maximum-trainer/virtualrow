@@ -173,7 +173,7 @@ describe('mirrored clouds (sky-world)', () => {
     const at = water.indexOf('if (WATER_CLOUDS) {');
     expect(at).toBeGreaterThan(water.indexOf('var sky = skyColourToward(skyDir);'));
     expect(at).toBeLessThan(water.indexOf('var reflected = sky;'));
-    expect(water).toContain('let deck = worldCloudsToward(deckDir, in.worldPos, frame._pad2.xy, frame.time);');
+    expect(water).toContain('let deck = worldCloudsTowardFine(deckDir, in.worldPos, frame._pad2.xy, frame.time, select(1.0, 0.0, WATER_CLOUDS_COARSE));');
     expect(water).toContain('sky = mix(sky, deck.rgb, deck.a);');
   });
 
@@ -438,5 +438,15 @@ describe('shore foam (shore-foam-soft)', () => {
     expect(water).toContain('foamCell = waterNoise(in.worldXZ / SOFT_FOAM_CELL_M);');
     expect(water).toContain('foamFade = 1.0 - smoothstep(SOFT_FOAM_FADE.x, SOFT_FOAM_FADE.y, glintFootprint / SHORE_FOAM_METRES);');
     expect(water).toContain('* foamFade;');
+  });
+});
+
+describe('water-clouds-coarse', () => {
+  it('compiles the flag into the shader, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CLOUDS_COARSE: bool = false;\n');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-clouds-coarse').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CLOUDS_COARSE: bool = true;\n');
   });
 });

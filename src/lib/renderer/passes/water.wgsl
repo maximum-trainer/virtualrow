@@ -332,7 +332,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let nDeck = normalize(vec3<f32>(n.x * CLOUD_RIPPLE, 1.0, n.z * CLOUD_RIPPLE));
     let rDeck = reflect(-v, nDeck);
     let deckDir = vec3<f32>(rDeck.x, max(rDeck.y, 0.0), rDeck.z);
-    let deck = worldCloudsToward(deckDir, in.worldPos, frame._pad2.xy, frame.time);
+    // `water-clouds-coarse` — the fine octaves cannot show through ripples.
+    let deck = worldCloudsTowardFine(deckDir, in.worldPos, frame._pad2.xy, frame.time, select(1.0, 0.0, WATER_CLOUDS_COARSE));
     sky = mix(sky, deck.rgb, deck.a);
   }
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);

@@ -88,6 +88,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'depth-near',
   'water-crest-ripples',
   'shore-foam-soft',
+  'water-clouds-coarse',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -301,6 +302,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'water-clouds-coarse': {
+    minTier: 'low',
+    phase: 6,
+    status: 'experimental',
+    summary: 'The water mirrors the cloud deck with its two coarse octaves only: the fine ones cannot show through ripples, and cost the water pass about a seventh on a phone',
+  },
   'shore-foam-soft': {
     minTier: 'low',
     phase: 4,
@@ -473,6 +480,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'depth-near': partial['depth-near'] === true,
   'water-crest-ripples': partial['water-crest-ripples'] === true,
   'shore-foam-soft': partial['shore-foam-soft'] === true,
+  'water-clouds-coarse': partial['water-clouds-coarse'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
