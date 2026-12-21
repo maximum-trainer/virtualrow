@@ -24,6 +24,7 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 import { WATER_SSR_WGSL } from '../plan/waterSsr';
 import { WATER_SWELL_WGSL } from '../plan/waterSwell';
+import { WATER_RIPPLES_WGSL } from '../plan/waterRipples';
 
 /** The WGSL constants the graphics-overhaul flags compile to in `water.wgsl`. */
 export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
@@ -192,7 +193,7 @@ export const createWaterSurfacePass = async (
   geom: WaterSurfaceGeometry,
   label: string,
 ): Promise<WaterPass> => {
-  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + HULL_CONTACT_WGSL + waterWgsl;
+  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl;
   const module = device.createShaderModule({ label, code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

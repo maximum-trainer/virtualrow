@@ -211,59 +211,6 @@ ${WATER_CAPILLARY_TRAINS.map((w) => {
 `;
 
 /**
- * `water-fine-ripples` — the centimetre ripples a breeze raises everywhere.
- * Within a few metres of the camera even the capillaries (26-45 cm) span
- * fifty pixels a crest on a phone, and smooth sines that wide read as an
- * out-of-focus smear (reports/gfx/blur1, floor-x8). Three short-crested
- * trains a third the capillaries' size, on lines between theirs, shown only
- * close in and faded as they shrink on screen by the capillaries' rule.
- */
-export const WATER_FINE_RIPPLE_TRAINS: readonly WaveTrain[] = [
-  { angle: 0.125, wavelength: 0.075, slope: 0.05, phase: 2.2 },
-  { angle: 1.15, wavelength: 0.105, slope: 0.05, phase: 0.9 },
-  { angle: 2.3, wavelength: 0.145, slope: 0.05, phase: 5.3 },
-];
-export const FINE_RIPPLE_FADE = { near: 2, far: 7 } as const;
-
-/** How much of a fine-ripple train shows at a distance and pixel footprint (metres per pixel). */
-export const fineRippleWeight = (wavelength: number, distance: number, footprint: number): number =>
-  (1 - smoothstep(FINE_RIPPLE_FADE.near, FINE_RIPPLE_FADE.far, distance)) * (1 - smoothstep(wavelength / 5, wavelength / 2, footprint));
-
-/** The fine-ripple trains' slope (dh/dx, dh/dz): the CPU twin of `waterFineRipples`. */
-export const fineRippleSlope = (
-  x: number,
-  z: number,
-  t: number,
-  distance: number,
-  footprint: number,
-  chopScale = 1,
-): [number, number] => {
-  const acc: [number, number] = [0, 0];
-  for (const w of WATER_FINE_RIPPLE_TRAINS) {
-    const weight = fineRippleWeight(w.wavelength, distance, footprint) * chopScale;
-    if (weight > 0) addTrain(acc, w, x, z, t, weight * crestEnvelope(w, x, z));
-  }
-  return acc;
-};
-
-/** WGSL for `waterFineRipples(p, t, dist, footprint, chop) -> vec2<f32>`. */
-export const waterFineRipplesWgsl = (): string => `
-fn waterFineRipples(p: vec2<f32>, t: f32, dist: f32, footprint: f32, chop: f32) -> vec2<f32> {
-  var g = vec2<f32>(0.0, 0.0);
-  let near = 1.0 - smoothstep(${f(FINE_RIPPLE_FADE.near)}, ${f(FINE_RIPPLE_FADE.far)}, dist);
-  if (near <= 0.0) {
-    return g;
-  }
-${WATER_FINE_RIPPLE_TRAINS.map((w) => {
-  const kc = (2 * Math.PI) / w.wavelength / CAPILLARY_CREST_WAVES;
-  const envelope = `(0.5 + 0.5 * cos(${f(kc)} * (${f(-Math.sin(w.angle))} * p.x + ${f(Math.cos(w.angle))} * p.y) + ${f(w.phase * 2.3)}))`;
-  return trainWgsl(w, `near * (1.0 - smoothstep(${f(w.wavelength / 5)}, ${f(w.wavelength / 2)}, footprint)) * chop * ${envelope}`);
-}).join('\n')}
-  return g;
-}
-`;
-
-/**
  * `water-caustics` — the surface's curvature (the Laplacian of its height)
  * from the twelve trains, without the detail octave (whose one direction
  * would draw stripes). Where it is negative a crest bends sunlight together

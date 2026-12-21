@@ -14,7 +14,7 @@ import {
   AERIAL_FOG_WGSL,
   WATER_SURFACE_WGSL,
 } from '../../engine/shaderSnippets';
-import { WATER_BODY_COLOUR, WATER_CAPILLARY_TRAINS, WATER_FINE_RIPPLE_TRAINS, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
+import { WATER_BODY_COLOUR, WATER_CAPILLARY_TRAINS, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
 
 const passesDir = dirname(fileURLToPath(import.meta.url)) + '/..';
 const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
@@ -31,7 +31,7 @@ describe('shared water surface (#734)', () => {
   });
 
   it('water.ts adds the wake and shore-foam snippet (#894)', () => {
-    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + HULL_CONTACT_WGSL + waterWgsl');
+    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
@@ -58,7 +58,7 @@ describe('shared water surface (#734)', () => {
     // FR3: the far water still dissolves through the shared horizon haze.
     expect(wgsl).toContain('horizonAlpha(camDist)');
     // The twelve trains and the detail octave, plus the `water-capillary` trains.
-    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1 + WATER_CAPILLARY_TRAINS.length + WATER_FINE_RIPPLE_TRAINS.length);
+    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1 + WATER_CAPILLARY_TRAINS.length);
   });
 });
 
@@ -342,11 +342,16 @@ describe('centimetre ripples under the camera (water-fine-ripples)', () => {
     expect(waterFeatureWgsl(on)).toContain('const WATER_FINE_RIPPLES: bool = true;');
   });
 
-  it('adds them to the slope everywhere near the camera, not only in the gust patches', () => {
+  it('adds the noise ripples to the slope everywhere near the camera, not only in the gust patches', () => {
     const at = water.indexOf('if (WATER_FINE_RIPPLES) {');
     expect(at).toBeGreaterThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
     expect(at).toBeLessThan(water.indexOf('let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));'));
-    expect(water).toContain('g = g + waterFineRipples(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);');
+    expect(water).toContain('g = g + waterRippleNoise(in.worldXZ, frame.time, length(fwidth(in.worldXZ)), WATER_RIPPLE_SLOPE * rippleNear(camDist) * chopScale);');
+  });
+
+  it('compiles the ripple module into the water strip only', async () => {
+    const src = read('water.ts');
+    expect(src).toContain('WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl');
   });
 });
 

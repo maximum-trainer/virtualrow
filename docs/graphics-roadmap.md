@@ -1230,7 +1230,16 @@ smear (reports/gfx/look3). Four causes, three of them ruled out:
   camera, everywhere rather than only in the gust patches; +0.01 ms.
   A ripple floor outside the patches (0.35, 0.6) changed nothing visible
   (reports/gfx/floor-*).
-- **The real limit: contrast.** Drawn as colour, the slope field is sharp
+- **Rebuilt as noise (later the same day).** At slope 0.05 the trains were
+  too gentle to show; at 0.15 three or five of them crossing drew a woven
+  lattice, crest-bent or not (reports/gfx/rip1-3). `water-fine-ripples` is now
+  the closed-form gradient of three rotated octaves of value noise (16, 9 and
+  5 cm cells, drifting downwind) at slope 0.12, fading out from 6 to 22 m
+  (`plan/waterRipples.ts`, compiled into the water strip only). It reads as a
+  ruffled surface on the phone and breaks up the banding close in on the
+  desktop shots too; the white cloud smears beside the stern are gone
+  (rip4, rip5). +0.03 to +0.05 ms GPU over the catalogue.
+ Drawn as colour, the slope field is sharp
   (reports/gfx/slope1). Looking steeply down, the reflected rays all hit the
   flat overhead sky, so ripples of slope 0.05 barely change the colour:
   `water-scatter` was a first answer. Next: let the near reflection pick up
