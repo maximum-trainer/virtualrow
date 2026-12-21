@@ -439,7 +439,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     var room = 1.0;
     if (SCENERY_PBR) {
       let cell = floor(in.worldPos / ROOM_M);
-      let h = fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+      // `glass-variety`: by the pane, so a lit window is never half lit.
+      let h = select(
+        fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453),
+        fract(sin(in.uv.x * 53.1 + in.treeSeed * 19.7) * 24634.6345),
+        GLASS_VARIETY,
+      );
       room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);
     }
     lit = lit + warm * dusk * 0.55 * room;
