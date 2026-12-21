@@ -1605,6 +1605,27 @@ look for another, not better. Reverted. A strip at that range wants
 leaf cards (as `foliage-cards` gives the trees in front), not more
 ellipsoids; the next try for it.
 
+### `treeline-cards` (2026-12-21)
+
+That next try. `scripts/build-treeline-cards.mjs` lays the strip out as
+the kit recipe does (crowns of mixed size at uneven spacing over
+half-buried mounds, one seed) and draws each shape as a low-poly core in
+the kit's shade green (`leaf:core`) wrapped in alpha-tested broadleaf
+cards from the shared atlas, in three kit greens, the cards sharing each
+rung's budget by surface area. Every rung is within the kit rung's
+triangle count (31,840 / 9,876 / 34,932 against 35,102 / 11,041 /
+38,612), served from `backdrop/treeline-cards/`; the flag wins over
+`kit-treeline`. The engine change: a rung keeps its UVs when it carries
+the atlas (`rungKeepsUvs`), not only on tier-E, or the LOD1 and HQ cards
+draw as squares.
+
+Lab tc1 (full stack, with and without): the side shot at 1 % of the demo
+route reads as a wood's edge of leaves against the sky instead of a row
+of topiary (3.1 % of its pixels). GPU +0.06 to +0.09 ms where the strip
+is in view (chase-bank-golden, chase-canal, phone-chase-medium), -0.16 ms
+in the side shot; the shots that draw it show 60-80 k more triangles
+than the strip's own, the cards' depth pass. phone-chase-low unchanged.
+
 ### The start on a phone (`phone-start-medium`, 2026-12-21)
 
 A catalogue shot for what every session opens on: the Charles demo at
