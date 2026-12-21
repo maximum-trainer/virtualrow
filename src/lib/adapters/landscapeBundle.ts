@@ -72,7 +72,7 @@ export interface LandscapeBundleV1 {
   /** The #762 landscape record for the line, or null when the bake got none. */
   readonly landscape: SerializedLandscapeRecord | null;
   /** What the bake left out to stay inside the budget; absent when nothing. */
-  readonly trimmed?: { readonly buildings: number };
+  readonly trimmed?: { readonly buildings: number; readonly scenery?: number };
   /**
    * A course longer than {@link LANDSCAPE_BUNDLE_CHUNKED_OVER_M} keeps its
    * scenery answer (buildings, land use: the bulk) in 5 km chunk files beside
@@ -122,7 +122,7 @@ export interface LandscapeBundleChunk extends LandscapeBundleChunkRef {
   /** The head bundle's `coordinatesKey`: a chunk of another bake is not used. */
   readonly coordinatesKey: string;
   readonly scenery: OverpassElement[];
-  readonly trimmed?: { readonly buildings: number };
+  readonly trimmed?: { readonly buildings: number; readonly scenery?: number };
 }
 
 const metresBetween = (a: Coordinate, b: Coordinate): number =>
