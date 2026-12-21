@@ -27,6 +27,21 @@ export const CPU_WINDOW_MS = 2_000;
 
 export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
 
+/**
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's frame target
+ * when it picks a tier. The render scale still chases the display, but a tier
+ * is only given up (the warm-up probe's drop, the ladder's last step, and the
+ * device check's search) when it misses 30 fps even at {@link AUTO_TIER_RENDER_SCALE}.
+ */
+export const AUTO_TIER_FRAME_MS = 1000 / 30;
+
+/** #1629 — the render scale a tier may be drawn at and still count as fitting. */
+export const AUTO_TIER_RENDER_SCALE = 0.85;
+
+/** #1629 — whether a frame costing `gpuMs` at full scale holds the Auto target at its softened scale. */
+export const holdsAutoTarget = (gpuMs: number, budgetMs: number): boolean =>
+  gpuMs * AUTO_TIER_RENDER_SCALE * AUTO_TIER_RENDER_SCALE <= Math.max(budgetMs, AUTO_TIER_FRAME_MS);
+
 /** The rolling window the p95 is read over, and the least time between steps. */
 export const GOVERNOR_WINDOW_MS = 5_000;
 
@@ -272,9 +287,13 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   const canDropTier = opts.canDropTier ?? true;
   // At the lowest tier the ladder ends at the last scale step and cascade.
   let ladderSpent = false;
-  const dropTier = (nowMs: number): GovernorAction | null => {
+  const dropTier = (nowMs: number, p95?: number): GovernorAction | null => {
     clear(nowMs);
-    if (!canDropTier) {
+    // #1629 — the ladder is spent but the frame would still hold 30 fps at
+    // 85% (pixel-bound: cost scales with the pixel count): keep the tier.
+    const scale = RENDER_SCALE_STEPS[scaleIndex] ?? 1;
+    const holds = p95 !== undefined && holdsAutoTarget((p95 / (scale * scale)), budget());
+    if (!canDropTier || holds) {
       ladderSpent = true;
       return null;
     }
@@ -291,7 +310,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       const saved = p95 <= shedBaselineP95 * (1 - SHED_MIN_SAVING);
       shedBaselineP95 = null;
       if (!saved) cascadesShed = 0;
-      return dropTier(nowMs);
+      return dropTier(nowMs, p95);
     }
     if (scaleIndex < RENDER_SCALE_STEPS.length - 1) {
       scaleIndex += 1;
@@ -307,7 +326,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       clear(nowMs);
       return 'shed-cascade';
     }
-    return dropTier(nowMs);
+    return dropTier(nowMs, p95);
   };
 
   return {
@@ -384,7 +403,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         const p95 = p95Since(windowStart);
         probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget() };
         if (p95 === null || p95 <= budget()) return null;
-        probeTierDrop = canDropTier;
+        // #1629 — the tier stays while its median holds 30 fps at 85%; the
+        // scale below still chases the display.
+        probeTierDrop = canDropTier && !holdsAutoTarget(probeResult.p50Ms ?? p95, budget());
         let target = RENDER_SCALE_STEPS.length - 1;
         for (let i = scaleIndex + 1; i < RENDER_SCALE_STEPS.length; i++) {
           const k = RENDER_SCALE_STEPS[i] ?? 1;

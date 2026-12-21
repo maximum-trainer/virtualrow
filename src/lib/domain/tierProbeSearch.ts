@@ -54,18 +54,31 @@ export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
  */
 export const PREDICTION_MARGIN = 1.35;
 
+/**
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's target: every
+ * scene is held to at least `minBudgetMs`, and a tier fits when its cost drawn
+ * at `renderScale` (pixel-bound: cost × scale²) is inside that budget.
+ */
+export interface TierProbePolicy {
+  readonly minBudgetMs: number;
+  readonly renderScale: number;
+}
+
+const NO_POLICY: TierProbePolicy = { minBudgetMs: 0, renderScale: 1 };
+
 /** The next tier to build, or the tier to keep. `results` are in the order they were probed. */
 export const nextTierProbe = (
   start: ProbeTier,
   results: readonly TierCost[],
   weights?: TierCostWeights,
+  policy: TierProbePolicy = NO_POLICY,
 ): TierProbeStep => {
   const last = results[results.length - 1];
   if (!last) return { kind: 'try', tier: start };
   // No timestamps: nothing to compare. Keep the starting tier; the
   // governor's frame-interval fallback looks after the row.
   if (last.p95Ms === null) return { kind: 'pick', tier: start, measured: false };
-  if (weights) return predictedStep(results, costOf(last) ?? last.p95Ms, last, weights);
+  if (weights) return predictedStep(results, costOf(last) ?? last.p95Ms, last, weights, policy);
 
   const tried = new Set(results.map((r) => r.tier));
   const fitting = results.filter(fits).map((r) => r.tier);
@@ -95,21 +108,24 @@ const predictedStep = (
   lastMs: number,
   last: TierCost,
   weights: TierCostWeights,
+  policy: TierProbePolicy,
 ): TierProbeStep => {
   // #1629 — one budget for every scene: the display as best measured. A slow
   // scene's own rAF intervals only make the screen look slower than it is.
-  const budgetMs = Math.min(...results.map((r) => r.budgetMs));
+  // Never under the policy's floor (Auto: 30 fps).
+  const budgetMs = Math.max(policy.minBudgetMs, Math.min(...results.map((r) => r.budgetMs)));
+  const soften = policy.renderScale * policy.renderScale;
   let lo = -1;
   let hi: number = PROBE_TIERS.length;
   for (const r of results) {
-    if (fitsWithin(r, budgetMs)) lo = Math.max(lo, rank(r.tier));
+    if (fitsWithin(r, budgetMs / soften)) lo = Math.max(lo, rank(r.tier));
     else hi = Math.min(hi, rank(r.tier));
   }
   const keep = (): TierProbeStep => ({ kind: 'pick', tier: PROBE_TIERS[Math.max(0, lo)] ?? 'basic', measured: true });
   const tried = new Set(results.map((r) => r.tier));
   const candidates = PROBE_TIERS.filter((t) => rank(t) > lo && rank(t) < hi && !tried.has(t));
   if (candidates.length === 0) return keep();
-  const predict = (t: ProbeTier): number => (lastMs * weights[t]) / weights[last.tier];
+  const predict = (t: ProbeTier): number => (lastMs * soften * weights[t]) / weights[last.tier];
   const fitting = candidates.filter((t) => predict(t) <= budgetMs);
   const jump = fitting[fitting.length - 1];
   if (jump !== undefined) return { kind: 'try', tier: jump };
