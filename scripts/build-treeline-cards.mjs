@@ -27,7 +27,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { cardMesh, rng } from './tree-cards/treeGen.mjs';
+import { cardMesh, crownAo, rng } from './tree-cards/treeGen.mjs';
 import { LEAF_TILES } from './tree-cards/leafAtlas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -165,6 +165,8 @@ export const shellCards = (shapes, count, seed = 7) => {
       const up = up0.map((v, j) => v * Math.cos(spin) - right0[j] * Math.sin(spin));
       cards.push({
         centre,
+        // Darker at the crown's foot, like the card trees (crownAo).
+        ao: crownAo(shape, centre),
         size: edge * (0.75 + r() * 0.5),
         normal,
         right,
@@ -246,6 +248,7 @@ const buildRung = async (rung) => {
         .setAttribute('POSITION', accessor('VEC3', mm(geom.positions)))
         .setAttribute('NORMAL', accessor('VEC3', geom.normals))
         .setAttribute('TEXCOORD_0', accessor('VEC2', geom.uvs))
+        .setAttribute('_AO', accessor('SCALAR', geom.ao).setNormalized(true))
         .setIndices(accessor('SCALAR', geom.indices))
         .setMaterial(mat),
     );
