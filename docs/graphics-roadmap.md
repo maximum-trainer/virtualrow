@@ -969,7 +969,15 @@ baselines (frozen at progress 0.31, now right at River Street Bridge)
 need re-recording with the `visual-baseline` label. Already failing
 before this, and unchanged by it: `webgpu-bridge-traverse.spec.ts`
 expects the two hand-authored Charles arches (`c01-bridge-arch-masonry`)
-and finds none placed (run on the laptop's GPU; its CI job is gated off). The lab records relief, grounding, spans, ramps and crossings per
+and finds none placed (run on the laptop's GPU; its CI job is gated off).
+
+Two more duplicates (083b14a7, 5c268ead): a course out and back
+(CharlesSkiff, 153) drew River Street and Western Avenue twice, 13-14 m
+apart, because a bridge's deck and sidewalk ways landed on different legs;
+crossings now also merge by bridge position. And the curated Weeks
+Footbridge model had a generic kit span 0-1 m from it; a generic span
+within 80 m of an authored one is dropped, ramps included. Course 153:
+8 spans to 6, 18 embankments to 12; course 61: 6 spans, 12 embankments. The lab records relief, grounding, spans, ramps and crossings per
 shot.
 
 Not a graphics fix, recorded for the backlog: a course given only as gate
