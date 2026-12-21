@@ -170,3 +170,65 @@ describe('the tier probe search, predicted from RENDER_BUDGET gpuMs (#1629)', ()
     );
   });
 });
+
+/**
+ * #1629 — laptop pass 2 (21 Dec, Intel gen-9, 60 Hz panel). Medium's slow
+ * frames hid the display rate (its scene was judged against 34 ms, basic's
+ * against 16.7 ms), and a few ~70 ms upload frames set medium's p95.
+ */
+describe('the tier probe search reads the warm-up honestly (#1629 laptop pass 2)', () => {
+  const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
+
+  it('judges every scene against the fastest display reading, not the one each scene happened to see', () => {
+    const results: TierCost[] = [
+      { tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 },
+      { tier: 'basic', p95Ms: 15.7, p50Ms: 13.6, budgetMs: 1000 / 60 },
+    ];
+    // Basic fits; low predicted 20.4 ms against 16.7 is a near miss: build it.
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'low' });
+  });
+
+  it('reads the warm-up median, so upload spikes do not fail a tier that fits', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 63, p50Ms: 9, budgetMs: 1000 / 60 }];
+    // Median 9 ms: medium fits, extra-high predicted 18 ms is a near miss.
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'high' });
+  });
+
+  it('falls back to the p95 when a scene has no median', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 30, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'basic' });
+  });
+});
+
+/**
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — with the Auto policy a
+ * tier fits when its median holds 30 fps at 85% resolution.
+ */
+describe('the tier probe search with the 30 fps / 85% policy (#1629)', () => {
+  const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
+  const POLICY = { minBudgetMs: 1000 / 30, renderScale: 0.85 };
+
+  it('Intel gen-9 on a 60 Hz panel: medium at a 38.6 ms median fits (27.9 ms at 85%), and high is checked', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 }];
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'high' });
+  });
+
+  it('keeps medium when high misses 30 fps at 85%', () => {
+    const results: TierCost[] = [
+      { tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 },
+      { tier: 'high', p95Ms: 80, p50Ms: 52, budgetMs: 1000 / 60 },
+    ];
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'pick', tier: 'medium', measured: true });
+  });
+
+  it('never holds a tier to less than 33.3 ms, whatever the display', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 30, p50Ms: 30, budgetMs: 1000 / 144 }];
+    // 30 × 0.7225 = 21.7 ms fits; extra-high predicted 43.4 ms there, high 32.5 ms: try high.
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'high' });
+  });
+
+  it('AC2: a device that cannot hold basic at 30 fps keeps basic', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 200, p50Ms: 180, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'pick', tier: 'basic', measured: true });
+  });
+});

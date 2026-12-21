@@ -25,6 +25,8 @@ export type ProbeTier = (typeof PROBE_TIERS)[number];
 export interface TierCost {
   readonly tier: ProbeTier;
   readonly p95Ms: number | null;
+  /** #1629 — the warm-up median; the search reads it when given (upload spikes set the p95). */
+  readonly p50Ms?: number | null | undefined;
   readonly budgetMs: number;
 }
 
@@ -33,7 +35,13 @@ export type TierProbeStep =
   | { readonly kind: 'pick'; readonly tier: ProbeTier; readonly measured: boolean };
 
 const rank = (tier: ProbeTier): number => PROBE_TIERS.indexOf(tier);
-const fits = (c: TierCost): boolean => c.p95Ms !== null && c.p95Ms <= c.budgetMs;
+/** #1629 — what a scene costs to draw: its warm-up median, else its p95. */
+const costOf = (c: TierCost): number | null => c.p50Ms ?? c.p95Ms;
+const fitsWithin = (c: TierCost, budgetMs: number): boolean => {
+  const cost = costOf(c);
+  return cost !== null && cost <= budgetMs;
+};
+const fits = (c: TierCost): boolean => fitsWithin(c, c.budgetMs);
 
 /** Each tier's relative GPU cost (#1629: `RENDER_BUDGET[tier].gpuMs`). */
 export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
@@ -46,18 +54,31 @@ export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
  */
 export const PREDICTION_MARGIN = 1.35;
 
+/**
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's target: every
+ * scene is held to at least `minBudgetMs`, and a tier fits when its cost drawn
+ * at `renderScale` (pixel-bound: cost × scale²) is inside that budget.
+ */
+export interface TierProbePolicy {
+  readonly minBudgetMs: number;
+  readonly renderScale: number;
+}
+
+const NO_POLICY: TierProbePolicy = { minBudgetMs: 0, renderScale: 1 };
+
 /** The next tier to build, or the tier to keep. `results` are in the order they were probed. */
 export const nextTierProbe = (
   start: ProbeTier,
   results: readonly TierCost[],
   weights?: TierCostWeights,
+  policy: TierProbePolicy = NO_POLICY,
 ): TierProbeStep => {
   const last = results[results.length - 1];
   if (!last) return { kind: 'try', tier: start };
   // No timestamps: nothing to compare. Keep the starting tier; the
   // governor's frame-interval fallback looks after the row.
   if (last.p95Ms === null) return { kind: 'pick', tier: start, measured: false };
-  if (weights) return predictedStep(results, last.p95Ms, last, weights);
+  if (weights) return predictedStep(results, costOf(last) ?? last.p95Ms, last, weights, policy);
 
   const tried = new Set(results.map((r) => r.tier));
   const fitting = results.filter(fits).map((r) => r.tier);
@@ -87,22 +108,28 @@ const predictedStep = (
   lastMs: number,
   last: TierCost,
   weights: TierCostWeights,
+  policy: TierProbePolicy,
 ): TierProbeStep => {
+  // #1629 — one budget for every scene: the display as best measured. A slow
+  // scene's own rAF intervals only make the screen look slower than it is.
+  // Never under the policy's floor (Auto: 30 fps).
+  const budgetMs = Math.max(policy.minBudgetMs, Math.min(...results.map((r) => r.budgetMs)));
+  const soften = policy.renderScale * policy.renderScale;
   let lo = -1;
   let hi: number = PROBE_TIERS.length;
   for (const r of results) {
-    if (fits(r)) lo = Math.max(lo, rank(r.tier));
+    if (fitsWithin(r, budgetMs / soften)) lo = Math.max(lo, rank(r.tier));
     else hi = Math.min(hi, rank(r.tier));
   }
   const keep = (): TierProbeStep => ({ kind: 'pick', tier: PROBE_TIERS[Math.max(0, lo)] ?? 'basic', measured: true });
   const tried = new Set(results.map((r) => r.tier));
   const candidates = PROBE_TIERS.filter((t) => rank(t) > lo && rank(t) < hi && !tried.has(t));
   if (candidates.length === 0) return keep();
-  const predict = (t: ProbeTier): number => (lastMs * weights[t]) / weights[last.tier];
-  const fitting = candidates.filter((t) => predict(t) <= last.budgetMs);
+  const predict = (t: ProbeTier): number => (lastMs * soften * weights[t]) / weights[last.tier];
+  const fitting = candidates.filter((t) => predict(t) <= budgetMs);
   const jump = fitting[fitting.length - 1];
   if (jump !== undefined) return { kind: 'try', tier: jump };
   const nearest = candidates[0];
-  if (nearest !== undefined && predict(nearest) <= last.budgetMs * PREDICTION_MARGIN) return { kind: 'try', tier: nearest };
+  if (nearest !== undefined && predict(nearest) <= budgetMs * PREDICTION_MARGIN) return { kind: 'try', tier: nearest };
   return keep();
 };

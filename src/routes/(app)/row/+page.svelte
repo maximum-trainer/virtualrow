@@ -21,7 +21,7 @@
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { isTelemetryPublished, resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
-  import { RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
+  import { AUTO_TIER_PROBE_POLICY, RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
@@ -259,11 +259,14 @@
   // build candidate tiers behind the loading screen, time each one's warm-up
   // frames on the GPU, and keep the highest that fits (stored for 30 days).
   // #1629 FR1 — the candidates are built on one fixed scene (the bundled
-  // Charles demo) and its gpuMs is held to the display's frame time, with
+  // Charles demo) and its gpuMs is held to the display's frame time (at
+  // least 33.3 ms, drawn at 85%), with
   // RENDER_BUDGET's per-tier GPU cost predicting the tiers not yet built.
   const tierProbe = new TierProbe({
     start: 'medium',
     weights: RENDER_BUDGET_TIER_WEIGHTS,
+    // #1629 (Dan, 21 Dec) — 30 fps, and the governor may soften to 85%.
+    policy: AUTO_TIER_PROBE_POLICY,
     keptSceneDiffers: () => {
       const fixed = routes.probeSceneRoute();
       return fixed !== null && routes.selectedRoute != null && routes.selectedRoute.id !== fixed.id;

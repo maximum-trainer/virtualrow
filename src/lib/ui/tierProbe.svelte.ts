@@ -16,7 +16,15 @@
  * per-tier GPU cost. When the kept scene is the rower's own route
  * (`keptSceneDiffers`), the probe stays active until that scene has warmed up.
  */
-import { nextTierProbe, PROBE_TIERS, type ProbeTier, type TierCost, type TierCostWeights } from '../domain/tierProbeSearch';
+import {
+  nextTierProbe,
+  PROBE_TIERS,
+  type ProbeTier,
+  type TierCost,
+  type TierCostWeights,
+  type TierProbePolicy,
+} from '../domain/tierProbeSearch';
+import { AUTO_TIER_FRAME_MS, AUTO_TIER_RENDER_SCALE } from '../renderer/plan/gpuGovernor';
 import { RENDER_BUDGET } from '../renderer/renderBudget';
 
 /** #1629 — each tier's `RENDER_BUDGET.gpuMs`: what its scene costs the GPU against the others. */
@@ -26,6 +34,8 @@ export const RENDER_BUDGET_TIER_WEIGHTS: TierCostWeights = Object.fromEntries(
 
 export interface WarmupCost {
   readonly p95Ms: number | null;
+  /** #1629 — the warm-up median, which the search reads when given. */
+  readonly p50Ms?: number | null | undefined;
   readonly budgetMs: number;
 }
 
@@ -36,6 +46,8 @@ export interface TierProbeOptions {
   readonly timeoutMs?: number;
   /** #1629 — predict untried tiers from one measurement (`RENDER_BUDGET_TIER_WEIGHTS`). */
   readonly weights?: TierCostWeights;
+  /** #1629 — Auto's frame target (`AUTO_TIER_PROBE_POLICY`). */
+  readonly policy?: TierProbePolicy;
   /**
    * #1629 — true when the candidates were built on a fixed scene and the kept
    * tier must be built again on the rower's route, so the loading screen
@@ -47,6 +59,12 @@ export interface TierProbeOptions {
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
+
+/** #1629 (Dan, 21 Dec) — Auto aims for 30 fps, and a tier may be drawn at 85% to get there. */
+export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = {
+  minBudgetMs: AUTO_TIER_FRAME_MS,
+  renderScale: AUTO_TIER_RENDER_SCALE,
+};
 
 /** #1629 — what the device check measured, and the tier it kept (null until it has). */
 export interface TierProbeSnapshot {
@@ -97,12 +115,12 @@ export class TierProbe {
       this.active = false;
       return;
     }
-    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, budgetMs: cost.budgetMs });
+    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, p50Ms: cost.p50Ms, budgetMs: cost.budgetMs });
     this.#advance();
   }
 
   #advance(): void {
-    const step = nextTierProbe(this.#opts.start, this.#results, this.#opts.weights);
+    const step = nextTierProbe(this.#opts.start, this.#results, this.#opts.weights, this.#opts.policy);
     if (step.kind === 'try') {
       if (this.#results.length > 0) this.#opts.publish?.({ results: [...this.#results], picked: null });
       this.tier = step.tier;
