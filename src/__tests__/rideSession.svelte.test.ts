@@ -357,6 +357,58 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  // Dan 21 Dec 2026: the row screen's map marks where the rower is, from the
+  // start they set off from — a row begun part-way and a looped row included.
+  it('places the map marker from the rower’s own start, part-way starts and laps included', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    ride.startOffsetM = 600;
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 400, elapsedTime: 90 }));
+      flushSync();
+      // 600 m + 400 m of a 2 km route.
+      expect(ride.mapProgressPercent).toBeCloseTo(50);
+    });
+    stop();
+    teardown();
+  });
+
+  it('brings the map marker back along the route after turning at the finish', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'distance', value: 10_000 } });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 2500, elapsedTime: 600 }));
+      flushSync();
+      // An open route turns at the finish (#748): 500 m back from it.
+      expect(ride.mapProgressPercent).toBeCloseTo(75);
+    });
+    stop();
+    teardown();
+  });
+
+  it('takes the route’s saved starting direction when a route is chosen between rows', () => {
+    localStorage.setItem('virtualrow:route-direction', JSON.stringify({ r1: 'reverse' }));
+    const { ride, deps } = setup({ route: route(2) });
+    ride.adoptSavedDirection('r1');
+    expect(ride.direction).toBe('reverse');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
+    ride.adoptSavedDirection('r2');
+    expect(ride.direction).toBe('forward');
+    localStorage.removeItem('virtualrow:route-direction');
+  });
+
+  it('keeps the direction of a row already under way, or a start alongside', () => {
+    localStorage.setItem('virtualrow:route-direction', JSON.stringify({ r1: 'reverse' }));
+    const { ride } = setup({ route: route(2) });
+    ride.startAlongside({ playerId: 'sam', routeM: 1_000, dir: 1 }, 2_000);
+    ride.adoptSavedDirection('r1');
+    expect(ride.direction).toBe('forward');
+    localStorage.removeItem('virtualrow:route-direction');
+  });
+
   it('reads the gap to a pace ghost once the row has started', () => {
     const { ride, session, pm5 } = setup({ route: route(5) });
     const teardown = ride.init();

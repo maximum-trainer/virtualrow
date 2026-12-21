@@ -223,12 +223,46 @@ const marker = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.stroke();
 };
 
+/** A point a fraction of the way along a line, by distance. */
+export interface PointAlong {
+  /** The segment it lies on ends at `points[index]` (1..length-1). */
+  readonly index: number;
+  /** How far along that segment, 0..1. */
+  readonly t: number;
+  readonly point: { readonly x: number; readonly y: number };
+}
+
 /**
- * Index of the rower's marker for `progress` (0-100) on a route of `count`
- * points; 0 means no marker. #1476 FR6: `RouteMap` exposes the same point.
+ * The point `fraction` (0..1) of the way along `points` by distance, so the
+ * rower's marker sits at the metres rowed however the vertices are spaced.
+ * #1476 FR6: `RouteMap` reads the same segment and `t` for its lat,lng.
  */
-export const progressIndex = (progress: number | undefined, count: number): number =>
-  progress !== undefined && progress > 0 && count > 1 ? Math.min(Math.floor((progress / 100) * count), count - 1) : 0;
+export const pointAlong = (points: readonly MetrePoint[], fraction: number): PointAlong => {
+  const lens: number[] = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const d = Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+    lens.push(d);
+    total += d;
+  }
+  const target = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0)) * total;
+  let walked = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const d = lens[i - 1]!;
+    if (walked + d >= target || i === points.length - 1) {
+      const t = d > 0 ? Math.max(0, Math.min(1, (target - walked) / d)) : 0;
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      return { index: i, t, point: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t } };
+    }
+    walked += d;
+  }
+  return { index: 1, t: 0, point: points[0] ?? { x: 0, y: 0 } };
+};
+
+/** The rower's place on the line for `progress` (0-100), or null before any progress. */
+export const progressAlong = (progress: number | undefined, points: readonly MetrePoint[]): PointAlong | null =>
+  progress !== undefined && progress > 0 && points.length > 1 ? pointAlong(points, progress / 100) : null;
 
 /**
  * Draw the whole map. Returns the text labels drawn (start/finish), so the
@@ -260,12 +294,13 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   strokeLine(ctx, ROUTE_MAP_COLOURS.water, water);
 
   // Route line, split at the rower's progress when there is any.
-  const splitIndex = progressIndex(progress, points.length);
-  if (splitIndex > 0) {
-    tracePath(ctx, px, 0, splitIndex);
+  const along = progressAlong(progress, points);
+  const here = along ? toCanvas(along.point.x, along.point.y) : null;
+  if (along && here) {
+    tracePath(ctx, [...px.slice(0, along.index), here]);
     strokeLine(ctx, ROUTE_MAP_COLOURS.completed, 4);
-    if (splitIndex < last) {
-      tracePath(ctx, px, splitIndex, last);
+    if (along.index < last || along.t < 1) {
+      tracePath(ctx, [here, ...px.slice(along.index)]);
       strokeLine(ctx, ROUTE_MAP_COLOURS.remaining, 4);
     }
   } else {
@@ -345,19 +380,18 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
 
   // #1420 (RR-22) FR4 — the other rowers on the route, under my own marker.
   for (const dot of input.others ?? []) {
-    const p = px[Math.min(Math.floor(dot.fraction * points.length), last)];
-    if (!p) continue;
+    const at = pointAlong(points, dot.fraction).point;
+    const p = toCanvas(at.x, at.y);
     ctx.globalAlpha = dot.stale ? 0.4 : 1;
     marker(ctx, p.x, p.y, highlightMode ? 5 : 6, dot.colour);
     ctx.globalAlpha = 1;
   }
 
   // The rower's position.
-  if (splitIndex > 0) {
-    const current = px[splitIndex];
-    marker(ctx, current!.x, current!.y, 10, '#fbbf24');
+  if (here) {
+    marker(ctx, here.x, here.y, 10, '#fbbf24');
     ctx.beginPath();
-    ctx.arc(current!.x, current!.y, 4, 0, Math.PI * 2);
+    ctx.arc(here.x, here.y, 4, 0, Math.PI * 2);
     ctx.fillStyle = '#f59e0b';
     ctx.fill();
   }

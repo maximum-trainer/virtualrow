@@ -14,7 +14,7 @@
   onMount. The global stylesheets are imported here so every route shares them.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
   import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
   import { refreshRowingZones, sharedHeartRateProfileSync } from '$lib/ui/sharedHeartRate';
@@ -207,6 +207,13 @@
     if (!next) return;
     if (next.clearReturn) auth.returnTo = null;
     void goto(next.to, { replaceState: true });
+  });
+
+  // The chosen route's saved starting direction, so the boat and the row
+  // map set off the way the Row screen's preview shows (Dan, 21 Dec 2026).
+  $effect(() => {
+    const id = routes.selectedRoute?.id;
+    if (id) untrack(() => ride.adoptSavedDirection(id));
   });
 
   onMount(() => {
