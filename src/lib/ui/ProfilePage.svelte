@@ -1,12 +1,12 @@
 <!--
   Profile page (#777). The home for settings that belong to the athlete rather
-  than to one row: linked accounts, the rower's appearance (moved off the Row
-  screen) and a reserved Preferences section for what comes next. Everything
+  than to one row: linked accounts, their devices (#1627, moved off the Row
+  screen), the rower's appearance (moved off the Row screen) and Preferences. Everything
   here reads and writes the same stores the Row screen used, so nothing new is
   persisted (FR9) and the engine is untouched (FR10).
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { getAuth } from './authContext';
   import { CrewPreferenceStore } from './useCrewPreference.svelte';
   import { RowerAppearanceStore } from './useRowerAppearance.svelte';
@@ -46,6 +46,11 @@
     syncStravaPref?: () => Promise<void>;
     /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
     onOpenSettings?: (() => void) | undefined;
+    /**
+     * #1627 FR1 — the Devices section's body: machine type, heart-rate strap,
+     * pair and test. The route supplies it, as it needs the app's session.
+     */
+    devices?: Snippet | undefined;
   }
 
   let {
@@ -59,6 +64,7 @@
     stravaPref = stravaPushPreferenceStore,
     syncStravaPref = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
     onOpenSettings = undefined,
+    devices = undefined,
   }: Props = $props();
 
   const auth = getAuth();
@@ -299,6 +305,16 @@
       </li>
     </ul>
   </section>
+
+  {#if devices}
+    <section class="profile-section" data-testid="profile-section-devices" aria-labelledby="profile-devices">
+      <h2 id="profile-devices" class="profile-section__title">Devices</h2>
+      <p class="profile-section__hint">
+        Set up your rowing machine and heart-rate monitor once. Before each row a short check connects them.
+      </p>
+      {@render devices()}
+    </section>
+  {/if}
 
   <section
     class="profile-section"

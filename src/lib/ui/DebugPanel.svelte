@@ -40,6 +40,8 @@
     graphics: GraphicsQualityStore;
     /** A simulated PM5 frame is fed to the same ride intake the demo uses. */
     onPm5Data?: (data: PM5Data) => void;
+    /** #1627 FR6 — the PM5 simulator started/stopped: the device chip reads "Simulated". */
+    onPm5SimulatorChange?: ((running: boolean) => void) | undefined;
     /** #1414 (RR-17) — play a race on the local simulator. */
     onSimulateRace?: ((settings: SimulatedRaceSettings) => void) | undefined;
     onEndRace?: (() => void) | undefined;
@@ -58,6 +60,7 @@
     onClose,
     graphics,
     onPm5Data,
+    onPm5SimulatorChange,
     onSimulateRace,
     onEndRace,
     raceSimulated = false,
@@ -210,7 +213,11 @@
 
     <div class="debug-section debug-simulator-section">
       <h5>PM5 Simulator</h5>
-      <PM5Simulator onDataReceived={onPm5Data} />
+      <PM5Simulator
+        onDataReceived={onPm5Data}
+        onConnected={() => onPm5SimulatorChange?.(true)}
+        onDisconnected={() => onPm5SimulatorChange?.(false)}
+      />
     </div>
 
     <div class="debug-section debug-simulator-section">
