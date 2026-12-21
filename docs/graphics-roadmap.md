@@ -1993,6 +1993,40 @@ Again with today's whole stack plus `upscale-sharp`, `water-fine-ripples`,
 (2026-12-21, after the upscale and TAA savings): all five tiers pass their
 budget over 90 s of rowing each (laptop GPU, Vulkan).
 
+### Where the phone's water pass goes (2026-12-21, wp1/wp2)
+
+The water is the dearest pass on the phone (0.50 ms of 2.42 on phone
+medium at its pixel ratio, the full stack). Switching one part of the
+shader off at a time (two base runs alike to 0.001 ms):
+
+| Part | phone medium | phone low |
+|---|---|---|
+| reflection march (SSR) | 0.12 | ≈0 (off below medium) |
+| mirrored cloud deck (`sky-world`) | 0.06 | 0.045 |
+| fine ripples (`water-fine-ripples`) | 0.05 | 0.033 |
+| glint and glitter | 0.045 | 0.02 |
+| capillary ripples | 0.025 | 0.018 |
+| wake gradient | 0.02 | ≈0 |
+| swell slope | 0.02 | 0.014 |
+| caustics | 0.015 | 0.011 |
+
+Two savings, both flagged and both changing nothing anyone can see:
+
+- `water-clouds-coarse` (cc1): the water reads the cloud deck with its
+  two coarse octaves only; the fine ones cannot show through ripples.
+  Water −0.015 to −0.03 ms on every shot, at most 0.4 % of the phone's
+  pixels change. `cloudFbm` also skips the fine octaves wherever their
+  weight is 0 (no flag: pixel-identical).
+- `water-ssr-cull` (sc1): no reflection march where the Fresnel term is
+  under 0.03 (looking steeply down, the lower half of a phone frame);
+  its hit fades back in to 0.05. Phone medium water 0.498 → 0.469 ms,
+  no pixel past 8 levels; desktop shots unchanged (they see their water
+  at grazing angles).
+
+Together about −0.05 ms on phone medium, a tenth of its water pass. The
+rest of the water is the look itself; the next room is in the march's
+step count, not tried yet.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
