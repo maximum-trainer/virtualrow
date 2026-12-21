@@ -1563,6 +1563,7 @@ Charles demo at a median 4.3x) and the gabled `house-medium` repeat too: a
 row of hipped houses where one giant hipped roof was stretched over a long
 low footprint (reports/gfx/ot7, `cockpit-crews-midday` lower left). GPU
 unchanged against ot4 within noise.
+Frame pacing with them: all five tiers held.
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
