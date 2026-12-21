@@ -1590,6 +1590,17 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### `low-wake`, tried and not kept (2026-12-21)
+
+The low tier's caps leave out the wake rings (`drawWaterWake`), so the
+flag `low-wake` turned them on there, as `low-clouds` does the cloud deck.
+In motion (lw1, `GFX_MOTION=1`) the low phone already trails a foam wake
+behind the boat without it (`wake-natural`), and with it the frame looks
+the same; GPU +0.012 ms (lw2, two runs each). Not kept: nothing to see.
+The low tier's other gaps against medium are shadows of every kind, SSR,
+the sky model, water glitter and MSAA, each measured before or a tier
+choice.
+
 ### Blank walls on far blocks: depth precision, not the kit (2026-12-21)
 
 In the cockpit shot the tan blocks across the basin show a wall without a
