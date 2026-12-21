@@ -39,7 +39,7 @@ To row real-world courses, search and import them directly from **rownative.icu*
 ### SmartRow for WaterRower
 
 1. Open VirtualRow in Chrome or Edge on a Bluetooth-enabled computer using HTTPS or localhost.
-2. Close the SmartRow app. Pull the handle to wake the pulley, then choose **Rower Device → SmartRow → Connect SmartRow** and select the pulley.
+2. Close the SmartRow app. Pull the handle to wake the pulley, then open **Profile → Devices** (or the **Ready to row?** pop-up before a row), pick **SmartRow** under **Rowing machine**, choose **Connect SmartRow** and select the pulley.
 3. VirtualRow starts measurements automatically. If the pulley is already sending readings, it keeps streaming. Otherwise VirtualRow resets the pulley's counters. Take a few warm-up strokes to check watts, stroke rate and distance. **Reset counters** is still available before the workout.
 4. Choose a course and **Start Workout**. VirtualRow excludes the warm-up and starts the clock on your first new stroke. If the connection drops, wake the pulley and choose **Reconnect SmartRow** in the workout.
 
@@ -109,7 +109,7 @@ src/
     scenery/                      # Scenery placement and kit resolution
     entry/                        # Effect → UI bridges (runEffect.ts)
     utils/                        # Pure utilities (parsers, coordinate math)
-    vendor/                       # Vendored third-party (pm5-base.js)
+    vendor/                       # Vendored third-party (pm5-base.js, rowing-bridge.js)
  components/
     rower3d/                      # Scene configuration modules (pure, no framework)
  __tests__/                       # Vitest unit + contract + property tests
@@ -179,7 +179,7 @@ npm run dev
 
 ## Troubleshooting
 
-See [PM5_TROUBLESHOOTING.md](./PM5_TROUBLESHOOTING.md) for PM5 connection issues.
+See [PM5_TROUBLESHOOTING.md](./PM5_TROUBLESHOOTING.md) for PM5 connection issues, and [SmartRow for WaterRower](#smartrow-for-waterrower) above for the SmartRow pulley.
 
 ## Development
 
