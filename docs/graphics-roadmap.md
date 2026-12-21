@@ -1573,6 +1573,12 @@ triangles go 228 k → 690 k, spread over every kit building
 residential-small +69 k, residential-large +63 k, commercial-small +49 k):
 every copy is a whole house with its windows. Hence the proposal from
 `high`.
+A far rung would cut it: the six terraces over the LOD builder's 1,500
+triangles (the apartment rows) have none. `build-scenery-lod.mjs` pointed
+at `buildings/terraces/` declines all six: each window is its own box,
+which the simplifier cannot reduce to 35 % with the outline held. Their
+LOD1 has to be authored (`build_scenery.py --lod lod1` with a recipe
+that draws the windows as bands), a next step for this flag.
 
 ### Green walls beside the bridge, checked (2026-12-21)
 
