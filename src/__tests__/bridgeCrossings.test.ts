@@ -151,6 +151,30 @@ describe('findCrossings — along an uneven line', () => {
     const elements = [1500, 1525, 1550].map((m) => bridgeAcross(north(m), -0.24, { highway: 'footway' }));
     expect(findCrossings(route, elements)).toHaveLength(1);
   });
+
+  it('takes a bridge passed out and back as one crossing, at the first pass', () => {
+    // Up 3 km along lng -0.24, then back 15 m to the east: the bridge at
+    // 1 km spans both legs (CharlesSkiff, course 153, turns at its far gate).
+    const east = -0.24 + 15 / (111_320 * Math.cos((51.47 * Math.PI) / 180));
+    const out = Array.from({ length: 11 }, (_, i) => ({ lat: north(i * 300), lng: -0.24 }));
+    const back = Array.from({ length: 11 }, (_, i) => ({ lat: north(3000 - i * 300), lng: east }));
+    // Its deck and sidewalk, mapped as two ways 20 m apart: one is nearer
+    // the way out, the other the way back.
+    const metreEast = (east + 0.24) / 15;
+    const deck = bridgeAcross(north(1000), -0.24 + 3 * metreEast);
+    const sidewalk = bridgeAcross(north(1020), -0.24 + 12 * metreEast, { highway: 'footway' });
+    const crossings = findCrossings([...out, ...back], [deck, sidewalk]);
+    expect(crossings).toHaveLength(1);
+    expect(crossings[0]!.progress).toBeCloseTo(1000 / 6015, 2);
+  });
+
+  it('keeps two bridges 300 m apart on a course that passes both twice', () => {
+    const east = -0.24 + 15 / (111_320 * Math.cos((51.47 * Math.PI) / 180));
+    const out = Array.from({ length: 11 }, (_, i) => ({ lat: north(i * 300), lng: -0.24 }));
+    const back = Array.from({ length: 11 }, (_, i) => ({ lat: north(3000 - i * 300), lng: east }));
+    const crossings = findCrossings([...out, ...back], [bridgeAcross(north(1000), -0.24), bridgeAcross(north(1300), east)]);
+    expect(crossings).toHaveLength(2);
+  });
 });
 
 describe('bridge names (#1146 FR6)', () => {
