@@ -212,7 +212,10 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
 
 const chooseModel = (grid: ElevationGrid, x: number, z: number, distance: number, landCover: LandCoverMask | null): ReliefModelId => {
   if (distance > RELIEF_FAR_M) return 'f46-hill-ridge-far';
-  if (landCover && classAt(landCover, x, z) === LandCoverClass.woodland) return 'f11-hillside-wooded';
+  // A hill under a town is roofs among street trees from the water, not a
+  // mown meadow (course 61, the Brookline hills): it takes the wooded form.
+  const cover = landCover ? classAt(landCover, x, z) : null;
+  if (cover === LandCoverClass.woodland || cover === LandCoverClass.built) return 'f11-hillside-wooded';
   const d = grid.spacingM / 2;
   const sx = (heightAt(grid, x + d, z) - heightAt(grid, x - d, z)) / (2 * d);
   const sz = (heightAt(grid, x, z + d) - heightAt(grid, x, z - d)) / (2 * d);
