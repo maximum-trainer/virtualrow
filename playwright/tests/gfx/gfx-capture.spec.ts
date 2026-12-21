@@ -216,6 +216,18 @@ for (const variant of VARIANTS) {
           features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
           renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+          // What the enrichment made of the course's water: source, width,
+          // the share of the line on water, land or unknown.
+          enrichment: (() => {
+            for (let i = 0; i < localStorage.length; i += 1) {
+              const key = localStorage.key(i);
+              if (!key?.startsWith('virtualrow:route-enrichment:')) continue;
+              const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as { data?: Record<string, unknown> } | null;
+              const d = entry?.data;
+              if (d) return { source: d['source'] ?? null, waterBodyType: d['waterBodyType'] ?? null, waterWidthMeters: d['waterWidthMeters'] ?? null, waterDetection: d['waterDetection'] ?? null, lakes: Array.isArray((d['lakes'] as { polygons?: unknown[] } | undefined)?.polygons) ? (d['lakes'] as { polygons: unknown[] }).polygons.length : null };
+            }
+            return null;
+          })(),
           // Where each landscape layer came from and how much of it (#762).
           landscape: w['__ROWER3D_LANDSCAPE'] ?? null,
           // The bridges enrichment found on the course, from its cache entry.
@@ -261,6 +273,7 @@ for (const variant of VARIANTS) {
         scenery: probe.scenery,
         crossings: probe.crossings,
         landscape: probe.landscape,
+        enrichment: probe.enrichment,
         health: probe.health,
         adapter,
         cost: {
