@@ -1910,7 +1910,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
 `embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
 `parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
-`water-fine-ripples` and `foliage-cards` (`embankment-hedges` and
+`water-fine-ripples`, `water-diffuse-light` and `foliage-cards` (`embankment-hedges` and
 `foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
@@ -2127,6 +2127,32 @@ the rower draws, on the phone or the bank shots, it barely shows; at more
 than twice the strength the suit's edges lighten a little and the skin does
 not change. What reads as plain is the body's shape and its single skin
 colour, which are the crew GLB's (`scripts/build_crew.py`), not the light.
+
+### Overcast water looked sunlit (`water-diffuse-light`, 2026-12-22)
+
+Surveyed: the phone at dawn and at overcast, the two lightings no survey
+had covered (`GFX_SURVEY=phone GFX_SURVEY_LIGHTING=dawn|overcast`, full
+stack with `water-flat-strip`; reports/gfx/surv-dawn, surv-overcast).
+Dawn is clean. Under overcast the near water was bright teal, embossed and
+patched with light, as if a sun shone on it. Two terms need a sun and ran
+at full strength without one (oc1): `water-caustics` (the light patches)
+focuses direct light, and `water-scatter` (the embossing) assumes a sky
+brighter at the horizon than overhead, the reverse of an overcast sky.
+With both off the water is the flat dark teal `water-scatter` was built to
+fix, so they are scaled, not removed.
+
+Built as `water-diffuse-light` (**experimental**, from `low`): the share of
+direct light is the shadow strength (`lighting.sun.w`: 0.35 overcast, 1
+otherwise); the caustics scale by its square (0.12 overcast), the scatter
+from a floor of 0.4 (0.61 overcast). Overcast frames lose the patches and
+keep their texture (dl1: 15-23 % of pixels past 8 levels); every full-sun
+shot is unchanged and the GPU too (dl2; the low phone's 0.44 % is the TAA
+jitter phase, sub-pixel lines along the railing, dl3-4).
+
+Also looked at, kept: golden-hour water at full resolution (gs1). Its
+bright crests and dark troughs across the middle distance read as real
+low-sun water, not bands. `sky-world`'s golden sky is hazier and paler
+than the sky without it; a taste call, not a fault.
 
 ### Phase 7: Measurement upgrades, when needed
 
