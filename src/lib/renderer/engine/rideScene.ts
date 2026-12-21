@@ -18,7 +18,7 @@
 /// <reference types="@webgpu/types" />
 
 import { cameraSnaps, frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
-import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
+import { CAMERA_FAR_M, cameraNearFor } from './cameraRange';
 import {
   mat4LookAt,
   mat4Multiply,
@@ -1208,7 +1208,7 @@ export const createRideScene = async (
     const target = cameraRig.applied.lookAt;
     mat4LookAt(frame.view, eye, target, up);
     const fovY = (cameraRig.applied.fov * Math.PI) / 180;
-    projectionWithInsets(frame.proj, fovY, width, height, viewportInsets, CAMERA_NEAR_M, CAMERA_FAR_M);
+    projectionWithInsets(frame.proj, fovY, width, height, viewportInsets, cameraNearFor(cameraRig.view ?? 'chase', opts.graphicsFeatures), CAMERA_FAR_M);
     mat4Multiply(frame.viewProj, frame.proj, frame.view);
     // #727 FR1 — kit scenery draws only the cells inside this view.
     sceneryMeshPass.setView(frame.viewProj, eye);
