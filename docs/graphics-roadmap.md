@@ -1625,6 +1625,8 @@ of topiary (3.1 % of its pixels). GPU +0.06 to +0.09 ms where the strip
 is in view (chase-bank-golden, chase-canal, phone-chase-medium), -0.16 ms
 in the side shot; the shots that draw it show 60-80 k more triangles
 than the strip's own, the cards' depth pass. phone-chase-low unchanged.
+Frame pacing with the full stack plus `treeline-cards` (pace10): all five
+tiers held.
 
 ### The start on a phone (`phone-start-medium`, 2026-12-21)
 
