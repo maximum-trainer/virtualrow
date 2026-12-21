@@ -76,6 +76,11 @@ const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // left the side view (camera 5-12 m out) with no mirrored crew at all; at
 // 2 m the chase view shows no smear (reports/gfx/near0-1).
 const KIT_SSR_NEAR_M = 2.0;
+// `water-far-calm` — the slope the far water's reflection and Fresnel take,
+// eased from whole at FAR_CALM_NEAR_M to FAR_CALM_SLOPE of it at FAR_CALM_FAR_M.
+const FAR_CALM_NEAR_M = 12.0;
+const FAR_CALM_FAR_M = 90.0;
+const FAR_CALM_SLOPE = 0.35;
 // `water-ssr-cull` — the Fresnel weight under which the reflection march is
 // skipped, and over which its hit fades back in.
 const SSR_CULL_FRESNEL = vec2<f32>(0.03, 0.05);
@@ -324,8 +329,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
     body = body * (1.0 + SCATTER_STRENGTH * facing * near);
   }
-  let nv = clamp(dot(n, v), 0.0, 1.0);
-  let r = reflect(-v, n);
+  // `water-far-calm` — a pixel of far water seen edge-on averages many
+  // slopes: its mirrored sky and Fresnel are a calmer surface's, or the
+  // long trains flip the reflection between bright and dark in regular
+  // bands. The shading, glint and SSR keep their own normals.
+  let calm = select(1.0, mix(1.0, FAR_CALM_SLOPE, smoothstep(FAR_CALM_NEAR_M, FAR_CALM_FAR_M, camDist)), WATER_FAR_CALM);
+  let nCalm = normalize(vec3<f32>(n.x * calm, n.y, n.z * calm));
+  let nv = clamp(dot(nCalm, v), 0.0, 1.0);
+  let r = reflect(-v, nCalm);
   let skyDir = vec3<f32>(r.x, max(r.y, 0.0), r.z);
   var sky = skyColourToward(skyDir);
   // `sky-world` — the clouds overhead, mirrored. Looking down at the water

@@ -473,3 +473,34 @@ describe('water-ssr-cull', () => {
     expect(water).toContain('hit.a = hit.a * select(1.0, smoothstep(SSR_CULL_FRESNEL.x, SSR_CULL_FRESNEL.y, fresnel), WATER_SSR_CULL);');
   });
 });
+
+// `water-far-calm` — at grazing angles a pixel of far water averages many
+// slopes, so its sky reflection and Fresnel are those of a calmer surface:
+// with every swell tilt taken in full, the long trains flipped the mirrored
+// sky between bright and dark into regular bands (reports/gfx/aa1). The
+// reflection and Fresnel take the slope scaled down with distance; the
+// shading, glint and SSR keep their own normals.
+describe('water-far-calm', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_FAR_CALM: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-far-calm').flags)).toContain('const WATER_FAR_CALM: bool = true;\n');
+  });
+
+  it('calms the slope from near to far, and only for the reflection and Fresnel', () => {
+    const near = Number(/const FAR_CALM_NEAR_M = ([0-9.]+);/.exec(water)?.[1]);
+    const far = Number(/const FAR_CALM_FAR_M = ([0-9.]+);/.exec(water)?.[1]);
+    const k = Number(/const FAR_CALM_SLOPE = ([0-9.]+);/.exec(water)?.[1]);
+    expect(near).toBeGreaterThan(0);
+    expect(far).toBeGreaterThan(near);
+    expect(k).toBeGreaterThan(0);
+    expect(k).toBeLessThan(1);
+    expect(water).toContain('let calm = select(1.0, mix(1.0, FAR_CALM_SLOPE, smoothstep(FAR_CALM_NEAR_M, FAR_CALM_FAR_M, camDist)), WATER_FAR_CALM);');
+    expect(water).toContain('let nCalm = normalize(vec3<f32>(n.x * calm, n.y, n.z * calm));');
+    expect(water).toContain('let nv = clamp(dot(nCalm, v), 0.0, 1.0);');
+    expect(water).toContain('let r = reflect(-v, nCalm);');
+  });
+});
