@@ -110,6 +110,13 @@ const percentile = (values: number[], p: number): number | null => {
 
 for (const variant of VARIANTS) {
   for (const shot of SHOTS) {
+   test.describe(`${variant.name} / ${shot.id}`, () => {
+    // A phone shot draws at the phone's pixel ratio: a deviceScaleFactor
+    // needs a fixed viewport (the null one cannot carry it), and the engine
+    // then renders at min(ratio, the tier's cap) like the phone (#731).
+    if (shot.pixelRatio !== undefined && shot.pixelRatio !== 1) {
+      test.use({ viewport: shot.viewport, deviceScaleFactor: shot.pixelRatio });
+    }
     test(`gfx ${variant.name} / ${shot.id}`, async ({ page }) => {
       test.setTimeout(180_000);
       const dir = path.join(OUT, variant.name);
@@ -191,8 +198,15 @@ for (const variant of VARIANTS) {
         return a?.info ? { vendor: a.info['vendor'], architecture: a.info['architecture'], description: a.info['description'] } : null;
       });
 
+      // What the page really drew at: the CSS-to-device ratio and the
+      // canvas's backing store (the tier caps the ratio, #731).
+      const pixels = await page.evaluate(() => {
+        const c = document.querySelector<HTMLCanvasElement>('.rower3d-canvas-container canvas');
+        return { devicePixelRatio: window.devicePixelRatio, backing: c ? [c.width, c.height] : null };
+      });
       record({
         outcome: 'captured',
+        pixels,
         features: probe.features,
         renderStats: probe.renderStats,
         health: probe.health,
@@ -211,5 +225,6 @@ for (const variant of VARIANTS) {
       const unknownFlags = (probe.features as { unknown?: string[] } | null)?.unknown ?? [];
       expect(unknownFlags, `unknown graphics flags in variant "${variant.name}"`).toEqual([]);
     });
+   });
   }
 }

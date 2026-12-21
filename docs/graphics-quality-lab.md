@@ -133,3 +133,13 @@ captured becomes a pair, on random sides and in random order, the frames
 copied under neutral names. Click the better frame (or "No difference"), then
 "Show the result" for the tally and which side was which. The same seed gives
 the same page, so a set of picks can be scored again later.
+
+## Phone pixel ratio
+
+The phone shots (`phone-chase-*`) draw at a Pixel 7's device pixel ratio,
+2.625, through the shot's `pixelRatio`; the engine then renders at the
+tier's cap like the phone does (1.25× on low, 1.5× on medium). Each shot's
+JSON records what the page really drew at: `pixels.devicePixelRatio` and
+`pixels.backing` (the canvas's width and height). Phone runs from before
+2026-12-21 drew at ratio 1, a third to a half of the pixels, and are not
+comparable with later ones.

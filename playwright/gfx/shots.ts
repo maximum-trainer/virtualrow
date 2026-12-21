@@ -28,6 +28,13 @@ export interface GfxShot {
   readonly viewport: { readonly width: number; readonly height: number };
   /** `__ROWER3D_SEASON`; {@link GFX_DEFAULT_SEASON} when absent. */
   readonly season?: GfxSeason;
+  /**
+   * The device pixel ratio to emulate; 1 when absent. A phone's is 2-3, and
+   * the engine renders at min(ratio, the tier's `maxPixelRatio`), so without
+   * it a phone shot drew a third to a half of a real phone's pixels and
+   * under-reported both its sharpness and its GPU cost.
+   */
+  readonly pixelRatio?: number;
 }
 
 export type GfxSeason = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -37,6 +44,8 @@ export const GFX_DEFAULT_SEASON: GfxSeason = 'summer';
 const DESKTOP = { width: 1280, height: 720 } as const;
 /** A common Android phone in portrait, the main target (roadmap phase 6). */
 const PHONE = { width: 412, height: 915 } as const;
+/** That phone's device pixel ratio (a Pixel 7: 412 × 915 CSS px at 2.625). */
+const PHONE_PIXEL_RATIO = 2.625;
 
 export const GFX_SHOTS: readonly GfxShot[] = [
   // Picked from a GFX_SURVEY of the demo route (the Charles basin, 2026-12-20).
@@ -102,6 +111,7 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     progress: 0.65,
     time: 12.5,
     viewport: PHONE,
+    pixelRatio: PHONE_PIXEL_RATIO,
   },
   {
     id: 'phone-chase-low',
@@ -112,6 +122,7 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     progress: 0.25,
     time: 12.5,
     viewport: PHONE,
+    pixelRatio: PHONE_PIXEL_RATIO,
   },
   {
     // Dusk: the lowest sun, the lit windows (#846) and the darkest water.

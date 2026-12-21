@@ -856,6 +856,13 @@ count near a bridge (the hedges already take the scenery's LOD rungs and
 draw distances: the ramp instances join `sceneryInstanceMats`). On the
 phone the stack costs less than 0.1 ms in all.
 
+**Correction (dpr1-3):** the lab drew its phone shots at a pixel ratio of 1;
+a phone draws at its tier's cap (1.25× low, 1.5× medium), 1.6–2.3× the
+pixels. At the real ratio the stack costs +0.22 ms on phone medium (1.65 →
+1.87 ms, 552×1145) and +0.32 ms on phone low (0.95 → 1.27 ms, 460×954), on
+the laptop's GPU; still small, but 2–3× the first figure. `taa-sharpen`
+adds 0.02–0.03 ms there.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
