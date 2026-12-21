@@ -1219,6 +1219,26 @@ smear (reports/gfx/look3). Four causes, three of them ruled out:
   the sky's brighter low band or a soft cloud texture at real slope, so a
   ripple shows as light and dark.
 
+### The bright bands on far water are not aliasing (2026-12-21, tried, dropped)
+
+On the golden and overcast bank shots the middle-distance water is banded
+in regular light and dark stripes. Tried and dropped:
+
+- **A footprint fade per train** (`water-wave-lod`): each of the twelve
+  trains faded by its own pixel footprint along its direction of travel, at
+  the Nyquist limit (0.25-0.5 wavelengths a pixel) and much earlier
+  (0.1-0.3). Mean pixel change 0.8/255; the bands stay (reports/gfx/lod1-2).
+  They are 3-4 pixels apart, resolved, not aliased.
+- **Short-crested main trains**: the capillaries' crest envelope on every
+  train. No visible change (crest1).
+
+Drawing the slope as colour (slope2) shows the bands are in the surface:
+several trains foreshortened edge-on. Near the horizon the sky's brightness
+changes steeply with elevation, so the reflection turns those small slope
+differences into strong streaks. That is largely what real water does at a
+grazing angle; what would soften it is a continuous spectrum (an FFT ocean)
+rather than twelve trains, a larger piece of work kept for later.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
