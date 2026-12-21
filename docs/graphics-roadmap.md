@@ -1336,6 +1336,9 @@ lowered, not swapped. Without relief data nothing changes (no data is not
 flat), nor where the elevation grid placed a ridge (`ringRidgesInvented`).
 Course 277 (reports/gfx/flat3): the range gone, a flat horizon of rises
 and tree lines; GPU +0.00 to +0.01 ms.
+Courses 61 (Boston), 179 (Glasgow) and 237 (Seattle) have a terrain grid
+and more relief than that: unchanged with the flag (flat61, flat179,
+flat237).
 
 ### Graduation proposal (2026-12-21, awaiting review)
 
