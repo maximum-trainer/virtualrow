@@ -103,7 +103,7 @@ describe('the budget reaches the landscape footprints (#1181)', () => {
     expect(fitted.trimmed).toBeGreaterThan(0);
     const kept = fitted.doc.landscape!.built!.footprints;
     expect(kept.length).toBe(6_000 - fitted.trimmed);
-    expect(fitted.doc.trimmed).toEqual({ buildings: fitted.trimmed });
+    expect(fitted.doc.trimmed).toEqual({ buildings: fitted.trimmed, scenery: 0 });
     // The nearest footprints (30 m off the line) all stay.
     const nearKept = doc.landscape!.built!.footprints.filter((_, i) => i % 20 === 0).every((f) => kept.includes(f));
     expect(nearKept).toBe(true);
@@ -121,6 +121,64 @@ describe('the budget reaches the landscape footprints (#1181)', () => {
   it('leaves a bundle inside the budget as it is', () => {
     const doc = bundle(slimLandscapeRecord(record(50)));
     expect(withinBudget(doc, route)).toEqual({ doc, trimmed: 0 });
+  });
+});
+
+/**
+ * Course 179 (Castle to Crane, the Clyde) baked at 1,985 kB against 400 kB:
+ * the budget dropped all 10,642 buildings, the only kind it knew, and was
+ * still five times over, the bulk being land use, parks and 28,683 tree
+ * nodes (which it also took to stand on the route: a node has no geometry).
+ * Glasgow rowed past no building.
+ */
+describe('the budget weighs every kind by distance (course 179)', () => {
+  const north = (i: number, metres: number) => {
+    const p = route[i % route.length]!;
+    return { lat: p.lat + metres / 111_320, lon: p.lng };
+  };
+  const square = (i: number, metres: number) => {
+    const c = north(i, metres);
+    const d = 20 / 111_320;
+    return [c, { lat: c.lat + d, lon: c.lon }, { lat: c.lat + d, lon: c.lon + d }, { lat: c.lat, lon: c.lon + d }, c];
+  };
+  const way = (tags: Record<string, string>, i: number, metres: number) => ({ type: 'way' as const, tags, geometry: square(i, metres) });
+  const tree = (i: number, metres: number) => ({ type: 'node' as const, tags: { natural: 'tree' }, ...north(i, metres) });
+  const doc = (scenery: LandscapeBundleV1['scenery']): LandscapeBundleV1 => ({ ...bundle(slimLandscapeRecord(record(0))), scenery });
+
+  const nearBuildings = Array.from({ length: 300 }, (_, i) => way({ building: 'yes' }, i, 40));
+  const farLand = Array.from({ length: 3_000 }, (_, i) => way({ landuse: 'residential', name: `estate ${i}` }, i, 1_500 + (i % 7) * 50));
+  const farTrees = Array.from({ length: 3_000 }, (_, i) => tree(i, 1_200 + (i % 9) * 40));
+  const farKeep = [
+    way({ bridge: 'yes', highway: 'primary' }, 3, 1_900),
+    way({ waterway: 'river' }, 4, 1_900),
+    way({ highway: 'footway' }, 5, 1_900),
+    way({ leisure: 'sports_centre', sport: 'rowing' }, 6, 1_900),
+  ];
+
+  it('drops far land use and trees before the buildings beside the route', () => {
+    const full = doc([...nearBuildings, ...farLand, ...farTrees, ...farKeep]);
+    const budget = Math.floor(gzBytes(serializeBundleFile(full)) / 3);
+    const fitted = withinBudget(full, route, budget);
+    expect(gzBytes(serializeBundleFile(fitted.doc))).toBeLessThanOrEqual(budget);
+    const kept = new Set(fitted.doc.scenery);
+    expect(nearBuildings.every((b) => kept.has(b))).toBe(true);
+    expect(farLand.filter((e) => kept.has(e)).length).toBeLessThan(farLand.length);
+    expect(fitted.trimmed).toBe(0);
+    expect(fitted.doc.trimmed?.scenery).toBeGreaterThan(0);
+  });
+
+  it('measures a node by its own position, so a far tree goes before a near one', () => {
+    const near = Array.from({ length: 500 }, (_, i) => tree(i, 20));
+    const full = doc([...near, ...farTrees]);
+    const fitted = withinBudget(full, route, Math.floor(gzBytes(serializeBundleFile(full)) / 2));
+    const kept = new Set(fitted.doc.scenery);
+    expect(near.every((t) => kept.has(t))).toBe(true);
+  });
+
+  it('never drops a bridge, the water, a path or a rowing club, however far', () => {
+    const full = doc([...farLand, ...farKeep]);
+    const fitted = withinBudget(full, route, 1);
+    for (const e of farKeep) expect(fitted.doc.scenery).toContain(e);
   });
 });
 

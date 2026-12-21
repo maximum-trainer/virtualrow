@@ -4,8 +4,8 @@
 // its scenery answer (buildings and land use, the bulk of a bundle) in 5 km
 // chunks beside it, `<courseId>.c<index>.json`, which the client streams in
 // as the row goes (Dan, 11 Dec: "Chunk by 5 km and stream"). Every file
-// stays inside the 400 kB gzipped budget (test case 6): over it, the
-// buildings farthest from the route go first.
+// stays inside the 400 kB gzipped budget (test case 6): over it, what is
+// farthest from the route goes first, buildings and land alike.
 
 import { gzipSync } from 'node:zlib';
 import {
@@ -31,10 +31,25 @@ const metres = (a: Coordinate, b: Coordinate) =>
   Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 
 const elementCentre = (element: OverpassElement): Coordinate | null => {
+  // A node is where it is: without this every tree node measured 0 m from the route.
+  if (typeof element.lat === 'number' && typeof element.lon === 'number') return { lat: element.lat, lng: element.lon };
   const points = element.geometry ?? element.members?.flatMap((m) => m.geometry ?? []) ?? [];
   if (points.length === 0) return null;
   const sum = points.reduce((acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lon }), { lat: 0, lng: 0 });
   return { lat: sum.lat / points.length, lng: sum.lng / points.length };
+};
+
+/**
+ * What the budget may leave out, farthest first: buildings, and the land
+ * around them (natural, land use, leisure). Never what the course itself
+ * needs, however far: bridges, the water, paths and roads, railways, rowing
+ * clubs.
+ */
+const droppable = (element: OverpassElement): boolean => {
+  const t = element.tags ?? {};
+  if (t['bridge'] !== undefined || t['waterway'] !== undefined || t['highway'] !== undefined || t['railway'] !== undefined) return false;
+  if (t['sport'] === 'rowing' || t['leisure'] === 'boathouse') return false;
+  return t['building'] !== undefined || t['natural'] !== undefined || t['landuse'] !== undefined || t['leisure'] !== undefined;
 };
 
 type Footprint = NonNullable<SerializedLandscapeRecord['built']>['footprints'][number];
@@ -47,6 +62,13 @@ type Fittable = { readonly scenery: OverpassElement[]; readonly landscape?: Seri
  * built-form query finish, the landscape record's footprints. The record's
  * scene XZ is metres from the route's first point (`routeFrame`).
  */
+/** Buildings (scenery ones and footprints) and the rest of what was left out. */
+const trimCounts = (dropped: ReadonlySet<object>): { buildings: number; scenery: number } => {
+  let buildings = 0;
+  for (const item of dropped) if (!('tags' in item) || (item as OverpassElement).tags?.['building'] !== undefined) buildings += 1;
+  return { buildings, scenery: dropped.size - buildings };
+};
+
 export const withinBudget = <T extends Fittable>(
   doc: T,
   route: readonly Coordinate[],
@@ -74,7 +96,7 @@ export const withinBudget = <T extends Fittable>(
   };
   const built = doc.landscape?.built;
   const candidates: Array<object> = [
-    ...doc.scenery.filter((e) => e.tags?.['building'] !== undefined).map((e) => ({ item: e as object, d: distance(e) })),
+    ...doc.scenery.filter(droppable).map((e) => ({ item: e as object, d: distance(e) })),
     ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: footprintDistance(f) })),
   ]
     .sort((a, b) => b.d - a.d)
@@ -90,11 +112,11 @@ export const withinBudget = <T extends Fittable>(
       ...(doc.landscape && built
         ? { landscape: { ...doc.landscape, built: { ...built, footprints: built.footprints.filter((f) => !dropped.has(f)) } } }
         : {}),
-      trimmed: { buildings: dropped.size },
+      trimmed: trimCounts(dropped),
     };
     text = serializeBundleFile(current);
   }
-  return { doc: current, trimmed: dropped.size };
+  return { doc: current, trimmed: trimCounts(dropped).buildings };
 };
 
 export interface PackedBundle {
