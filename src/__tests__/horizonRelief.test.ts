@@ -151,6 +151,24 @@ describe('planHorizonRelief (#763)', () => {
     expect(new Set(wooded.placements.map((p) => p.id))).toEqual(new Set(['f11-hillside-wooded']));
   });
 
+  // A hill under a town read as a bright mown meadow standing over the
+  // roofs (gfx lab, course 61, the Brookline hills behind the Charles). From
+  // the water a built-up hill is roofs among street trees: the wooded form.
+  it('dresses a hill under a town as the wooded form, not a meadow', () => {
+    const town = buildLandCoverMask({
+      bounds: { minX: -3000, minZ: -3000, maxX: 3000, maxZ: 3000 },
+      features: [{ kind: 'residential', shape: 'polygon', points: [[400, -3000], [1000, -3000], [1000, 3000], [400, 3000], [400, -3000]] }],
+    });
+    const built = planHorizonRelief({
+      grid: grid((x) => 30 * Math.exp(-(((x - 700) / 200) ** 2))),
+      course: COURSE,
+      tier: 'medium',
+      landCover: town,
+    })!;
+    expect(built.placements.length).toBeGreaterThan(0);
+    expect(new Set(built.placements.map((p) => p.id))).toEqual(new Set(['f11-hillside-wooded']));
+  });
+
   it('never stands a landform on the water (FR6)', () => {
     // A hill right by a bend: the course doubles back east of it.
     const course: ScenePoint[] = [[0, 2000], [0, -2000], [1400, -2000], [1400, 2000]];
