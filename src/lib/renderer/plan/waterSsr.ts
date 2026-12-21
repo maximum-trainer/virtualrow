@@ -32,6 +32,8 @@ export const SSR_FIRST_STEP_M = 0.6;
 export const SSR_GROWTH = 1.22;
 /** How far behind the depth buffer a step may land and still count as a hit, metres. */
 export const SSR_THICKNESS_M = 6;
+/** How far in front of the depth buffer the march takes its start (the water) to be, metres. */
+export const SSR_ORIGIN_GAP_M = 0.5;
 /** Share of the screen at each edge over which a hit fades out. */
 export const SSR_EDGE_FADE = 0.08;
 
@@ -115,7 +117,9 @@ export const ssrMarch = (
     return { u, v, behind: linearDepth(proj, z) - linearDepth(proj, sceneDepth(u, v)) };
   };
   let prevT = 0;
-  let prevBehind = Math.min(project(0)?.behind ?? 0, 0);
+  // The water point itself is taken to lie just in front of the depth
+  // buffer, as the shader does: it saves a depth read per fragment.
+  let prevBehind = -SSR_ORIGIN_GAP_M;
   for (let i = 0; i < SSR_STEPS; i += 1) {
     const t = ssrStepDistance(i);
     const s = project(t);
@@ -151,6 +155,7 @@ const SSR_FIRST_STEP_M: f32 = ${SSR_FIRST_STEP_M.toFixed(3)};
 const SSR_GROWTH: f32 = ${SSR_GROWTH.toFixed(3)};
 const SSR_THICKNESS_M: f32 = ${SSR_THICKNESS_M.toFixed(3)};
 const SSR_EDGE_FADE: f32 = ${SSR_EDGE_FADE.toFixed(3)};
+const SSR_ORIGIN_GAP_M: f32 = ${SSR_ORIGIN_GAP_M.toFixed(3)};
 const SSR_MARCH_END_M: f32 = ${SSR_MARCH_END_M.toFixed(3)};
 fn ssrLinearDepth(ndcDepth: f32) -> f32 {
   return frame.proj[3][2] / (ndcDepth + frame.proj[2][2]);
@@ -186,7 +191,7 @@ fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
   var t = 0.0;
   var step = SSR_FIRST_STEP_M;
   var prevT = 0.0;
-  var prevBehind = min(ssrBehind(p, size).z, 0.0);
+  var prevBehind = -SSR_ORIGIN_GAP_M;
   for (var i = 0u; i < SSR_STEPS; i = i + 1u) {
     t = t + step;
     step = step * SSR_GROWTH;
