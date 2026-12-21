@@ -1,5 +1,5 @@
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 
 import LoadTodaysWorkoutButton from '../lib/ui/LoadTodaysWorkoutButton.svelte';
 import { IntervalsWorkoutFetchError } from '../lib/adapters/intervalsIcuWorkoutService';
@@ -146,5 +146,38 @@ describe('LoadTodaysWorkoutButton.svelte', () => {
     await fireEvent.click(getByRole('button', { name: "Load today's workout" }));
     const alert = await findByRole('alert');
     expect(alert.textContent).toContain('boom');
+  });
+});
+
+// "Today" is the athlete's calendar day. The component took local midnight
+// and wrote it out as UTC, so east of UTC (Berlin: local midnight is 23:00
+// UTC the day before) the button looked for yesterday's workout. CI runs in
+// UTC, where the two agree; these pin a zone either side of it.
+describe.each(['Europe/Berlin', 'America/Los_Angeles', 'Pacific/Auckland'])('LoadTodaysWorkoutButton.svelte in %s', (zone) => {
+  const saved = process.env['TZ'];
+  beforeAll(() => {
+    process.env['TZ'] = zone;
+  });
+  afterAll(() => {
+    if (saved === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = saved;
+  });
+
+  it("loads the workout on the athlete's own calendar day", async () => {
+    // 12:00 local on 15 March, whatever the zone.
+    const localNoon = () => new Date(2026, 2, 15, 12, 0, 0);
+    const { auth, workout } = ports({ plans: [plan('y', 'Row Y', '2026-03-14'), plan('t', 'Row T', '2026-03-15')] });
+    const onLoad = vi.fn();
+    const { getByRole } = render(LoadTodaysWorkoutButton, {
+      authService: auth,
+      intervalsIcuWorkoutService: workout,
+      athleteId: 'me',
+      onLoad,
+      now: localNoon,
+    });
+
+    await fireEvent.click(getByRole('button', { name: "Load today's workout" }));
+    await waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+    expect(onLoad.mock.calls[0]![0]).toMatchObject({ id: 't' });
   });
 });
