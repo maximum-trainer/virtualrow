@@ -100,8 +100,13 @@ with the others.
       `GFX_ROUTE` overrides), and `chase-canal-midday` rides the Heerenveen
       canal (course 277, 56 m wide). Full stack against baseline
       (reports/gfx/canal1): 2.00 → 2.24 ms.
-- [ ] Record the **baseline run** on the laptop and keep it as the
-      `--against` reference.
+- [x] Record the **baseline run** on the laptop and keep it as the
+      `--against` reference. Done 2026-12-21: `reports/gfx/baseline-2026-12-21`
+      (git-ignored, on the laptop), the plain engine against the whole stack
+      over the ten catalogue shots. Stack: GPU p50 2.10 → 2.63 ms (+25 %),
+      detail +64 %, flat area −38 %, colourfulness −43 % (the saturated
+      cartoon tones taken down to natural ones). Measure a change with
+      `npm run gfx:measure -- --against reports/gfx/baseline-2026-12-21`.
 - [ ] Gather 20–40 **reference photos** of real rowing venues (own photos,
       or CC0) in `reports/gfx-reference/`. Same framing as the shots: chase
       height, river with banks, a mix of light conditions.
