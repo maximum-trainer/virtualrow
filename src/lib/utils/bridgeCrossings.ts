@@ -155,9 +155,11 @@ const isBridge = (tags: Record<string, string> | undefined): boolean => {
 };
 
 /**
- * Two crossings closer than this, in metres along the route, are the same
- * structure seen twice: a road bridge's sidewalks are often mapped as their
- * own ways (River Street on the Charles: three ways within 50 m).
+ * Two crossings closer than this, in metres along the route or between the
+ * bridges' centres, are the same structure seen twice: a road bridge's
+ * sidewalks are often mapped as their own ways (River Street on the Charles:
+ * three ways within 50 m), and a course out and back passes under each
+ * bridge twice (CharlesSkiff, course 153).
  */
 const MIN_SEPARATION_METRES = 100;
 
@@ -273,7 +275,7 @@ export const findCrossings = (
   const total = along[along.length - 1]!;
   if (!(total > 0)) return [];
 
-  const found: (Crossing & { alongMetres: number })[] = [];
+  const found: (Crossing & { alongMetres: number; centre: Coordinate })[] = [];
   for (const element of elements) {
     if (!isBridge(element.tags)) continue;
     const centre = centreOf(element);
@@ -289,6 +291,7 @@ export const findCrossings = (
     const kind = bridgeKindFromTags(element.tags, spanMetres);
     found.push({
       alongMetres,
+      centre,
       progress: alongMetres / total,
       kind,
       spanMetres,
@@ -303,12 +306,16 @@ export const findCrossings = (
   // near-neighbours used to collapse entirely, because each was measured
   // against the one before it rather than against the survivor (review of #232).
   const ordered = found.sort((a, b) => a.alongMetres - b.alongMetres);
-  const kept: (Crossing & { alongMetres: number })[] = [];
+  const kept: (Crossing & { alongMetres: number; centre: Coordinate })[] = [];
   for (const crossing of ordered) {
-    const last = kept[kept.length - 1];
-    if (!last || crossing.alongMetres - last.alongMetres > MIN_SEPARATION_METRES) kept.push(crossing);
-    // The same structure seen twice (deck and footway): keep a name either way had.
-    else if (!last.name && crossing.name) last.name = crossing.name;
+    // The same structure seen twice: close along the route (deck and
+    // footway), or close in space on a course that comes back under it.
+    const same = kept.find((k) =>
+      crossing.alongMetres - k.alongMetres <= MIN_SEPARATION_METRES
+      || distanceBetweenLatLng(k.centre.lat, k.centre.lng, crossing.centre.lat, crossing.centre.lng) <= MIN_SEPARATION_METRES);
+    if (!same) kept.push(crossing);
+    // Keep a name either way had.
+    else if (!same.name && crossing.name) same.name = crossing.name;
   }
-  return kept.map(({ alongMetres: _along, ...crossing }) => crossing);
+  return kept.map(({ alongMetres: _along, centre: _centre, ...crossing }) => crossing);
 };
