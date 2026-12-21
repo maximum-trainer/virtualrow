@@ -1094,22 +1094,34 @@ The local re-bake of 179 with today's packer also checks the bundle fixes:
 and 2 generic to 15 and 11. 179 then needs a dispatched re-bake once this
 lands; the nightly run only re-bakes courses whose file changed.
 
-### Open: a pale box behind the hull, side-on (2026-12-21)
+### The pale box behind the hull was the bundler (2026-12-21, fixed)
 
-In the side shot (`side-bank-overcast`) a flat, unshaded light-grey
-rectangle (RGB about 193, 194, 196) sits behind the hull, square-cornered,
-from the deck line to below the dark underside and some decimetres past
-the bow and stern (reports/gfx/hull1). The boat looks like a plank on a
-card. It is there with no flags at all, at low, medium and high, and does
-not show from behind or above (the phone chase view is clean), so it is
-something vertical along the boat. Ruled out: the GLB (the hull tapers to
-about 2 cm at both ends in `scull*.glb`, and no mesh is longer than the
-hull), the boat pass's second model (hidden once the scull loads, same
-hull anyway), `charactersDepth` (shadow maps only), the ghost (no ghost in
-the shot's telemetry), the HUD screen box (telemetry, nothing drawn), the
-water shader (no discard, no hull hole; `hull-contact` is off in the base).
-Next: a frame capture with per-pass colour (or a lab switch that skips one
-pass at a time) to see which pass writes it.
+In the side shot (`side-bank-overcast`) a flat, light-grey rectangle sat
+behind the scull, square-cornered, a few decimetres past bow and stern
+(reports/gfx/hull1): the boat looked like a plank on a card, at every tier,
+with no flags. A lab switch that leaves passes out of the frame
+(`GFX_SKIP_PASSES`, behind `testSeamsEnabled()`) put it on the boat pass,
+whose placeholder hull (a slab and an upright box) drew alongside the
+authored scull although `scullPosing` sets `boatVisible` false once the
+scull loads. The source was right and so were the unit tests; the bundle
+was not. `createBoatPass` returns `boatVisible = { value: true }`,
+`rideScene` takes the pass out of `await Promise.all([...])`, and Rollup
+4.53.2 lost track of writes to an object once it had passed through an
+`await`: it took the flag for a constant and deleted `if
+(boatVisible.value)`, and with it the placeholder-ghost branch. Any code
+added to `createBoatPass` that let the object escape hid the bug, which is
+why instrumenting it made the box vanish.
+
+Rollup 4.71.1, within Vite 7's range (a lockfile change only), keeps both
+checks; an unminified build diff between the two shows no other renderer
+change. `bundlerKeepsAwaitedMutation.test.ts` bundles the reduced pattern
+with the installed Rollup, so a toolchain that folds it again turns CI red.
+This was in production too: every ride drew the box. Side shot after:
+reports/gfx/hullfix.
+
+The A/B also showed that the lab's frozen frames on course 237 sometimes
+catch the far scenery before it has streamed in (150 k against 800 k
+triangles for the same shot, on either Rollup), which is next.
 
 ### Candidate: the water right under the camera (2026-12-21)
 
