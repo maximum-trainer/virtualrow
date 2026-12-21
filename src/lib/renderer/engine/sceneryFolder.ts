@@ -74,7 +74,7 @@ export const sceneryAssetDirFor = (
   cardIds: ReadonlySet<string>,
   facades = false,
   ridges = false,
-  treeline = false,
+  treeline: boolean | 'cards' = false,
   woodhill = false,
   bridgeDetail = false,
   launchHull = false,
@@ -87,6 +87,8 @@ export const sceneryAssetDirFor = (
   // scripts/build_scenery.py`), served beside the kit with the same rungs.
   if (facades && id.startsWith('d-osm-')) return 'buildings/facades';
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
+  // `treeline-cards`: leaf cards over solid cores (scripts/build-treeline-cards.mjs).
+  if (treeline === 'cards' && TREELINE_IDS.has(id)) return 'backdrop/treeline-cards';
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';

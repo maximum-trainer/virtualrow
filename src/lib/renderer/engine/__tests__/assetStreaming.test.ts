@@ -12,6 +12,7 @@ import { REMOTE_FLEET_CAPACITY } from '../../plan/remoteBoatFleet';
 import {
   SHADOW_NEUTRAL_MODEL_IDS,
   createSceneryStreaming,
+  rungKeepsUvs,
   scullInstanceCount,
   usesBuildingAtlas,
   type DecodedSceneryLods,
@@ -116,6 +117,16 @@ describe('building material atlas (#1194 FR5)', () => {
     expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
     expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
     expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
+  });
+});
+
+// `treeline-cards`: a tier-F model drawn as leaf cards needs its UVs on
+// every rung, or the LOD1 and HQ cards draw as solid squares.
+describe('rung UVs', () => {
+  it('keeps a rung\'s UVs when it carries the atlas, or when it is a kit tree', () => {
+    expect(rungKeepsUvs('f45-treeline-strip', { albedo: { uri: '../../flora/leaf-cards.png' } })).toBe(true);
+    expect(rungKeepsUvs('f45-treeline-strip', {})).toBe(false);
+    expect(rungKeepsUvs('e04-english-oak', {})).toBe(true);
   });
 });
 
