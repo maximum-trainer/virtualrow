@@ -1022,6 +1022,11 @@ Under test the demo now downloads 4.13 MB of scenery at medium against
 `webgpu-scenery-kit-budgets`' 4.0 MB; the forest draw-call test there
 (10 against 8 at basic and medium) fails on dev too. Both are the budget
 spec meeting the real demo; which budget moves is a decision for #870/#885.
+The forest's numbers: 535 trees in 86 pools (species × 150 m chunk), 10
+pools drawn at the hero frame for 40 trees in sight, about four trees a
+draw (the budget's 7 was measured on 102 pools on 2026-11-24). Cheap as
+cost goes (instanced draws); the fix that keeps the budget is one draw per
+species across chunks (GPU-culled, indirect), not fewer trees.
 
 ### Parkland (2026-12-21, flag `parkland`, experimental)
 
