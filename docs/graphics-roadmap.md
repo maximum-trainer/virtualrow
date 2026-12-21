@@ -991,6 +991,16 @@ the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
 `low-sun-lift`, and the high tier's metering at dusk. `low-clouds` is new
 (+0.05 ms on the low phone) and has no page yet.
 
+**Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
+(90 s of rowing per tier) built once as shipped and once with
+`VITE_GFX_FEATURES` set to the whole stack B, on the laptop's GPU
+(`PW_LOCAL_CHROME=/usr/bin/chromium PW_EXTRA_CHROME_ARGS=--use-angle=vulkan`;
+without the Vulkan switch the spec declines in under a second and passes
+without measuring). Both hold every tier at the display's 60 Hz: p95
+16.8-16.9 ms, nothing over 25 ms in the 600-frame window. The worst single
+frame in the row grows from 19-27 ms to 30-40 ms with the stack (likely
+assets streaming in), still under the spec's 50 ms.
+
 **Before any of them:** a check on a real phone (the reference
 and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
 the visual baselines re-recorded with the `visual-baseline` label, which
