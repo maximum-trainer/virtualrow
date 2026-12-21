@@ -24,8 +24,8 @@ const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-world').flag
 
 describe('world-space sky and clouds (sky-world)', () => {
   it('compiles the flag into a constant, off when omitted', () => {
-    expect(skyFeatureWgsl(undefined)).toBe('const SKY_WORLD: bool = false;\n');
-    expect(skyFeatureWgsl(on)).toBe('const SKY_WORLD: bool = true;\n');
+    expect(skyFeatureWgsl(undefined)).toContain('const SKY_WORLD: bool = false;\n');
+    expect(skyFeatureWgsl(on)).toContain('const SKY_WORLD: bool = true;\n');
   });
 
   it('builds both passes with the constant, and the clouds with the sky colours', async () => {

@@ -59,6 +59,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'low-sun-lift',
   'taa-sharpen',
   'water-glint',
+  'sky-sun-world',
   'water-flat-strip',
   'bank-grass',
   'terrain-heightmap',
@@ -141,6 +142,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
+  },
+  'sky-sun-world': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'On the tiers without the sky model the sun disc is drawn where the sun is in the world, not at a fixed spot on the screen (it stretched tall on a portrait phone and sat at the horizon at midday)',
   },
   'water-glint': {
     minTier: 'basic',
@@ -296,6 +303,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'low-sun-lift': partial['low-sun-lift'] === true,
   'taa-sharpen': partial['taa-sharpen'] === true,
   'water-glint': partial['water-glint'] === true,
+  'sky-sun-world': partial['sky-sun-world'] === true,
   'water-flat-strip': partial['water-flat-strip'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,

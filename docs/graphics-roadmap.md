@@ -112,6 +112,7 @@ with the others.
 | `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
 | `taa-sharpen` | A clamped sharpen after the TAA resolve (added) | TAA's blend of jittered frames softens a still frame; +0.03 ms |
 | `water-glint` | The near sun glint as sparkles from tilted facets (added) | A phone looking down into the glint saw one soft blob; +0.02 ms |
+| `sky-sun-world` | The low tiers' sun disc where the sun is (added) | A screen-space disc: same spot at any heading, stretched tall in portrait, at the horizon at midday; no cost |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
@@ -857,6 +858,19 @@ the glint (glint2). On glint3 the blob is a sheen with scattered sparkles;
 at dusk the glare at the frame's edge breaks into fine sparkles too.
 Rowing live (glint5) shows no flicker. GPU +0.01–0.03 ms on every shot
 (glint4). Blind page: `reports/gfx/decide/glint/`.
+
+Surveyed: the budget phone (`GFX_SURVEY=phone-low`; reports/gfx/surv17).
+Every frame showed a tall white oval just above the horizon: the sky's
+"cheap sun disc" on the tiers without the sky model (basic, low) is
+placed on the screen at the sun's world x and y × 0.6, so it ignores where
+the camera looks and the aspect ratio. A budget phone saw a sun at one
+spot whatever its heading, stretched tall in portrait, near the horizon at
+midday; in the plain engine too (oval1). Built as `sky-sun-world`
+(**experimental**, from `basic`): those tiers draw the model path's disc
+and halo along the pixel's world ray instead. At midday the oval is gone
+(the sun is overhead, out of view); no GPU cost (sun1-2). It changes what
+a budget phone has always seen, so it is a flag like the rest, but it is
+a bug fix and the first candidate to graduate.
 
 ### Cost of the stack, leave-one-out (2026-12-21)
 
