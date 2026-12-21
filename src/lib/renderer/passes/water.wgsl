@@ -333,7 +333,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // lights the surface: the full wave normal swung the ray between the far
   // shore and the open sky and broke the shore into blobs (laptop, 12-20).
   let rPano = reflect(-v, normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, PANORAMA_NORMAL_SHARE)));
-  let pano = panoramaAt(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.0), rPano.z)));
+  // #1615 (laptop pass 5) — also fade by the flat mirror ray, which no wave
+  // moves: a wave that laid the lookup ray flat near the boat left a small
+  // dark-rimmed island of panorama there.
+  let flatTan = v.y / max(length(v.xz), 1e-4);
+  let pano = panoramaAt(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.0), rPano.z)))
+    * (1.0 - smoothstep(PANORAMA_FADE_TAN_LO, PANORAMA_FADE_TAN_HI, flatTan));
   // The bake writes opaque texels over a clear (0, 0, 0, 0) target, so a
   // filtered sample is premultiplied: blending it as straight alpha mixed
   // black into every edge (the dark outlines seen on the laptop, 12-20).
