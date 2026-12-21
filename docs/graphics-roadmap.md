@@ -1481,6 +1481,11 @@ rails. Same deck top and span; the girders hang 0.7 m lower (7.8 m clear).
 LOD0 360 → 1,564 triangles, HQ 3,968 → 6,920; a course has a handful.
 Served from `public/assets/backdrop/bridge/` behind `kit-bridge-detail`
 (off). reports/gfx/brd1: it reads as a road bridge; GPU +0.01-0.02 ms.
+The plate-girder rail bridge (`c04`, 72 triangles at every rung) and the
+timber footbridge (`g05`, 360) are as bare. A `c04` build with flanges,
+stiffeners, ballast and a walkway rail was made and taken back out: no
+recorded course in the lab shows one (course 61's Grand Junction crossing,
+77 m, is dressed with the cantilever), so it could not be judged.
 
 ### Graduation proposal (2026-12-21, awaiting review)
 
