@@ -1599,8 +1599,15 @@ LOD0 is 88-276 triangles (b03 / b02 / b01; HQ 1,480-6,344), the rung every
 phone draws. The frame (reports/gfx/bh2) shows no boathouse: the long
 brown block on the left is an OSM house stretched along its footprint
 (`osm-terraces` was off in that stack), the green wedge on the right a
-bridge ramp. The boathouses' LOD0 stays a candidate for a phone-first
-rebuild once a shot shows one. The CadQuery build lives again in
+bridge ramp. Tried next (`landmark-detail`, not kept): serve the
+three boathouses with their HQ build as LOD0 at every tier (a few
+thousand triangles a course). Nine temporary shots at 0.2-2.5 % of the
+demo route (side, stern, high; reports/gfx/ld3) and the phone start
+differ from the stack without it by TAA noise only: from the water no
+catalogue camera sees the boathouse at 2 % left (`ROUTE_EXTRAS`) or the
+OSM club's b02 at (-90, -55). A flag no frame shows is not kept; the
+next step for the boathouses is placing them where the rower sees them,
+then a camera on them. The CadQuery build lives again in
 `reports/gfx/build/cqvenv` (git-ignored).
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
