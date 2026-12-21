@@ -1590,6 +1590,21 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### Lobed treeline crowns, tried and not kept (2026-12-21)
+
+Near the start of the demo route the `kit-treeline` strip stands 50-70 m
+from the side camera, close enough that each crown, one smooth ellipsoid
+in one green, reads as topiary (leave-one-out bl1: the blobs are
+`kit-treeline`; without it the strip is the kit's colonnade). Tried:
+each crown as a body (two stacked for tall crowns) with two to four
+lobes, in five tones from the palette, reaching into the understorey,
+each rung simplified to the kit's triangle count (tlo1-tlo3). GPU and
+triangles unchanged, 2.6 % of the side shot's pixels differ, but both
+versions close the sky between crowns and read as a lumpy wall: one
+look for another, not better. Reverted. A strip at that range wants
+leaf cards (as `foliage-cards` gives the trees in front), not more
+ellipsoids; the next try for it.
+
 ### The start on a phone (`phone-start-medium`, 2026-12-21)
 
 A catalogue shot for what every session opens on: the Charles demo at
