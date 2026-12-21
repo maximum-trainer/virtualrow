@@ -52,12 +52,16 @@ describe('osm-terraces', () => {
     expect(chooseTerrace(1, 3)).toEqual({ count: 3, rows: 1, turn: true });
     // Long and deep: a row of three, two rows back to back.
     expect(chooseTerrace(3, 2)).toEqual({ count: 3, rows: 2, turn: false });
+    // A repeated kit building may stand four long and three deep.
+    expect(chooseTerrace(4, 3, 4, 3)).toEqual({ count: 4, rows: 3, turn: false });
   });
 
   it('never stretches a building further than the model alone would', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0.25, max: 8, noNaN: true }), fc.double({ min: 0.25, max: 8, noNaN: true }), (sx, sz) => {
-        const { count, rows, turn } = chooseTerrace(sx, sz);
+      fc.property(fc.double({ min: 0.25, max: 8, noNaN: true }), fc.double({ min: 0.25, max: 8, noNaN: true }), fc.boolean(), (sx, sz, repeated) => {
+        const { count, rows, turn } = repeated ? chooseTerrace(sx, sz, 4, 3) : chooseTerrace(sx, sz);
+        expect(count).toBeLessThanOrEqual(repeated ? 4 : 3);
+        expect(rows).toBeLessThanOrEqual(repeated ? 3 : 2);
         const along = (turn ? sz : sx) / count;
         const across = (turn ? sx : sz) / rows;
         const worst = (a: number, b: number) => Math.max(Math.abs(Math.log(a)), Math.abs(Math.log(b)));

@@ -35,7 +35,7 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
-import { TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
+import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
 import { buildingIdFor, osmColourTint } from './buildingPalette';
 import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
 
@@ -164,6 +164,21 @@ export const buildingSpecToKitInstance = (
   lookup: FootprintLookup,
   options: BuildingKitOptions = {},
 ): { assetId: string; instance: BuildingKitInstance } => {
+  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { terraces: options.terraces === true, repeat: false });
+  return { assetId, instance: instances[0]! };
+};
+
+/**
+ * The kit instances that draw one building: one, or under `osm-terraces` a
+ * row of a flat-roofed or shed kit building (`REPEATED_KIT_IDS`), each copy
+ * stretched only by what is left over, placed along the model's own axes as
+ * the engine turns them (+x to (cos r, -sin r), +z to (sin r, cos r)).
+ */
+export const buildingSpecToKitInstances = (
+  spec: BuildingSpec,
+  lookup: FootprintLookup,
+  options: BuildingKitOptions & { repeat?: boolean } = {},
+): { assetId: string; instances: BuildingKitInstance[] } => {
   const key = buildingKitKeyForSpec(spec);
   const fp = lookup(key.assetId);
   const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
@@ -174,31 +189,51 @@ export const buildingSpecToKitInstance = (
   );
   // `osm-terraces` — how many of the model to stand in the footprint, and
   // whether the row runs along its depth (the model a quarter turned).
+  const built = TERRACE_KIT_IDS.has(key.assetId);
+  const repeated = options.repeat !== false && REPEATED_KIT_IDS.has(key.assetId);
   const row =
-    options.terraces === true && fp && TERRACE_KIT_IDS.has(key.assetId)
-      ? chooseTerrace(spec.halfWidth / AUTHORED_HALF_X(fp) / scaleY, spec.halfDepth / AUTHORED_HALF_Z(fp) / scaleY)
+    options.terraces === true && fp && (built || repeated)
+      ? chooseTerrace(
+          spec.halfWidth / AUTHORED_HALF_X(fp) / scaleY,
+          spec.halfDepth / AUTHORED_HALF_Z(fp) / scaleY,
+          built ? 3 : key.sizeBand === 'large' ? REPEAT_MAX_LARGE : REPEAT_MAX_COUNT,
+          built ? 2 : key.sizeBand === 'large' ? REPEAT_MAX_LARGE : REPEAT_MAX_ROWS,
+        )
       : { count: 1, rows: 1, turn: false };
   const halfAlong = row.turn ? spec.halfDepth : spec.halfWidth;
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
-  const assetId = terraceId(key.assetId, row.count, row.rows);
+  const assetId = built ? terraceId(key.assetId, row.count, row.rows) : key.assetId;
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
   const materialCode = packKitMaterial(
     kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
   );
-  return {
-    assetId,
-    instance: {
-      position: [spec.x, 0, spec.z],
-      rotationY: (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0),
-      scale: 1,
-      scaleXZ: [scaleX, scaleZ],
-      scaleY,
-      ...(tint ? { osmTint: tint } : {}),
-      materialCode,
-    },
-  };
+  const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0);
+  // A built terrace is one model; a repeated kit building, one per cell.
+  const along = built ? 1 : row.count;
+  const deep = built ? 1 : row.rows;
+  const c = Math.cos(rotationY);
+  const s = Math.sin(rotationY);
+  const instances: BuildingKitInstance[] = [];
+  for (let k = 0; k < along; k += 1) {
+    for (let r = 0; r < deep; r += 1) {
+      const a = ((k - (along - 1) / 2) * 2 * halfAlong) / along;
+      const b = ((r - (deep - 1) / 2) * 2 * halfAcross) / deep;
+      instances.push({
+        position: [spec.x + a * c + b * s, 0, spec.z - a * s + b * c],
+        rotationY,
+        scale: 1,
+        // Copies overlap a little: the footprint's extent counts the parapet's
+        // overhang, so walls spaced by it left a crack of sky between them.
+        scaleXZ: [scaleX * (along > 1 ? REPEAT_OVERLAP : 1), scaleZ * (deep > 1 ? REPEAT_OVERLAP : 1)],
+        scaleY,
+        ...(tint ? { osmTint: tint } : {}),
+        materialCode,
+      });
+    }
+  }
+  return { assetId, instances };
 };
 
 /**
@@ -213,10 +248,10 @@ export const buildingSpecsToSceneryGlbs = (
 ): SceneryGlbGroup[] => {
   const byId = new Map<string, SceneryInstance[]>();
   for (const spec of specs) {
-    const { assetId, instance } = buildingSpecToKitInstance(spec, lookup, options);
+    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, options);
     const list = byId.get(assetId);
-    if (list) list.push(instance);
-    else byId.set(assetId, [instance]);
+    if (list) list.push(...instances);
+    else byId.set(assetId, [...instances]);
   }
   return [...byId.entries()].map(([id, instances]) => ({ id: id as SceneryGlbGroup['id'], instances }));
 };

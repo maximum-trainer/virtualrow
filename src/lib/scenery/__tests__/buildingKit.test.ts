@@ -12,6 +12,7 @@ import {
   applyMaxBuildingsPerSegment,
   buildingKitKeyForSpec,
   buildingSpecToKitInstance,
+  buildingSpecToKitInstances,
   buildingSpecsToSceneryGlbs,
   HEIGHT_RATIO_MAX,
   HEIGHT_RATIO_MIN,
@@ -21,6 +22,7 @@ import {
   type BuildingSpec,
 } from '../buildingKit';
 import type { FootprintLookup } from '../sceneryFootprints';
+import { REPEAT_OVERLAP } from '../osmTerraces';
 import { kitMaterialFor, packKitMaterial } from '../buildingMaterials';
 import { buildingIdFor } from '../buildingPalette';
 import type { SceneryModelFootprint } from '../../utils/sceneryManifest';
@@ -47,6 +49,7 @@ const KIT_LOOKUP: FootprintLookup = (id) => {
     'd-osm-house-medium': fp(12, 9),
     'd-osm-church-large': fp(24, 16),
     'd-osm-apartments-large': fp(30, 15),
+    'd-osm-commercial-medium': fp(20, 14),
   };
   return map[id] ?? null;
 };
@@ -272,5 +275,50 @@ describe('buildingSpecToKitInstance (osm-terraces)', () => {
   it('keeps today\'s stretched model with the flag off, and for a kit building with no terraces', () => {
     expect(buildingSpecToKitInstance(long, KIT_LOOKUP).assetId).toBe('d-osm-house-small');
     expect(buildingSpecToKitInstance({ ...long, tagKind: 'church', height: 40 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-church-large');
+  });
+});
+
+// `osm-terraces` for the flat-roofed and shed kit buildings: no built row,
+// the kit building itself repeated, which is the same geometry. A 120 x 15 m
+// slab was one 30 m block drawn four times as wide.
+describe('buildingSpecToKitInstances (osm-terraces, repeated kit buildings)', () => {
+  const slab = { x: 100, z: 50, halfWidth: 60, halfDepth: 7.5, height: 26, tagKind: 'apartments', yaw: 0.4 } satisfies BuildingSpec;
+  const block = { ...slab, halfWidth: 30, halfDepth: 3, height: 12, tagKind: 'commercial' } satisfies BuildingSpec;
+
+  it('stands four of a block in a row along its long axis, each at its own width', () => {
+    const { assetId, instances } = buildingSpecToKitInstances(block, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-commercial-medium');
+    expect(instances).toHaveLength(3);
+    const along: number[] = [];
+    for (const i of instances) {
+      // Each copy its share, and a little more so the walls meet (no crack of sky).
+      expect(i.scaleXZ[0]).toBeCloseTo((30 / (10 * 3)) * REPEAT_OVERLAP, 6);
+      expect(i.rotationY).toBe(0.4);
+      const dx = i.position[0] - 100;
+      const dz = i.position[2] - 50;
+      // On the model's x axis as the engine turns it: (cos r, -sin r).
+      expect(dx * Math.sin(0.4) + dz * Math.cos(0.4)).toBeCloseTo(0, 9);
+      along.push(dx * Math.cos(0.4) - dz * Math.sin(0.4));
+    }
+    expect(along.sort((a, b) => a - b).map((a) => Number(a.toFixed(6)))).toEqual([-20, 0, 20]);
+  });
+
+  it('stands at most two by two of a large-band building, each a thousand triangles and more', () => {
+    const { instances } = buildingSpecToKitInstances(slab, KIT_LOOKUP, { terraces: true });
+    expect(instances).toHaveLength(2);
+    for (const i of instances) expect(i.scaleXZ[0]).toBeCloseTo((60 / (15 * 2)) * REPEAT_OVERLAP, 6);
+  });
+
+  it('keeps one instance with the flag off, and the built rows for the kit buildings that have them', () => {
+    expect(buildingSpecToKitInstances(slab, KIT_LOOKUP).instances).toHaveLength(1);
+    const house = buildingSpecToKitInstances({ ...slab, halfWidth: 10.5, halfDepth: 3, height: 5.5, tagKind: 'house' }, KIT_LOOKUP, { terraces: true });
+    expect(house.assetId).toBe('d-osm-house-small-x3');
+    expect(house.instances).toHaveLength(1);
+  });
+
+  it('groups the repeated instances under their kit building', () => {
+    const groups = buildingSpecsToSceneryGlbs([block], KIT_LOOKUP, { terraces: true });
+    expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);
+    expect(groups[0]!.instances).toHaveLength(3);
   });
 });

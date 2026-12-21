@@ -1543,6 +1543,20 @@ doubling their buildings' triangles.
 Frame pacing with every flag on, `osm-terraces` included: all five tiers
 held (1.6 min of measured rowing each).
 
+The flat-roofed and shed kit buildings (`REPEATED_KIT_IDS`: residential-
+large, commercial, apartments-large, industrial) need no built row: the
+kit building repeated is the same geometry (sheds in a row make a
+northlight sawtooth). Under the same flag a footprint takes up to 4 copies
+along and 3 deep, each stretched by what is left, placed on the model's own
+axes as the engine turns them. Twelve copies of a slab for one footprint
+cost 0.45 ms in `cockpit-crews-midday` (reports/gfx/ot3): the large band is
+capped at 2 x 2. Copies overlap by 4 % (`REPEAT_OVERLAP`): spaced by the
+footprint's extent, which counts the parapet's overhang, their walls left a
+crack of sky (ot4). The chooser breaks a tie in the worse axis by the
+other. reports/gfx/ot5: the riverside slab in `chase-bank-golden` is one
+long block with window-sized windows. Cost with it (ot4): GPU +0.17-0.29
+ms in the bank and cockpit shots, +0.04 ms on the phone.
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a

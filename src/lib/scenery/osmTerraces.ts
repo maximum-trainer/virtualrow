@@ -12,6 +12,33 @@
  */
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 
+/**
+ * The flat-roofed and shed kit buildings, which need no built row: the kit
+ * building repeated side by side is the same geometry (sheds in a row make
+ * a northlight sawtooth, as sheds do). Up to `REPEAT_MAX_COUNT` along and
+ * `REPEAT_MAX_ROWS` deep.
+ */
+export const REPEATED_KIT_IDS: ReadonlySet<string> = new Set([
+  'd-osm-residential-large',
+  'd-osm-commercial-small',
+  'd-osm-commercial-medium',
+  'd-osm-commercial-large',
+  'd-osm-apartments-large',
+  'd-osm-industrial-small',
+  'd-osm-industrial-medium',
+  'd-osm-industrial-large',
+]);
+export const REPEAT_MAX_COUNT = 4;
+export const REPEAT_MAX_ROWS = 3;
+/**
+ * A large-band kit building (a slab, a tower block) costs thousands of
+ * triangles a copy: twelve of them for one footprint added 0.45 ms to the
+ * cockpit shot (reports/gfx/ot3). Two by two at most.
+ */
+export const REPEAT_MAX_LARGE = 2;
+/** How far repeated copies overlap, so their walls meet under the parapets' overhang. */
+export const REPEAT_OVERLAP = 1.04;
+
 /** The kit buildings that have terraces. */
 export const TERRACE_KIT_IDS: ReadonlySet<string> = new Set([
   'd-osm-residential-small',
@@ -69,19 +96,30 @@ const misfit = (s: number): number => Math.abs(Math.log(s));
  * run along the footprint's depth (the model a quarter turned). One house,
  * unless a terrace stretches it less.
  */
-export const chooseTerrace = (sx: number, sz: number): { count: number; rows: number; turn: boolean } => {
+export const chooseTerrace = (
+  sx: number,
+  sz: number,
+  maxCount = 3,
+  maxRows = 2,
+): { count: number; rows: number; turn: boolean } => {
+  // The worst axis first; between equals, the one that fits the other better.
+  const better = (a: number, b: number, than: readonly [number, number]): boolean => {
+    const worst = Math.max(misfit(a), misfit(b));
+    if (worst < than[0] - 1e-9) return true;
+    return worst <= than[0] + 1e-9 && misfit(a) + misfit(b) < than[1] - 1e-9;
+  };
+  const fit = (a: number, b: number): [number, number] => [Math.max(misfit(a), misfit(b)), misfit(a) + misfit(b)];
   let best = { count: 1, rows: 1, turn: false };
-  let bestFit = Math.max(misfit(sx), misfit(sz));
+  let bestFit = fit(sx, sz);
   for (const turn of [false, true]) {
     const along = turn ? sz : sx;
     const across = turn ? sx : sz;
-    for (const rows of [1, 2]) {
-      for (const count of [1, 2, 3]) {
+    for (let rows = 1; rows <= maxRows; rows += 1) {
+      for (let count = 1; count <= maxCount; count += 1) {
         if (count * rows === 1) continue;
-        const fit = Math.max(misfit(along / count), misfit(across / rows));
-        if (fit < bestFit - 1e-9) {
+        if (better(along / count, across / rows, bestFit)) {
           best = { count, rows, turn };
-          bestFit = fit;
+          bestFit = fit(along / count, across / rows);
         }
       }
     }
