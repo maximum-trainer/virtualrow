@@ -300,7 +300,10 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
  */
 export const cardMesh = (cards, envelope) => {
   const positions = new Float32Array(cards.length * 8 * 3);
-  const ao = envelope ? new Uint8Array(cards.length * 8) : undefined;
+  // AO from the envelope, or each card's own \`ao\` (the treeline strip's
+  // cards take their shape's), or none.
+  const perCard = !envelope && cards.length > 0 && cards.every((c) => typeof c.ao === 'number');
+  const ao = envelope || perCard ? new Uint8Array(cards.length * 8) : undefined;
   const normals = new Float32Array(cards.length * 8 * 3);
   const uvs = new Float32Array(cards.length * 8 * 2);
   const indices = new Uint32Array(cards.length * 12);
@@ -328,7 +331,7 @@ export const cardMesh = (cards, envelope) => {
         positions.set(corners[k], vi * 3);
         normals.set(card.normal, vi * 3);
         uvs.set(tileUv[k], vi * 2);
-        if (ao) ao[vi] = Math.round(crownAo(envelope, card.centre) * 255);
+        if (ao) ao[vi] = Math.round((envelope ? crownAo(envelope, card.centre) : card.ao) * 255);
       }
     }
     const b = i * 8;
