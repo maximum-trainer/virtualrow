@@ -1000,6 +1000,39 @@ rownative's traced path. A fix would route each leg through the water mask
 (a shortest path on the water between gates), at import, where the mask is
 already built.
 
+### The lab's demo had no landscape (found 2026-12-21)
+
+Playwright builds swap in `offlineLandscapeService`, which honoured a
+course's bundle but dropped the Charles demo's baked record. So every lab
+demo shot before 1e4cd281, and every visual baseline and marketing shot,
+drew the demo with no terrain grid, land cover or real built form, and the
+invented backdrop ring (grey hills behind Boston) instead. Rowers always
+had the record. Read the demo-shot numbers above with that in mind: the
+flag A/B pages, pass timings and costs on demo shots compared the stack on
+a scene that is not the one rowers see. The real landscape adds 0.05-0.10
+ms GPU per demo shot (reports/gfx/pkdemo vs pkdemo2). Worth re-running
+before any flag graduates: the six blind A/B pages, the leave-one-out cost
+table and the graduation proposal's numbers.
+
+Under test the demo now downloads 4.13 MB of scenery at medium against
+`webgpu-scenery-kit-budgets`' 4.0 MB; the forest draw-call test there
+(10 against 8 at basic and medium) fails on dev too. Both are the budget
+spec meeting the real demo; which budget moves is a decision for #870/#885.
+
+### Parkland (2026-12-21, flag `parkland`, experimental)
+
+Parks and cemeteries were missing from the landscape's land cover, so a
+city course's riverside parks drew as built-up ground or nothing. The
+land-cover query now asks for `leisure=park|garden`, `landuse=cemetery`
+and `amenity=grave_yard`; published bundles and the demo, baked before
+that, take them from the scenery answer they ship (course 61: 49 parks
+and a cemetery; the demo: 52 and 1). They paint pasture ground and plant
+kit trees at three times a wood's spacing. Off, `landscapeForParkland`
+takes them out before layout, so the default scene is unchanged.
+Demo: 533 to 907 trees, +0.01-0.06 ms GPU; course 61: 492 to 818,
++0.01 ms. The low tier is unchanged: its woodland budget (100) is full.
+Re-baking the bundles makes the scenery fallback unnecessary.
+
 ### Candidate: the water right under the camera (2026-12-21)
 
 In the bow and cockpit views the nearest water, half the frame, reads as
