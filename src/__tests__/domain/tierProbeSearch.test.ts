@@ -71,3 +71,102 @@ describe('the tier probe search (#1187 FR6)', () => {
     );
   });
 });
+
+/**
+ * #1629 FR1 — the device check maps measured gpuMs to a tier with
+ * RENDER_BUDGET's per-tier GPU cost (6 / 9 / 12 / 18 / 24 ms) as the ratio
+ * one tier's scene costs against another's: one measured scene predicts the
+ * rest, so the search jumps to the tier the prediction says fits and stops
+ * when it says nothing higher does.
+ */
+describe('the tier probe search, predicted from RENDER_BUDGET gpuMs (#1629)', () => {
+  const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
+  const searchW = (start: ProbeTier, costs: Record<ProbeTier, number>, budgetMs = B) => {
+    const results: TierCost[] = [];
+    for (let i = 0; i < 10; i++) {
+      const step = nextTierProbe(start, results, W);
+      if (step.kind === 'pick') return { pick: step.tier, measured: step.measured, tried: results.map((r) => r.tier) };
+      results.push(cost(step.tier, costs[step.tier], budgetMs));
+    }
+    throw new Error('search did not end');
+  };
+
+  it("AC1: Dan's laptop, Intel gen-9 on its 29 Hz panel (Charles, 1212×511), lands on medium after one build", () => {
+    const r = searchW('medium', { basic: 18.1, low: 19.3, medium: 33.2, high: 35.1, 'extra-high': 36.4 }, 34);
+    expect(r.pick).toBe('medium');
+    expect(r.tried).toEqual(['medium']);
+  });
+
+  it("AC1: Dan's laptop, RTX 2070 at 60 Hz, jumps from medium straight to extra-high and keeps it", () => {
+    const r = searchW('medium', { basic: 3.9, low: 4.5, medium: 7.9, high: 9.4, 'extra-high': 11.2 });
+    expect(r.pick).toBe('extra-high');
+    expect(r.tried).toEqual(['medium', 'extra-high']);
+  });
+
+  it('a jump that misses falls back to the tier between that fits', () => {
+    // Medium 7 ms predicts extra-high at 14 ms; it measures 20, high measures 12.
+    const r = searchW('medium', { basic: 3, low: 5, medium: 7, high: 12, 'extra-high': 20 });
+    expect(r.pick).toBe('high');
+    expect(r.tried).toEqual(['medium', 'extra-high', 'high']);
+  });
+
+  it('over budget, jumps down to the tier predicted to fit', () => {
+    // Medium 40 ms predicts basic at 20 ms, low at 30: only basic is under 16.7.
+    const r = searchW('medium', { basic: 15.5, low: 24, medium: 40, high: 60, 'extra-high': 80 });
+    expect(r.pick).toBe('basic');
+    expect(r.tried).toEqual(['medium', 'basic']);
+  });
+
+  it('AC2: a device that cannot hold basic lands on basic, measured, without building basic to prove it', () => {
+    // Medium 60 ms predicts basic at 30 ms: far over 16.7 ms even with the margin.
+    const r = searchW('medium', { basic: 30, low: 45, medium: 60, high: 90, 'extra-high': 120 });
+    expect(r).toEqual({ pick: 'basic', measured: true, tried: ['medium'] });
+  });
+
+  it('AC2: a device that only just misses basic builds basic to check, then keeps it', () => {
+    const r = searchW('medium', { basic: 18, low: 27, medium: 38, high: 55, 'extra-high': 70 });
+    expect(r).toEqual({ pick: 'basic', measured: true, tried: ['medium', 'basic'] });
+  });
+
+  it('AC2: a device that cannot hold basic, probed from basic, stops after one build', () => {
+    const r = searchW('basic', { basic: 30, low: 45, medium: 60, high: 90, 'extra-high': 120 });
+    expect(r).toEqual({ pick: 'basic', measured: true, tried: ['basic'] });
+  });
+
+  it('keeps the starting tier, unmeasured, when the GPU cannot be timed', () => {
+    expect(nextTierProbe('medium', [cost('medium', null)], W)).toEqual({ kind: 'pick', tier: 'medium', measured: false });
+  });
+
+  it('law: on a device whose costs follow RENDER_BUDGET within ±15%, picks the highest tier that fits (or one short), in at most 4 builds', () => {
+    const device = fc.record({
+      scale: fc.double({ min: 0.1, max: 8, noNaN: true }),
+      noise: fc.array(fc.double({ min: 0.85, max: 1.15, noNaN: true }), { minLength: 5, maxLength: 5 }),
+      budgetMs: fc.constantFrom(1000 / 144, 1000 / 60, 34),
+      start: fc.constantFrom<ProbeTier>(...PROBE_TIERS),
+    });
+    fc.assert(
+      fc.property(device, ({ scale, noise, budgetMs, start }) => {
+        // Rising with tier, as a scene's cost does.
+        let floor = 0;
+        const costs = Object.fromEntries(
+          PROBE_TIERS.map((t, i) => {
+            floor = Math.max(floor, W[t] * scale * (noise[i] ?? 1));
+            return [t, floor];
+          }),
+        ) as Record<ProbeTier, number>;
+        const r = searchW(start, costs, budgetMs);
+        const fitting = PROBE_TIERS.filter((t) => costs[t] <= budgetMs);
+        const expected = fitting[fitting.length - 1] ?? 'basic';
+        // The prediction may stop one short of a tier that just fits: never above it.
+        const got = PROBE_TIERS.indexOf(r.pick);
+        const want = PROBE_TIERS.indexOf(expected);
+        expect(got).toBeLessThanOrEqual(want);
+        expect(want - got).toBeLessThanOrEqual(1);
+        // Whatever it keeps fitted (or is basic).
+        if (r.pick !== 'basic') expect(costs[r.pick]).toBeLessThanOrEqual(budgetMs);
+        // A near miss either side of a prediction costs a build; the walk could take 5.
+        expect(r.tried.length).toBeLessThanOrEqual(4);
+      }),
+    );
+  });
+});

@@ -94,7 +94,7 @@ export const autoTierStatus = (entry: AutoTierEntry | null): string => {
   return entry.source === 'governor' ? `Auto (now: ${name}, lowered to keep rows smooth)` : `Auto (now: ${name})`;
 };
 
-/** The pre-#1187 WebGL benchmark cache (`devicePerformanceProbe`), forgotten with the measured tier. */
+/** The retired WebGL benchmark's cache (#454, removed by #1629), forgotten with the measured tier. */
 const LEGACY_PROBE_KEY = 'virtualrow:device-performance:v1';
 
 /**

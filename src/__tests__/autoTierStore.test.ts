@@ -9,8 +9,10 @@ import {
   readAutoTierEntry,
   writeAutoTier,
 } from '../lib/adapters/autoTierStore';
-import { DEVICE_PERFORMANCE_STORAGE_KEY } from '../lib/utils/devicePerformanceProbe';
 import { resolvePerformanceMode, shouldProbeTiers } from '../lib/scene/constants';
+
+/** The retired WebGL benchmark's cache key (#454; removed by #1629), still cleared. */
+const DEVICE_PERFORMANCE_STORAGE_KEY = 'virtualrow:device-performance:v1';
 
 beforeEach(() => {
   localStorage.clear();

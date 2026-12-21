@@ -78,7 +78,8 @@ Test seams: `window.__ROWER3D_WATER_STATE` (the state in force) and, in test mod
 
 ## Performance tiers
 
-`src/lib/renderer/devicePerformanceProbe.ts` picks a tier at startup:
+With graphics on Auto, the ride page measures the engine itself (#1187 FR6, #1629): behind the loading screen it builds the bundled Charles demo scene at a candidate tier, times its warm-up frames on the GPU (`__FRAME_STATS.gpuMs`, p95), and holds them to the display's frame time. Each tier's `RENDER_BUDGET.gpuMs` says what its scene costs against the others, so one measurement predicts the rest (`domain/tierProbeSearch.ts`): the check jumps to the highest tier predicted to fit, measures it, and stops without building a tier predicted over budget by more than 35%. The kept tier is then built on the rower's own route and stored for 30 days (`adapters/autoTierStore.ts`); "Check this device again" in Settings forgets it. A device that cannot hold basic keeps basic, and the render-scale governor (#1187 FR5) looks after its frames. The old WebGL micro-benchmark is gone.
+
 
 | Tier | Typical hardware | Post | Shadow cascades | GPU budget (ms/frame) |
 |---|---|---|---|---|

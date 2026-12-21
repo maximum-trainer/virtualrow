@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { TierProbe } from '../lib/ui/tierProbe.svelte';
+import { RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene, type TierProbeOptions } from '../lib/ui/tierProbe.svelte';
 import type { ProbeTier } from '../lib/domain/tierProbeSearch';
 
 const B = 1000 / 60;
 
-const harness = (start: ProbeTier = 'medium') => {
+const harness = (start: ProbeTier = 'medium', extra: Partial<TierProbeOptions> = {}) => {
   const picks: { tier: ProbeTier; measured: boolean }[] = [];
   const timers: { fn: () => void; cleared: boolean }[] = [];
   const probe = new TierProbe({
+    ...extra,
     start,
     onPick: (tier, measured) => picks.push({ tier, measured }),
     setTimer: (fn) => {
@@ -98,5 +99,102 @@ describe('the ride page tier probe (#1187 FR6)', () => {
     probe.report({ p95Ms: null, budgetMs: B });
     probe.report({ p95Ms: 5, budgetMs: B });
     expect(picks).toHaveLength(1);
+  });
+});
+
+/**
+ * #1629 FR1 — the device check measures a short fixed scene (the bundled
+ * Charles demo) rather than whatever route the rower picked, and maps its
+ * gpuMs to a tier with RENDER_BUDGET's per-tier GPU cost.
+ */
+describe('the device check on a fixed scene (#1629)', () => {
+  it('says it is searching while candidate tiers are built, and not once a tier is kept', () => {
+    const { probe } = harness('medium', { keptSceneDiffers: () => true, weights: RENDER_BUDGET_TIER_WEIGHTS });
+    expect(probe.searching).toBe(false);
+    probe.begin();
+    expect(probe.searching).toBe(true);
+    probe.report({ p95Ms: 40, budgetMs: B }); // medium over: try basic
+    expect(probe.searching).toBe(true);
+    probe.report({ p95Ms: 16, budgetMs: B }); // basic fits, low predicted far over: keep basic
+    expect(probe.searching).toBe(false);
+  });
+
+  it("keeps the loading screen up for the rower's own route at the kept tier, even when that tier was the last one measured", () => {
+    const { probe, picks } = harness('medium', { keptSceneDiffers: () => true, weights: RENDER_BUDGET_TIER_WEIGHTS });
+    probe.begin();
+    probe.report({ p95Ms: 33, budgetMs: 34 }); // Intel gen-9, 29 Hz: medium fits, high predicted far over
+    expect(picks).toEqual([{ tier: 'medium', measured: true }]);
+    expect(probe.tier).toBe('medium');
+    expect(probe.active).toBe(true);
+    probe.report({ p95Ms: 20, budgetMs: 34 }); // the rower's route, warmed up
+    expect(probe.active).toBe(false);
+  });
+
+  it('with the demo route itself selected, the last scene measured is the one kept', () => {
+    const { probe } = harness('medium', { keptSceneDiffers: () => false, weights: RENDER_BUDGET_TIER_WEIGHTS });
+    probe.begin();
+    probe.report({ p95Ms: 33, budgetMs: 34 });
+    expect(probe.active).toBe(false);
+  });
+
+  it('weights each tier by its RENDER_BUDGET gpuMs', () => {
+    expect(RENDER_BUDGET_TIER_WEIGHTS).toEqual({ basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 });
+  });
+
+  it('predicts from RENDER_BUDGET gpuMs: an RTX 2070 goes medium → extra-high in two builds', () => {
+    const { probe, picks } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS });
+    probe.begin();
+    probe.report({ p95Ms: 7.9, budgetMs: B });
+    expect(probe.tier).toBe('extra-high');
+    probe.report({ p95Ms: 11.2, budgetMs: B });
+    expect(picks).toEqual([{ tier: 'extra-high', measured: true }]);
+    expect(probe.results.map((r) => r.tier)).toEqual(['medium', 'extra-high']);
+  });
+
+  it('AC2: a device that cannot hold basic keeps basic, measured', () => {
+    const { probe, picks } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS });
+    probe.begin();
+    probe.report({ p95Ms: 60, budgetMs: B });
+    expect(picks).toEqual([{ tier: 'basic', measured: true }]);
+    expect(probe.tier).toBe('basic');
+  });
+});
+
+describe('which route the ride page builds during the device check (#1629)', () => {
+  const selected = { id: '7' };
+  const demo = { id: '1' };
+
+  it('builds the fixed demo scene while searching, once its map data is in', () => {
+    expect(probeScene({ searching: true, selected, fixed: demo, fixedReady: true })).toEqual({ route: demo, measure: true });
+  });
+
+  it('builds the demo scene but does not measure it before its map data lands', () => {
+    expect(probeScene({ searching: true, selected, fixed: demo, fixedReady: false })).toEqual({ route: demo, measure: false });
+  });
+
+  it("builds the rower's own route once a tier is kept", () => {
+    expect(probeScene({ searching: false, selected, fixed: demo, fixedReady: true })).toEqual({ route: selected, measure: true });
+  });
+
+  it("falls back to the rower's own route when there is no demo route", () => {
+    expect(probeScene({ searching: true, selected, fixed: null, fixedReady: false })).toEqual({ route: selected, measure: true });
+  });
+});
+
+describe('the device check reports what it measured (#1629, laptop AC1)', () => {
+  it('publishes each measured tier, the budget and the pick', () => {
+    const seen: unknown[] = [];
+    const { probe } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, publish: (s) => seen.push(s) });
+    probe.begin();
+    probe.report({ p95Ms: 50, budgetMs: 34 }); // basic predicted 25 ms: build it
+    expect(seen.at(-1)).toEqual({ results: [{ tier: 'medium', p95Ms: 50, budgetMs: 34 }], picked: null });
+    probe.report({ p95Ms: 40, budgetMs: 34 }); // basic over too: keep basic
+    expect(seen.at(-1)).toEqual({
+      results: [
+        { tier: 'medium', p95Ms: 50, budgetMs: 34 },
+        { tier: 'basic', p95Ms: 40, budgetMs: 34 },
+      ],
+      picked: { tier: 'basic', measured: true },
+    });
   });
 });
