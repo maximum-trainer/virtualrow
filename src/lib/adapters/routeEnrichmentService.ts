@@ -59,10 +59,11 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * (#1323). v7: buildings keep OSM roof shape, colour and material, and
  * crossings their span (#1194). v8: a lake route's outlines are every water
  * area it rows on, not only the lake ones (a bay or cut between two lakes was
- * drawn as land).
+ * drawn as land). v9: a crossing's progress is its share of the route's
+ * length, not of its points, and a bridge's sidewalks merge into it.
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v8:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v9:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
