@@ -1057,8 +1057,10 @@ bridges, water, paths, roads, railways or rowing clubs. It takes a re-bake
 
 Course 179 needs one more step: its water answer alone is 366 kB, almost
 all one `natural=bay` relation (the Firth of Clyde, 33,399 points). The
-bake should simplify or clip water far from the course before packing,
-with care for water detection, which reads those polygons near the line.
+bake now simplifies water beyond 1 km of the course to 40 m before
+packing (exact within 1 km, where water detection reads it): on 179's
+published water 366 kB to 86 kB gzipped. With that and the new trimming a
+re-bake should leave room for Glasgow's riverside buildings.
 
 ### Candidate: the water right under the camera (2026-12-21)
 
