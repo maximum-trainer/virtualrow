@@ -194,8 +194,8 @@ export const surveyShots = (raw: string | undefined): GfxShot[] | null => {
   const views = raw.split(',').map((v) => v.trim());
   const known: readonly GfxView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
   // `phone`: the chase view as the main target sees it, portrait at a
-  // phone's pixel ratio on the medium tier.
-  const bad = views.filter((v) => v !== 'phone' && !known.some((k) => k === v));
+  // phone's pixel ratio on the medium tier; `phone-low` on the low tier.
+  const bad = views.filter((v) => v !== 'phone' && v !== 'phone-low' && !known.some((k) => k === v));
   if (bad.length > 0) throw new Error(`GFX_SURVEY: unknown view(s) ${bad.join(', ')}`);
   const points = (name: string, make: (progress: number) => Omit<GfxShot, 'id' | 'focus' | 'progress'>): GfxShot[] =>
     Array.from({ length: 10 }, (_, i) => {
@@ -215,5 +215,9 @@ export const surveyShots = (raw: string | undefined): GfxShot[] | null => {
   const phone = views.includes('phone')
     ? points('phone', () => ({ tier: 'medium', lighting: 'midday', view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
     : [];
-  return [...desktop, ...phone];
+  // `phone-low`: the same on the low tier, what a budget phone runs.
+  const phoneLow = views.includes('phone-low')
+    ? points('phone-low', () => ({ tier: 'low', lighting: 'midday', view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
+    : [];
+  return [...desktop, ...phone, ...phoneLow];
 };
