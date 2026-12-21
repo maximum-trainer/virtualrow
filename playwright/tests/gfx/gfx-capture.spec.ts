@@ -216,6 +216,8 @@ for (const variant of VARIANTS) {
           features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
           renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+          // Where each landscape layer came from and how much of it (#762).
+          landscape: w['__ROWER3D_LANDSCAPE'] ?? null,
           // The bridges enrichment found on the course, from its cache entry.
           crossings: (() => {
             for (let i = 0; i < localStorage.length; i += 1) {
@@ -258,6 +260,7 @@ for (const variant of VARIANTS) {
         renderStats: probe.renderStats,
         scenery: probe.scenery,
         crossings: probe.crossings,
+        landscape: probe.landscape,
         health: probe.health,
         adapter,
         cost: {

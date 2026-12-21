@@ -413,6 +413,29 @@ describe('an offline load from a baked record (#1203)', () => {
     expect((offline.landCover.data ?? []).filter((f) => f.kind === 'park')).toHaveLength(1);
   });
 
+  // The Charles demo's record is static data on the app's own origin, like a
+  // bundle: e2e builds (and the gfx lab) used to row the demo with none.
+  it('draws the demo\'s baked record in e2e builds too', async () => {
+    const { record } = await bake();
+    const landscape = await offlineLandscape.load(COURSE, { offline: true, record });
+    expect(landscape.elevation.source).toBe('cache');
+    expect(landscape.landCover.count).toBeGreaterThan(0);
+    expect(landscape.built.count).toBeGreaterThan(0);
+  });
+
+  it('still draws the fixture a spec asks for over the demo\'s record', async () => {
+    const { record } = await bake();
+    const w = window as unknown as { __E2E_LANDSCAPE_FIXTURE?: string };
+    w.__E2E_LANDSCAPE_FIXTURE = 'dense';
+    try {
+      const landscape = await offlineLandscape.load(COURSE, { offline: true, record });
+      const fromRecord = await new LandscapeService({ cache: null, publish: false }).load(COURSE, { offline: true, record });
+      expect(landscape.landCover.count).not.toBe(fromRecord.landCover.count);
+    } finally {
+      delete w.__E2E_LANDSCAPE_FIXTURE;
+    }
+  });
+
   it('asks nothing without a record, or with one baked for another course', async () => {
     const { record } = await bake();
     const calls: Calls = { elevation: [], overpass: [] };
