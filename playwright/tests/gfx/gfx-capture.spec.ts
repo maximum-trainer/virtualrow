@@ -158,9 +158,10 @@ for (const variant of VARIANTS) {
       await pinGpuGovernor(page);
       await pinTier(page, shot.tier);
       await pinShot(page, shot, variant);
-      if (ROUTE !== null) {
-        await serveGfxRoute(page, ROUTE);
-        await importGfxRoute(page, ROUTE, shot.viewport);
+      const route = ROUTE ?? shot.route ?? null;
+      if (route !== null) {
+        await serveGfxRoute(page, route);
+        await importGfxRoute(page, route, shot.viewport);
         await startDemoRide(page, { inApp: true });
       } else {
         await startDemoRide(page);
@@ -288,7 +289,7 @@ for (const variant of VARIANTS) {
       });
       record({
         outcome: 'captured',
-        route: ROUTE ?? 'demo',
+        route: route ?? 'demo',
         pixels,
         features: probe.features,
         renderStats: probe.renderStats,

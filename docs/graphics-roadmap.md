@@ -93,9 +93,13 @@ with the others.
 - [x] Graphics flags with tier graduation, a 🐛-panel UI and engine plumbing.
 - [x] Quality lab: GPU capture per shot × variant, image metrics, diff heat
       maps, contact sheet, kit statistics, run-to-run comparison.
-- [ ] Add a **narrow-river route** to the shot catalogue. The Charles basin is
+- [x] Add a **narrow-river route** to the shot catalogue. The Charles basin is
       wide, so banks are small in frame; a prebaked river route (like the
       guest-row fixtures) puts the scenery where the camera can judge it.
+      Done 2026-12-21: a shot may name a recorded course (`route`, which
+      `GFX_ROUTE` overrides), and `chase-canal-midday` rides the Heerenveen
+      canal (course 277, 56 m wide). Full stack against baseline
+      (reports/gfx/canal1): 2.00 → 2.24 ms.
 - [ ] Record the **baseline run** on the laptop and keep it as the
       `--against` reference.
 - [ ] Gather 20–40 **reference photos** of real rowing venues (own photos,

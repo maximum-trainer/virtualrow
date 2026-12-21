@@ -35,6 +35,12 @@ export interface GfxShot {
    * under-reported both its sharpness and its GPU cost.
    */
   readonly pixelRatio?: number;
+  /**
+   * A recorded rownative course (`gfx/route.ts`) instead of the demo route:
+   * the demo's Charles basin is wide, so banks stand small in frame. A run's
+   * `GFX_ROUTE` overrides it.
+   */
+  readonly route?: string;
 }
 
 export type GfxSeason = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -84,6 +90,19 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     progress: 0.55,
     time: 20.25,
     viewport: DESKTOP,
+  },
+  {
+    // Roadmap phase 0: a narrow river, where the banks fill the frame. The
+    // Heerenveen canal (course 277, 56 m wide, flat Frisian country).
+    id: 'chase-canal-midday',
+    focus: 'A narrow canal: both banks, their trees and the land beyond fill the frame',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.4,
+    time: 20.25,
+    viewport: DESKTOP,
+    route: '277',
   },
   {
     id: 'high-water-dawn',
