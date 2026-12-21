@@ -1134,6 +1134,16 @@ pixels. At the real ratio the stack costs +0.22 ms on phone medium (1.65 →
 the laptop's GPU; still small, but 2–3× the first figure. `taa-sharpen`
 adds 0.02–0.03 ms there.
 
+**Re-measured with the demo's landscape (loo2, 240 frames, 2026-12-21).**
+The lab's demo now has the terrain, land cover and built form rowers see
+(see "The lab's demo had no landscape"). The order holds; the totals rise:
+desktop high 2.41 → 2.96 ms (+0.55), phone medium at its real pixel ratio
+1.68 → 2.01 ms (+0.33, was +0.22). On the phone, `sky-world` (+0.08),
+`foliage-cards` (+0.05) and `bank-detail` (+0.04) are now the largest;
+the water flags are +0.02–0.03 each. `taa` saves 0.63 ms on desktop high.
+`parkland` on top of the stack: +0.12 desktop high, +0.07 phone medium,
+more than alone because `foliage-cards` dresses each extra tree.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
