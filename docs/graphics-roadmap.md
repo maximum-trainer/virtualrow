@@ -1406,6 +1406,21 @@ instead of lime domes; close up, beside the boat, `f11`'s crowns read as
 large topiary, no more natural than the meadow they replace (the model's
 limit, not the choice's). GPU unchanged (the same kit models).
 
+### Topiary hills (`kit-woodhill`, 2026-12-21)
+
+With `relief-wooded`, Lake Quinsigamond's hills take the wooded hillside
+(`f11-hillside-wooded`), and beside the boat that model read as a row of
+giant topiary: nine crowns 18 to 30 m across on a low slab. With
+`SCENERY_WOODHILL=1` it is a hill under a wood (`_f11_natural`): a
+hill-shaped mass in the shade green closed over by 55 crowns 8 to 13 m
+across that follow its slope, in three greens, inside the envelope the
+relief planner scales by (89 x 53 x 17 m, `RELIEF_MODELS`). Built like the
+treeline: the kit's post-processing in a scratch copy, each rung joined and
+simplified to the kit rung's triangle count (6,126 / 1,916 LOD1 / 32,000
+HQ). Served from `public/assets/backdrop/woodhill/` behind `kit-woodhill`
+(off). reports/gfx/wh2: a wooded slope instead of bushes; some of the
+mass still shows between the crowns. GPU +0.00 to +0.01 ms.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
