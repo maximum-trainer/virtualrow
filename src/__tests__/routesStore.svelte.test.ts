@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
-import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import type { WaterRoute } from '../lib/types/index';
 
@@ -702,6 +702,34 @@ describe('RoutesStore landscape', () => {
         coords,
         expect.objectContaining({ offline: true, record: expect.objectContaining({ key: 'k' }) }),
       );
+    } finally {
+      globalThis.fetch = realFetch;
+      resetDemoRouteBundleCache();
+    }
+  });
+
+  it('hands the demo landscape the parks of its scenery file', async () => {
+    resetDemoRouteBundleCache();
+    const key = demoCoordinatesKey(coords);
+    const park = { type: 'way', tags: { leisure: 'park' } };
+    const files: Record<string, unknown> = {
+      landscape: { key: 'k' },
+      scenery: { coordinatesKey: key, elements: [park] },
+      water: { coordinatesKey: key, elements: [] },
+      elevation: { coordinatesKey: key, elevation: coords.map(() => 0) },
+    };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      const name = Object.keys(files).find((f) => String(url).includes(`-${f}.json`) || String(url).includes(`osm-${f}.json`))!;
+      return { ok: true, status: 200, json: async () => files[name] };
+    }) as unknown as typeof fetch;
+    try {
+      const demo = withLandscape([route('1', { coordinates: coords })]);
+      const demoStore = new RoutesStore(demo.services);
+      demoStore.load();
+      demoStore.selectRoute(demoStore.routes[0]!);
+      await vi.waitFor(() => expect(demo.load).toHaveBeenCalled());
+      expect(demo.load).toHaveBeenCalledWith(coords, expect.objectContaining({ offline: true, sceneryElements: [park] }));
     } finally {
       globalThis.fetch = realFetch;
       resetDemoRouteBundleCache();

@@ -404,6 +404,15 @@ describe('an offline load from a baked record (#1203)', () => {
     expect(offline.built.data).toEqual(online.built.data);
   });
 
+  // The Charles demo's record is offline, not a bundle; its scenery file has the parks.
+  it('adds the parks of a scenery answer handed in with the record', async () => {
+    const { record } = await bake();
+    const park: OverpassElement = { type: 'way', tags: { leisure: 'park' }, geometry: WOOD.geometry };
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }));
+    const offline = await s.load(COURSE, { offline: true, record, sceneryElements: [park] });
+    expect((offline.landCover.data ?? []).filter((f) => f.kind === 'park')).toHaveLength(1);
+  });
+
   it('asks nothing without a record, or with one baked for another course', async () => {
     const { record } = await bake();
     const calls: Calls = { elevation: [], overpass: [] };

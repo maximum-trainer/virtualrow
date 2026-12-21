@@ -690,9 +690,9 @@ export interface LandscapeLoadOptions {
    */
   bundled?: boolean;
   /**
-   * The bundle's scenery answer. A bundle baked before parks and cemeteries
-   * were asked for (`buildLandCoverQuery`) still has them there; with
-   * `bundled`, the load adds them to a land cover that has none of its own.
+   * The scenery answer baked with `record`. A record baked before parks and
+   * cemeteries were asked for (`buildLandCoverQuery`) still has them there:
+   * a bundled or offline load adds them to a land cover that has none.
    */
   sceneryElements?: readonly OverpassElement[] | undefined;
 }
@@ -756,13 +756,18 @@ export class LandscapeService {
         fromBundle.add('elevation');
       }
       if (bundle.landCover) {
-        stored.landCover = withBundleParkland(bundle.landCover, options.sceneryElements, frame.origin);
+        stored.landCover = bundle.landCover;
         fromBundle.add('landCover');
       }
       if (bundle.built) {
         stored.built = bundle.built;
         fromBundle.add('built');
       }
+    }
+    // A baked record (a bundle, or the demo's) that predates parks: they come
+    // from the scenery answer it shipped with.
+    if (supplied && stored.landCover && (options.bundled || offline)) {
+      stored.landCover = withBundleParkland(stored.landCover, options.sceneryElements, frame.origin);
     }
     const kept = (layer: 'elevation' | 'landCover' | 'built'): LandscapeSource =>
       fromBundle.has(layer) ? 'bundle' : 'cache';
