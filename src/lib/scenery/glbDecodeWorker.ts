@@ -12,7 +12,7 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { mergeSceneryPrimitives, scaleMeshChannels, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { markWindowPanes, mergeSceneryPrimitives, scaleMeshChannels, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
 import { RAMP_TURF_GAIN } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
@@ -136,6 +136,9 @@ export const decodeSceneryGlb = async (
         : look === 'tier-f'
         ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
         : { colors: merged.colors, uvs: merged.uvs };
+  // `glass-variety` — a building's panes each get an id the shader can hash
+  // (read only under the flag; vegetation and landscape have no glass).
+  if (look === 'none') markWindowPanes(merged);
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,

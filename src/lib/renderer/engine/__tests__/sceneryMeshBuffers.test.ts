@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  markWindowPanes,
   mergeSceneryPrimitives,
   scaleMeshColors,
   VEGETATION_ALBEDO_GAIN,
@@ -318,5 +319,51 @@ describe('scaleMeshChannels', () => {
     const { scaleMeshChannels } = await import('../sceneryMeshBuffers');
     const out = scaleMeshChannels(new Float32Array([0.1, 0.2, 0.3, 0.5, 1, 1, 1, 1]), [2, 3, 0.5]);
     expect(Array.from(out)).toEqual(Array.from(new Float32Array([0.2, 0.6, 0.15, 0.5, 2, 3, 0.5, 1])));
+  });
+});
+
+// `glass-variety`: every pane of a riverside block reflected the same sky, a
+// grid of identical stickers. A 3 m world cell split panes in two. Each pane
+// gets an id from its own geometry instead: the shader hashes it with the
+// instance's seed, so every window, on every copy of a building, is its own.
+describe('markWindowPanes', () => {
+  const GLASS: [number, number, number, number] = [0.014, 0.065, 0.392, 1];
+  const quad = (x: number, colour: [number, number, number, number]) =>
+    prim({
+      positions: new Float32Array([x, 0, 0, x + 1, 0, 0, x + 1, 1, 0, x, 1, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: colour,
+    });
+
+  it('gives every vertex of one pane the same id, and two panes different ones', () => {
+    const merged = mergeSceneryPrimitives([quad(0, GLASS), quad(3, GLASS)]);
+    markWindowPanes(merged);
+    const id = (v: number) => merged.uvs[v * 3]!;
+    expect(new Set([id(0), id(1), id(2), id(3)]).size).toBe(1);
+    expect(new Set([id(4), id(5), id(6), id(7)]).size).toBe(1);
+    expect(id(0)).not.toBe(id(4));
+    for (let v = 0; v < 8; v += 1) {
+      expect(id(v)).toBeGreaterThan(0);
+      expect(id(v)).toBeLessThan(1);
+      expect(merged.uvs[v * 3 + 2]).toBe(0);
+    }
+  });
+
+  it('leaves walls, and textured vertices, as they were', () => {
+    const merged = mergeSceneryPrimitives([quad(0, [0.5, 0.2, 0.1, 1]), quad(3, GLASS)]);
+    merged.uvs[0] = 0.25;
+    merged.uvs[2] = 1;
+    const before = Array.from(merged.uvs.slice(0, 12));
+    markWindowPanes(merged);
+    expect(Array.from(merged.uvs.slice(0, 12))).toEqual(before);
+  });
+
+  it('keys a pane on where it is, so a rung that repeats the window repeats its id', () => {
+    const a = mergeSceneryPrimitives([quad(3, GLASS)]);
+    const b = mergeSceneryPrimitives([quad(0, [0.5, 0.2, 0.1, 1]), quad(3, GLASS)]);
+    markWindowPanes(a);
+    markWindowPanes(b);
+    expect(a.uvs[0]).toBe(b.uvs[12]);
   });
 });
