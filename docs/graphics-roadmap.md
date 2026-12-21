@@ -1420,6 +1420,9 @@ simplified to the kit rung's triangle count (6,126 / 1,916 LOD1 / 32,000
 HQ). Served from `public/assets/backdrop/woodhill/` behind `kit-woodhill`
 (off). reports/gfx/wh2: a wooded slope instead of bushes; some of the
 mass still shows between the crowns. GPU +0.00 to +0.01 ms.
+Over the nine catalogue shots (reports/gfx/whcat) it changes at most 0.8 %
+of pixels, with no hill different by eye (TAA's run-to-run spread), and no
+shot's GPU time moves: the flag changes only the hills it was made for.
 
 ### Graduation proposal (2026-12-21, awaiting review)
 
