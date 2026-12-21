@@ -1502,6 +1502,18 @@ about 10 levels, as it is meant to. It is the hazy horizon sky reflected at
 a grazing angle, where water reflects almost all of it: right in kind, so
 left as is.
 
+### Long bands on golden water, checked (2026-12-21)
+
+`chase-bank-golden` shows the river crossed edge to edge by long light and
+dark bands. Leave-one-out over the water flags (reports/gfx/str1:
+`water-detail`, `water-fine-ripples`, `water-capillary`,
+`water-reflections`, `water-glint`, and `water-flat-strip` added) leaves
+them in every variant, and the plain engine has them too. They are the base
+surface (`plan/waterWaves.ts`: twelve trains on golden-angle bearings over
+1:10 in wavelength, built against stripes, #734) compressed by the chase
+camera's grazing view, as calm water under a low sun looks in photographs.
+No change.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
