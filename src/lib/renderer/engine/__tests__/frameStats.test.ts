@@ -27,6 +27,18 @@ describe('createFrameStats', () => {
     releaseTelemetry();
   });
 
+  it('publishes each pass\'s GPU time only when the timer times passes (gfx lab)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });
+    stats.bind(targets(['sky', 'postfx']));
+    stats.record(16, false, 0);
+    expect(telemetry.frameStats.passMs).toBeUndefined();
+    stats.bind({ ...targets(['sky', 'postfx']), gpuTimer: { gpuMs: 4, perPass: true, passMs: { sky: 1.5, postfx: 2.5 } } });
+    stats.record(16, false, 0);
+    expect(telemetry.frameStats.passMs).toEqual({ sky: 1.5, postfx: 2.5 });
+    releaseTelemetry();
+  });
+
   it('a frame back from a hidden tab steps the simulation by nothing', () => {
     const telemetry = createTelemetry(() => undefined);
     const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });

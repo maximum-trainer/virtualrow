@@ -50,6 +50,8 @@ const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
 /** GFX_ROUTE=<rownative id>: a recorded course instead of the demo route (`gfx/route.ts`). */
 const ROUTE = process.env.GFX_ROUTE?.trim() || null;
 const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
+/** GFX_PASS_TIMING=1: time every pass on the GPU (empty marker passes; the frame total grows a little). */
+const PASS_TIMING = process.env.GFX_PASS_TIMING === '1';
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 // GFX_MOTION=1: no freeze. The demo ride rows live, so the frame is caught
 // mid-motion (camera, oars, crew): what a temporal effect has to survive.
@@ -90,7 +92,7 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season }) => {
+    ({ lighting, view, freeze, spec, season, passTiming }) => {
       try {
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
@@ -104,6 +106,8 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       // The season follows today's date otherwise, so the same run would
       // look different in December and in June.
       (window as unknown as { __ROWER3D_SEASON?: string }).__ROWER3D_SEASON = season;
+      // GFX_PASS_TIMING=1: the GPU timer stamps after every pass.
+      if (passTiming) (window as unknown as { __ROWER3D_PASS_TIMING?: boolean }).__ROWER3D_PASS_TIMING = true;
     },
     {
       lighting: shot.lighting,
@@ -111,6 +115,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       freeze: MOTION ? null : { progress: shot.progress, time: shot.time },
       spec: variant.spec,
       season: shot.season ?? GFX_DEFAULT_SEASON,
+      passTiming: PASS_TIMING,
     },
   );
 }
@@ -193,14 +198,16 @@ for (const variant of VARIANTS) {
       });
       const gpuMs: number[] = [];
       const cpuMs: number[] = [];
+      const passMs: Record<string, number[]> = {};
       for (let i = 0; i < COST_FRAMES; i += 1) {
         await forceRender(page);
         await page.waitForTimeout(16);
         const frame = await page.evaluate(
-          () => (window as unknown as { __ROWER3D_FRAME_STATS?: { gpuMs?: number; cpuMs?: number } }).__ROWER3D_FRAME_STATS,
+          () => (window as unknown as { __ROWER3D_FRAME_STATS?: { gpuMs?: number; cpuMs?: number; passMs?: Record<string, number> } }).__ROWER3D_FRAME_STATS,
         );
         if (frame?.gpuMs !== undefined) gpuMs.push(frame.gpuMs);
         if (frame?.cpuMs !== undefined) cpuMs.push(frame.cpuMs);
+        for (const [name, ms] of Object.entries(frame?.passMs ?? {})) (passMs[name] ??= []).push(ms);
       }
 
       const probe = await page.evaluate(() => {
@@ -240,6 +247,8 @@ for (const variant of VARIANTS) {
           gpuMsP95: percentile(gpuMs, 0.95),
           cpuMsP50: percentile(cpuMs, 0.5),
           cpuMsP95: percentile(cpuMs, 0.95),
+          // GFX_PASS_TIMING=1: each pass's median GPU time, ms.
+          ...(PASS_TIMING ? { passMsP50: Object.fromEntries(Object.entries(passMs).map(([name, ms]) => [name, percentile(ms, 0.5)])) } : {}),
         },
         pageErrors,
       });

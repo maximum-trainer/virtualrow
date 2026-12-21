@@ -203,6 +203,8 @@ export const createFrameGraph = (
       timer?.writeBegin(encoder, swapView);
       for (const pass of passes) {
         pass.encode(ctx);
+        // Gfx lab: per-pass timing stamps after each pass (off for a rower).
+        if (timer?.perPass) timer.writeMark(encoder, swapView, pass.name);
       }
       timer?.writeEnd(encoder, swapView);
       timer?.resolve(encoder);

@@ -70,7 +70,7 @@ export interface FrameStatsDeps {
 /** What the frame record counts, bound once the frame graph is built. */
 export interface FrameStatsTargets {
   graph: Pick<FrameGraph, 'passes'>;
-  gpuTimer: Pick<GpuFrameTimer, 'gpuMs'> | null;
+  gpuTimer: Pick<GpuFrameTimer, 'gpuMs'> & Partial<Pick<GpuFrameTimer, 'perPass' | 'passMs'>> | null;
   boatPass: Pick<BoatPass, 'boatVisible' | 'ghostVisible'>;
   sceneryMeshPass: Pick<SceneryMeshPass, 'stats'>;
 }
@@ -147,6 +147,7 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
     // #584 AC3: the GPU-side frame time, read back one frame behind by the
     // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
     telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
+    if (gpuTimer?.perPass && gpuTimer.passMs) telemetry.frameStats.passMs = gpuTimer.passMs;
     if (telemetry.frameStats.gpuMs > 0) recordFrameDt(gpuWindow, telemetry.frameStats.gpuMs);
     // #1187 FR5 — a new row gives the governor its chance to recover.
     const row = readRowGeneration();
