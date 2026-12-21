@@ -697,10 +697,27 @@
 
 /* #1631 D4 — a folded phone sheet is the headline alone: no rule under it,
    and room on the right for the handle. */
-@media (max-width: 599px) {
+@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
   .stroke-panel[data-collapsed='true'] .stroke-headline {
     margin-bottom: 0;
     padding: 0 48px 0 0;
     border-bottom: 0;
+  }
+}
+
+/* #1631 D4 — a phone on its side: the corner holds the demo chip and the
+   stage is ~180-400px tall, so the overlay is a sheet there too, on the
+   bar's left, folded to the headline by default. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .row-hud-stroke-panel {
+    position: static;
+    order: 1;
+    width: min(400px, 60%);
+    max-height: 60%;
+    margin: 0 0 0 calc(var(--space-xs) + env(safe-area-inset-left, 0px));
+  }
+
+  .row-hud-strip {
+    order: 2;
   }
 }
