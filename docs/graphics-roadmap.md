@@ -1565,6 +1565,15 @@ low footprint (reports/gfx/ot7, `cockpit-crews-midday` lower left). GPU
 unchanged against ot4 within noise.
 Frame pacing with them: all five tiers held.
 
+Where its cost goes (ot7/ot8): all in `sceneryMesh`, +210-270 k triangles
+in the bank and cockpit shots; HQ rungs play no part (terraces without
+them: the same count). Over the Charles demo the kit buildings' LOD0
+triangles go 228 k → 690 k, spread over every kit building
+(apartments-large +83 k, apartments-medium +75 k, residential-medium +70 k,
+residential-small +69 k, residential-large +63 k, commercial-small +49 k):
+every copy is a whole house with its windows. Hence the proposal from
+`high`.
+
 ### Green walls beside the bridge, checked (2026-12-21)
 
 On `phone-chase-low` both approaches to the road bridge read as flat green
