@@ -225,7 +225,7 @@
   const placeCaption = $derived(
     // #1524 (UX-16) FR2 — not over "Attention" and the first 10 s of a race.
     routes.selectedRoute && !(raceLinked && startIsQuiet(race.phase, race.myGoAtMs, race.serverNowMs))
-      ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
+      ? captionAt(directedPlaces(namedPlaces, ride.direction), ride.mapProgressPercent / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
   // #1181 FR4 — the row screen tells the rower when the live map pipeline
@@ -780,7 +780,7 @@
               <RouteMap
                 route={routes.selectedRoute}
                 highlightMode={true}
-                progressPercent={ride.activityProgressPercent}
+                progressPercent={ride.mapProgressPercent}
                 places={namedPlaces}
                 others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000, ride.direction)}
                 direction={ride.direction}

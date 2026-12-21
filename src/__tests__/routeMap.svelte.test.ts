@@ -140,8 +140,9 @@ describe('RouteMap.svelte', () => {
       render(RouteMap, { route: route(LINE), direction: 'reverse', progressPercent: 40 });
       const el = document.querySelector('.route-map');
       expect(el?.getAttribute('data-start')).toBe('51.52000,-0.08000');
-      // 40 % of 3 points = index 1, counted from the reverse start.
-      expect(el?.getAttribute('data-marker')).toBe('51.51000,-0.09000');
+      // 40 % of the length, by distance, counted from the reverse start:
+      // 80 % of the way down the first of two equal legs.
+      expect(el?.getAttribute('data-marker')).toBe('51.51200,-0.08800');
     });
 
     it('#1476 FR6 — no marker before the row starts', () => {
@@ -168,10 +169,16 @@ describe('RouteMap.svelte', () => {
       expect(document.querySelector('.route-map')?.hasAttribute('data-heading-up')).toBe(false);
     });
 
+    it('the app takes a chosen route’s saved direction, so the map and boat agree', () => {
+      const layout = readFileSync(resolve(__dirname, '../routes/(app)/+layout.svelte'), 'utf8');
+      expect(layout).toMatch(/ride\.adoptSavedDirection\(id\)/);
+    });
+
     it('the row screen map is north-up, not heading-up', () => {
       const page = readFileSync(resolve(__dirname, '../routes/(app)/row/+page.svelte'), 'utf8');
       const map = page.slice(page.indexOf('<RouteMap'), page.indexOf('/>', page.indexOf('<RouteMap')));
-      expect(map).toContain('progressPercent=');
+      // Measured from the rower's own start, laps and part-way starts included.
+      expect(map).toContain('progressPercent={ride.mapProgressPercent}');
       expect(map).not.toMatch(/headingUp/);
     });
 
