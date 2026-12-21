@@ -64,7 +64,11 @@ const GFX_IMPORT_NOW = Date.UTC(2026, 11, 21);
 
 export async function serveGfxRoute(page: Page, id: string): Promise<void> {
   if (!gfxRoutes().includes(id)) throw new Error(`GFX_ROUTE: no recorded course ${id} (have ${gfxRoutes().join(', ')})`);
-  const course = fs.readFileSync(path.join(FIXTURES, 'rownative', `${id}.json`), 'utf8');
+  // The course as the mirror serves it today: `<id>-path.json` where the
+  // course has since gained a traced path (277), so the line, and the
+  // published bundle keyed to it, are the ones a rower gets.
+  const withPath = path.join(FIXTURES, 'rownative', `${id}-path.json`);
+  const course = fs.readFileSync(fs.existsSync(withPath) ? withPath : path.join(FIXTURES, 'rownative', `${id}.json`), 'utf8');
   const osm = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'osm', `${id}.json`), 'utf8')) as { elements: unknown[] };
   await page.addInitScript((athlete) => {
     // A guest rides only pre-baked bundles (#1574) and gets the fallback for
