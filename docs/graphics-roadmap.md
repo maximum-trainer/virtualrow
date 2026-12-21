@@ -1911,6 +1911,9 @@ the low phone) has its page too (`decide/clouds/ab-26`). `treeline-cards` has
 the phone, the side shot near the start and chase-bank-golden).
 `water-crest-ripples` (+0.01 ms) has `decide/ripples/ab-28`: crisper
 near water, a little embossed right under the camera.
+`water-far-calm` (no cost) has `decide/farwater/ab-29`.
+`water-clouds-coarse` and `water-ssr-cull` save time with no visible
+change: group 1 once the phone check is done.
 
 **Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
 (90 s of rowing per tier) built once as shipped and once with
@@ -2026,6 +2029,28 @@ Two savings, both flagged and both changing nothing anyone can see:
 Together about −0.05 ms on phone medium, a tenth of its water pass. The
 rest of the water is the look itself; the next room is in the march's
 step count, not tried yet.
+
+### Ruled bands on far water at a low sun (2026-12-21)
+
+The golden and dusk chase shots had the middle distance of the water ruled
+with regular bright and dark bands, about a third of the frame.
+
+**Not aliasing.** `water-wave-aa` (tried, not kept, aa1) faded each of the
+twelve wave trains as it shrank under 6 → 3 pixels a wavelength, as the
+capillary trains already do. It removed the short trains and left the long
+ones, and the bands grew more regular, not less.
+
+**The long swell flipping the mirrored sky.** Near the horizon the sky's
+brightness changes steeply with elevation, and the Fresnel term at grazing
+angles swings hard with every 2° tilt; each long crest flips the
+reflection between bright and dark. A pixel of real far water averages
+many slopes: its reflection is a calmer surface's.
+
+**`water-far-calm`** (experimental, low, fc1): the sky reflection and the
+Fresnel term take the slope eased from whole at 12 m to 0.35 of it at
+90 m; the shading, glint and SSR march keep their own normals. No cost on
+any shot. The far water becomes an even sheen with soft streaks; the bands
+under 30 m soften but stay. A taste call: `decide/farwater/ab-29`.
 
 ### The rower (2026-12-21)
 
