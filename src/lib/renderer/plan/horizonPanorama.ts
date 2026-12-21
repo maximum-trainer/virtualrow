@@ -206,6 +206,27 @@ const w = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 export const PANORAMA_NORMAL_SHARE = 0.35;
 export const PANORAMA_BLUR_TEXELS = 1.5;
 
+/**
+ * #1615 — the panorama is only true near the horizon. It is baked from
+ * just over the water, so a tree or boathouse near the bake point is baked
+ * high in the band, and the 400 m parallax proxy then lays it on the water
+ * beside the boat as a dark-rimmed patch (laptop, 12-21: switching the
+ * panorama off was the only thing that removed them). Lookups above
+ * {@link PANORAMA_FADE_ELEV_LO_DEG} fade to the sky by
+ * {@link PANORAMA_FADE_ELEV_HI_DEG}; water further than ~50 m from the chase
+ * camera looks lower than that and keeps the far shore in full.
+ */
+export const PANORAMA_FADE_ELEV_LO_DEG = 3;
+export const PANORAMA_FADE_ELEV_HI_DEG = 6;
+export const PANORAMA_FADE_TAN_LO = Math.tan(PANORAMA_FADE_ELEV_LO_DEG * RAD);
+export const PANORAMA_FADE_TAN_HI = Math.tan(PANORAMA_FADE_ELEV_HI_DEG * RAD);
+
+/** How much of the panorama a lookup at elevation tangent `tanUp` keeps (CPU twin of `panoramaAt`'s fade). */
+export const panoramaElevationFade = (tanUp: number): number => {
+  const t = Math.max(0, Math.min(1, (tanUp - PANORAMA_FADE_TAN_LO) / (PANORAMA_FADE_TAN_HI - PANORAMA_FADE_TAN_LO)));
+  return 1 - t * t * (3 - 2 * t);
+};
+
 type Rgb = readonly [number, number, number];
 
 /**
@@ -229,4 +250,6 @@ const PANORAMA_TAN_HALF: f32 = ${w(PANORAMA_TAN_HALF)};
 const PANORAMA_PROXY_RADIUS_M: f32 = ${w(PANORAMA_PROXY_RADIUS_M)};
 const PANORAMA_NORMAL_SHARE: f32 = ${w(PANORAMA_NORMAL_SHARE)};
 const PANORAMA_BLUR_TEXELS: f32 = ${w(PANORAMA_BLUR_TEXELS)};
+const PANORAMA_FADE_TAN_LO: f32 = ${PANORAMA_FADE_TAN_LO.toFixed(6)};
+const PANORAMA_FADE_TAN_HI: f32 = ${PANORAMA_FADE_TAN_HI.toFixed(6)};
 `;
