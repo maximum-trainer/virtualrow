@@ -851,24 +851,6 @@ body {
   cursor: not-allowed;
 }
 
-/* "Change route" — the single door from the Row screen to the Routes screen
-   (issue #219, AC2.2). */
-.btn-change-route {
-  width: 100%;
-  min-height: 44px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  font-weight: 500;
-}
-
-@media (hover: hover) {
-  .btn-change-route:hover {
-    background: var(--color-bg-secondary);
-    border-color: var(--color-border-hover);
-  }
-}
-
 /* ============================================================================
    ROUTES SCREEN (issue #219, R3)
    ============================================================================ */

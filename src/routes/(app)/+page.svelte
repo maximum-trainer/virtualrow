@@ -16,7 +16,6 @@
 <script lang="ts">
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
-  import { goto } from '$app/navigation';
   import { prewarmGpuOnIntent } from '$lib/ui/prewarmGpuOnIntent';
   import {
     externalDistanceNote,
@@ -207,23 +206,10 @@
 <main class="app-main">
   <!-- #1520 (UX-12) FR5 — the page's one h1. -->
   <h1 class="sr-only">Row</h1>
-  {#if !routes.selectedRoute}
-    <!-- #955 FR11 — signed-in athletes land with no route pre-selected; the
-         "Pick a route" CTA routes to `/search`. -->
-    <div class="view-container view-container--routes">
-      <div class="route-pick-cta" data-testid="route-pick-cta">
-        <h2>Pick a route</h2>
-        <p>Choose a course to start your row.</p>
-        <button
-          type="button"
-          class="btn btn-change-route"
-          onclick={() => goto(`${base}/search`)}
-        >
-          Browse routes
-        </button>
-      </div>
-    </div>
-  {:else}
+  <!-- #955 FR11 — signed-in athletes start with no route; the shell sends
+       them to the Routes map rather than an empty "Pick a route" page
+       (landingRedirect.ts). -->
+  {#if routes.selectedRoute}
     {@const route = routes.selectedRoute}
     {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
     {@const extNote = externalDistanceNote(route)}
@@ -376,8 +362,9 @@
 
           <!-- #1006 items 1 + 4 — Start Workout now floats over the map's
                top-right corner (above), and the in-panel Change route
-               button has been removed. The one door to route discovery
-               (#219 AC2.2) remains on the "Pick a route" CTA above. -->
+               button has been removed. Route discovery (#219 AC2.2) is
+               the Routes tab, where a signed-in rower with no route is
+               sent. -->
 
           <!-- Offered to guests always (#219 AC7.2) and to signed-in athletes
                only via the debug-panel override (#453 FR1/FR3/FR7). -->

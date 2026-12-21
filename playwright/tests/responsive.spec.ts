@@ -144,8 +144,8 @@ test.describe('responsive layout', () => {
     // And the demo entry point that a visitor with no hardware needs.
     await expectHitTestable(page, '.btn-try-demo', 'Try a demo row');
     // #1006 item 1 — the in-panel "Change route" button was removed. Route
-    // discovery still has one door, via the "Pick a route" CTA when nothing
-    // is selected.
+    // discovery is the Routes tab, where a signed-in rower with no route
+    // is sent.
   });
 
   test('the routes list is reachable on the Routes screen', async ({ page }) => {
