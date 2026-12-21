@@ -1012,7 +1012,11 @@ flag A/B pages, pass timings and costs on demo shots compared the stack on
 a scene that is not the one rowers see. The real landscape adds 0.05-0.10
 ms GPU per demo shot (reports/gfx/pkdemo vs pkdemo2). Worth re-running
 before any flag graduates: the six blind A/B pages, the leave-one-out cost
-table and the graduation proposal's numbers.
+table and the graduation proposal's numbers. Done for the cost table
+(loo2, below) and for four of the six A/B pages: water, sharpen, glint and
+low sun are re-shot on the landscaped demo in reports/gfx/decide2 (seeds
+31-34). Dusk (a temporary meter-off build) and clouds (lake-course shots,
+which had their landscape) stay in reports/gfx/decide.
 
 Under test the demo now downloads 4.13 MB of scenery at medium against
 `webgpu-scenery-kit-budgets`' 4.0 MB; the forest draw-call test there
