@@ -152,17 +152,9 @@ comparable with later ones.
 `GFX_ROUTE=<id>` imports a recorded rownative course through the Routes
 screen (`playwright/gfx/route.ts`) and rides the demo on it, offline: the
 course from `src/__tests__/fixtures/rownative/`, Overpass answered from
-`src/__tests__/fixtures/osm/<id>.json`, elevations a flat level. Each
+`src/__tests__/fixtures/osm/<id>.json`, elevations a flat level. It rides
+signed in as a placeholder rower: a guest gets map data from pre-baked
+bundles only (#1574), so any other course would draw the fallback. Each
 capture records `pixels.waterDetection` and `pixels.polygonWater`, so a run
-says what the water really drew as.
-
-Limits found on course 1, Lake Quinsigamond (2026-12-21, reports/gfx/lake1-3):
-the OSM recordings are trimmed to what the unit tests need (180 of 3,192
-elements), and on them the app's traced path classifies the course as a
-river (`waterBodyType: river`, no lake outlines) where the unit test, on
-the two-gate route, gets a lake. The ride itself then publishes the
-fallback enrichment (`enrichmentSource: fallback`), not the stored one, so
-the scene is a default-width ribbon. Measuring a lake needs a full
-recording of a lake course and the ride reading the imported route's
-enrichment; until then `GFX_ROUTE` gives the course's line and scenery,
-not its water.
+says what the water really drew as. Course 1 (Lake Quinsigamond) draws as a
+lake with 13 islands through the polygon-water pass.

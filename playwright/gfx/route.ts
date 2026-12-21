@@ -18,6 +18,9 @@ const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 /** The level the elevation stand-in gives every point (Lake Quinsigamond is at about 110 m). */
 const FLAT_ELEVATION_M = 110;
 
+/** The signed-in rower the lab rides as: a placeholder, never a real account. */
+const GFX_ATHLETE = { id: 'i1', name: 'Gfx Lab', email: 'gfx-lab@example.com' };
+
 /** The rownative ids that have both recordings. */
 export const gfxRoutes = (): string[] =>
   fs.readdirSync(path.join(FIXTURES, 'osm'))
@@ -29,13 +32,26 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
   if (!gfxRoutes().includes(id)) throw new Error(`GFX_ROUTE: no recorded course ${id} (have ${gfxRoutes().join(', ')})`);
   const course = fs.readFileSync(path.join(FIXTURES, 'rownative', `${id}.json`), 'utf8');
   const osm = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'osm', `${id}.json`), 'utf8')) as { elements: unknown[] };
-  await page.addInitScript(() => {
+  await page.addInitScript((athlete) => {
+    // A guest rides only pre-baked bundles (#1574) and gets the fallback for
+    // any other course: sign in, as lake-offline.spec.ts does (a seeded user
+    // and refresh token; the token endpoint is stubbed below).
+    (window as unknown as { __AUTH_USER?: unknown }).__AUTH_USER = athlete;
+    sessionStorage.setItem('vr_auth_user', JSON.stringify(athlete));
+    sessionStorage.setItem('vr_auth_refresh_token', 'gfx-refresh-token');
     // The crash-watch fixture refuses the map hosts; Overpass is answered
     // below, so let enrichment ask. Lake outlines on, as the debug panel does.
     (window as unknown as { __E2E_ENRICHMENT_NETWORK?: boolean }).__E2E_ENRICHMENT_NETWORK = true;
     (window as unknown as { __VIRTUALROW_LAKE_OUTLINES?: boolean }).__VIRTUALROW_LAKE_OUTLINES = true;
     localStorage.setItem('virtualrow:debug:lakeOutlines', 'true');
-  });
+  }, GFX_ATHLETE);
+  await page.route('**/proxy/api/oauth/token**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ access_token: 'gfx-access-token', expires_in: 3600, token_type: 'Bearer', athlete_id: 1 }),
+    }),
+  );
   await page.route(`**/rownative/courses/**/${id}.json`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: course }),
   );

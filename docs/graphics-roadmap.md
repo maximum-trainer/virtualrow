@@ -927,11 +927,18 @@ adds 0.02–0.03 ms there.
   the same flags, but its own geometry) and has never been measured. A
   `GFX_ROUTE` needs a mocked rownative course and the water polygons
   from enrichment, as `visual/rr-regatta-routes.spec.ts` does.
-  **Started (2026-12-21):** `GFX_ROUTE` rides a recorded course offline,
-  but the lake does not reach the scene yet: the trimmed recording
-  classifies course 1 as a river, and the demo ride publishes the
-  fallback enrichment, not the imported one (graphics-quality-lab.md,
-  "Other routes"). Whether the second is an app bug is worth an issue.
+  **Built (2026-12-21):** `GFX_ROUTE` rides a recorded course offline,
+  signed in (a guest gets bundles only, #1574, which is why the first
+  try drew the fallback). Its first survey of Lake Quinsigamond found a
+  bug in every build: from 0.35 to 0.55 the boat rowed on grass. The
+  lake's islands are bridged into the outer ring before the ear-clip, to
+  the nearest shore vertex with no visibility test; on this narrow lake
+  it sat across a spit, the bridge crossed the shore, and the clip lost
+  48 of 228 ha. Bridges now go to the nearest vertex they can see,
+  crossing no edge and passing through no vertex of the ring or of an
+  island still to merge (`plan/waterPolygon.ts`, a bug fix, not a flag).
+  The lake is whole (lake8); tests pin the spit case, any scatter of
+  islands (property) and the real lake.
 - A blind A/B page: two frames side by side, the rower picks one. That's the
   final judge for features the numbers disagree on. **Built (2026-12-21):**
   `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes
