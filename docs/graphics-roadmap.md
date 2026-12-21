@@ -215,6 +215,26 @@ a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas
 geometry, not the procedural "billboard cards for trees" that #957 forbids.
 Confirm that reading before the work starts.
 
+#### `bark-natural` (2026-12-21)
+
+Tree trunks on every bank shot read as glowing orange poles. Two reasons:
+the kit writes bark as its sRGB hex (oak `#5A4A3A` is stored as 0.35) and
+the decoder read it as linear light, then lifted it 3.5× (`VEGETATION_ALBEDO_GAIN`,
+from before the crowns had their own rule): a luminance near 1, five times
+the tree's own crown. And a leaf-card tree's trunk also samples its bark
+texture, which carries the same brown again, so the tint is applied twice.
+
+`bark-natural` (experimental, from `low`) decodes the hex to linear, halves
+its saturation, gives it a gain of 1.25 and holds it in [0.06, 0.45]; a
+textured trunk then divides by its texture's linear mean
+(`BARK_TEXTURE_MEAN`, which a test recomputes from the PNGs), so
+texel × colour averages the authored bark and the texture adds only grain.
+Only vertices the kit tags as wood change. Oak is dark under its crown,
+plane and birch stay pale (reports/gfx/bark4): side-bank trunks go from
+(162, 114, 55) to (151, 134, 111). Decode-time only, so no GPU cost.
+Three tunings on the way (bark1-3) were too dark, unchanged (clamped by the
+ceiling) and birch-white.
+
 ### Phase 3: Terrain, with #762, 4–6 weeks
 
 | Flag | What |

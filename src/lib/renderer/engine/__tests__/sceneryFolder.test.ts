@@ -91,3 +91,19 @@ describe('sceneryAssetDirFor (kit-ridges)', () => {
     }
   });
 });
+
+describe('sceneryLookFor', () => {
+  it('tones tier-E as vegetation, with natural bark only under the flag', async () => {
+    const { sceneryLookFor } = await import('../sceneryFolder');
+    expect(sceneryLookFor('tier-e', false)).toBe('vegetation');
+    expect(sceneryLookFor('tier-e', true)).toBe('vegetation-bark');
+  });
+
+  it('leaves tier-F and the rest as before, flag or not', async () => {
+    const { sceneryLookFor } = await import('../sceneryFolder');
+    for (const flag of [false, true]) {
+      expect(sceneryLookFor('tier-f', flag)).toBe('tier-f');
+      expect(sceneryLookFor('tier-d-osm', flag)).toBe('none');
+    }
+  });
+});

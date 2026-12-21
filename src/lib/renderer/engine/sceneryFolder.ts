@@ -3,6 +3,8 @@
  * by its id: the kit tiers by their letter, and a model the monthly llm-cad
  * run generated (`r-<course>-<name>`, #449 FR5) under its course id.
  */
+import type { SceneryLook } from '../../scenery/glbDecodeWorker';
+
 const GENERATED = /^r-(\d+)-/;
 
 export const sceneryFolderFor = (id: string): string => {
@@ -46,3 +48,11 @@ export const sceneryAssetDirFor = (
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
   return `scenery/${sceneryFolderFor(id)}`;
 };
+
+/**
+ * Which tone pass a model's colours take on decode, by its folder: tier-E
+ * vegetation (with the `bark-natural` trunks when the flag is on), tier-F
+ * landscape, everything else as authored.
+ */
+export const sceneryLookFor = (folder: string, barkNatural: boolean): SceneryLook =>
+  folder === 'tier-e' ? (barkNatural ? 'vegetation-bark' : 'vegetation') : folder === 'tier-f' ? 'tier-f' : 'none';
