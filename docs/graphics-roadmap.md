@@ -1143,6 +1143,9 @@ desktop high 2.41 → 2.96 ms (+0.55), phone medium at its real pixel ratio
 the water flags are +0.02–0.03 each. `taa` saves 0.63 ms on desktop high.
 `parkland` on top of the stack: +0.12 desktop high, +0.07 phone medium,
 more than alone because `foliage-cards` dresses each extra tree.
+Frame pacing with the whole stack plus `parkland`, the demo now carrying
+its landscape: every tier passes (p95 16.8–16.9 ms, worst in-row frame
+29–41 ms, none over 50 ms; laptop GPU, Vulkan).
 
 ### Phase 7: Measurement upgrades, when needed
 
