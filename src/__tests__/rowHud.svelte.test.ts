@@ -45,19 +45,32 @@ describe('RowHud.svelte', () => {
     setViewport(1280);
   });
 
+  // #1631 FR1/AC1 — the bottom tile strip is gone; the numbers head the strokes overlay.
+  it('renders no bottom tile strip, only the Pause / End bar', () => {
+    const { container } = render(RowHud, props());
+    expect(container.querySelector('.activity-stats-grid')).toBeNull();
+    expect(container.querySelector('.activity-stat-card')).toBeNull();
+    expect(container.querySelector('.row-hud-strip .btn-end-workout')).not.toBeNull();
+  });
+
+  it('heads the strokes overlay with the numbers (#1631 FR2)', () => {
+    const { getByTestId } = render(RowHud, props());
+    expect(getByTestId('stroke-panel').contains(getByTestId('stroke-panel-headline'))).toBe(true);
+  });
+
   it('shows all six stat tiles on a wide stage', () => {
     setViewport(1280);
     const { container } = render(RowHud, props());
-    const labels = [...container.querySelectorAll('.activity-stat-label')].map((n) => n.textContent);
+    const labels = [...container.querySelectorAll('.stroke-headline-label')].map((n) => n.textContent);
     expect(labels).toEqual(['Split (/500m)', 'SPM', 'Power (W)', 'Heart Rate (bpm)', 'Meters', 'Time']);
   });
 
-  it('drops to four tiles on a phone-width stage', () => {
+  it('shows the phone four and the elapsed time on a phone-width stage', () => {
     setViewport(390);
     const { container } = render(RowHud, props());
-    const labels = [...container.querySelectorAll('.activity-stat-label')].map((n) => n.textContent);
-    // #1251 FR4 — short labels on a phone so none wraps inside a word.
-    expect(labels).toEqual(['Split (/500m)', 'SPM', 'HR (bpm)', 'Meters']);
+    const labels = [...container.querySelectorAll('.stroke-headline-label')].map((n) => n.textContent);
+    // #1251 FR4 — short labels on a phone so none wraps inside a word. #1631 FR2 — time always.
+    expect(labels).toEqual(['Time', 'Split (/500m)', 'SPM', 'HR (bpm)', 'Meters']);
   });
 
   // #1251 D1 — the rower picks the phone tiles, so the grid is told how many
@@ -65,12 +78,13 @@ describe('RowHud.svelte', () => {
   it('tells the grid how many tiles it holds', () => {
     setViewport(390);
     const { container } = render(RowHud, props({ layout: { wide: null, narrow: ['split', 'spm', 'hr'] } }));
-    expect(container.querySelector('.activity-stats-grid')?.getAttribute('data-count')).toBe('3');
+    // Time and distance join the picked three (#1631 FR2).
+    expect(container.querySelector('.stroke-headline')?.getAttribute('data-count')).toBe('5');
   });
 
   it('formats each live number for its tile', () => {
     const { container } = render(RowHud, props());
-    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
     // split 2:00, spm 28, power 187, hr 150, distance rounds 1234.6 -> 1235, time 1:05
     expect(values).toEqual(['2:00', '28', '187', '150', '1235', '1:05']);
   });
@@ -80,11 +94,34 @@ describe('RowHud.svelte', () => {
       RowHud,
       props({ paceSecondsPer500: null, strokeRate: null, power: null, heartRate: null }),
     );
-    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
     expect(values[0]).toBe('--:--'); // split
     expect(values[1]).toBe('--'); // spm
     expect(values[2]).toBe('--'); // power
-    expect(values[3]).toBe('--'); // hr
+    // #1631 FR2 — no heart-rate tile until a heart rate arrives.
+    expect(container.querySelector('[data-metric="hr"]')).toBeNull();
+    expect(values.slice(3)).toEqual(['1235', '1:05']);
+  });
+
+  // #1631 FR2 / AC3 — goal numbers appear on a goal they apply to.
+  it('adds meters remaining and projected finish on a distance goal', () => {
+    const { container } = render(RowHud, { props: props({ target: { kind: 'distance', metres: 2000 } }) });
+    expect(container.querySelector('[data-metric="distanceRemaining"] .stroke-headline-value')?.textContent).toBe('765');
+    expect(container.querySelector('[data-metric="projectedFinish"] .stroke-headline-value')?.textContent).not.toBe('--');
+    expect(container.querySelector('[data-metric="timeRemaining"]')).toBeNull();
+  });
+
+  it('adds time remaining on a time goal', () => {
+    const { container } = render(RowHud, { props: props({ target: { kind: 'time', ms: 20 * 60_000 } }) });
+    expect(container.querySelector('[data-metric="timeRemaining"] .stroke-headline-value')?.textContent).toBe('18:55');
+    expect(container.querySelector('[data-metric="distanceRemaining"]')).toBeNull();
+  });
+
+  it('shows no goal numbers on a free row', () => {
+    const { container } = render(RowHud, props());
+    for (const m of ['distanceRemaining', 'timeRemaining', 'projectedFinish']) {
+      expect(container.querySelector(`[data-metric="${m}"]`)).toBeNull();
+    }
   });
 
   // #1610 FR2 — the heart-rate tile names its training zone and colours by it.
@@ -325,10 +362,10 @@ describe('RowHud.svelte in a race (#1513)', () => {
   it('shows To the line in place of Meters, and race time in the Time tile (FR2, FR3)', () => {
     const { container } = render(RowHud, props({ race: { toTheLineMetres: 312.4, raceElapsedMs: 42_000 } }));
     const tile = (label: string) =>
-      [...container.querySelectorAll('.activity-stat-card')].find((c) => c.querySelector('.activity-stat-label')?.textContent === label);
-    expect(tile('To the line')?.querySelector('.activity-stat-value')?.textContent).toBe('312');
+      [...container.querySelectorAll('.stroke-headline-item')].find((c) => c.querySelector('.stroke-headline-label')?.textContent === label);
+    expect(tile('To the line')?.querySelector('.stroke-headline-value')?.textContent).toBe('312');
     expect(tile('Meters')).toBeUndefined();
-    expect(tile('Time')?.querySelector('.activity-stat-value')?.textContent).toBe('0:42');
+    expect(tile('Time')?.querySelector('.stroke-headline-value')?.textContent).toBe('0:42');
   });
 
   it('hides Pause and Reset while the controls are locked (FR4)', () => {
@@ -414,7 +451,7 @@ describe('RowHud — the Immersive row view (#1605)', () => {
 
   it('FR5: the tiles stay DOM text', () => {
     const { container } = render(RowHud, props({ immersive: true }));
-    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
     expect(values).toContain('2:00');
     vi.useRealTimers();
   });
@@ -496,30 +533,22 @@ describe('RowHud stroke panel (#1607 FR4)', () => {
     return l;
   };
 
-  it('has no button without a stroke log', () => {
-    const { queryByTestId } = render(RowHud, props());
+  // #1631 FR3 / AC2 — no Strokes button, no close: the overlay is up all row.
+  it('has no Strokes button, and the overlay is up from the start', () => {
+    const { queryByTestId, getByTestId } = render(RowHud, props({ strokeLog: new StrokeLog(), strokeVersion: 0 }));
     expect(queryByTestId('stroke-panel-toggle')).toBeNull();
-  });
-
-  it('D1: is closed by default and opens from the HUD button, remembering it', async () => {
-    const { getByTestId, queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1 }));
-    const toggle = getByTestId('stroke-panel-toggle');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(queryByTestId('stroke-panel')).toBeNull();
-    await fireEvent.click(toggle);
     expect(getByTestId('stroke-panel')).toBeTruthy();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).open).toBe(true);
+    expect(getByTestId('stroke-panel').textContent).toContain('Row a stroke to fill the panel.');
+    expect(getByTestId('stroke-panel-headline')).toBeTruthy();
   });
 
-  it('opens again on the next row when it was left open', () => {
-    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: true }));
+  it('ignores a stored closed panel from before #1631', () => {
+    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: false }));
     const { getByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1 }));
     expect(getByTestId('stroke-panel')).toBeTruthy();
   });
 
-  it('hides the small force-curve panel while the stroke panel is open', () => {
-    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: true }));
+  it('FR7: never shows the small force-curve panel beside the overlay', () => {
     const { queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1, forceCurve: [0, 100, 0] }));
     expect(queryByTestId('force-curve-panel')).toBeNull();
   });
