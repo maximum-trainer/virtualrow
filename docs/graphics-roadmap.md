@@ -2148,6 +2148,8 @@ from a floor of 0.4 (0.61 overcast). Overcast frames lose the patches and
 keep their texture (dl1: 15-23 % of pixels past 8 levels); every full-sun
 shot is unchanged and the GPU too (dl2; the low phone's 0.44 % is the TAA
 jitter phase, sub-pixel lines along the railing, dl3-4).
+Frame pacing with the whole stack (50 flags, `water-flat-strip` and
+`water-diffuse-light` added; pace17): 5/5 tiers held.
 
 Also looked at, kept: golden-hour water at full resolution (gs1). Its
 bright crests and dark troughs across the middle distance read as real
