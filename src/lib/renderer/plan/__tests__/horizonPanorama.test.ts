@@ -8,6 +8,7 @@ import {
   PANORAMA_NORMAL_SHARE,
   PANORAMA_WGSL,
   panoramaBlend,
+  panoramaElevationFade,
   panoramaLookupDir,
   panoramaSchedule,
   panoramaSliceViewProj,
@@ -165,5 +166,49 @@ describe('#1600 the far shore reflects as a smeared band (laptop, 12-20)', () =>
     expect(PANORAMA_BLUR_TEXELS).toBeGreaterThanOrEqual(1);
     expect(PANORAMA_WGSL).toContain('const PANORAMA_NORMAL_SHARE: f32');
     expect(PANORAMA_WGSL).toContain('const PANORAMA_BLUR_TEXELS: f32');
+  });
+});
+
+describe('#1615 — near-boat water does not reflect the panorama as patches (laptop, 12-21)', () => {
+  // The chase camera sits ~2.6 m up; the panorama is baked from 0.5 m over
+  // the water, so a near tree or boathouse is baked high in the band and,
+  // parallax-corrected against a 400 m cylinder, lands as a blob on the
+  // water beside the boat. Only near-level lookups (the far shore) are true.
+  const lookupTan = (distance: number): number => {
+    const camH = 2.6;
+    const p: [number, number, number] = [distance, 0, 0];
+    const l = Math.hypot(distance, camH);
+    const r: [number, number, number] = [distance / l, camH / l, 0]; // mirror of the view ray
+    const eye = panoramaEye(0, 0);
+    const d = panoramaLookupDir(p, r, eye);
+    return d[1] / Math.hypot(d[0], d[2]);
+  };
+
+  it('keeps the far shore: water 80 m out reflects the panorama in full', () => {
+    expect(panoramaElevationFade(lookupTan(80))).toBeGreaterThan(0.99);
+  });
+
+  it('drops it beside the boat: water 8–20 m out reflects no panorama', () => {
+    for (const d of [8, 12, 16, 20]) expect(panoramaElevationFade(lookupTan(d))).toBeLessThan(0.01);
+  });
+
+  it('fades smoothly and only one way with elevation', () => {
+    let prev = 1 + 1e-9;
+    for (let t = 0; t < 0.4; t += 0.001) {
+      const f = panoramaElevationFade(t);
+      expect(f).toBeLessThanOrEqual(prev);
+      expect(prev - f).toBeLessThan(0.05);
+      prev = f;
+    }
+  });
+
+  it('the shader scales its lookup by the same fade', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { dirname, join } = await import('node:path');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'passes', 'water.wgsl'), 'utf8');
+    expect(wgsl).toMatch(/smoothstep\(PANORAMA_FADE_TAN_LO, PANORAMA_FADE_TAN_HI, tanUp\)/);
+    expect(PANORAMA_WGSL).toContain('const PANORAMA_FADE_TAN_LO: f32');
+    expect(PANORAMA_WGSL).toContain('const PANORAMA_FADE_TAN_HI: f32');
   });
 });
