@@ -1447,6 +1447,18 @@ pixels, course 1 (lake water) none; GPU unchanged. The lab's course 175
 does not import (start and finish in one place, no traced path); the lab
 now says so at once.
 
+### Pasture parcels, measured and dropped (2026-12-21)
+
+The new canal shot shows the land beyond the Heerenveen canal's banks as
+one even green. A `pasture-parcels` probe dressed meadow ground as long
+parcels (70 x 260-520 m), each mown, regrown or grazed, with ditches along
+their long sides (reports/gfx/pp1, pp2). From the boat the land past the
+bank is a strip a few pixels tall at a grazing angle: the parcels did not
+read, and the one visible change was a pale ditch line slanting across the
+near bank, which looked like a fault. Reverted. What fills that horizon in
+Friesland is upright: farmsteads under their trees, tree rows, church
+towers; that is the kit's and the placement's job, not the ground's.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
