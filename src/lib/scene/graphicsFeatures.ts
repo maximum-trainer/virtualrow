@@ -81,6 +81,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-treeline',
   'kit-woodhill',
   'kit-bridge-detail',
+  'glass-variety',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -294,6 +295,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'glass-variety': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'Each window pane reflects its own share of the sky and about one in five shows drawn blinds, so a facade is not one sheet of identical panes (with scenery-pbr)',
+  },
   'kit-bridge-detail': {
     minTier: 'low',
     phase: 3,
@@ -416,6 +423,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-treeline': partial['kit-treeline'] === true,
   'kit-woodhill': partial['kit-woodhill'] === true,
   'kit-bridge-detail': partial['kit-bridge-detail'] === true,
+  'glass-variety': partial['glass-variety'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

@@ -293,3 +293,58 @@ export const mergeSceneryPrimitives = (
 
 const sameImage = (a: GlbTextureRef, b: GlbTextureRef): boolean =>
   a === b || (a.uri !== undefined && a.uri === b.uri) || (a.bytes !== undefined && a.bytes === b.bytes);
+
+/**
+ * The CPU twin of `sceneryMesh.wgsl`'s `isWindow`: the kit's sentinel glass
+ * (`OSM_COM_GLAZE`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
+ */
+export const isKitWindowColour = (r: number, g: number, b: number): boolean => b > 0.3 && b > g * 4.5 && b > r * 10;
+
+/**
+ * `glass-variety` — numbers each window pane of a kit model: the vertices of
+ * the kit's sentinel glass joined through the triangles they share, so a
+ * pane's face is one group. Each group's `uv.x` is a value in (0, 1) hashed
+ * from its centre, so a rung that repeats the window repeats its id; the
+ * shader hashes it with the instance's seed (`sceneryMesh.wgsl`). Flat
+ * vertices only (`uv.z` 0): a textured one keeps its (u, v). In place.
+ */
+export const markWindowPanes = (mesh: Pick<MergedSceneryMesh, 'positions' | 'indices' | 'colors' | 'uvs'>): void => {
+  const count = mesh.positions.length / 3;
+  const isPane = (v: number): boolean =>
+    mesh.uvs[v * 3 + 2] === 0 && isKitWindowColour(mesh.colors[v * 4]!, mesh.colors[v * 4 + 1]!, mesh.colors[v * 4 + 2]!);
+  const parent = new Int32Array(count).map((_, i) => i);
+  const find = (v: number): number => {
+    let r = v;
+    while (parent[r] !== r) r = parent[r]!;
+    while (parent[v] !== r) {
+      const next = parent[v]!;
+      parent[v] = r;
+      v = next;
+    }
+    return r;
+  };
+  for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
+    const a = mesh.indices[t]!;
+    if (!isPane(a)) continue;
+    const ra = find(a);
+    parent[find(mesh.indices[t + 1]!)] = ra;
+    parent[find(mesh.indices[t + 2]!)] = ra;
+  }
+  const sums = new Map<number, [number, number, number, number]>();
+  for (let v = 0; v < count; v += 1) {
+    if (!isPane(v)) continue;
+    const r = find(v);
+    const acc = sums.get(r) ?? [0, 0, 0, 0];
+    acc[0] += mesh.positions[v * 3]!;
+    acc[1] += mesh.positions[v * 3 + 1]!;
+    acc[2] += mesh.positions[v * 3 + 2]!;
+    acc[3] += 1;
+    sums.set(r, acc);
+  }
+  for (let v = 0; v < count; v += 1) {
+    if (!isPane(v)) continue;
+    const [x, y, z, n] = sums.get(find(v))!;
+    const h = Math.sin((x / n) * 12.9898 + (y / n) * 78.233 + (z / n) * 37.719) * 43758.5453;
+    mesh.uvs[v * 3] = Math.min(0.999, Math.max(0.001, h - Math.floor(h)));
+  }
+};

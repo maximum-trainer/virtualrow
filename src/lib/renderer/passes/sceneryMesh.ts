@@ -65,11 +65,7 @@ export const packMeshParams = (
  * and two packed sRGB colours), 28 floats = 112 B. Mirrors
  * `SceneryInstance` in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
  */
-/**
- * The CPU twin of `sceneryMesh.wgsl`'s `isWindow`: the kit's sentinel glass
- * (`OSM_COM_GLAZE`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
- */
-export const isKitWindowColour = (r: number, g: number, b: number): boolean => b > 0.3 && b > g * 4.5 && b > r * 10;
+export { isKitWindowColour } from '../engine/sceneryMeshBuffers';
 
 export const SCENERY_INSTANCE_BYTES = 112;
 const FLOATS_PER_INSTANCE = SCENERY_INSTANCE_BYTES / 4;
@@ -578,7 +574,8 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n` +
   `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n` +
   // `taa` — the fade dither moves with the jitter (`ditherNoise`).
-  `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n`;
+  `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n` +
+  `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its

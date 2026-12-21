@@ -1514,7 +1514,7 @@ surface (`plan/waterWaves.ts`: twelve trains on golden-angle bearings over
 camera's grazing view, as calm water under a low sun looks in photographs.
 No change.
 
-### Glass variety, measured and dropped for now (2026-12-21)
+### Glass variety (`glass-variety`, 2026-12-21)
 
 From the water every pane of a riverside block is the same: seen
 obliquely, the glass reflects the sky almost whole, so a facade reads as
@@ -1528,6 +1528,17 @@ worse than uniform glass. Reverted, GPU was unchanged. Doing it cleanly
 needs a per-window identity from the build: the `kit-facades` recipe
 writing a value per pane (a UV, say) that the shader hashes instead of a
 world cell. The dusk rooms share the flaw, less visibly in the dark.
+
+Built that way as `glass-variety` (experimental, off, with `scenery-pbr`):
+the decoder numbers each pane (`markWindowPanes`: the sentinel-glass
+vertices joined through their triangles, the group's centre hashed into
+`uv.x`, rung to rung the same), and the shader hashes that with the
+building's seed (`treeSeed`, from where it stands), so a pane is never
+split and no two copies of a model match. The facade kit's windows are
+single boxes 0.9 m or more apart (measured in `d-osm-apartments-*`), so a
+pane id is a window. reports/gfx/gv2: some panes darker, a few blinds;
+subtle at the catalogue's distances, GPU unchanged. The two-tone look of
+many windows in these frames is in the stack without the flag too.
 
 ### Graduation proposal (2026-12-21, awaiting review)
 

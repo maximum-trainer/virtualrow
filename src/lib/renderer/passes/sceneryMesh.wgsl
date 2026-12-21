@@ -78,6 +78,15 @@ const GLASS_REFLECT_MIN = 0.3;
 // The dusk glow by room: the cell size, metres, and the share lit.
 const ROOM_M = 3.0;
 const ROOMS_LIT = 0.4;
+// `glass-variety` — by day each pane reflects its own share of the sky (a
+// sash ajar, a pane not quite plumb), and about one in five shows drawn
+// blinds, pale and dull, so a facade is not one sheet of sky. A pane is
+// told apart by the id the decoder gave it (`markWindowPanes`, uv.x) and
+// the building by its seed, so no pane is split and no two copies match.
+const GLASS_REFLECT_SPREAD = 0.45;
+const GLASS_BLINDS = 0.2;
+const GLASS_BLIND_TINT = vec3<f32>(0.30, 0.28, 0.25);
+const GLASS_BLIND_REFLECT = 0.35;
 // #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
 // a vertex samples it where its `uv.z` is 1.
 @group(1) @binding(3) var albedoTex: texture_2d<f32>;
@@ -406,8 +415,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // The sentinel blue only marks the glass: a pane is dark and nearly
     // neutral (the room behind it), and what shows on it is mostly the
     // sky it reflects. Saturated marker blue read as painted-on windows.
-    let pane = GLASS_TINT * shade;
-    lit = mix(pane, env, clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95));
+    var pane = GLASS_TINT * shade;
+    var reflectK = clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95);
+    if (GLASS_VARIETY) {
+      let ph = fract(sin(in.uv.x * 91.7 + in.treeSeed * 37.3) * 43758.5453);
+      reflectK = reflectK * (1.0 - GLASS_REFLECT_SPREAD * fract(ph * 7.31));
+      if (ph < GLASS_BLINDS) {
+        pane = GLASS_BLIND_TINT * shade;
+        reflectK = reflectK * GLASS_BLIND_REFLECT;
+      }
+    }
+    lit = mix(pane, env, reflectK);
   }
   if (isWindow) {
     let dusk = vegetation.y;
