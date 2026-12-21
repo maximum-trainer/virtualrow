@@ -1297,6 +1297,15 @@ weight; renormalised) and the bilinear blend from the four texels its
 clamp already loads: nine fetches a pixel, down from fourteen. 0.22 to
 0.17 ms (-21 to -26 %), at most 2/255 difference in any pixel (cost3).
 
+TAA used to copy its resolved frame back into the scene target for post-FX
+to read: a full-screen copy every frame. Post-FX now reads the history TAA
+has just written (`setSceneSource`, bind groups cached per history), and
+the copy is gone: 0.05 to 0.07 ms off `taa+postFx` on the phone shots
+(0.33 to 0.28, 0.42 to 0.36), the image identical (copy3 against cost3,
+no pixel differs). One capture of phone-chase-low (copy2) differed on
+edges only; a repeat matched exactly, so that shot's TAA history is not
+fully repeatable from run to run.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

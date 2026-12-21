@@ -92,6 +92,14 @@ export interface PostFxHandle {
   pass: Pass;
   setInputs(inputs: PostFxInputs): void;
   /**
+   * Read this frame's scene from `view` instead of the inputs' scene, or
+   * from the inputs again with `null`. TAA hands over the history it has
+   * just resolved into, which saves a full-screen copy back into the scene
+   * target. `slot` (0 or 1, the history's ping-pong index) keys the bind
+   * groups built for it, so they are still built once per set of inputs.
+   */
+  setSceneSource(view: GPUTextureView | null, slot: number): void;
+  /**
    * #730 VP-12 — stops of exposure the rower's conditions add before
    * tone-mapping. 0 (the default) leaves the composite untouched.
    */
@@ -347,6 +355,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   let dofTarget: EngineTargetTex | null = null;
   let fxaaTarget: EngineTargetTex | null = null;
   let currentInputs: PostFxInputs | null = null;
+  // `setSceneSource`: 0 reads the inputs' scene, 1 and 2 TAA's two histories.
+  let sceneOverride: GPUTextureView | null = null;
+  let sceneSlot = 0;
+  const sceneNow = (inputs: PostFxInputs): GPUTextureView => sceneOverride ?? inputs.sceneView;
   const stats = { encoded: 0, mipsEncoded: 0 };
   let disposed = false;
   // #1149 — bind groups built once per set of inputs, not every frame (12-13
@@ -356,8 +368,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   let bloomUpBinds: GPUBindGroup[] = [];
   let ssaoBind: GPUBindGroup | null = null;
   let ssaoBlurBind: GPUBindGroup | null = null;
-  let luminanceBinds: (GPUBindGroup | null)[] = [null, null];
-  let compositeBinds: (GPUBindGroup | null)[] = [null, null];
+  // Keyed by scene slot × exposure index (3 × 2).
+  let luminanceBinds: (GPUBindGroup | null)[] = [];
+  let compositeBinds: (GPUBindGroup | null)[] = [];
+  let sceneDownBinds: (GPUBindGroup | null)[] = [];
   let dofBind: GPUBindGroup | null = null;
   let fxaaBind: GPUBindGroup | null = null;
   const dropBinds = (): void => {
@@ -365,8 +379,9 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     bloomUpBinds = [];
     ssaoBind = null;
     ssaoBlurBind = null;
-    luminanceBinds = [null, null];
-    compositeBinds = [null, null];
+    luminanceBinds = [];
+    compositeBinds = [];
+    sceneDownBinds = [];
     dofBind = null;
     fxaaBind = null;
   };
@@ -463,7 +478,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       writeDownUniforms(true);
       {
         const dstMip = bloomMips[0];
-        const bind = (bloomDownBinds[0] ??= buildDownBind(currentInputs.sceneView));
+        const bind = (sceneDownBinds[sceneSlot] ??= buildDownBind(sceneNow(currentInputs)));
         const pass = encoder.beginRenderPass({
           label: 'bloom-down-0',
           colorAttachments: [
@@ -568,10 +583,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       meterScratch[1] = exposureReset ? 1 : 0;
       exposureReset = false;
       device.queue.writeBuffer(meterUniforms, 0, meterScratch as BufferSource);
-      const bind = (luminanceBinds[exposureIndex] ??= device.createBindGroup({
+      const bind = (luminanceBinds[sceneSlot * 2 + exposureIndex] ??= device.createBindGroup({
         layout: luminancePipeline.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: currentInputs.sceneView },
+          { binding: 0, resource: sceneNow(currentInputs) },
           { binding: 1, resource: linearSampler },
           { binding: 2, resource: exposureViews[previousIndex]! },
           { binding: 3, resource: { buffer: meterUniforms } },
@@ -593,12 +608,12 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     // Composite. Reads scene + brightest bloom mip (level 0) + LUT + AO +
     // the 1×1 log-luminance texture written above (#574).
     {
-      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0]!.view : currentInputs.sceneView;
+      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0]!.view : sceneNow(currentInputs);
       const aoView = ssaoBlurTarget?.view ?? ssaoTarget?.view ?? lutView; // LUT view as a fallback when SSAO off
-      const bind = (compositeBinds[exposureIndex] ??= device.createBindGroup({
+      const bind = (compositeBinds[sceneSlot * 2 + exposureIndex] ??= device.createBindGroup({
         layout: compositePipeline.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: currentInputs.sceneView },
+          { binding: 0, resource: sceneNow(currentInputs) },
           { binding: 1, resource: linearSampler },
           { binding: 2, resource: bloomView },
           { binding: 3, resource: lutView },
@@ -697,6 +712,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   return {
     pass,
     setInputs,
+    setSceneSource: (view: GPUTextureView | null, slot: number): void => {
+      sceneOverride = view;
+      sceneSlot = view ? 1 + (slot & 1) : 0;
+    },
     setExposureBias,
     dispose: () => pass.dispose(),
     get stats() {

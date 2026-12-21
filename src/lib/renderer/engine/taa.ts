@@ -5,8 +5,8 @@
  * resolve is `passes/taa.wgsl`). Wraps post-FX: `prepareFrame` jitters the
  * frame's projection by a sub-pixel Halton offset (after the CPU has culled
  * with the clean one) and writes the reprojection, and the wrapped pass
- * resolves into a history target and copies the result back into the scene
- * target before post-FX reads it. Nothing else in the frame changes.
+ * resolves into a history target, which post-FX then reads as its scene
+ * (`setSceneSource`). Nothing else in the frame changes.
  */
 import type { FrameContext, Pass } from './frameGraph';
 import type { PostFxHandle, PostFxInputs } from './postFx';
@@ -175,8 +175,13 @@ export const createTaa = (device: GPUDevice, sceneFormat: GPUTextureFormat, post
         pass.setBindGroup(0, bind);
         pass.draw(3);
         pass.end();
-        ctx.encoder.copyTextureToTexture({ texture: target }, { texture: inputs.sceneTexture }, { width: inputs.width, height: inputs.height });
+        // Post-FX reads the resolved frame from the history itself: no
+        // full-screen copy back into the scene target (0.05-0.07 ms on the
+        // phone shots, reports/gfx/copy1).
+        post.setSceneSource(historyViews[current]!, current);
         current = 1 - current;
+      } else {
+        post.setSceneSource(null, 0);
       }
       post.pass.encode(ctx);
     };
@@ -193,6 +198,8 @@ export const createTaa = (device: GPUDevice, sceneFormat: GPUTextureFormat, post
       pass,
       setInputs,
       setExposureBias: (stops: number) => post.setExposureBias(stops),
+      // TAA chooses post-FX's scene itself, every frame.
+      setSceneSource: () => undefined,
       dispose,
       get stats() {
         return post.stats;

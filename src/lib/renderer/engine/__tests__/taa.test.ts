@@ -80,6 +80,7 @@ describe('taa pass', () => {
       calls,
       pass: { name: 'postFx', encode: () => calls.push('post'), dispose: () => calls.push('post-dispose') },
       setInputs: () => calls.push('post-inputs'),
+      setSceneSource: (v: GPUTextureView | null, slot: number) => calls.push(v ? `post-scene-${slot}` : 'post-scene-inputs'),
       setExposureBias: () => undefined,
       dispose: () => calls.push('post-dispose'),
       stats: { encoded: 0, mipsEncoded: 0 },
@@ -90,7 +91,7 @@ describe('taa pass', () => {
     return { ...c, camPos: vec3(...eye) };
   };
 
-  it('resolves, copies back into the scene target, then runs post-FX', async () => {
+  it('resolves into a history, hands it to post-FX as the scene with no copy, then runs post-FX', async () => {
     const device = makeMockDevice();
     const inner = post();
     const handle = await createTaa(device, 'rgba16float', inner);
@@ -99,8 +100,12 @@ describe('taa pass', () => {
     expect(device.__log.createdTextures.filter((t) => t.label.startsWith('taa-history'))).toHaveLength(2);
     handle.prepareFrame(frameOf([0, 2, 0]), 64, 32);
     handle.pass.encode({ encoder: device.createCommandEncoder() } as never);
-    expect(device.__log.textureCopies).toBe(1);
-    expect(inner.calls.at(-1)).toBe('post');
+    expect(device.__log.textureCopies).toBe(0);
+    expect(inner.calls.slice(-2)).toEqual(['post-scene-0', 'post']);
+    // The next frame reads the other history.
+    handle.prepareFrame(frameOf([0, 2, -0.1]), 64, 32);
+    handle.pass.encode({ encoder: device.createCommandEncoder() } as never);
+    expect(inner.calls.slice(-2)).toEqual(['post-scene-1', 'post']);
     expect(device.__log.createdPipelines).toContain('taa');
   });
 
