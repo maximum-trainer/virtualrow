@@ -111,13 +111,15 @@ test.describe('#1574 — a guest rows a pre-baked course', () => {
   test('GR-2: Start needs only a rowing machine, no sign-in and no heart-rate strap', async ({ page }) => {
     await openAsGuest(page);
 
-    const start = page.locator('.btn-start-workout');
+    // #1627 — Start opens the devices pop-up; its Start row needs only the machine.
+    await page.locator('.btn-start-workout').click();
+    const start = page.getByTestId('devices-dialog-start');
     await expect(start).toBeDisabled();
     await page.click('button:has-text("Connect PM5")');
     await expect(start).toBeEnabled({ timeout: 20_000 });
     await expect(start).not.toContainText(/sign in|heart/i);
 
-    await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement | null)?.click());
+    await start.click();
     await expect(page.locator('.activity-view')).toBeVisible({ timeout: 25_000 });
     expect(await enrichmentRequests(page)).toEqual([]);
   });

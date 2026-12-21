@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { SIM_HTTP_PORT, SIM_WS_PORT, useSimServer, releaseSimServer } from '../utils/sim-server';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * #1607 — the live stroke panel, in the browser.
@@ -79,13 +80,17 @@ test.describe('#1607 stroke panel on a replayed PM5 row', () => {
       const wsUp = page.waitForEvent('console', { predicate: (msg) => msg.text().includes('Simulator WS connected'), timeout: 15_000 });
       await page.goto('./');
       await wsUp;
+      await openDevices(page);
       await page.click('button:has-text("Connect PM5")');
       await page.waitForFunction(() => {
         const c = Array.from(document.querySelectorAll('.bluetooth-device-container')).find((el) => String(el.querySelector('.device-name')?.textContent).includes('Concept2 PM5'));
         return String(c?.querySelector('.device-status')?.textContent).includes('Connected');
       }, undefined, { timeout: 20_000 });
-      await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
-      await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement | null)?.click());
+      // #1627 — no strap connected: Start opens the devices pop-up, whose
+      // "Start row" needs only the rower.
+      await closeDevices(page);
+      await page.locator('.btn-start-workout').click();
+      await page.getByTestId('devices-dialog-start').click();
       await expect(page.locator('.activity-view')).toBeVisible({ timeout: 15_000 });
 
       const sequence = FRAMES.map((frame, i) => ({

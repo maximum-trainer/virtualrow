@@ -142,6 +142,9 @@ describe('DevicesDialog', () => {
     expect(session.activeRowerType).toBe('ftms');
     expect(prefs.prefs).toMatchObject({ rowerType: 'ftms', chosen: true });
     expect(getByRole('button', { name: 'Connect FTMS Rower' })).toBeTruthy();
+    // The choice stays while the pop-up is open, so a wrong pick can be undone.
+    await fireEvent.click(getByTestId('device-type-pm5'));
+    expect(session.activeRowerType).toBe('pm5');
   });
 
   it('FR5 — asks for the remembered devices again without the picker on opening', () => {

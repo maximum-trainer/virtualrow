@@ -37,7 +37,11 @@
     { type: 'smartrow', label: 'SmartRow' },
   ];
 
-  const showTypeChoice = $derived(variant === 'profile' || !prefs.prefs.chosen);
+  // A visitor with no choice yet keeps the choice in view while the pop-up is
+  // open, so a wrong pick can be undone there.
+  // svelte-ignore state_referenced_locally
+  const chosenOnOpen = prefs.prefs.chosen;
+  const showTypeChoice = $derived(variant === 'profile' || !chosenOnOpen);
   const showHrChoice = $derived(variant === 'profile');
   const showHr = $derived(prefs.prefs.usesHr);
   const rowerStatus = $derived(
