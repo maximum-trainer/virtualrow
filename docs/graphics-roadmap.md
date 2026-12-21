@@ -932,6 +932,43 @@ gets its blue sky, clouds and ridges back (contrast 20.8); river frames
 come down 10-20 % from the milky lift, dusk reads warmer. Medium and below
 do not meter and are unchanged.
 
+### Graduation proposal (2026-12-21, awaiting review)
+
+A flag graduates by becoming `ready`: it then turns on from its `minTier`
+in the rower's Graphics quality setting, with no new switch. Proposed in
+three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
+"phone" is the laptop GPU at a phone's pixel ratio.
+
+**1. Bug fixes: graduate at their `minTier`, no taste call needed.**
+
+| Flag | minTier | What it fixes | Cost |
+|---|---|---|---|
+| `sky-sun-world` | basic | The low tiers drew the sun at a fixed spot on the screen | none measurable |
+| `boat-waterline` | low | The boat sat on a flat plane under drawn swell | within noise |
+| `water-detail` | low | Regular horizontal wave bands over most of every frame | +0.02-0.03 ms |
+| `kit-ridges` | low | Smooth grey domes on the horizon | within noise |
+| `sky-world` | low | Sky dome out of step with fog and water; clouds slid with the camera | +0.05-0.08 ms |
+| `taa` | medium | Shimmering edges; cheaper than the multisampling it replaces | -0.41 ms high, -0.04 ms phone |
+
+**2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
+`water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
+`water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
+`kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
+`embankment-hedges` and `foliage-cards` (the last two are the dearest:
++0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
+whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
+
+**3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
+the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
+`low-sun-lift`, and the high tier's metering at dusk. `low-clouds` is new
+(+0.05 ms on the low phone) and has no page yet.
+
+**Before any of them:** a check on a real phone (the reference
+and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
+the visual baselines re-recorded with the `visual-baseline` label, which
+needs CI's GPU jobs (gated off until 2027-01-01) or a recording from the
+laptop that the team accepts.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,
