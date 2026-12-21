@@ -72,6 +72,21 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.steps).toBe(4);
   });
 
+  it('#1629 — a row that would hold 30 fps at 85% keeps its tier: the ladder ends without a drop', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    // 20 ms at 0.7 is over a 60 Hz frame; at 85% it would be 20 × (0.85 / 0.7)² = 29.5 ms, inside 33.3 ms.
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 20, cpuMs: 0 });
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade']);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('#1629 — a row that would miss 30 fps at 85% still drops a tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    // 25 × (0.85 / 0.7)² = 36.9 ms.
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 25, cpuMs: 0 });
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
+  });
+
   it('skips cascade shedding where shadows were not measured to cost GPU time', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
     const { actions } = run(g, 0, 60_000, heavy);
@@ -270,9 +285,29 @@ describe('GPU-time governor (#1187 FR5)', () => {
       return { g, actions };
     };
 
-    it('Scenario: 30 ms at medium is over budget, so the next row starts a tier lower', () => {
+    it('Scenario: 30 ms at medium is over the 60 Hz budget, so it softens, but holds 30 fps at 85% and keeps its tier (#1629)', () => {
       const { g } = probe(30);
+      expect(g.renderScale).toBeLessThan(1);
+      expect(g.probeTierDrop).toBe(false);
+    });
+
+    it('Scenario: 50 ms at medium misses 30 fps even at 85%, so the next row starts a tier lower (#1629)', () => {
+      // 50 × 0.85² = 36 ms > 33.3 ms.
+      const { g } = probe(50);
       expect(g.probeTierDrop).toBe(true);
+    });
+
+    it('judges the tier drop by the warm-up median, not upload spikes (#1629, Intel gen-9 laptop)', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        // Median 38 ms (×0.85² = 27.5 ms), with one 70 ms upload frame in ten.
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 38, cpuMs: 0 });
+        t += 16.7;
+        i += 1;
+      }
+      expect(g.probeTierDrop).toBe(false);
     });
 
     it('jumps straight to the render scale the pixel cost says fits, without waiting out 5 s windows', () => {
@@ -285,7 +320,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
       // 20 × 0.85² = 14.5 ms fits.
       const { g } = probe(20);
       expect(g.renderScale).toBe(0.85);
-      expect(g.probeTierDrop).toBe(true);
+      expect(g.probeTierDrop).toBe(false);
     });
 
     it('leaves a scene that fits at full scale alone', () => {
@@ -319,10 +354,27 @@ describe('GPU-time governor (#1187 FR5)', () => {
       expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
     });
 
+    // #1629 — laptop, 21 Dec: Intel's medium warm-up had a median of 32–39 ms
+    // but a p95 of 50–64 ms from a few ~70 ms upload frames. The tier search
+    // reads the median; the p95 still drives the governor's own scale step.
+    it('reports the warm-up median beside its p95', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 30, cpuMs: 0 });
+        t += 16.7;
+        i += 1;
+      }
+      expect(g.probeResult?.p95Ms).toBe(70);
+      expect(g.probeResult?.p50Ms).toBe(30);
+    });
+
     it('reports an untimed warm-up as null', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
       expect(g.probeResult?.p95Ms).toBeNull();
+      expect(g.probeResult?.p50Ms).toBeNull();
     });
 
     // Laptop, 11 Dec (90bede5f): each candidate scene's governor started with
