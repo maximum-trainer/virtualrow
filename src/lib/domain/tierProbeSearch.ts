@@ -9,6 +9,12 @@
  * when none did. Each probe is a whole scene build (seconds of scenery load), so
  * the walk stops at the first tier that answers the question.
  *
+ * #1629 FR1 — given `weights` (each tier's `RENDER_BUDGET.gpuMs`, which says
+ * what one tier's scene costs against another's), one measured scene predicts
+ * the others: the search jumps to the highest tier predicted to fit, and stops
+ * without building a tier predicted over budget by more than
+ * {@link PREDICTION_MARGIN}. Without weights it walks one tier at a time.
+ *
  * Pure: the ride page owns the state and the scene rebuilds.
  */
 
@@ -29,13 +35,29 @@ export type TierProbeStep =
 const rank = (tier: ProbeTier): number => PROBE_TIERS.indexOf(tier);
 const fits = (c: TierCost): boolean => c.p95Ms !== null && c.p95Ms <= c.budgetMs;
 
+/** Each tier's relative GPU cost (#1629: `RENDER_BUDGET[tier].gpuMs`). */
+export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
+
+/**
+ * #1629 — how far over budget a prediction must be before the search trusts
+ * it and skips the build. Real scenes stray from the table's ratios: Dan's
+ * laptop measured medium→high at 1.06× on Intel gen-9 and 1.19× on an RTX
+ * 2070 against the table's 1.5×, so a near miss is built and measured.
+ */
+export const PREDICTION_MARGIN = 1.35;
+
 /** The next tier to build, or the tier to keep. `results` are in the order they were probed. */
-export const nextTierProbe = (start: ProbeTier, results: readonly TierCost[]): TierProbeStep => {
+export const nextTierProbe = (
+  start: ProbeTier,
+  results: readonly TierCost[],
+  weights?: TierCostWeights,
+): TierProbeStep => {
   const last = results[results.length - 1];
   if (!last) return { kind: 'try', tier: start };
   // No timestamps: nothing to compare. Keep the starting tier; the
   // governor's frame-interval fallback looks after the row.
   if (last.p95Ms === null) return { kind: 'pick', tier: start, measured: false };
+  if (weights) return predictedStep(results, last.p95Ms, last, weights);
 
   const tried = new Set(results.map((r) => r.tier));
   const fitting = results.filter(fits).map((r) => r.tier);
@@ -51,4 +73,36 @@ export const nextTierProbe = (start: ProbeTier, results: readonly TierCost[]): T
   const down = PROBE_TIERS[rank(last.tier) - 1];
   if (down !== undefined && !tried.has(down)) return { kind: 'try', tier: down };
   return { kind: 'pick', tier: 'basic', measured: true };
+};
+
+/**
+ * #1629 — the search with a cost table. `lo` is the highest tier that fitted,
+ * `hi` the lowest that did not; the answer lies between. The last measurement
+ * predicts each untried tier there: build the highest predicted to fit, else
+ * the lowest if it is a near miss, else keep `lo` (or basic, when nothing fits:
+ * the render-scale governor looks after a device that cannot hold basic).
+ */
+const predictedStep = (
+  results: readonly TierCost[],
+  lastMs: number,
+  last: TierCost,
+  weights: TierCostWeights,
+): TierProbeStep => {
+  let lo = -1;
+  let hi: number = PROBE_TIERS.length;
+  for (const r of results) {
+    if (fits(r)) lo = Math.max(lo, rank(r.tier));
+    else hi = Math.min(hi, rank(r.tier));
+  }
+  const keep = (): TierProbeStep => ({ kind: 'pick', tier: PROBE_TIERS[Math.max(0, lo)] ?? 'basic', measured: true });
+  const tried = new Set(results.map((r) => r.tier));
+  const candidates = PROBE_TIERS.filter((t) => rank(t) > lo && rank(t) < hi && !tried.has(t));
+  if (candidates.length === 0) return keep();
+  const predict = (t: ProbeTier): number => (lastMs * weights[t]) / weights[last.tier];
+  const fitting = candidates.filter((t) => predict(t) <= last.budgetMs);
+  const jump = fitting[fitting.length - 1];
+  if (jump !== undefined) return { kind: 'try', tier: jump };
+  const nearest = candidates[0];
+  if (nearest !== undefined && predict(nearest) <= last.budgetMs * PREDICTION_MARGIN) return { kind: 'try', tier: nearest };
+  return keep();
 };
