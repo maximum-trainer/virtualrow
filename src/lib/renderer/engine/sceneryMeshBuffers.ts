@@ -17,7 +17,7 @@ import {
   LEAF_CARD_MARK,
   LEAF_CODE_DECIDUOUS,
   LEAF_CODE_EVERGREEN,
-  crownColour,
+  barkColour, crownColour,
   isLeafColour,
 } from '../../scenery/vegetationPalette';
 
@@ -119,6 +119,19 @@ export const scaleMeshColors = (colors: Float32Array, gain: number): Float32Arra
   return out;
 };
 
+/** The third-UV-lane code of a textured vertex (`sceneryMesh.wgsl`: uv.z 1). */
+export const BARK_TEXTURED_MARK = 1;
+
+/** {@link barkColour}, divided by its texture's mean when the vertex is textured. Pure. */
+export const barkNaturalColour = (
+  authored: readonly [number, number, number],
+  textureMean: readonly [number, number, number] | undefined,
+): [number, number, number] => {
+  const bark = barkColour(authored);
+  if (!textureMean) return bark;
+  return [bark[0] / Math.max(textureMean[0], 0.02), bark[1] / Math.max(textureMean[1], 0.02), bark[2] / Math.max(textureMean[2], 0.02)];
+};
+
 /**
  * #847 FR3, FR5 — a kit tree's colours: each leaf vertex takes its species'
  * crown colour at a display-referred brightness and is flagged in the third
@@ -130,6 +143,13 @@ export const vegetationLook = (
   uvs: Float32Array,
   evergreen: boolean,
   roles?: Uint8Array,
+  /** `bark-natural` — wood-tagged vertices take {@link barkColour}, not the 3.5× lift. */
+  barkNatural = false,
+  /**
+   * `bark-natural` — the linear mean of the trunk's bark texture: a textured
+   * wood vertex (uv.z 1) divides by it, so texel × colour averages the bark.
+   */
+  barkTextureMean?: readonly [number, number, number],
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
@@ -137,7 +157,11 @@ export const vegetationLook = (
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c);
-    const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
+    const out = leaf
+      ? crownColour(c)
+      : barkNatural && roles?.[v] === LEAF_ROLE_WOOD
+        ? barkNaturalColour(c, uvs[v * 3 + 2] === BARK_TEXTURED_MARK ? barkTextureMean : undefined)
+        : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
     if (leaf) outUvs[v * 3 + 2] = uvs[v * 3 + 2] === LEAF_CARD_MARK ? code + LEAF_CARD_CODE_OFFSET : code;

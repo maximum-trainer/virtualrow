@@ -148,6 +148,34 @@ export const crownColour = (authored: Rgb): [number, number, number] => {
   return [authored[0] * k, authored[1] * k, authored[2] * k];
 };
 
+/**
+ * `bark-natural` — a trunk's colour. The kit writes bark as its sRGB hex
+ * (oak `#5A4A3A` → 0.35), which the old {@link VEGETATION_ALBEDO_GAIN} path read
+ * as linear light and lifted 3.5×: a luminance near 1, five times its own crown,
+ * which the tone map turned into glowing orange poles. Here the hex is decoded
+ * to linear, desaturated by half (decoding raises the channel ratios), given a
+ * little gain and held in [{@link BARK_LUMA_MIN}, {@link BARK_LUMA_MAX}]: real
+ * bark albedos, oak dark under its crown, plane and birch pale. Tuned in the
+ * lab against the bank shots (reports/gfx/bark1-4). Pure.
+ */
+export const BARK_GAIN = 1.25;
+export const BARK_SATURATION = 0.5;
+export const BARK_LUMA_MIN = 0.06;
+export const BARK_LUMA_MAX = 0.45;
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+export const barkColour = (authored: Rgb): [number, number, number] => {
+  const linear: Rgb = [srgbToLinear(authored[0]), srgbToLinear(authored[1]), srgbToLinear(authored[2])];
+  const l = lum(linear);
+  const target = Math.min(BARK_LUMA_MAX, Math.max(BARK_LUMA_MIN, l * BARK_GAIN));
+  if (l < 1e-6) return [target, target, target];
+  const k = target / l;
+  return [
+    (l + (linear[0] - l) * BARK_SATURATION) * k,
+    (l + (linear[1] - l) * BARK_SATURATION) * k,
+    (l + (linear[2] - l) * BARK_SATURATION) * k,
+  ];
+};
+
 const hash = (x: number, z: number): number => {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);

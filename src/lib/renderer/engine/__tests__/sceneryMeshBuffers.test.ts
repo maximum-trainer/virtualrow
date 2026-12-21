@@ -191,6 +191,43 @@ describe('vegetationLook (#847 FR3, FR5)', () => {
   });
 });
 
+describe('vegetationLook with bark-natural', () => {
+  it('gives wood-tagged vertices barkColour and leaves untagged ones on the old gain', async () => {
+    const { vegetationLook, LEAF_ROLE_WOOD, LEAF_ROLE_UNKNOWN } = await import('../sceneryMeshBuffers');
+    const { barkColour } = await import('../../../scenery/vegetationPalette');
+    const colors = new Float32Array([0.353, 0.29, 0.227, 1, 0.353, 0.29, 0.227, 1]);
+    const roles = new Uint8Array([LEAF_ROLE_WOOD, LEAF_ROLE_UNKNOWN]);
+    const look = vegetationLook(colors, new Float32Array(6), false, roles, true);
+    const bark = barkColour([colors[0]!, colors[1]!, colors[2]!]);
+    for (let c = 0; c < 3; c += 1) expect(look.colors[c]).toBeCloseTo(bark[c]!, 5);
+    expect(look.colors[4]).toBeCloseTo(Math.fround(0.353) * VEGETATION_ALBEDO_GAIN, 4);
+  });
+
+  it('divides a textured trunk by its texture mean, so texel x colour averages the bark', async () => {
+    const { vegetationLook, LEAF_ROLE_WOOD, BARK_TEXTURED_MARK } = await import('../sceneryMeshBuffers');
+    const { barkColour } = await import('../../../scenery/vegetationPalette');
+    const mean = [0.2, 0.13, 0.07] as const;
+    const colors = new Float32Array([0.6, 0.55, 0.44, 1, 0.6, 0.55, 0.44, 1]);
+    const uvs = new Float32Array([0, 0, BARK_TEXTURED_MARK, 0, 0, 0]);
+    const look = vegetationLook(colors, uvs, false, new Uint8Array([LEAF_ROLE_WOOD, LEAF_ROLE_WOOD]), true, mean);
+    const bark = barkColour([colors[0]!, colors[1]!, colors[2]!]);
+    for (let c = 0; c < 3; c += 1) {
+      expect(look.colors[c]! * mean[c]!).toBeCloseTo(bark[c]!, 5);
+      expect(look.colors[4 + c]).toBeCloseTo(bark[c]!, 5);
+    }
+  });
+
+  it('changes nothing with the flag off', async () => {
+    const { vegetationLook, LEAF_ROLE_WOOD } = await import('../sceneryMeshBuffers');
+    const colors = new Float32Array([0.353, 0.29, 0.227, 1]);
+    const roles = new Uint8Array([LEAF_ROLE_WOOD]);
+    expect(Array.from(vegetationLook(colors, new Float32Array(3), false, roles).colors)).toEqual(
+      Array.from(vegetationLook(colors, new Float32Array(3), false, roles, false).colors),
+    );
+    expect(vegetationLook(colors, new Float32Array(3), false, roles).colors[0]).toBeCloseTo(Math.fround(0.353) * VEGETATION_ALBEDO_GAIN, 4);
+  });
+});
+
 describe('leaf-card crowns (foliage-cards, docs/graphics-roadmap.md)', () => {
   const atlas = { uri: '../../flora/leaf-cards.png' };
   const quad = (over: Partial<GlbPrimitive>): GlbPrimitive =>

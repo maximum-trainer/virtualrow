@@ -14,9 +14,17 @@
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
 import { mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
+import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
+
+/** `bark-natural` — the mean of the kit tree's bark texture, when it has one. */
+const barkMeanFor = (kitId: string): readonly [number, number, number] | undefined => {
+  const family = barkFamilyFor(kitId);
+  return family ? BARK_TEXTURE_MEAN[family] : undefined;
+};
 
 /** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
-export type SceneryLook = 'none' | 'vegetation' | 'tier-f';
+/** `vegetation-bark` is `vegetation` with the `bark-natural` flag's trunks. */
+export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | 'tier-f';
 
 export interface GlbDecodeRequest {
   type: 'decode';
@@ -119,8 +127,8 @@ export const decodeSceneryGlb = async (
   // tier-e, stone/scree gets a milder TIER_F_ROCK_GAIN so the hills stop
   // reading as a blotchy, ACES-crushed halftone against the sky.
   const toned =
-    look === 'vegetation'
-      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles)
+    look === 'vegetation' || look === 'vegetation-bark'
+      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
       : look === 'tier-f'
         ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
         : { colors: merged.colors, uvs: merged.uvs };
