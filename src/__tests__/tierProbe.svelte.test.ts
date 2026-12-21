@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene, type TierProbeOptions } from '../lib/ui/tierProbe.svelte';
+import { AUTO_TIER_PROBE_POLICY, RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene, type TierProbeOptions } from '../lib/ui/tierProbe.svelte';
 import type { ProbeTier } from '../lib/domain/tierProbeSearch';
 
 const B = 1000 / 60;
@@ -210,5 +210,21 @@ describe('the device check reads the warm-up median (#1629 laptop pass 2)', () =
     // Low runs at the screen's real 60 Hz: every scene is now judged against 16.7 ms.
     probe.report({ p95Ms: 26, p50Ms: 21, budgetMs: B });
     expect(probe.tier).toBe('basic'); // predicted 14 ms
+  });
+});
+
+describe("Auto's 30 fps / 85% target (#1629, Dan 21 Dec)", () => {
+  it('is 33.3 ms at 85% resolution', () => {
+    expect(AUTO_TIER_PROBE_POLICY.minBudgetMs).toBeCloseTo(1000 / 30, 5);
+    expect(AUTO_TIER_PROBE_POLICY.renderScale).toBe(0.85);
+  });
+
+  it("Intel gen-9 at a 38.6 ms medium median (laptop pass 2) keeps medium once high misses", () => {
+    const { probe, picks } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, policy: AUTO_TIER_PROBE_POLICY });
+    probe.begin();
+    probe.report({ p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 });
+    expect(probe.tier).toBe('high');
+    probe.report({ p95Ms: 80, p50Ms: 52, budgetMs: B });
+    expect(picks).toEqual([{ tier: 'medium', measured: true }]);
   });
 });
