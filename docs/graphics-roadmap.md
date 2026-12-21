@@ -1119,9 +1119,25 @@ with the installed Rollup, so a toolchain that folds it again turns CI red.
 This was in production too: every ride drew the box. Side shot after:
 reports/gfx/hullfix.
 
-The A/B also showed that the lab's frozen frames on course 237 sometimes
-catch the far scenery before it has streamed in (150 k against 800 k
-triangles for the same shot, on either Rollup), which is next.
+### The lab raced the course's map data (2026-12-21, fixed)
+
+The Rollup A/B showed the same course-237 shot at 150 k triangles in one
+run and 800 k in the next, with one bridge or three, on either Rollup.
+Not streaming and not a late swap: the scene was fixed from its first
+frame. Test mode does not rebuild the scene when a route's enrichment
+lands after the ride started (#753 FR5; production does, with a
+cross-fade), so every lab shot on a recorded course kept whichever scene
+won the race against its enrichment. `RoutesStore.mapDataPending()` now
+counts what the selected route still waits on (the line being traced, the
+enrichment, a long course's chunk streams), published under test seams as
+`__ROUTE_MAP_DATA_PENDING`, and the lab starts the ride once it has read 0
+for two seconds. Two runs of the 237 chase survey now match triangle for
+triangle, every shot with its three bridges (reports/gfx/chk-mda,
+chk-mdb). **`GFX_ROUTE` comparisons from before this (svc*, sw277*, the
+237 and 257 sweeps) may differ between variants by that race alone**; the
+default shots ride the demo course from its bundle and were not affected.
+The full course costs about 0.25 ms more GPU than the sparse one did on
+this laptop (1.39 against 1.14 ms p50 at high, 640×360).
 
 ### Candidate: the water right under the camera (2026-12-21)
 
