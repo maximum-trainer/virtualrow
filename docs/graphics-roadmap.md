@@ -111,6 +111,7 @@ with the others.
 | `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
 | `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
 | `taa-sharpen` | A clamped sharpen after the TAA resolve (added) | TAA's blend of jittered frames softens a still frame; +0.03 ms |
+| `water-glint` | The near sun glint as sparkles from tilted facets (added) | A phone looking down into the glint saw one soft blob; +0.02 ms |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
@@ -843,6 +844,19 @@ engine's own sun lobe and glitter (in the plain engine too, blot1: not
 a field of fine sparkles, not a blob; a sparkle-field glint (many tiny
 sun images from the ripple normals, fading with distance) is the
 candidate, and an art call.
+
+Built as `water-glint` (**experimental**, from `basic`; `water.wgsl`):
+within 12 m of the camera (fading out by 30 m) the broad lobe gives way to
+facets, one in about half of the cells, each tilted at random by up to
+0.2, lit by a lobe twice as tight, a round point at a random spot with a
+random size; a quarter of the broad lobe stays under them as a sheen, so
+the glint still reads as one region. A cell is at least 6 px across
+(`fwidth`), so no facet can shimmer. The first try put a point in every
+cell, centred: it read as an LED panel (glint1); points under a pixel lost
+the glint (glint2). On glint3 the blob is a sheen with scattered sparkles;
+at dusk the glare at the frame's edge breaks into fine sparkles too.
+Rowing live (glint5) shows no flicker. GPU +0.01–0.03 ms on every shot
+(glint4). Blind page: `reports/gfx/decide/glint/`.
 
 ### Cost of the stack, leave-one-out (2026-12-21)
 

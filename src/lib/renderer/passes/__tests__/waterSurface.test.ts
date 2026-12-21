@@ -316,3 +316,28 @@ describe('water-flat-strip: no folds where the swell tilts the strip triangles',
     expect(water).toContain('let dy = select(waterSwell(position.xz, frame.time), 0.0, WATER_FLAT_STRIP);');
   });
 });
+
+describe('water-glint: the near sun glint breaks into sparkles, not a blob', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_GLINT: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-glint').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_GLINT: bool = true;');
+  });
+
+  it('sizes the facets by the pixel footprint, so none shrinks below a few pixels', () => {
+    expect(water).toMatch(/let glintCell = max\(GLINT_CELL_M, glintFootprint \* GLINT_CELL_PX\)/);
+    // fwidth only in uniform control flow: before any branch on varying data.
+    const fw = water.indexOf('let glintFootprint = length(fwidth(in.worldXZ));');
+    expect(fw).toBeGreaterThan(0);
+    expect(fw).toBeLessThan(water.indexOf('if (fx.flags.x > 0.5 && camDist < 120.0)'));
+  });
+
+  it('swaps the broad lobe for the facet sparkle near the camera only', () => {
+    expect(water).toMatch(/lobe = mix\(lobe, sparkle, glintNear\)/);
+    expect(water).toMatch(/let glintNear = 1\.0 - smoothstep\(GLINT_NEAR_M, GLINT_FAR_M, camDist\)/);
+  });
+});
