@@ -180,3 +180,21 @@ describe('which route the ride page builds during the device check (#1629)', () 
     expect(probeScene({ searching: true, selected, fixed: null, fixedReady: false })).toEqual({ route: selected, measure: true });
   });
 });
+
+describe('the device check reports what it measured (#1629, laptop AC1)', () => {
+  it('publishes each measured tier, the budget and the pick', () => {
+    const seen: unknown[] = [];
+    const { probe } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, publish: (s) => seen.push(s) });
+    probe.begin();
+    probe.report({ p95Ms: 50, budgetMs: 34 }); // basic predicted 25 ms: build it
+    expect(seen.at(-1)).toEqual({ results: [{ tier: 'medium', p95Ms: 50, budgetMs: 34 }], picked: null });
+    probe.report({ p95Ms: 40, budgetMs: 34 }); // basic over too: keep basic
+    expect(seen.at(-1)).toEqual({
+      results: [
+        { tier: 'medium', p95Ms: 50, budgetMs: 34 },
+        { tier: 'basic', p95Ms: 40, budgetMs: 34 },
+      ],
+      picked: { tier: 'basic', measured: true },
+    });
+  });
+});
