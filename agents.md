@@ -4,7 +4,7 @@ This document defines the codebase architecture and the implementation disciplin
 
 ## What this is
 
-A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
+A browser-based rowing simulator. A rower connects a Concept2 PM5, a WaterRower SmartRow pulley or an FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
 
 Stack: Svelte 5 + SvelteKit 2 (adapter-static), TypeScript (full strict set in `tsconfig.app.json`, #892), Vite 7, a hand-written WebGPU engine (WGSL compute + render, no third-party 3D framework) under `src/lib/renderer/`, Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence (`workers/api/`, see [docs/d1.md](docs/d1.md)), intervals.icu OAuth 2.0 PKCE via a CORS proxy Worker, Vitest 3 (jsdom, + `fast-check` property tests), Playwright. The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31 (§3D scene composition below) — the engine is now the live renderer.
 
@@ -40,6 +40,7 @@ A `Services` aggregate interface gathers all ports. Real service instances are i
 |---|---|---|
 | PM5 BLE | `bluetoothService` | Wraps vendored `pm5-base.js`; parses general/additional/multiplexed status into `PM5Data` |
 | FTMS BLE | `ftmsBluetoothService` | Standard FTMS 0x1826 rower; parses bitfield Rower Data into the same `PM5Data` shape |
+| SmartRow BLE | `smartRowBluetoothService` + `smartRowClient` | WaterRower SmartRow pulley through vendored Rowing Bridge (`vendor/rowing-bridge.js`, MIT); maps measurements into `PM5Data`, baselines the warm-up so the clock starts on the first new stroke, publishes a relative (uncalibrated) force curve for display only |
 | Heart rate BLE | `heartRateBluetoothService` | HR Service 0x180D; ring buffer of 1200 samples; exposes `simulateSample()` for test injection |
 | Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from rownative.icu; calculates polyline distance |
 | Route enrichment | `routeEnrichmentService` | Fetches elevations (Open-Meteo) and land-use (Overpass), each settled on its own (#741 FR1); builds 50m segment profiles; caches in localStorage with 7-day TTL |
@@ -247,7 +248,7 @@ See §6 for the full gate and its escape hatches.
 
 - **New view-level state belongs in a route's `+page.svelte` or a co-located `.svelte.ts` rune module.** Keep cross-view state in the `Services` DI aggregate or in context set at the root layout, not scattered through components.
 
-- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js` or `src/lib/adapters/ftmsBluetoothService.ts`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
+- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js`, `src/lib/adapters/ftmsBluetoothService.ts` or (SmartRow) `src/lib/vendor/rowing-bridge.js`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
 
 - **Coordinate order is [lng, lat] in GeoJSON** (RFC 7946) and `{ lat, lng }` in internal `Coordinate` types. Never mix them. Exporters must flip; importers must flip back.
 
