@@ -135,6 +135,10 @@ fn panoramaAt(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
   if (fwd <= 1e-6) { return vec4<f32>(0.0); }
   let tanUp = d.y / fwd;
   if (tanUp > PANORAMA_TAN_TOP) { return vec4<f32>(0.0); }
+  // #1615 — only near-level lookups are true; higher up the band holds
+  // near scenery that the proxy lays on the water beside the boat.
+  let fade = 1.0 - smoothstep(PANORAMA_FADE_TAN_LO, PANORAMA_FADE_TAN_HI, tanUp);
+  if (fade <= 0.0) { return vec4<f32>(0.0); }
   let dims = vec2<f32>(textureDimensions(panoTex));
   let half = 0.5 * PANORAMA_SLICES / dims.x;
   let local = clamp(0.5 + 0.5 * right / fwd / PANORAMA_TAN_HALF, half, 1.0 - half);
@@ -154,7 +158,7 @@ fn panoramaAt(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
     );
     acc = acc + textureSampleLevel(panoTex, kelvinSampler, uv, 0.0);
   }
-  return acc / 9.0;
+  return acc * (fade / 9.0);
 }
 
 // #1601 — (metres to the shore, canopy cover) at `p`; (1e3, 0) off the field.
