@@ -781,6 +781,8 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(glassBranch).toContain('if (GLASS_VARIETY) {');
     expect(glassBranch).toContain('let ph = fract(sin(in.uv.x * 91.7 + in.treeSeed * 37.3) * 43758.5453);');
     expect(glassBranch).not.toContain('worldPos');
+    // The dusk rooms light by the pane too under the flag, so no window is half lit.
+    expect(sceneryMeshWgsl).toMatch(/let h = select\(\s*fract\(sin\(dot\(cell,[^;]*fract\(sin\(in\.uv\.x \* 53\.1 \+ in\.treeSeed \* 19\.7\)[^;]*GLASS_VARIETY,\s*\);/);
     // `bank-detail` carries its grass onto the kit's grassy ground.
     const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
     expect(sceneryFeatureWgsl(bank)).toContain('const KIT_GRASS: bool = true;');
