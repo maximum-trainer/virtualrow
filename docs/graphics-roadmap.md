@@ -1590,6 +1590,24 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### `water-crest-ripples` (2026-12-21)
+
+The follow-up to the probe below. Each fine-ripple octave is ridged,
+0.5 − |n − 0.5|, so its slope is the noise slope turned by
+−sign(n − 0.5): creased along every n = 0.5 line, sharp crests between
+broad troughs. One extra noise value per octave; the CPU twin
+(`rippleSlope(…, crest)`, `rippleHeight`) is pinned against finite
+differences of the height.
+
+Lab cr1 (full stack, with and without): a few metres out on the phone and
+on the canal the glints come finer and crisper; under the camera a sharp
+relief replaces the blobs, if a little embossed up close, with a few faint
+straight creases. GPU +0.006 to +0.014 ms. Stretched along the wind as a
+probe (cr2, 1.6 : 0.6 before the octave turn) they read as diagonal
+scratches: not kept. On the A/B list (`decide/ripples/ab-28`): a mixed gain
+right under the camera, so the call is a look one. Pacing (pace12, full
+stack with it and `depth-near`): all five tiers pass.
+
 ### Soft near water on the phone, probed (2026-12-21)
 
 On `phone-chase-medium` the water under the boat reads as soft, dark
