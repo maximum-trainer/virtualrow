@@ -231,6 +231,18 @@ export interface EngineRoute {
   landCoverSummary?: LandCoverSummary;
   /** #763 FR9 — what the real terrain put on the horizon. */
   reliefSummary?: ReliefPlan['summary'];
+  /**
+   * #1181 FR6 — how far the real land around the route rises, metres
+   * (`realReliefMeters`), or null without data. The `flat-horizon` flag
+   * reads it (`scenery/flatHorizon.ts`).
+   */
+  horizonReliefM?: number | null;
+  /**
+   * #725 VP-07 FR4 — whether the backdrop ring's ridges (`RING_RIDGE_ID`)
+   * are invented: true without real terrain, when any `f46` on the route is
+   * the ring's and not a hill the elevation data put there.
+   */
+  ringRidgesInvented?: boolean;
   /** #765 FR10 — what the map's built form put in the scene. */
   builtSummary?: BuiltFormPlan['summary'] & { source: 'network' | 'cache' | 'bundle' | 'unavailable' };
   /** #885 FR6 — the tier budget each real-map layer was planned to. */
@@ -1032,6 +1044,8 @@ export const toEngineRoute = (
       ? { landCover: fromLandscape.landCover, landCoverSummary: { ...fromLandscape.summary, woodlandTrees, woodlandBlocks } }
       : {}),
     ...(relief ? { reliefSummary: relief.summary } : {}),
+    horizonReliefM: reliefMeters,
+    ringRidgesInvented: !realTerrain,
     // #885 FR6 — the budgets above, so a browser spec holds each layer to
     // the number the plan used rather than a copy of it.
     layerBudgets: {

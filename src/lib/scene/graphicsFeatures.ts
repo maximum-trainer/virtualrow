@@ -77,6 +77,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bark-natural',
   'ramp-turf',
   'upscale-sharp',
+  'flat-horizon',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -276,6 +277,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The canvas at the screen\'s own pixels, the scene drawn at the tier\'s budget and upscaled with a sharp bicubic instead of the browser\'s bilinear stretch, so a phone frame is not soft',
   },
+  'flat-horizon': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'experimental',
+    summary: 'Where the map shows the land around a route is flat (under 40 m of relief), the distant rows are tree lines and skylines, not hills',
+  },
   'wake-natural': {
     minTier: 'low',
     phase: 4,
@@ -370,6 +377,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bark-natural': partial['bark-natural'] === true,
   'ramp-turf': partial['ramp-turf'] === true,
   'upscale-sharp': partial['upscale-sharp'] === true,
+  'flat-horizon': partial['flat-horizon'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,
