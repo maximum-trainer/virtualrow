@@ -158,3 +158,13 @@ bundles only (#1574), so any other course would draw the fallback. Each
 capture records `pixels.waterDetection` and `pixels.polygonWater`, so a run
 says what the water really drew as. Course 1 (Lake Quinsigamond) draws as a
 lake with 13 islands through the polygon-water pass.
+
+An imported course's id is the time of its import, and the bank scenery's
+seeds come from the id, so each import dresses the banks differently. The
+lab pins `Date.now` for the import alone, so every capture of a course is
+the same scene (three captures of one shot are pixel-identical); before,
+one capture in eleven caught a stretch of skyline strips the others did
+not have. Two limits remain: the landscape layer (#762: terrain, land
+cover, built form) never lands in the lab, so a route draws the invented
+backdrop ring (#725) a rower without the landscape sees; and a variant
+run is a fresh import each time, so it costs the import's minute.
