@@ -183,3 +183,14 @@ land cover, built form), as a rower on the course gets it: the lab fetches
 (ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE=0` rides
 without, on the invented backdrop ring (#725). A variant run is a fresh
 import each time, so it costs the import's minute.
+
+## Shot changes
+
+- 2026-12-21: `chase-bridge-midday` and `chase-bridge-dusk` moved from
+  progress 0.25 to 0.29. Bridges are now placed by distance along the
+  course rather than route point index (96c43002), which moved the demo's
+  River Street Bridge from 0.26 to 0.311; at 0.25 the shots no longer
+  framed it. Their frames from earlier runs are not comparable with later
+  ones, and nor are the other demo shots that saw that bridge
+  (`bow-crew-midday`, `cockpit-crews-midday`, `phone-chase-low`,
+  `side-bank-overcast`).

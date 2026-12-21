@@ -53,12 +53,15 @@ export const GFX_SHOTS: readonly GfxShot[] = [
   // water; these are the points where a bank, a bridge or buildings reach the
   // frame. The report's `top` band is where the world shows.
   {
+    // 0.29, not 0.25, since crossings are placed by distance along the
+    // course (96c43002): River Street stood at 0.26 by point index and is at
+    // 0.311 in fact. Runs before that commit are not comparable here.
     id: 'chase-bridge-midday',
     focus: 'Bridge and the buildings beyond it, high sun',
     tier: 'high',
     lighting: 'midday',
     view: 'chase',
-    progress: 0.25,
+    progress: 0.29,
     time: 12.5,
     viewport: DESKTOP,
   },
@@ -131,7 +134,7 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     tier: 'high',
     lighting: 'dusk',
     view: 'chase',
-    progress: 0.25,
+    progress: 0.29,
     time: 12.5,
     viewport: DESKTOP,
   },
