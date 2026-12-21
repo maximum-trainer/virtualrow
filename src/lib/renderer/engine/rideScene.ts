@@ -130,6 +130,7 @@ import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCap
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import { createTaa, taaSharpen, withoutTaa } from './taa';
+import { exposureKeyFor } from './postFxMath';
 import {
   conditionsToFrameLighting,
   isLightingConditions,
@@ -753,7 +754,7 @@ export const createRideScene = async (
     oarSplashPassPending,
     puddlePassPending,
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures) }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures), exposureKey: exposureKeyFor(opts.graphicsFeatures) }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);

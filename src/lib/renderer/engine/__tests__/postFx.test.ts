@@ -217,3 +217,12 @@ describe('TAA sharpen (taa-sharpen)', () => {
     expect((await compositeWrites(-1))?.[7]).toBe(0);
   });
 });
+
+describe('composite exposure key (water-body)', () => {
+  it('writes the key into the composite shader', async () => {
+    const { compositeWgslFor } = await import('../postFx');
+    expect(compositeWgslFor(0.3)).toContain('const EXPOSURE_KEY: f32 = 0.3;');
+    expect(compositeWgslFor(0.132)).toContain('const EXPOSURE_KEY: f32 = 0.132;');
+    expect(compositeWgslFor(0.132)).not.toContain('const EXPOSURE_KEY: f32 = 0.30;');
+  });
+});
