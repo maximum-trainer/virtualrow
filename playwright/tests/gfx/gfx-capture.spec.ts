@@ -55,6 +55,11 @@ const PASS_TIMING = process.env.GFX_PASS_TIMING === '1';
 /** GFX_SKIP_PASSES=water,boat: leave those passes out of every frame, to see which draws a stray shape. */
 const SKIP_PASSES = (process.env.GFX_SKIP_PASSES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
+/**
+ * GFX_APPEARANCE='{"top":"red","hat":"cap"}': the rower's appearance
+ * preference, stored before the page loads (`virtualrow:appearance:v2`).
+ */
+const APPEARANCE = process.env.GFX_APPEARANCE?.trim() || null;
 // GFX_MOTION=1: no freeze. The demo ride rows live, so the frame is caught
 // mid-motion (camera, oars, crew): what a temporal effect has to survive.
 // Not comparable pixel for pixel between variants; judge it by eye.
@@ -94,8 +99,9 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming, skipPasses }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance }) => {
       try {
+        if (appearance) localStorage.setItem('virtualrow:appearance:v2', appearance);
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
         // Pins the whole flag set the same way the 🐛 panel does; `none,...`
@@ -121,6 +127,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       season: shot.season ?? GFX_DEFAULT_SEASON,
       passTiming: PASS_TIMING,
       skipPasses: SKIP_PASSES,
+      appearance: APPEARANCE,
     },
   );
 }
