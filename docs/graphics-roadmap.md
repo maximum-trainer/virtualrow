@@ -2148,6 +2148,14 @@ from a floor of 0.4 (0.61 overcast). Overcast frames lose the patches and
 keep their texture (dl1: 15-23 % of pixels past 8 levels); every full-sun
 shot is unchanged and the GPU too (dl2; the low phone's 0.44 % is the TAA
 jitter phase, sub-pixel lines along the railing, dl3-4).
+Surveyed: the desktop side and stern views at overcast (surv-oc-desk,
+20 frames). Clean: no seams, floating objects or sunlit patches; the far
+water's silver streaks are the grazing Fresnel under a bright even sky, as
+on real overcast water. The side frames show the bank at their top edge:
+at 640x360 the HUD insets leave a stage 18.7° tall, and the camera puts the
+horizon 30 % up the stage as #733 asks; the lab draws no HUD over the
+strip above it, so that is the capture, not the camera.
+
 Frame pacing with the whole stack (50 flags, `water-flat-strip` and
 `water-diffuse-light` added; pace17): 5/5 tiers held.
 
