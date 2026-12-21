@@ -153,3 +153,34 @@ describe('post-fx bind groups are built per set of inputs, not per frame (#1149)
     handle.dispose();
   });
 });
+
+describe('post-fx reads the scene TAA hands it (setSceneSource)', () => {
+  const caps = { ssao: true, dof: true, autoExposure: true, fxaa: true } as Partial<PostFxCaps>;
+
+  it('binds the given history as the scene, builds each history its binds once, and goes back to the inputs on null', async () => {
+    const { device, handle } = await build(caps);
+    const create = vi.spyOn(device, 'createBindGroup');
+    const histories = [view(), view()];
+    const binds = (v: GPUTextureView) =>
+      create.mock.calls.filter(([desc]) => Array.from(desc.entries).some((e) => e.resource === v)).length;
+    for (let i = 0; i < 8; i += 1) {
+      handle.setSceneSource(histories[i % 2]!, i % 2);
+      handle.pass.encode(ctxAt(device, i / 60, []));
+    }
+    // bloom-down, luminance and composite each per exposure index: at most once per history.
+    const first = [binds(histories[0]!), binds(histories[1]!)];
+    expect(first[0]).toBeGreaterThan(0);
+    expect(first[1]).toBeGreaterThan(0);
+    for (let i = 8; i < 16; i += 1) {
+      handle.setSceneSource(histories[i % 2]!, i % 2);
+      handle.pass.encode(ctxAt(device, i / 60, []));
+    }
+    expect([binds(histories[0]!), binds(histories[1]!)]).toEqual(first);
+    create.mockClear();
+    handle.setSceneSource(null, 0);
+    handle.pass.encode(ctxAt(device, 1, []));
+    expect(create.mock.calls.some(([desc]) => Array.from(desc.entries).some((e) => histories.includes(e.resource as GPUTextureView)))).toBe(false);
+    create.mockRestore();
+    handle.dispose();
+  });
+});
