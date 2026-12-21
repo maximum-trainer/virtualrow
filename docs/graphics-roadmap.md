@@ -1094,6 +1094,23 @@ The local re-bake of 179 with today's packer also checks the bundle fixes:
 and 2 generic to 15 and 11. 179 then needs a dispatched re-bake once this
 lands; the nightly run only re-bakes courses whose file changed.
 
+### Open: a pale box behind the hull, side-on (2026-12-21)
+
+In the side shot (`side-bank-overcast`) a flat, unshaded light-grey
+rectangle (RGB about 193, 194, 196) sits behind the hull, square-cornered,
+from the deck line to below the dark underside and some decimetres past
+the bow and stern (reports/gfx/hull1). The boat looks like a plank on a
+card. It is there with no flags at all, at low, medium and high, and does
+not show from behind or above (the phone chase view is clean), so it is
+something vertical along the boat. Ruled out: the GLB (the hull tapers to
+about 2 cm at both ends in `scull*.glb`, and no mesh is longer than the
+hull), the boat pass's second model (hidden once the scull loads, same
+hull anyway), `charactersDepth` (shadow maps only), the ghost (no ghost in
+the shot's telemetry), the HUD screen box (telemetry, nothing drawn), the
+water shader (no discard, no hull hole; `hull-contact` is off in the base).
+Next: a frame capture with per-pass colour (or a lab switch that skips one
+pass at a time) to see which pass writes it.
+
 ### Candidate: the water right under the camera (2026-12-21)
 
 In the bow and cockpit views the nearest water, half the frame, reads as
