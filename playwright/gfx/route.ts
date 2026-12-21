@@ -28,6 +28,9 @@ export const gfxRoutes = (): string[] =>
     .map((f) => f.slice(0, -5));
 
 /** Serve course `id`, its OSM recording and a flat elevation. */
+/** The import's pinned clock: 2026-12-21, so an imported course always gets the same id. */
+const GFX_IMPORT_NOW = Date.UTC(2026, 11, 21);
+
 export async function serveGfxRoute(page: Page, id: string): Promise<void> {
   if (!gfxRoutes().includes(id)) throw new Error(`GFX_ROUTE: no recorded course ${id} (have ${gfxRoutes().join(', ')})`);
   const course = fs.readFileSync(path.join(FIXTURES, 'rownative', `${id}.json`), 'utf8');
@@ -44,6 +47,9 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     (window as unknown as { __E2E_ENRICHMENT_NETWORK?: boolean }).__E2E_ENRICHMENT_NETWORK = true;
     (window as unknown as { __VIRTUALROW_LAKE_OUTLINES?: boolean }).__VIRTUALROW_LAKE_OUTLINES = true;
     localStorage.setItem('virtualrow:debug:lakeOutlines', 'true');
+    // `importGfxRoute` pins `Date.now` while it imports (see there).
+    const realNow = Date.now.bind(Date);
+    Date.now = () => (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW ?? realNow();
   }, GFX_ATHLETE);
   await page.route('**/proxy/api/oauth/token**', (route) =>
     route.fulfill({
@@ -80,7 +86,16 @@ export async function importGfxRoute(page: Page, id: string, viewport: { width: 
   await page.getByRole('button', { name: 'Routes', exact: true }).click();
   await page.getByLabel('Rownative course import').waitFor({ state: 'visible' });
   await page.getByLabel('Rownative course ID or link').fill(id);
+  // An imported course's id is the time of the import, and the scenery's
+  // seeds come from the id: unpinned, every capture dressed the banks
+  // differently (reports/gfx/dbg2). Pin the clock for the import alone.
+  await page.evaluate((now) => {
+    (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW = now;
+  }, GFX_IMPORT_NOW);
   await page.getByRole('button', { name: /^Import$/ }).click();
   await expect(page.locator('.route-map-info-overlay h2')).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => {
+    delete (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW;
+  });
   await page.setViewportSize(viewport);
 }
