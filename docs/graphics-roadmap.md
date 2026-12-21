@@ -1562,7 +1562,8 @@ assets streaming in), still under the spec's 50 ms.
 
 Re-run the same day with `relief-wooded`, `kit-woodhill` and
 `water-open-edges` added to the stack: every tier passes again (1.6 min
-of measured rowing each).
+of measured rowing each). And again with `kit-bridge-detail`: every tier
+passes.
 
 **Before any of them:** a check on a real phone (the reference
 and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
