@@ -511,7 +511,9 @@ describe('RoutesStore landscape', () => {
   ];
   const withLandscape = (routes: WaterRoute[]) => {
     const services = stubServices(routes);
-    const loaded = { origin: coords[0], key: 'k' } as never;
+    // A landscape with no layer landed, as an offline load without a bundle gives.
+    const none = { source: 'unavailable', ms: 0, count: 0, data: null };
+    const loaded = { origin: coords[0], key: 'k', elevation: none, landCover: none, built: none } as never;
     const load = vi.fn(async () => loaded);
     return { services: { ...services, landscapeService: { load } } as Services, load, loaded };
   };
@@ -528,6 +530,28 @@ describe('RoutesStore landscape', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(store.routeLandscapes['7']).toBe(loaded);
+  });
+
+  // Gfx lab, 2026-12-21: course 1's traced line asked again, offline, and the
+  // empty answer took the bundle's terrain, land cover and skyline away.
+  it('keeps a landed landscape when a later load for the route gets nothing', async () => {
+    const services = stubServices([route('7', { coordinates: coords })]);
+    const unavailable = { source: 'unavailable', ms: 0, count: 0, data: null };
+    const wood = { kind: 'wood', shape: 'polygon', points: [[0, 0], [1, 0], [1, 1], [0, 0]] };
+    const landed = { origin: coords[0], key: 'k', elevation: unavailable, built: unavailable, landCover: { source: 'bundle', ms: 0, count: 1, data: [wood] } };
+    const empty = { origin: coords[0], key: 'k', elevation: unavailable, built: unavailable, landCover: unavailable };
+    const load = vi.fn().mockResolvedValueOnce(landed).mockResolvedValueOnce(empty);
+    const store = new RoutesStore({ ...services, landscapeService: { load } } as unknown as Services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(store.routeLandscapes['7']?.landCover.source).toBe('bundle'));
+    store.retryEnrichment(store.routes[0]!);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.routeLandscapes['7']?.landCover.source).toBe('bundle');
+    expect(store.routeLandscapes['7']?.landCover.data).toEqual([wood]);
   });
 
   it('loads nothing for a guest on a non-demo route, a route without a line, or without the port', () => {

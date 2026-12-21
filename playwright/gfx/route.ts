@@ -28,6 +28,37 @@ export const gfxRoutes = (): string[] =>
     .map((f) => f.slice(0, -5));
 
 /** Serve course `id`, its OSM recording and a flat elevation. */
+/**
+ * The course's published landscape bundle (#1181): terrain, land cover and
+ * built form, as a rower on the course gets them. A local build reads the
+ * landscape from bundles alone (the offline service behind the test seams),
+ * so without one the lab drew the invented backdrop ring. 1-2 MB a course,
+ * so it is fetched once from the deploy into reports/gfx/.cache (ignored),
+ * not committed. GFX_LANDSCAPE=0 rides without it.
+ */
+const LANDSCAPE_ORIGIN = 'https://maximum-trainer.github.io/virtualrow/landscape/v1/';
+const LANDSCAPE_CACHE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../reports/gfx/.cache');
+
+/** `name` from the deploy's bundle folder, fetched once into the cache; null when it cannot be had. */
+async function publishedLandscapeFile(name: string): Promise<string | null> {
+  const file = path.join(LANDSCAPE_CACHE, `landscape-${name}`);
+  if (!fs.existsSync(file)) {
+    const response = await fetch(`${LANDSCAPE_ORIGIN}${name}`).catch(() => null);
+    if (!response?.ok) return null;
+    fs.mkdirSync(LANDSCAPE_CACHE, { recursive: true });
+    fs.writeFileSync(file, await response.text());
+  }
+  return fs.readFileSync(file, 'utf8');
+}
+
+/** The course's bundle and the index that lists it, or null. */
+async function landscapeBundle(id: string): Promise<{ bundle: string; index: string } | null> {
+  if (process.env.GFX_LANDSCAPE === '0') return null;
+  const bundle = await publishedLandscapeFile(`${encodeURIComponent(id)}.json`);
+  const index = await publishedLandscapeFile('index.json');
+  return bundle !== null && index !== null ? { bundle, index } : null;
+}
+
 /** The import's pinned clock: 2026-12-21, so an imported course always gets the same id. */
 const GFX_IMPORT_NOW = Date.UTC(2026, 11, 21);
 
@@ -47,6 +78,8 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     (window as unknown as { __E2E_ENRICHMENT_NETWORK?: boolean }).__E2E_ENRICHMENT_NETWORK = true;
     (window as unknown as { __VIRTUALROW_LAKE_OUTLINES?: boolean }).__VIRTUALROW_LAKE_OUTLINES = true;
     localStorage.setItem('virtualrow:debug:lakeOutlines', 'true');
+    // A local build reads landscape bundles only when asked (#1181).
+    (window as unknown as { __E2E_LANDSCAPE_BUNDLES?: boolean }).__E2E_LANDSCAPE_BUNDLES = true;
     // `importGfxRoute` pins `Date.now` while it imports (see there).
     const realNow = Date.now.bind(Date);
     Date.now = () => (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW ?? realNow();
@@ -62,6 +95,15 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     route.fulfill({ status: 200, contentType: 'application/json', body: course }),
   );
   await page.route('**/rownative.icu/api/**', (route) => route.abort());
+  const landscape = await landscapeBundle(id);
+  if (landscape !== null) {
+    await page.route('**/landscape/v1/index.json', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: landscape.index }),
+    );
+    await page.route(`**/landscape/v1/${id}.json`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: landscape.bundle }),
+    );
+  }
   // Enrichment fails as a whole without elevations: answer Open-Meteo with a
   // flat lake level, one value per point asked.
   await page.route('**/api.open-meteo.com/v1/elevation**', (route) => {
