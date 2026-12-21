@@ -256,7 +256,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     minTier: 'low',
     phase: 4,
     status: 'experimental',
-    summary: 'Centimetre ripples on the water within a few metres of the camera, so the near water under a phone camera is crisp instead of an out-of-focus smear',
+    summary: 'Centimetre ripples (noise slope) on the water near the camera, so the water under a phone camera is ruffled instead of an out-of-focus smear',
   },
   'bark-natural': {
     minTier: 'low',

@@ -248,11 +248,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let paws = smoothstep(CAPILLARY_PAW_EDGE.x, CAPILLARY_PAW_EDGE.y, waterNoise(in.worldXZ / CAPILLARY_PAW_M - WATER_GUST_DRIFT * frame.time / CAPILLARY_PAW_M));
     g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);
   }
-  // `water-fine-ripples` — centimetre ripples everywhere close in, not only
-  // in the gust patches: without them the water under a phone's camera is a
-  // smear of metre-wide sines. fwidth here, in uniform control flow.
+  // `water-fine-ripples` — centimetre ripples everywhere close in, as noise
+  // slope (`plan/waterRipples.ts`): without them the water under a phone's
+  // camera is a smear of metre-wide sines. fwidth here, in uniform control flow.
   if (WATER_FINE_RIPPLES) {
-    g = g + waterFineRipples(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);
+    g = g + waterRippleNoise(in.worldXZ, frame.time, length(fwidth(in.worldXZ)), WATER_RIPPLE_SLOPE * rippleNear(camDist) * chopScale);
   }
   // `water-glint` — the pixel footprint on the water, for the facet size;
   // fwidth here, in uniform control flow.
