@@ -578,13 +578,13 @@ describe('RoutesStore landscape', () => {
   // #1181 — a catalogue course's landscape from its pre-baked bundle.
   const withBundle = (bundleKey: string) => {
     const base = withLandscape([route('7', { coordinates: coords, source: 'rownative', externalId: '142' })]);
-    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 } };
+    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 }, scenery: [{ type: 'way', tags: { leisure: 'park' } }] };
     const bundles = { load: vi.fn(async () => ({ bundle, status: 'bundle' })), forget: vi.fn() };
-    return { ...base, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
+    return { ...base, bundle, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
   };
 
   it('loads a catalogue course from its bundle when it was baked from this line (#1181)', async () => {
-    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const { services, load, bundles, bundle } = withBundle(coordinatesKey(coords));
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
@@ -595,6 +595,8 @@ describe('RoutesStore landscape', () => {
       coords,
       expect.objectContaining({ bundled: true, record: expect.objectContaining({ key: 'k' }) }),
     );
+    // Its parks come from the bundle's scenery answer when the bake predates them.
+    expect(load).toHaveBeenCalledWith(coords, expect.objectContaining({ sceneryElements: bundle.scenery }));
   });
 
   it('loads live when the bundle was baked from another line (#1181)', async () => {

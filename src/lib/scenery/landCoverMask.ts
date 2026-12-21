@@ -59,6 +59,8 @@ export const LAND_COVER_MAX_TEXELS = 2048;
 export const classForKind = (kind: LandCoverKind): LandCoverClassId | null => {
   switch (kind) {
     case 'meadow':
+    case 'park':
+    case 'cemetery':
       return LandCoverClass.pasture;
     case 'farmland':
     case 'orchard':

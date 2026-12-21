@@ -69,6 +69,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-body',
   'water-caustics',
   'embankment-hedges',
+  'parkland',
   'hull-contact',
   'water-capillary',
   'wake-natural',
@@ -222,6 +223,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'A hedgerow of kit shrubs along the foot of each bridge-ramp embankment, which otherwise reads as a plain green slab',
   },
+  parkland: {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Parks and cemeteries from the map paint mown grass under scattered trees, instead of built-up ground or nothing',
+  },
   'hull-contact': {
     minTier: 'low',
     phase: 4,
@@ -320,6 +327,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-body': partial['water-body'] === true,
   'water-caustics': partial['water-caustics'] === true,
   'embankment-hedges': partial['embankment-hedges'] === true,
+  parkland: partial['parkland'] === true,
   'hull-contact': partial['hull-contact'] === true,
   'water-capillary': partial['water-capillary'] === true,
   'wake-natural': partial['wake-natural'] === true,

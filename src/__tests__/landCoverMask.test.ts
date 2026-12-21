@@ -32,6 +32,9 @@ describe('classForKind (#764 FR1)', () => {
     expect(classForKind('retail')).toBe(LandCoverClass.built);
     expect(classForKind('tree_row')).toBe(LandCoverClass.hedge);
     expect(classForKind('coastline')).toBeNull();
+    // Mown grass under scattered trees: a park or cemetery is not built ground.
+    expect(classForKind('park')).toBe(LandCoverClass.pasture);
+    expect(classForKind('cemetery')).toBe(LandCoverClass.pasture);
   });
 });
 

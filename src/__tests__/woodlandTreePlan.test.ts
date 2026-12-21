@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LEAF_TYPE_MODELS,
+  PARKLAND_SPACING_FACTOR,
   WOODLAND_TREE_BUDGET,
   WOODLAND_TREE_CLEAR_M,
   WOODLAND_TREE_REACH_M,
@@ -15,6 +16,19 @@ const plan = (features: LandCoverFeature[], over: Partial<Parameters<typeof plan
   planWoodlandTrees({ features, course: COURSE, density: 0.5, regionTrees: ['e04-english-oak'], max: 10_000, ...over });
 
 describe('planWoodlandTrees (#764 FR5)', () => {
+  // Parkland: a park or cemetery is open grass under scattered trees, not a wood.
+  it('plants a park or cemetery with scattered trees, far sparser than a wood', () => {
+    const area = rect(100, 300, -200, 200);
+    const woods = plan([wood(area)]).length;
+    for (const kind of ['park', 'cemetery'] as const) {
+      const scattered = plan([wood(area, { kind })]).length;
+      expect(scattered).toBeGreaterThan(0);
+      const expected = woods / (PARKLAND_SPACING_FACTOR * PARKLAND_SPACING_FACTOR);
+      expect(scattered).toBeGreaterThan(expected * 0.6);
+      expect(scattered).toBeLessThan(expected * 1.6);
+    }
+  });
+
   it('fills a wood inside its outline, out to 400 m from the course and no nearer than the bank', () => {
     const trees = plan([wood(rect(20, 800, -200, 200))]);
     expect(trees.length).toBeGreaterThan(100);

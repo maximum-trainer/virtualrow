@@ -337,7 +337,7 @@ export class RoutesStore {
         : bundles && courseId
           ? bundles.load(courseId).then(({ bundle }) =>
               bundle?.landscape && bundle.coordinatesKey === coordinatesKey(coordinates)
-                ? load({ record: deserializeLandscapeRecord(bundle.landscape), bundled: true })
+                ? load({ record: deserializeLandscapeRecord(bundle.landscape), bundled: true, sceneryElements: bundle.scenery })
                 : load(),
             )
           : load();
