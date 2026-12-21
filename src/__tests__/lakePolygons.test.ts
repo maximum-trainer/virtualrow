@@ -114,11 +114,14 @@ describe('#493 Phase 3 lakes on the reference courses (D2 a)', () => {
     expect(vertexCount(lakes)).toBeLessThanOrEqual(LAKE_POLYGON_STORE_VERTICES);
   });
 
-  it('keeps only the lake water on course 237, not the Montlake Cut', () => {
+  // Phase 3 left the Montlake Cut out while the strip still drew the whole
+  // course. Since the outlines replace the strip on a lake route (Phase 3b),
+  // water left out is drawn as land, so every area the route rows on is kept
+  // (lakeRouteWaterDrawn.test.ts).
+  it('keeps the water course 237 rows on, Portage Bay and the Montlake Cut too', () => {
     const { lakes } = detect(237);
     const ids = lakes.map((lake) => lake.featureId);
-    expect(ids).not.toContain('relation/2793830');
-    expect(ids.length).toBeGreaterThan(0);
+    expect(ids).toEqual(expect.arrayContaining(['relation/2793813', 'relation/2793831', 'relation/2793830', 'relation/2793848']));
     expect(vertexCount(lakes)).toBeLessThanOrEqual(LAKE_POLYGON_STORE_VERTICES);
     expect(JSON.stringify(lakes).length).toBeLessThan(128 * 1024);
   });
