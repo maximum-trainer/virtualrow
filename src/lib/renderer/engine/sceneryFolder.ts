@@ -59,6 +59,14 @@ export const WOODHILL_IDS: ReadonlySet<string> = new Set(['f11-hillside-wooded']
  */
 export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-concrete']);
 
+/**
+ * `kit-launch-hull` — the umpire / coach launch rebuilt as a hull (transom,
+ * V bottom, flared sides, a sheer rising to a raked stem) in place of a
+ * rounded box (`SCENERY_LAUNCH=1 scripts/build_scenery.py`), served from
+ * `backdrop/launch/` with every rung the kit has.
+ */
+export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch']);
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,
@@ -68,6 +76,7 @@ export const sceneryAssetDirFor = (
   treeline = false,
   woodhill = false,
   bridgeDetail = false,
+  launchHull = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
@@ -78,6 +87,7 @@ export const sceneryAssetDirFor = (
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
+  if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 

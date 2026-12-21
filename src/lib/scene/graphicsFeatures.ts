@@ -82,6 +82,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-woodhill',
   'kit-bridge-detail',
   'glass-variety',
+  'kit-launch-hull',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -295,6 +296,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'kit-launch-hull': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The umpire and coach launch is a hull (transom, V bottom, flared sides, a sheer rising to a raked stem) instead of a rounded box, at fewer triangles',
+  },
   'glass-variety': {
     minTier: 'low',
     phase: 1,
@@ -424,6 +431,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-woodhill': partial['kit-woodhill'] === true,
   'kit-bridge-detail': partial['kit-bridge-detail'] === true,
   'glass-variety': partial['glass-variety'] === true,
+  'kit-launch-hull': partial['kit-launch-hull'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
