@@ -79,7 +79,7 @@ import {
 import type { Coordinate } from '../src/lib/types/index';
 import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
-import { LocalOsmError, LocalOsmSource } from './osmLocal/localOsmSource';
+import { LocalOsmError, LocalOsmSource, courseBounds, courseGatePoints } from './osmLocal/localOsmSource';
 import { REFRESH_FRESH_DAYS, refreshPlan, type PublishedBundle } from './landscapeCatalogue.mjs';
 import { fetchElevationBatch } from './elevationRetry';
 
@@ -417,6 +417,17 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
     courseRaw = file.raw;
   }
   const sourceSha = shaOf(courseRaw);
+
+  // Load the course's OSM area before the waterway walk: its budget must
+  // not be spent on the region's download (course 179, Scotland, 582 s).
+  const gates = courseGatePoints(courseRaw);
+  if (localOsm && gates.length > 0) {
+    try {
+      await localOsm.prepare(courseBounds(gates, 2_000));
+    } catch (error) {
+      console.warn(`    [geofabrik] ${String(error)}: the queries will ask a live Overpass server`);
+    }
+  }
 
   stage = 'line';
   console.log(`  [line] import + waterway walk…`);
