@@ -878,6 +878,16 @@ bridge and the buildings read, no false sun, no seams.
 At dusk (surv19) too: dark enough to read as evening, not black (with
 `low-sun-lift`), the lit windows (#846) show, no seams.
 
+#### `low-clouds` (2026-12-21)
+
+With the lake's landscape landed, the weakest frames left were the low
+phone's: a flat grey sky over a thin shore line, where medium has a cloud
+deck. The deck is one full-screen triangle with two octaves of value noise;
+`low-clouds` (**experimental**, from `low`, never `basic`;
+`cloudsDrawn` in `tierCaps.ts`) draws it on low too. On the low phone shot
+it costs 0.05 ms (1.37 -> 1.41 ms, pass timing, cloud1); at midday on the
+lake the low phone's sky now has the medium tier's clouds (cloud2).
+
 #### A lake keeps its landscape (2026-12-21)
 
 With its bundle served (the lab now does), course 1's landscape landed

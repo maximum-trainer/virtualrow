@@ -383,6 +383,14 @@ export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => {
  * #732: chromatic aberration is off at every tier; a reviewer turns it on
  * with `window.__VIRTUALROW_CHROMATIC_ABERRATION = true` before the ride starts.
  */
+/**
+ * `low-clouds` (docs/graphics-roadmap.md phase 1) — the cloud deck on the
+ * low tier too: its sky was a flat grey. One full-screen triangle with two
+ * octaves of value noise (0.07 ms on the lab's GPU, pass1). Never on basic.
+ */
+export const cloudsDrawn = (tier: string | undefined, graphics: { readonly 'low-clouds'?: boolean } | undefined): boolean =>
+  tierCapsFor(tier).drawClouds || (graphics?.['low-clouds'] === true && resolvedTier(tier) === 'low');
+
 export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChromaticAberration'>): boolean =>
   caps.drawChromaticAberration ||
   !!(globalThis as unknown as { window?: { __VIRTUALROW_CHROMATIC_ABERRATION?: boolean } }).window

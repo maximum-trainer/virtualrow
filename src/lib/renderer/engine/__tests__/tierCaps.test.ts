@@ -332,3 +332,22 @@ describe('resolvedTier (#1149)', () => {
     expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
   });
 });
+
+// `low-clouds` (docs/graphics-roadmap.md phase 1): the low tier's sky was a
+// flat grey; the cloud deck is one full-screen triangle (0.07 ms, pass1).
+describe('cloudsDrawn (low-clouds)', () => {
+  it('follows the tier without the flag', async () => {
+    const { cloudsDrawn } = await import('../tierCaps');
+    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
+      expect(cloudsDrawn(tier, undefined)).toBe(tierCapsFor(tier).drawClouds);
+      expect(cloudsDrawn(tier, { 'low-clouds': false })).toBe(tierCapsFor(tier).drawClouds);
+    }
+  });
+
+  it('adds the deck on low with the flag, never on basic', async () => {
+    const { cloudsDrawn } = await import('../tierCaps');
+    expect(cloudsDrawn('low', { 'low-clouds': true })).toBe(true);
+    expect(cloudsDrawn('basic', { 'low-clouds': true })).toBe(false);
+    expect(cloudsDrawn('medium', { 'low-clouds': true })).toBe(true);
+  });
+});
