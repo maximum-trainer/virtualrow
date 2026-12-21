@@ -8,6 +8,8 @@ import {
   WARM_UP_FRAMES_IN_FLIGHT,
   WARM_UP_GAP_MS,
   maxFramesInFlight,
+  SKIP_PASSES_KEY,
+  skipsPass,
   type FrameUniforms,
   type Pass,
 } from '../frameGraph';
@@ -232,5 +234,32 @@ describe('frames-in-flight test seam (#1184)', () => {
     expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 0 })).toBe(0);
     expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 'x' })).toBe(MAX_FRAMES_IN_FLIGHT);
     expect(maxFramesInFlight({ [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(MAX_FRAMES_IN_FLIGHT);
+  });
+});
+
+// Gfx lab: which pass draws a stray shape? Skip passes by name and look
+// (the pale box behind the hull side-on, docs/graphics-roadmap.md).
+describe('pass-skip test seam (gfx lab)', () => {
+  it('skips a named pass only where test seams are on', () => {
+    expect(skipsPass({ __PLAYWRIGHT_TESTING: true, [SKIP_PASSES_KEY]: ['water'] }, 'water')).toBe(true);
+    expect(skipsPass({ __PLAYWRIGHT_TESTING: true, [SKIP_PASSES_KEY]: ['water'] }, 'sky')).toBe(false);
+    expect(skipsPass({ __PLAYWRIGHT_TESTING: true, [SKIP_PASSES_KEY]: 'water' }, 'water')).toBe(false);
+    expect(skipsPass({ [SKIP_PASSES_KEY]: ['water'] }, 'water')).toBe(false);
+    expect(skipsPass(undefined, 'water')).toBe(false);
+  });
+
+  it('leaves a skipped pass out of the frame', () => {
+    const w = window as unknown as Record<string, unknown>;
+    w['__PLAYWRIGHT_TESTING'] = true;
+    w[SKIP_PASSES_KEY] = ['bank'];
+    try {
+      const calls: string[] = [];
+      const graph = createFrameGraph([makePass('sky', calls), makePass('bank', calls), makePass('water', calls)]);
+      graph.run(makeMockDevice(), {} as GPUTextureView, {} as GPUTextureView, 10, 10, frame());
+      expect(calls).toEqual(['sky', 'water']);
+    } finally {
+      delete w[SKIP_PASSES_KEY];
+      delete w['__PLAYWRIGHT_TESTING'];
+    }
   });
 });

@@ -52,6 +52,8 @@ const ROUTE = process.env.GFX_ROUTE?.trim() || null;
 const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
 /** GFX_PASS_TIMING=1: time every pass on the GPU (empty marker passes; the frame total grows a little). */
 const PASS_TIMING = process.env.GFX_PASS_TIMING === '1';
+/** GFX_SKIP_PASSES=water,boat: leave those passes out of every frame, to see which draws a stray shape. */
+const SKIP_PASSES = (process.env.GFX_SKIP_PASSES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 // GFX_MOTION=1: no freeze. The demo ride rows live, so the frame is caught
 // mid-motion (camera, oars, crew): what a temporal effect has to survive.
@@ -92,7 +94,7 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses }) => {
       try {
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
@@ -108,6 +110,8 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       (window as unknown as { __ROWER3D_SEASON?: string }).__ROWER3D_SEASON = season;
       // GFX_PASS_TIMING=1: the GPU timer stamps after every pass.
       if (passTiming) (window as unknown as { __ROWER3D_PASS_TIMING?: boolean }).__ROWER3D_PASS_TIMING = true;
+      // GFX_SKIP_PASSES: passes left out of every frame (frameGraph.ts).
+      if (skipPasses.length > 0) (window as unknown as { __ROWER3D_SKIP_PASSES?: string[] }).__ROWER3D_SKIP_PASSES = skipPasses;
     },
     {
       lighting: shot.lighting,
@@ -116,6 +120,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       spec: variant.spec,
       season: shot.season ?? GFX_DEFAULT_SEASON,
       passTiming: PASS_TIMING,
+      skipPasses: SKIP_PASSES,
     },
   );
 }
@@ -216,6 +221,13 @@ for (const variant of VARIANTS) {
           features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
           renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+          // Which boats drew and from what: the player's mesh, the fleet and
+          // the ghost ('scull' from the kit, or the 'placeholder').
+          boats: {
+            boat: w['__ROWER3D_BOAT'] ?? null,
+            fleet: (w['__ROWER3D_FLEET'] as { model?: unknown; length?: unknown } | undefined)?.model ?? null,
+            ghost: (w['__ROWER3D_GHOST_METERS'] as { model?: unknown } | undefined)?.model ?? null,
+          },
           // What the enrichment made of the course's water: source, width,
           // the share of the line on water, land or unknown.
           enrichment: (() => {
@@ -274,6 +286,7 @@ for (const variant of VARIANTS) {
         crossings: probe.crossings,
         landscape: probe.landscape,
         enrichment: probe.enrichment,
+        boats: probe.boats,
         health: probe.health,
         adapter,
         cost: {
