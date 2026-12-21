@@ -42,8 +42,16 @@ export interface TierProbeOptions {
    * stays up until that scene warms up too.
    */
   readonly keptSceneDiffers?: () => boolean;
+  /** #1629 — told what was measured after each scene, for telemetry (`__VIRTUALROW_TIER_PROBE`). */
+  readonly publish?: (snapshot: TierProbeSnapshot) => void;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
+}
+
+/** #1629 — what the device check measured, and the tier it kept (null until it has). */
+export interface TierProbeSnapshot {
+  readonly results: readonly TierCost[];
+  readonly picked: { readonly tier: ProbeTier; readonly measured: boolean } | null;
 }
 
 /** Long enough for a heavy tier's scenery to load and warm up on a slow connection. */
@@ -96,6 +104,7 @@ export class TierProbe {
   #advance(): void {
     const step = nextTierProbe(this.#opts.start, this.#results, this.#opts.weights);
     if (step.kind === 'try') {
+      if (this.#results.length > 0) this.#opts.publish?.({ results: [...this.#results], picked: null });
       this.tier = step.tier;
       this.#arm();
       return;
@@ -104,6 +113,7 @@ export class TierProbe {
     const onScreen = this.tier;
     this.tier = step.tier;
     this.#opts.onPick(step.tier, step.measured);
+    this.#opts.publish?.({ results: [...this.#results], picked: { tier: step.tier, measured: step.measured } });
     if (onScreen === step.tier && this.#opts.keptSceneDiffers?.() !== true) this.active = false;
     else this.#arm();
   }

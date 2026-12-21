@@ -20,7 +20,7 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
-  import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
+  import { isTelemetryPublished, resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
   import { RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
@@ -269,6 +269,10 @@
       return fixed !== null && routes.selectedRoute != null && routes.selectedRoute.id !== fixed.id;
     },
     onPick: (tier) => writeAutoTier(tier, 'probe'),
+    // #1629 — what the check measured, for the laptop check and the debug panel.
+    publish: (snapshot) => {
+      if (isTelemetryPublished()) window.__VIRTUALROW_TIER_PROBE = snapshot;
+    },
   });
   if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) {
     routes.prepareProbeScene();
