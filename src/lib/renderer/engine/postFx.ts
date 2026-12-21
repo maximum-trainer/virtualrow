@@ -70,6 +70,8 @@ export interface PostFxOptions {
   bloomMipLevels?: number;
   bloomStrength?: number;
   vignetteStrength?: number;
+  /** `taa-sharpen`: the composite's clamped sharpen strength; 0 (default) is off. */
+  sharpen?: number;
 }
 
 export interface PostFxInputs {
@@ -182,7 +184,8 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // centre 60% of the frame (the shader's `caScale`).
   compositeScratch[5] = caps.chromaticAberration ? CA_MAX_OFFSET_UV : 0;
   compositeScratch[6] = 0; // exposureBias (#730), see setExposureBias
-  compositeScratch[7] = 0;
+  // `taa-sharpen`: clamped sharpen after the TAA resolve; 0 leaves it off.
+  compositeScratch[7] = Number.isFinite(opts.sharpen) && (opts.sharpen ?? 0) > 0 ? (opts.sharpen ?? 0) : 0;
   device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   const setExposureBias = (stops: number): void => {
     const next = Number.isFinite(stops) ? stops : 0;

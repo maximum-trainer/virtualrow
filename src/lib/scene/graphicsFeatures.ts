@@ -57,6 +57,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-facades',
   'kit-ridges',
   'low-sun-lift',
+  'taa-sharpen',
   'water-flat-strip',
   'bank-grass',
   'terrain-heightmap',
@@ -139,6 +140,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
+  },
+  'taa-sharpen': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'With taa on, a light clamped sharpen after the resolve gives back the crispness the temporal blend softens, without halos and without feeding the history',
   },
   'low-sun-lift': {
     minTier: 'basic',
@@ -280,6 +287,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-facades': partial['kit-facades'] === true,
   'kit-ridges': partial['kit-ridges'] === true,
   'low-sun-lift': partial['low-sun-lift'] === true,
+  'taa-sharpen': partial['taa-sharpen'] === true,
   'water-flat-strip': partial['water-flat-strip'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,

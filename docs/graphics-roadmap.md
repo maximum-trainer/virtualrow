@@ -110,6 +110,7 @@ with the others.
 |---|---|---|
 | `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
 | `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
+| `taa-sharpen` | A clamped sharpen after the TAA resolve (added) | TAA's blend of jittered frames softens a still frame; +0.03 ms |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
@@ -527,6 +528,22 @@ and overcast get none. Measured on the full stack (reports/gfx/lift1):
 phone low golden mean 86 → 104, lower frame 52 → 68, sky 138 → 157, no
 clipped pixels; the other six shots are identical, and the cost is zero.
 Left off until art direction agrees with the brighter low sun.
+
+#### `taa-sharpen` (2026-12-21)
+
+The learned-IQA trial (below, phase 7) put the stack's whole score gap on
+`taa`. The models were wrong about the aliasing, but right that a TAA frame
+is a little soft: the history averages eight jittered samples a pixel.
+Built as `taa-sharpen` (**experimental**, from `basic`, acts only with
+`taa`; `taaSharpen` in `engine/taa.ts`, the composite's spare uniform slot
+now `sharpen`): an unsharp mask on a five-tap cross in `composite.wgsl`,
+strength 0.5, clamped to the cross's own min and max so no edge gains a
+halo and HDR values stay in range. It sits after the resolve, never in the
+history, so it cannot feed back. On the nine catalogue shots
+(reports/gfx/sharp1) the bridge edges, riggers and foliage are crisper
+than plain TAA, with none of the stair-steps of no TAA; rowing live
+(sharp2) adds no shimmer or ghosting. GPU +0.02–0.03 ms. Off until the eye
+agrees: a blind page is in `reports/gfx/decide/sharpen/`.
 
 Checked, not aliasing: the evenly spaced bright crests across the
 golden-hour chase view's mid-distance water. Fading each of the twelve

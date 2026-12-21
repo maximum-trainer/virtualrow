@@ -18,7 +18,10 @@ struct CompositeUniforms {
   // #730 VP-12: stops added for the rower's conditions (a dim Dusk is
   // lifted a little). 0 at Midday and with no conditions.
   exposureBias: f32,
-  _pad1: f32,
+  // `taa-sharpen`: strength of the clamped sharpen on the resolved scene,
+  // 0 = off. Only set with TAA, whose blend of jittered frames softens a
+  // still frame a little.
+  sharpen: f32,
 };
 
 @group(0) @binding(0) var scene: texture_2d<f32>;
@@ -139,7 +142,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let sR = textureSample(scene, samp, in.uv + caShift).r;
   let sG = textureSample(scene, samp, in.uv).g;
   let sB = textureSample(scene, samp, in.uv - caShift).b;
-  let s = vec3<f32>(sR, sG, sB);
+  var s = vec3<f32>(sR, sG, sB);
+  if (u.sharpen > 0.0) {
+    // Unsharp mask on a five-tap cross, clamped to the cross's own min and
+    // max: detail gains contrast, and an edge cannot overshoot into a halo.
+    // HDR-safe, since nothing leaves the range the neighbours already span.
+    let t = 1.0 / vec2<f32>(textureDimensions(scene));
+    let n = textureSampleLevel(scene, samp, in.uv + vec2<f32>(0.0, -t.y), 0.0).rgb;
+    let so = textureSampleLevel(scene, samp, in.uv + vec2<f32>(0.0, t.y), 0.0).rgb;
+    let e = textureSampleLevel(scene, samp, in.uv + vec2<f32>(t.x, 0.0), 0.0).rgb;
+    let w = textureSampleLevel(scene, samp, in.uv + vec2<f32>(-t.x, 0.0), 0.0).rgb;
+    let lo = min(min(min(n, so), min(e, w)), s);
+    let hi = max(max(max(n, so), max(e, w)), s);
+    let sharpened = s + u.sharpen * (s - (n + so + e + w) * 0.25);
+    s = clamp(sharpened, lo, hi);
+  }
   // #574 lens-dirt: modulate the bloom by a procedural dirt pattern.
   let bl = textureSample(bloom, samp, in.uv).rgb * lensDirtMul(in.uv);
   var combined = s + bl * u.bloomStrength;
