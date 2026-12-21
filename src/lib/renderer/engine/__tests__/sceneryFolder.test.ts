@@ -1,8 +1,8 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { RIDGE_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { RIDGE_IDS, TREELINE_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -88,6 +88,32 @@ describe('sceneryAssetDirFor (kit-ridges)', () => {
       const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
       expect(rungs.length).toBeGreaterThan(0);
       expect(rungs.filter((f) => !ridges.has(f))).toEqual([]);
+    }
+  });
+});
+
+describe('sceneryAssetDirFor (kit-treeline)', () => {
+  const none = new Set<string>();
+
+  it('loads the treeline strip from its wood-edge build while the flag is on, and only it', () => {
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, true)).toBe('backdrop/treeline');
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, false)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, true, true)).toBe('backdrop/ridges');
+  });
+
+  it('ships every rung the kit has, none with more triangles than the kit rung it replaces', async () => {
+    const { glbTriangleCount } = await import('../../../utils/glbBounds');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/treeline')));
+    for (const id of TREELINE_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = glbTriangleCount(readFileSync(join(assets, 'scenery/tier-f', f)));
+        expect(glbTriangleCount(readFileSync(join(assets, 'backdrop/treeline', f))), f).toBeLessThanOrEqual(kit);
+      }
     }
   });
 });

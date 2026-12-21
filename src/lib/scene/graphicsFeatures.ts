@@ -78,6 +78,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'ramp-turf',
   'upscale-sharp',
   'flat-horizon',
+  'kit-treeline',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -277,6 +278,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The canvas at the screen\'s own pixels, the scene drawn at the tier\'s budget and upscaled with a sharp bicubic instead of the browser\'s bilinear stretch, so a phone frame is not soft',
   },
+  'kit-treeline': {
+    minTier: 'low',
+    phase: 3,
+    status: 'experimental',
+    summary: 'The distant treeline strip as a wood\'s edge, crowns of mixed size at uneven spacing over scrub, instead of a row of equal columns; same triangle count',
+  },
   'flat-horizon': {
     minTier: 'medium',
     phase: 3,
@@ -378,6 +385,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'ramp-turf': partial['ramp-turf'] === true,
   'upscale-sharp': partial['upscale-sharp'] === true,
   'flat-horizon': partial['flat-horizon'] === true,
+  'kit-treeline': partial['kit-treeline'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,

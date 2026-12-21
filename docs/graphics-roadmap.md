@@ -1357,6 +1357,24 @@ need is a foredeck that is not one flat colour (a deck panel or a ridge
 line on the `Hull` itself), a change to the hull's own look rather than
 to its fittings.
 
+### A colonnade where a wood should be (`kit-treeline`, 2026-12-21)
+
+Behind the golden shot's bank trees stood a row of identical pale
+columns: the distant treeline strip (`f45-treeline-strip`) was twenty fused
+ellipsoids, every one 6 m wide, every 5 m, 14 to 20 m tall, which from the
+water is a row of cypresses or a palisade, not a wood's edge. With
+`SCENERY_TREELINE=1`, `build_scenery.py` builds it as one (`_f45_natural`
+in `tier_f.py`): crowns 5 to 9 m across, as tall as they are wide, at
+uneven spacing and set back and forth in the strip's 6 m depth, reaching
+down to a half-buried understorey of scrub in the hedge green, inside the
+kit's envelope (100 m long, no taller than 15 m). Not fused. Post-processed
+with the kit's steps in a scratch copy, then joined and simplified to the
+kit rung's own triangle count (35,000 / 38,600 HQ / 11,000 LOD1;
+`sceneryFolder.test.ts` holds every rung at or under its kit rung). Served
+from `public/assets/backdrop/treeline/` behind `kit-treeline` (off).
+reports/gfx/tl1: the columns become a wood's edge; 0.5-0.7 % of pixels
+change on the shots that show it, GPU unchanged.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

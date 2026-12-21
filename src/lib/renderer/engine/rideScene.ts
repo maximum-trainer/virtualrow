@@ -511,6 +511,7 @@ export const createRideScene = async (
     distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true, barkNatural: opts.graphicsFeatures?.['bark-natural'] === true, rampTurf: opts.graphicsFeatures?.['ramp-turf'] === true,
     facades: opts.graphicsFeatures?.['kit-facades'] === true,
     ridges: opts.graphicsFeatures?.['kit-ridges'] === true,
+    treeline: opts.graphicsFeatures?.['kit-treeline'] === true,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
