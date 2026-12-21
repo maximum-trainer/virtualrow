@@ -231,3 +231,11 @@ describe('browser access', () => {
     expect(prod).toEqual({});
   });
 });
+
+// `osm-terraces` costs up to 0.3 ms in building-heavy frames on desktop
+// high: when it graduates it comes on from the high tier.
+describe('osm-terraces tier', () => {
+  it('turns on from high, not below', () => {
+    expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('high');
+  });
+});
