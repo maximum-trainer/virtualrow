@@ -45,7 +45,7 @@ describe('createFrameUniforms', () => {
     });
     const overcast = conditionsToFrameLighting('overcast');
     uniforms.applyLighting(overcast);
-    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias);
+    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias, 0);
     expect(setWindowGlow).toHaveBeenCalledTimes(1);
     expect(Array.from(uniforms.frame.sunDir)).toEqual(overcast.sunDir.map((v) => Math.fround(v)));
     expect(uniforms.frame.fog[1]).toBeCloseTo(fogBefore * overcast.fogDensityScale, 9);
@@ -56,7 +56,7 @@ describe('createFrameUniforms', () => {
   it('low-sun-lift: a low sun is lifted on a tier that does not meter, while the flag is on', async () => {
     const { lowSunLiftEv } = await import('../postFxMath');
     const golden = conditionsToFrameLighting('golden');
-    const biasFor = (tier: 'low' | 'high', on: boolean): number => {
+    const biasFor = (tier: 'low' | 'high', on: boolean): [number, number] => {
       const device = makeMockDevice();
       const telemetry = createTelemetry(() => undefined);
       const graphicsFeatures = on ? { 'low-sun-lift': true } : {};
@@ -70,12 +70,17 @@ describe('createFrameUniforms', () => {
       uniforms.applyLighting(golden);
       uniforms.dispose();
       releaseTelemetry();
-      return setExposureBias.mock.calls.at(-1)![0] as number;
+      const last = setExposureBias.mock.calls.at(-1)!;
+      return [last[0] as number, (last[1] as number | undefined) ?? 0];
     };
-    expect(biasFor('low', false)).toBeCloseTo(golden.exposureBias, 9);
-    expect(biasFor('low', true)).toBeCloseTo(golden.exposureBias + lowSunLiftEv(golden.sunElevationDeg, false), 9);
-    expect(biasFor('low', true)).toBeGreaterThan(biasFor('low', false) + 0.3);
-    expect(biasFor('high', true)).toBeCloseTo(golden.exposureBias, 9);
+    // The conditions' bias is untouched; the lift rides as a shadow lift,
+    // so the bright sky is not pushed into the tone curve's shoulder.
+    expect(biasFor('low', false)).toEqual([golden.exposureBias, 0]);
+    const [bias, lift] = biasFor('low', true);
+    expect(bias).toBeCloseTo(golden.exposureBias, 9);
+    expect(lift).toBeCloseTo(lowSunLiftEv(golden.sunElevationDeg, false), 9);
+    expect(lift).toBeGreaterThan(0.3);
+    expect(biasFor('high', true)).toEqual([golden.exposureBias, 0]);
   });
 
   it('writes the frame block with the eye as its camera position', () => {
