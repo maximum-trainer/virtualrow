@@ -733,6 +733,24 @@
   }
 }
 
+/* #1610 FR2 — the heart-rate tile's zone: "Z3" beside the number carries
+   it; the edge colour repeats it. Cool to hot over five bands. */
+.activity-stat-zone {
+  font-size: 0.55em;
+  font-weight: 600;
+  margin-left: 0.2em;
+  vertical-align: middle;
+}
+
+.activity-stat-card[data-zone-band] {
+  box-shadow: inset 4px 0 0 var(--hr-zone-colour);
+}
+.activity-stat-card[data-zone-band='1'] { --hr-zone-colour: #93c5fd; }
+.activity-stat-card[data-zone-band='2'] { --hr-zone-colour: #86efac; }
+.activity-stat-card[data-zone-band='3'] { --hr-zone-colour: #fde047; }
+.activity-stat-card[data-zone-band='4'] { --hr-zone-colour: #fdba74; }
+.activity-stat-card[data-zone-band='5'] { --hr-zone-colour: #fca5a5; }
+
 /* #1609 FR2 — the camera nudges, beside the view chip. Phones keep the
    corner to the chip: the keys and the wheel are a desk's controls. */
 .row-hud-camera-nudges {

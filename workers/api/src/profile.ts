@@ -1,6 +1,6 @@
 import type { Athlete } from './auth';
 
-export const PROFILE_FIELDS = ['appearance', 'colours', 'presence', 'strava'] as const;
+export const PROFILE_FIELDS = ['appearance', 'colours', 'presence', 'strava', 'heart_rate'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 const MAX_BODY_BYTES = 16 * 1024;
 
