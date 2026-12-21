@@ -1,9 +1,12 @@
 // `upscale-sharp` — the finished frame, drawn at the tier's pixel budget, up
 // to the screen's own pixels. The browser's stretch of a small canvas is
 // bilinear, which softens a 2x upscale on a phone into a blur. This is a
-// Catmull-Rom bicubic (nine bilinear taps), held inside the range of the
-// four nearest source texels so its lobes never ring, plus a light unsharp
-// step against the bilinear sample.
+// Catmull-Rom bicubic in five bilinear taps (the four corner taps of the
+// full nine carry at most about 2 % of the weight; the rest is renormalised), held
+// inside the range of the four nearest source texels so its lobes never
+// ring, plus a light unsharp step against the bilinear blend of those same
+// four texels. Nine fetches a pixel, down from fourteen: it runs at the
+// screen's full pixel count.
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -47,9 +50,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let p0 = (t1 - 1.0) / size;
   let p3 = (t1 + 2.0) / size;
   let p12 = (t1 + w2 / w12) / size;
-  var c = tap(p0.x, p0.y) * w0.x * w0.y + tap(p12.x, p0.y) * w12.x * w0.y + tap(p3.x, p0.y) * w3.x * w0.y;
-  c = c + tap(p0.x, p12.y) * w0.x * w12.y + tap(p12.x, p12.y) * w12.x * w12.y + tap(p3.x, p12.y) * w3.x * w12.y;
-  c = c + tap(p0.x, p3.y) * w0.x * w3.y + tap(p12.x, p3.y) * w12.x * w3.y + tap(p3.x, p3.y) * w3.x * w3.y;
+  // The cross of five taps; the corners dropped and the weights renormalised.
+  let wc = w12.x * w12.y;
+  let wn = w12.x * w0.y;
+  let ws = w12.x * w3.y;
+  let ww = w0.x * w12.y;
+  let we = w3.x * w12.y;
+  let c = (tap(p12.x, p12.y) * wc + tap(p12.x, p0.y) * wn + tap(p12.x, p3.y) * ws + tap(p0.x, p12.y) * ww + tap(p3.x, p12.y) * we)
+    / (wc + wn + ws + ww + we);
   // The four texels around this pixel bound it: no halo past an edge.
   let maxTexel = vec2<i32>(size) - vec2<i32>(1, 1);
   let base = vec2<i32>(t1 - 0.5);
@@ -59,7 +67,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let e = textureLoad(src, clamp(base + vec2<i32>(1, 1), vec2<i32>(0, 0), maxTexel), 0).rgb;
   let lo = min(min(a, b), min(d, e));
   let hi = max(max(a, b), max(d, e));
-  let soft = textureSampleLevel(src, samp, in.uv, 0.0).rgb;
+  // The bilinear sample, from the same four texels.
+  let soft = mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
   let sharp = c + (c - soft) * u.z;
   return vec4<f32>(clamp(sharp, lo, hi), 1.0);
 }

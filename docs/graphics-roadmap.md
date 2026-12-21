@@ -1281,6 +1281,22 @@ chase camera did it. From below, the top of the land cannot be seen, so
 (`groundPlaneVisible`); the bank strips' slopes still show, with sky above
 them (nl8). The lab now records the camera (`camera` in each shot's JSON).
 
+### What the proposed stack costs, by pass (2026-12-21)
+
+The whole stack against all flags off over the catalogue, back to back on
+the laptop (reports/gfx/cost1): +0.46 to +0.72 ms GPU a frame, +0.52 ms
+(+52 %) on phone-chase-low and +0.66 ms on phone-chase-medium. By pass on
+the phone shots (cost2): TAA's resolve over post-FX +0.11 to +0.2 ms net
+(at medium it replaces the MSAA resolve), `upscale-sharp` 0.22 ms, the
+water flags together +0.15 ms, the scenery flags +0.02 to +0.16 ms.
+
+The upscale pass runs at the screen's full pixel count (1.9 Mpx at
+medium), so its fetches matter most on a phone. It now takes the five-tap
+Catmull-Rom (the four corner taps of nine carry at most about 2 % of the
+weight; renormalised) and the bilinear blend from the four texels its
+clamp already loads: nine fetches a pixel, down from fourteen. 0.22 to
+0.17 ms (-21 to -26 %), at most 2/255 difference in any pixel (cost3).
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
