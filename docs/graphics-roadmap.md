@@ -1932,7 +1932,9 @@ passes. And again with `glass-variety`, `kit-launch-hull` and
 `osm-terraces` added (40 flags): all five tiers held (1.6 min of measured
 rowing each). Again with the water savings (`water-clouds-coarse`,
 `water-ssr-cull`, pace14) and then `water-far-calm` on top (48 flags,
-pace15): all five tiers pass.
+pace15): all five tiers pass. And after the shadow-lift rework
+(pace16): all five pass; the full unit suite passes but for the two known
+timezone tests (verify21, fixed on `claude/fix-todays-workout-timezone`).
 
 **Before any of them:** a check on a real phone (the reference
 and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
