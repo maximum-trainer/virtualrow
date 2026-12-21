@@ -872,6 +872,10 @@ and halo along the pixel's world ray instead. At midday the oval is gone
 a budget phone has always seen, so it is a flag like the rest, but it is
 a bug fix and the first candidate to graduate.
 
+Surveyed: the budget phone at golden hour (`GFX_SURVEY_LIGHTING=golden`,
+full stack with `sky-sun-world`; reports/gfx/surv18). Clean: the bank, the
+bridge and the buildings read, no false sun, no seams.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,

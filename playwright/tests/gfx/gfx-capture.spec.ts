@@ -11,7 +11,7 @@ import {
   waitForRideOutcome,
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
-import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxShot, type GfxVariant } from '../../gfx/shots';
+import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
  * Graphics-quality lab capture (docs/graphics-quality-lab.md).
@@ -34,7 +34,14 @@ import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxSh
 const OUT = path.resolve(
   process.env.GFX_OUT ?? path.join('reports', 'gfx', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')),
 );
-const SHOTS = (surveyShots(process.env.GFX_SURVEY) ?? selectShots(process.env.GFX_SHOTS)).filter(
+/** GFX_SURVEY_LIGHTING=golden: survey at another time of day (default midday). */
+const surveyLighting = (raw: string | undefined): GfxLighting => {
+  const known: readonly GfxLighting[] = ['dawn', 'midday', 'golden', 'overcast', 'dusk'];
+  const found = known.find((l) => l === (raw ?? 'midday'));
+  if (found === undefined) throw new Error(`GFX_SURVEY_LIGHTING: unknown lighting ${raw ?? ''}`);
+  return found;
+};
+const SHOTS = (surveyShots(process.env.GFX_SURVEY, surveyLighting(process.env.GFX_SURVEY_LIGHTING)) ?? selectShots(process.env.GFX_SHOTS)).filter(
   // GFX_SURVEY_POINTS=85,95 keeps only those survey points (a survey id ends in its point).
   (s) => !process.env.GFX_SURVEY_POINTS || !s.id.startsWith('survey-') || process.env.GFX_SURVEY_POINTS.split(',').some((p) => s.id.endsWith(`-${p.trim()}`)),
 );
