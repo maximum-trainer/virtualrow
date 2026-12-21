@@ -784,7 +784,6 @@
                 places={namedPlaces}
                 others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000, ride.direction)}
                 direction={ride.direction}
-                headingUp={true}
               />
             {/if}
           </div>
