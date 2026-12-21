@@ -922,6 +922,11 @@ adds 0.02–0.03 ms there.
   rank the cleaner frame lower. Not a second opinion this renderer can use;
   NIQE alone agreed with the eye, and only weakly. The blind A/B page is
   the judge instead.
+- Another route in the lab. Every shot and survey rides the demo route, a
+  river; a lake draws through `waterPolygon` (the same `water.wgsl`, fed
+  the same flags, but its own geometry) and has never been measured. A
+  `GFX_ROUTE` needs a mocked rownative course and the water polygons
+  from enrichment, as `visual/rr-regatta-routes.spec.ts` does.
 - A blind A/B page: two frames side by side, the rower picks one. That's the
   final judge for features the numbers disagree on. **Built (2026-12-21):**
   `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes
