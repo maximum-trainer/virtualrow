@@ -13,6 +13,7 @@
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { bluetoothService } from '../adapters/bluetoothService';
   import DragFactorHint from './DragFactorHint.svelte';
+  import { formatSplit } from '../utils/formatters';
   import './BluetoothDevice.css';
 
   interface Props {
@@ -20,11 +21,17 @@
     gender?: 'male' | 'female' | undefined;
     /** #1147 FR2 — the last saved row's drag factor, shown until the PM5 answers. */
     lastDragFactor?: number | null;
+    /**
+     * #1627 — the panel now mounts in the profile and the pre-row pop-up,
+     * often after the PM5 connected elsewhere: start from the shared state.
+     */
+    initiallyConnected?: boolean;
   }
 
-  let { gender, lastDragFactor = null }: Props = $props();
+  let { gender, lastDragFactor = null, initiallyConnected = false }: Props = $props();
 
-  let deviceState = $state<BluetoothDeviceState>({ isConnected: false });
+  // svelte-ignore state_referenced_locally
+  let deviceState = $state<BluetoothDeviceState>({ isConnected: initiallyConnected });
   let isConnecting = $state(false);
   let pm5Data = $state<PM5Data | null>(null);
 
@@ -93,16 +100,6 @@
   async function handleDisconnect() {
     await bluetoothService.disconnect();
   }
-
-  function formatTime(ms: number): string {
-    const seconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    if (hours > 0) {
-      return `${hours}:${String(minutes % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-    }
-    return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-  }
 </script>
 
 <div class="bluetooth-device-container">
@@ -126,44 +123,14 @@
     </div>
   </div>
 
+  <!-- #1627 D4 — one live value, to test the machine; the row HUD has the rest. -->
   {#if pm5Data}
     <div class="metrics-grid">
-      <div class="metric">
+      <div class="metric" data-testid="device-test-readout">
         <span class="metric-label">Pace</span>
-        <span class="metric-value">{pm5Data.pace ? pm5Data.pace.toFixed(1) : '--'}</span>
-        <span class="metric-unit">s/500m</span>
+        <span class="metric-value">{formatSplit(pm5Data.pace ?? null)}</span>
+        <span class="metric-unit">/500m</span>
       </div>
-      <div class="metric">
-        <span class="metric-label">Distance</span>
-        <span class="metric-value">{(pm5Data.distance / 1000).toFixed(2)}</span>
-        <span class="metric-unit">km</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Time</span>
-        <span class="metric-value">{formatTime(pm5Data.elapsedTime)}</span>
-        <span class="metric-unit">—</span>
-      </div>
-      {#if pm5Data.power !== undefined}
-        <div class="metric">
-          <span class="metric-label">Power</span>
-          <span class="metric-value">{pm5Data.power}</span>
-          <span class="metric-unit">W</span>
-        </div>
-      {/if}
-      {#if pm5Data.cadence !== undefined}
-        <div class="metric">
-          <span class="metric-label">Cadence</span>
-          <span class="metric-value">{pm5Data.cadence}</span>
-          <span class="metric-unit">spm</span>
-        </div>
-      {/if}
-      {#if pm5Data.heartRate !== undefined && pm5Data.heartRate > 0}
-        <div class="metric">
-          <span class="metric-label">Heart Rate</span>
-          <span class="metric-value">{pm5Data.heartRate}</span>
-          <span class="metric-unit">bpm</span>
-        </div>
-      {/if}
     </div>
   {/if}
 

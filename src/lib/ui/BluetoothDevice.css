@@ -1,10 +1,10 @@
 /* ============================================================================
    BLUETOOTH DEVICE PANEL
 
-   Shared by BluetoothDevice (PM5), FTMSDevice and HeartRateMonitor. The base
-   rules below are the standalone card; the horizontal-strip layout the device
-   bar uses lives in App.css under `.routes-devices-row` (issue #219, R5), so
-   this file stays the single owner of the component's own look.
+   Shared by BluetoothDevice (PM5), FTMSDevice and HeartRateMonitor, which
+   render in the profile's Devices section and the pre-row devices pop-up
+   (#1627; the Row screen's device bar of #219 R5 is gone). This file is the
+   single owner of the component's own look.
    ============================================================================ */
 
 .bluetooth-device-container {

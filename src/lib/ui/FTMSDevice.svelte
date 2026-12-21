@@ -9,9 +9,18 @@
 <script lang="ts">
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+  import { formatSplit } from '../utils/formatters';
   import './BluetoothDevice.css';
 
-  let deviceState = $state<BluetoothDeviceState>({ isConnected: false });
+  interface Props {
+    /** #1627 — mounted in the profile and the pop-up, often after connecting elsewhere. */
+    initiallyConnected?: boolean;
+  }
+
+  let { initiallyConnected = false }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  let deviceState = $state<BluetoothDeviceState>({ isConnected: initiallyConnected });
   let isConnecting = $state(false);
   let rowerData = $state<PM5Data | null>(null);
 
@@ -78,16 +87,6 @@
   async function handleDisconnect() {
     await ftmsBluetoothService.disconnect();
   }
-
-  function formatTime(seconds: number): string {
-    const s = Math.floor(seconds);
-    const m = Math.floor(s / 60);
-    const h = Math.floor(m / 60);
-    if (h > 0) {
-      return `${h}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    }
-    return `${m}:${String(s % 60).padStart(2, '0')}`;
-  }
 </script>
 
 <div class="bluetooth-device-container">
@@ -111,44 +110,14 @@
     </div>
   </div>
 
+  <!-- #1627 D4 — one live value, to test the machine; the row HUD has the rest. -->
   {#if rowerData}
     <div class="metrics-grid">
-      <div class="metric">
+      <div class="metric" data-testid="device-test-readout">
         <span class="metric-label">Pace</span>
-        <span class="metric-value">{rowerData.pace ? rowerData.pace.toFixed(1) : '--'}</span>
-        <span class="metric-unit">s/500m</span>
+        <span class="metric-value">{formatSplit(rowerData.pace ?? null)}</span>
+        <span class="metric-unit">/500m</span>
       </div>
-      <div class="metric">
-        <span class="metric-label">Distance</span>
-        <span class="metric-value">{(rowerData.distance / 1000).toFixed(2)}</span>
-        <span class="metric-unit">km</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Time</span>
-        <span class="metric-value">{formatTime(rowerData.elapsedTime)}</span>
-        <span class="metric-unit">—</span>
-      </div>
-      {#if rowerData.power !== undefined}
-        <div class="metric">
-          <span class="metric-label">Power</span>
-          <span class="metric-value">{rowerData.power}</span>
-          <span class="metric-unit">W</span>
-        </div>
-      {/if}
-      {#if rowerData.cadence !== undefined && rowerData.cadence > 0}
-        <div class="metric">
-          <span class="metric-label">Rate</span>
-          <span class="metric-value">{rowerData.cadence}</span>
-          <span class="metric-unit">spm</span>
-        </div>
-      {/if}
-      {#if rowerData.heartRate !== undefined && rowerData.heartRate > 0}
-        <div class="metric">
-          <span class="metric-label">HR</span>
-          <span class="metric-value">{rowerData.heartRate}</span>
-          <span class="metric-unit">bpm</span>
-        </div>
-      {/if}
     </div>
   {/if}
 

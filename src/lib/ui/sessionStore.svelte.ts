@@ -31,6 +31,7 @@ import { heartRateSimulator } from '../adapters/heartRateSimulatorService';
 import { CurrentWorkoutStore } from './currentWorkout.svelte';
 import { pm5WorkoutProgrammingEnabled } from '../adapters/pm5WorkoutProgrammingFlag';
 import type { GhostChoice } from './ghostChoice';
+import { storedRowerType } from './devicePreferences.svelte';
 
 export type SessionState = 'idle' | 'active' | 'paused';
 export type { RowerType } from '../types/index';
@@ -55,6 +56,16 @@ export interface SessionStoreDeps {
   audioService: Pick<typeof audioService, 'getVolume' | 'setVolume' | 'enable' | 'disable'>;
   pm5Simulator: Pick<typeof pm5Simulator, 'updateSettings' | 'start' | 'isRunning'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'start' | 'isRunning'>;
+  /** #1627 FR4 — the machine type remembered on the profile (D2: this browser). */
+  loadRowerType: () => RowerType;
+}
+
+/** #1627 FR6 — the debug simulators connect under a name that says so. */
+function isSimulatorPayload(payload: unknown): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const record: Record<string, unknown> = { ...payload };
+  const name = record['deviceName'] ?? record['name'];
+  return typeof name === 'string' && /simulator/i.test(name);
 }
 
 const defaultDeps = (): SessionStoreDeps => ({
@@ -67,6 +78,7 @@ const defaultDeps = (): SessionStoreDeps => ({
   audioService,
   pm5Simulator,
   heartRateSimulator,
+  loadRowerType: storedRowerType,
 });
 
 export class SessionStore {
@@ -85,6 +97,8 @@ export class SessionStore {
   ftmsConnected = $state(false);
   smartRow = $state.raw<SmartRowBluetoothPort['snapshot']>(smartRowBluetoothService.snapshot);
   hrConnected = $state(false);
+  /** #1627 FR6 — the heart rate comes from the debug simulator, not a strap. */
+  hrSimulated = $state(false);
   // #1522 (UX-14) FR1 — what the real devices say, kept apart from the demo's
   // stand-ins so ending a demo puts the panel back as it really is.
   #realPm5 = false;
@@ -136,6 +150,7 @@ export class SessionStore {
 
   constructor(deps: Partial<SessionStoreDeps> = {}) {
     this.#deps = { ...defaultDeps(), ...deps };
+    this.activeRowerType = this.#deps.loadRowerType();
     this.soundVolume = this.#deps.audioService.getVolume();
   }
 
@@ -160,23 +175,27 @@ export class SessionStore {
       this.#realPm5 = false;
       if (!this.rowerSimulated) this.pm5Connected = false;
     };
-    const onFtmsConnected = () => {
+    const onFtmsConnected = (payload: unknown) => {
       this.#realFtms = true;
       this.ftmsConnected = true;
+      this.rowerSimulated = isSimulatorPayload(payload);
       this.rowerReconnecting = null;
       this.rowerReconnectGaveUp = null;
     };
     const onFtmsDisconnected = () => {
       this.#realFtms = false;
       this.ftmsConnected = false;
+      if (this.activeRowerType === 'ftms') this.rowerSimulated = false;
     };
-    const onHrConnected = () => {
+    const onHrConnected = (payload: unknown) => {
       this.#realHr = true;
       this.hrConnected = true;
+      this.hrSimulated = isSimulatorPayload(payload);
     };
     const onHrDisconnected = () => {
       this.#realHr = false;
       this.hrConnected = false;
+      this.hrSimulated = false;
     };
     const onPm5Reconnecting = (payload: unknown) => {
       const p = payload as { attempt?: number; nextAttemptAt?: number | null } | null;
@@ -233,6 +252,22 @@ export class SessionStore {
 
   setActiveRowerType(type: RowerType): void {
     this.activeRowerType = type;
+  }
+
+  /**
+   * #1627 FR6 — the debug panel's PM5 simulator started or stopped. It stands
+   * in for a PM5 the way the demo does, so the chip and the pop-up read
+   * "Simulated" and Start can go ahead; stopping puts the real PM5 back.
+   */
+  setPm5Simulated(running: boolean): void {
+    if (running) {
+      this.rowerSimulated = !this.#realPm5;
+      this.pm5Connected = true;
+      return;
+    }
+    if (this.isDemoMode) return;
+    this.rowerSimulated = false;
+    this.pm5Connected = this.#realPm5;
   }
 
   /** HeartRateMonitor's own callbacks also report connectivity (App.tsx). */

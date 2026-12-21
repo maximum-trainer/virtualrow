@@ -24,7 +24,9 @@
   import { RankingsService } from '$lib/adapters/rankingsService';
   import { getSessionStore } from '$lib/ui/sessionContext';
   import { testSeamsEnabled } from '$lib/deployEnv';
-  import { raceRideTarget } from '$lib/ui/raceRideTarget';
+  import { sharedDevicePreferences } from '$lib/ui/devicePreferences.svelte';
+  import { startDecision } from '$lib/domain/devicePreferences';
+  import { requestStartOnArrival } from '$lib/ui/startOnArrival';
   import { endSimulatedRace, startPracticeRace } from '$lib/entry/raceSimulator';
   import { loadSummaries } from '$lib/adapters/localStorageWorkoutStore';
   import { myRecentPace, type PracticeInput } from '$lib/ui/practiceRace';
@@ -95,15 +97,29 @@
       }
       routes.selectRoute(known);
     }
-    // #1510 UX-02 FR3 — with the machine connected, straight onto the water;
-    // otherwise the Row screen, whose banner says what to do next.
-    if (raceRideTarget({ rowerConnected: session.selectedRowerConnected, sessionActive: session.sessionActive }) === 'row') {
-      if (session.sessionActive) void goto(`${base}/row`);
-      else session.startWorkout(routes.selectedRoute, !auth.isAuthenticated && !testSeamsEnabled());
+    // #1510 UX-02 FR3 — already rowing: back to the water.
+    if (session.sessionActive) {
+      void goto(`${base}/row`);
       return;
     }
+    // #1627 FR7 — with every device the athlete uses connected, straight
+    // onto the water. Otherwise the Row screen opens with the devices pop-up
+    // up (its start-on-arrival), so a racer is never put on the start line
+    // without a machine, and can still close it for the demo row.
+    const decision = startDecision({
+      prefs: devicePrefs.prefs,
+      rowerConnected: session.selectedRowerConnected,
+      hrConnected: session.hrConnected,
+    });
+    if (decision === 'start') {
+      session.startWorkout(routes.selectedRoute, !auth.isAuthenticated && !testSeamsEnabled());
+      return;
+    }
+    requestStartOnArrival();
     void goto(`${base}/`);
   };
+
+  const devicePrefs = sharedDevicePreferences();
 </script>
 
 <RaceLobby

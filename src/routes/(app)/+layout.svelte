@@ -446,6 +446,7 @@
     onClose={() => (debugMode = false)}
     {graphics}
     onPm5Data={(d) => ride.onSimulatedData(d)}
+    onPm5SimulatorChange={(running) => session.setPm5Simulated(running)}
     onSimulateRace={simulateRace}
     onEndRace={() => endSimulatedRace(raceStore)}
     raceSimulated={raceStore.simulated}

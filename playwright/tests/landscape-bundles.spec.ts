@@ -2,6 +2,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * #1181 — pre-baked landscape bundles.
@@ -113,10 +114,12 @@ async function startRow(page: Page) {
       const device = containers.find((c) => String(c.querySelector('.device-name')?.textContent).includes(name));
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await connected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await connected('Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
   await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement | null)?.click());
   await expect(page.locator('.activity-view')).toBeVisible({ timeout: 25_000 });

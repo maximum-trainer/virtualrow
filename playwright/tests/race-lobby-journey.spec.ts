@@ -96,7 +96,9 @@ for (const route of ROUTES) {
     await page.locator('.nav-tab', { hasText: /^\s*Row\s*$/ }).click();
     await expect(page.getByTestId('race-in-hand')).toContainText('Regatta · 1,000 m');
     await expect(page.getByTestId('race-in-hand-status')).toHaveText('Waiting for the host');
-    await expect(page.locator('.btn-start-workout')).toHaveText(/Connect PM5 First/);
+    await expect(page.locator('.btn-start-workout')).toHaveText(/Go to the start line/);
+    // #1627 FR3 — the chip says the machine is not connected yet.
+    await expect(page.getByTestId('device-status-chip-rower')).toContainText('PM5: Not connected');
     await page.getByTestId('race-in-hand-lobby').click();
     await expect(page.getByTestId('race-lobby')).toBeVisible();
 
@@ -104,6 +106,12 @@ for (const route of ROUTES) {
     await expect(page.getByTestId('race-start')).toBeEnabled({ timeout: 15_000 });
     await page.getByTestId('race-start').click();
     await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
+    // #1627 FR7 — no machine: the Row screen opens with the devices pop-up up,
+    // so the racer is not put on the start line without one. The demo row
+    // stays behind it.
+    await expect(page.getByTestId('devices-dialog')).toBeVisible();
+    await expect(page.getByTestId('devices-dialog-start')).toHaveText('▶ Go to the start line');
+    await page.getByTestId('devices-dialog-close').click();
     await expect(page.locator('.route-map-info-overlay h2')).toContainText(route.name);
     // #1510 FR4 — the call to the start is not run unseen.
     await expect(page.getByTestId('race-in-hand-status')).toHaveText(/Go to the start: \d+ s|Racing/);
