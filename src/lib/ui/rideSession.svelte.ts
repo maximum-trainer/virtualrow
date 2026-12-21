@@ -74,7 +74,8 @@ import {
   type RideLoop,
   type RideLoopTarget,
 } from './rideLoop';
-import type { RouteDirection } from './routeDirectionStore';
+import { readPersistedDirection, type RouteDirection } from './routeDirectionStore';
+import { rowedRouteFraction } from '../domain/rowedRouteFraction';
 import { testSeamsEnabled } from '../deployEnv';
 import { countsForRecords, remainingCourseM, startAlongside as alongsideStart } from '../domain/startAlongside';
 
@@ -393,6 +394,25 @@ export class RideSessionStore {
       ? Math.min(100, ((this.reading.d as number) / 1000) / this.#routes.selectedRoute.distance * 100)
       : 0,
   );
+
+  /**
+   * Where the rower is on the row screen's map (0-100), measured from the
+   * start they set off from (Dan, 21 Dec 2026): a row begun part-way counts
+   * from there, each lap of a closed or looped course starts again, and a
+   * row that turns at the finish comes back along the route — the same
+   * mapping as the recorded GPS trace.
+   */
+  readonly mapProgressPercent = $derived.by(() => {
+    const route = this.#routes.selectedRoute;
+    if (!this.reading || !route) return 0;
+    return 100 * rowedRouteFraction({
+      rowedM: this.reading.d as number,
+      startOffsetM: this.startOffsetM,
+      routeM: route.distance * 1000,
+      wrap: isClosedRoute(route) || this.effectiveLoop.enabled,
+      turnAround: this.turnAround,
+    });
+  });
 
   /**
    * Laps completed on the selected route (#647 FR4). Floor of
@@ -853,6 +873,18 @@ export class RideSessionStore {
     this.#deps.workoutService.setStartDirection?.(direction === 'reverse' ? -1 : 1);
     // An ordinary start is from the start of the course (#1425).
     this.#setStartOffset(0);
+  }
+
+  /**
+   * Take the route's saved starting direction when a route is chosen between
+   * rows, so the Row screen's preview, the row map and the boat agree after
+   * a reload or a change of route. A row under way, or one set up to start
+   * alongside a rower (#1425), keeps its own.
+   */
+  adoptSavedDirection(routeId: string): void {
+    if (this.currentSession !== null || this.startOffsetM > 0) return;
+    const saved = readPersistedDirection(routeId) ?? 'forward';
+    if (saved !== this.direction) this.setDirection(saved);
   }
 
   /**
