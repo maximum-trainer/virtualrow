@@ -1655,6 +1655,9 @@ probe (cr2, 1.6 : 0.6 before the octave turn) they read as diagonal
 scratches: not kept. On the A/B list (`decide/ripples/ab-28`): a mixed gain
 right under the camera, so the call is a look one. Pacing (pace12, full
 stack with it and `depth-near`): all five tiers pass.
+In motion (mo2, `GFX_MOTION=1`, after the hash fix): no shimmer; from the
+cockpit the crested water reads as chop and the wake's arms astern stand
+out more clearly; the phone frames look alike either way.
 
 ### Soft near water on the phone, probed (2026-12-21)
 
