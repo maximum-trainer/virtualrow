@@ -6,16 +6,17 @@
   to was the one thing on the screen they could not see - and the 3D view they
   could see was a card with page chrome around it.
 
-  Everything here sits over the stage: the strip along the bottom, the controls
-  under it, and the fullscreen button in the corner. Which tiles appear is
-  `metricTiles`, because it is a judgement about legibility rather than a list.
+  Everything here sits over the stage: the strokes overlay with the headline
+  numbers (#1631 - the bottom tile strip is gone), the Pause / End bar along
+  the bottom, and the fullscreen button in the corner. Which numbers appear is
+  `headlineTiles`, because it is a judgement about legibility rather than a list.
 
   DOM, class names and copy are kept verbatim vs the pre-#542 component so the
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
   import OnWaterChip from './OnWaterChip.svelte';
-  import { metricTiles, hudTileLabel, raceTiles, type HudLayout, type HudMetric, type HudTile } from './rowHudPlan';
+  import { headlineTiles, hudTileLabel, raceTiles, type HudLayout, type HudMetric, type HudTile } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
     averageSplitSecondsPer500,
@@ -34,8 +35,7 @@
   import { createIdleFade } from './idleFade';
   import type { PaceTargetGap } from './paceTargetGap';
   import StrokePanel from './StrokePanel.svelte';
-  import { strokePanelPreferenceStore } from '../adapters/strokePanelPreferenceStore';
-  import type { StrokeLog } from '../domain/strokeLog';
+  import { StrokeLog } from '../domain/strokeLog';
   import PauseCard from './PauseCard.svelte';
   import type { RowSoFar } from '../domain/rowSoFar';
   import type { HeartRateZone } from '../domain/heartRateZones';
@@ -142,7 +142,10 @@
     immersive?: boolean;
     /** #1606 — the gap to the current segment's pace band, under the split; null hides the line. */
     paceGap?: PaceTargetGap | null;
-    /** #1607 — the ride's stroke log; omitted, there is no stroke panel. */
+    /**
+     * #1607 — the ride's stroke log. #1631 FR3: the overlay shows for the
+     * whole row; omitted, it carries the headline numbers over an empty log.
+     */
     strokeLog?: StrokeLog | null;
     /** #1607 — changes whenever the log does. */
     strokeVersion?: number;
@@ -201,10 +204,9 @@
   /** #1610 — the zone on a five-step colour scale, whatever the number of zones. */
   const zoneBand = (z: HeartRateZone): number => (z.of <= 1 ? 5 : Math.round(((z.zone - 1) / (z.of - 1)) * 4) + 1);
 
-  // #1607 FR4 — the stroke panel opens from a HUD button and remembers it (D1: closed by default).
-  let strokePanelOpen = $state(strokePanelPreferenceStore.get().open);
-  $effect(() => strokePanelPreferenceStore.subscribe((next) => (strokePanelOpen = next.open)));
-  const toggleStrokePanel = () => strokePanelPreferenceStore.set({ open: !strokePanelOpen });
+  // #1631 FR3 — the strokes overlay is always there; no button opens or closes it.
+  const emptyLog = new StrokeLog();
+  const panelLog = $derived(strokeLog ?? emptyLog);
 
   let confirmingEnd = $state(false);
   const requestEnd = () => {
@@ -273,7 +275,7 @@
   /**
    * How wide the window is, kept current.
    *
-   * `metricTiles` is a pure function of the width, so something has to tell it
+   * `headlineTiles` is a pure function of the width, so something has to tell it
    * when the width changes - a phone turning landscape is the case that
    * matters, and it crosses the six-tile threshold in one event.
    */
@@ -371,12 +373,18 @@
     }
   };
 
-  const ownTiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
+  const ownTiles = $derived(
+    headlineTiles(width, layout ?? { wide: null, narrow: null }, {
+      goal: target?.kind ?? null,
+      hasHeartRate: heartRate !== null,
+    }),
+  );
   const tiles = $derived<readonly HudTile[]>(race ? raceTiles(ownTiles) : ownTiles);
 
-  // The open stroke panel draws the curve itself (#1607 FR2).
+  // The strokes overlay draws the curve itself (#1607 FR2), and it is up for
+  // every row with a stroke log (#1631 FR7): the small panel never shows on /row.
   const showForceCurve = $derived(
-    !(strokeLog && strokePanelOpen) && forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones),
+    !strokeLog && forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones),
   );
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
@@ -430,20 +438,6 @@
     >
       <span aria-hidden="true">{fullscreen.active ? '⤡' : '⛶'}</span>
     </button>
-    {#if strokeLog}
-      <button
-        type="button"
-        class="btn-hud-action btn-hud-strokes"
-        data-testid="stroke-panel-toggle"
-        onclick={toggleStrokePanel}
-        aria-expanded={strokePanelOpen}
-        aria-label="Strokes panel"
-        title="Stroke panel"
-      >
-        <span aria-hidden="true">📊</span>
-        <span class="btn-hud-strokes-label">Strokes</span>
-      </button>
-    {/if}
     <!-- #1145 — beside the corner actions, so nothing covers it. -->
     <OnWaterChip share={onWaterShare} />
   </div>
@@ -455,12 +449,33 @@
     </div>
   {/if}
 
-  {#if strokeLog && strokePanelOpen}
-    <!-- #1607 — over the scene but counted in the HUD insets, so the boat is framed clear of it. -->
-    <div class="row-hud-stroke-panel">
-      <StrokePanel log={strokeLog} version={strokeVersion} {splitTarget} onClose={toggleStrokePanel} />
+  <!-- #1607 — over the scene but counted in the HUD insets, so the boat is framed clear of it.
+       #1631 — always up, with the numbers the bottom strip used to carry at its head. -->
+  <div class="row-hud-stroke-panel">
+    <StrokePanel log={panelLog} version={strokeVersion} {splitTarget} {headline} />
+  </div>
+
+  {#snippet headline()}
+    <div class="stroke-headline" data-testid="stroke-panel-headline" data-count={tiles.length}>
+      {#each tiles as metric (metric)}
+        <div
+          class="stroke-headline-item"
+          data-metric={metric}
+          data-zone-band={metric === 'hr' && hrZone ? zoneBand(hrZone) : undefined}
+        >
+          <span class="stroke-headline-label">{hudTileLabel(metric, width)}</span>
+          <span class="stroke-headline-value">{valueFor(metric)}{#if metric === 'hr' && hrZone}<span class="stroke-headline-zone" data-testid="hr-zone" aria-label="zone {hrZone.zone}"> {hrZone.label}</span>{/if}</span>
+          {#if metric === 'split' && paceGap}
+            <!-- #1606 — the gap to the pace band; the words carry it, the colour repeats it (FR2). -->
+            <span class="stroke-headline-target" data-gap={paceGap.kind} data-testid="split-target-gap">
+              <span aria-hidden="true">{paceGap.text}</span>
+              <span class="sr-only">{paceGap.label}</span>
+            </span>
+          {/if}
+        </div>
+      {/each}
     </div>
-  {/if}
+  {/snippet}
 
   {#if lap && lap.completed > 0}
     <!-- #647 FR4 — lap badge on a looped row. Hidden on a non-looped row so
@@ -514,31 +529,10 @@
     <PauseCard summary={pauseSummary} {onResume} onRestart={onReset} onEnd={requestEnd} {onSettings} />
   {/if}
 
+  <!-- #1631 D2 — the bar along the stage's foot: Pause / End and their confirms,
+       no numbers. The class name stays: the insets, the camera button and
+       the workout block all measure it. -->
   <div class="row-hud-strip">
-    <!-- The class names are the ones the panel below the stage used. The
-         tiles moved and were restyled; they are still the same six numbers,
-         and everything that reads them - a rower's eye included - should not
-         have to be retaught where they are. -->
-    <div class="activity-stats-grid" data-count={tiles.length}>
-      {#each tiles as metric (metric)}
-        <div
-          class="activity-stat-card"
-          data-metric={metric}
-          data-zone-band={metric === 'hr' && hrZone ? zoneBand(hrZone) : undefined}
-        >
-          <span class="activity-stat-label">{hudTileLabel(metric, width)}</span>
-          <span class="activity-stat-value">{valueFor(metric)}{#if metric === 'hr' && hrZone}<span class="activity-stat-zone" data-testid="hr-zone" aria-label="zone {hrZone.zone}"> {hrZone.label}</span>{/if}</span>
-          {#if metric === 'split' && paceGap}
-            <!-- #1606 — the gap to the pace band; the words carry it, the colour repeats it (FR2). -->
-            <span class="activity-stat-target" data-gap={paceGap.kind} data-testid="split-target-gap">
-              <span aria-hidden="true">{paceGap.text}</span>
-              <span class="sr-only">{paceGap.label}</span>
-            </span>
-          {/if}
-        </div>
-      {/each}
-    </div>
-
     <div class="activity-controls">
       {#if leaveConfirm}
         <div class="activity-end-confirm" role="alertdialog" aria-label={END_ROW_QUESTION} data-testid="row-hud-leave-confirm">

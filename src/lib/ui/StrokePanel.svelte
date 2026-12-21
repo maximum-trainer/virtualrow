@@ -7,6 +7,10 @@
              last 2 minutes or the whole row, and the 500 m splits (FR3).
   The numbers come from the ride's `StrokeLog`; this only draws (FR5).
   `version` changes when the log does, which is what re-reads it.
+
+  #1631 — the panel is the one place a rower reads their numbers: it is open
+  for the whole row (no close), the HUD's headline numbers sit above the tabs
+  (`headline`), and on a phone the tabs fold away under a handle (D4).
 -->
 <script lang="ts">
   import type { StrokeLog, TrendMetric } from '../domain/strokeLog';
@@ -22,16 +26,18 @@
   } from './strokePanelPlan';
   import { strokePanelPreferenceStore, type StrokePanelPrefs } from '../adapters/strokePanelPreferenceStore';
   import { formatSplitTenths } from '../utils/formatters';
+  import type { Snippet } from 'svelte';
 
   interface Props {
     log: StrokeLog;
     version: number;
     /** The current segment's target split, for the trends' line; null without one. */
     splitTarget?: number | null;
-    onClose: () => void;
+    /** #1631 FR2 — the headline numbers, above the tabs whichever is open. */
+    headline?: Snippet | undefined;
   }
 
-  let { log, version, splitTarget = null, onClose }: Props = $props();
+  let { log, version, splitTarget = null, headline }: Props = $props();
 
   let prefs = $state<StrokePanelPrefs>(strokePanelPreferenceStore.get());
   $effect(() => strokePanelPreferenceStore.subscribe((next) => (prefs = next)));
@@ -86,15 +92,27 @@
   const setTab = (tab: StrokePanelPrefs['tab']) => strokePanelPreferenceStore.set({ tab });
 </script>
 
-<section class="stroke-panel" data-testid="stroke-panel" aria-label="Stroke panel">
+<section class="stroke-panel" data-testid="stroke-panel" data-collapsed={prefs.collapsed} aria-label="Stroke panel">
+  {#if headline}
+    {@render headline()}
+  {/if}
   <header class="stroke-panel-head">
     <div class="stroke-panel-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={prefs.tab === 'stroke'} data-testid="stroke-panel-tab-stroke" onclick={() => setTab('stroke')}>Stroke</button>
       <button type="button" role="tab" aria-selected={prefs.tab === 'trends'} data-testid="stroke-panel-tab-trends" onclick={() => setTab('trends')}>Trends</button>
     </div>
-    <button type="button" class="stroke-panel-close" aria-label="Close the stroke panel" onclick={onClose}>×</button>
+    <!-- #1631 D4 — a phone's sheet keeps the headline and folds the tabs away. Hidden on wider screens. -->
+    <button
+      type="button"
+      class="stroke-panel-handle"
+      data-testid="stroke-panel-handle"
+      aria-expanded={!prefs.collapsed}
+      aria-label={prefs.collapsed ? 'Show the stroke table and trends' : 'Hide the stroke table and trends'}
+      onclick={() => strokePanelPreferenceStore.set({ collapsed: !prefs.collapsed })}
+    ><span aria-hidden="true">{prefs.collapsed ? '▴' : '▾'}</span></button>
   </header>
 
+  <div class="stroke-panel-body">
   {#if !view.hasStrokes}
     <p class="stroke-panel-empty">Row a stroke to fill the panel.</p>
   {:else if prefs.tab === 'stroke'}
@@ -171,6 +189,7 @@
       {/if}
     </div>
   {/if}
+  </div>
 </section>
 
 <style>
@@ -185,13 +204,12 @@
     box-sizing: border-box;
     overflow-y: auto;
     max-height: 100%;
+    position: relative;
   }
   @media (max-width: 599px) {
     /* A sheet up from the bottom edge on a phone (FR4). */
     .stroke-panel {
       border-radius: 12px 12px 0 0;
-      /* Over the strip's numbers: opaque, or the tiles' large white digits
-         read through (laptop check 12-20 saw them at 0.96). */
       background: rgb(8, 14, 20);
     }
   }
@@ -221,10 +239,30 @@
     background: rgba(127, 212, 255, 0.25);
     border-color: rgba(127, 212, 255, 0.6);
   }
-  .stroke-panel .stroke-panel-close {
-    min-width: 32px;
+  .stroke-panel .stroke-panel-handle {
+    display: none;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
     font-size: 16px;
+  }
+  @media (max-width: 599px) {
+    /* #1631 D4 — folded: the headline alone, so the boat keeps the stage. */
+    .stroke-panel .stroke-panel-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stroke-panel[data-collapsed='true'] .stroke-panel-tabs,
+    .stroke-panel[data-collapsed='true'] .stroke-panel-body {
+      display: none;
+    }
+    .stroke-panel[data-collapsed='true'] .stroke-panel-head {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      margin: 0;
+    }
   }
   .stroke-panel .stroke-panel-best-by {
     min-height: 0;

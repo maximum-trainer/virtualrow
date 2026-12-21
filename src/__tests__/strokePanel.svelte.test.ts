@@ -1,5 +1,6 @@
 import { render, fireEvent } from '@testing-library/svelte';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import StrokePanel from '../lib/ui/StrokePanel.svelte';
 import { StrokeLog } from '../lib/domain/strokeLog';
 import { ReadingNormaliser, type RawReading } from '../lib/domain/rowReading';
@@ -46,12 +47,12 @@ describe('StrokePanel.svelte (#1607)', () => {
   beforeEach(() => localStorage.clear());
 
   it('asks for a stroke before the first one', () => {
-    const { getByText } = render(StrokePanel, { log: new StrokeLog(), version: 0, onClose: vi.fn() });
+    const { getByText } = render(StrokePanel, { log: new StrokeLog(), version: 0 });
     expect(getByText('Row a stroke to fill the panel.')).toBeTruthy();
   });
 
   it('FR1: a PM5 row fills the table with this stroke, the last 10 and the workout', () => {
-    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1 });
     const table = getByTestId('stroke-panel-table');
     const power = table.querySelector('tr[data-metric="power"]')!;
     const cells = Array.from(power.querySelectorAll('td')).map((td) => td.textContent);
@@ -61,14 +62,14 @@ describe('StrokePanel.svelte (#1607)', () => {
   });
 
   it('AC3: an FTMS row shows only the fields it has', () => {
-    const { getByTestId, queryByTestId } = render(StrokePanel, { log: ftmsLog(), version: 1, onClose: vi.fn() });
+    const { getByTestId, queryByTestId } = render(StrokePanel, { log: ftmsLog(), version: 1 });
     const metrics = Array.from(getByTestId('stroke-panel-table').querySelectorAll('tbody tr')).map((tr) => tr.getAttribute('data-metric'));
     expect(metrics).toEqual(['split', 'power', 'spm', 'speed', 'steadiness']);
     expect(queryByTestId('stroke-panel-curve')).toBeNull();
   });
 
   it('FR2: draws the best stroke dashed and switches it to peak force', async () => {
-    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1 });
     expect(getByTestId('stroke-panel-best').getAttribute('d')).toMatch(/^M/);
     expect(getByTestId('stroke-panel-curve').querySelector('.curve-band')).not.toBeNull();
     await fireEvent.click(getByTestId('stroke-panel-best-by'));
@@ -77,7 +78,7 @@ describe('StrokePanel.svelte (#1607)', () => {
   });
 
   it('FR3: the trends tab has sparklines, the target line and the 500 m splits', async () => {
-    const { getByTestId } = render(StrokePanel, { log: pm5Log(30), version: 1, splitTarget: 116, onClose: vi.fn() });
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(30), version: 1, splitTarget: 116 });
     await fireEvent.click(getByTestId('stroke-panel-tab-trends'));
     const trends = getByTestId('stroke-panel-trends');
     const metrics = Array.from(trends.querySelectorAll('.stroke-panel-spark')).map((s) => s.getAttribute('data-metric'));
@@ -88,15 +89,34 @@ describe('StrokePanel.svelte (#1607)', () => {
   });
 
   it('remembers the tab', async () => {
-    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1, onClose: vi.fn() });
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1 });
     await fireEvent.click(getByTestId('stroke-panel-tab-trends'));
     expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).tab).toBe('trends');
   });
 
-  it('closes from its own button', async () => {
-    const onClose = vi.fn();
-    const { getByLabelText } = render(StrokePanel, { log: pm5Log(), version: 1, onClose });
-    await fireEvent.click(getByLabelText('Close the stroke panel'));
-    expect(onClose).toHaveBeenCalledOnce();
+  // #1631 FR3 — the panel stays for the whole row: nothing closes it.
+  it('has no close button', () => {
+    const { queryByLabelText } = render(StrokePanel, { log: pm5Log(), version: 1 });
+    expect(queryByLabelText('Close the stroke panel')).toBeNull();
+  });
+
+  // #1631 D4 — on a phone the sheet folds to the headline; the handle remembers it.
+  it('folds and unfolds from its handle, folded to start with', async () => {
+    const { getByTestId } = render(StrokePanel, { log: pm5Log(), version: 1 });
+    const handle = getByTestId('stroke-panel-handle');
+    expect(getByTestId('stroke-panel').getAttribute('data-collapsed')).toBe('true');
+    expect(handle.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(handle);
+    expect(getByTestId('stroke-panel').getAttribute('data-collapsed')).toBe('false');
+    expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).collapsed).toBe(false);
+  });
+
+  it('#1631 FR2: draws the headline above the tabs', () => {
+    const headline = createRawSnippet(() => ({ render: () => '<div data-testid="headline">12:00</div>' }));
+    const { getByTestId } = render(StrokePanel, { log: new StrokeLog(), version: 0, headline });
+    const panel = getByTestId('stroke-panel');
+    const h = getByTestId('headline');
+    expect(h.compareDocumentPosition(getByTestId('stroke-panel-tab-stroke')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.contains(h)).toBe(true);
   });
 });

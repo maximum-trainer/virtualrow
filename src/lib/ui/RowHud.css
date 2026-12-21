@@ -2,6 +2,8 @@
    THE ROW HUD (#335)
 
    Everything a rower needs while rowing, on the stage rather than under it.
+   #1631: the numbers head the strokes overlay; the bar along the bottom
+   holds only Pause / End.
 
    The rules the layout has to keep, all of them already enforced somewhere:
      - every control is at least 44x44 (responsive.spec.ts)
@@ -13,13 +15,14 @@
        split jitter every stroke.
    ============================================================================ */
 
-/* How much of the stage's bottom edge the strip owns.
+/* How much of the stage's bottom edge the strip owns (#1631: the Pause / End
+   bar alone, a 44px control and its padding).
    Declared on the stage rather than on the HUD because the camera rig's button
    is the HUD's sibling, not its child, and has to clear the same band. The
    strip takes it as a `min-height`, so the two cannot disagree by construction
    - the only way to move one is to move the other. */
 .activity-route-stage {
-  --row-hud-strip-height: 11rem;
+  --row-hud-strip-height: 4.5rem;
 }
 
 .row-hud {
@@ -96,7 +99,7 @@
   border-color: rgba(255, 255, 255, 0.5);
 }
 
-/* --- the metric strip and the controls under it --------------------------- */
+/* --- the Pause / End bar (#1631 D2) ---------------------------------------- */
 .row-hud-strip {
   display: flex;
   flex-direction: column;
@@ -108,70 +111,49 @@
   padding: var(--space-sm) calc(var(--space-md) + env(safe-area-inset-right, 0px))
     calc(var(--space-md) + env(safe-area-inset-bottom, 0px))
     calc(var(--space-md) + env(safe-area-inset-left, 0px));
-  /* #1136 RV-17 FR2 — the HUD overlays the canvas with a bottom scrim, not
-     a solid strip. A longer, lighter fade (0 → 0.55 over 70% of the strip)
-     keeps the water visible under the tiles while still giving the numbers
-     enough contrast (the tiles carry their own 0.7 panel, so this scrim is
-     background, not the contrast surface). */
-  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.55) 70%);
+  /* #1136 RV-17 FR2 — a light scrim under the buttons; they carry their own
+     panels, so this is background, not the contrast surface. */
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.45) 70%);
 }
 
-.row-hud .activity-stats-grid {
-  width: 100%;
+/* --- the headline numbers (#1631 FR2, D1) ----------------------------------
+   At the head of the strokes overlay, above its tabs: three to a row on the
+   overlay's dark card (0.82, its own contrast surface), so they read at a
+   glance from an erg. `tabular-nums`: a digit that changes width makes the
+   split jitter every stroke. */
+.stroke-headline {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: var(--space-2xs);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.row-hud .activity-stat-card {
-  padding: var(--space-2xs) var(--space-xs);
-  border-radius: var(--radius-control);
-  /* The backdrop, at 0.7 rather than the 0.55 the design sketched (#344).
-     Measured against the brightest water the strip sits over - rgb(226,225,223)
-     on the demo route - 0.55 put the labels at 4.69:1, which clears 4.5 and
-     would stop clearing it the first time the sun came out. 0.7 puts them at
-     about 7.6:1, which is a margin rather than a coin toss. */
-  background: rgba(10, 14, 20, 0.7);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  text-align: center;
+.stroke-headline-item {
   min-width: 0;
+  padding: 2px 4px;
+  border-radius: 4px;
+  text-align: left;
 }
 
-.row-hud .activity-stat-label {
+.stroke-headline-label {
   display: block;
-  /* 16px, not the 11px legibility floor (#344). The floor is what no text may
-     go below; a label a rower reads at arm's length while rowing hard is not a
-     place to sit on it. Wraps rather than truncating - "Heart Rate (bpm)" is
-     sixteen characters and a phone tile is not that wide, and half a word is
-     worse than two lines. */
-  font-size: 1rem;
+  /* The #1251 12px HUD floor. Whole words only: a label too long for its
+     cell wraps between words (`hudMetricLabel`), never inside one. */
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  /* 0.92 white on rgba(10,14,20,0.55) over the river clears 4.5:1 against
-     every part of the scene the strip sits on; 0.82 did not clear it against
-     the brightest water. */
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.85);
   line-height: 1.15;
-  /* Whole words only (#1251 FR4). `anywhere` let a 45px tile break "SPLIT"
-     one letter per line; a label too long for its tile is fixed by the short
-     phone labels (`hudMetricLabel`), not by cutting words. */
   overflow-wrap: normal;
   hyphens: none;
 }
 
-.row-hud .activity-stat-value {
+.stroke-headline-value {
   display: block;
-  /* 32px, flat rather than clamped (#344). It used to scale down to 20px on a
-     phone, which is the screen most likely to be propped against an erg and
-     the one that could least afford it. It fits at that size because the unit
-     moved to the label - the value is `2:00`, not `2:00/500m`.
-
-     The same width every stroke, too: proportional digits made the split
-     twitch sideways once a second, which is the one number a rower stares at. */
-  font-size: 2rem;
+  font-size: 1.625rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 1.1;
@@ -221,46 +203,16 @@
    rows at 13px labels and 28px values plus a 44px control row is ~150px. */
 @media (max-width: 599px) {
   .activity-route-stage {
-    --row-hud-strip-height: 9.5rem;
+    --row-hud-strip-height: 3.75rem;
   }
 
   .row-hud-strip {
     min-height: 0;
     gap: var(--space-xs);
-    padding: 0 calc(var(--space-sm) + env(safe-area-inset-right, 0px))
+    order: 2;
+    padding: var(--space-xs) calc(var(--space-sm) + env(safe-area-inset-right, 0px))
       calc(var(--space-xs) + env(safe-area-inset-bottom, 0px))
       calc(var(--space-sm) + env(safe-area-inset-left, 0px));
-  }
-
-  .row-hud .activity-stats-grid {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2xs);
-  }
-
-  /* One tile takes the row; a third tile takes the second row on its own
-     rather than leaving a hole beside it. */
-  .row-hud .activity-stats-grid[data-count='1'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .row-hud .activity-stats-grid[data-count='3'] > :last-child {
-    grid-column: 1 / -1;
-  }
-
-  .row-hud .activity-stat-card {
-    padding: 2px var(--space-xs);
-  }
-
-  .row-hud .activity-stat-label {
-    font-size: 0.8125rem;
-    letter-spacing: 0.02em;
-    line-height: 1.1;
-  }
-
-  .row-hud .activity-stat-value {
-    font-size: 1.75rem;
-    line-height: 1.05;
   }
 
   .row-hud .activity-controls {
@@ -306,7 +258,7 @@
    allows. */
 @media (max-height: 560px) and (orientation: landscape) {
   .activity-route-stage {
-    --row-hud-strip-height: 5.5rem;
+    --row-hud-strip-height: 3.5rem;
   }
 
   .row-hud-strip {
@@ -316,30 +268,6 @@
     padding: var(--space-2xs) calc(var(--space-sm) + env(safe-area-inset-right, 0px))
       calc(var(--space-2xs) + env(safe-area-inset-bottom, 0px))
       calc(var(--space-sm) + env(safe-area-inset-left, 0px));
-  }
-
-  /* One row, also on a phone under 600px wide turned on its side, where the
-     2x2 phone grid above would otherwise follow it into landscape. */
-  .row-hud .activity-stats-grid {
-    flex: 1 1 auto;
-    min-width: 0;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-  }
-
-  .row-hud .activity-stats-grid[data-count='3'] > :last-child {
-    grid-column: auto;
-  }
-
-  /* The one place the 32px floor gives way: 180px of stage cannot hold a
-     32px number, a 16px label and a 44px control at once, and the numbers
-     being on screen at all is what #335 was for. */
-  .row-hud .activity-stat-value {
-    font-size: 1.5rem;
-  }
-
-  .row-hud .activity-stat-label {
-    font-size: 0.8125rem;
   }
 
   .row-hud .activity-controls {
@@ -439,12 +367,11 @@
 }
 
 /* #1606 — the gap to the pace band, under the split. Pale green inside the
-   band and pale amber outside: pale enough to clear 4.5:1 on the Immersive
-   scrim over the brightest water (5.5:1 and 5.0:1), and the words say it
-   for anyone who cannot tell the two apart. 13px, over the #1251 floor. */
-.row-hud .activity-stat-target {
+   band and pale amber outside, on the overlay's dark card; the words say it
+   for anyone who cannot tell the two apart. 12px, the #1251 floor. */
+.stroke-headline-target {
   display: block;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -452,16 +379,16 @@
   text-overflow: clip;
 }
 
-.row-hud .activity-stat-target[data-gap='on'] {
+.stroke-headline-target[data-gap='on'] {
   color: #bbf7d0;
 }
 
-.row-hud .activity-stat-target[data-gap='faster'],
-.row-hud .activity-stat-target[data-gap='slower'] {
+.stroke-headline-target[data-gap='faster'],
+.stroke-headline-target[data-gap='slower'] {
   color: #fde68a;
 }
 
-.row-hud--immersive .activity-stat-target {
+.stroke-headline-target {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
@@ -471,58 +398,31 @@
    on the tile, not the window: a 390px phone shows two tiles a row, ~185px
    each, which hold the words (laptop check 12-20). The grid's columns are
    all fr tracks, so the tile's width never depends on its content. */
-.row-hud .activity-stat-card[data-metric='split'] {
+.stroke-headline-item[data-metric='split'] {
   container: stat-tile / inline-size;
 }
 
 @container stat-tile (max-width: 89px) {
-  .row-hud .activity-stat-target {
+  .stroke-headline-target {
     height: 3px;
     margin-top: 2px;
     border-radius: 2px;
     background: currentColor;
   }
 
-  .row-hud .activity-stat-target > [aria-hidden='true'] {
+  .stroke-headline-target > [aria-hidden='true'] {
     display: none;
   }
 }
 
 /* #1605 — the Immersive row view. The stage fills the window (the page's
    `activity-view--immersive`, and App.css hides the header and the guest
-   line); here the tiles stand bare over the scene.
+   line). #1631: the numbers moved into the strokes overlay, on its own card.
 
    FR3: no card - the numbers sit on the #1136 scrim, which under the tile
    row is a flat 0.6 (white over the brightest water, rgb(226,225,223), at
    6.3:1; the labels' 0.92 white at 5.6:1), feathered above it so the band
    has no edge. A soft text shadow lifts the digits off the water. */
-.row-hud--immersive .row-hud-strip {
-  position: relative;
-  background: rgba(10, 14, 20, 0.6);
-}
-
-.row-hud--immersive .row-hud-strip::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 4rem;
-  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.6) 100%);
-  pointer-events: none;
-}
-
-.row-hud--immersive .activity-stat-card {
-  background: transparent;
-  backdrop-filter: none;
-  border-color: transparent;
-}
-
-.row-hud--immersive .activity-stat-label,
-.row-hud--immersive .activity-stat-value {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.55);
-}
-
 /* FR4 — idle: the buttons and the camera chip fade out. A mouse has to move
    to reach one, which wakes them first; a finger's tap on a faded one only
    wakes them (`RowHud.svelte`). Focus brings a control back at once, for the
@@ -671,7 +571,7 @@
    tiles and controls along the bottom, type at the size the short-landscape
    strip uses (still above the 11px floor, controls still 44px). */
 .activity-route-stage--compact-hud {
-  --row-hud-strip-height: 5.5rem;
+  --row-hud-strip-height: 3.5rem;
 }
 
 .activity-route-stage--compact-hud .row-hud-strip {
@@ -682,19 +582,6 @@
   padding: var(--space-2xs) calc(var(--space-sm) + env(safe-area-inset-right, 0px))
     calc(var(--space-2xs) + env(safe-area-inset-bottom, 0px))
     calc(var(--space-sm) + env(safe-area-inset-left, 0px));
-}
-
-.activity-route-stage--compact-hud .row-hud .activity-stats-grid {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.activity-route-stage--compact-hud .row-hud .activity-stat-value {
-  font-size: 1.5rem;
-}
-
-.activity-route-stage--compact-hud .row-hud .activity-stat-label {
-  font-size: 0.8125rem;
 }
 
 .activity-route-stage--compact-hud .row-hud .activity-controls {
@@ -733,23 +620,23 @@
   }
 }
 
-/* #1610 FR2 — the heart-rate tile's zone: "Z3" beside the number carries
+/* #1610 FR2 — the heart-rate number's zone: "Z3" beside the number carries
    it; the edge colour repeats it. Cool to hot over five bands. */
-.activity-stat-zone {
+.stroke-headline-zone {
   font-size: 0.55em;
   font-weight: 600;
   margin-left: 0.2em;
   vertical-align: middle;
 }
 
-.activity-stat-card[data-zone-band] {
+.stroke-headline-item[data-zone-band] {
   box-shadow: inset 4px 0 0 var(--hr-zone-colour);
 }
-.activity-stat-card[data-zone-band='1'] { --hr-zone-colour: #93c5fd; }
-.activity-stat-card[data-zone-band='2'] { --hr-zone-colour: #86efac; }
-.activity-stat-card[data-zone-band='3'] { --hr-zone-colour: #fde047; }
-.activity-stat-card[data-zone-band='4'] { --hr-zone-colour: #fdba74; }
-.activity-stat-card[data-zone-band='5'] { --hr-zone-colour: #fca5a5; }
+.stroke-headline-item[data-zone-band='1'] { --hr-zone-colour: #93c5fd; }
+.stroke-headline-item[data-zone-band='2'] { --hr-zone-colour: #86efac; }
+.stroke-headline-item[data-zone-band='3'] { --hr-zone-colour: #fde047; }
+.stroke-headline-item[data-zone-band='4'] { --hr-zone-colour: #fdba74; }
+.stroke-headline-item[data-zone-band='5'] { --hr-zone-colour: #fca5a5; }
 
 /* #1609 FR2 — the camera nudges, beside the view chip. Phones keep the
    corner to the chip: the keys and the wheel are a desk's controls. */
@@ -777,7 +664,7 @@
   position: absolute;
   top: calc(var(--space-lg) + 44px + var(--space-sm));
   left: var(--space-lg);
-  width: 320px;
+  width: 360px;
   max-height: calc(50% - var(--space-lg) - 44px - var(--space-sm));
   display: flex;
   flex-direction: column;
@@ -786,21 +673,17 @@
 }
 
 @media (max-width: 599px) {
+  /* #1631 D4 — a sheet resting on the Pause / End bar, in the HUD's column
+     (the chips and the workout block stack above it). Folded, it is the
+     headline alone. */
   .row-hud-stroke-panel {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    position: static;
+    order: 1;
     width: auto;
     max-height: 55%;
+    margin: 0 calc(var(--space-xs) + env(safe-area-inset-right, 0px)) 0
+      calc(var(--space-xs) + env(safe-area-inset-left, 0px));
   }
-  .btn-hud-strokes-label {
-    display: none;
-  }
-}
-
-.btn-hud-strokes {
-  gap: 4px;
 }
 
 /* #1513 FR4 — the "Leave the race?" question in place of the controls. Layout only. */
@@ -810,4 +693,14 @@
   align-items: center;
   gap: var(--space-sm);
   width: 100%;
+}
+
+/* #1631 D4 — a folded phone sheet is the headline alone: no rule under it,
+   and room on the right for the handle. */
+@media (max-width: 599px) {
+  .stroke-panel[data-collapsed='true'] .stroke-headline {
+    margin-bottom: 0;
+    padding: 0 48px 0 0;
+    border-bottom: 0;
+  }
 }
