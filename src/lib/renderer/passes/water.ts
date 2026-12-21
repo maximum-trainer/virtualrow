@@ -14,7 +14,7 @@ import {
   SAMPLE_SHADOW_WGSL,
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
-import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
+import { buildWaterStrip, openStripSides, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WATER_EFFECTS_WGSL, WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 import waterWgsl from './water.wgsl?raw';
@@ -65,6 +65,11 @@ export interface WaterPassOptions extends WaterSurfaceOptions {
    * (`halfWidth`), which is the pre-#549 behaviour.
    */
   edgesForProgress?: (progress: number) => WaterEdges;
+  /**
+   * `water-open-edges` — whether a point is on the route's water: a strip
+   * side whose water carries on past its edge loses its bank (`openStripSides`).
+   */
+  openWater?: ((x: number, z: number) => boolean) | undefined;
 }
 
 /** #894 FR4 — the river water pass, which can sample a capture of the frame for reflections. */
@@ -169,10 +174,12 @@ export const createWaterPass = async ({
   graphics,
   curve = null,
   edgesForProgress,
+  openWater,
 }: WaterPassOptions): Promise<WaterPass> => {
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
-  const stripOnly = buildWaterStrip(curve, { edgesForProgress });
+  const built = buildWaterStrip(curve, { edgesForProgress });
+  const stripOnly = openWater ? openStripSides(built, openWater) : built;
   const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
   return createWaterSurfacePass({ device, format, frameUniforms, lightingUniforms, fxUniforms, shadow, graphics }, geom, 'water');
 };
