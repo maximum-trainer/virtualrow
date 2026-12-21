@@ -97,6 +97,27 @@ export const envelopeDepth = (env, p) => {
   return Math.hypot(d[0] / env.radii[0], d[1] / env.radii[1], d[2] / env.radii[2]);
 };
 
+/** Crown AO at the core, before the height term. */
+export const CROWN_AO_FLOOR = 0.45;
+/** The share of the light left at the crown's foot, against its top (ca1-ca2: 0.75 barely showed, 0.55 blackened a poplar's foot). */
+export const CROWN_AO_FOOT = 0.65;
+
+/**
+ * The ambient a leaf at `p` gets in its crown, 0..1, baked as `_AO`: open on
+ * the skin, closing to {@link CROWN_AO_FLOOR} by a quarter of the way in, and
+ * {@link CROWN_AO_FOOT} of the top's light at the crown's foot, under the leaves
+ * above. The kit's CAD trees carry a ray-baked `_AO`; the card trees take
+ * this from their envelope instead.
+ */
+export const crownAo = (env, p) => {
+  const depth = Math.min(1, envelopeDepth(env, p));
+  const t = Math.min(1, Math.max(0, (depth - 0.25) / 0.75));
+  const open = t * t * (3 - 2 * t);
+  const bottom = env.centre[1] - env.radii[1];
+  const height = Math.min(1, Math.max(0, (p[1] - bottom) / (2 * env.radii[1])));
+  return (CROWN_AO_FLOOR + (1 - CROWN_AO_FLOOR) * open) * (CROWN_AO_FOOT + (1 - CROWN_AO_FOOT) * height);
+};
+
 /**
  * The branching skeleton. Each segment: `{ a, b, ra, rb, generation }`;
  * `tips` are the twig ends the leaf cards cluster around.
@@ -277,8 +298,9 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
  * faces), and UVs pick its tile of the atlas ({@link ATLAS_GRID}). Returns
  * `{ positions, normals, uvs, indices }`.
  */
-export const cardMesh = (cards) => {
+export const cardMesh = (cards, envelope) => {
   const positions = new Float32Array(cards.length * 8 * 3);
+  const ao = envelope ? new Uint8Array(cards.length * 8) : undefined;
   const normals = new Float32Array(cards.length * 8 * 3);
   const uvs = new Float32Array(cards.length * 8 * 2);
   const indices = new Uint32Array(cards.length * 12);
@@ -306,12 +328,13 @@ export const cardMesh = (cards) => {
         positions.set(corners[k], vi * 3);
         normals.set(card.normal, vi * 3);
         uvs.set(tileUv[k], vi * 2);
+        if (ao) ao[vi] = Math.round(crownAo(envelope, card.centre) * 255);
       }
     }
     const b = i * 8;
     indices.set([b, b + 1, b + 2, b, b + 2, b + 3, b + 4, b + 6, b + 5, b + 4, b + 7, b + 6], i * 12);
   });
-  return { positions, normals, uvs, indices };
+  return { positions, normals, uvs, indices, ...(ao ? { ao } : {}) };
 };
 
 const shift = (skeleton, offset) => ({
@@ -331,11 +354,13 @@ export const growTree = (shape, seed, budget) => {
   const stems = Math.max(1, s.stems ?? 1);
   if (stems === 1) {
     const skeleton = growSkeleton(s, seed);
-    return { segments: skeleton.segments, cards: placeCards(skeleton, s, seed, budget) };
+    return { segments: skeleton.segments, cards: placeCards(skeleton, s, seed, budget), envelope: skeleton.envelope };
   }
   const r = rng(seed ^ 0x51ed27);
   const segments = [];
   const cards = [];
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < stems; i += 1) {
     const around = (i / stems) * Math.PI * 2 + r() * 0.9;
     const reach = s.crownRadius * (s.stemSpread ?? 0.4);
@@ -354,10 +379,16 @@ export const growTree = (shape, seed, budget) => {
       tips: skeleton.tips.map((t) => ({ ...t, p: lean(t.p) })),
       envelope: { centre: lean(skeleton.envelope.centre), radii: skeleton.envelope.radii },
     };
+    for (let a = 0; a < 3; a += 1) {
+      lo[a] = Math.min(lo[a], leaned.envelope.centre[a] - leaned.envelope.radii[a]);
+      hi[a] = Math.max(hi[a], leaned.envelope.centre[a] + leaned.envelope.radii[a]);
+    }
     segments.push(...leaned.segments);
     cards.push(...placeCards(leaned, sub, seed + i * 7919, Math.round(budget / stems)));
   }
-  return { segments, cards };
+  // A clump shades as one crown: the box round its stems' envelopes.
+  const envelope = { centre: lo.map((v, a) => (v + hi[a]) / 2), radii: lo.map((v, a) => (hi[a] - v) / 2) };
+  return { segments, cards, envelope };
 };
 
 export { shift };

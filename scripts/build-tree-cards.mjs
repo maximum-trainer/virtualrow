@@ -151,6 +151,8 @@ const buildRung = async (id, cad, habit, rung) => {
       .setIndices(accessor('SCALAR', geom.indices))
       .setMaterial(material);
     if (geom.uvs) prim.setAttribute('TEXCOORD_0', accessor('VEC2', geom.uvs));
+    // The crown's depth (\`crownAo\`), read by the engine like the kit's baked AO.
+    if (geom.ao) prim.setAttribute('_AO', accessor('SCALAR', geom.ao).setNormalized(true));
     mesh.addPrimitive(prim);
   };
   if (cad.bark) {
@@ -172,7 +174,7 @@ const buildRung = async (id, cad, habit, rung) => {
       .setAlphaMode('MASK')
       .setAlphaCutoff(0.5);
     mat.setExtras({ leaf: true, card: true });
-    addPrimitive(cardMesh(groups[k]), mat);
+    addPrimitive(cardMesh(groups[k], tree.envelope), mat);
   });
   doc.createScene().addChild(doc.createNode(id).setMesh(mesh));
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
