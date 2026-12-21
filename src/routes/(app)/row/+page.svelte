@@ -15,6 +15,8 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { landscapeForParkland } from '$lib/scenery/parkland';
+  import { readGraphicsFeatures } from '$lib/adapters/graphicsFeatureSource';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { beforeNavigate, goto } from '$app/navigation';
@@ -201,6 +203,14 @@
   const selectedLandscape = $derived(
     routes.selectedRoute ? routes.routeLandscapes[routes.selectedRoute.id] ?? null : null,
   );
+  // The `parkland` graphics flag: off, the route is laid out without the
+  // map's parks and cemeteries (landscapeForParkland).
+  const sceneLandscape = $derived(
+    landscapeForParkland(
+      selectedLandscape,
+      readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags.parkland,
+    ),
+  );
   const selectedEnrichment = $derived(
     routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] ?? null : null,
   );
@@ -269,7 +279,7 @@
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
     measureAttach('route', () =>
-      toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, selectedLandscape),
+      toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape),
     ),
   );
 

@@ -57,6 +57,13 @@ export interface WoodlandTree {
 }
 
 const WOODLAND = new Set(['wood', 'forest']);
+/**
+ * Open grass under scattered trees: a park or cemetery plants this many
+ * times the wood's spacing (a ninth of its trees). Only reaches the planner
+ * with the `parkland` flag (`landscapeForParkland`).
+ */
+export const PARKLAND_SPACING_FACTOR = 3;
+const PARKLAND = new Set(['park', 'cemetery']);
 
 const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean => {
   let inside = false;
@@ -109,7 +116,8 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
   const trees: WoodlandTree[] = [];
   const warned = new Set<string>();
   for (const wood of features) {
-    if (wood.shape !== 'polygon' || !WOODLAND.has(wood.kind)) continue;
+    if (wood.shape !== 'polygon' || !(WOODLAND.has(wood.kind) || PARKLAND.has(wood.kind))) continue;
+    const step = PARKLAND.has(wood.kind) ? spacing * PARKLAND_SPACING_FACTOR : spacing;
     const ring = wood.points;
     let minX = Infinity;
     let maxX = -Infinity;
@@ -124,10 +132,10 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
     const models = wood.leafType ? LEAF_TYPE_MODELS[wood.leafType] : regionTrees.length > 0 ? regionTrees : DEFAULT_WOOD_MODELS;
     // A jittered lattice anchored to world multiples of the spacing, so the
     // same wood plants the same trees whatever else is on the map.
-    for (let j = Math.floor(minZ / spacing); j * spacing <= maxZ; j += 1) {
-      for (let i = Math.floor(minX / spacing); i * spacing <= maxX; i += 1) {
-        const x = (i + 0.2 + 0.6 * hash(i, j, 1)) * spacing;
-        const z = (j + 0.2 + 0.6 * hash(i, j, 2)) * spacing;
+    for (let j = Math.floor(minZ / step); j * step <= maxZ; j += 1) {
+      for (let i = Math.floor(minX / step); i * step <= maxX; i += 1) {
+        const x = (i + 0.2 + 0.6 * hash(i, j, 1)) * step;
+        const z = (j + 0.2 + 0.6 * hash(i, j, 2)) * step;
         if (!insideRing(ring, x, z)) continue;
         const distance = nearestOnCourse([...course], x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;

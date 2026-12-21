@@ -121,7 +121,11 @@ export type LandCoverKind =
   | 'bare_rock'
   | 'beach'
   | 'sand'
-  | 'coastline';
+  | 'coastline'
+  /** Mown grass under scattered trees: `leisure=park|garden`. */
+  | 'park'
+  /** `landuse=cemetery`, `amenity=grave_yard`. */
+  | 'cemetery';
 
 /** Scene XZ, metres. */
 export type ScenePoint = [x: number, z: number];
@@ -289,7 +293,29 @@ export const landCoverKindOf = (tags: Record<string, string> | undefined): LandC
   const landuse = tags['landuse'] as LandCoverKind | undefined;
   if (landuse && LANDUSE_COVER.has(landuse)) return landuse;
   if (tags['barrier'] === 'hedge') return 'hedge';
+  if (tags['landuse'] === 'cemetery' || tags['amenity'] === 'grave_yard') return 'cemetery';
+  if (tags['leisure'] === 'park' || tags['leisure'] === 'garden') return 'park';
   return null;
+};
+
+/** The kinds a park answer adds: open green land with scattered trees. */
+export const PARKLAND_KINDS: ReadonlySet<LandCoverKind> = new Set<LandCoverKind>(['park', 'cemetery']);
+
+/**
+ * A bundle's land cover plus the parks and cemeteries in its scenery answer,
+ * when it has none of its own (baked before they were asked for).
+ */
+const withBundleParkland = (
+  landCover: LandCoverFeature[],
+  scenery: readonly OverpassElement[] | undefined,
+  origin: Coordinate,
+): LandCoverFeature[] => {
+  if (!scenery || scenery.length === 0 || landCover.some((f) => PARKLAND_KINDS.has(f.kind))) return landCover;
+  const parks = scenery.filter((e) => {
+    const kind = landCoverKindOf(e.tags);
+    return kind !== null && PARKLAND_KINDS.has(kind);
+  });
+  return parks.length === 0 ? landCover : [...landCover, ...landCoverFromElements(parks, origin)];
 };
 
 const NATURAL_PATTERN = [...NATURAL_COVER].join('|');
@@ -306,6 +332,11 @@ export const buildLandCoverQuery = (coordinates: Coordinate[], timeoutS = OVERPA
   way["landuse"~"^(${LANDUSE_PATTERN})$"](${around});
   relation["landuse"~"^(${LANDUSE_PATTERN})$"](${around});
   way["barrier"="hedge"](${around});
+  way["leisure"~"^(park|garden)$"](${around});
+  relation["leisure"~"^(park|garden)$"](${around});
+  way["landuse"="cemetery"](${around});
+  relation["landuse"="cemetery"](${around});
+  way["amenity"="grave_yard"](${around});
 );
 out geom qt;
 `;
@@ -658,6 +689,12 @@ export interface LandscapeLoadOptions {
    * network as usual, and nothing the bundle supplied is asked for again.
    */
   bundled?: boolean;
+  /**
+   * The bundle's scenery answer. A bundle baked before parks and cemeteries
+   * were asked for (`buildLandCoverQuery`) still has them there; with
+   * `bundled`, the load adds them to a land cover that has none of its own.
+   */
+  sceneryElements?: readonly OverpassElement[] | undefined;
 }
 
 export class LandscapeService {
@@ -719,7 +756,7 @@ export class LandscapeService {
         fromBundle.add('elevation');
       }
       if (bundle.landCover) {
-        stored.landCover = bundle.landCover;
+        stored.landCover = withBundleParkland(bundle.landCover, options.sceneryElements, frame.origin);
         fromBundle.add('landCover');
       }
       if (bundle.built) {
@@ -1047,7 +1084,7 @@ export const offlineLandscapeService = {
     // #1181 — a course's pre-baked bundle is static data on the app's own
     // origin, so a spec that serves one sees it drawn, network or not.
     if (options.bundled && options.record) {
-      return new LandscapeService({ cache: null }).load(routeCoordinates, { offline: true, bundled: true, record: options.record });
+      return new LandscapeService({ cache: null }).load(routeCoordinates, { ...options, offline: true });
     }
     const key = landscapeKey(routeFrame(routeCoordinates ?? []));
     const origin = routeCoordinates?.[0] ?? null;
