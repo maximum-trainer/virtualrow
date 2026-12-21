@@ -86,6 +86,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'osm-terraces',
   'treeline-cards',
   'depth-near',
+  'water-crest-ripples',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -299,6 +300,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'water-crest-ripples': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The fine ripples near the camera sharp-crested (ridged noise) instead of round, so the water under the boat shows ripples, not soft blobs',
+  },
   'depth-near': {
     minTier: 'low',
     phase: 1,
@@ -457,6 +464,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
+  'water-crest-ripples': partial['water-crest-ripples'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

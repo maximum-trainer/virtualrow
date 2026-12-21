@@ -81,9 +81,29 @@ export const rippleNear = (distance: number): number => 1 - smoothstep(RIPPLE_FA
  * Each octave is noise in a rotated, shifted frame; its gradient is turned
  * back into the world frame.
  */
-export const rippleSlope = (x: number, z: number, t: number, footprint: number, scale: number): [number, number] => {
+export const rippleSlope = (x: number, z: number, t: number, footprint: number, scale: number, crest = false): [number, number] => {
   let gx = 0;
   let gz = 0;
+  forEachOctave(x, z, t, footprint, (qx, qz, c, s, fade) => {
+    const [nx, nz] = rippleNoiseGrad(qx, qz);
+    // `water-crest-ripples`: the octave's height is 0.5 − |n − 0.5|, so its
+    // slope is the noise slope turned by −sign(n − 0.5).
+    const turn = crest ? -Math.sign(rippleNoise(qx, qz) - 0.5) : 1;
+    // d/dp = Rᵀ ∇n / cell; the 1/cell is folded into the slope scale (cell-relative height).
+    gx += (c * nx + s * nz) * fade * turn;
+    gz += (-s * nx + c * nz) * fade * turn;
+  });
+  return [gx * scale, gz * scale];
+};
+
+/** Walks the octaves: noise coordinates, rotation (c, s), cell and fade for each. */
+const forEachOctave = (
+  x: number,
+  z: number,
+  t: number,
+  footprint: number,
+  visit: (qx: number, qz: number, c: number, s: number, fade: number, cell: number) => void,
+): void => {
   let cell = RIPPLE_CELL_M;
   let c = 1;
   let s = 0;
@@ -93,17 +113,25 @@ export const rippleSlope = (x: number, z: number, t: number, footprint: number, 
     // q = R p / cell + offset, R = [[c, -s], [s, c]] as WGSL's column-major mat2x2(c, s, -s, c).
     const qx = (c * px - s * pz) / cell + i * 17.3;
     const qz = (s * px + c * pz) / cell + i * 5.1;
-    const [nx, nz] = rippleNoiseGrad(qx, qz);
-    const fade = 1 - smoothstep(cell / 4, cell / 1.5, footprint);
-    // d/dp = Rᵀ ∇n / cell; the 1/cell is folded into the slope scale (cell-relative height).
-    gx += (c * nx + s * nz) * fade;
-    gz += (-s * nx + c * nz) * fade;
+    visit(qx, qz, c, s, 1 - smoothstep(cell / 4, cell / 1.5, footprint), cell);
     cell *= RIPPLE_OCTAVE_SHRINK;
     const nc = TURN[0] * c - TURN[1] * s;
     s = TURN[1] * c + TURN[0] * s;
     c = nc;
   }
-  return [gx * scale, gz * scale];
+};
+
+/**
+ * The surface height whose gradient {@link rippleSlope} is (scale 1), each
+ * octave scaled by its cell: round, or crested. For tests.
+ */
+export const rippleHeight = (x: number, z: number, t: number, footprint: number, crest = false): number => {
+  let height = 0;
+  forEachOctave(x, z, t, footprint, (qx, qz, _c, _s, fade, cell) => {
+    const n = rippleNoise(qx, qz);
+    height += (crest ? 0.5 - Math.abs(n - 0.5) : n) * cell * fade;
+  });
+  return height;
 };
 
 const f = (n: number): string => {
@@ -130,6 +158,17 @@ fn rippleNoiseGrad(p: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(du.x * ((b - a) + k * u.y), du.y * ((d - a) + k * u.x));
 }
 
+fn rippleNoiseValue(p: vec2<f32>) -> f32 {
+  let c = floor(p);
+  let fr = p - c;
+  let u = fr * fr * (3.0 - 2.0 * fr);
+  let a = rippleHash(c);
+  let b = rippleHash(c + vec2<f32>(1.0, 0.0));
+  let d = rippleHash(c + vec2<f32>(0.0, 1.0));
+  let e = rippleHash(c + vec2<f32>(1.0, 1.0));
+  return a + (b - a) * u.x + (d - a) * u.y + (a - b - d + e) * u.x * u.y;
+}
+
 fn waterRippleNoise(p: vec2<f32>, t: f32, footprint: f32, scale: f32) -> vec2<f32> {
   var g = vec2<f32>(0.0, 0.0);
   var cell = ${f(RIPPLE_CELL_M)};
@@ -139,7 +178,12 @@ fn waterRippleNoise(p: vec2<f32>, t: f32, footprint: f32, scale: f32) -> vec2<f3
     let drift = vec2<f32>(${f(RIPPLE_DRIFT[0])}, ${f(RIPPLE_DRIFT[1])}) * t * (1.0 + 0.4 * f32(i));
     let q = rot * (p - drift) / cell + vec2<f32>(f32(i) * 17.3, f32(i) * 5.1);
     let fade = 1.0 - smoothstep(cell / 4.0, cell / 1.5, footprint);
-    g = g + (transpose(rot) * rippleNoiseGrad(q)) * fade;
+    var og = rippleNoiseGrad(q);
+    // \`water-crest-ripples\` — ridged octaves: sharp crests, broad troughs.
+    if (WATER_CREST_RIPPLES) {
+      og = og * -sign(rippleNoiseValue(q) - 0.5);
+    }
+    g = g + (transpose(rot) * og) * fade;
     cell = cell * ${f(RIPPLE_OCTAVE_SHRINK)};
     rot = turn * rot;
   }
