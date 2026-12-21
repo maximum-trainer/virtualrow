@@ -35,6 +35,7 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
+import { TERRACE_KIT_IDS, chooseTerrace } from './osmTerraces';
 import { buildingIdFor, osmColourTint } from './buildingPalette';
 import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
 
@@ -152,29 +153,45 @@ const AUTHORED_HEIGHT_FOR_BAND: Record<(typeof BUILDING_SIZE_BANDS)[number], num
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/** Graphics flags that change which kit model a building takes. */
+export interface BuildingKitOptions {
+  /** `osm-terraces` — a long footprint takes a row of the kit building (`osmTerraces.ts`). */
+  terraces?: boolean;
+}
+
 export const buildingSpecToKitInstance = (
   spec: BuildingSpec,
   lookup: FootprintLookup,
+  options: BuildingKitOptions = {},
 ): { assetId: string; instance: BuildingKitInstance } => {
   const key = buildingKitKeyForSpec(spec);
   const fp = lookup(key.assetId);
-  const scaleX = fp ? clamp(spec.halfWidth / AUTHORED_HALF_X(fp), 0.25, 4) : 1;
-  const scaleZ = fp ? clamp(spec.halfDepth / AUTHORED_HALF_Z(fp), 0.25, 4) : 1;
   const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
   const scaleY = clamp(
     Math.max(0.1, spec.height) / authoredH,
     HEIGHT_RATIO_MIN,
     spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
   );
+  // `osm-terraces` — how many of the model to stand in the footprint, and
+  // whether the row runs along its depth (the model a quarter turned).
+  const row =
+    options.terraces === true && fp && TERRACE_KIT_IDS.has(key.assetId)
+      ? chooseTerrace(spec.halfWidth / AUTHORED_HALF_X(fp) / scaleY, spec.halfDepth / AUTHORED_HALF_Z(fp) / scaleY)
+      : { count: 1, turn: false };
+  const halfAlong = row.turn ? spec.halfDepth : spec.halfWidth;
+  const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
+  const assetId = row.count > 1 ? `${key.assetId}-x${row.count}` : key.assetId;
+  const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
+  const scaleZ = fp ? clamp(halfAcross / AUTHORED_HALF_Z(fp), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
   const materialCode = packKitMaterial(
     kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
   );
   return {
-    assetId: key.assetId,
+    assetId,
     instance: {
       position: [spec.x, 0, spec.z],
-      rotationY: spec.yaw ?? 0,
+      rotationY: (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0),
       scale: 1,
       scaleXZ: [scaleX, scaleZ],
       scaleY,
@@ -192,10 +209,11 @@ export const buildingSpecToKitInstance = (
 export const buildingSpecsToSceneryGlbs = (
   specs: readonly BuildingSpec[],
   lookup: FootprintLookup,
+  options: BuildingKitOptions = {},
 ): SceneryGlbGroup[] => {
   const byId = new Map<string, SceneryInstance[]>();
   for (const spec of specs) {
-    const { assetId, instance } = buildingSpecToKitInstance(spec, lookup);
+    const { assetId, instance } = buildingSpecToKitInstance(spec, lookup, options);
     const list = byId.get(assetId);
     if (list) list.push(instance);
     else byId.set(assetId, [instance]);

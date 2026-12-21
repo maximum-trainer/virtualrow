@@ -1509,6 +1509,29 @@ fillets were the cost): LOD0 2,741 → 641 triangles, LOD1 945 → 327, HQ
 `kit-launch-hull` (off). reports/gfx/lh2: reads as a motor launch; GPU
 unchanged.
 
+### Terraces, not stretched houses (`osm-terraces`, 2026-12-21)
+
+An OSM building is a kit model stretched to its footprint, width and depth
+apart from height (`buildingKit.ts`). Measured on the Charles demo (707
+kit buildings): stretch along the long side against height, median 1.9,
+p75 3.3, p90 3.7, so a 0.9 m window drew as a 2-3 m slot and the door as
+a garage; past 4 the stretch was clamped and the building drawn short of
+its outline. Four kit buildings take 597 of the 707 (residential-small
+365, house-small 103, apartments-small 69, apartments-medium 60). With
+`SCENERY_TERRACE=1` the build adds `-x2` and `-x3` models of those four:
+two and three side by side, no glass on the party walls, and for the two
+gabled houses one roof with its ridge along the row (side by side, their
+front-to-back gables made a sawtooth). `osmTerraces.ts` picks the count,
+and a quarter turn where the footprint is long in depth, that stretches
+the building least (never more than the model alone, a property test);
+the footprint lookup, the manifest's rungs and the folder rule resolve a
+row by its kit building. Served from `public/assets/buildings/terraces/`
+behind `osm-terraces` (off; built with the facades, so it assumes
+`kit-facades`). 248 / 344 triangles near for a pair / three houses (one:
+152). reports/gfx/ot1: the long bank house in `side-bank-overcast` is a
+terrace of three at its full outline, a window per room and a chimney per
+house; GPU +0.01-0.05 ms.
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a

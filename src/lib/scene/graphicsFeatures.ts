@@ -83,6 +83,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-bridge-detail',
   'glass-variety',
   'kit-launch-hull',
+  'osm-terraces',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -296,6 +297,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'osm-terraces': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A long OSM building is a pair or terrace of the kit house, windows and doors at their own spacing, instead of one house stretched until its windows are slots (with kit-facades)',
+  },
   'kit-launch-hull': {
     minTier: 'low',
     phase: 2,
@@ -432,6 +439,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-bridge-detail': partial['kit-bridge-detail'] === true,
   'glass-variety': partial['glass-variety'] === true,
   'kit-launch-hull': partial['kit-launch-hull'] === true,
+  'osm-terraces': partial['osm-terraces'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

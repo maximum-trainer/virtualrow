@@ -253,3 +253,31 @@ describe('sceneryAssetDirFor (kit-launch-hull)', () => {
     }
   });
 });
+
+// `osm-terraces`: a row of a kit building is served from its own folder, as
+// long as the kit building times the row, as deep and as tall.
+describe('sceneryAssetDirFor (osm-terraces)', () => {
+  it('serves a terrace from buildings/terraces and its kit building as before', () => {
+    expect(sceneryAssetDirFor('d-osm-house-small-x2', false, new Set(), true)).toBe('buildings/terraces');
+    expect(sceneryAssetDirFor('d-osm-house-small', false, new Set(), true)).toBe('buildings/facades');
+  });
+
+  it('ships the near and HQ rungs of every terrace, the kit building n times along x', async () => {
+    const { readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const { TERRACE_KIT_IDS } = await import('../../../scenery/osmTerraces');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    for (const kit of TERRACE_KIT_IDS) {
+      for (const n of [2, 3]) {
+        for (const rung of ['glb', 'lod0_hq.glb']) {
+          const one = readGlbWorldBounds(readFileSync(join(assets, 'buildings/facades', `${kit}.${rung}`)))!;
+          const f = `${kit}-x${n}.${rung}`;
+          const b = readGlbWorldBounds(readFileSync(join(assets, 'buildings/terraces', f)))!;
+          expect(b.y, f).toBeCloseTo(one.y, -2);
+          expect(Math.abs(b.z - one.z), f).toBeLessThanOrEqual(10);
+          // Panes stand proud of the end walls; the row's length is n houses.
+          expect(Math.abs(b.x - (one.x + (n - 1) * (one.x - 2 * 220))), f).toBeLessThanOrEqual(500);
+        }
+      }
+    }
+  });
+});
