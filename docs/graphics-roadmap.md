@@ -1062,6 +1062,20 @@ packing (exact within 1 km, where water detection reads it): on 179's
 published water 366 kB to 86 kB gzipped. With that and the new trimming a
 re-bake should leave room for Glasgow's riverside buildings.
 
+**Seven courses baked without their river.** Course 179 in the lab is a
+55 m canal between fields, with half its line (225 of 446 samples) on land:
+its published bundle carries no traced waterway, only the straight chain
+from gate to gate, which cuts across the Clyde's bends. The bake log says
+why. The waterway walk has a 180 s budget, and for 179 it was Scotland's
+first query, so the budget ran out on the 582 s Geofabrik download; the
+walk is aborted but the download goes on. The same shape (a gate chain,
+then the region's first download) shows on 116, 177, 180 (Scotland,
+Massachusetts), 230, 231 (us-northeast, 2,621 s) and 238 (Washington), and
+all seven publish no traced line. Against the recorded Overpass answer the
+walk traces 179 to 21.5 km of the Clyde. The bake now loads the area around
+a course's gates before its walk. These seven need a dispatched re-bake;
+the nightly run only re-bakes courses whose file changed.
+
 ### Candidate: the water right under the camera (2026-12-21)
 
 In the bow and cockpit views the nearest water, half the frame, reads as
