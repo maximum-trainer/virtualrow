@@ -72,6 +72,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'parkland',
   'hull-contact',
   'water-capillary',
+  'water-scatter',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -241,6 +242,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Short ripples on the water near the camera, faded by their size on screen, so the foreground water is crisp instead of soft blobs',
   },
+  'water-scatter': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The ripples show in the water right under the camera: faces tilted away read lighter, faces toward it darker, where the reflection alone left a flat dark teal',
+  },
   'wake-natural': {
     minTier: 'low',
     phase: 4,
@@ -330,6 +337,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   parkland: partial['parkland'] === true,
   'hull-contact': partial['hull-contact'] === true,
   'water-capillary': partial['water-capillary'] === true,
+  'water-scatter': partial['water-scatter'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,

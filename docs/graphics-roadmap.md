@@ -1110,6 +1110,20 @@ sharpness where ripples are filtered out (the reflection is one sharp sky
 lookup today; `sky-ibl`'s prefiltered sky could give it a gloss by the
 filtered slope variance).
 
+
+**`water-scatter` (experimental, from `low`).** On the phone's chase view
+the bottom 40 % of the frame was one flat dark teal (reports/gfx/look1):
+not a lack of ripples but of anything that shows them. Looking steeply
+down, Fresnel is near F0, the body is the whole pixel, and the body did not
+depend on the normal; the reflected ray points into the flat overhead sky.
+Leave-one-out (reports/gfx/look2): `water-body` makes it dark, and without
+it the same water is blotchy pale blue, still without ripples. The flag
+shades the body by the slope along the view (faces tilted away lighter,
+toward darker, ±35 % at most, fading out over 12-30 m). Cost +0.003 to
++0.009 ms GPU on the laptop (reports/gfx/scat1). A stronger setting (gain 6,
+±50 %, reports/gfx/scat2) drew the three capillary trains as a regular
+hatch, so it was not kept. Wants the phone A/B before it graduates.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

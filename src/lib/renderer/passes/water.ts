@@ -33,6 +33,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
   `const WATER_HULL_CONTACT: bool = ${graphics?.['hull-contact'] === true};\n` +
   `const WATER_CAPILLARY: bool = ${graphics?.['water-capillary'] === true};\n` +
+  `const WATER_SCATTER: bool = ${graphics?.['water-scatter'] === true};\n` +
   `const WATER_FLAT_STRIP: bool = ${graphics?.['water-flat-strip'] === true};\n` +
   `const WATER_GLINT: bool = ${graphics?.['water-glint'] === true};\n` +
   // `sky-world` — the water mirrors the sky's cloud deck.

@@ -92,6 +92,11 @@ const CAUSTIC_STRENGTH = 0.45;
 const CAUSTIC_DARK = 0.25;
 const CAUSTIC_NEAR_M = 15.0;
 const CAUSTIC_FAR_M = 40.0;
+// `water-scatter` — how far the slope toward the camera shades the body.
+const SCATTER_GAIN = 4.0;
+const SCATTER_STRENGTH = 0.35;
+const SCATTER_NEAR_M = 12.0;
+const SCATTER_FAR_M = 30.0;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -284,6 +289,18 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
     let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
     body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near);
+  }
+  // `water-scatter` — looking steeply down at the water near the camera,
+  // Fresnel is near F0, the body is the whole pixel, and the body did not
+  // depend on the ripples: a flat dark teal under the boat. A face tilted
+  // away from the camera mirrors the brighter low sky and lets less of the
+  // dark depth through; one tilted toward it, the reverse. The slope along
+  // the view shades the body, fading out where the reflection takes over.
+  if (WATER_SCATTER && camDist < SCATTER_FAR_M) {
+    let away = -toCam.xz / max(camDist, 0.001);
+    let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);
+    let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
+    body = body * (1.0 + SCATTER_STRENGTH * facing * near);
   }
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
