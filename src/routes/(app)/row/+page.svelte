@@ -260,12 +260,12 @@
   // frames on the GPU, and keep the highest that fits (stored for 30 days).
   // #1629 FR1 — the candidates are built on one fixed scene (the bundled
   // Charles demo) and its gpuMs is held to the display's frame time (at
-  // least 33.3 ms, drawn at 85%), with
+  // least 33.3 ms), with
   // RENDER_BUDGET's per-tier GPU cost predicting the tiers not yet built.
   const tierProbe = new TierProbe({
     start: 'medium',
     weights: RENDER_BUDGET_TIER_WEIGHTS,
-    // #1629 (Dan, 21 Dec) — 30 fps, and the governor may soften to 85%.
+    // #1629 (Dan, 21 Dec) — 30 fps, measured at full scale; the governor may soften in the row.
     policy: AUTO_TIER_PROBE_POLICY,
     keptSceneDiffers: () => {
       const fixed = routes.probeSceneRoute();

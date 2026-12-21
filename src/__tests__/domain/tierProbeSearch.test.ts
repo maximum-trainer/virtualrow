@@ -201,29 +201,55 @@ describe('the tier probe search reads the warm-up honestly (#1629 laptop pass 2)
 });
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — with the Auto policy a
- * tier fits when its median holds 30 fps at 85% resolution.
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — with the Auto policy
+ * every scene is held to at least 33.3 ms, measured at full scale. Laptop
+ * pass 3 showed why there is no credit for drawing smaller: on Intel gen-9
+ * high cost 22–26 ms at 0.7 scale (the pixel-count guess said 16–20), and a
+ * pick of extra-high from that guess flagged a tier drop 12 s into the row.
  */
-describe('the tier probe search with the 30 fps / 85% policy (#1629)', () => {
+describe('the tier probe search with the 30 fps policy (#1629)', () => {
   const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
-  const POLICY = { minBudgetMs: 1000 / 30, renderScale: 0.85 };
+  const POLICY = { minBudgetMs: 1000 / 30 };
 
-  it('Intel gen-9 on a 60 Hz panel: medium at a 38.6 ms median fits (27.9 ms at 85%), and high is checked', () => {
-    const results: TierCost[] = [{ tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 }];
+  it('laptop pass 3, Intel gen-9 at 60 Hz: medium at a 30.6 ms median fits; high (a near miss) is built and kept out at 41.5 ms', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 57.4, p50Ms: 30.6, budgetMs: 34 }];
     expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'high' });
+    const withHigh = [...results, { tier: 'high' as const, p95Ms: 57.7, p50Ms: 41.5, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', withHigh, W, POLICY)).toEqual({ kind: 'pick', tier: 'medium', measured: true });
   });
 
-  it('keeps medium when high misses 30 fps at 85%', () => {
+  it('laptop pass 3, run 3: high at a 32.0 ms median fits, extra-high at 45.9 ms does not: high is kept', () => {
     const results: TierCost[] = [
-      { tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 },
-      { tier: 'high', p95Ms: 80, p50Ms: 52, budgetMs: 1000 / 60 },
+      { tier: 'medium', p95Ms: 58.7, p50Ms: 29.0, budgetMs: 34 },
+      { tier: 'high', p95Ms: 36.1, p50Ms: 32.0, budgetMs: 1000 / 60 },
     ];
-    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'pick', tier: 'medium', measured: true });
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'extra-high' });
+    const withXh = [...results, { tier: 'extra-high' as const, p95Ms: 59.9, p50Ms: 45.9, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', withXh, W, POLICY)).toEqual({ kind: 'pick', tier: 'high', measured: true });
+  });
+
+  it('laptop pass 3: extra-high at a 44–46 ms median never fits', () => {
+    const results: TierCost[] = [
+      { tier: 'medium', p95Ms: 51.8, p50Ms: 33.0, budgetMs: 34 },
+      { tier: 'extra-high', p95Ms: 68.3, p50Ms: 44.1, budgetMs: 1000 / 60 },
+    ];
+    // Extra-high's own reading predicts high at 33.1 ms: build it.
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'high' });
+    const withHigh = [...results, { tier: 'high' as const, p95Ms: 44.9, p50Ms: 33.8, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', withHigh, W, POLICY)).toEqual({ kind: 'pick', tier: 'medium', measured: true });
+  });
+
+  it('laptop pass 3, RTX 2070: extra-high at 2.5 ms', () => {
+    const results: TierCost[] = [
+      { tier: 'medium', p95Ms: 3.3, p50Ms: 2.1, budgetMs: 1000 / 60 },
+      { tier: 'extra-high', p95Ms: 3.7, p50Ms: 2.5, budgetMs: 1000 / 60 },
+    ];
+    expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'pick', tier: 'extra-high', measured: true });
   });
 
   it('never holds a tier to less than 33.3 ms, whatever the display', () => {
-    const results: TierCost[] = [{ tier: 'medium', p95Ms: 30, p50Ms: 30, budgetMs: 1000 / 144 }];
-    // 30 × 0.7225 = 21.7 ms fits; extra-high predicted 43.4 ms there, high 32.5 ms: try high.
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 20, p50Ms: 20, budgetMs: 1000 / 144 }];
+    // 20 ms fits 33.3; high predicted 30 ms fits too, extra-high 40 does not: try high.
     expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'try', tier: 'high' });
   });
 
