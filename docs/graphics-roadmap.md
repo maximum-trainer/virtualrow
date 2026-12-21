@@ -969,6 +969,14 @@ the visual baselines re-recorded with the `visual-baseline` label, which
 needs CI's GPU jobs (gated off until 2027-01-01) or a recording from the
 laptop that the team accepts.
 
+The changes made on by default on this branch (the lake's island bridges,
+the landscape kept on a reload, the meadow hill without its floating bar)
+leave the plain engine's demo frames pixel-identical (base2 against key2,
+all nine shots, mean difference 0.000), so they need no baseline
+re-recorded; only a graduated flag does. The visual suite itself cannot
+run on the laptop: its specs pin `channel: 'chrome'` (CI's SwiftShader
+exposes WebGPU only in Google Chrome), which is not installed here.
+
 ### Cost of the stack, leave-one-out (2026-12-21)
 
 Each flag's cost is the full stack's GPU time less the stack without it,
