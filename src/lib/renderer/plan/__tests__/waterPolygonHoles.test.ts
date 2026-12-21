@@ -80,6 +80,16 @@ describe('buildPolygonWater with islands', () => {
     );
   });
 
+  it('covers the water around five islands in a row of cells (fast-check seed 1526751951)', () => {
+    const lake: Vec2XZ[] = Array.from({ length: 48 }, (_, i) => ({
+      x: 100 * Math.cos((2 * Math.PI * i) / 48),
+      z: 100 * Math.sin((2 * Math.PI * i) / 48),
+    }));
+    const islands = [[-1, 0], [2, -2], [-1, -2], [-3, -2], [0, -1]].map(([cx, cz]) => square(cx! * 14 + 2, cz! * 14 + 2, 4.700392529798834));
+    const want = waterArea(lake, islands);
+    expect(Math.abs(meshArea({ outer: lake, holes: islands }) - want) / want).toBeLessThan(1e-6);
+  });
+
   it('keeps all of Lake Quinsigamond, islands and all (course 1)', () => {
     const fixture = JSON.parse(
       readFileSync(join(process.cwd(), 'src/__tests__/fixtures/osm', '1.json'), 'utf8'),
