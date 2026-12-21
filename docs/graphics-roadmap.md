@@ -1514,6 +1514,21 @@ surface (`plan/waterWaves.ts`: twelve trains on golden-angle bearings over
 camera's grazing view, as calm water under a low sun looks in photographs.
 No change.
 
+### Glass variety, measured and dropped for now (2026-12-21)
+
+From the water every pane of a riverside block is the same: seen
+obliquely, the glass reflects the sky almost whole, so a facade reads as
+a grid of identical pale stickers (`chase-bank-golden`). The HQ rung with
+frames is drawn only within 40 m on extra-high. A `glass-variety` probe
+varied each pane's share of reflected sky and drew blinds in about one in
+five, keyed, like the dusk rooms, on a 3 m world cell (reports/gfx/gv1).
+The facade broke up as hoped, but the cells do not line up with the
+windows, and many panes came out split into a light and a dark half,
+worse than uniform glass. Reverted, GPU was unchanged. Doing it cleanly
+needs a per-window identity from the build: the `kit-facades` recipe
+writing a value per pane (a UV, say) that the shader hashes instead of a
+world cell. The dusk rooms share the flaw, less visibly in the dark.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
