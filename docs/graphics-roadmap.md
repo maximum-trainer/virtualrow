@@ -1653,6 +1653,18 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
+Added later the same day: `glass-variety` (GPU unchanged, gv2) and
+`kit-launch-hull` (unchanged, fewer triangles than the box, lh2) join
+this group as they are.
+
+**2b. `osm-terraces`: a look fix with a real cost, proposed from `high`.**
+It fixes the stretched OSM buildings (on the Charles demo the median
+building drew 1.9x as wide as the model against its height; with it
+1.2x), but the rows and repeated copies add geometry: +0.17-0.29 ms in
+the bank and cockpit shots on desktop high (ot4/ot7), +0.04 ms on phone
+medium. It is built from the facade houses, so it needs `kit-facades`
+with it. Proposed `minTier: 'high'`, to come down a tier once the phone
+check shows the room.
 
 **3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
 the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
