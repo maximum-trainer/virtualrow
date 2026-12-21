@@ -2032,6 +2032,29 @@ Together about −0.05 ms on phone medium, a tenth of its water pass. The
 rest of the water is the look itself; the next room is in the march's
 step count, not tried yet.
 
+### Golden hour on a phone went grey (2026-12-21)
+
+With the whole stack, a phone at golden hour drew a flat grey-white sky on
+every tier (sky chroma 1.1 on phone medium, against 9-16 without the
+stack); portrait frames are half sky, so it was the largest flaw on the
+platform we target. Bisected over the stack in halves and quarters
+(gl2-gl7, scored by the chroma of the top fifth of the frame):
+`low-sun-lift`, the +0.35 stop bias for a low sun on the unmetered tiers.
+Meant for the near-black water a phone looks down at, it also pushed the
+bright sky into the tone curve's shoulder.
+
+Reworked (b46a8f9d), no new flag: the lift is now a shadow lift, its own
+composite uniform weighted by linear luminance before the tone curve
+(whole under 0.08, none over 0.30; `shadowLiftScale` is the CPU twin,
+property-tested monotonic). The conditions' own bias is unchanged. sl1:
+the sky is exactly as with no lift (chroma 16.2 low golden, 9.2 medium
+golden, 22.4 low dusk), the water keeps most of the lift (mean 31 → 41,
+the flat lift gave 43), midday untouched. `decide/lowsun/ab-24` re-shot
+with it (sl2).
+
+The golden sky with `sky-world` is still paler than the plain engine's
+(chroma 9 against a clearly blue sky): a separate question, open.
+
 ### Ruled bands on far water at a low sun (2026-12-21)
 
 The golden and dusk chase shots had the middle distance of the water ruled
