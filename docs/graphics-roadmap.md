@@ -964,7 +964,12 @@ crossings were placed by route point index, not distance, and a bridge's
 sidewalks counted as bridges of their own, so River Street stood as three
 14.5 m cantilevers 50 m apart with 240 m embankments on both banks.
 Course 61 now has its six real bridges: 23 spans to 7, 46 embankments to
-14. The lab records relief, grounding, spans, ramps and crossings per
+14. The demo route is the Charles too, so its frames change: the visual
+baselines (frozen at progress 0.31, now right at River Street Bridge)
+need re-recording with the `visual-baseline` label. Already failing
+before this, and unchanged by it: `webgpu-bridge-traverse.spec.ts`
+expects the two hand-authored Charles arches (`c01-bridge-arch-masonry`)
+and finds none placed (run on the laptop's GPU; its CI job is gated off). The lab records relief, grounding, spans, ramps and crossings per
 shot.
 
 Not a graphics fix, recorded for the backlog: a course given only as gate
