@@ -815,6 +815,16 @@ default shots; GPU unchanged (reports/gfx/taper1). Rebuild: the
 `f10-ridge-rolling-meadow` (`--lod lod0`, `--lod hq`), the kit's
 post-processing in a scratch copy, then one joined primitive with smooth
 normals.
+Fixed after surveying more courses (reports/gfx/rt277, rt277c, ridgefit1):
+the ridge builds stood half again as tall as the kit hills they replace
+(`f46` 46 m on a 200 m base against the kit's 30 m on 260 m; `f10` 11 m
+against 8 m). Where a route has no relief data the far row falls back to
+these hills (#1181 FR6), so over a flat Dutch canal (course 277,
+Heerenveen) they stood as an alpine range, and behind the golden shot's
+town as peaks. They now keep the kit's envelope (`f46` 250 × 27 m, `f10`
+66 × 7 m nominal; the loft's jitter adds up to 10 %), held by
+`src/__tests__/ridgeBuildEnvelope.test.ts`: no rung taller than its kit
+model, none under 90 % of its width. GPU unchanged.
 
 ### Phase 6: Android, 3–4 weeks, in parallel from phase 1
 
