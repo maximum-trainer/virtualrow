@@ -23,9 +23,10 @@ import {
   mat4LookAt,
   mat4Multiply,
 } from '../math/mat4';
-import { vec3 } from '../math/vec3';
+import { vec3, vec3Copy, vec3Scale } from '../math/vec3';
 import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
 import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
+import { bendAheadProgress, orientWaterEdges, startCameraSample } from './cameraTravel';
 import { type StartPose } from './startVisibility';
 import {
   NO_INSETS,
@@ -1155,22 +1156,19 @@ export const createRideScene = async (
     camBoat[1] = boatPlacement.world[1]!;
     camBoat[2] = boatPlacement.world[2]!;
     routeCurve.sample(boatPlacement.progress, camSample);
-    camTangent[0] = camSample.tangent[0]!;
-    camTangent[1] = camSample.tangent[1]!;
-    camTangent[2] = camSample.tangent[2]!;
+    // The views frame the way the boat travels, so a reversed row looks like a forward one.
+    vec3Copy(camTangent, boatPlacement.travel);
+    const dir = boatPlacement.direction;
     // FR5 — the side camera sits on the outside of the bend 30 m ahead.
-    {
-      const lengthM = routeCurve.lengthMeters;
-      const step = lengthM > 0 ? 30 / lengthM : 0;
-      let ahead = boatPlacement.progress + step;
-      ahead = isSceneryRoute(opts.route) && opts.route.isClosedLoop ? ahead % 1 : Math.min(1, ahead);
-      routeCurve.sample(ahead, bendAhead);
-      cameraBendSign = bendSignFromTangents(camTangent, bendAhead.tangent, cameraBendSign);
-    }
+    const closedLoop = isSceneryRoute(opts.route) && !!opts.route.isClosedLoop;
+    routeCurve.sample(bendAheadProgress(boatPlacement.progress, dir, routeCurve.lengthMeters, closedLoop), bendAhead);
+    vec3Scale(bendAhead.tangent, bendAhead.tangent, dir);
+    cameraBendSign = bendSignFromTangents(camTangent, bendAhead.tangent, cameraBendSign);
     const cameraDt = lastCameraTime < 0 ? 0 : frame.time - lastCameraTime;
     lastCameraTime = frame.time;
     // #1186 FR4 — water either side of the boat, so the side camera stays over it.
-    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camTangent, cameraWater);
+    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camSample.tangent, cameraWater);
+    orientWaterEdges(cameraWater, dir);
     stepCameraRig(cameraRig, {
       boat: camBoat,
       tangent: camTangent,
@@ -1373,8 +1371,7 @@ export const createRideScene = async (
   const startCameraPose = (): StartPose | null => {
     if (!(routeCurve.lengthMeters > 0)) return null;
     const ride = opts.getFrame?.() ?? null;
-    const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-    routeCurve.sample(0, sample);
+    const sample = startCameraSample(routeCurve, ride?.startDirection === -1 ? -1 : 1);
     const aspect = height > 0 ? width / height : 1;
     const stageAspect = stageAspectFor(width, height, viewportInsets);
     // #1186 — frame the start pose like the rig's first frame (same FOV and chase distance).
