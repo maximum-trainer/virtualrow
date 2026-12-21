@@ -455,11 +455,18 @@ export const routeWaterEdgesMetres = (
   };
 };
 
+/** Graphics flags that change the route's layout, not only how it is drawn. */
+export interface EngineRouteOptions {
+  /** `relief-wooded` — see `HorizonReliefInput.woodedWhereUnmapped`. */
+  reliefWooded?: boolean;
+}
+
 export const toEngineRoute = (
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
+  options: EngineRouteOptions = {},
 ): EngineRoute | null => {
   if (!route) return null;
 
@@ -895,6 +902,7 @@ export const toEngineRoute = (
           landCover: fromLandscape?.landCover ?? null,
           water: lakePolygons.map((lake) => lake.outer.map(({ x, z }) => [x, z] as [number, number])),
           ...reliefClearance,
+          woodedWhereUnmapped: options.reliefWooded === true,
         })
       : null;
   // The real-map plans (treelines, woods, landforms, skylines, landmarks,
@@ -1130,6 +1138,7 @@ interface EngineRouteCacheEntry {
   enrichment: RouteEnrichmentData | null;
   tier: PerformanceMode;
   landscape: Landscape | null;
+  reliefWooded: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1139,10 +1148,12 @@ export const toEngineRouteCached = (
   enrichment?: RouteEnrichmentData | null,
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
+  options: EngineRouteOptions = {},
 ): EngineRoute | null => {
   if (!route) return null;
   const enr = enrichment ?? null;
   const land = landscape ?? null;
+  const reliefWooded = options.reliefWooded === true;
   const hit = engineRouteCache.find(
     (e) =>
       e.routeId === route.id &&
@@ -1150,10 +1161,11 @@ export const toEngineRouteCached = (
       e.coordinates === route.coordinates &&
       e.enrichment === enr &&
       e.tier === tier &&
-      e.landscape === land,
+      e.landscape === land &&
+      e.reliefWooded === reliefWooded,
   );
   if (hit) return hit.result;
-  const result = toEngineRoute(route, enr, tier, land);
+  const result = toEngineRoute(route, enr, tier, land, { reliefWooded });
   engineRouteCache.unshift({
     routeId: route.id,
     distance: route.distance,
@@ -1161,6 +1173,7 @@ export const toEngineRouteCached = (
     enrichment: enr,
     tier,
     landscape: land,
+    reliefWooded,
     result,
   });
   engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);

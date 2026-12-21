@@ -210,12 +210,43 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
   return inside;
 };
 
-const chooseModel = (grid: ElevationGrid, x: number, z: number, distance: number, landCover: LandCoverMask | null): ReliefModelId => {
+/**
+ * `relief-wooded` — the share of the mapped land around a route that is
+ * woodland or built (water, sea and unmapped cells left out), or null with
+ * no mapped land.
+ */
+export const woodedShare = (mask: LandCoverMask | null): number | null => {
+  if (!mask) return null;
+  let wooded = 0;
+  let mapped = 0;
+  for (let i = 0; i < mask.data.length; i += 1) {
+    const c = mask.data[i]! & 0x0f;
+    if (c === LandCoverClass.unknown || c === LandCoverClass.water || c === LandCoverClass.sea) continue;
+    mapped += 1;
+    if (c === LandCoverClass.woodland || c === LandCoverClass.built) wooded += 1;
+  }
+  return mapped > 0 ? wooded / mapped : null;
+};
+
+/** `relief-wooded` — above this share, an unmapped hill takes the wooded form. */
+export const RELIEF_WOODED_SHARE = 0.5;
+
+const chooseModel = (
+  grid: ElevationGrid,
+  x: number,
+  z: number,
+  distance: number,
+  landCover: LandCoverMask | null,
+  unmappedWooded = false,
+): ReliefModelId => {
   if (distance > RELIEF_FAR_M) return 'f46-hill-ridge-far';
   // A hill under a town is roofs among street trees from the water, not a
   // mown meadow (course 61, the Brookline hills): it takes the wooded form.
   const cover = landCover ? classAt(landCover, x, z) : null;
   if (cover === LandCoverClass.woodland || cover === LandCoverClass.built) return 'f11-hillside-wooded';
+  // `relief-wooded`: past the land cover's reach, a hill in wooded or built
+  // country is wooded too, not a bright mown meadow (course 1, Worcester).
+  if (unmappedWooded && (cover === null || cover === LandCoverClass.unknown)) return 'f11-hillside-wooded';
   const d = grid.spacingM / 2;
   const sx = (heightAt(grid, x + d, z) - heightAt(grid, x - d, z)) / (2 * d);
   const sz = (heightAt(grid, x, z + d) - heightAt(grid, x, z - d)) / (2 * d);
@@ -293,6 +324,12 @@ export interface HorizonReliefInput {
    * canal keeps its hills close and a lake pushes them out to the horizon.
    */
   halfWidthAt?: ((along: number, side: 'left' | 'right') => number) | undefined;
+  /**
+   * The `relief-wooded` graphics flag: a hill the land cover does not reach
+   * takes the wooded form where most of the mapped land is woodland or built
+   * ({@link woodedShare} over {@link RELIEF_WOODED_SHARE}).
+   */
+  woodedWhereUnmapped?: boolean | undefined;
 }
 
 /** FR1-FR4, FR6, FR7 — the landforms the route's horizon calls for; null with no elevation data (FR8). */
@@ -304,8 +341,10 @@ export const planHorizonRelief = ({
   water = [],
   landSide,
   halfWidthAt,
+  woodedWhereUnmapped = false,
 }: HorizonReliefInput): ReliefPlan | null => {
   if (!grid || course.length < 2) return null;
+  const unmappedWooded = woodedWhereUnmapped && (woodedShare(landCover) ?? 0) > RELIEF_WOODED_SHARE;
   const candidates: ReliefPlacement[] = [];
   let runs = 0;
   let maxElevationDeg = 0;
@@ -333,7 +372,7 @@ export const planHorizonRelief = ({
       for (let distance = peak.distance, tries = 0; tries < 4 && distance <= LANDSCAPE_REACH_M; tries += 1) {
         const x = station.x + dx * distance;
         const z = station.z + dz * distance;
-        const id = chooseModel(grid, x, z, distance, landCover);
+        const id = chooseModel(grid, x, z, distance, landCover, unmappedWooded);
         const p: ReliefPlacement = {
           id,
           x,
