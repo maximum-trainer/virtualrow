@@ -35,6 +35,19 @@ export const GROUND_HALF_EXTENT_M = CAMERA_FAR_M * 1.25;
 export const GROUND_HAZE_START_M = 450;
 export const GROUND_HAZE_END_M = 1700;
 
+/**
+ * The eye must stand this far above the land for its top to be drawn.
+ * Seen from below (a low chase camera on a canal sunk between its banks,
+ * the land lifted to the route's relief), the top of the land beyond the
+ * strips cannot be seen; drawn with no depth test it was a green ceiling
+ * over the whole sky (reports/gfx/nl1, course 277). `vs_ground` carries the
+ * same rule; `bankGround.test.ts` pins them together.
+ */
+export const GROUND_EYE_CLEARANCE_M = 0.05;
+
+/** Whether the ground plane at `groundY` shows to an eye at `eyeY`. */
+export const groundPlaneVisible = (eyeY: number, groundY: number): boolean => eyeY > groundY + GROUND_EYE_CLEARANCE_M;
+
 export interface GroundPlaneGeometry {
   /** x, y, z per vertex; x and z are offsets from the camera. */
   positions: Float32Array;

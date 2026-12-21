@@ -128,7 +128,11 @@ const BIOME_BLEND_START_M: f32 = 10.0;
 fn vs_ground(@location(0) position: vec3<f32>) -> VSOut {
   var out: VSOut;
   let world = vec3<f32>(position.x + frame.camPos.x, position.y + grass.groundLift, position.z + frame.camPos.z);
-  out.pos = frame.viewProj * vec4<f32>(world, 1.0);
+  // From below, the land's top cannot be seen; with no depth test it would
+  // cover the sky. Every corner off screen: nothing is drawn
+  // (`groundPlaneVisible`, `GROUND_EYE_CLEARANCE_M` 0.05).
+  let seen = frame.camPos.y > world.y + 0.05;
+  out.pos = select(vec4<f32>(2.0, 2.0, 2.0, 1.0), frame.viewProj * vec4<f32>(world, 1.0), seen);
   out.worldXZ = world.xz;
   out.side = vec2<f32>(0.0, GROUND_SHORE_DIST_M);
   out.biome = grass.groundBiome;

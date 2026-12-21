@@ -1266,6 +1266,21 @@ differences into strong streaks. That is largely what real water does at a
 grazing angle; what would soften it is a continuous spectrum (an FFT ocean)
 rather than twelve trains, a larger piece of work kept for later.
 
+### A green ceiling over a sunken canal (2026-12-21, fixed)
+
+A chase-and-side survey of the Heerenveen canal (course 277, the narrow
+route phase 0 asked for) showed half its frames with the sky solid green
+(reports/gfx/nl1). Bisecting (nl3-nl6, `GFX_SKIP_PASSES=bank`) found the
+bank pass's ground plane, the land beyond the strips. It is lifted to the
+route's relief at the boat (about 2.7 m there) and drawn with no depth test
+over the sky. With `boat-waterline` the boat floats 0.28 m lower and the
+chase camera with it, to 2.63 m: under the land, which then covered the
+sky from below. Not the flag's bug: any course whose land rises above the
+chase camera did it. From below, the top of the land cannot be seen, so
+`vs_ground` now moves the plane off screen unless the eye is 5 cm above it
+(`groundPlaneVisible`); the bank strips' slopes still show, with sky above
+them (nl8). The lab now records the camera (`camera` in each shot's JSON).
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

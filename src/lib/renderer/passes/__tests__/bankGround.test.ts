@@ -277,3 +277,13 @@ describe('bank detail (bank-detail)', () => {
     expect(bank).toMatch(/let clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
   });
 });
+
+describe('vs_ground hides the land seen from below', () => {
+  it('moves every corner off screen when the eye is not above the land, by the CPU rule', async () => {
+    const { GROUND_EYE_CLEARANCE_M } = await import('../../plan/groundPlane');
+    const wgsl = read('bank.wgsl');
+    const vs = wgsl.slice(wgsl.indexOf('fn vs_ground'), wgsl.indexOf('fn hash12'));
+    expect(vs).toContain(`let seen = frame.camPos.y > world.y + ${GROUND_EYE_CLEARANCE_M};`);
+    expect(vs).toContain('out.pos = select(vec4<f32>(2.0, 2.0, 2.0, 1.0), frame.viewProj * vec4<f32>(world, 1.0), seen);');
+  });
+});
