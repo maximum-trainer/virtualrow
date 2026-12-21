@@ -27,6 +27,7 @@ import {
 import { composeCourseExtras } from './coursePlacement';
 import { nearestOnPolyline } from './sceneryClearance';
 import { isSceneryRoute } from './rideSceneTypes';
+import { authoredSpansOf, coveredBySpan, isGenericSpan } from '../../scenery/spanCover';
 
 /** The kit GLBs are authored in millimetres. */
 const ASSET_SCALE = 0.001;
@@ -110,9 +111,12 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       ...(crossing?.approaches ? { approaches: crossing.approaches } : {}),
     };
   });
+  // A generic bridge where an authored span stands is that span again: no ramps of its own.
+  const authored = authoredSpansOf(furnitureSpans, route.sceneryGlbs ?? []);
   for (const group of route.sceneryGlbs ?? []) {
     if (!(group.id in BRIDGE_SPANS)) continue;
     for (const inst of group.instances) {
+      if (isGenericSpan(group.id) && coveredBySpan(authored, inst.position[0], inst.position[2])) continue;
       spans.push({ id: group.id, position: inst.position, rotationY: inst.rotationY, scale: inst.scale / ASSET_SCALE });
     }
   }
