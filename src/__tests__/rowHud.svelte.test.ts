@@ -87,6 +87,24 @@ describe('RowHud.svelte', () => {
     expect(values[3]).toBe('--'); // hr
   });
 
+  // #1610 FR2 — the heart-rate tile names its training zone and colours by it.
+  it('labels the heart-rate tile with its zone and colour band', () => {
+    const { container } = render(RowHud, props({ hrZone: { zone: 2, label: 'Z2', of: 5 } }));
+    expect(container.querySelector('[data-testid="hr-zone"]')?.textContent?.trim()).toBe('Z2');
+    expect(container.querySelector('[data-zone-band]')?.getAttribute('data-zone-band')).toBe('2');
+  });
+
+  it('puts the top zone in the top colour band whatever the zone count', () => {
+    const { container } = render(RowHud, props({ hrZone: { zone: 7, label: 'Z7', of: 7 } }));
+    expect(container.querySelector('[data-zone-band]')?.getAttribute('data-zone-band')).toBe('5');
+  });
+
+  it('shows no zone without zones', () => {
+    const { container } = render(RowHud, props({ hrZone: null }));
+    expect(container.querySelector('[data-testid="hr-zone"]')).toBeNull();
+    expect(container.querySelector('[data-zone-band]')).toBeNull();
+  });
+
   it('swaps Pause for Resume when paused and reports each control', async () => {
     const onPause = vi.fn();
     const onResume = vi.fn();

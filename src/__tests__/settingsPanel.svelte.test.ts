@@ -362,3 +362,50 @@ describe('SettingsPanel row view (#1605 FR1)', () => {
     expect(classic.checked).toBe(true);
   });
 });
+
+describe('SettingsPanel heart-rate zones (#1610 D1)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const renderWith = async (seed?: Record<string, unknown>) => {
+    const { HeartRateProfileStore } = await import('../lib/adapters/heartRateProfileStore');
+    const store = new HeartRateProfileStore();
+    if (seed) store.set(seed);
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+      heartRateStore: store,
+    });
+    return store;
+  };
+
+  it('hints where zones come from when there are none', async () => {
+    await renderWith();
+    expect(screen.getByTestId('settings-hr-zones-hint').textContent).toContain('max heart rate');
+    expect(screen.queryByTestId('settings-hr-zones-source')).toBeNull();
+  });
+
+  it('keeps the max heart rate typed in and says the zones come from it', async () => {
+    const store = await renderWith();
+    const input = screen.getByTestId<HTMLInputElement>('settings-max-hr');
+    await fireEvent.change(input, { target: { value: '188' } });
+    flushSync();
+    expect(store.get().maxHr).toBe(188);
+    expect(screen.getByTestId('settings-hr-zones-source').textContent).toContain('max heart rate');
+  });
+
+  it('clears the max heart rate when the field is emptied', async () => {
+    const store = await renderWith({ maxHr: 190 });
+    await fireEvent.change(screen.getByTestId<HTMLInputElement>('settings-max-hr'), { target: { value: '' } });
+    flushSync();
+    expect(store.get().maxHr).toBeNull();
+  });
+
+  it('names intervals.icu when its rowing zones are kept', async () => {
+    await renderWith({ maxHr: 190, zones: [120, 140, 155, 170, 200] });
+    expect(screen.getByTestId('settings-hr-zones-source').textContent).toContain('intervals.icu');
+  });
+});
