@@ -1176,6 +1176,7 @@ export const createRideScene = async (
       tangent: camTangent,
       velocityMps: speedMps,
       view: rideFrame?.view ?? 'chase',
+      nudge: rideFrame?.cameraNudge, // #1609
       bendSign: cameraBendSign,
       ceilingAt,
       dt: cameraDt,

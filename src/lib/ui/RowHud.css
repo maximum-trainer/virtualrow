@@ -733,6 +733,24 @@
   }
 }
 
+/* #1609 FR2 — the camera nudges, beside the view chip. Phones keep the
+   corner to the chip: the keys and the wheel are a desk's controls. */
+.row-hud-camera-nudges {
+  display: flex;
+  gap: 2px;
+}
+
+.btn-hud-nudge {
+  min-width: 40px;
+  font-size: 16px;
+}
+
+@media (max-width: 599px) {
+  .row-hud-camera-nudges {
+    display: none;
+  }
+}
+
 /* #1607 FR4 — the stroke panel. Wide: top-left under the corner actions,
    where the force curve sits (the minimap holds the top-right), no lower
    than the stage's middle. Phone: a sheet over the strip. Both are HUD

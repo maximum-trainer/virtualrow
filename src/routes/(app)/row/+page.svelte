@@ -195,6 +195,8 @@
   // the window listener so it leaves with the ride view.
   const cameraView = new CameraViewStore();
   $effect(() => cameraView.bindKeyboard());
+  // #1609 FR2 — the wheel over the 3D view nudges the camera's distance.
+  $effect(() => (stageEl ? cameraView.bindWheel(stageEl) : undefined));
 
   const workout = $derived(session.currentWorkout);
 
@@ -688,7 +690,7 @@
             route={engineRoute}
             routeId={routes.selectedRoute?.id}
             {testMode}
-            getFrame={() => ({ ...ride.frame(), view: cameraView.view })}
+            getFrame={() => ({ ...ride.frame(), view: cameraView.view, cameraNudge: cameraView.nudge })}
             crew={resolvedCrew}
             appearance={initialPalette}
             {appearancePatch}
