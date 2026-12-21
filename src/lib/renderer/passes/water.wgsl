@@ -335,7 +335,10 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // black into every edge (the dark outlines seen on the laptop, 12-20).
   var reflected = sky * (1.0 - pano.a * nearGuard) + pano.rgb * nearGuard;
   if (fx.flags.z > 0.5 && camDist < 400.0) {
-    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+    // #1615 FR1 / D1 — the SSR marches the same calm ray as the panorama
+    // lookup: the full wave reflection jumped between bank hits and misses
+    // and broke the near water into dark-rimmed patches (laptop, 12-20).
+    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.02), rPano.z)));
     // #1190 FR1 — on a water fragment close to a bank the reflected ray is
     // almost sure to strike the canopy right above that bank, which the
     // SSR has no way to tie to the waterline: the hit reads as a floating
