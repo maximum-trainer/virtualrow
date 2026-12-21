@@ -81,6 +81,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-treeline',
   'kit-woodhill',
   'relief-wooded',
+  'water-open-edges',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -286,6 +287,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'A hill past the land cover\'s reach takes the wooded form where most of the mapped land around the route is woodland or town, instead of a bright mown meadow',
   },
+  'water-open-edges': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
+  },
   'kit-woodhill': {
     minTier: 'low',
     phase: 3,
@@ -401,6 +408,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'flat-horizon': partial['flat-horizon'] === true,
   'kit-treeline': partial['kit-treeline'] === true,
   'kit-woodhill': partial['kit-woodhill'] === true,
+  'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,

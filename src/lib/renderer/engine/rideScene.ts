@@ -676,7 +676,7 @@ export const createRideScene = async (
         fxUniforms: waterFxUniforms,
         shadow: shadowResources,
         curve: waterCurve,
-        edgesForProgress: stripEdgesForProgress, graphics: opts.graphicsFeatures,
+        edgesForProgress: stripEdgesForProgress, graphics: opts.graphicsFeatures, ...(opts.graphicsFeatures?.['water-open-edges'] === true ? { openWater: (x: number, z: number) => routeWaterWithBasins.contains(x, z) } : {}),
       }),
   );
   // #890 FR3 — the buildings pass has been retired; its draw is now one

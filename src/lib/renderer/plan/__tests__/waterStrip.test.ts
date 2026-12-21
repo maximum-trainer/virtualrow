@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWaterStrip, WATER_SURFACE_Y } from '../waterStrip';
+import { buildWaterStrip, openStripSides, OPEN_SHORE_DISTANCE_M, STRIP_OPEN_PROBE_M, WATER_SURFACE_Y } from '../waterStrip';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 
@@ -134,5 +134,52 @@ describe('buildWaterStrip', () => {
     // Floor is 2, so vertex columns = 3.
     expect(positions.length).toBe(3 * 2 * 3);
     expect(indices.length).toBe(2 * 6);
+  });
+});
+
+// `water-open-edges`: on an out-and-back course (257) the two legs' strips
+// overlap, and one leg's bank edge (shore distance 0) ran through the other
+// leg's open water as a line of shore foam. A side whose water carries on
+// past its edge has no bank there.
+describe('openStripSides', () => {
+  // A straight strip along -Z, 10 m each side: left edge at x = -10, right at x = +10.
+  const strip = () => buildWaterStrip(null, { halfWidth: 10, length: 100, divisions: 4 });
+  const leftDist = (s: Float32Array, v: number) => s[v * 2]!;
+  const rightDist = (s: Float32Array, v: number) => s[v * 2 + 1]!;
+
+  it('leaves the shore alone where land lies past both edges', () => {
+    const before = strip();
+    const after = openStripSides(before, () => false);
+    expect(Array.from(after.shore)).toEqual(Array.from(before.shore));
+    expect(after.positions).toBe(before.positions);
+  });
+
+  it('opens the side whose water carries on past the edge, on both of the row\'s vertices', () => {
+    // Water to the right of x = 0 (another leg beside this one); land to the left.
+    const after = openStripSides(strip(), (x) => x > 0);
+    for (let row = 0; row <= 4; row += 1) {
+      const l = row * 2;
+      const r = row * 2 + 1;
+      expect(rightDist(after.shore, l)).toBe(OPEN_SHORE_DISTANCE_M);
+      expect(rightDist(after.shore, r)).toBe(OPEN_SHORE_DISTANCE_M);
+      expect(leftDist(after.shore, l)).toBe(0);
+      expect(leftDist(after.shore, r)).toBe(20);
+    }
+  });
+
+  it('probes a few metres past the edge, so the strip\'s own water does not count', () => {
+    const probes: number[] = [];
+    openStripSides(strip(), (x) => {
+      probes.push(Math.abs(x));
+      return false;
+    });
+    for (const x of probes) expect(x).toBeCloseTo(10 + STRIP_OPEN_PROBE_M, 5);
+  });
+
+  it('opens only the rows whose probe is on water', () => {
+    // Water past the left edge only for z < -50 (the last rows).
+    const after = openStripSides(strip(), (x, z) => x < 0 && z < -50);
+    const opened = [0, 1, 2, 3, 4].map((row) => leftDist(after.shore, row * 2) === OPEN_SHORE_DISTANCE_M);
+    expect(opened).toEqual([false, false, false, true, true]);
   });
 });

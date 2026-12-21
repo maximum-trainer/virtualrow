@@ -1424,6 +1424,25 @@ Over the nine catalogue shots (reports/gfx/whcat) it changes at most 0.8 %
 of pixels, with no hill different by eye (TAA's run-to-run spread), and no
 shot's GPU time moves: the flag changes only the hills it was made for.
 
+### Foam across open water (`water-open-edges`, 2026-12-21)
+
+A survey of course 257 (an out-and-back on a 600 m river) showed a white
+foam line running across open water, and beside the boat a curved wedge of
+mirrored bank. The two legs' strips overlap, and each strip gives its edge
+a shore distance of 0: one leg's bank edge lay in the middle of the other
+leg's water, and the shore foam, the mirrored bank lip and the near-bank
+SSR fade all treated it as a bank. `water-open-edges` (off):
+`openStripSides` probes 3 m past each strip edge and, where the probe lands
+on the route's water (strip and turning basins), gives that side the
+lake's 1,000 m shore distance, so no bank is drawn there. Behind a flag
+because a strip folded round a hairpin can cover its own inner bank, and
+there the bank would lose its foam too. reports/gfx/oe1: the line and the
+wedge are gone, with and without `water-flat-strip` (which had added a
+second line beside the boat). Catalogue (oecat) changes at most 0.21 % of
+pixels, course 1 (lake water) none; GPU unchanged. The lab's course 175
+does not import (start and finish in one place, no traced path); the lab
+now says so at once.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

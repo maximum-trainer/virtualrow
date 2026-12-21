@@ -142,3 +142,49 @@ export const buildWaterStrip = (
 
   return { positions, shore, indices };
 };
+
+/** `water-open-edges` — a side with no bank: as far from shore as a lake (`POLYGON_SHORE_DISTANCE_M`). */
+export const OPEN_SHORE_DISTANCE_M = 1000;
+
+/** `water-open-edges` — how far past a strip's edge the water is looked for, in metres. */
+export const STRIP_OPEN_PROBE_M = 3;
+
+/**
+ * `water-open-edges` — the strip with a side opened wherever the water
+ * carries on past its edge: on an out-and-back course the legs' strips
+ * overlap, and a leg's bank edge (shore distance 0) ran through the other
+ * leg's open water as a line of shore foam and mirrored bank. `isWater`
+ * says whether a point is on the route's water; a row whose probe,
+ * `STRIP_OPEN_PROBE_M` past an edge, lands on it has no bank on that side.
+ * Returns the same positions and triangles with a new `shore`.
+ */
+export const openStripSides = (
+  geom: WaterStripGeometry,
+  isWater: (x: number, z: number) => boolean,
+  probeM: number = STRIP_OPEN_PROBE_M,
+): WaterStripGeometry => {
+  const p = geom.positions;
+  const shore = geom.shore.slice();
+  const rows = Math.floor(p.length / 6);
+  for (let row = 0; row < rows; row += 1) {
+    const o = row * 6;
+    const lx = p[o]!;
+    const lz = p[o + 2]!;
+    const rx = p[o + 3]!;
+    const rz = p[o + 5]!;
+    const width = Math.hypot(rx - lx, rz - lz);
+    if (width <= 0) continue;
+    const ux = (rx - lx) / width;
+    const uz = (rz - lz) / width;
+    // Distance to the left bank sits at [0] and [2], to the right at [1] and [3].
+    if (isWater(lx - ux * probeM, lz - uz * probeM)) {
+      shore[row * 4] = OPEN_SHORE_DISTANCE_M;
+      shore[row * 4 + 2] = OPEN_SHORE_DISTANCE_M;
+    }
+    if (isWater(rx + ux * probeM, rz + uz * probeM)) {
+      shore[row * 4 + 1] = OPEN_SHORE_DISTANCE_M;
+      shore[row * 4 + 3] = OPEN_SHORE_DISTANCE_M;
+    }
+  }
+  return { positions: geom.positions, shore, indices: geom.indices };
+};
