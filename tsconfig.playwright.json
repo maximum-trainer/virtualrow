@@ -27,6 +27,7 @@
     "src/lib/scene/constants.ts",
     "src/lib/deployEnv.ts",
     "src/lib/adapters/autoTierStore.ts",
-    "src/lib/adapters/overpassEndpoints.ts"
+    "src/lib/adapters/overpassEndpoints.ts",
+    "src/lib/domain/tierProbeSearch.ts"
   ]
 }

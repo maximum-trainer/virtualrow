@@ -64,6 +64,7 @@
     "default:shipping-scene.spec.ts": 192,
     "default:signed-out-test-drive.spec.ts": 96,
     "default:signed-out-workout-image.spec.ts": 60,
+    "default:workout-hub-layout.spec.ts": 60,
     "default:sound-toggle.spec.ts": 30,
     "default:reverse-route-map.spec.ts": 30,
     "default:reverse-row-map.spec.ts": 60,
