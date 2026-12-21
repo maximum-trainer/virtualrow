@@ -76,6 +76,9 @@ const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // left the side view (camera 5-12 m out) with no mirrored crew at all; at
 // 2 m the chase view shows no smear (reports/gfx/near0-1).
 const KIT_SSR_NEAR_M = 2.0;
+// `water-ssr-cull` — the Fresnel weight under which the reflection march is
+// skipped, and over which its hit fades back in.
+const SSR_CULL_FRESNEL = vec2<f32>(0.03, 0.05);
 // `water-reflections` — the share of the ripple slope the mirror image keeps.
 const SSR_RIPPLE = 0.12;
 // `sky-world` — the cloud deck's mirror image follows the ripples' mean too:
@@ -340,7 +343,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #894 FR4 — at extra-high, the bank and the buildings the reflected ray
   // meets stand in for the sky along it.
   var reflected = sky;
-  if (fx.flags.z > 0.5 && camDist < 400.0) {
+  // `water-ssr-cull` — the hit reaches the screen scaled by the Fresnel
+  // term: where it sits near F0 (looking steeply down) the march is skipped,
+  // and the hit fades in above, so no seam shows.
+  let ssrWorth = !WATER_SSR_CULL || fresnel > SSR_CULL_FRESNEL.x;
+  if (fx.flags.z > 0.5 && camDist < 400.0 && ssrWorth) {
     // `water-reflections` (flags.w) — with the kit in the capture, a tight
     // march (no speckles behind thin oars), and none on the water right
     // under the chase camera, where the only reflection is the player's own
@@ -361,6 +368,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     } else {
       hit = ssrHit(in.worldPos, rr);
     }
+    hit.a = hit.a * select(1.0, smoothstep(SSR_CULL_FRESNEL.x, SSR_CULL_FRESNEL.y, fresnel), WATER_SSR_CULL);
     // #1190 FR1 — on a water fragment close to a bank the reflected ray is
     // almost sure to strike the canopy right above that bank, which the
     // SSR has no way to tie to the waterline: the hit reads as a floating
