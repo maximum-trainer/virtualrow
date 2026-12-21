@@ -29,7 +29,7 @@ export const BUILT_IN_FOOTPRINT_LOOKUP: FootprintLookup = (modelId: string) => {
   // `osm-terraces` — a row of a kit building has its footprint, n times as long.
   const row = terraceOf(modelId);
   const kit = row ? SCENERY_FOOTPRINTS[row.kit] : undefined;
-  return row && kit ? terraceFootprint(kit, row.count) : null;
+  return row && kit ? terraceFootprint(kit, row.count, row.rows) : null;
 };
 
 /** Category-level fallback radius in scene metres when the manifest has none. */

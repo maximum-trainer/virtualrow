@@ -264,16 +264,22 @@ describe('sceneryAssetDirFor (osm-terraces)', () => {
 
   it('ships the near and HQ rungs of every terrace, the kit building n times along x', async () => {
     const { readGlbWorldBounds } = await import('../../../utils/glbBounds');
-    const { TERRACE_KIT_IDS } = await import('../../../scenery/osmTerraces');
+    const { TERRACE_KIT_IDS, terraceId } = await import('../../../scenery/osmTerraces');
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
     for (const kit of TERRACE_KIT_IDS) {
-      for (const n of [2, 3]) {
+      for (const [n, rows] of [[2, 1], [3, 1], [1, 2], [2, 2], [3, 2]] as const) {
         for (const rung of ['glb', 'lod0_hq.glb']) {
           const one = readGlbWorldBounds(readFileSync(join(assets, 'buildings/facades', `${kit}.${rung}`)))!;
-          const f = `${kit}-x${n}.${rung}`;
+          const f = `${terraceId(kit, n, rows)}.${rung}`;
           const b = readGlbWorldBounds(readFileSync(join(assets, 'buildings/terraces', f)))!;
           expect(b.y, f).toBeCloseTo(one.y, -2);
-          expect(Math.abs(b.z - one.z), f).toBeLessThanOrEqual(10);
+          // Two rows: deeper, but less than twice (the porches, panes and
+          // balconies at the shared wall are inside the other row).
+          if (rows === 1) expect(Math.abs(b.z - one.z), f).toBeLessThanOrEqual(10);
+          else {
+            expect(b.z, f).toBeGreaterThan(one.z * 1.5);
+            expect(b.z, f).toBeLessThanOrEqual(one.z * 2 + 10);
+          }
           // Panes stand proud of the end walls; the row's length is n houses.
           expect(Math.abs(b.x - (one.x + (n - 1) * (one.x - 2 * 220))), f).toBeLessThanOrEqual(500);
         }

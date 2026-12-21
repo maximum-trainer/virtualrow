@@ -263,6 +263,12 @@ describe('buildingSpecToKitInstance (osm-terraces)', () => {
     expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
   });
 
+  it('stands two rows back to back where the footprint is deep as well', () => {
+    const { assetId, instance } = buildingSpecToKitInstance({ ...long, halfDepth: 6 }, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3-d2');
+    expect(instance.scaleXZ[1]).toBeCloseTo(6 / (3 * 2), 6);
+  });
+
   it('keeps today\'s stretched model with the flag off, and for a kit building with no terraces', () => {
     expect(buildingSpecToKitInstance(long, KIT_LOOKUP).assetId).toBe('d-osm-house-small');
     expect(buildingSpecToKitInstance({ ...long, tagKind: 'church', height: 40 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-church-large');

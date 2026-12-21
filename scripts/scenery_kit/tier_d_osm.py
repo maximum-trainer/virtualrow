@@ -413,42 +413,56 @@ TERRACE = os.environ.get("SCENERY_TERRACE") == "1"
 def _shape(s):
     return s.val() if hasattr(s, "val") else s
 
-def terrace(fn, w, n, roof=None):
-    """`n` of the `w`-wide model `fn` side by side along x, centred. A model
-    whose gable runs front to back (`roof`: its colour, depth, eave and ridge
-    height) would make a sawtooth of `n` gables: the terrace takes one roof
-    instead, its ridge along the row and its eaves over the front and back."""
+def terrace(fn, w, n, roof=None, d=None, rows=1):
+    """`n` of the `w`-wide model `fn` side by side along x, and `rows` such
+    rows back to back along y (`d` deep), centred: a terrace, and a
+    double-pile block where the footprint is deep too. A model whose gable
+    runs front to back (`roof`: its colour, depth, eave and ridge height)
+    would make a sawtooth of `n` gables: each row takes one roof instead, its
+    ridge along the row and its eaves over the front and back. Glass on a
+    wall shared with the next house or row is left out: it would stand inside
+    that house."""
     def build():
         kind, desc, p = fn()
         out = []
-        if roof is not None:
-            colour, d, eave, ridge = roof
-            long_roof = (cq.Workplane("YZ").moveTo(-d / 2, eave).lineTo(0, ridge).lineTo(d / 2, eave).close()
-                         .extrude(w * n).translate((-w * n / 2, 0, 0)))
-            out.append((long_roof.val(), colour))
-        for k in range(n):
-            dx = (k - (n - 1) / 2) * w
-            for s, colour in p:
-                if roof is not None and colour == roof[0]:
-                    continue
-                s = _shape(s)
-                if colour == OSM_COM_GLAZE:
-                    cx = s.BoundingBox().center.x
-                    if (k > 0 and cx < -w / 2 + 500) or (k < n - 1 and cx > w / 2 - 500):
+        for r in range(rows):
+            dy = (r - (rows - 1) / 2) * (d or 0)
+            if roof is not None:
+                colour, rd, eave, ridge = roof
+                long_roof = (cq.Workplane("YZ").moveTo(-rd / 2, eave).lineTo(0, ridge).lineTo(rd / 2, eave).close()
+                             .extrude(w * n).translate((-w * n / 2, dy, 0)))
+                out.append((long_roof.val(), colour))
+            for k in range(n):
+                dx = (k - (n - 1) / 2) * w
+                for s, colour in p:
+                    if roof is not None and colour == roof[0]:
                         continue
-                out.append((s.translate(cq.Vector(dx, 0, 0)), colour))
-        first, rest = desc.split(" x ", 1)
-        return kind, f"{int(first) * n} x {rest.replace(')', f', terrace of {n})')}", out
-    build.__name__ = f"{fn.__name__}_x{n}"
+                    s = _shape(s)
+                    if colour == OSM_COM_GLAZE:
+                        c = s.BoundingBox().center
+                        if (k > 0 and c.x < -w / 2 + 500) or (k < n - 1 and c.x > w / 2 - 500):
+                            continue
+                        if rows > 1 and ((r > 0 and c.y < -d / 2 + 500) or (r < rows - 1 and c.y > d / 2 - 500)):
+                            continue
+                    out.append((s.translate(cq.Vector(dx, dy, 0)), colour))
+        first, second, rest = desc.split(" x ", 2)
+        label = f"terrace of {n}" + (f", {rows} rows deep" if rows > 1 else "")
+        return kind, f"{int(first) * n} x {int(second) * rows} x {rest.replace(')', f', {label})')}", out
+    build.__name__ = f"{fn.__name__}_x{n}" + (f"_d{rows}" if rows > 1 else "")
     return build
 
 # The kit buildings a terrace stands in for, with the model's width (mm).
+# The kit buildings a terrace stands in for, with the model's width and
+# depth (mm) and, for a gabled one, its roof.
 TERRACE_KITS = {
-    "d-osm-residential-small": (lambda: d_osm_residential_small(), 8000, (OSM_RES_ROOF, 7000, 3200, 6000)),
-    "d-osm-house-small": (lambda: d_osm_house_small(), 7000, (OSM_HOUSE_ROOF, 6000, 2800, 5000)),
-    "d-osm-apartments-small": (lambda: d_osm_apartments_small(), 14000, None),
-    "d-osm-apartments-medium": (lambda: d_osm_apartments_medium(), 22000, None),
+    "d-osm-residential-small": (lambda: d_osm_residential_small(), 8000, 7000, (OSM_RES_ROOF, 7000, 3200, 6000)),
+    "d-osm-house-small": (lambda: d_osm_house_small(), 7000, 6000, (OSM_HOUSE_ROOF, 6000, 2800, 5000)),
+    "d-osm-apartments-small": (lambda: d_osm_apartments_small(), 14000, 9000, None),
+    "d-osm-apartments-medium": (lambda: d_osm_apartments_medium(), 22000, 12000, None),
 }
+# `-x2`, `-x3`: a row; `-x1-d2` .. `-x3-d2`: two rows back to back.
 TERRACE_MODELS = {
-    f"{kit}-x{n}": terrace(fn, w, n, roof) for kit, (fn, w, roof) in TERRACE_KITS.items() for n in (2, 3)
+    f"{kit}-x{n}" + ("-d2" if rows == 2 else ""): terrace(fn, w, n, roof, d, rows)
+    for kit, (fn, w, d, roof) in TERRACE_KITS.items()
+    for rows in (1, 2) for n in (1, 2, 3) if n * rows > 1
 } if TERRACE else {}

@@ -1532,6 +1532,15 @@ behind `osm-terraces` (off; built with the facades, so it assumes
 terrace of three at its full outline, a window per room and a chimney per
 house; GPU +0.01-0.05 ms.
 
+Rows alone left the depth: with them on, 108 buildings were still over 2x
+across the row and 156 both ways (big, low footprints tagged as houses).
+The build now also makes `-x1-d2` .. `-x3-d2`: two rows back to back, a
+double-pile block, each gabled row under its own ridge with a valley
+between. Median stretch 1.92 → 1.23, buildings past 2x 337 → 155 (most of
+the rest are the medium and large kit buildings, which have no rows yet).
+reports/gfx/ot2: GPU +0.12-0.18 ms in the bank shots, the deep blocks
+doubling their buildings' triangles.
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a
