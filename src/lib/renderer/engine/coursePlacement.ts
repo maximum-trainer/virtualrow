@@ -39,6 +39,7 @@ import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette
 import type { TelemetryHandles } from './telemetry';
 import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
 import type { CourseRamps } from './courseRamps';
+import { authoredSpansOf, coveredBySpan, isGenericSpan } from '../../scenery/spanCover';
 
 /** The kit's course models: every scene registers them, whether a route places one or not. */
 export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
@@ -211,6 +212,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
     ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
   });
+  // The real bridges: hand-authored spans and the curated tier-r models.
+  const authoredSpans = authoredSpansOf(furniture, sceneryGlbList);
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
   // #1183 D3 — the start, finish and distance buoys' colours, by instance.
@@ -330,6 +333,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // well inside some part of the route's water is not placed.
     const onWaterByDesign = group.id in BRIDGE_SPANS || group.id.includes('buoy');
     for (const inst of group.instances) {
+      // A generic bridge where an authored span already stands is that span again.
+      if (isGenericSpan(group.id) && coveredBySpan(authoredSpans, inst.position[0], inst.position[2])) continue;
       if (!onWaterByDesign && rejectOnWater.contains(inst.position[0], inst.position[2], GLB_WATER_MARGIN_METRES)) {
         rejectedOnWater += 1;
         continue;
@@ -396,7 +401,9 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       })),
     ...sceneryGlbList
       .filter((group) => group.id in BRIDGE_SPANS)
-      .flatMap((group) => group.instances.map((inst) => ({
+      .flatMap((group) => group.instances
+        .filter((inst) => !(isGenericSpan(group.id) && coveredBySpan(authoredSpans, inst.position[0], inst.position[2])))
+        .map((inst) => ({
         id: group.id,
         position: inst.position,
         rotationY: inst.rotationY,
