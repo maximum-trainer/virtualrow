@@ -390,6 +390,18 @@ A second case for it, from the stern survey (reports/gfx/surv14, stern1):
 stern camera the near end of the hull dips under the water in three of
 ten frames. With `water-flat-strip` the hull stays above it the whole
 length.
+A third, from the side view near the start (reports/gfx/seam-bow, a
+temporary `side` shot at progress 0.01, desktop high, the full stack): a
+hard vertical seam runs through the water's reflections from the far bank
+down to the bottom of the frame. It shows only when the start's camera
+settles on one position (z ≈ 42.7, about half the cold runs), where a
+strip triangle edge lines up with the bow. Bisected over a dozen cold runs:
+not the wake, the hull contact, the shadow, the SSR cull, TAA, the clouds or
+`sky-world`. The sky term alone shows it; the normal and the body colour do
+not; and with `water-flat-strip` the same position is seamless. So it is the
+same fold, seen in the mirror: each tilted triangle reflects a different
+patch of sky, and at a grazing angle the step is a line across the screen.
+A user sees it whenever a strip edge falls in a side or chase view.
 
 `water-swell-mesh` assessed, not built: the strip's layout (two vertices a
 station, `uint16` indices) is shared by `routeWaterFootprint`,
