@@ -197,6 +197,50 @@ export interface LandscapeTelemetry {
   built: { source: LandscapeSource; ms: number; count: number };
 }
 
+/**
+ * The same landscape seen from another origin: every layer moved by where
+ * its old origin lies from the new one. A course's line can be traced anew
+ * after its landscape landed (the waterway walk), starting a few metres
+ * away; the ground is the same, only the scene's (0, 0) moved.
+ */
+export const reoriginLandscape = (landscape: Landscape, origin: Coordinate): Landscape => {
+  if (!landscape.origin) return { ...landscape, origin };
+  const m = latLngToMeters(landscape.origin.lat, landscape.origin.lng, origin.lat, origin.lng);
+  const dx = m.x;
+  const dz = -m.y;
+  if (dx === 0 && dz === 0) return { ...landscape, origin };
+  const move = (points: ScenePoint[]): ScenePoint[] => points.map(([x, z]) => [x + dx, z + dz]);
+  const { elevation, landCover, built } = landscape;
+  return {
+    ...landscape,
+    origin,
+    elevation: elevation.data ? { ...elevation, data: { ...elevation.data, originX: elevation.data.originX + dx, originZ: elevation.data.originZ + dz } } : elevation,
+    landCover: landCover.data ? { ...landCover, data: landCover.data.map((f) => ({ ...f, points: move(f.points) })) } : landCover,
+    built: built.data
+      ? {
+          ...built,
+          data: {
+            footprints: built.data.footprints.map((f) => ({ ...f, points: move(f.points) })),
+            places: built.data.places.map((p) => ({ ...p, x: p.x + dx, z: p.z + dz })),
+            landmarks: built.data.landmarks.map((l) => ({ ...l, x: l.x + dx, z: l.z + dz })),
+          },
+        }
+      : built,
+  };
+};
+
+const hasLayer = (landscape: Landscape): boolean =>
+  [landscape.elevation, landscape.landCover, landscape.built].some((l) => l.source !== 'unavailable');
+
+/**
+ * A landscape asked for again (a new line) that came back with nothing never
+ * replaces one that landed: the landed one is kept, moved to the new line's
+ * origin. Offline, or with the live services down, the second answer has no
+ * layer at all, and it took the bundle's terrain, land cover and skyline away.
+ */
+export const keepLandedLandscape = (previous: Landscape | undefined, next: Landscape): Landscape =>
+  previous && !hasLayer(next) && hasLayer(previous) && next.origin ? reoriginLandscape(previous, next.origin) : next;
+
 const unavailable = <T>(ms = 0): LandscapeLayer<T> => ({ source: 'unavailable', ms, count: 0, data: null });
 
 /** FNV-1a over the simplified course, to 5 decimals (about a metre). */
