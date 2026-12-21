@@ -1078,6 +1078,17 @@ needs the 1.8 GB us-northeast extract). Of the other courses that baked
 untraced after a first download, 116, 180 and 238 are lakes by name and 177
 is sea, as they should be.
 
+**Lake courses on grass.** The same name rule skipped the walk for every
+lake and reservoir: "a lake has no centreline". Course 237 (Tiber Upstream -
+Head of the Lake, Seattle) runs through the Montlake Cut, and its straight
+legs put the boat on grass at 45 % (32 of 232 samples off the recorded
+water). Lake courses are now walked too, and the walked line is taken only
+when the straight legs cross land, so regatta lanes on open water stay
+straight. On the recorded answers the walked lines are all on water (237:
+269/269; Quinsigamond, course 1: 293/293 against 126/268 for its chain);
+in the lab 237 is 277 of 277 samples on water. A baked line is judged by
+the bundle's own water.
+
 The local re-bake of 179 with today's packer also checks the bundle fixes:
 1,985 kB down to 400 kB gzipped, and the landmark coverage up from 2 typed
 and 2 generic to 15 and 11. 179 then needs a dispatched re-bake once this
