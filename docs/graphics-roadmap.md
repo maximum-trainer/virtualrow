@@ -1603,7 +1603,9 @@ bridge ramp. Tried next (`landmark-detail`, not kept): serve the
 three boathouses with their HQ build as LOD0 at every tier (a few
 thousand triangles a course). Nine temporary shots at 0.2-2.5 % of the
 demo route (side, stern, high; reports/gfx/ld3) and the phone start
-differ from the stack without it by TAA noise only: from the water no
+differ from the stack without it by TAA noise only, though
+the flag took effect (+396 KB resident; the side shots drew +6,216
+triangles, b02's HQ less its LOD0, all of it hidden behind the bank): from the water no
 catalogue camera sees the boathouse at 2 % left (`ROUTE_EXTRAS`) or the
 OSM club's b02 at (-90, -55). A flag no frame shows is not kept; the
 next step for the boathouses is placing them where the rower sees them,
