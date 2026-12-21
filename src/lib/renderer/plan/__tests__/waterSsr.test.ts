@@ -126,6 +126,10 @@ describe('#1615 — the near-boat reflection moves smoothly with the waves', () 
     expect(WATER_SSR_WGSL).toContain('fn ssrColourAt(');
   });
 
+  it('costs no depth read before the march: the water point is taken to lie just in front (laptop gpuMs, 12-21)', () => {
+    expect(WATER_SSR_WGSL).not.toContain('ssrBehind(p, size)');
+  });
+
   it('water.wgsl marches the calm ray, not the full wave reflection', async () => {
     const { readFileSync } = await import('node:fs');
     const { fileURLToPath } = await import('node:url');
