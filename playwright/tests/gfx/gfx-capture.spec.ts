@@ -34,7 +34,10 @@ import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxSh
 const OUT = path.resolve(
   process.env.GFX_OUT ?? path.join('reports', 'gfx', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')),
 );
-const SHOTS = surveyShots(process.env.GFX_SURVEY) ?? selectShots(process.env.GFX_SHOTS);
+const SHOTS = (surveyShots(process.env.GFX_SURVEY) ?? selectShots(process.env.GFX_SHOTS)).filter(
+  // GFX_SURVEY_POINTS=85,95 keeps only those survey points (a survey id ends in its point).
+  (s) => !process.env.GFX_SURVEY_POINTS || !s.id.startsWith('survey-') || process.env.GFX_SURVEY_POINTS.split(',').some((p) => s.id.endsWith(`-${p.trim()}`)),
+);
 const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
 const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
