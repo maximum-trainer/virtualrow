@@ -201,9 +201,10 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
     packFrameLighting(l, lightingScratch);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
-    // `low-sun-lift` — a low sun lifted on the tiers that do not meter.
+    // `low-sun-lift` — a low sun's shadows lifted on the tiers that do not
+    // meter; the sky, already bright, is left alone (`shadowLiftScale`).
     const lift = opts.graphicsFeatures?.['low-sun-lift'] === true ? lowSunLiftEv(l.sunElevationDeg, tierCaps.drawAutoExposure) : 0;
-    targets?.postFx.setExposureBias(l.exposureBias + lift);
+    targets?.postFx.setExposureBias(l.exposureBias, lift);
     // #846 FR9 — windows light up toward evening. Routed through the kit
     // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
     // whose vertices carry the kit's sentinel glass colour.

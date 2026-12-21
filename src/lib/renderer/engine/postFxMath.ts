@@ -345,6 +345,21 @@ export const LOW_SUN_LIFT_EV = 0.35;
 const LOW_SUN_FULL_DEG = 10;
 const LOW_SUN_NONE_DEG = 35;
 
+/**
+ * `low-sun-lift` — the lift is weighted by the pixel's luminance (linear,
+ * before the tone curve): whole below `from`, none above `to`. A flat bias
+ * also pushed the bright golden sky into the curve's shoulder, where it went
+ * grey (reports/gfx/gl7). The CPU twin of the composite shader's lift.
+ */
+export const SHADOW_LIFT_KNEE = { from: 0.08, to: 0.3 } as const;
+
+export const shadowLiftScale = (luminance: number, stops: number): number => {
+  if (stops === 0) return 1;
+  const t = Math.min(Math.max((luminance - SHADOW_LIFT_KNEE.from) / (SHADOW_LIFT_KNEE.to - SHADOW_LIFT_KNEE.from), 0), 1);
+  const w = 1 - t * t * (3 - 2 * t);
+  return w === 0 ? 1 : 2 ** (stops * w);
+};
+
 export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number => {
   if (metered) return 0;
   const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);

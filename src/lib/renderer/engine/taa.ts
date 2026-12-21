@@ -197,7 +197,7 @@ export const createTaa = (device: GPUDevice, sceneFormat: GPUTextureFormat, post
     return {
       pass,
       setInputs,
-      setExposureBias: (stops: number) => post.setExposureBias(stops),
+      setExposureBias: (stops: number, shadowLift?: number) => post.setExposureBias(stops, shadowLift),
       // TAA chooses post-FX's scene itself, every frame.
       setSceneSource: () => undefined,
       dispose,

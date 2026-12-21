@@ -171,10 +171,15 @@ describe('exposure bias (#730 VP-12)', () => {
       outputFormat: 'bgra8unorm',
       caps: DEFAULT_POSTFX_CAPS,
     });
-    const composite = () => writes.filter((w) => w.length === 8).at(-1);
+    const composite = () => writes.filter((w) => w.length === 12).at(-1);
     expect(composite()?.[6]).toBe(0);
     handle.setExposureBias(0.25);
     expect(composite()?.[6]).toBeCloseTo(0.25, 6);
+    // `low-sun-lift` — the shadow lift rides beside the bias, 0 unless given.
+    expect(composite()?.[8]).toBe(0);
+    handle.setExposureBias(0.25, 0.35);
+    expect(composite()?.[6]).toBeCloseTo(0.25, 6);
+    expect(composite()?.[8]).toBeCloseTo(0.35, 6);
     // The other composite fields survive the update.
     expect(composite()?.[2]).toBe(32);
     handle.dispose();
@@ -199,7 +204,7 @@ describe('TAA sharpen (taa-sharpen)', () => {
       caps: DEFAULT_POSTFX_CAPS,
       ...(sharpen === undefined ? {} : { sharpen }),
     });
-    const last = writes.filter((w) => w.length === 8).at(-1);
+    const last = writes.filter((w) => w.length === 12).at(-1);
     handle.dispose();
     return last;
   };
@@ -226,3 +231,16 @@ describe('composite exposure key (water-body)', () => {
     expect(compositeWgslFor(0.132)).not.toContain('const EXPOSURE_KEY: f32 = 0.30;');
   });
 });
+
+describe('composite shadow lift (low-sun-lift)', () => {
+  it('weights the lift by luminance before the tone curve, with the CPU twin\'s knee', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { SHADOW_LIFT_KNEE } = await import('../postFxMath');
+    const wgsl = readFileSync(join(__dirname, '..', '..', 'passes', 'composite.wgsl'), 'utf8');
+    expect(wgsl).toContain('shadowLift: f32,');
+    expect(wgsl).toContain(`const SHADOW_LIFT_KNEE = vec2<f32>(${SHADOW_LIFT_KNEE.from.toFixed(2)}, ${SHADOW_LIFT_KNEE.to.toFixed(2)});`);
+    expect(wgsl).toContain('combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));');
+  });
+});
+

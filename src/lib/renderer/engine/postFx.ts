@@ -103,7 +103,8 @@ export interface PostFxHandle {
    * #730 VP-12 — stops of exposure the rower's conditions add before
    * tone-mapping. 0 (the default) leaves the composite untouched.
    */
-  setExposureBias(stops: number): void;
+  /** `shadowLift` (`low-sun-lift`): stops for the shadows only, 0 by default. */
+  setExposureBias(stops: number, shadowLift?: number): void;
   dispose(): void;
   /** For testing: counts of sub-passes recorded on the most recent frame. */
   readonly stats: { encoded: number; mipsEncoded: number };
@@ -184,10 +185,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // WGSL requires the uniform binding size to match the declared struct.
   const compositeUniforms = device.createBuffer({
     label: 'composite-u',
-    size: 32,
+    size: 48,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const compositeScratch = new Float32Array(8);
+  const compositeScratch = new Float32Array(12);
   compositeScratch[0] = bloomStrength;
   compositeScratch[1] = vignetteStrength;
   compositeScratch[2] = 32; // LUT size
@@ -201,10 +202,12 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // `taa-sharpen`: clamped sharpen after the TAA resolve; 0 leaves it off.
   compositeScratch[7] = Number.isFinite(opts.sharpen) && (opts.sharpen ?? 0) > 0 ? (opts.sharpen ?? 0) : 0;
   device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
-  const setExposureBias = (stops: number): void => {
+  const setExposureBias = (stops: number, shadowLift = 0): void => {
     const next = Number.isFinite(stops) ? stops : 0;
-    if (compositeScratch[6] === next) return;
+    const lift = Number.isFinite(shadowLift) ? shadowLift : 0;
+    if (compositeScratch[6] === next && compositeScratch[8] === lift) return;
     compositeScratch[6] = next;
+    compositeScratch[8] = lift;
     device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   };
 
