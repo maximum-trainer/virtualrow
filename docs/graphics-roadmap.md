@@ -1487,6 +1487,16 @@ stiffeners, ballast and a walkway rail was made and taken back out: no
 recorded course in the lab shows one (course 61's Grand Junction crossing,
 77 m, is dressed with the cantilever), so it could not be judged.
 
+### Bright far water on the phone's low tier, checked (2026-12-21)
+
+`phone-chase-low` (golden, low tier) shows the far third of the water as a
+pale sheet brighter than the sky above the bridge. Leave-one-out
+(reports/gfx/wb1): with every flag off it is bright too (178 against 203
+grey), and no water flag changes it; `low-sun-lift`'s exposure lift adds
+about 10 levels, as it is meant to. It is the hazy horizon sky reflected at
+a grazing angle, where water reflects almost all of it: right in kind, so
+left as is.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
