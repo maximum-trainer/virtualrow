@@ -1042,6 +1042,24 @@ Demo: 533 to 907 trees, +0.01-0.06 ms GPU; course 61: 492 to 818,
 +0.01 ms. The low tier is unchanged: its woodland budget (100) is full.
 Re-baking the bundles makes the scenery fallback unnecessary.
 
+### Bundles lost their buildings first (2026-12-21)
+
+Surveying course 179 (Castle to Crane, the Clyde to Glasgow) showed no
+building on the whole course: its bundle baked at 1,985 kB against 400 kB,
+and the bake's budget knew one thing to drop, buildings, farthest first.
+It dropped all 10,642 and was still five times over; tree nodes (28,683,
+also measured as standing on the route) and land use stayed. The same rule
+cost course 61 2,581 buildings, 153 2,113 and 237 601, while their far land
+use stayed. Since 6f85ff23 the bake drops the farthest of buildings, land
+use, natural and leisure alike, nodes by their own position, and never
+bridges, water, paths, roads, railways or rowing clubs. It takes a re-bake
+(`landscape-bundles.yml`) to reach the published bundles.
+
+Course 179 needs one more step: its water answer alone is 366 kB, almost
+all one `natural=bay` relation (the Firth of Clyde, 33,399 points). The
+bake should simplify or clip water far from the course before packing,
+with care for water detection, which reads those polygons near the line.
+
 ### Candidate: the water right under the camera (2026-12-21)
 
 In the bow and cockpit views the nearest water, half the frame, reads as
