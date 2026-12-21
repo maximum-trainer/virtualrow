@@ -35,7 +35,7 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
-import { TERRACE_KIT_IDS, chooseTerrace } from './osmTerraces';
+import { TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
 import { buildingIdFor, osmColourTint } from './buildingPalette';
 import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
 
@@ -177,12 +177,12 @@ export const buildingSpecToKitInstance = (
   const row =
     options.terraces === true && fp && TERRACE_KIT_IDS.has(key.assetId)
       ? chooseTerrace(spec.halfWidth / AUTHORED_HALF_X(fp) / scaleY, spec.halfDepth / AUTHORED_HALF_Z(fp) / scaleY)
-      : { count: 1, turn: false };
+      : { count: 1, rows: 1, turn: false };
   const halfAlong = row.turn ? spec.halfDepth : spec.halfWidth;
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
-  const assetId = row.count > 1 ? `${key.assetId}-x${row.count}` : key.assetId;
+  const assetId = terraceId(key.assetId, row.count, row.rows);
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
-  const scaleZ = fp ? clamp(halfAcross / AUTHORED_HALF_Z(fp), 0.25, 4) : 1;
+  const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
   const materialCode = packKitMaterial(
     kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
