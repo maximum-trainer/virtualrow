@@ -298,7 +298,8 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
   'osm-terraces': {
-    minTier: 'low',
+    // +0.17-0.29 ms in the bank shots on desktop high (docs/graphics-roadmap.md).
+    minTier: 'high',
     phase: 2,
     status: 'experimental',
     summary: 'A long OSM building is a pair or terrace of the kit house, windows and doors at their own spacing, instead of one house stretched until its windows are slots (with kit-facades)',
