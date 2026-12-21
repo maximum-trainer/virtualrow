@@ -2,12 +2,12 @@
   The below-rower block panel (issue #445, FR4), Svelte-runes port of
   WorkoutBlockPanel.tsx for the #542 UI-shell rebuild.
 
-  Pinned to the bottom of the row stage (D5(a)), it carries the workout's
-  context while the rower rows: the block timeline, a current-block card with
-  the block's label / type / intensity / prescribed targets / elapsed and
-  remaining seconds, and two "prescribed vs actual" tiles — pace and power —
-  that read out the athlete's live number under the block's prescribed value
-  (D4(b)).
+  Pinned to the bottom of the row stage (D5(a)), straight on the Pause / End
+  bar, as one slim line (#1640): a thin progress bar of the workout's blocks
+  along its top, then the current block (zone, name, time or metres left,
+  compliance) and its pace — and rate, where prescribed — with the target
+  beside the live number (D4(b)). Power left the panel in #1640 D4: it is in
+  the strokes overlay's numbers.
 
   The panel only *reads* the port-independent workout state; the FTMS / PM5
   control loop lives in the target controller and writes to the port, so the
@@ -23,7 +23,7 @@
     formatRateBand,
     intensityColor,
     intensityLabel,
-    intensityMark,
+    intensityLevel,
     segmentTypeLabel,
   } from '../utils/workoutPlan';
   import { formatSplit } from '../utils/formatters';
@@ -39,8 +39,6 @@
      * The pace tile shows `—` for actual until this is a positive number.
      */
     currentPaceSecondsPer500: number | null;
-    /** Live instantaneous power in watts, or `null` before the first stroke. */
-    currentPowerWatts: number | null;
     /**
      * #1139 FR2 — live stroke rate in spm, shown beside the segment's
      * "r18–20" band. `null` (the default) before the first stroke.
@@ -72,7 +70,6 @@
     segments,
     progress,
     currentPaceSecondsPer500,
-    currentPowerWatts,
     currentRateSpm = null,
     currentHeartRate = null,
     deviceConnected,
@@ -114,9 +111,6 @@
       ? formatSplit(secondsPer500)
       : NO_TARGET_LABEL;
 
-  const formatPowerValue = (watts: number | null | undefined): string =>
-    typeof watts === 'number' && watts > 0 ? `${Math.round(watts)} W` : NO_TARGET_LABEL;
-
   const formatRateValue = (spm: number | null | undefined): string =>
     typeof spm === 'number' && spm > 0 ? `r${Math.round(spm)}` : NO_TARGET_LABEL;
 
@@ -156,13 +150,7 @@
   );
 
   const prescribedPace = $derived(formatPaceBand(segment.targetPaceMin, segment.targetPaceMax));
-  const prescribedPower = $derived(
-    typeof segment.targetPower === 'number'
-      ? `${Math.round(segment.targetPower)} W`
-      : NO_TARGET_LABEL,
-  );
   const hasPaceTarget = $derived(prescribedPace !== NO_TARGET_LABEL);
-  const hasPowerTarget = $derived(prescribedPower !== NO_TARGET_LABEL);
   // #1139 FR2 — rate band shown beside the live rate as "r18–20".
   const prescribedRate = $derived(
     typeof segment.targetRateMin === 'number' && typeof segment.targetRateMax === 'number'
@@ -192,15 +180,24 @@
   {/if}
   <ol class="workout-block-timeline" aria-label="Workout timeline">
     {#each segments as step, index (`${step.id}-${index}`)}
+      <!-- #1640 D2 — a thin progress bar: rowed steps dim, the current one
+           fills by how far into it the rower is, and each stands as tall as
+           its zone (the bar is too thin for the #344 digits). -->
       <li
-        class="workout-block-timeline-step{index === progress.currentSegmentIndex ? ' is-current' : ''}"
+        class="workout-block-timeline-step{index === progress.currentSegmentIndex
+          ? ' is-current'
+          : index < progress.currentSegmentIndex
+            ? ' is-done'
+            : ''}"
         aria-current={index === progress.currentSegmentIndex ? 'step' : undefined}
-        style="flex-grow: {stepWeight(step)}; background-color: {intensityColor(step.intensity)};"
+        style:flex-grow={stepWeight(step)}
+        style:background-color={intensityColor(step.intensity)}
+        style:--step-level={intensityLevel(step.intensity)}
+        style:--step-progress={index === progress.currentSegmentIndex
+          ? `${Math.round(Math.max(0, Math.min(100, progress.segmentProgress)))}%`
+          : undefined}
         title={`${segmentTitle(step)} — ${intensityLabel(step.intensity)}`}
       >
-        <span class="workout-block-timeline-mark" aria-hidden="true">
-          {intensityMark(step.intensity)}
-        </span>
         <span class="sr-only">
           {`${segmentTitle(step)} — ${intensityLabel(step.intensity)}`}
         </span>
@@ -241,19 +238,6 @@
         data-has-target={hasPaceTarget}
       >
         {formatPaceValue(currentPaceSecondsPer500)}
-      </span>
-    </div>
-
-    <div class="workout-block-tile" data-metric="power">
-      <span class="workout-block-tile-label">Power</span>
-      <span class="workout-block-tile-prescribed">{prescribedPower}</span>
-      <span
-        class="workout-block-tile-actual"
-        aria-live="polite"
-        aria-atomic="true"
-        data-has-target={hasPowerTarget}
-      >
-        {formatPowerValue(currentPowerWatts)}
       </span>
     </div>
 

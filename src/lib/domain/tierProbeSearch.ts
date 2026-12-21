@@ -130,3 +130,14 @@ const predictedStep = (
   if (nearest !== undefined && predict(nearest) <= budgetMs * PREDICTION_MARGIN) return { kind: 'try', tier: nearest };
   return keep();
 };
+
+/**
+ * #1629 — the Auto device check's measurements and pick, as published on
+ * `window.__VIRTUALROW_TIER_PROBE`. Here rather than beside `TierProbe` so
+ * the window typings (and the Playwright project that reads them) need no
+ * Svelte runes module.
+ */
+export interface TierProbeSnapshot {
+  readonly results: readonly TierCost[];
+  readonly picked: { readonly tier: ProbeTier; readonly measured: boolean } | null;
+}

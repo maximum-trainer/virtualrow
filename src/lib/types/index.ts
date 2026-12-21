@@ -861,7 +861,7 @@ declare global {
     /** Publish render and frame telemetry without entering test mode (#342). */
     __VIRTUALROW_TELEMETRY?: boolean;
     /** #1629 — the Auto device check's measurements and pick, when telemetry is published. */
-    __VIRTUALROW_TIER_PROBE?: import('../ui/tierProbe.svelte').TierProbeSnapshot;
+    __VIRTUALROW_TIER_PROBE?: import('../domain/tierProbeSearch').TierProbeSnapshot;
     /** `false` leaves the billboard foliage out, so a spec can measure its cost (#333). */
     __VIRTUALROW_FOLIAGE?: boolean;
     /**

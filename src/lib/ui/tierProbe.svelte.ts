@@ -23,6 +23,7 @@ import {
   type TierCost,
   type TierCostWeights,
   type TierProbePolicy,
+  type TierProbeSnapshot,
 } from '../domain/tierProbeSearch';
 import { AUTO_TIER_FRAME_MS } from '../renderer/plan/gpuGovernor';
 import { RENDER_BUDGET } from '../renderer/renderBudget';
@@ -64,10 +65,7 @@ export interface TierProbeOptions {
 export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = { minBudgetMs: AUTO_TIER_FRAME_MS };
 
 /** #1629 — what the device check measured, and the tier it kept (null until it has). */
-export interface TierProbeSnapshot {
-  readonly results: readonly TierCost[];
-  readonly picked: { readonly tier: ProbeTier; readonly measured: boolean } | null;
-}
+export type { TierProbeSnapshot } from '../domain/tierProbeSearch';
 
 /** Long enough for a heavy tier's scenery to load and warm up on a slow connection. */
 export const TIER_PROBE_TIMEOUT_MS = 30_000;
