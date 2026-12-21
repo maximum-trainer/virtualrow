@@ -292,6 +292,36 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
   return { session: ended, progress: lastProgress, fit };
 }
 
+/** One parsed frame and the running PM5Data snapshot after it (#1607 AC2). */
+export interface ReplayedFrame {
+  readonly frame: PM5RecordingFrame;
+  /** The frame's own fields, as `pm5MessageToData` maps them. */
+  readonly partial: Partial<PM5Data>;
+  /** The merged snapshot the live BLE service would hand on. */
+  readonly data: PM5Data;
+}
+
+/**
+ * The merged PM5Data snapshot after every non-curve frame, in recorded order —
+ * the stream `replaySession` feeds `WorkoutService`, for tests that consume
+ * the readings themselves (#1607 AC2).
+ */
+export function replayFrames(recording: PM5Recording): ReplayedFrame[] {
+  const parser = makeParser();
+  const frames = [...recording.frames].sort((a, b) => a.t - b.t);
+  const out: ReplayedFrame[] = [];
+  let last: PM5Data | null = null;
+  for (const frame of frames) {
+    const uuid = resolveCharacteristicUuid(frame.char);
+    if (FORCE_CURVE_UUIDS.includes(uuid)) continue;
+    const partial = pm5MessageToData(parseFrame(frame, parser), MESSAGE_TYPE_BY_UUID[uuid]);
+    const data: PM5Data = { ...(last ?? { distance: 0, elapsedTime: 0 }), ...partial };
+    last = data;
+    out.push({ frame, partial, data });
+  }
+  return out;
+}
+
 /** One stroke's force curve from a recording, next to the PM5's own stroke figures. */
 export interface RecordedForceCurve {
   /** When the curve's last packet arrived, seconds from the recording start. */

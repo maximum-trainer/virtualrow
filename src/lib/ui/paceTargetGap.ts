@@ -45,3 +45,13 @@ export const paceTargetGap = (
   }
   return { kind: 'on', text: 'on target', label: 'On the target pace' };
 };
+
+/** #1607 FR3 — the split the trends draw a target line at: the band's middle, or null without a band. */
+export const targetSplitOf = (
+  segment: Pick<WorkoutSegment, 'targetPaceMin' | 'targetPaceMax'> | null | undefined,
+): number | null => {
+  const min = segment?.targetPaceMin;
+  const max = segment?.targetPaceMax;
+  if (min === undefined || max === undefined) return min ?? max ?? null;
+  return (min + max) / 2;
+};

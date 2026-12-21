@@ -69,7 +69,7 @@
   import RouteLoadingBar from '$lib/ui/RouteLoadingBar.svelte';
   import LandscapeAttribution from '$lib/ui/LandscapeAttribution.svelte';
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
-  import { paceTargetGap } from '$lib/ui/paceTargetGap';
+  import { paceTargetGap, targetSplitOf } from '$lib/ui/paceTargetGap';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
@@ -783,6 +783,9 @@
             layout={hudLayout}
             {immersive}
             paceGap={workout.current && !racePlan.hideWorkout ? paceTargetGap(workout.progress, workout.progress?.currentSegment) : null}
+            strokeLog={ride.strokeLog}
+            strokeVersion={ride.strokeVersion}
+            splitTarget={workout.current ? targetSplitOf(workout.progress?.currentSegment) : null}
             target={hudTarget}
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
             forceCurve={ride.pm5Data?.forceCurve ?? null}
