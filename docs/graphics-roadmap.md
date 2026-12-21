@@ -1590,6 +1590,33 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### `depth-near` (2026-12-21)
+
+The cheap half of reversed-Z. Standard-Z depth resolves about
+near × d² / 2²³ m at distance d, so precision scales with the near plane.
+With `depth-near` every view but the cockpit draws with a 0.5 m near plane
+instead of 0.1 m: five times finer at every distance (1 cm at 300 m, 4 cm
+at 600 m). The chase, side, bow, stern and high cameras stand metres from
+anything; the cockpit eye sits in the rower's head with the hands 0.3 m
+off, so it keeps 0.1 m (`cameraNearFor`, keyed on the view the camera rig
+shows). SSAO, its bilateral blur and DOF compare raw depth tuned at 0.1 m;
+1 − depth runs as near / distance, so post-FX rewrites their uniforms for
+each frame's near plane, read back from the projection, when it changes
+(`depthTunedUniforms`). TAA's disocclusion test is a ratio of 1 − depth and
+needs nothing.
+
+Lab dn1 (full stack, with and without): the far bridge's railing, merged
+into its deck at 0.1 m, stands out again in the bridge and bow shots;
+0.1-0.6 % of pixels change, all on far silhouettes (tree edges, far boats);
+GPU within ±0.04 ms on every shot. The runs repeat to the pixel without
+the flag (dn2). The cockpit's blank far walls stay blank: that view keeps
+0.1 m, and only reversed-Z would reach them. The cockpit frame still
+changes by 0.4 % of pixels; its near plane reads 0.1 m at the capture, and
+with the flag on but the near plane held (dn3) it does not change, so some
+state the near plane touches earlier in the load carries into the frozen
+frame. Not found yet; the changed pixels are far silhouettes, not visible
+side by side. Pacing (pace11, full stack with it): all five tiers pass.
+
 ### `low-wake`, tried and not kept (2026-12-21)
 
 The low tier's caps leave out the wake rings (`drawWaterWake`), so the
