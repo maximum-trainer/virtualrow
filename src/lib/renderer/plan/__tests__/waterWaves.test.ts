@@ -234,6 +234,60 @@ describe('water-caustics: the surface curvature', () => {
   });
 });
 
+describe('water-fine-ripples: centimetre ripples right under the camera', () => {
+  it('runs three trains well under the capillaries, on lines apart from them and from each other', async () => {
+    const { WATER_FINE_RIPPLE_TRAINS, WATER_CAPILLARY_TRAINS } = await import('../waterWaves');
+    expect(WATER_FINE_RIPPLE_TRAINS.length).toBe(3);
+    const shortestCapillary = Math.min(...WATER_CAPILLARY_TRAINS.map((w) => w.wavelength));
+    for (const w of WATER_FINE_RIPPLE_TRAINS) {
+      expect(w.wavelength).toBeGreaterThanOrEqual(0.05);
+      expect(w.wavelength).toBeLessThan(shortestCapillary / 1.5);
+    }
+    const line = (a: number): number => ((a % Math.PI) + Math.PI) % Math.PI;
+    const all = [...WATER_FINE_RIPPLE_TRAINS, ...WATER_CAPILLARY_TRAINS].map((w) => line(w.angle));
+    for (let i = 0; i < WATER_FINE_RIPPLE_TRAINS.length; i += 1) {
+      for (let j = i + 1; j < all.length; j += 1) {
+        const d = Math.abs(all[i]! - all[j]!);
+        expect(Math.min(d, Math.PI - d)).toBeGreaterThan(0.4);
+      }
+    }
+  });
+
+  it('law: only within a few metres, gone under 2.5 pixels a crest, never beyond its slope', async () => {
+    const { fineRippleSlope, fineRippleWeight, FINE_RIPPLE_FADE, WATER_FINE_RIPPLE_TRAINS } = await import('../waterWaves');
+    expect(FINE_RIPPLE_FADE.far).toBeLessThanOrEqual(10);
+    const maxSlope = WATER_FINE_RIPPLE_TRAINS.reduce((a, w) => a + w.slope, 0);
+    fc.assert(
+      fc.property(
+        fc.double({ min: -50, max: 50, noNaN: true }),
+        fc.double({ min: -50, max: 50, noNaN: true }),
+        fc.double({ min: 0, max: 100, noNaN: true }),
+        fc.double({ min: 0, max: 60, noNaN: true }),
+        fc.double({ min: 0, max: 0.2, noNaN: true }),
+        (x, z, t, dist, footprint) => {
+          const [gx, gz] = fineRippleSlope(x, z, t, dist, footprint, 1);
+          expect(Math.hypot(gx, gz)).toBeLessThanOrEqual(maxSlope + 1e-9);
+          if (dist >= FINE_RIPPLE_FADE.far) expect(Math.hypot(gx, gz)).toBe(0);
+          for (const w of WATER_FINE_RIPPLE_TRAINS) {
+            if (footprint >= w.wavelength / 2) expect(fineRippleWeight(w.wavelength, dist, footprint)).toBe(0);
+          }
+        },
+      ),
+    );
+  });
+
+  it('shows at full strength close in, where the pixels are small', async () => {
+    const { fineRippleSlope } = await import('../waterWaves');
+    const peak = Math.max(...Array.from({ length: 200 }, (_, i) => Math.hypot(...fineRippleSlope(i * 0.013, i * 0.007, 0, 2, 0.005, 1))));
+    expect(peak).toBeGreaterThan(0.05);
+  });
+
+  it('generates a WGSL twin taking the pixel footprint', async () => {
+    const { waterFineRipplesWgsl } = await import('../waterWaves');
+    expect(waterFineRipplesWgsl()).toContain('fn waterFineRipples(p: vec2<f32>, t: f32, dist: f32, footprint: f32, chop: f32) -> vec2<f32> {');
+  });
+});
+
 describe('water-capillary: the short ripples near the camera', () => {
   it('runs a few short trains in directions apart from each other and from the main table', async () => {
     const { WATER_CAPILLARY_TRAINS } = await import('../waterWaves');

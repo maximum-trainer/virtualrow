@@ -28,6 +28,8 @@ export interface FramePassSet {
   puddlePass: Pass | null;
   msaaResolvePass: Pass | null;
   postFx: Pass;
+  /** `upscale-sharp` — the finished frame up to the screen's pixels, last. */
+  upscalePass: Pass | null;
 }
 
 /** Whether the kit draws ahead of the water: the flag, and an SSR capture to reflect it in. */
@@ -55,5 +57,6 @@ export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] 
     p.puddlePass,
     p.msaaResolvePass,
     p.postFx,
+    p.upscalePass,
   );
 };

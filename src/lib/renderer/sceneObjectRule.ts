@@ -40,6 +40,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/engine/taa.ts', role: 'infrastructure', reason: 'The temporal anti-aliasing resolve, a full-screen triangle (graphics roadmap `taa`).' },
   { file: 'src/lib/renderer/engine/textures.ts', role: 'infrastructure', reason: 'Generates mip levels with a full-screen blit.' },
   { file: 'src/lib/renderer/engine/uniforms.ts', role: 'infrastructure', reason: 'Packs uniform blocks; its integer arrays are not geometry.' },
+  { file: 'src/lib/renderer/engine/upscale.ts', role: 'infrastructure', reason: 'Upscales the finished frame to the screen with a full-screen triangle (graphics roadmap `upscale-sharp`).' },
   { file: 'src/lib/renderer/passes/bank.ts', role: 'exception', reason: 'Draws the geographic bank strip (#623 exception).' },
   { file: 'src/lib/renderer/passes/boat.ts', role: 'kit', reason: 'Draws the scull and crew from the boat GLBs; fleet placeholder slots follow #577 / #713, remote-rower slots follow #438 FR4.' },
   { file: 'src/lib/renderer/passes/clouds.ts', role: 'effect', reason: 'Cloud layer over the sky.' },

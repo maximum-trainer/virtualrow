@@ -16,7 +16,7 @@
 
 import { GROUND_HAZE_END_M, GROUND_HAZE_START_M } from '../plan/groundPlane';
 import { MIST_BAND_TOP_M } from '../plan/conditionsLighting';
-import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterCapillaryWgsl, waterLaplacianWgsl, waterSlopeWgsl } from '../plan/waterWaves';
+import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterCapillaryWgsl, waterFineRipplesWgsl, waterLaplacianWgsl, waterSlopeWgsl } from '../plan/waterWaves';
 
 /**
  * `@group(1)` is the shadow bind group for lit passes with no other
@@ -414,7 +414,8 @@ const WATER_SPECULAR_POWER: f32 = ${WATER_SPECULAR_POWER.toFixed(1)};
 const WATER_BODY: vec3<f32> = vec3<f32>(${WATER_BODY_COLOUR.map((c) => c.toFixed(3)).join(', ')});
 ${waterSlopeWgsl()}
 ${waterLaplacianWgsl()}
-${waterCapillaryWgsl()}`;
+${waterCapillaryWgsl()}
+${waterFineRipplesWgsl()}`;
 
 /** The blend state every pass that outputs `horizonAlpha` must use. */
 export const HORIZON_BLEND: GPUBlendState = {
