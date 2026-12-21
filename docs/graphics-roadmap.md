@@ -1590,6 +1590,19 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### Crown AO on the leaf-card trees (2026-12-21)
+
+The kit's CAD trees carry a ray-baked `_AO` (#1040); the `foliage-cards`
+trees, built outside the kit, had none, so with that flag a near crown read
+as one flat green. `build-tree-cards.mjs` now writes `_AO` per card from the
+crown envelope it grew the tree in (`crownAo`): open on the skin, 0.45 a
+quarter of the way in, and 0.65 of the top's light at the crown's foot. A
+multi-stem clump shades as one crown. All 37 trees rebuilt (+0.2 MB). Lab
+ca1-ca3: near crowns lighter on top and darker beneath (bow, side, bridge
+shots), frames without a near card tree unchanged to the pixel, GPU within
+noise. At a foot of 0.75 it barely showed; at 0.55 a poplar's foot went
+near black, which #1185 had fought.
+
 ### Sine hashes at course coordinates (2026-12-21, fixed)
 
 The crested ripples showed faint straight streaks and sawtooth crest edges
