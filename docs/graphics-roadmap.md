@@ -957,6 +957,16 @@ placement off), not the elevation grid or the route's elevation profile
 (both flattened), not the land-cover or building layers alone; it goes
 with the whole landscape bundle (`GFX_LANDSCAPE=0`). Mount Auburn
 Cemetery's hill is right there, so it may be real ground dressed as lawn.
+Resolved (2026-12-21, reports/gfx/bs*, gs61*): it is no slope. With every
+scenery GLB skipped the green still reaches the frame top, and the route's
+relief there is 0-5 m: the side survey camera looks down, its horizon is
+above the frame, and what reads as a rising slope is the flat ground
+beyond the bank running away from it. With the bundle that ground is empty
+lawn; without it, the invented ring's skylines and haze cover the same
+area. The chase view there shows trees and pylons. Left as a candidate:
+the land behind the bank is sparsely dressed where land cover says
+cemetery/residential, which only views that look down at it show.
+
 The one bridge span was the lab's doing: it answered Overpass with the
 water-only fixture, so the ride had no crossings (the lab now adds the
 bundle's scenery elements). With them, a real bug showed (96c43002):
