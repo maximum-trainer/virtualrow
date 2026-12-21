@@ -145,6 +145,22 @@ const LAKE_TYPES: ReadonlySet<WaterBodyType> = new Set(['lake', 'reservoir']);
  * read it as a lake, before D13 turns mid-lake samples into open water, so a
  * lake stays one lake however wide it gets. In id order, like the mask.
  */
+/**
+ * Every water area the route rows on, lakes or not: on a lake route the
+ * polygons replace the river strip (#493 Phase 3b), so an area left out is
+ * drawn as land. Course 237 (Lake Union to Lake Washington) crosses Portage
+ * Bay, an untagged `natural=water` that the ship canal's centreline reads as
+ * canal, and the Montlake Cut; drawing only the areas that voted lake put a
+ * third of the course on grass. The lakes still decide the route's type
+ * ({@link lakeFeaturesOf}); this decides what is drawn. In id order, like
+ * the mask.
+ */
+export const rowedWaterFeaturesOf = (samples: readonly DetectedSample[], mask: WaterMask): MaskFeature[] => {
+  const rowed = new Set<string>();
+  for (const sample of samples) if (sample.kind === 'water' && sample.featureId) rowed.add(sample.featureId);
+  return mask.water.filter((feature) => rowed.has(feature.id));
+};
+
 export const lakeFeaturesOf = (samples: DetectedSample[], mask: WaterMask, elements: OverpassElement[]): MaskFeature[] => {
   const lines = elements.filter((element) => element.type === 'way' && LINE_TYPES[element.tags?.['waterway'] ?? '']);
   const votes = new Map<string, number>();
