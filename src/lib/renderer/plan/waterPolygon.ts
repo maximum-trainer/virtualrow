@@ -65,41 +65,75 @@ function reverse(ring: Vec2XZ[]): Vec2XZ[] {
   return out;
 }
 
+/** Do segments ab and cd cross at a point inside both (a shared end is not a crossing)? */
+function segmentsCross(a: Vec2XZ, b: Vec2XZ, c: Vec2XZ, d: Vec2XZ): boolean {
+  const o1 = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+  const o2 = (b.x - a.x) * (d.z - a.z) - (b.z - a.z) * (d.x - a.x);
+  const o3 = (d.x - c.x) * (a.z - c.z) - (d.z - c.z) * (a.x - c.x);
+  const o4 = (d.x - c.x) * (b.z - c.z) - (d.z - c.z) * (b.x - c.x);
+  return o1 * o2 < 0 && o3 * o4 < 0;
+}
+
+/** Does `v` lie on the segment pq, strictly between its ends? */
+function onSegment(v: Vec2XZ, p: Vec2XZ, q: Vec2XZ): boolean {
+  if (sameVertex(v, p) || sameVertex(v, q)) return false;
+  const cross = (q.x - p.x) * (v.z - p.z) - (q.z - p.z) * (v.x - p.x);
+  const len2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+  if (cross * cross > 1e-18 * len2 * len2) return false;
+  const t = ((v.x - p.x) * (q.x - p.x) + (v.z - p.z) * (q.z - p.z)) / len2;
+  return t > 0 && t < 1;
+}
+
 /**
- * Merge a hole into its containing outer ring via a bridge. The bridge
- * runs from the hole's rightmost vertex (largest x) to the nearest
- * mutually visible outer vertex, duplicating both endpoints to keep the
- * stitched polygon simple.
- *
- * The algorithm is the standard one used by earcut: it keeps the hole's
- * cycle intact (so winding is preserved) and leaves the ear-clipping
- * step with a single simple polygon, no self-intersection.
+ * Does the segment pq cross any edge of `ring` (edges ending at p or q
+ * aside), or run through one of its vertices? A bridge along an edge, or
+ * through a corner, is as bad as one across it.
  */
-function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[]): Vec2XZ[] {
-  // Find the hole vertex with the largest x — the bridge anchor on the
-  // hole side.
+function crossesRing(p: Vec2XZ, q: Vec2XZ, ring: Vec2XZ[]): boolean {
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    if (onSegment(a, p, q)) return true;
+    if (sameVertex(a, p) || sameVertex(a, q) || sameVertex(b, p) || sameVertex(b, q)) continue;
+    if (segmentsCross(p, q, a, b)) return true;
+  }
+  return false;
+}
+
+/**
+ * Merge a hole into its containing outer ring via a bridge, from the hole's
+ * rightmost vertex (largest x) to the nearest outer vertex it can see: the
+ * bridge may cross no edge of the ring, of the hole, or of a hole not yet
+ * merged (`pending`). Both endpoints are duplicated, which keeps the stitched
+ * polygon simple, as earcut does.
+ *
+ * The nearest vertex alone used to be taken. On a long, narrow lake it can
+ * sit across a spit of land: the bridge crossed the shore and the ear-clip
+ * gave up on part of the water (Lake Quinsigamond lost a fifth of itself).
+ * A vertex an earlier bridge duplicated is used only when no single one is
+ * visible, since the wrong copy of a seam vertex breaks the ring too.
+ */
+function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[], pending: Vec2XZ[][] = []): Vec2XZ[] {
   let holeAnchorIdx = 0;
   for (let i = 1; i < hole.length; i++) {
     if (hole[i]!.x > hole[holeAnchorIdx]!.x) holeAnchorIdx = i;
   }
-  const holeAnchor = hole[holeAnchorIdx];
+  const holeAnchor = hole[holeAnchorIdx]!;
 
-  // Pick the outer vertex closest to the hole anchor. This isn't the
-  // literal earcut visibility test, but holes from lake polygons are small
-  // compared to the outer and the closest vertex is almost always visible;
-  // the ear-clipping stage will refuse any triangle that fails the ear
-  // test, which handles edge cases without creating a spurious triangle.
-  let outerAnchorIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < outer.length; i++) {
-    const dx = outer[i]!.x - holeAnchor!.x;
-    const dz = outer[i]!.z - holeAnchor!.z;
-    const d = dx * dx + dz * dz;
-    if (d < bestDist) {
-      bestDist = d;
-      outerAnchorIdx = i;
-    }
-  }
+  const seen = new Map<string, number>();
+  for (const v of outer) seen.set(`${v.x},${v.z}`, (seen.get(`${v.x},${v.z}`) ?? 0) + 1);
+  const byDistance = outer
+    .map((v, i) => ({ i, d: (v.x - holeAnchor.x) ** 2 + (v.z - holeAnchor.z) ** 2, unique: seen.get(`${v.x},${v.z}`) === 1 }))
+    .sort((a, b) => a.d - b.d);
+  const visible = (i: number): boolean => {
+    const v = outer[i]!;
+    return !crossesRing(holeAnchor, v, outer) && !crossesRing(holeAnchor, v, hole) && !pending.some((h) => crossesRing(holeAnchor, v, h));
+  };
+  const outerAnchorIdx =
+    byDistance.find((c) => c.unique && visible(c.i))?.i ??
+    byDistance.find((c) => visible(c.i))?.i ??
+    byDistance[0]?.i ??
+    0;
 
   // Build the stitched ring:
   //   outer[0..outerAnchorIdx]
@@ -238,9 +272,9 @@ export function buildPolygonWater(polygon: PolygonWithHoles): PolygonWaterGeomet
     .sort((a, b) => b.size - a.size);
 
   let ring = outer.slice();
-  for (const h of sortedHoles) {
-    ring = bridgeHole(ring, h.ring);
-  }
+  sortedHoles.forEach((h, n) => {
+    ring = bridgeHole(ring, h.ring, sortedHoles.slice(n + 1).map((later) => later.ring));
+  });
 
   const triangles = earClip(ring);
   const positions = new Float32Array(ring.length * 3);
