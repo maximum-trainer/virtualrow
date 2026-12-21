@@ -33,12 +33,22 @@ export const sceneryFolderFor = (id: string): string => {
  */
 export const RIDGE_IDS: ReadonlySet<string> = new Set(['f46-hill-ridge-far', 'f10-ridge-rolling-meadow']);
 
+/**
+ * `kit-treeline` — the distant treeline strip rebuilt as a wood's edge
+ * (`SCENERY_TREELINE=1 scripts/build_scenery.py`): crowns of mixed size at
+ * uneven spacing over an understorey, not a colonnade of equal columns.
+ * Served from `backdrop/treeline/` with every rung the kit has, each at the
+ * kit treeline's own triangle count.
+ */
+export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip']);
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,
   cardIds: ReadonlySet<string>,
   facades = false,
   ridges = false,
+  treeline = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
@@ -46,6 +56,7 @@ export const sceneryAssetDirFor = (
   // scripts/build_scenery.py`), served beside the kit with the same rungs.
   if (facades && id.startsWith('d-osm-')) return 'buildings/facades';
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
+  if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 

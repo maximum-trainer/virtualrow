@@ -157,6 +157,8 @@ export interface SceneryLoaderDeps {
   facades?: boolean | undefined;
   /** `kit-ridges` — load the backdrop hills from their ridge build. */
   ridges?: boolean | undefined;
+  /** `kit-treeline` — load the distant treeline strip from its wood-edge build. */
+  treeline?: boolean | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
   barkNatural?: boolean | undefined;
   /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
@@ -180,7 +182,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
