@@ -403,6 +403,17 @@ same fold, seen in the mirror: each tilted triangle reflects a different
 patch of sky, and at a grazing angle the step is a line across the screen.
 A user sees it whenever a strip edge falls in a side or chase view.
 
+`water-swell-shade` tried, not kept (reports/gfx/ss1): with the strip
+flat, the swell's own slope (a 6.8 m wave, peak slope ≈ 0.32) added to the
+fragment normal, to give back the river's slow roll without the folds. At
+full and at half strength it draws the regular diagonal bands that VP-16's
+twelve wave trains were built to remove, from mid-distance to the bank, on
+every chase shot. The roll the swell gave was only ever the aliased tilt of
+long triangles; in the chase views the flat strip is within a few levels of
+it (phone chase mean |Δ| 2.3, bridge chase 5.2, mostly the boat's own
+float). Nothing worth keeping in the swell's look, so the art call for
+`water-flat-strip` is now only about the boat's float.
+
 `water-swell-mesh` assessed, not built: the strip's layout (two vertices a
 station, `uint16` indices) is shared by `routeWaterFootprint`,
 `createStripSurface` and the shore distances, so a drawn swell needs its
