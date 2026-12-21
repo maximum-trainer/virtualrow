@@ -68,3 +68,20 @@ describe('world-space sky and clouds (sky-world)', () => {
     expect(device.__log.shaderModules.at(-1)?.code).toContain(WORLD_CLOUDS_WGSL);
   });
 });
+
+// `water-clouds-coarse` — the fine cloud octaves cost the water pass 12-17 %
+// on the phone (wp1) and cannot show through ripples. The deck can be read
+// with the fine octaves capped, and the octaves are skipped, not multiplied
+// by 0, wherever their weight is 0 (the sky near the horizon too).
+describe('cloud fine octaves', () => {
+  it('skips the fine octaves when their weight is 0', () => {
+    const fbm = WORLD_CLOUDS_WGSL.slice(WORLD_CLOUDS_WGSL.indexOf('fn cloudFbm('), WORLD_CLOUDS_WGSL.indexOf('fn worldCloudsTowardFine('));
+    expect(fbm).toContain('if (fine > 0.0) {');
+  });
+
+  it('reads the deck with a cap on the fine octaves; the sky keeps them all', () => {
+    expect(WORLD_CLOUDS_WGSL).toContain('fn worldCloudsTowardFine(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32, fineCap: f32) -> vec4<f32> {');
+    expect(WORLD_CLOUDS_WGSL).toContain('let fine = smoothstep(0.05, 0.2, ray.y) * fineCap;');
+    expect(WORLD_CLOUDS_WGSL).toContain('return worldCloudsTowardFine(ray, origin, wind, time, 1.0);');
+  });
+});

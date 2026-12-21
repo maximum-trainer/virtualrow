@@ -235,17 +235,26 @@ fn cloudNoise(p: vec2<f32>) -> f32 {
 // the ray grazes the deck, where they would alias into shimmer.
 fn cloudFbm(p: vec2<f32>, fine: f32) -> f32 {
   var sum = cloudNoise(p) * 0.52 + cloudNoise(p * 2.03 + vec2<f32>(13.0, 7.0)) * 0.28;
-  sum = sum + (cloudNoise(p * 4.11 + vec2<f32>(3.7, 17.1)) * 0.13 + cloudNoise(p * 8.3 + vec2<f32>(23.0, 5.0)) * 0.07) * fine;
+  // Skipped, not multiplied by 0, where they have no weight.
+  if (fine > 0.0) {
+    sum = sum + (cloudNoise(p * 4.11 + vec2<f32>(3.7, 17.1)) * 0.13 + cloudNoise(p * 8.3 + vec2<f32>(23.0, 5.0)) * 0.07) * fine;
+  }
   return sum + 0.2 * 0.5 * (1.0 - fine);
 }
 
 fn worldCloudsToward(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32) -> vec4<f32> {
+  return worldCloudsTowardFine(ray, origin, wind, time, 1.0);
+}
+
+// \`water-clouds-coarse\` — \`fineCap\` scales the fine octaves: the water reads
+// the deck through ripples, where they cannot show, at 0.
+fn worldCloudsTowardFine(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32, fineCap: f32) -> vec4<f32> {
   if (ray.y < 0.012) {
     return vec4<f32>(0.0);
   }
   let scroll = wind * CLOUD_DRIFT * (time - floor(time / 1024.0) * 1024.0);
   let deck = (origin.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;
-  let fine = smoothstep(0.05, 0.2, ray.y);
+  let fine = smoothstep(0.05, 0.2, ray.y) * fineCap;
   let density = cloudFbm(deck * 2.5 + scroll, fine);
   // #730: more cover lowers the threshold (Overcast closes the gaps).
   let shift = lighting.zenith.w;
