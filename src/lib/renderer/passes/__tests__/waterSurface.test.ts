@@ -539,6 +539,15 @@ describe('water-diffuse-light', () => {
     expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));');
   });
 
+  it('greys the body as the direct share falls: light from an even sky carries less of its colour', () => {
+    const desat = Number(/const DIFFUSE_BODY_DESAT = ([0-9.]+);/.exec(water)?.[1]);
+    expect(desat).toBeGreaterThan(0);
+    expect(desat).toBeLessThan(1);
+    expect(water).toContain(
+      'body = mix(vec3<f32>(dot(body, vec3<f32>(0.2126, 0.7152, 0.0722))), body, mix(1.0 - DIFFUSE_BODY_DESAT, 1.0, direct));',
+    );
+  });
+
   it('leaves a full sun unchanged: both factors are 1 at a direct share of 1', () => {
     const floor = Number(/const DIFFUSE_SCATTER_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
     const direct = 1;
