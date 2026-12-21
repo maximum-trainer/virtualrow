@@ -107,6 +107,8 @@ const SCATTER_NEAR_M = 12.0;
 const SCATTER_FAR_M = 30.0;
 // `water-diffuse-light` — the scatter left under a sky with no direct sun.
 const DIFFUSE_SCATTER_FLOOR = 0.4;
+// `water-diffuse-light` — how much of the body's colour an overcast sky takes away.
+const DIFFUSE_BODY_DESAT = 0.5;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -316,6 +318,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // sun is a third of its strength (the shadow strength), and caustics and
   // scatter, which both need a sun, scale with it (reports/gfx/oc1).
   let direct = select(1.0, clamp(lighting.sun.w, 0.0, 1.0), WATER_DIFFUSE_LIGHT);
+  // The colour of the body is sunlight scattered up through the water; under
+  // an even sky less of it gets in, and the river goes grey-green (dc1).
+  body = mix(vec3<f32>(dot(body, vec3<f32>(0.2126, 0.7152, 0.0722))), body, mix(1.0 - DIFFUSE_BODY_DESAT, 1.0, direct));
   if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
     let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);
     let f = -lap * CAUSTIC_GAIN;
