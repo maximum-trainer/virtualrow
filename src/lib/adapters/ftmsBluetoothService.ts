@@ -30,6 +30,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
 import {
   FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID,
   FITNESS_MACHINE_FEATURE_CHAR_UUID,
@@ -137,6 +138,31 @@ export class FTMSBluetoothService {
   }
 
   async connect(): Promise<boolean> {
+    return this.connectTo(
+      (bluetooth) =>
+        bluetooth.requestDevice({
+          filters: [{ services: [FTMS_SERVICE_UUID] }],
+          optionalServices: [FTMS_SERVICE_UUID],
+        }),
+      false,
+    );
+  }
+
+  /**
+   * #1627 FR5 — the rower this browser paired last time, with no picker.
+   * False, quietly, when the browser cannot hand it back or it is out of range.
+   */
+  async connectKnown(): Promise<boolean> {
+    if (this.isConnected()) return true;
+    const known = await findKnownBleDevice('ftms');
+    if (!known) return false;
+    return this.connectTo(() => Promise.resolve(known), true);
+  }
+
+  private async connectTo(
+    pick: (bluetooth: NonNullable<Navigator['bluetooth']>) => Promise<BluetoothDevice>,
+    silent: boolean,
+  ): Promise<boolean> {
     const startedAt = performance.now();
     let step: BleStep = 'requestDevice';
     try {
@@ -144,10 +170,7 @@ export class FTMSBluetoothService {
         throw new BleUnsupportedError('Web Bluetooth API not supported in this browser');
       }
 
-      this.device = await navigator.bluetooth.requestDevice({
-        filters: [{ services: [FTMS_SERVICE_UUID] }],
-        optionalServices: [FTMS_SERVICE_UUID],
-      });
+      this.device = await pick(navigator.bluetooth);
 
       this.device.addEventListener('gattserverdisconnected', () => {
         this.handleDisconnect();
@@ -158,9 +181,14 @@ export class FTMSBluetoothService {
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'ftms', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
+      rememberBleDevice('ftms', this.device);
       this.emit('connected', { deviceName: this.device.name ?? 'FTMS Rower' });
       return true;
     } catch (error) {
+      if (silent) {
+        this.device = null;
+        return false;
+      }
       const msg = error instanceof Error ? error.message : String(error);
       let userMessage = msg;
       if (msg.includes('User cancelled')) {

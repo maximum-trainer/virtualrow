@@ -3,10 +3,11 @@
   the two ways to start it — connect a device and start a workout, or try a demo
   row. Finding a different route lives on the Routes screen (#219 R2).
 
-  The sidebar holds the device panels (rower + heart-rate); the main panel shows
-  the selected route's map and details with the ghost / conditions / sound
-  pickers and the start controls; the rower's appearance lives on the Profile
-  screen (#777). Device connection, the loaded workout and the ghost choice are
+  The main panel shows the selected route's map and details with the start
+  controls; the rower's appearance and the athlete's devices live on the
+  Profile screen (#777, #1627). The device sidebar went in #1627: a status chip
+  under Start opens the devices pop-up, and Start opens it too unless every
+  device the athlete uses is connected. Device connection, the loaded workout and the ghost choice are
   cross-view, so they come from the shared SessionStore; the conditions choice
   is persisted to localStorage. Class names, data-testids and
   copy are kept verbatim so the Row Playwright specs keep passing. Starting a
@@ -36,18 +37,18 @@
   import { enrichmentStatusCopy, routeGeometrySource } from '$lib/ui/routesStore.svelte';
   import { StartGate } from '$lib/ui/startGate.svelte';
   import { debugPreferencesStore } from '$lib/adapters/debugPreferencesStore';
-  import BluetoothDevice from '$lib/ui/BluetoothDevice.svelte';
   import { lastDragFactorFor } from '$lib/ui/lastDragFactor';
-  import SmartRowDevice from '$lib/ui/SmartRowDevice.svelte';
-  import FTMSDevice from '$lib/ui/FTMSDevice.svelte';
-  import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';
+  import DevicesDialog from '$lib/ui/DevicesDialog.svelte';
+  import DeviceStatusChip from '$lib/ui/DeviceStatusChip.svelte';
+  import { sharedDevicePreferences } from '$lib/ui/devicePreferences.svelte';
+  import { startDecision } from '$lib/domain/devicePreferences';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import LoadTodaysWorkoutButton from '$lib/ui/LoadTodaysWorkoutButton.svelte';
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
-  import { deviceStatus, guestStartNote, startButtonState, startChecklist } from '$lib/ui/startButtonState';
+  import { deviceStatus, guestStartNote, startButtonState } from '$lib/ui/startButtonState';
   import RaceInHandBanner from '$lib/ui/RaceInHandBanner.svelte';
   import { raceInHand } from '$lib/ui/raceInHand';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
@@ -103,15 +104,8 @@
       onWater: false,
     }) !== null,
   );
-  // #1509 UX-01 — heart rate is optional; only the rowing machine gates Start.
-  const startButton = $derived(
-    startButtonState({
-      rowerConnected: session.selectedRowerConnected,
-      hrConnected: session.hrConnected,
-      rowerLabel: session.activeRowerLabel,
-      inRace,
-    }),
-  );
+  // #1627 FR2 — Start is always pressable; a missing device opens the pop-up.
+  const startButton = $derived(startButtonState({ inRace }));
   const ride = getRideSession();
 
   // #1517 (UX-09) FR2 — the choices made in the route setup dialog, in one line.
@@ -134,7 +128,6 @@
         })
       : '',
   );
-  const startReady = $derived(!startButton.disabled);
 
   function startWorkout() {
     startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
@@ -142,17 +135,39 @@
     );
   }
 
+  // #1627 — the athlete's devices (profile, D2) decide whether Start goes
+  // straight onto the water or opens the devices pop-up first (FR2, D1-a).
+  const devicePrefs = sharedDevicePreferences();
+  let devicesDialog = $state<'start' | 'manage' | null>(null);
+
+  function requestStart() {
+    if (!routes.selectedRoute) return;
+    const decision = startDecision({
+      prefs: devicePrefs.prefs,
+      rowerConnected: session.selectedRowerConnected,
+      hrConnected: session.hrConnected,
+    });
+    if (decision === 'start') startWorkout();
+    else devicesDialog = 'start';
+  }
+
+  function startFromDialog() {
+    devicesDialog = null;
+    startWorkout();
+  }
+
   // #1517 (UX-09) FR1 — "▶ Start row" in the setup dialog: press Start here,
-  // through the same gates as the button (machine, map data).
+  // through the same gates as the button (devices pop-up, map data).
   onMount(() => {
-    if (takeStartOnArrival() && startReady && routes.selectedRoute) startWorkout();
+    if (takeStartOnArrival() && routes.selectedRoute) requestStart();
   });
 
+  // #1627 FR3 — the status chip, in the #1522 words.
   const rowerStatus = $derived(
     deviceStatus({ connected: session.selectedRowerConnected, simulated: session.rowerSimulated }),
   );
-  const checklist = $derived(
-    startChecklist({ rowerConnected: session.selectedRowerConnected, hrConnected: session.hrConnected }),
+  const hrStatus = $derived(
+    devicePrefs.prefs.usesHr ? deviceStatus({ connected: session.hrConnected, simulated: session.hrSimulated }) : null,
   );
 
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
@@ -188,59 +203,6 @@
     !auth.isAuthenticated || !auth.user || testMode || showDemoCtaOverride,
   );
 </script>
-
-<aside class="app-sidebar">
-  <div class="routes-devices-row">
-    <div class="device-panel device-panel--selection">
-      <div class="device-panel-heading">
-        <h3 class="panel-title">Rower Device</h3>
-        <!-- #1522 (UX-14) FR1/FR2 — a demo's stand-in machine reads "Simulated". -->
-        <span class="device-panel-status {rowerStatus.tone}" data-testid="rower-device-status">
-          {rowerStatus.label}
-        </span>
-      </div>
-      <div class="device-selector-tabs" role="tablist" aria-label="Rower type">
-        <button
-          class="device-selector-tab {session.activeRowerType === 'pm5' ? 'active' : ''}"
-          onclick={() => session.setActiveRowerType('pm5')}
-          type="button"
-        >
-          PM5
-        </button>
-        <button
-          class="device-selector-tab {session.activeRowerType === 'ftms' ? 'active' : ''}"
-          onclick={() => session.setActiveRowerType('ftms')}
-          type="button"
-        >
-          FTMS
-        </button>
-        <button
-          class="device-selector-tab {session.activeRowerType === 'smartrow' ? 'active' : ''}"
-          onclick={() => session.setActiveRowerType('smartrow')}
-          type="button"
-        >
-          SmartRow
-        </button>
-      </div>
-      {#if session.activeRowerType === 'pm5'}
-        <BluetoothDevice gender={auth.user?.gender} lastDragFactor={lastDragFactorFor(auth.user?.id)} />
-      {:else if session.activeRowerType === 'smartrow'}
-        <SmartRowDevice pulleyState={session.smartRow} sessionActive={session.sessionActive} />
-      {:else}
-        <FTMSDevice />
-      {/if}
-    </div>
-    <div class="device-panel">
-      <HeartRateMonitor
-        onConnected={() => session.setHrConnected(true)}
-        onDisconnected={() => session.setHrConnected(false)}
-      />
-      {#if startButton.hrNote}
-        <p class="device-note" data-testid="hr-optional-note">{startButton.hrNote}</p>
-      {/if}
-    </div>
-  </div>
-</aside>
 
 <main class="app-main">
   <!-- #1520 (UX-12) FR5 — the page's one h1. -->
@@ -282,17 +244,17 @@
           <button
             class="btn btn-start-workout"
             use:prewarmGpuOnIntent
-            onclick={startWorkout}
-            disabled={startButton.disabled}
+            onclick={requestStart}
           >
             {startButton.label}
           </button>
-          <!-- #1522 (UX-14) FR3 — every step to a row, before the first press. -->
-          <ol class="start-checklist" data-testid="start-checklist">
-            {#each checklist as line (line.step)}
-              <li data-done={line.done}>{line.step} {line.text}</li>
-            {/each}
-          </ol>
+          <!-- #1627 FR3 (D3) — the device sidebar's one remnant: both devices at once (#1522 FR3). -->
+          <DeviceStatusChip
+            rowerLabel={session.activeRowerLabel}
+            {rowerStatus}
+            {hrStatus}
+            onOpen={() => (devicesDialog = 'manage')}
+          />
           <!-- #1574 FR5 — a guest's row is kept only as a FIT download. -->
           {#if guestNote}
             <p class="start-guest-note" data-testid="start-guest-note">{guestNote}</p>
@@ -448,3 +410,16 @@
     </div>
   {/if}
 </main>
+
+{#if devicesDialog}
+  <DevicesDialog
+    prefs={devicePrefs}
+    {session}
+    mode={devicesDialog}
+    startLabel={inRace ? '▶ Go to the start line' : '▶ Start row'}
+    gender={auth.user?.gender}
+    lastDragFactor={lastDragFactorFor(auth.user?.id)}
+    onClose={() => (devicesDialog = null)}
+    onStart={startFromDialog}
+  />
+{/if}
