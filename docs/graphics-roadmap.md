@@ -2027,6 +2027,30 @@ Together about −0.05 ms on phone medium, a tenth of its water pass. The
 rest of the water is the look itself; the next room is in the march's
 step count, not tried yet.
 
+### The rower (2026-12-21)
+
+**A bug, fixed on its own branch (`claude/fix-crew-palette-slots`, off
+`dev`; cherry-picked here).** The appearance picker's colour slots matched
+`<Node>_part` names, but the crew GLBs name their nodes bare (`Torso_Spine`,
+`LeftThigh`, `Hair_Short_Cap`) and have since at least #1011: no node of any
+shipped crew GLB found a slot, so every rower rowed in the default navy
+whatever they picked (the hairstyle and hat *visibility* use other patterns
+and worked). Fixing the match exposed a second fault: crew colours are sRGB
+and were written into the linear vertex colours, which would have made the
+default unisuit nine times too bright; `paintFor` now decodes them, as the
+boat slots already were. A rower who never opened the picker draws exactly
+as before (pal1, 0.008 % of the rower crop past 8 levels, run noise); one
+who picked red now rows in red. A new test reads the real GLBs.
+`GFX_APPEARANCE='{"top":"red"}'` sets the rower's preference for a lab run.
+
+**Tried, not kept: `crew-skin`.** Skin scattering a warm band into the
+terminator (and a softer highlight), and a lycra sheen on the unisuit,
+through surface codes on the crew's vertices. No cost (sk1), but at the size
+the rower draws, on the phone or the bank shots, it barely shows; at more
+than twice the strength the suit's edges lighten a little and the skin does
+not change. What reads as plain is the body's shape and its single skin
+colour, which are the crew GLB's (`scripts/build_crew.py`), not the light.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
