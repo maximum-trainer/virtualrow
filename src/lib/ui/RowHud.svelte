@@ -33,6 +33,9 @@
   import { END_ROW_QUESTION } from './rowLeaveGuard';
   import { createIdleFade } from './idleFade';
   import type { PaceTargetGap } from './paceTargetGap';
+  import StrokePanel from './StrokePanel.svelte';
+  import { strokePanelPreferenceStore } from '../adapters/strokePanelPreferenceStore';
+  import type { StrokeLog } from '../domain/strokeLog';
   import './RowHud.css';
 
   interface Props {
@@ -124,6 +127,12 @@
     immersive?: boolean;
     /** #1606 — the gap to the current segment's pace band, under the split; null hides the line. */
     paceGap?: PaceTargetGap | null;
+    /** #1607 — the ride's stroke log; omitted, there is no stroke panel. */
+    strokeLog?: StrokeLog | null;
+    /** #1607 — changes whenever the log does. */
+    strokeVersion?: number;
+    /** #1607 FR3 — the current segment's target split, for the trends' line. */
+    splitTarget?: number | null;
   }
 
   let {
@@ -160,7 +169,15 @@
     leaveConfirm = null,
     immersive = false,
     paceGap = null,
+    strokeLog = null,
+    strokeVersion = 0,
+    splitTarget = null,
   }: Props = $props();
+
+  // #1607 FR4 — the stroke panel opens from a HUD button and remembers it (D1: closed by default).
+  let strokePanelOpen = $state(strokePanelPreferenceStore.get().open);
+  $effect(() => strokePanelPreferenceStore.subscribe((next) => (strokePanelOpen = next.open)));
+  const toggleStrokePanel = () => strokePanelPreferenceStore.set({ open: !strokePanelOpen });
 
   let confirmingEnd = $state(false);
   const requestEnd = () => {
@@ -330,7 +347,10 @@
   const ownTiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
   const tiles = $derived<readonly HudTile[]>(race ? raceTiles(ownTiles) : ownTiles);
 
-  const showForceCurve = $derived(forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones));
+  // The open stroke panel draws the curve itself (#1607 FR2).
+  const showForceCurve = $derived(
+    !(strokeLog && strokePanelOpen) && forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones),
+  );
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';
@@ -369,6 +389,20 @@
     >
       <span aria-hidden="true">{fullscreen.active ? '⤡' : '⛶'}</span>
     </button>
+    {#if strokeLog}
+      <button
+        type="button"
+        class="btn-hud-action btn-hud-strokes"
+        data-testid="stroke-panel-toggle"
+        onclick={toggleStrokePanel}
+        aria-expanded={strokePanelOpen}
+        aria-label="Strokes panel"
+        title="Stroke panel"
+      >
+        <span aria-hidden="true">📊</span>
+        <span class="btn-hud-strokes-label">Strokes</span>
+      </button>
+    {/if}
     <!-- #1145 — beside the corner actions, so nothing covers it. -->
     <OnWaterChip share={onWaterShare} />
   </div>
@@ -378,6 +412,13 @@
          sends curves, so FTMS rows never show it. -->
     <div class="row-hud-force-curve">
       <ForceCurvePanel curve={latestCurve} />
+    </div>
+  {/if}
+
+  {#if strokeLog && strokePanelOpen}
+    <!-- #1607 — over the scene but counted in the HUD insets, so the boat is framed clear of it. -->
+    <div class="row-hud-stroke-panel">
+      <StrokePanel log={strokeLog} version={strokeVersion} {splitTarget} onClose={toggleStrokePanel} />
     </div>
   {/if}
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 
-import { paceTargetGap } from '../lib/ui/paceTargetGap';
+import { paceTargetGap, targetSplitOf } from '../lib/ui/paceTargetGap';
 import { WorkoutProgressController } from '../lib/utils/workoutProgress';
 import { complianceOf } from '../lib/utils/workoutPlan';
 import type { StructuredWorkout, WorkoutSegment } from '../lib/types/index';
@@ -61,5 +61,14 @@ describe('#1606 AC2 — the tile and the workout panel agree on every sample of 
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe('targetSplitOf (#1607 FR3)', () => {
+  it("is the band's middle, either edge alone, or null", () => {
+    expect(targetSplitOf({ targetPaceMin: 110, targetPaceMax: 120 })).toBe(115);
+    expect(targetSplitOf({ targetPaceMin: 110 })).toBe(110);
+    expect(targetSplitOf({})).toBeNull();
+    expect(targetSplitOf(null)).toBeNull();
   });
 });

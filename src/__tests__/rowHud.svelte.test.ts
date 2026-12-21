@@ -4,6 +4,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import RowHud from '../lib/ui/RowHud.svelte';
 import type { FullscreenControl } from '../lib/ui/fullscreenControl';
 import { CameraViewStore, CAMERA_VIEW_STORAGE_KEY } from '../lib/ui/cameraView.svelte';
+import { StrokeLog } from '../lib/domain/strokeLog';
+import { ReadingNormaliser } from '../lib/domain/rowReading';
+import { STROKE_PANEL_KEY } from '../lib/adapters/strokePanelPreferenceStore';
 
 const fullscreen = (over: Partial<FullscreenControl> = {}): FullscreenControl => ({
   active: false,
@@ -458,5 +461,48 @@ describe('RowHud — the split tile\'s gap to the pace target (#1606)', () => {
   it('FR3: no target, no line', () => {
     const { container } = render(RowHud, props());
     expect(container.querySelector('[data-testid="split-target-gap"]')).toBeNull();
+  });
+});
+
+describe('RowHud stroke panel (#1607 FR4)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setViewport(1280);
+  });
+
+  const log = () => {
+    const l = new StrokeLog();
+    const n = new ReadingNormaliser();
+    n.next({ elapsedTime: 0, distance: 0, strokeCount: 0 });
+    l.push(n.next({ elapsedTime: 2, distance: 10, strokeCount: 1, pace: 120, power: 200 }));
+    return l;
+  };
+
+  it('has no button without a stroke log', () => {
+    const { queryByTestId } = render(RowHud, props());
+    expect(queryByTestId('stroke-panel-toggle')).toBeNull();
+  });
+
+  it('D1: is closed by default and opens from the HUD button, remembering it', async () => {
+    const { getByTestId, queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1 }));
+    const toggle = getByTestId('stroke-panel-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(queryByTestId('stroke-panel')).toBeNull();
+    await fireEvent.click(toggle);
+    expect(getByTestId('stroke-panel')).toBeTruthy();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).open).toBe(true);
+  });
+
+  it('opens again on the next row when it was left open', () => {
+    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: true }));
+    const { getByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1 }));
+    expect(getByTestId('stroke-panel')).toBeTruthy();
+  });
+
+  it('hides the small force-curve panel while the stroke panel is open', () => {
+    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: true }));
+    const { queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1, forceCurve: [0, 100, 0] }));
+    expect(queryByTestId('force-curve-panel')).toBeNull();
   });
 });

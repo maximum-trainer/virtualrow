@@ -10,8 +10,8 @@
  */
 import { bottomStackHeight, hudInsetsFromRects, type HudInsets, type HudRect } from './rowHudPlan';
 
-/** The panels that sit over the 3D view. Existing class names (FR5). */
-export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap, .row-hud-presence-row';
+/** The panels that sit over the 3D view. Existing class names (FR5); the stroke panel (#1607 FR4). */
+export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap, .row-hud-presence-row, .row-hud-stroke-panel';
 
 /**
  * The panels the workout block stacks on (#1251 FR3): the strip and its chips,

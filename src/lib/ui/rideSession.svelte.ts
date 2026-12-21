@@ -24,6 +24,7 @@ import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSess
 import type { RaceRowRecord } from './raceRowSummary';
 import { splitsFrom, type Split } from '../utils/sessionSummary';
 import type { RowReading } from '../domain/rowReading';
+import { StrokeLog } from '../domain/strokeLog';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
@@ -222,6 +223,20 @@ export class RideSessionStore {
   /** How many of the session's samples are already in the window. */
   #hrSeen = 0;
   strokeAt = $state<number | null>(null);
+  /**
+   * #1607 — the live stroke panel's log, fed every reading (not in rAF,
+   * which coalesces them). `strokeVersion` ticks once a frame when it
+   * changed, for the panel to redraw on.
+   */
+  #strokeLog = new StrokeLog();
+  #strokesDirty = false;
+  // Written, never read, by the effects that bump `strokeVersion`, so they
+  // do not subscribe to it.
+  #strokeGen = 0;
+  strokeVersion = $state(0);
+  get strokeLog(): StrokeLog {
+    return this.#strokeLog;
+  }
   finish = $state<{ distanceMeters: number; elapsedMs: number } | null>(null);
   activityElapsedMs = $state(0);
   /**
@@ -695,6 +710,9 @@ export class RideSessionStore {
       this.reading = null;
       this.currentSession = null;
       this.heartRateSamples = [];
+      this.#strokeLog = new StrokeLog();
+      this.#strokesDirty = false;
+      this.strokeVersion = ++this.#strokeGen;
       this.#hrWindow.clear();
       this.#hrSeen = 0;
       this.startSequence.reset();
@@ -1142,6 +1160,7 @@ export class RideSessionStore {
     // updateWorkoutProgress records on the session.
     const reading = this.#deps.workoutService.getLatestReading();
     if (reading) {
+      if (this.#session.sessionActive && this.#strokeLog.push(reading)) this.#strokesDirty = true;
       this.#session.currentWorkout.tick(reading);
       // #1139 FR3 — the hull's rest swing is marked on every reading (not in
       // rAF, which coalesces them), after `tick` so it sees this reading's segment.
@@ -1173,6 +1192,10 @@ export class RideSessionStore {
       if (!latest) return;
 
       this.pm5Data = latest;
+      if (this.#strokesDirty) {
+        this.#strokesDirty = false;
+        this.strokeVersion = ++this.#strokeGen;
+      }
       // #1180 FR5 — progress was already advanced in the data path; rAF
       // just mirrors the latest reading into rune-tracked state so the HUD
       // catches up within one frame of the tab becoming visible again.

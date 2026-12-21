@@ -1487,3 +1487,24 @@ describe('RideSessionStore', () => {
     });
   });
 });
+
+describe('RideSessionStore stroke log (#1607)', () => {
+  it('logs every stroke of the session and starts again with the next one', () => {
+    const { ride, session, pm5 } = setup();
+    const teardown = ride.init();
+    session.sessionActive = true;
+    const stop = $effect.root(() => {
+      const before = ride.strokeVersion;
+      pm5.emit('data', packet({ distance: 10, elapsedTime: 2, strokeCount: 1, power: 200, pace: 120 }));
+      pm5.emit('data', packet({ distance: 20, elapsedTime: 4, strokeCount: 2, power: 220, pace: 118 }));
+      flushSync();
+      expect(ride.strokeLog.strokes()).toHaveLength(2);
+      expect(ride.strokeVersion).toBeGreaterThan(before);
+      ride.setActive(false);
+      flushSync();
+      expect(ride.strokeLog.strokes()).toHaveLength(0);
+    });
+    stop();
+    teardown();
+  });
+});

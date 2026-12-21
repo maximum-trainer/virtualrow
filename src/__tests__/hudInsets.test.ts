@@ -75,6 +75,11 @@ describe('observeHudInsets', () => {
     expect(HUD_OCCLUDER_SELECTOR).toContain('.row-hud-presence-row');
   });
 
+  it('frames the boat clear of the stroke panel, which is not part of the bottom stack (#1607 FR4)', () => {
+    expect(HUD_OCCLUDER_SELECTOR).toContain('.row-hud-stroke-panel');
+    expect(HUD_BOTTOM_STACK_SELECTOR).not.toContain('.row-hud-stroke-panel');
+  });
+
   it('watches the panels the issue names', () => {
     for (const cls of ['.row-hud-strip', '.workout-block-panel', '.row-hud-gap', '.row-hud-lap']) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(cls);
