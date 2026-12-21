@@ -1088,15 +1088,17 @@ export const offlineLandscapeService = {
   load: async (routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> => {
     // #1181 — a course's pre-baked bundle is static data on the app's own
     // origin, so a spec that serves one sees it drawn, network or not.
-    if (options.bundled && options.record) {
-      return new LandscapeService({ cache: null }).load(routeCoordinates, { ...options, offline: true });
-    }
-    const key = landscapeKey(routeFrame(routeCoordinates ?? []));
-    const origin = routeCoordinates?.[0] ?? null;
+    // The Charles demo's baked record is the same kind of static same-origin
+    // data; a fixture a spec asks for still wins over it.
     const requested =
       typeof window !== 'undefined'
         ? (window as unknown as { __E2E_LANDSCAPE_FIXTURE?: unknown }).__E2E_LANDSCAPE_FIXTURE
         : undefined;
+    if (options.record && (options.bundled || (options.offline && requested === undefined))) {
+      return new LandscapeService({ cache: null }).load(routeCoordinates, { ...options, offline: true });
+    }
+    const key = landscapeKey(routeFrame(routeCoordinates ?? []));
+    const origin = routeCoordinates?.[0] ?? null;
     const fixture =
       requested === 'dense'
         ? (await import('./denseLandscapeFixture')).denseLandscapeFixture(routeCoordinates ?? [], key)
