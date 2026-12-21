@@ -31,7 +31,7 @@ import { testSeamsEnabled } from '../deployEnv';
 
 // The bundled demo route, selected when nothing else resolves.
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
-import { deserializeLandscapeRecord, loadDemoLandscapeRecord } from '../adapters/demoRouteBundle';
+import { deserializeLandscapeRecord, loadDemoLandscapeRecord, loadDemoRouteEnrichmentInputs } from '../adapters/demoRouteBundle';
 import { coordinatesKey } from '../adapters/landscapeBundle';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
@@ -333,7 +333,9 @@ export class RoutesStore {
     };
     const loading =
       route.id === DEMO_ROUTE_ID
-        ? loadDemoLandscapeRecord().then((record) => port.load(coordinates, { offline: true, record }))
+        ? Promise.all([loadDemoLandscapeRecord(), loadDemoRouteEnrichmentInputs(coordinates)]).then(([record, inputs]) =>
+            // The scenery file carries the parks a record baked before them lacks.
+            port.load(coordinates, { offline: true, record, ...(inputs ? { sceneryElements: inputs.scenery } : {}) }))
         : bundles && courseId
           ? bundles.load(courseId).then(({ bundle }) =>
               bundle?.landscape && bundle.coordinatesKey === coordinatesKey(coordinates)
