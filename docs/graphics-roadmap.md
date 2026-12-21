@@ -1306,6 +1306,13 @@ no pixel differs). One capture of phone-chase-low (copy2) differed on
 edges only; a repeat matched exactly, so that shot's TAA history is not
 fully repeatable from run to run.
 
+Against the first full-stack run (cost1), the stack with both savings is
+0.03-0.04 ms cheaper a phone frame (wcost2), less than the passes' own
+timings add up to: part of each is run-to-run spread. By flag on the
+phone's medium shot (wcost1), the water's largest is `water-fine-ripples`,
++0.08 ms; returning early past its fade and at the first faded octave did
+not move it (0.075), so that was not kept.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
