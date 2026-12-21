@@ -950,6 +950,18 @@ flat land (`kit-ridges`, above), and a lake route drew only its lakes, so
 Portage Bay and the Montlake Cut on course 237 were grass (ad871d70; the
 enrichment cache moves to v8 so imported routes re-detect).
 
+Open, course 61 (Head of the Charles), side survey at 85 %
+(reports/gfx/sv61*): a bright green slope rises behind the shore houses,
+above the camera's eye level. Not a relief landform (it stays with relief
+placement off), not the elevation grid or the route's elevation profile
+(both flattened), not the land-cover or building layers alone; it goes
+with the whole landscape bundle (`GFX_LANDSCAPE=0`). Mount Auburn
+Cemetery's hill is right there, so it may be real ground dressed as lawn.
+Also open: the route reports one bridge span (Weeks Footbridge, tier-r)
+where the course passes about five; whether the others are drawn by a
+path this telemetry does not list is unchecked. The lab now records
+relief, grounding, spans and ramps per shot to make this quicker.
+
 Not a graphics fix, recorded for the backlog: a course given only as gate
 points is rowed along straight legs between them, and where a leg cuts a
 corner of the shore the boat rows over land. Share of the detection samples
