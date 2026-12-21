@@ -157,6 +157,22 @@ const WATER_SWELL_CALM = 0.7;
 // across, drifting with the gusts, with smoother water between (noise
 // below .x: none, above .y: all). One 34 m gust patch covers the whole
 // 16 m ripple zone, and evenly spread the three trains drew a crosshatch.
+// `water-glint` — near the camera the sun's glint is a field of sparkles:
+// each small cell a facet tilted at random, so only some catch the sun.
+// A cell is at least GLINT_CELL_PX pixels across (it grows with distance)
+// so no facet is small enough to shimmer; past GLINT_FAR_M the broad lobe
+// and the glitter take over again.
+const GLINT_CELL_M = 0.06;
+const GLINT_CELL_PX = 6.0;
+const GLINT_TILT = 0.2;
+const GLINT_SHARPEN = 2.0;
+const GLINT_GAIN = 4.0;
+// The share of cells with no facet.
+const GLINT_EMPTY = 0.45;
+// The broad lobe kept under the points, so the glint still reads as one region.
+const GLINT_SHEEN = 0.25;
+const GLINT_NEAR_M = 12.0;
+const GLINT_FAR_M = 30.0;
 const CAPILLARY_PAW_M = 3.5;
 const CAPILLARY_PAW_EDGE = vec2<f32>(0.3, 0.7);
 
@@ -227,6 +243,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let paws = smoothstep(CAPILLARY_PAW_EDGE.x, CAPILLARY_PAW_EDGE.y, waterNoise(in.worldXZ / CAPILLARY_PAW_M - WATER_GUST_DRIFT * frame.time / CAPILLARY_PAW_M));
     g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);
   }
+  // `water-glint` — the pixel footprint on the water, for the facet size;
+  // fwidth here, in uniform control flow.
+  let glintFootprint = length(fwidth(in.worldXZ));
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;
@@ -348,8 +367,29 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
   let hv = normalize(v + normalize(frame.sunDir));
-  let lobe = pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER)
+  var lobe = pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER)
     * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
+  // `water-glint` — near the camera the smooth normals put the whole glint
+  // in one soft blob, where real water shows many tiny suns. Each cell's
+  // facet is tilted at random and its lobe is tighter, so the glint breaks
+  // into round points; the cells drift with time, so they twinkle.
+  if (WATER_GLINT) {
+    let glintCell = max(GLINT_CELL_M, glintFootprint * GLINT_CELL_PX);
+    let qg = in.worldXZ / glintCell + vec2<f32>(frame.time * 0.9, frame.time * 0.5);
+    let cg = floor(qg);
+    let jg = vec2<f32>(glitterHash(cg + vec2<f32>(5.0, 9.0)), glitterHash(cg + vec2<f32>(23.0, 1.0))) - vec2<f32>(0.5);
+    let nf = normalize(n + vec3<f32>(jg.x, 0.0, jg.y) * GLINT_TILT);
+    // A random spot, a random size, and a facet in only some cells, so the
+    // points never line up on the cell grid.
+    let spot = vec2<f32>(0.5) + (vec2<f32>(glitterHash(cg + vec2<f32>(41.0, 7.0)), glitterHash(cg + vec2<f32>(3.0, 61.0))) - vec2<f32>(0.5)) * 0.6;
+    let radius = mix(0.15, 0.35, glitterHash(cg + vec2<f32>(13.0, 29.0)));
+    let present = step(GLINT_EMPTY, glitterHash(cg + vec2<f32>(71.0, 37.0)));
+    let dotMask = (1.0 - smoothstep(radius * 0.6, radius, length(fract(qg) - spot))) * present;
+    let sparkle = pow(max(dot(nf, hv), 0.0), WATER_SPECULAR_POWER * GLINT_SHARPEN) * GLINT_GAIN * dotMask
+      * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit + GLINT_SHEEN * lobe;
+    let glintNear = 1.0 - smoothstep(GLINT_NEAR_M, GLINT_FAR_M, camDist);
+    lobe = mix(lobe, sparkle, glintNear);
+  }
   col = col + vec3<f32>(1.0, 0.96, 0.88) * lighting.sun.rgb * lobe;
   // #894 FR3 — glitter: each 15 cm cell holds one small facet at a random
   // spot, tilted a little; the facets that catch the sun flash, so the
