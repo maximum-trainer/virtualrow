@@ -91,6 +91,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-clouds-coarse',
   'water-ssr-cull',
   'water-far-calm',
+  'water-diffuse-light',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -310,6 +311,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Far water mirrors the sky as a calmer surface, the way a pixel of it averages many slopes: no regular bright and dark bands across the middle distance at a low sun',
   },
+  'water-diffuse-light': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Caustics and the near water\'s slope shading scale with the share of direct sunlight, so overcast water is soft and grey-green, not embossed and sunlit',
+  },
   'water-ssr-cull': {
     minTier: 'medium',
     phase: 6,
@@ -497,6 +504,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-clouds-coarse': partial['water-clouds-coarse'] === true,
   'water-ssr-cull': partial['water-ssr-cull'] === true,
   'water-far-calm': partial['water-far-calm'] === true,
+  'water-diffuse-light': partial['water-diffuse-light'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

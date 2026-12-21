@@ -41,6 +41,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CLOUDS_COARSE: bool = ${graphics?.['water-clouds-coarse'] === true};\n` +
   `const WATER_SSR_CULL: bool = ${graphics?.['water-ssr-cull'] === true};\n` +
   `const WATER_FAR_CALM: bool = ${graphics?.['water-far-calm'] === true};\n` +
+  `const WATER_DIFFUSE_LIGHT: bool = ${graphics?.['water-diffuse-light'] === true};\n` +
   `const WATER_FLAT_STRIP: bool = ${graphics?.['water-flat-strip'] === true};\n` +
   `const WATER_GLINT: bool = ${graphics?.['water-glint'] === true};\n` +
   // `sky-world` — the water mirrors the sky's cloud deck.

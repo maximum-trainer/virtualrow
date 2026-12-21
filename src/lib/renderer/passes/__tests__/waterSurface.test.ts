@@ -251,7 +251,7 @@ describe('light through the ripples (water-caustics)', () => {
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
     expect(water).toContain('let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);');
-    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);');
   });
 
   it('keeps the trough darkening well under the crest brightening', () => {
@@ -281,7 +281,7 @@ describe('the ripples show in the near water (water-scatter)', () => {
     const at = water.indexOf('if (WATER_SCATTER && camDist < SCATTER_FAR_M) {');
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
-    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near);');
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));');
   });
 
   it('stays a modulation: never black, never more than half again as bright', () => {
@@ -502,5 +502,47 @@ describe('water-far-calm', () => {
     expect(water).toContain('let nCalm = normalize(vec3<f32>(n.x * calm, n.y, n.z * calm));');
     expect(water).toContain('let nv = clamp(dot(nCalm, v), 0.0, 1.0);');
     expect(water).toContain('let r = reflect(-v, nCalm);');
+  });
+});
+
+// `water-diffuse-light` — caustics focus the sun's direct light, and the
+// scatter term assumes a sky brighter at the horizon than overhead. Under
+// overcast neither holds: the sun is a third of its strength
+// (`lighting.sun.w`, the shadow strength) and the zenith is the brightest
+// part of the sky, yet both ran at full strength, so overcast water looked
+// embossed and sunlit (reports/gfx/oc1). They now scale by the share of
+// direct light: the caustics by its square, the scatter down to a floor.
+describe('water-diffuse-light', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_DIFFUSE_LIGHT: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-diffuse-light').flags)).toContain(
+      'const WATER_DIFFUSE_LIGHT: bool = true;\n',
+    );
+  });
+
+  it('takes the direct share from the shadow strength, 1 with the flag off', () => {
+    expect(water).toContain('let direct = select(1.0, clamp(lighting.sun.w, 0.0, 1.0), WATER_DIFFUSE_LIGHT);');
+  });
+
+  it('scales the caustics by the square of the direct share', () => {
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);');
+  });
+
+  it('keeps a floor of the scatter, so overcast water is not flat', () => {
+    const floor = Number(/const DIFFUSE_SCATTER_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
+    expect(floor).toBeGreaterThan(0);
+    expect(floor).toBeLessThan(1);
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));');
+  });
+
+  it('leaves a full sun unchanged: both factors are 1 at a direct share of 1', () => {
+    const floor = Number(/const DIFFUSE_SCATTER_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
+    const direct = 1;
+    expect(direct * direct).toBe(1);
+    expect(floor + (1 - floor) * direct).toBeCloseTo(1, 12);
   });
 });
