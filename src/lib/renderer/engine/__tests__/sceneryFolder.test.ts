@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BRIDGE_DETAIL_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -148,6 +148,42 @@ describe('sceneryAssetDirFor (kit-woodhill)', () => {
         expect(b.max[1]!, f).toBeLessThanOrEqual(envelope.top * 1000 + 10);
         expect(b.x, f).toBeLessThanOrEqual(envelope.length * 1000);
         expect(b.z, f).toBeLessThanOrEqual(envelope.depth * 1000);
+      }
+    }
+  });
+});
+
+// `kit-bridge-detail`: the concrete road bridge's LOD0 was a bare 360-triangle
+// slab, the biggest object in a bridge frame. Its detailed build stands where
+// the kit's does, as long as the span `bridgeSpans.generated.ts` records for
+// it, at a bounded triangle cost.
+describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
+  const none = new Set<string>();
+
+  it('loads the concrete road bridge from its build while the flag is on, and only it', () => {
+    expect(sceneryAssetDirFor('c02-bridge-road-concrete', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
+    expect(sceneryAssetDirFor('c02-bridge-road-concrete', false, none, false, false, false, false, false)).toBe('scenery/tier-c');
+    expect(sceneryAssetDirFor('c03-bridge-truss-steel', false, none, false, false, false, false, true)).toBe('scenery/tier-c');
+  });
+
+  it('ships every rung, at a bounded cost, as long as the kit\'s span and standing on the water', async () => {
+    const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const { BRIDGE_SPANS } = await import('../../../scenery/bridgeSpans.generated');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/bridge')));
+    for (const id of BRIDGE_DETAIL_IDS) {
+      const span = BRIDGE_SPANS[id]!;
+      const rungs = readdirSync(join(assets, 'scenery/tier-c')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = readFileSync(join(assets, 'scenery/tier-c', f));
+        const bytes = readFileSync(join(assets, 'backdrop/bridge', f));
+        // A handful of bridges a course: at most twice the HQ kit rung.
+        expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(2 * Math.max(glbTriangleCount(kit), 3968));
+        const b = readGlbWorldBounds(bytes)!;
+        expect(b.x, f).toBeLessThanOrEqual(span.length * 1000 + 10);
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(-10);
       }
     }
   });

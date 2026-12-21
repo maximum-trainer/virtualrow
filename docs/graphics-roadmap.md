@@ -1468,6 +1468,20 @@ land cover, built form and relief are all invented (`landscape` in the
 shot JSON reads `unavailable`), and the Dutch farmland kit (`d-nl-02`,
 `-03`, `-05`) is never placed.
 
+### A bridge, not a slab (`kit-bridge-detail`, 2026-12-21)
+
+In both bridge shots the concrete road bridge (`c02`) was the frame's
+biggest object and its plainest: the LOD0 rung was 360 triangles, a bare
+slab on two wall piers, with the rail a hairline (the recipe built rail
+posts and never added them). With `SCENERY_BRIDGE=1` (`_c02_natural`) the
+rung has an edge beam under a cornice that casts a shadow line, four
+girders in the shade under the deck, rounded piers under a cap with a
+waterline stain, and a parapet of upstand, posts every 2.5 m and two
+rails. Same deck top and span; the girders hang 0.7 m lower (7.8 m clear).
+LOD0 360 → 1,564 triangles, HQ 3,968 → 6,920; a course has a handful.
+Served from `public/assets/backdrop/bridge/` behind `kit-bridge-detail`
+(off). reports/gfx/brd1: it reads as a road bridge; GPU +0.01-0.02 ms.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
@@ -1492,7 +1506,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
 `water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
-`embankment-hedges`, `kit-treeline`, `kit-woodhill`, `relief-wooded`,
+`embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
 `parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
 `water-fine-ripples` and `foliage-cards` (`embankment-hedges` and
 `foliage-cards` are the dearest:

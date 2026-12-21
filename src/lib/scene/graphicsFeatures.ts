@@ -80,6 +80,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'flat-horizon',
   'kit-treeline',
   'kit-woodhill',
+  'kit-bridge-detail',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -293,6 +294,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'kit-bridge-detail': {
+    minTier: 'low',
+    phase: 3,
+    status: 'experimental',
+    summary: 'The concrete road bridge with a cornice and its shadow line, girders under the deck, capped rounded piers and a railed parapet, instead of a bare slab',
+  },
   'kit-woodhill': {
     minTier: 'low',
     phase: 3,
@@ -408,6 +415,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'flat-horizon': partial['flat-horizon'] === true,
   'kit-treeline': partial['kit-treeline'] === true,
   'kit-woodhill': partial['kit-woodhill'] === true,
+  'kit-bridge-detail': partial['kit-bridge-detail'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

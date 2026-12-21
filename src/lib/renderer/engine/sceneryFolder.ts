@@ -51,6 +51,14 @@ export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip'])
  */
 export const WOODHILL_IDS: ReadonlySet<string> = new Set(['f11-hillside-wooded']);
 
+/**
+ * `kit-bridge-detail` — the concrete road bridge rebuilt with a cornice,
+ * girders under the deck, capped rounded piers and a railed parapet
+ * (`SCENERY_BRIDGE=1 scripts/build_scenery.py`), served from
+ * `backdrop/bridge/` with every rung the kit has.
+ */
+export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-concrete']);
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,
@@ -59,6 +67,7 @@ export const sceneryAssetDirFor = (
   ridges = false,
   treeline = false,
   woodhill = false,
+  bridgeDetail = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
@@ -68,6 +77,7 @@ export const sceneryAssetDirFor = (
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
+  if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 
