@@ -960,6 +960,22 @@ rownative's traced path. A fix would route each leg through the water mask
 (a shortest path on the water between gates), at import, where the mask is
 already built.
 
+### Candidate: the water right under the camera (2026-12-21)
+
+In the bow and cockpit views the nearest water, half the frame, reads as
+smooth metre-long swells mirroring soft cloud blobs, with no fine ripples
+(reports/gfx/near1; TAA off changes nothing). `water-capillary`'s ripples
+show only inside its drifting cat's-paw patches and scale with the gust
+chop, so a calm patch under the camera has none. Doubling their slope and
+fading them over 6-30 m instead of 4-16 m (reports/gfx/cap5, not kept)
+adds texture in the middle distance and leaves the closest water as it
+was. Two ways on, both after the river-surface A/B (`water-flat-strip`)
+settles how calm the water should be: a low floor of ripples outside the
+paws within ~8 m of the camera; and a reflection that loses its mirror
+sharpness where ripples are filtered out (the reflection is one sharp sky
+lookup today; `sky-ibl`'s prefiltered sky could give it a gloss by the
+filtered slope variance).
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
