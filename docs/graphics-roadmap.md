@@ -1877,6 +1877,8 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 | `taa` | medium | Shimmering edges; cheaper than the multisampling it replaces | -0.41 ms high, -0.04 ms phone |
 | `flat-horizon` | low | An invented alpine range round flat country (course 277) | ≤ +0.01 ms |
 | `water-open-edges` | low | A line of shore foam across open water where an out-and-back's legs overlap (course 257) | none measurable |
+| `depth-near` | low | Thin far detail (a bridge's railing) merging into what stands behind it: depth five times finer off the cockpit | within ±0.04 ms |
+| `shore-foam-soft` | low | A dashed white line along a distant bank, the shore foam's cells aliasing | +0.01 ms |
 
 **2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
@@ -1907,6 +1909,8 @@ the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
 the low phone) has its page too (`decide/clouds/ab-26`). `treeline-cards` has
 `decide/treeline/ab-27` (cards against `kit-treeline`'s ellipsoids, on
 the phone, the side shot near the start and chase-bank-golden).
+`water-crest-ripples` (+0.01 ms) has `decide/ripples/ab-28`: crisper
+near water, a little embossed right under the camera.
 
 **Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
 (90 s of rowing per tier) built once as shipped and once with
@@ -1935,7 +1939,10 @@ The changes made on by default on this branch (the lake's island bridges,
 the landscape kept on a reload, the meadow hill without its floating bar)
 leave the plain engine's demo frames pixel-identical (base2 against key2,
 all nine shots, mean difference 0.000), so they need no baseline
-re-recorded; only a graduated flag does. The visual suite itself cannot
+re-recorded; only a graduated flag does. One exception since: the glint
+hash fix (ed26bdd7, "Sine hashes at course coordinates") changes the
+water glitter drawn from medium up with no flag, so the medium-and-up
+baselines move with it. The visual suite itself cannot
 run on the laptop: its specs pin `channel: 'chrome'` (CI's SwiftShader
 exposes WebGPU only in Google Chrome), which is not installed here.
 
