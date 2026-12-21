@@ -111,7 +111,17 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ elevation: Array.from({ length: count }, () => FLAT_ELEVATION_M) }) });
   });
   const headers = { 'Access-Control-Allow-Origin': '*' };
-  const body = JSON.stringify({ elements: osm.elements });
+  // The fixture is the water query only: no bridges, buildings or land use.
+  // Where the ride's coordinates do not match the bundle's key, enrichment
+  // asks Overpass, and a course drawn from the fixture alone has no bridges
+  // (course 61 rowed under none). The bundle's scenery elements are the
+  // same Overpass elements, so they join the answer.
+  const bundleScenery = ((): unknown[] => {
+    if (landscape === null) return [];
+    const parsed = JSON.parse(landscape.bundle) as { scenery?: unknown };
+    return Array.isArray(parsed.scenery) ? parsed.scenery : [];
+  })();
+  const body = JSON.stringify({ elements: [...osm.elements, ...bundleScenery] });
   await page.route((url) => isOverpassUrl(url), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', headers, body }),
   );

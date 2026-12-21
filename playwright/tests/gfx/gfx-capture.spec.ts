@@ -216,6 +216,16 @@ for (const variant of VARIANTS) {
           features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
           renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+          // The bridges enrichment found on the course, from its cache entry.
+          crossings: (() => {
+            for (let i = 0; i < localStorage.length; i += 1) {
+              const key = localStorage.key(i);
+              if (!key?.startsWith('virtualrow:route-enrichment:')) continue;
+              const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as { data?: { crossings?: unknown[] } } | null;
+              if (entry?.data?.crossings) return entry.data.crossings;
+            }
+            return null;
+          })(),
           // The landforms placed from the elevation grid, and how the
           // scenery sits on the ground (#763 FR9, #886 FR5).
           scenery: (() => {
@@ -247,6 +257,7 @@ for (const variant of VARIANTS) {
         features: probe.features,
         renderStats: probe.renderStats,
         scenery: probe.scenery,
+        crossings: probe.crossings,
         health: probe.health,
         adapter,
         cost: {
