@@ -160,5 +160,25 @@ export async function importGfxRoute(page: Page, id: string, viewport: { width: 
   await page.evaluate(() => {
     delete (window as unknown as { __GFX_PIN_NOW?: number }).__GFX_PIN_NOW;
   });
+  await waitForMapData(page);
   await page.setViewportSize(viewport);
+}
+
+/**
+ * Hold the ride until the course's map data is all in: its traced line, its
+ * enrichment and a long course's chunks (`RoutesStore.mapDataPending`). Test
+ * mode does not rebuild the scene when they land late (#753 FR5), so without
+ * this each shot kept whichever scene won the race: on course 237 with or
+ * without its bridges and buildings, 150 k or 800 k triangles.
+ */
+async function waitForMapData(page: Page): Promise<void> {
+  const deadline = Date.now() + 120_000;
+  let quiet = 0;
+  while (Date.now() < deadline && quiet < 8) {
+    const pending = await page.evaluate(
+      () => (window as unknown as { __ROUTE_MAP_DATA_PENDING?: () => number }).__ROUTE_MAP_DATA_PENDING?.() ?? 0,
+    );
+    quiet = pending === 0 ? quiet + 1 : 0;
+    await page.waitForTimeout(250);
+  }
 }

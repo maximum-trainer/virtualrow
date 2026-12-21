@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { flushSync } from 'svelte';
 
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
@@ -635,6 +635,81 @@ describe('RoutesStore landscape', () => {
     await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
     expect(loadAllChunks).toHaveBeenCalledTimes(1);
     expect(enrichRoute).toHaveBeenCalledTimes(2);
+  });
+
+  // The gfx lab waits for 0 before it starts the ride, so the scene attaches
+  // once with the course's whole map data (test mode does not rebuild, #753).
+  it('counts a chunk stream as map data pending until it closes', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    let release = (): void => undefined;
+    const loadAllChunks = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    const full = { source: 'bundle', bundleChunksPending: 0 };
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 }).mockResolvedValueOnce(full);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(loadAllChunks).toHaveBeenCalledTimes(1));
+    expect(store.mapDataPending()).toBe(1);
+    release();
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
+    expect(store.mapDataPending()).toBe(0);
+  });
+
+  it('closes a chunk stream that fails', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => { throw new Error('offline'); });
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 });
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(loadAllChunks).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(store.mapDataPending()).toBe(0));
+  });
+
+  it('counts the selected route\'s enrichment while it loads', async () => {
+    const { services } = withBundle(coordinatesKey(coords));
+    let finish = (_: unknown): void => undefined;
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    expect(store.mapDataPending()).toBe(0);
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(enrichRoute).toHaveBeenCalledTimes(1));
+    expect(store.mapDataPending()).toBe(1);
+    finish({ source: 'bundle' });
+    await vi.waitFor(() => expect(store.mapDataPending()).toBe(0));
+  });
+
+  it('counts a line still being traced, and publishes the count only under test seams', () => {
+    const { services } = withBundle(coordinatesKey(coords));
+    const withRownative = {
+      ...services,
+      rownativeService: { isTracing: vi.fn(() => true), geometrySettled: vi.fn(() => new Promise(() => undefined)) },
+    } as unknown as Services;
+    const win = window as unknown as { __ROUTE_MAP_DATA_PENDING?: () => number; __PLAYWRIGHT_TESTING?: boolean };
+    const published = (): (() => number) | undefined => win.__ROUTE_MAP_DATA_PENDING;
+    delete win.__ROUTE_MAP_DATA_PENDING;
+    new RoutesStore(withRownative);
+    expect(published()).toBeUndefined();
+    win.__PLAYWRIGHT_TESTING = true;
+    onTestFinished(() => {
+      delete win.__PLAYWRIGHT_TESTING;
+      delete win.__ROUTE_MAP_DATA_PENDING;
+    });
+    const store = new RoutesStore(withRownative);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    expect(store.mapDataPending()).toBeGreaterThanOrEqual(1);
+    expect(published()?.()).toBe(store.mapDataPending());
   });
 
   it('streams nothing when no chunk is pending (#1181)', async () => {
