@@ -58,6 +58,9 @@ describe('frameGraph', () => {
       writeEnd: () => calls.push('timer:end'),
       resolve: () => calls.push('timer:resolve'),
       readback: () => calls.push('timer:readback'),
+      writeMark: (_e, _v, name) => calls.push(`timer:mark:${name}`),
+      perPass: false,
+      passMs: {},
       gpuMs: 0,
       dispose: () => calls.push('timer:dispose'),
     };
@@ -74,6 +77,34 @@ describe('frameGraph', () => {
       'timer:readback',
     ]);
     expect(device.__log.submits).toBe(1);
+  });
+
+  it('stamps after every pass when the timer times passes (gfx lab)', () => {
+    const device = makeMockDevice();
+    const calls: string[] = [];
+    const timer: GpuFrameTimer = {
+      writeBegin: () => calls.push('timer:begin'),
+      writeEnd: () => calls.push('timer:end'),
+      writeMark: (_e, _v, name) => calls.push(`timer:mark:${name}`),
+      perPass: true,
+      passMs: {},
+      resolve: () => calls.push('timer:resolve'),
+      readback: () => calls.push('timer:readback'),
+      gpuMs: 0,
+      dispose: () => calls.push('timer:dispose'),
+    };
+    const graph = createFrameGraph([makePass('sky', calls), makePass('postfx', calls)], timer);
+    graph.run(device, {} as GPUTextureView, {} as GPUTextureView, 10, 10, frame());
+    expect(calls).toEqual([
+      'timer:begin',
+      'sky',
+      'timer:mark:sky',
+      'postfx',
+      'timer:mark:postfx',
+      'timer:end',
+      'timer:resolve',
+      'timer:readback',
+    ]);
   });
 
   it('tells each pass once the frame is submitted (#737 FR4)', () => {

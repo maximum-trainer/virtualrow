@@ -80,6 +80,11 @@ export interface Rower3DFrameStats {
    */
   gpuMs: number;
   /**
+   * Gfx lab — each pass's GPU time, ms, by pass name, when the lab asked for
+   * per-pass timing (`window.__ROWER3D_PASS_TIMING`). Absent otherwise.
+   */
+  passMs?: Readonly<Record<string, number>>;
+  /**
    * CPU-side frame-encode time measured via `performance.now()` around the
    * engine's command-buffer build + submit. Always populated — the fallback
    * for `gpuMs: 0` on an adapter without `timestamp-query` (D6-c of #584 FR3).

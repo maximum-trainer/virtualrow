@@ -147,6 +147,19 @@ JSON records what the page really drew at: `pixels.devicePixelRatio` and
 2026-12-21 drew at ratio 1, a third to a half of the pixels, and are not
 comparable with later ones.
 
+## Per-pass GPU time
+
+`GFX_PASS_TIMING=1` times every pass of the frame graph on the GPU: the
+timer stamps the clock after each pass (an empty render pass per stamp,
+behind the `window.__ROWER3D_PASS_TIMING` test seam, never on for a
+rower), and each capture records `cost.passMsP50`, every pass's median in
+ms. The passes sum to the frame; the stamps themselves add a little, so
+compare pass times with pass times, and quote `gpuMsP50` from runs without
+it. First reading (pass1, 2026-12-21), full stack against the plain engine:
+on desktop high `sceneryMesh` 0.42 -> 0.80 ms is most of the stack's cost
+(cards, hedges, facades); on the phone at medium `water` 0.32 -> 0.45 ms
+and `taa+postFx` 0.44 against `postfx` + `msaa-resolve` 0.34 ms.
+
 ## Other routes
 
 `GFX_ROUTE=<id>` imports a recorded rownative course through the Routes

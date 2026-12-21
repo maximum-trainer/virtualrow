@@ -7,22 +7,24 @@ import { createGpuFrameTimer } from '../gpuFrameTimer';
  * A device whose `timestamp-query` support and timestamp readings are
  * controllable, plus spies over the query/encoder calls the timer makes.
  */
-const makeTimerDevice = (opts: { feature: boolean; t0?: bigint; t1?: bigint }) => {
+const makeTimerDevice = (opts: { feature: boolean; t0?: bigint; t1?: bigint; stamps?: bigint[] }) => {
   const calls = {
     renderPasses: [] as GPURenderPassTimestampWrites[],
     resolves: 0,
+    resolved: 0,
     copies: 0,
     destroyed: 0,
   };
-  const stamps = new BigUint64Array([opts.t0 ?? 0n, opts.t1 ?? 0n]);
+  const stamps = new BigUint64Array(opts.stamps ?? [opts.t0 ?? 0n, opts.t1 ?? 0n]);
 
   const encoder = {
     beginRenderPass: (desc: GPURenderPassDescriptor) => {
       if (desc.timestampWrites) calls.renderPasses.push(desc.timestampWrites);
       return { end: () => undefined } as unknown as GPURenderPassEncoder;
     },
-    resolveQuerySet: () => {
+    resolveQuerySet: (_set: GPUQuerySet, _first: number, count: number) => {
       calls.resolves += 1;
+      calls.resolved = count;
     },
     copyBufferToBuffer: () => {
       calls.copies += 1;
@@ -114,5 +116,49 @@ describe('gpuFrameTimer', () => {
     timer.dispose();
     // query set + resolve buffer + read buffer.
     expect(calls.destroyed).toBe(3);
+  });
+});
+
+// Gfx lab: which pass costs what. Off unless asked for (a test seam): each
+// mark is an empty render pass, which a phone's tiler pays for.
+describe('gpuFrameTimer per pass', () => {
+  const view = {} as GPUTextureView;
+
+  it('marks nothing and reports no passes unless asked', () => {
+    const { device } = makeTimerDevice({ feature: true });
+    const timer = createGpuFrameTimer(device)!;
+    expect(timer.perPass).toBe(false);
+    expect(timer.passMs).toEqual({});
+  });
+
+  it('stamps after each pass and reads each pass\'s time back by name', async () => {
+    // begin 0, sky ends at 1 ms, water at 3.5 ms, post at 4 ms, end 4.1 ms.
+    const { device, encoder, calls } = makeTimerDevice({ feature: true, stamps: [0n, 1_000_000n, 3_500_000n, 4_000_000n, 4_100_000n] });
+    const timer = createGpuFrameTimer(device, { perPass: true })!;
+    expect(timer.perPass).toBe(true);
+    timer.writeBegin(encoder, view);
+    timer.writeMark(encoder, view, 'sky');
+    timer.writeMark(encoder, view, 'water');
+    timer.writeMark(encoder, view, 'post');
+    timer.writeEnd(encoder, view);
+    expect(calls.renderPasses.map((w) => w.beginningOfPassWriteIndex ?? w.endOfPassWriteIndex)).toEqual([0, 1, 2, 3, 4]);
+    timer.resolve(encoder);
+    expect(calls.resolved).toBe(5);
+    timer.readback();
+    await vi.waitFor(() => expect(timer.gpuMs).toBeCloseTo(4.1, 6));
+    expect(timer.passMs['sky']).toBeCloseTo(1, 6);
+    expect(timer.passMs['water']).toBeCloseTo(2.5, 6);
+    expect(timer.passMs['post']).toBeCloseTo(0.5, 6);
+  });
+
+  it('starts its marks again every frame', () => {
+    const { device, encoder, calls } = makeTimerDevice({ feature: true, stamps: [0n, 1n, 2n] });
+    const timer = createGpuFrameTimer(device, { perPass: true })!;
+    for (let frame = 0; frame < 2; frame += 1) {
+      timer.writeBegin(encoder, view);
+      timer.writeMark(encoder, view, 'sky');
+      timer.writeEnd(encoder, view);
+    }
+    expect(calls.renderPasses.map((w) => w.beginningOfPassWriteIndex ?? w.endOfPassWriteIndex)).toEqual([0, 1, 2, 0, 1, 2]);
   });
 });
