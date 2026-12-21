@@ -89,6 +89,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-crest-ripples',
   'shore-foam-soft',
   'water-clouds-coarse',
+  'water-ssr-cull',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -302,6 +303,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'water-ssr-cull': {
+    minTier: 'medium',
+    phase: 6,
+    status: 'experimental',
+    summary: 'The water skips its reflection march where the Fresnel term is too small for a hit to show (looking steeply down), the dearest part of the water pass on a phone',
+  },
   'water-clouds-coarse': {
     minTier: 'low',
     phase: 6,
@@ -481,6 +488,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-crest-ripples': partial['water-crest-ripples'] === true,
   'shore-foam-soft': partial['shore-foam-soft'] === true,
   'water-clouds-coarse': partial['water-clouds-coarse'] === true,
+  'water-ssr-cull': partial['water-ssr-cull'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

@@ -450,3 +450,26 @@ describe('water-clouds-coarse', () => {
     expect(waterFeatureWgsl(on)).toContain('const WATER_CLOUDS_COARSE: bool = true;\n');
   });
 });
+
+// `water-ssr-cull` — the reflection march is a quarter of the phone's water
+// pass (wp2: 0.12 of 0.50 ms), and its hit reaches the screen scaled by the
+// Fresnel term, which sits near F0 (0.02) where the view looks steeply down:
+// the lower half of a phone frame, where the steep reflected ray also tends
+// to march every step and find nothing. Skipped there, faded in above.
+describe('water-ssr-cull', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SSR_CULL: bool = false;\n');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-ssr-cull').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SSR_CULL: bool = true;\n');
+  });
+
+  it('marches only where the Fresnel weight can show the hit, fading it in', () => {
+    expect(water.indexOf('let fresnel = ')).toBeLessThan(water.indexOf('if (fx.flags.z > 0.5 && camDist < 400.0 && ssrWorth) {'));
+    expect(water).toContain('let ssrWorth = !WATER_SSR_CULL || fresnel > SSR_CULL_FRESNEL.x;');
+    expect(water).toContain('hit.a = hit.a * select(1.0, smoothstep(SSR_CULL_FRESNEL.x, SSR_CULL_FRESNEL.y, fresnel), WATER_SSR_CULL);');
+  });
+});
