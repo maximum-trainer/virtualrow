@@ -108,6 +108,14 @@ describe('shoreline (water-shoreline)', () => {
     expect(waterFeatureWgsl(on)).toContain('const WATER_SHORELINE: bool = true;\n');
   });
 
+  it('compiles water-crest-ripples as a constant the ripple WGSL reads, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CREST_RIPPLES: bool = false;\n');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-crest-ripples').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_CREST_RIPPLES: bool = true;\n');
+  });
+
   it('mirrors the bank in the water along the shore, before the Fresnel mix', () => {
     const mirror = water.indexOf('if (WATER_SHORELINE) {');
     expect(mirror).toBeGreaterThan(0);

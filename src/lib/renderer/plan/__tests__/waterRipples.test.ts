@@ -9,6 +9,7 @@ import {
   rippleNear,
   rippleNoise,
   rippleNoiseGrad,
+  rippleHeight,
   rippleSlope,
 } from '../waterRipples';
 
@@ -81,7 +82,8 @@ describe('WATER_RIPPLES_WGSL', () => {
     expect(WATER_RIPPLES_WGSL).toContain(`var cell = ${RIPPLE_CELL_M.toFixed(6)};`);
     expect(WATER_RIPPLES_WGSL).toContain(`const WATER_RIPPLE_SLOPE: f32 = ${RIPPLE_SLOPE.toFixed(6)};`);
     expect(WATER_RIPPLES_WGSL).toContain('return vec2<f32>(du.x * ((b - a) + k * u.y), du.y * ((d - a) + k * u.x));');
-    expect(WATER_RIPPLES_WGSL).toContain('g = g + (transpose(rot) * rippleNoiseGrad(q)) * fade;');
+    expect(WATER_RIPPLES_WGSL).toContain('var og = rippleNoiseGrad(q);');
+    expect(WATER_RIPPLES_WGSL).toContain('g = g + (transpose(rot) * og) * fade;');
   });
 
   it('names nothing the water module already declares', async () => {
@@ -91,5 +93,59 @@ describe('WATER_RIPPLES_WGSL', () => {
       const id = name[1] ?? name[2]!;
       expect(water).not.toMatch(new RegExp(`(fn|const) ${id}\\b`));
     }
+  });
+});
+
+// `water-crest-ripples` — value-noise slopes are round, so near water read as
+// soft blobs (roadmap: soft near water, probed). Ridged noise, 0.5 − |n − 0.5|
+// per octave, has a crease along every n = 0.5 line: sharp crests between
+// broad troughs, the slope flipping sign across them.
+describe('rippleSlope with crests', () => {
+  const footprint = fc.double({ min: 0, max: 0.2, noNaN: true });
+  const time = fc.double({ min: 0, max: 100, noNaN: true });
+  const h = 1e-6;
+  const matchesHeight = (crest: boolean) => (x: number, z: number, t: number, fp: number) => {
+    const [gx, gz] = rippleSlope(x, z, t, fp, 1, crest);
+    const dx = (rippleHeight(x + h, z, t, fp, crest) - rippleHeight(x - h, z, t, fp, crest)) / (2 * h);
+    const dz = (rippleHeight(x, z + h, t, fp, crest) - rippleHeight(x, z - h, t, fp, crest)) / (2 * h);
+    // Each octave's height is scaled by its cell, so its gradient is the
+    // cell-relative slope rippleSlope sums.
+    expect(Math.abs(gx - dx)).toBeLessThan(1e-3 * (1 + Math.abs(dx)));
+    expect(Math.abs(gz - dz)).toBeLessThan(1e-3 * (1 + Math.abs(dz)));
+  };
+
+  it('is the gradient of the height, round or crested', () => {
+    fc.assert(fc.property(coord, coord, time, footprint, matchesHeight(false)), { numRuns: 200 });
+    fc.assert(fc.property(coord, coord, time, footprint, matchesHeight(true)), { numRuns: 200 });
+  });
+
+  it('keeps the round slope when crests are off (the default)', () => {
+    expect(rippleSlope(1.3, 2.7, 4, 0.01, 1)).toEqual(rippleSlope(1.3, 2.7, 4, 0.01, 1, false));
+  });
+
+  it('crests: the height peaks in a crease, the slope flips across it', () => {
+    // Walk along x at one z: the crested height has local maxima where the
+    // slope jumps from rising to falling by more than a smooth curve could.
+    let jumps = 0;
+    const step = 0.002;
+    for (let x = 0; x < 4; x += step) {
+      const a = rippleSlope(x, 0.5, 0, 0, 1, true)[0];
+      const b = rippleSlope(x + step, 0.5, 0, 0, 1, true)[0];
+      if (a > 0.5 && b < -0.5) jumps += 1;
+    }
+    expect(jumps).toBeGreaterThan(5);
+    let roundJumps = 0;
+    for (let x = 0; x < 4; x += step) {
+      const a = rippleSlope(x, 0.5, 0, 0, 1)[0];
+      const b = rippleSlope(x + step, 0.5, 0, 0, 1)[0];
+      if (a > 0.5 && b < -0.5) roundJumps += 1;
+    }
+    expect(roundJumps).toBe(0);
+  });
+
+  it('the WGSL twin turns each octave by the same sign when WATER_CREST_RIPPLES is on', () => {
+    expect(WATER_RIPPLES_WGSL).toContain('fn rippleNoiseValue(p: vec2<f32>) -> f32');
+    expect(WATER_RIPPLES_WGSL).toContain('if (WATER_CREST_RIPPLES) {');
+    expect(WATER_RIPPLES_WGSL).toContain('og = og * -sign(rippleNoiseValue(q) - 0.5);');
   });
 });
