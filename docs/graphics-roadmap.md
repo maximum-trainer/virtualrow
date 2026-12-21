@@ -1458,6 +1458,11 @@ read, and the one visible change was a pale ditch line slanting across the
 near bank, which looked like a fault. Reverted. What fills that horizon in
 Friesland is upright: farmsteads under their trees, tree rows, church
 towers; that is the kit's and the placement's job, not the ground's.
+The lab cannot judge that horizon on course 277 yet: the deploy publishes
+no landscape bundle for it and its OSM recording holds only piers, so its
+land cover, built form and relief are all invented (`landscape` in the
+shot JSON reads `unavailable`), and the Dutch farmland kit (`d-nl-02`,
+`-03`, `-05`) is never placed.
 
 ### Graduation proposal (2026-12-21, awaiting review)
 
