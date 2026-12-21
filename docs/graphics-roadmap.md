@@ -2155,6 +2155,14 @@ on real overcast water. The side frames show the bank at their top edge:
 at 640x360 the HUD insets leave a stage 18.7° tall, and the camera puts the
 horizon 30 % up the stage as #733 asks; the lab draws no HUD over the
 strip above it, so that is the capture, not the camera.
+The stern frames show a dark strip on the water along the hull, toward
+the camera. Chased (hb1-9): not `hull-contact`, the shadow (`lit` is
+uniform under overcast), SSAO, the SSR march, the wake term, the overlay
+passes, the body or the mirrored sky. It is the Fresnel term: right under
+a camera 1 m up the view is steepest, the water mirrors least sky and
+shows its dark body, and the hull lies along the middle of that zone. Real
+water does the same; nothing to fix. Probe note: a probe of `lit` must be
+scaled down (×0.15), or shadow and sun both clip to white after exposure.
 
 Frame pacing with the whole stack (50 flags, `water-flat-strip` and
 `water-diffuse-light` added; pace17): 5/5 tiers held.
