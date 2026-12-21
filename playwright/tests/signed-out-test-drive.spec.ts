@@ -90,7 +90,7 @@ test.describe('signed-out test drive', () => {
 
     // TD-2.2 — rower and heart-rate data stream without touching connection controls.
     const value = (label: string) =>
-      page.locator('.activity-stat-card', { hasText: label }).locator('.activity-stat-value');
+      page.locator('.stroke-headline-item', { hasText: label }).locator('.stroke-headline-value');
     await expect(value('SPM')).not.toContainText('--', { timeout: 20_000 });
     await expect(value('Power')).not.toContainText('--');
     await expect(value('Heart Rate')).not.toContainText('--');

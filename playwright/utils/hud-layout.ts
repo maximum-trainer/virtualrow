@@ -18,7 +18,8 @@ import type { Page } from '@playwright/test';
 
 /** The panels drawn over the stage that must not overlap each other (FR2). */
 export const HUD_PANEL_SELECTORS = {
-  tiles: '.row-hud .activity-stats-grid',
+  // #1631 — the numbers head the strokes overlay; the strip is the Pause / End bar.
+  strokePanel: '.row-hud-stroke-panel',
   controls: '.row-hud .activity-controls',
   workoutBlock: '.workout-block-panel',
   cornerActions: '.row-hud-actions',
@@ -70,12 +71,17 @@ export async function auditHud(page: Page): Promise<HudAudit> {
 
       const stageEl = document.querySelector('.activity-route-stage')!;
       const stage = stageEl.getBoundingClientRect();
+      // #1631 — the bottom band: the Pause / End bar, and on a phone the
+      // strokes sheet resting on it (a top-left overlay is not part of it).
       const stripRect = document.querySelector('.row-hud-strip')?.getBoundingClientRect();
+      const sheetRect = document.querySelector('.row-hud-stroke-panel')?.getBoundingClientRect();
+      const sheetIsBottom = !!sheetRect && sheetRect.height > 0 && (sheetRect.top + sheetRect.bottom) / 2 >= stage.top + stage.height / 2;
+      const bandTop = Math.min(stripRect?.top ?? stage.bottom, sheetIsBottom ? sheetRect.top : stage.bottom);
 
       // --- values that do not fit -----------------------------------------
       const truncatedValues: string[] = [];
-      for (const card of Array.from(document.querySelectorAll('.row-hud .activity-stat-card'))) {
-        const value = card.querySelector('.activity-stat-value') as HTMLElement | null;
+      for (const card of Array.from(document.querySelectorAll('.row-hud .stroke-headline-item'))) {
+        const value = card.querySelector('.stroke-headline-value') as HTMLElement | null;
         if (!value || !visible(card)) continue;
         if (value.scrollWidth > value.clientWidth + 1) {
           truncatedValues.push(
@@ -88,7 +94,7 @@ export async function auditHud(page: Page): Promise<HudAudit> {
       // One rect per character: a word whose characters sit on two line tops
       // was broken; more than two distinct tops is more than two lines.
       const brokenLabels: string[] = [];
-      for (const label of Array.from(document.querySelectorAll('.row-hud .activity-stat-label'))) {
+      for (const label of Array.from(document.querySelectorAll('.row-hud .stroke-headline-label'))) {
         if (!visible(label)) continue;
         const text = label.firstChild;
         if (!text || text.nodeType !== Node.TEXT_NODE) continue;
@@ -217,7 +223,7 @@ export async function auditHud(page: Page): Promise<HudAudit> {
         }
       }
 
-      const stripHeight = stripRect?.height ?? 0;
+      const stripHeight = Math.max(0, stage.bottom - bandTop);
       return {
         stage: { width: Math.round(stage.width), height: Math.round(stage.height) },
         strip: { height: Math.round(stripHeight), share: stage.height > 0 ? stripHeight / stage.height : 1 },

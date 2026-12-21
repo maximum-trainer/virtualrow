@@ -12,6 +12,10 @@ import { SIM_HTTP_PORT, SIM_WS_PORT, useSimServer, releaseSimServer } from '../u
  * sends split, power and rate only, shows only those. AC4: screenshots of
  * both tabs at desktop and phone size go to the test output folder.
  *
+ * #1631 — no Strokes button and no close: the panel is up from row start,
+ * headed by the numbers the bottom strip used to carry. On a phone it is a
+ * sheet folded to that headline; its handle unfolds the tabs.
+ *
  * Laid out over the stage whether or not the engine came up, so this runs
  * without a GPU.
  */
@@ -34,8 +38,9 @@ const rowsOf = (page: Page) =>
 const press = (page: Page, testId: string) => page.getByTestId(testId).dispatchEvent('click');
 
 const openPanel = async (page: Page): Promise<void> => {
-  await press(page, 'stroke-panel-toggle');
   await expect(page.getByTestId('stroke-panel')).toBeVisible();
+  const handle = page.getByTestId('stroke-panel-handle');
+  if (await handle.isVisible() && (await handle.getAttribute('aria-expanded')) === 'false') await press(page, 'stroke-panel-handle');
 };
 
 const shot = async (page: Page, name: string): Promise<void> => {
@@ -46,12 +51,19 @@ const shot = async (page: Page, name: string): Promise<void> => {
 test.describe('#1607 stroke panel on a demo row (simulator)', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
-  test('AC3: the simulator row shows only the fields it sends, and the panel is closed until asked', async ({ page }) => {
+  test('AC3: the simulator row shows only the fields it sends; #1631 the panel is up from the start with its headline', async ({ page }) => {
     await page.goto('./');
     await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-    await expect(page.getByTestId('stroke-panel-toggle')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('stroke-panel')).toHaveCount(0);
+    await expect(page.getByTestId('stroke-panel')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('stroke-panel-toggle')).toHaveCount(0);
+    await expect(page.getByLabel('Close the stroke panel')).toHaveCount(0);
+    await expect(page.locator('.activity-stats-grid, .activity-stat-card')).toHaveCount(0);
+    const headline = page.getByTestId('stroke-panel-headline');
+    await expect(headline.locator('[data-metric="time"]')).toBeVisible();
+    await expect(headline.locator('[data-metric="distance"]')).toBeVisible();
+    await expect(headline.locator('[data-metric="split"]')).toBeVisible();
+    await expect(page.locator('.row-hud .btn-end-workout')).toBeAttached();
     await openPanel(page);
     await expect.poll(() => rowsOf(page), { timeout: 20_000 }).toEqual(['split', 'power', 'spm', 'speed', 'steadiness']);
   });

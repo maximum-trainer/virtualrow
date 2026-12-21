@@ -53,12 +53,13 @@ describe('strokePanelPlan (#1607)', () => {
   });
 });
 
-describe('strokePanelPreferenceStore (#1607 FR4, D1)', () => {
-  it('is closed by default and reads back what was saved', () => {
+describe('strokePanelPreferenceStore (#1607 FR4, #1631)', () => {
+  it('folds a phone sheet by default, ignores the old open flag and reads back what was saved', () => {
     expect(parseStrokePanelPrefs(null)).toEqual(STROKE_PANEL_DEFAULTS);
-    expect(STROKE_PANEL_DEFAULTS.open).toBe(false);
-    expect(parseStrokePanelPrefs('{"open":true,"tab":"trends","bestBy":"peakForce","window":"all"}')).toEqual({
-      open: true,
+    expect(STROKE_PANEL_DEFAULTS.collapsed).toBe(true);
+    expect(STROKE_PANEL_DEFAULTS).not.toHaveProperty('open');
+    expect(parseStrokePanelPrefs('{"open":false,"collapsed":false,"tab":"trends","bestBy":"peakForce","window":"all"}')).toEqual({
+      collapsed: false,
       tab: 'trends',
       bestBy: 'peakForce',
       window: 'all',
@@ -67,7 +68,7 @@ describe('strokePanelPreferenceStore (#1607 FR4, D1)', () => {
 
   it('falls back field by field on junk', () => {
     expect(parseStrokePanelPrefs('not json')).toEqual(STROKE_PANEL_DEFAULTS);
-    expect(parseStrokePanelPrefs('{"open":"yes","tab":"x"}')).toEqual(STROKE_PANEL_DEFAULTS);
+    expect(parseStrokePanelPrefs('{"collapsed":"yes","tab":"x"}')).toEqual(STROKE_PANEL_DEFAULTS);
     expect(parseStrokePanelPrefs('[1]')).toEqual(STROKE_PANEL_DEFAULTS);
   });
 });

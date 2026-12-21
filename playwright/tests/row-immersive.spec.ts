@@ -15,7 +15,7 @@ const startDemo = async (page: Page): Promise<void> => {
   await page.goto('./');
   await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-  await expect(page.locator('.row-hud .activity-stat-card').first()).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeAttached({ timeout: 30_000 });
 };
 
 const stageBox = (page: Page) =>
@@ -45,9 +45,9 @@ test.describe('#1605 Immersive row view', () => {
     expect(box).toEqual({ top: 0, left: 0, width: 1280, height: 720, vw: 1280, vh: 720 });
     await expect(page.locator('.app-header')).toBeHidden();
     await expect(page.locator('.signed-out-notice')).toBeHidden();
-    // FR3 — the tiles have no card behind them.
-    const cardBg = await page.locator('.row-hud .activity-stat-card').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(cardBg).toBe('rgba(0, 0, 0, 0)');
+    // #1631 — no bottom tiles: the numbers head the strokes overlay.
+    await expect(page.locator('.activity-stat-card')).toHaveCount(0);
+    await expect(page.locator('.row-hud-stroke-panel .stroke-headline-item').first()).toBeVisible();
     await readable(page);
   });
 
@@ -79,8 +79,6 @@ test.describe('#1605 Immersive row view', () => {
     const box = await stageBox(page);
     expect(box.top).toBeGreaterThan(0);
     expect(box.height).toBeLessThan(720);
-    const cardBg = await page.locator('.row-hud .activity-stat-card').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(cardBg).toBe('rgba(10, 14, 20, 0.7)');
     await page.waitForTimeout(4_500);
     await expect(page.locator('.row-hud .activity-controls')).toHaveCSS('opacity', '1');
   });
@@ -89,11 +87,12 @@ test.describe('#1605 Immersive row view', () => {
 test.describe('#1605 D2 Immersive on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('the stage fills the phone and the HUD still reads (#1251 tiles)', async ({ page }) => {
+  test('the stage fills the phone and the HUD still reads (#1251 tiles, #1631 headline)', async ({ page }) => {
     await startDemo(page);
     const box = await stageBox(page);
     expect(box).toMatchObject({ top: 0, left: 0, width: 390, height: 844 });
-    await expect(page.locator('.row-hud .activity-stat-card')).toHaveCount(4);
+    // The phone four and the elapsed time (#1631 FR2).
+    await expect(page.locator('.row-hud .stroke-headline-item')).toHaveCount(5);
     await readable(page);
   });
 });

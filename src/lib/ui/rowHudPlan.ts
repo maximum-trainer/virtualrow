@@ -113,6 +113,42 @@ export const metricTiles = (
   return layout.narrow && layout.narrow.length > 0 ? layout.narrow : DEFAULT_NARROW;
 };
 
+/** #1631 — the goal a row is measured against, by kind; null on a free row. */
+export type HudGoalKind = 'distance' | 'time' | null;
+
+/** The numbers that only mean something against a goal, and which goal. */
+const GOAL_METRICS: Readonly<Partial<Record<HudMetric, 'distance' | 'time'>>> = {
+  distanceRemaining: 'distance',
+  projectedFinish: 'distance',
+  timeRemaining: 'time',
+};
+
+/**
+ * The headline block at the top of the strokes overlay (#1631 FR2, D3). The
+ * bottom strip is gone; the rower's picked tiles (#1138, #1251) choose the
+ * numbers here instead, with three rules on top:
+ *   - elapsed time and distance always show (missing ones go first);
+ *   - heart rate shows once there is a heart rate, not as `--`;
+ *   - a goal number shows only on a goal it applies to, where it is `--`
+ *     otherwise, and the ones that apply are added when not picked.
+ */
+export const headlineTiles = (
+  viewportWidth: number,
+  layout: HudLayout = { wide: null, narrow: null },
+  opts: { readonly goal: HudGoalKind; readonly hasHeartRate: boolean },
+): readonly HudMetric[] => {
+  const picked = metricTiles(viewportWidth, layout).filter((m) => {
+    if (m === 'hr') return opts.hasHeartRate;
+    const needs = GOAL_METRICS[m];
+    return needs === undefined || needs === opts.goal;
+  });
+  const always = (['time', 'distance'] as const).filter((m) => !picked.includes(m));
+  const goal = (Object.keys(GOAL_METRICS) as HudMetric[]).filter(
+    (m) => GOAL_METRICS[m] === opts.goal && !picked.includes(m),
+  );
+  return [...always, ...picked, ...goal];
+};
+
 /**
  * Cap a tile list at the configured maximum, after dropping unknown keys and
  * removing duplicates. Used by the preference store on load and by the

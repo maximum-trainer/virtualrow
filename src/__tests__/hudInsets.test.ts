@@ -80,6 +80,33 @@ describe('observeHudInsets', () => {
     expect(HUD_BOTTOM_STACK_SELECTOR).not.toContain('.row-hud-stroke-panel');
   });
 
+  // #1631 D4 — on a phone the overlay is a sheet on the Pause / End bar, so
+  // the workout block stacks on it; up in the top-left (wider) it does not.
+  it('stacks the workout block on the stroke panel only where it is a bottom sheet (#1631)', () => {
+    const stage = document.createElement('div');
+    document.body.append(stage);
+    rect(stage, { left: 0, top: 0, right: 390, bottom: 844 });
+    const strip = document.createElement('div');
+    strip.className = 'row-hud-strip';
+    rect(strip, { left: 0, top: 784, right: 390, bottom: 844 });
+    const sheet = document.createElement('div');
+    sheet.className = 'row-hud-stroke-panel';
+    rect(sheet, { left: 0, top: 664, right: 390, bottom: 784 });
+    stage.append(strip, sheet);
+    const onChange = vi.fn();
+    let stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls[0]![1].bottomStack).toBe(180);
+    stop();
+
+    rect(sheet, { left: 24, top: 80, right: 384, bottom: 300 });
+    onChange.mockClear();
+    stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls[0]![1].bottomStack).toBe(60);
+    expect(onChange.mock.calls[0]![0].top).toBe(300);
+    stop();
+    stage.remove();
+  });
+
   it('watches the panels the issue names', () => {
     for (const cls of ['.row-hud-strip', '.workout-block-panel', '.row-hud-gap', '.row-hud-lap']) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(cls);
