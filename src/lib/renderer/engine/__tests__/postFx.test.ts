@@ -180,3 +180,40 @@ describe('exposure bias (#730 VP-12)', () => {
     handle.dispose();
   });
 });
+
+describe('TAA sharpen (taa-sharpen)', () => {
+  const compositeWrites = async (sharpen?: number) => {
+    const device = makeMockDevice();
+    const writes: Float32Array[] = [];
+    (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (
+      _b,
+      _o,
+      d,
+    ) => {
+      writes.push(new Float32Array(d));
+    };
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+      ...(sharpen === undefined ? {} : { sharpen }),
+    });
+    const last = writes.filter((w) => w.length === 8).at(-1);
+    handle.dispose();
+    return last;
+  };
+
+  it('leaves the composite unsharpened by default (slot 7 is 0)', async () => {
+    expect((await compositeWrites())?.[7]).toBe(0);
+  });
+
+  it('writes the sharpen strength into composite slot 7', async () => {
+    expect((await compositeWrites(0.4))?.[7]).toBeCloseTo(0.4, 6);
+  });
+
+  it('treats a strength that is not a finite non-negative number as 0', async () => {
+    expect((await compositeWrites(Number.NaN))?.[7]).toBe(0);
+    expect((await compositeWrites(-1))?.[7]).toBe(0);
+  });
+});

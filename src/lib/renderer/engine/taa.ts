@@ -20,6 +20,17 @@ export const TAA_JITTER_PHASES = 8;
 export const TAA_CURRENT_WEIGHT = 0.1;
 /** A camera jump longer than this (a seek, a reset) starts the history over. */
 export const TAA_RESET_JUMP_M = 4;
+/**
+ * `taa-sharpen` — strength of the clamped sharpen the composite applies after
+ * the resolve (`composite.wgsl`). The blend of jittered frames softens a
+ * still frame a little; this gives it back. Never in the history.
+ */
+export const TAA_SHARPEN = 0.5;
+
+/** The composite's sharpen strength: only with `taa` and `taa-sharpen` both on. */
+export const taaSharpen = (
+  graphics: { readonly taa?: boolean; readonly 'taa-sharpen'?: boolean } | undefined,
+): number => (graphics?.taa === true && graphics['taa-sharpen'] === true ? TAA_SHARPEN : 0);
 
 const halton = (index: number, base: number): number => {
   let f = 1;
