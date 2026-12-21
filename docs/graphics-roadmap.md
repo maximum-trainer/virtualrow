@@ -893,6 +893,18 @@ The lab's route captures are also repeatable now: an imported course's
 id is the import time and seeds the bank scenery, so the lab pins the
 clock for the import.
 
+#### The meadow hill's floating hedge (2026-12-21)
+
+With the lake's real terrain on screen, the plain engine showed flat green
+slabs hanging over the hills (slab1). The meadow ridge `f10` carried a
+"hedge line on crest": one straight 60 m bar at 10.5 m over two domes
+that peak at 8 m and dip between them, so it floated wherever the model
+stood. `kit-ridges` hid it only by replacing the model. The bar is gone
+from the recipe and both rungs are rebuilt (`f10` and `lod0_hq`; 1332 to
+1324 triangles); a kit check now fails any tier-f model with a part
+whose bottom is above every other part's top
+(`sceneryNoFloatingParts.test.ts`).
+
 #### `water-body` re-keys the auto-exposure (2026-12-21)
 
 The lake survey (GFX_ROUTE=1) showed the full stack's lake as white haze:

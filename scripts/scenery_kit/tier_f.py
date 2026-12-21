@@ -341,7 +341,9 @@ def f10():  # rolling meadow ridge 60x40x12
     p=[]
     p.append((ellipsoid(20000,22000,12000,(-14000,0,-4000)), GRASS))
     p.append((ellipsoid(18000,20000,11000,(16000,0,-3000)), GRASS))
-    p.append((box(60000,1500,2500,(0,0,10500)), HEDGE))            # hedge line on crest
+    # No hedge line on the crest: a straight 60 m bar at 10.5 m cannot follow
+    # two domes that peak at 8 m and dip between them, and it floated over
+    # the hill wherever real terrain set one down (gfx lab, course 1).
     return "f","60000 x 40000 x 12000mm (tiles)",p
 
 def f11():  # wooded hillside 80x50x30

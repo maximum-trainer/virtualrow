@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13498476,
+  "totalBytes": 13492384,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3505,8 +3505,8 @@
     },
     "f10-ridge-rolling-meadow": {
       "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.glb",
-      "bytes": 17356,
-      "triangles": 1332,
+      "bytes": 11264,
+      "triangles": 1324,
       "compressed": true,
       "footprint": {
         "minX": -34.0013,
@@ -3521,8 +3521,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.lod0_hq.glb",
-        "bytes": 101188,
-        "triangles": 21684
+        "bytes": 90092,
+        "triangles": 21642
       }
     },
     "f11-hillside-wooded": {
