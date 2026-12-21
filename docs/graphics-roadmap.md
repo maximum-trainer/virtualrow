@@ -1609,7 +1609,20 @@ triangles, b02's HQ less its LOD0, all of it hidden behind the bank): from the w
 catalogue camera sees the boathouse at 2 % left (`ROUTE_EXTRAS`) or the
 OSM club's b02 at (-90, -55). A flag no frame shows is not kept; the
 next step for the boathouses is placing them where the rower sees them,
-then a camera on them. The CadQuery build lives again in
+then a camera on them.
+
+Why they are out of sight (checked after): the demo route's
+hand-authored extras (`ROUTE_EXTRAS['1']`: b01 at 2 % left, b03 at 93 %
+left, a09, the pontoons) are never drawn. `composePlacementsForRoute`
+returns the tier-r list alone when the course has one
+(`placementsForRoute.ts:160`), and the Charles course has one; its only
+boathouse is b02 at (-90, -55), 84 m off the line and outside the chase
+and stern frames near the start. Meanwhile `toEngineRoute` clears trees
+around the hand-authored list (`sceneryRoute.ts`, `placeFurniture` with
+`routeExtras`), so it keeps a gap round b01's spot at (-86, 101), where
+nothing stands, and none round the tier-r items. Two follow-ups, not
+graphics flags: clear trees around what is drawn, and decide whether
+hand-authored extras add to tier-r or yield to it. The CadQuery build lives again in
 `reports/gfx/build/cqvenv` (git-ignored).
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
