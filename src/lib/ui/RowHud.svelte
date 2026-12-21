@@ -452,7 +452,7 @@
   <!-- #1607 — over the scene but counted in the HUD insets, so the boat is framed clear of it.
        #1631 — always up, with the numbers the bottom strip used to carry at its head. -->
   <div class="row-hud-stroke-panel">
-    <StrokePanel log={panelLog} version={strokeVersion} {splitTarget} {headline} />
+    <StrokePanel log={panelLog} version={strokeVersion} {splitTarget} {headline} liveCurve={latestCurve} />
   </div>
 
   {#snippet headline()}

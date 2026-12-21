@@ -94,6 +94,15 @@ describe('StrokePanel.svelte (#1607)', () => {
     expect(JSON.parse(localStorage.getItem(STROKE_PANEL_KEY)!).tab).toBe('trends');
   });
 
+  // #1631 FR7 — the small force-curve panel is gone from /row, so the overlay
+  // draws the latest live curve even before the log has a whole stroke
+  // (a SmartRow sends a curve before its first stroke count).
+  it('draws the live curve before the first logged stroke', () => {
+    const { getByTestId, getByText } = render(StrokePanel, { log: new StrokeLog(), version: 0, liveCurve: [0, 50, 100, 50, 0] });
+    expect(getByTestId('stroke-panel-curve').querySelector('.curve-latest')?.getAttribute('d')).toMatch(/^M/);
+    expect(getByText('Row a stroke to fill the panel.')).toBeTruthy();
+  });
+
   // #1631 FR3 — the panel stays for the whole row: nothing closes it.
   it('has no close button', () => {
     const { queryByLabelText } = render(StrokePanel, { log: pm5Log(), version: 1 });

@@ -1422,7 +1422,7 @@ test.describe('PM5 data pipeline across view switches', () => {
     await dispatchAdditionalStatus(page, { elapsedSeconds: 240, strokeRate: 26, heartRate: 148 });
 
     const statValue = (label: string) => page.locator(
-      `.activity-stat-card:has(.activity-stat-label:has-text("${label}")) .activity-stat-value`,
+      `.stroke-headline-item:has(.stroke-headline-label:has-text("${label}")) .stroke-headline-value`,
     );
 
     // The number alone: the unit moved into the label with #344, so the tile
@@ -1602,7 +1602,7 @@ test.describe('FTMS data pipeline across view switches', () => {
     await dispatchFtmsDistance(page, 300);   // baseline
     await dispatchFtmsDistance(page, 1100);  // + 800 m
     await expect(
-      page.locator('.activity-stat-card:has(.activity-stat-label:has-text("Meters")) .activity-stat-value'),
+      page.locator('.stroke-headline-item:has(.stroke-headline-label:has-text("Meters")) .stroke-headline-value'),
     ).toHaveText('800', { timeout: 5000 });
   });
 });
@@ -1653,7 +1653,7 @@ test.describe('activity distance integrity', () => {
   // mid-session.
   test('Meters display does not regress when a transient backwards packet arrives', async ({ page }) => {
     const metersValue = page.locator(
-      '.activity-stat-card:has(.activity-stat-label:has-text("Meters")) .activity-stat-value',
+      '.stroke-headline-item:has(.stroke-headline-label:has-text("Meters")) .stroke-headline-value',
     );
 
     // Push PM5 frames directly via the in-browser service to keep the test

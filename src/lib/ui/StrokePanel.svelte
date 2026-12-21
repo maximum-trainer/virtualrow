@@ -35,9 +35,14 @@
     splitTarget?: number | null;
     /** #1631 FR2 — the headline numbers, above the tabs whichever is open. */
     headline?: Snippet | undefined;
+    /**
+     * #1631 FR7 — the device's latest curve, drawn when the log has none yet
+     * (the separate force-curve panel no longer shows beside the overlay).
+     */
+    liveCurve?: readonly number[] | null;
   }
 
-  let { log, version, splitTarget = null, headline }: Props = $props();
+  let { log, version, splitTarget = null, headline, liveCurve = null }: Props = $props();
 
   let prefs = $state<StrokePanelPrefs>(strokePanelPreferenceStore.get());
   $effect(() => strokePanelPreferenceStore.subscribe((next) => (prefs = next)));
@@ -53,7 +58,7 @@
     const open = strokes[strokes.length - 1];
     const best = log.bestStroke(prefs.bestBy);
     const band = log.curveBand();
-    const latest = open?.curve;
+    const latest = open?.curve ?? (liveCurve && liveCurve.length > 1 ? liveCurve : undefined);
     const yMax = curveYMax(latest, best?.curve, band?.hi);
     return {
       rows: log.table(),
@@ -113,7 +118,7 @@
   </header>
 
   <div class="stroke-panel-body">
-  {#if !view.hasStrokes}
+  {#if !view.hasStrokes && !(prefs.tab === 'stroke' && view.curve)}
     <p class="stroke-panel-empty">Row a stroke to fill the panel.</p>
   {:else if prefs.tab === 'stroke'}
     <div role="tabpanel" aria-label="Stroke">
@@ -137,6 +142,9 @@
           </figcaption>
         </figure>
       {/if}
+      {#if !view.hasStrokes}
+        <p class="stroke-panel-empty">Row a stroke to fill the panel.</p>
+      {:else}
       <table class="stroke-panel-table" data-testid="stroke-panel-table">
         <thead>
           <tr><th scope="col"></th><th scope="col">Stroke</th><th scope="col">Last 10</th><th scope="col">Workout</th></tr>
@@ -152,6 +160,7 @@
           {/each}
         </tbody>
       </table>
+      {/if}
     </div>
   {:else}
     <div role="tabpanel" aria-label="Trends" data-testid="stroke-panel-trends">
@@ -206,7 +215,7 @@
     max-height: 100%;
     position: relative;
   }
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
     /* A sheet up from the bottom edge on a phone (FR4). */
     .stroke-panel {
       border-radius: 12px 12px 0 0;
@@ -230,8 +239,10 @@
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 999px;
-    padding: 4px 10px;
-    min-height: 32px;
+    padding: 4px 12px;
+    /* #1631 — always up now, so its controls keep the 44px touch floor. */
+    min-height: 44px;
+    min-width: 44px;
     cursor: pointer;
   }
   .stroke-panel button[aria-selected='true'],
@@ -246,7 +257,7 @@
     padding: 0;
     font-size: 16px;
   }
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
     /* #1631 D4 — folded: the headline alone, so the boat keeps the stage. */
     .stroke-panel .stroke-panel-handle {
       display: inline-flex;
@@ -301,7 +312,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 10px;
-    font-size: 11px;
+    font-size: 12px;
     opacity: 0.9;
   }
   .key::before {
@@ -340,8 +351,9 @@
     opacity: 0.75;
   }
   .unit {
-    opacity: 0.6;
-    font-size: 10px;
+    /* The #1251 12px HUD floor: the panel is always up now (#1631). */
+    opacity: 0.75;
+    font-size: 12px;
   }
   .stroke-panel-window {
     display: flex;

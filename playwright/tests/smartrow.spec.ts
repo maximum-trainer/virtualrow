@@ -88,10 +88,12 @@ test('a direct SmartRow row drives the HUD and shows the relative force curve', 
   await expect(page.getByTestId('force-curve-panel')).toBeHidden();
   await send(['f0013700241', 'd001372400030', 'e00137205207']);
   await send(['c0013718701870', 'x00137!$*/4;@E', 'y00137HJMPOKIC', 'z00137@;74-(#!']);
-  const card = (name: string) => page.locator('.activity-stat-card').filter({ hasText: name }).locator('.activity-stat-value');
+  const card = (name: string) => page.locator('.stroke-headline-item').filter({ hasText: name }).locator('.stroke-headline-value');
   await expect(card('Power')).toHaveText('187', { timeout: 15000 });
   await expect(card('Meters').first()).toHaveText('12');
-  await expect(page.getByTestId('force-curve-panel')).toBeVisible();
+  // #1631 FR7 — the strokes overlay draws the curve; no separate panel beside it.
+  await expect(page.getByTestId('stroke-panel-curve')).toBeVisible();
+  await expect(page.getByTestId('force-curve-panel')).toBeHidden();
 
   await page.evaluate(() => window.dispatchEvent(new Event('test-drop')));
   const reconnect = page.getByRole('button', { name: 'Reconnect SmartRow' });
