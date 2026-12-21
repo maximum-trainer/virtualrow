@@ -927,6 +927,11 @@ adds 0.02–0.03 ms there.
   the same flags, but its own geometry) and has never been measured. A
   `GFX_ROUTE` needs a mocked rownative course and the water polygons
   from enrichment, as `visual/rr-regatta-routes.spec.ts` does.
+  **Started (2026-12-21):** `GFX_ROUTE` rides a recorded course offline,
+  but the lake does not reach the scene yet: the trimmed recording
+  classifies course 1 as a river, and the demo ride publishes the
+  fallback enrichment, not the imported one (graphics-quality-lab.md,
+  "Other routes"). Whether the second is an app bug is worth an issue.
 - A blind A/B page: two frames side by side, the rower picks one. That's the
   final judge for features the numbers disagree on. **Built (2026-12-21):**
   `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes

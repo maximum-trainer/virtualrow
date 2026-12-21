@@ -38,6 +38,7 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 | `GFX_SHOTS` | all | Comma-separated ids from [playwright/gfx/shots.ts](../playwright/gfx/shots.ts) |
 | `GFX_SURVEY` | — | `chase,side,high,…`: ten points along the demo route per view, at 640×360, instead of the catalogue. `phone`: the chase view portrait at a phone's pixel ratio, medium tier; `phone-low` the same on low. Use it to choose shots |
 | `GFX_SETTLE_MS` | 10000 | Forced-render settle time before the shutter |
+| `GFX_ROUTE` | demo | A recorded rownative course id (`1` = Lake Quinsigamond): its course and OSM features from the unit-test fixtures, no network. Shots and surveys ride it instead of the demo river. See "Other routes" for its limits |
 | `GFX_SURVEY_LIGHTING` | midday | `dawn`, `golden`, `overcast` or `dusk`: the survey at that time of day |
 | `GFX_SURVEY_POINTS` | all | `85,95`: only those survey points (ids end in the point), to bisect one frame |
 | `GFX_MOTION` | unset | `1`: no freeze, the demo ride rows live and the frame is caught mid-motion. For temporal effects (`taa`): judge ghosting and fading oars by eye; variants are not pixel-comparable |
@@ -145,3 +146,23 @@ JSON records what the page really drew at: `pixels.devicePixelRatio` and
 `pixels.backing` (the canvas's width and height). Phone runs from before
 2026-12-21 drew at ratio 1, a third to a half of the pixels, and are not
 comparable with later ones.
+
+## Other routes
+
+`GFX_ROUTE=<id>` imports a recorded rownative course through the Routes
+screen (`playwright/gfx/route.ts`) and rides the demo on it, offline: the
+course from `src/__tests__/fixtures/rownative/`, Overpass answered from
+`src/__tests__/fixtures/osm/<id>.json`, elevations a flat level. Each
+capture records `pixels.waterDetection` and `pixels.polygonWater`, so a run
+says what the water really drew as.
+
+Limits found on course 1, Lake Quinsigamond (2026-12-21, reports/gfx/lake1-3):
+the OSM recordings are trimmed to what the unit tests need (180 of 3,192
+elements), and on them the app's traced path classifies the course as a
+river (`waterBodyType: river`, no lake outlines) where the unit test, on
+the two-gate route, gets a lake. The ride itself then publishes the
+fallback enrichment (`enrichmentSource: fallback`), not the stored one, so
+the scene is a default-width ribbon. Measuring a lake needs a full
+recording of a lake course and the ride reading the imported route's
+enrichment; until then `GFX_ROUTE` gives the course's line and scenery,
+not its water.
