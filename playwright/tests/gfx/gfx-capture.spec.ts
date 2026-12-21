@@ -216,6 +216,13 @@ for (const variant of VARIANTS) {
           features: w['__VIRTUALROW_GFX_FEATURES'] ?? null,
           renderStats: w['__ROWER3D_RENDER_STATS'] ?? null,
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
+          // The landforms placed from the elevation grid, and how the
+          // scenery sits on the ground (#763 FR9, #886 FR5).
+          scenery: (() => {
+            const sc = w['__ROWER3D_SCENERY'] as { relief?: unknown; grounding?: unknown } | undefined;
+            const route = w['__ROWER3D_ROUTE'] as { spans?: unknown[]; ramps?: unknown[] } | undefined;
+            return sc ? { relief: sc.relief ?? null, grounding: sc.grounding ?? null, spans: route?.spans ?? null, ramps: route?.ramps ?? null } : null;
+          })(),
         };
       });
       const adapter = await page.evaluate(async () => {
@@ -239,6 +246,7 @@ for (const variant of VARIANTS) {
         pixels,
         features: probe.features,
         renderStats: probe.renderStats,
+        scenery: probe.scenery,
         health: probe.health,
         adapter,
         cost: {
