@@ -1556,6 +1556,8 @@ crack of sky (ot4). The chooser breaks a tie in the worse axis by the
 other. reports/gfx/ot5: the riverside slab in `chase-bank-golden` is one
 long block with window-sized windows. Cost with it (ot4): GPU +0.17-0.29
 ms in the bank and cockpit shots, +0.04 ms on the phone.
+Frame pacing with every flag on and the repeated buildings: all five
+tiers held (1.6 min of measured rowing each).
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
