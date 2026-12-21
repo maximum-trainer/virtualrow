@@ -57,10 +57,12 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * whether it is on it. v5: a segment with a sample on land is no longer on the
  * lake, and the lake keeps those samples (Phase 4, FR8). v6: bridge approaches
  * (#1323). v7: buildings keep OSM roof shape, colour and material, and
- * crossings their span (#1194).
+ * crossings their span (#1194). v8: a lake route's outlines are every water
+ * area it rows on, not only the lake ones (a bay or cut between two lakes was
+ * drawn as land).
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v7:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v8:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
