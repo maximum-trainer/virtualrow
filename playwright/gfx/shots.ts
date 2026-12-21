@@ -189,7 +189,7 @@ export const selectShots = (raw: string | undefined): readonly GfxShot[] => {
  * ten points per view, small and at midday, to choose catalogue shots from
  * (and to re-choose them when the demo route changes).
  */
-export const surveyShots = (raw: string | undefined): GfxShot[] | null => {
+export const surveyShots = (raw: string | undefined, lighting: GfxLighting = 'midday'): GfxShot[] | null => {
   if (!raw || raw.trim() === '') return null;
   const views = raw.split(',').map((v) => v.trim());
   const known: readonly GfxView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
@@ -210,14 +210,14 @@ export const surveyShots = (raw: string | undefined): GfxShot[] | null => {
   const desktop = known
     .filter((view) => views.includes(view))
     .flatMap((view) =>
-      points(view, () => ({ tier: 'high', lighting: 'midday', view, time: 12.5, viewport: { width: 640, height: 360 } })),
+      points(view, () => ({ tier: 'high', lighting, view, time: 12.5, viewport: { width: 640, height: 360 } })),
     );
   const phone = views.includes('phone')
-    ? points('phone', () => ({ tier: 'medium', lighting: 'midday', view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
+    ? points('phone', () => ({ tier: 'medium', lighting, view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
     : [];
   // `phone-low`: the same on the low tier, what a budget phone runs.
   const phoneLow = views.includes('phone-low')
-    ? points('phone-low', () => ({ tier: 'low', lighting: 'midday', view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
+    ? points('phone-low', () => ({ tier: 'low', lighting, view: 'chase', time: 12.5, viewport: PHONE, pixelRatio: PHONE_PIXEL_RATIO }))
     : [];
   return [...desktop, ...phone, ...phoneLow];
 };

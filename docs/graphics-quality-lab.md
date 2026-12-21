@@ -38,6 +38,7 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 | `GFX_SHOTS` | all | Comma-separated ids from [playwright/gfx/shots.ts](../playwright/gfx/shots.ts) |
 | `GFX_SURVEY` | — | `chase,side,high,…`: ten points along the demo route per view, at 640×360, instead of the catalogue. `phone`: the chase view portrait at a phone's pixel ratio, medium tier; `phone-low` the same on low. Use it to choose shots |
 | `GFX_SETTLE_MS` | 10000 | Forced-render settle time before the shutter |
+| `GFX_SURVEY_LIGHTING` | midday | `dawn`, `golden`, `overcast` or `dusk`: the survey at that time of day |
 | `GFX_SURVEY_POINTS` | all | `85,95`: only those survey points (ids end in the point), to bisect one frame |
 | `GFX_MOTION` | unset | `1`: no freeze, the demo ride rows live and the frame is caught mid-motion. For temporal effects (`taa`): judge ghosting and fading oars by eye; variants are not pixel-comparable |
 | `GFX_COST_FRAMES` | 60 | Frames sampled for GPU/CPU cost after the shot |
