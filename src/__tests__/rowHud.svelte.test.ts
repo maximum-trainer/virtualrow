@@ -99,8 +99,8 @@ describe('RowHud.svelte', () => {
     await fireEvent.click(control);
     expect(onPause).toHaveBeenCalledOnce();
 
-    await fireEvent.click(running.container.querySelector('.btn-activity-control--subtle') as HTMLButtonElement);
-    expect(onReset).toHaveBeenCalledOnce();
+    // #1608 FR2 — Reset left the live bar.
+    expect(running.queryByText(/Reset/)).toBeNull();
     await fireEvent.click(running.container.querySelector('.btn-end-workout') as HTMLButtonElement);
     expect(onEnd).toHaveBeenCalledOnce();
 
@@ -504,5 +504,47 @@ describe('RowHud stroke panel (#1607 FR4)', () => {
     localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: true }));
     const { queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1, forceCurve: [0, 100, 0] }));
     expect(queryByTestId('force-curve-panel')).toBeNull();
+  });
+});
+
+describe('RowHud pause card (#1608)', () => {
+  const summary = {
+    distanceM: 1234.4,
+    durationS: 300,
+    averagePace: 121.5,
+    averagePower: 190,
+    averageSpm: 26,
+    strokes: 130,
+    averageHr: 141,
+  };
+
+  it('AC2: no single tap on the live HUD resets the row', async () => {
+    const onReset = vi.fn();
+    const { container } = render(RowHud, props({ onReset }));
+    for (const button of Array.from(container.querySelectorAll('button'))) await fireEvent.click(button);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it('FR1: pausing shows the card with the row so far', () => {
+    const { getByTestId } = render(RowHud, props({ paused: true, pauseSummary: summary }));
+    const card = getByTestId('pause-card');
+    expect(card.getAttribute('role')).toBe('dialog');
+    expect(getByTestId('pause-card-figures').textContent).toContain('1234 m');
+    expect(getByTestId('pause-card-figures').textContent).toContain('2:01.5');
+    expect(document.activeElement).toBe(getByTestId('pause-card-resume'));
+  });
+
+  it('shows no card while running, or where the race hides Pause (FR4)', () => {
+    expect(render(RowHud, props({ paused: false, pauseSummary: summary })).queryByTestId('pause-card')).toBeNull();
+    expect(render(RowHud, props({ paused: true, controlsLocked: true, pauseSummary: summary })).queryByTestId('pause-card')).toBeNull();
+  });
+
+  it('End workout on the card still asks first in a race (#1513)', async () => {
+    const onEnd = vi.fn();
+    const { getByTestId, queryByTestId } = render(RowHud, props({ paused: true, pauseSummary: summary, onEnd, endConfirm: 'Leave the race?' }));
+    await fireEvent.click(getByTestId('pause-card-end'));
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(getByTestId('row-hud-end-confirm')).toBeTruthy();
+    expect(queryByTestId('pause-card')).toBeNull();
   });
 });
