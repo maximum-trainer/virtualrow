@@ -249,9 +249,12 @@ green (reports/gfx/turf1). Decode-time only, no GPU cost. A kit rebuild
 with the colour changed in `tier_c_ramps.py` would do the same without a
 flag once it graduates.
 
-The c02 road bridge's LOD0 builds its rail posts and never adds them to
-its parts; the HQ rung has its own, so it only shows past the HQ distance.
-Left for the next kit rebuild.
+The c02 road bridge's LOD0 builds a `railposts` solid and never adds it to
+its parts. Read closely, that solid is not posts: 200 × 13,600 × 250 mm bars
+laid across the whole deck every 4 m, 125 mm proud of the road. The rails
+are already solid 1.1 m walls, so the dead code is harmless and adding it
+would put twenty bumps across the roadway; it stays out. (Corrects an
+earlier note here that called it missing posts.)
 
 ### Phase 3: Terrain, with #762, 4–6 weeks
 
