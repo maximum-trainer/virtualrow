@@ -1757,7 +1757,9 @@ check shows the room.
 **3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
 the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
 `low-sun-lift`, and the high tier's metering at dusk. `low-clouds` (+0.05 ms on
-the low phone) has its page too (`decide/clouds/ab-26`).
+the low phone) has its page too (`decide/clouds/ab-26`). `treeline-cards` has
+`decide/treeline/ab-27` (cards against `kit-treeline`'s ellipsoids, on
+the phone, the side shot near the start and chase-bank-golden).
 
 **Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
 (90 s of rowing per tier) built once as shipped and once with
