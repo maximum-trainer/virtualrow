@@ -8,6 +8,8 @@ import { RouteService } from '../lib/adapters/routeService';
 import { WaterwayPathCache } from '../lib/adapters/waterwayPathCache';
 import type { WaterwayPathProvider } from '../lib/adapters/rownativeGeometry';
 import type { Coordinate } from '../lib/types/index';
+import type { LandscapeBundleSource } from '../lib/adapters/landscapeBundleLoader';
+import { coordinatesKey, type LandscapeBundleV1 } from '../lib/adapters/landscapeBundle';
 
 const gatePolygon = (order: number, lat: number, lon: number) => ({
   order,
@@ -44,7 +46,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-const setup = (provider: WaterwayPathProvider, name?: string) => {
+const setup = (provider: WaterwayPathProvider, name?: string, bundles?: LandscapeBundleSource) => {
   const routes = new RouteService();
   const memory = new Map<string, string>();
   const cache = new WaterwayPathCache(() => ({
@@ -62,6 +64,7 @@ const setup = (provider: WaterwayPathProvider, name?: string) => {
         routes.replaceRownativeGeometry(id, update),
       findRoute: (id: string) => routes.getRouteById(id),
       pathCache: cache,
+      ...(bundles ? { bundles } : {}),
     },
   );
   const events: RownativeGeometryEvent[] = [];
@@ -103,13 +106,54 @@ describe('rownative background waterway lookup (#750)', () => {
     expect(events.map((e) => e.kind)).toEqual(['tracing', 'settled']);
   });
 
-  it('does not look for a river on a lake', async () => {
-    const findPath = vi.fn();
-    const { service, events } = setup({ findPath }, 'Lake Bend Regatta');
+  // Course 237 (Tiber Upstream - Head of the Lake, Seattle) runs through the
+  // Montlake Cut: as a lake by name it got no walk, and its straight legs
+  // put the boat on grass (32 of 232 samples on land). A lake course is now
+  // walked too, and the walked line taken only when the straight one leaves
+  // the water; regatta lanes on water stay straight.
+  const ring = (points: Coordinate[]) => ({ type: 'way', tags: { natural: 'water' }, geometry: [...points, points[0]!].map((p) => ({ lat: p.lat, lon: p.lng })) });
+  /** Water only along the swinging river, 60 m either side. */
+  const RIVER_WATER = [ring([...RIVER.map((p) => ({ lat: p.lat, lng: p.lng - 0.0009 })), ...[...RIVER].reverse().map((p) => ({ lat: p.lat, lng: p.lng + 0.0009 }))])];
+  /** A lake holding both gates and everything between. */
+  const OPEN_LAKE = [ring([{ lat: 51.99, lng: -0.02 }, { lat: 51.99, lng: 0.02 }, { lat: 52.03, lng: 0.02 }, { lat: 52.03, lng: -0.02 }])];
+
+  it('walks a lake course whose straight legs cross land, and takes the walked line', async () => {
+    const { routes, service } = setup({ findPath: async () => RIVER, waterAround: () => RIVER_WATER }, 'Head of the Lake');
     const imported = await service.importCourseById('900');
-    expect(service.isTracing(imported.id)).toBe(false);
-    expect(findPath).not.toHaveBeenCalled();
-    expect(events).toEqual([]);
+    await service.geometrySettled(imported.id);
+    expect(routes.getRouteById(imported.id)!.geometrySource).toBe('osm-derived');
+  });
+
+  it('keeps the straight lanes of a lake course that stay on water', async () => {
+    const { routes, service } = setup({ findPath: async () => RIVER, waterAround: () => OPEN_LAKE }, 'Lake Bend Regatta');
+    const imported = await service.importCourseById('900');
+    await service.geometrySettled(imported.id);
+    const after = routes.getRouteById(imported.id)!;
+    expect(after.geometrySource).toBe('gate-chain');
+    expect(after.coordinates).toEqual(imported.coordinates);
+  });
+
+  it('judges a lake course by its bundle\'s water when the bundle gave the line', async () => {
+    const chain = courseFile().polygons.map((g) => ({ lat: (g.points[0]!.lat + g.points[2]!.lat) / 2, lng: (g.points[0]!.lon + g.points[2]!.lon) / 2 }));
+    const bundles: LandscapeBundleSource = {
+      load: async () => ({
+        bundle: { courseId: '900', waterway: { gatesKey: coordinatesKey(chain), path: RIVER }, water: RIVER_WATER } as unknown as LandscapeBundleV1,
+        status: 'bundle' as const,
+      }),
+    };
+    const live = vi.fn(async () => null);
+    const { routes, service } = setup({ findPath: live }, 'Head of the Lake', bundles);
+    const imported = await service.importCourseById('900');
+    await service.geometrySettled(imported.id);
+    expect(live).not.toHaveBeenCalled();
+    expect(routes.getRouteById(imported.id)!.geometrySource).toBe('osm-derived');
+  });
+
+  it('keeps the gate chain of a lake course when there is no water to judge by', async () => {
+    const { routes, service } = setup({ findPath: async () => RIVER }, 'Lake Bend Regatta');
+    const imported = await service.importCourseById('900');
+    await service.geometrySettled(imported.id);
+    expect(routes.getRouteById(imported.id)!.geometrySource).toBe('gate-chain');
   });
 
   it('holds the new line while the route is being rowed, and applies it when the row ends', async () => {

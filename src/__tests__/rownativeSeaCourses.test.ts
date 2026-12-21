@@ -58,11 +58,12 @@ describe('rownative import of sea and impossible courses (#756)', () => {
     expect(route.tags).toEqual(expect.arrayContaining(['open_water', 'coastal']));
   });
 
-  it('does not look for a river on a regatta course', async () => {
+  it('keeps a regatta course on its gate chain when the lookup finds no line', async () => {
     const findPath = vi.fn().mockResolvedValue(null);
     const { service } = setup(course('18', 'Munich Regatta'), { findPath });
     const route = await service.importCourseById('18');
-    expect(findPath).not.toHaveBeenCalled();
+    await service.geometrySettled(route.id);
+    expect(route.geometrySource).toBe('gate-chain');
     expect(route.tags).toContain('lake');
     expect(route.tags).not.toContain('coastal');
   });

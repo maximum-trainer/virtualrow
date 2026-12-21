@@ -482,9 +482,10 @@ describe('RownativeService', () => {
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes('overpass'))).toBe(false);
     });
 
-    it('does not ask for a waterway on a course its name says is a lake', async () => {
-      // The lookup costs about half a minute on a busy day and a lake has no
-      // centreline to follow.
+    it('imports a course its name says is a lake on its gate chain, without waiting for the water', async () => {
+      // A lake course is looked up in the background, like a river: its
+      // straight legs may cross land (course 237, the Montlake Cut). The
+      // import never waits for that lookup.
       const isolated = new RouteService();
       const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
@@ -499,7 +500,8 @@ describe('RownativeService', () => {
       const imported = await service.importCourseById('901');
 
       expect(imported.geometrySource).toBe('gate-chain');
-      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('overpass'))).toBe(false);
+      expect(service.isTracing(imported.id)).toBe(true);
+      await service.geometrySettled(imported.id);
     });
   });
 });
