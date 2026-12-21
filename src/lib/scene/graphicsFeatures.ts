@@ -90,6 +90,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'shore-foam-soft',
   'water-clouds-coarse',
   'water-ssr-cull',
+  'water-far-calm',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -303,6 +304,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'water-far-calm': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Far water mirrors the sky as a calmer surface, the way a pixel of it averages many slopes: no regular bright and dark bands across the middle distance at a low sun',
+  },
   'water-ssr-cull': {
     minTier: 'medium',
     phase: 6,
@@ -489,6 +496,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'shore-foam-soft': partial['shore-foam-soft'] === true,
   'water-clouds-coarse': partial['water-clouds-coarse'] === true,
   'water-ssr-cull': partial['water-ssr-cull'] === true,
+  'water-far-calm': partial['water-far-calm'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
