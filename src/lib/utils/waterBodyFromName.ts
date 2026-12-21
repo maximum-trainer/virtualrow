@@ -49,14 +49,19 @@ const VOCABULARY: ReadonlyArray<{ type: WaterBodyType; words: readonly string[] 
 ];
 
 /**
- * #756 FR3: clubs whose course names carry no water word but are all on the
- * sea. A name starting with one of these, and with no other water word, is
- * open water. Data, not code: add a club here.
+ * #756 FR3: clubs whose sea courses carry no water word, only the coastal
+ * places they run between. A name starting with the club's prefix and
+ * naming one of those places, with no other water word, is open water.
+ * Data, not code: add a club or a place here.
  *
  * Source: the rownative.icu course list, 2026-11-22 review (courses 175 and
- * 177, the CCRC coastal series on the Aberdeenshire coast).
+ * 177, the CCRC coastal series on the Aberdeenshire coast). The same club's
+ * course 179, Castle to Crane, is up the Clyde through Glasgow: the club
+ * alone does not say sea.
  */
-export const COASTAL_CLUB_PREFIXES: readonly string[] = ['CCRC -'];
+export const COASTAL_CLUB_COURSES: ReadonlyArray<{ prefix: string; places: readonly string[] }> = [
+  { prefix: 'CCRC -', places: ['stonehaven', 'catterline'] },
+];
 
 /**
  * Tokenise a name into words. Diacritics are folded first (AC3.5), then
@@ -79,6 +84,9 @@ export const waterBodyFromName = (name: string): WaterBodyType => {
   const fromWords = VOCABULARY.find(({ words: w }) => w.some((word) => words.has(word)))?.type;
   if (fromWords) return fromWords;
   const trimmed = name.trim().toUpperCase();
-  if (COASTAL_CLUB_PREFIXES.some((prefix) => trimmed.startsWith(prefix.toUpperCase()))) return 'open_water';
+  const coastal = COASTAL_CLUB_COURSES.some(
+    ({ prefix, places }) => trimmed.startsWith(prefix.toUpperCase()) && places.some((place) => words.has(place)),
+  );
+  if (coastal) return 'open_water';
   return 'unknown';
 };
