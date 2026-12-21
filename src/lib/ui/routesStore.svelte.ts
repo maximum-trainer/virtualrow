@@ -172,6 +172,20 @@ export class RoutesStore {
     this.#bundles = services.landscapeBundles;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
     this.#rownative?.onGeometryEvent?.((event) => this.#onGeometryEvent(event));
+    if (testSeamsEnabled()) window.__ROUTE_MAP_DATA_PENDING = () => this.mapDataPending();
+  }
+
+  /**
+   * What the selected route's map data still waits on: its line being traced,
+   * its enrichment loading, and the chunk streams of a long course (#1181).
+   * The gfx lab starts the ride at 0, so the scene attaches once with all of
+   * it; test mode does not rebuild when it lands late (#753 FR5).
+   */
+  mapDataPending(): number {
+    const id = this.selectedRoute?.id;
+    const tracing = id !== undefined && (this.#awaitingLine.has(id) || this.#rownative?.isTracing?.(id) === true);
+    const enriching = id !== undefined && this.routeEnrichmentLoading[id] === true;
+    return this.#chunkStreams + (tracing ? 1 : 0) + (enriching ? 1 : 0);
   }
 
   /**
@@ -461,6 +475,7 @@ export class RoutesStore {
     const key = `${route.id}|${coordinatesKey(route.coordinates ?? [])}`;
     if (this.#streamed.has(key)) return;
     this.#streamed.add(key);
+    this.#countChunkStream(1);
     void bundles
       .load(courseId)
       .then(async ({ bundle }) => {
@@ -471,7 +486,14 @@ export class RoutesStore {
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: full };
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => this.#countChunkStream(-1));
+  }
+
+  /** Chunk streams still open, for {@link mapDataPending}. */
+  #chunkStreams = 0;
+  #countChunkStream(step: 1 | -1): void {
+    this.#chunkStreams += step;
   }
 
   /**

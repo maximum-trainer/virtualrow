@@ -223,6 +223,8 @@ for (const variant of VARIANTS) {
           health: w['__VIRTUALROW_WEBGPU_HEALTH'] ?? null,
           // Which boats drew and from what: the player's mesh, the fleet and
           // the ghost ('scull' from the kit, or the 'placeholder').
+          // Which line the scene was built on (a background trace swaps it).
+          line: w['__SELECTED_ROUTE'] ?? null,
           boats: {
             boat: w['__ROWER3D_BOAT'] ?? null,
             fleet: (w['__ROWER3D_FLEET'] as { model?: unknown; length?: unknown } | undefined)?.model ?? null,
@@ -287,6 +289,7 @@ for (const variant of VARIANTS) {
         landscape: probe.landscape,
         enrichment: probe.enrichment,
         boats: probe.boats,
+        line: probe.line,
         health: probe.health,
         adapter,
         cost: {
