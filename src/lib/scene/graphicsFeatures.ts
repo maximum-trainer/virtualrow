@@ -87,6 +87,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'treeline-cards',
   'depth-near',
   'water-crest-ripples',
+  'shore-foam-soft',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -300,6 +301,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'shore-foam-soft': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Shore foam broken up by smooth noise and faded once it is under a pixel, not a dashed white line along a distant bank',
+  },
   'water-crest-ripples': {
     minTier: 'low',
     phase: 4,
@@ -465,6 +472,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
   'water-crest-ripples': partial['water-crest-ripples'] === true,
+  'shore-foam-soft': partial['shore-foam-soft'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

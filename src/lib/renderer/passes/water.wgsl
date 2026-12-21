@@ -177,6 +177,10 @@ const WATER_SWELL_CALM = 0.7;
 // so no facet is small enough to shimmer; past GLINT_FAR_M the broad lobe
 // and the glitter take over again.
 const GLINT_CELL_M = 0.06;
+// `shore-foam-soft` — the foam's noise scale (metres), and the pixel
+// footprint, as a share of the foam band, over which it fades out.
+const SOFT_FOAM_CELL_M = 1.2;
+const SOFT_FOAM_FADE = vec2<f32>(0.3, 0.8);
 const GLINT_CELL_PX = 6.0;
 const GLINT_TILT = 0.2;
 const GLINT_SHARPEN = 2.0;
@@ -443,10 +447,19 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // fresnel-body mix alone, as the review asked. The per-cell hash drives
   // both the band's width (via `jitteredShoreFoam`) and a brightness
   // speckle on top, so no camera sees a faceted edge.
-  let foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  var foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  var foamFade = 1.0;
+  // `shore-foam-soft` — 20 cm hash cells alias into a dashed line once the
+  // band is under a pixel: smooth metre-scale noise instead, and the foam
+  // fades as the pixel's footprint outgrows the band.
+  if (WATER_SOFT_FOAM) {
+    foamCell = waterNoise(in.worldXZ / SOFT_FOAM_CELL_M);
+    foamFade = 1.0 - smoothstep(SOFT_FOAM_FADE.x, SOFT_FOAM_FADE.y, glintFootprint / SHORE_FOAM_METRES);
+  }
   let foam = (1.0 - fx.tint.w)
     * jitteredShoreFoam(min(in.shore.x, in.shore.y), foamCell)
-    * (0.55 + 0.45 * foamCell);
+    * (0.55 + 0.45 * foamCell)
+    * foamFade;
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // #1183 FR4 — the finish line's chequered band, painted on the water so it
   // rides the waves; the surface's own sheen still shows a little through.

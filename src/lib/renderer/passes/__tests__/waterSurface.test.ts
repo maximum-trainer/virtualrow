@@ -415,3 +415,28 @@ describe('glitterHash wraps its cell', () => {
     expect(fn).toContain('sin(dot(w, vec2<f32>(127.1, 311.7)))');
   });
 });
+
+// `shore-foam-soft` — the shore foam's width and speckle came from a hash of
+// 20 cm cells: past ~30 m the band is under a pixel and the cells alias into
+// a dashed white line along the bank (chase-canal-midday). With the flag
+// they come from smooth noise on a metre scale, and the foam fades once its
+// band is narrower than the pixel's footprint.
+describe('shore foam (shore-foam-soft)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SOFT_FOAM: bool = false;\n');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'shore-foam-soft').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SOFT_FOAM: bool = true;\n');
+  });
+
+  it('takes the cell from smooth noise and fades the foam below a pixel', () => {
+    const branch = water.indexOf('if (WATER_SOFT_FOAM) {');
+    expect(branch).toBeGreaterThan(water.indexOf('var foamCell = glitterHash(floor(in.worldXZ / 0.2));'));
+    expect(water).toContain('foamCell = waterNoise(in.worldXZ / SOFT_FOAM_CELL_M);');
+    expect(water).toContain('foamFade = 1.0 - smoothstep(SOFT_FOAM_FADE.x, SOFT_FOAM_FADE.y, glintFootprint / SHORE_FOAM_METRES);');
+    expect(water).toContain('* foamFade;');
+  });
+});
