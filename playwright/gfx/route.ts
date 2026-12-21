@@ -103,6 +103,13 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     await page.route(`**/landscape/v1/${id}.json`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: landscape.bundle }),
     );
+    // A course longer than the chunking length keeps its scenery in chunks
+    // (<id>.c<n>.json): without them the lab rode it bare.
+    await page.route(new RegExp(`/landscape/v1/${id}\\.c\\d+\\.json$`), async (route) => {
+      const name = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+      const chunk = await publishedLandscapeFile(name);
+      return chunk === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: chunk });
+    });
   }
   // Enrichment fails as a whole without elevations: answer Open-Meteo with a
   // flat lake level, one value per point asked.
