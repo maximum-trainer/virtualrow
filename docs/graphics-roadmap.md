@@ -1540,6 +1540,8 @@ between. Median stretch 1.92 → 1.23, buildings past 2x 337 → 155 (most of
 the rest are the medium and large kit buildings, which have no rows yet).
 reports/gfx/ot2: GPU +0.12-0.18 ms in the bank shots, the deep blocks
 doubling their buildings' triangles.
+Frame pacing with every flag on, `osm-terraces` included: all five tiers
+held (1.6 min of measured rowing each).
 
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
