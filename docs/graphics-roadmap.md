@@ -1340,6 +1340,23 @@ Courses 61 (Boston), 179 (Glasgow) and 237 (Seattle) have a terrain grid
 and more relief than that: unchanged with the flag (flat61, flat179,
 flat237).
 
+### Scull fittings: built, measured, dropped (2026-12-21)
+
+The cockpit shot's hull reads as a plain white spike, and the LOD0 scull
+the player rows has none of the fittings the HQ rung carries (bow ball,
+breakwater, fin, stretcher shoes): `scripts/build_crew.py` adds them only
+`if HQ`, and the HQ scull GLB is never loaded for the player, because its
+export merges away the hair, hat and hand nodes the appearance picker
+switches. Tried: a `boat-fittings` flag with a V breakwater and a 4.4 cm
+bow ball built into LOD0 as `Fitting_*` nodes (+554 triangles, CadQuery
+2.8 in a scratch venv), hidden unless the flag is on. Measured
+(reports/gfx/fit1, fit2): nothing to see. The cockpit camera looks toward
+the bow, so the breakwater is behind it, and from the chase, stern and bow
+cameras a 4 cm fitting is a pixel. Reverted. What the cockpit view would
+need is a foredeck that is not one flat colour (a deck panel or a ridge
+line on the `Hull` itself), a change to the hull's own look rather than
+to its fittings.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
