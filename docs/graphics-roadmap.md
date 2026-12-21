@@ -1603,6 +1603,11 @@ shots), frames without a near card tree unchanged to the pixel, GPU within
 noise. At a foot of 0.75 it barely showed; at 0.55 a poplar's foot went
 near black, which #1185 had fought.
 
+The `treeline-cards` strip takes the same AO, each card from the crown or
+mound it sits on (`crownAo`): every crown lighter on top and darker at its
+foot, so the strip reads as crowns rather than one green wall (ta1, side
+shot by the strip). Same geometry, rungs +5 %, GPU within noise.
+
 ### Sine hashes at course coordinates (2026-12-21, fixed)
 
 The crested ripples showed faint straight streaks and sawtooth crest edges
