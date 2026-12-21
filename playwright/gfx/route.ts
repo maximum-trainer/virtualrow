@@ -1,0 +1,70 @@
+/**
+ * GFX_ROUTE — ride a recorded rownative course in the lab instead of the demo
+ * route (docs/graphics-quality-lab.md). The course and its OSM features come
+ * from the fixtures the unit tests use, so a run is the same every time and
+ * needs no network: `src/__tests__/fixtures/rownative/<id>.json` and the
+ * recorded Overpass elements in `src/__tests__/fixtures/osm/<id>.json`.
+ * Course 1 is Lake Quinsigamond, a lake with islands: its water draws through
+ * the polygon-water pass, which the demo river never reaches.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page } from '@playwright/test';
+import { isOverpassUrl } from '../tests/helpers/overpass';
+
+const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/__tests__/fixtures');
+
+/** The level the elevation stand-in gives every point (Lake Quinsigamond is at about 110 m). */
+const FLAT_ELEVATION_M = 110;
+
+/** The rownative ids that have both recordings. */
+export const gfxRoutes = (): string[] =>
+  fs.readdirSync(path.join(FIXTURES, 'osm'))
+    .filter((f) => f.endsWith('.json') && fs.existsSync(path.join(FIXTURES, 'rownative', f)))
+    .map((f) => f.slice(0, -5));
+
+/** Serve course `id`, its OSM recording and a flat elevation. */
+export async function serveGfxRoute(page: Page, id: string): Promise<void> {
+  if (!gfxRoutes().includes(id)) throw new Error(`GFX_ROUTE: no recorded course ${id} (have ${gfxRoutes().join(', ')})`);
+  const course = fs.readFileSync(path.join(FIXTURES, 'rownative', `${id}.json`), 'utf8');
+  const osm = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'osm', `${id}.json`), 'utf8')) as { elements: unknown[] };
+  await page.addInitScript(() => {
+    // The crash-watch fixture refuses the map hosts; Overpass is answered
+    // below, so let enrichment ask. Lake outlines on, as the debug panel does.
+    (window as unknown as { __E2E_ENRICHMENT_NETWORK?: boolean }).__E2E_ENRICHMENT_NETWORK = true;
+    (window as unknown as { __VIRTUALROW_LAKE_OUTLINES?: boolean }).__VIRTUALROW_LAKE_OUTLINES = true;
+    localStorage.setItem('virtualrow:debug:lakeOutlines', 'true');
+  });
+  await page.route(`**/rownative/courses/**/${id}.json`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: course }),
+  );
+  await page.route('**/rownative.icu/api/**', (route) => route.abort());
+  // Enrichment fails as a whole without elevations: answer Open-Meteo with a
+  // flat lake level, one value per point asked.
+  await page.route('**/api.open-meteo.com/v1/elevation**', (route) => {
+    const count = (new URL(route.request().url()).searchParams.get('latitude') ?? '').split(',').filter((v) => v !== '').length;
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ elevation: Array.from({ length: count }, () => FLAT_ELEVATION_M) }) });
+  });
+  const headers = { 'Access-Control-Allow-Origin': '*' };
+  const body = JSON.stringify({ elements: osm.elements });
+  await page.route((url) => isOverpassUrl(url), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers, body }),
+  );
+}
+
+/**
+ * Import course `id` through the Routes screen; the demo then rows it. On a
+ * narrow page "Routes" sits in the menu, so the import runs wide and the
+ * shot's own size comes back before the ride starts.
+ */
+export async function importGfxRoute(page: Page, id: string, viewport: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Routes', exact: true }).click();
+  await page.getByLabel('Rownative course import').waitFor({ state: 'visible' });
+  await page.getByLabel('Rownative course ID or link').fill(id);
+  await page.getByRole('button', { name: /^Import$/ }).click();
+  await expect(page.locator('.route-map-info-overlay h2')).toBeVisible({ timeout: 60_000 });
+  await page.setViewportSize(viewport);
+}

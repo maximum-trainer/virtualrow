@@ -11,6 +11,7 @@ import {
   waitForRideOutcome,
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
+import { importGfxRoute, serveGfxRoute } from '../../gfx/route';
 import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
@@ -46,6 +47,8 @@ const SHOTS = (surveyShots(process.env.GFX_SURVEY, surveyLighting(process.env.GF
   (s) => !process.env.GFX_SURVEY_POINTS || !s.id.startsWith('survey-') || process.env.GFX_SURVEY_POINTS.split(',').some((p) => s.id.endsWith(`-${p.trim()}`)),
 );
 const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
+/** GFX_ROUTE=<rownative id>: a recorded course instead of the demo route (`gfx/route.ts`). */
+const ROUTE = process.env.GFX_ROUTE?.trim() || null;
 const SETTLE_MS = Number(process.env.GFX_SETTLE_MS ?? 10_000);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 // GFX_MOTION=1: no freeze. The demo ride rows live, so the frame is caught
@@ -145,7 +148,13 @@ for (const variant of VARIANTS) {
       await pinGpuGovernor(page);
       await pinTier(page, shot.tier);
       await pinShot(page, shot, variant);
-      await startDemoRide(page);
+      if (ROUTE !== null) {
+        await serveGfxRoute(page, ROUTE);
+        await importGfxRoute(page, ROUTE, shot.viewport);
+        await startDemoRide(page, { inApp: true });
+      } else {
+        await startDemoRide(page);
+      }
 
       if ((await waitForRideOutcome(page, 60_000)) !== 'ready') {
         const health = await readHealth(page);
@@ -212,10 +221,14 @@ for (const variant of VARIANTS) {
       // canvas's backing store (the tier caps the ratio, #731).
       const pixels = await page.evaluate(() => {
         const c = document.querySelector<HTMLCanvasElement>('.rower3d-canvas-container canvas');
-        return { devicePixelRatio: window.devicePixelRatio, backing: c ? [c.width, c.height] : null };
+        // #493: whether the water drew as lake polygons or the ribbon.
+        const polygonWater = (window as unknown as { __ROWER3D_POLYGON_WATER?: unknown }).__ROWER3D_POLYGON_WATER ?? null;
+        const waterDetection = (window as unknown as { __ROWER3D_WATER_DETECTION?: unknown }).__ROWER3D_WATER_DETECTION ?? null;
+        return { devicePixelRatio: window.devicePixelRatio, backing: c ? [c.width, c.height] : null, polygonWater, waterDetection };
       });
       record({
         outcome: 'captured',
+        route: ROUTE ?? 'demo',
         pixels,
         features: probe.features,
         renderStats: probe.renderStats,
