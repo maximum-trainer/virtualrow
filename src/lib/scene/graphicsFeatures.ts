@@ -84,6 +84,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'glass-variety',
   'kit-launch-hull',
   'osm-terraces',
+  'treeline-cards',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -297,6 +298,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
+  'treeline-cards': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The distant treeline strip as leaf cards over solid cores (scripts/build-treeline-cards.mjs): a wood edge of leaves against the sky, not smooth ellipsoids, at the kit strip\'s triangle count',
+  },
   'osm-terraces': {
     // +0.17-0.29 ms in the bank shots on desktop high (docs/graphics-roadmap.md).
     minTier: 'high',
@@ -441,6 +448,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'glass-variety': partial['glass-variety'] === true,
   'kit-launch-hull': partial['kit-launch-hull'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
+  'treeline-cards': partial['treeline-cards'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

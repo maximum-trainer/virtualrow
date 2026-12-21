@@ -144,6 +144,15 @@ export const scullInstanceCount = (fleetCount: number): number =>
   2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0) + REMOTE_FLEET_CAPACITY;
 
 export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
+/**
+ * Whether a rung's UVs reach the pass: when the rung carries the atlas
+ * (a textured model, or a tier-F model drawn as leaf cards: `treeline-cards`)
+ * or it is a kit tree, whose UV lane holds the leaf codes. Without them a
+ * card rung draws its cards as solid squares. Pure.
+ */
+export const rungKeepsUvs = (id: string, rung: Pick<DecodedScenery, 'albedo'>): boolean =>
+  !!rung.albedo || sceneryFolderFor(id) === 'tier-e';
+
 export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };
 
 export interface SceneryLoaderDeps {
@@ -158,8 +167,8 @@ export interface SceneryLoaderDeps {
   facades?: boolean | undefined;
   /** `kit-ridges` — load the backdrop hills from their ridge build. */
   ridges?: boolean | undefined;
-  /** `kit-treeline` — load the distant treeline strip from its wood-edge build. */
-  treeline?: boolean | undefined;
+  /** `kit-treeline` — load the distant treeline strip from its wood-edge build; `'cards'` (`treeline-cards`) from its leaf-card build. */
+  treeline?: boolean | 'cards' | undefined;
   /** `kit-woodhill` — load the wooded hillside from its hill-under-a-wood build. */
   woodhill?: boolean | undefined;
   /** `kit-bridge-detail` — load the concrete road bridge from its detailed build. */
@@ -189,7 +198,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline === true, deps.woodhill === true, deps.bridgeDetail === true, deps.launchHull === true);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill === true, deps.bridgeDetail === true, deps.launchHull === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
@@ -460,7 +469,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       indices: decoded.indices,
       colors: decoded.colors,
       // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
-      ...(decoded.albedo || sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.uvs } : {}),
+      ...(rungKeepsUvs(id, decoded) ? { uvs: decoded.uvs } : {}),
       ...(decoded.albedo ? { textured: true } : {}),
       baseColor: decoded.baseColor,
       maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
@@ -495,7 +504,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               normals: decoded.lod1.normals,
               indices: decoded.lod1.indices,
               colors: decoded.lod1.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
+              ...(rungKeepsUvs(id, decoded.lod1) ? { uvs: decoded.lod1.uvs } : {}),
             },
           }
         : {}),
@@ -508,7 +517,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               normals: decoded.lod0_hq.normals,
               indices: decoded.lod0_hq.indices,
               colors: decoded.lod0_hq.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod0_hq.uvs } : {}),
+              ...(rungKeepsUvs(id, decoded.lod0_hq) ? { uvs: decoded.lod0_hq.uvs } : {}),
             },
           }
         : {}),

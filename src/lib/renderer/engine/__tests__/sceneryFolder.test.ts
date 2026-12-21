@@ -92,6 +92,37 @@ describe('sceneryAssetDirFor (kit-ridges)', () => {
   });
 });
 
+// `treeline-cards`: the treeline strip as leaf cards over solid cores
+// (scripts/build-treeline-cards.mjs), which `kit-treeline`'s ellipsoids
+// could not give it: from 50-70 m they read as topiary.
+describe('sceneryAssetDirFor (treeline-cards)', () => {
+  const none = new Set<string>();
+  const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+
+  it('loads the treeline strip from its card build while the flag is on, over kit-treeline', () => {
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, 'cards')).toBe('backdrop/treeline-cards');
+    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, false, 'cards')).toBe('scenery/tier-f');
+  });
+
+  it('ships every rung the kit has, none with more triangles than the kit rung', async () => {
+    const { glbTriangleCount } = await import('../../../utils/glbBounds');
+    for (const id of TREELINE_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      for (const f of rungs) {
+        const kit = glbTriangleCount(readFileSync(join(assets, 'scenery/tier-f', f)));
+        expect(glbTriangleCount(readFileSync(join(assets, 'backdrop/treeline-cards', f))), f).toBeLessThanOrEqual(kit);
+      }
+    }
+  });
+
+  it('names the shared leaf atlas, at a path that resolves from the strip\'s folder', () => {
+    const glb = readFileSync(join(assets, 'backdrop/treeline-cards', 'f45-treeline-strip.glb'));
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as { images: { uri: string }[] };
+    const uri = json.images[0]!.uri;
+    expect(new URL(uri, 'https://x/a/backdrop/treeline-cards/f45-treeline-strip.glb').pathname).toBe('/a/flora/leaf-cards.png');
+  });
+});
+
 describe('sceneryAssetDirFor (kit-treeline)', () => {
   const none = new Set<string>();
 
