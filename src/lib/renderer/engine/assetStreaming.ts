@@ -61,6 +61,7 @@ import GlbDecodeWorker from '../../scenery/glbDecodeWorker?worker';
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
 import { silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
+import { terraceOf } from '../../scenery/osmTerraces';
 import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
 import type { CameraRigState } from './camera';
@@ -383,7 +384,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // two of the start loader's in-flight slots, pushing a short row past
     // the #287 host cap of ~20 to 503s and failed ids.
     const manifest = await loadSceneryManifest();
-    const entry = manifest?.models[base];
+    // `osm-terraces` — a row of a kit building has the rungs its building has.
+    const entry = manifest?.models[base] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
     const hasLod = !!entry?.lod1;
     // #973 FR4 — HQ is loaded only on tiers whose cap enables it
     // (`drawSceneryHq`, high / extra-high), only for models the manifest

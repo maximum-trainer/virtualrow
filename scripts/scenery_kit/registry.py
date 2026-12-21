@@ -423,3 +423,8 @@ LOD1_MODELS.update({
     "r-142-weeks-footbridge": weeks_footbridge,
     "r-166-weeks-footbridge": weeks_footbridge_166,
 })
+
+# `osm-terraces` — two and three of a kit building side by side, built only
+# with SCENERY_TERRACE=1 (scripts/scenery_kit/tier_d_osm.py).
+from .tier_d_osm import TERRACE_MODELS  # noqa: E402
+MODELS.update(TERRACE_MODELS)

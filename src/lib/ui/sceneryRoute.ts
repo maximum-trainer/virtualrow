@@ -459,6 +459,8 @@ export const routeWaterEdgesMetres = (
 export interface EngineRouteOptions {
   /** `relief-wooded` — see `HorizonReliefInput.woodedWhereUnmapped`. */
   reliefWooded?: boolean;
+  /** `osm-terraces` — a long OSM footprint takes a row of the kit building. */
+  osmTerraces?: boolean;
 }
 
 export const toEngineRoute = (
@@ -1016,7 +1018,7 @@ export const toEngineRoute = (
     const kept = course
       ? rankBuildingsByVisibility(buildings, course, caps.maxBuildingsPerKm)
       : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
-    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP);
+    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP, { terraces: options.osmTerraces === true });
     for (const group of kitGroups) {
       const instances = group.instances.map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
@@ -1139,6 +1141,7 @@ interface EngineRouteCacheEntry {
   tier: PerformanceMode;
   landscape: Landscape | null;
   reliefWooded: boolean;
+  osmTerraces: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1154,6 +1157,7 @@ export const toEngineRouteCached = (
   const enr = enrichment ?? null;
   const land = landscape ?? null;
   const reliefWooded = options.reliefWooded === true;
+  const osmTerraces = options.osmTerraces === true;
   const hit = engineRouteCache.find(
     (e) =>
       e.routeId === route.id &&
@@ -1162,10 +1166,11 @@ export const toEngineRouteCached = (
       e.enrichment === enr &&
       e.tier === tier &&
       e.landscape === land &&
-      e.reliefWooded === reliefWooded,
+      e.reliefWooded === reliefWooded &&
+      e.osmTerraces === osmTerraces,
   );
   if (hit) return hit.result;
-  const result = toEngineRoute(route, enr, tier, land, { reliefWooded });
+  const result = toEngineRoute(route, enr, tier, land, { reliefWooded, osmTerraces });
   engineRouteCache.unshift({
     routeId: route.id,
     distance: route.distance,
@@ -1174,6 +1179,7 @@ export const toEngineRouteCached = (
     tier,
     landscape: land,
     reliefWooded,
+    osmTerraces,
     result,
   });
   engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);

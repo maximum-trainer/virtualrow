@@ -285,6 +285,7 @@
       routeForFlatHorizon(
         toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, {
           reliefWooded: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['relief-wooded'],
+          osmTerraces: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['osm-terraces'],
         }),
         readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['flat-horizon'],
       ),

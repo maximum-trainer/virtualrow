@@ -18,12 +18,19 @@
 
 import type { SceneryModelFootprint, SceneryManifest } from '../utils/sceneryManifest';
 import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
+import { terraceFootprint, terraceOf } from './osmTerraces';
 
 export type FootprintLookup = (modelId: string) => SceneryModelFootprint | null;
 
 /** The generated footprint map, available synchronously at import time. */
-export const BUILT_IN_FOOTPRINT_LOOKUP: FootprintLookup = (modelId: string) =>
-  SCENERY_FOOTPRINTS[modelId] ?? null;
+export const BUILT_IN_FOOTPRINT_LOOKUP: FootprintLookup = (modelId: string) => {
+  const own = SCENERY_FOOTPRINTS[modelId];
+  if (own) return own;
+  // `osm-terraces` — a row of a kit building has its footprint, n times as long.
+  const row = terraceOf(modelId);
+  const kit = row ? SCENERY_FOOTPRINTS[row.kit] : undefined;
+  return row && kit ? terraceFootprint(kit, row.count) : null;
+};
 
 /** Category-level fallback radius in scene metres when the manifest has none. */
 export const FALLBACK_RADIUS_BY_PREFIX: Record<string, number> = {

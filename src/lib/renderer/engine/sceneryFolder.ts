@@ -4,6 +4,7 @@
  * run generated (`r-<course>-<name>`, #449 FR5) under its course id.
  */
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
+import { terraceOf } from '../../scenery/osmTerraces';
 
 const GENERATED = /^r-(\d+)-/;
 
@@ -79,6 +80,8 @@ export const sceneryAssetDirFor = (
   launchHull = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
+  // `osm-terraces`: a row of a kit building; its id is only asked for with the flag on.
+  if (terraceOf(id)) return 'buildings/terraces';
   // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
   // rower sees, not only the street front (`SCENERY_FACADES=1
   // scripts/build_scenery.py`), served beside the kit with the same rungs.

@@ -240,3 +240,31 @@ describe('OSM look on the kit pick (#1194 FR3)', () => {
     expect((brick.instance.materialCode! % 32) - 1).toBe(0);
   });
 });
+
+// `osm-terraces`: a 21 x 6 m house footprint drew the 7 m kit house three
+// times as wide, its windows as slots. With the flag it is three houses in a
+// row, each at its own width; a footprint long in depth turns the row.
+describe('buildingSpecToKitInstance (osm-terraces)', () => {
+  const long = { x: 0, z: 0, halfWidth: 10.5, halfDepth: 3, height: 5.5, tagKind: 'house', yaw: 0.25 } satisfies BuildingSpec;
+
+  it('stands a row of the kit building in a long footprint, each house unstretched', () => {
+    const { assetId, instance } = buildingSpecToKitInstance(long, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3');
+    expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
+    expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
+    expect(instance.rotationY).toBe(0.25);
+  });
+
+  it('turns the row a quarter where the footprint is long in depth', () => {
+    const { assetId, instance } = buildingSpecToKitInstance({ ...long, halfWidth: 3, halfDepth: 10.5 }, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3');
+    expect(instance.rotationY).toBeCloseTo(0.25 + Math.PI / 2, 9);
+    expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
+    expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
+  });
+
+  it('keeps today\'s stretched model with the flag off, and for a kit building with no terraces', () => {
+    expect(buildingSpecToKitInstance(long, KIT_LOOKUP).assetId).toBe('d-osm-house-small');
+    expect(buildingSpecToKitInstance({ ...long, tagKind: 'church', height: 40 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-church-large');
+  });
+});
