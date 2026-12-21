@@ -1902,6 +1902,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 | `water-open-edges` | low | A line of shore foam across open water where an out-and-back's legs overlap (course 257) | none measurable |
 | `depth-near` | low | Thin far detail (a bridge's railing) merging into what stands behind it: depth five times finer off the cockpit | within ±0.04 ms |
 | `shore-foam-soft` | low | A dashed white line along a distant bank, the shore foam's cells aliasing | +0.01 ms |
+| `water-flat-strip` | basic | The swell folded the river along the strip's long triangles: straight lines across the water, a hard seam through the reflections at the bow in the side view (seam-bow), the stern dipping under the water in the stern view. Moved here from group 3: the swell's roll was only those folds, and with them gone the chase views match (ss1) | GPU unchanged (flat2) |
 
 **2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
@@ -1927,7 +1928,7 @@ with it. Proposed `minTier: 'high'`, to come down a tier once the phone
 check shows the room.
 
 **3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
-the exposure re-key): `water-flat-strip`, `taa-sharpen`, `water-glint`,
+the exposure re-key): `taa-sharpen`, `water-glint`,
 `low-sun-lift`, and the high tier's metering at dusk. `low-clouds` (+0.05 ms on
 the low phone) has its page too (`decide/clouds/ab-26`). `treeline-cards` has
 `decide/treeline/ab-27` (cards against `kit-treeline`'s ellipsoids, on
@@ -1935,6 +1936,7 @@ the phone, the side shot near the start and chase-bank-golden).
 `water-crest-ripples` (+0.01 ms) has `decide/ripples/ab-28`: crisper
 near water, a little embossed right under the camera.
 `water-far-calm` (no cost) has `decide/farwater/ab-29`.
+`water-flat-strip` moved to group 1 (ss1, seam-bow); its page `decide/water/ab-21` stays for a second opinion.
 `water-clouds-coarse` and `water-ssr-cull` save time with no visible
 change: group 1 once the phone check is done.
 
