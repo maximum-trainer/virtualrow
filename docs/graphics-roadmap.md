@@ -1590,6 +1590,19 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### The start on a phone (`phone-start-medium`, 2026-12-21)
+
+A catalogue shot for what every session opens on: the Charles demo at
+0.4 % of the way, phone viewport, medium tier, which loads no HQ rungs
+(`drawSceneryHq` is high and up). Looking for the kit boathouses, whose
+LOD0 is 88-276 triangles (b03 / b02 / b01; HQ 1,480-6,344), the rung every
+phone draws. The frame (reports/gfx/bh2) shows no boathouse: the long
+brown block on the left is an OSM house stretched along its footprint
+(`osm-terraces` was off in that stack), the green wedge on the right a
+bridge ramp. The boathouses' LOD0 stays a candidate for a phone-first
+rebuild once a shot shows one. The CadQuery build lives again in
+`reports/gfx/build/cqvenv` (git-ignored).
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a
