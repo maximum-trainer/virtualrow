@@ -99,6 +99,12 @@ export interface GovernorSample {
 /** #1187 FR6 — the warm-up GPU p95 at full scale (null without timestamps) and the budget it is held to. */
 export interface ProbeResult {
   readonly p95Ms: number | null;
+  /**
+   * #1629 — the warm-up's median. The device check picks tiers from it: a
+   * few upload frames in the first seconds of a scene set the p95, not what
+   * the scene costs to draw (laptop, Intel gen-9: median 32–39 ms, p95 50–64).
+   */
+  readonly p50Ms?: number | null;
   readonly budgetMs: number;
 }
 
@@ -241,6 +247,16 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   const displayBudget = (): number => Math.max(TARGET_FRAME_MS, Math.min(displayMs(), MAX_DISPLAY_INTERVAL_MS));
   const budget = (): number => (timed ? displayBudget() : displayBudget() * FALLBACK_TOLERANCE);
 
+  const percentileSince = (since: number, q: number): number | null => {
+    let n = 0;
+    for (let i = 0; i < count; i++) {
+      if ((times[i] ?? 0) >= since) scratch[n++] = costs[i] ?? 0;
+    }
+    if (n === 0) return null;
+    const view = scratch.subarray(0, n);
+    view.sort();
+    return view[Math.min(n - 1, Math.max(0, Math.ceil(q * n) - 1))] ?? null;
+  };
   const p95Since = (since: number): number | null => {
     let n = 0;
     for (let i = 0; i < count; i++) {
@@ -356,7 +372,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         if (!timed) {
           if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) {
             probing = false;
-            probeResult = { p95Ms: null, budgetMs: budget() };
+            probeResult = { p95Ms: null, p50Ms: null, budgetMs: budget() };
           }
           return null;
         }
@@ -366,7 +382,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
-        probeResult = { p95Ms: p95, budgetMs: budget() };
+        probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget() };
         if (p95 === null || p95 <= budget()) return null;
         probeTierDrop = canDropTier;
         let target = RENDER_SCALE_STEPS.length - 1;

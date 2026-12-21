@@ -319,10 +319,27 @@ describe('GPU-time governor (#1187 FR5)', () => {
       expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
     });
 
+    // #1629 — laptop, 21 Dec: Intel's medium warm-up had a median of 32–39 ms
+    // but a p95 of 50–64 ms from a few ~70 ms upload frames. The tier search
+    // reads the median; the p95 still drives the governor's own scale step.
+    it('reports the warm-up median beside its p95', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 30, cpuMs: 0 });
+        t += 16.7;
+        i += 1;
+      }
+      expect(g.probeResult?.p95Ms).toBe(70);
+      expect(g.probeResult?.p50Ms).toBe(30);
+    });
+
     it('reports an untimed warm-up as null', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
       expect(g.probeResult?.p95Ms).toBeNull();
+      expect(g.probeResult?.p50Ms).toBeNull();
     });
 
     // Laptop, 11 Dec (90bede5f): each candidate scene's governor started with

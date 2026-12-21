@@ -314,7 +314,7 @@
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
           ...(onWarmupCost
             ? {
-                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => {
+                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number }) => {
                   if (mine === generation) onWarmupCost(cost);
                 },
               }

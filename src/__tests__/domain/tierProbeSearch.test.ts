@@ -170,3 +170,32 @@ describe('the tier probe search, predicted from RENDER_BUDGET gpuMs (#1629)', ()
     );
   });
 });
+
+/**
+ * #1629 — laptop pass 2 (21 Dec, Intel gen-9, 60 Hz panel). Medium's slow
+ * frames hid the display rate (its scene was judged against 34 ms, basic's
+ * against 16.7 ms), and a few ~70 ms upload frames set medium's p95.
+ */
+describe('the tier probe search reads the warm-up honestly (#1629 laptop pass 2)', () => {
+  const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
+
+  it('judges every scene against the fastest display reading, not the one each scene happened to see', () => {
+    const results: TierCost[] = [
+      { tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 },
+      { tier: 'basic', p95Ms: 15.7, p50Ms: 13.6, budgetMs: 1000 / 60 },
+    ];
+    // Basic fits; low predicted 20.4 ms against 16.7 is a near miss: build it.
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'low' });
+  });
+
+  it('reads the warm-up median, so upload spikes do not fail a tier that fits', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 63, p50Ms: 9, budgetMs: 1000 / 60 }];
+    // Median 9 ms: medium fits, extra-high predicted 18 ms is a near miss.
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'high' });
+  });
+
+  it('falls back to the p95 when a scene has no median', () => {
+    const results: TierCost[] = [{ tier: 'medium', p95Ms: 30, budgetMs: 1000 / 60 }];
+    expect(nextTierProbe('medium', results, W)).toEqual({ kind: 'try', tier: 'basic' });
+  });
+});

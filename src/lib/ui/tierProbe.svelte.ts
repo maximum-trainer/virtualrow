@@ -26,6 +26,8 @@ export const RENDER_BUDGET_TIER_WEIGHTS: TierCostWeights = Object.fromEntries(
 
 export interface WarmupCost {
   readonly p95Ms: number | null;
+  /** #1629 — the warm-up median, which the search reads when given. */
+  readonly p50Ms?: number | null | undefined;
   readonly budgetMs: number;
 }
 
@@ -97,7 +99,7 @@ export class TierProbe {
       this.active = false;
       return;
     }
-    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, budgetMs: cost.budgetMs });
+    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, p50Ms: cost.p50Ms, budgetMs: cost.budgetMs });
     this.#advance();
   }
 

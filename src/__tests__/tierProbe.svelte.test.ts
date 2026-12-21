@@ -198,3 +198,17 @@ describe('the device check reports what it measured (#1629, laptop AC1)', () => 
     });
   });
 });
+
+describe('the device check reads the warm-up median (#1629 laptop pass 2)', () => {
+  it('keeps the median with each result and picks from it', () => {
+    const { probe } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS });
+    probe.begin();
+    // Intel gen-9 on a 60 Hz panel: medium's slow frames read the screen as 34 ms.
+    probe.report({ p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 });
+    expect(probe.results[0]).toEqual({ tier: 'medium', p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 });
+    expect(probe.tier).toBe('low'); // predicted 29 ms against 34
+    // Low runs at the screen's real 60 Hz: every scene is now judged against 16.7 ms.
+    probe.report({ p95Ms: 26, p50Ms: 21, budgetMs: B });
+    expect(probe.tier).toBe('basic'); // predicted 14 ms
+  });
+});
