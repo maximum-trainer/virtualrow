@@ -1235,7 +1235,7 @@ smear (reports/gfx/look3). Four causes, three of them ruled out:
   lattice, crest-bent or not (reports/gfx/rip1-3). `water-fine-ripples` is now
   the closed-form gradient of three rotated octaves of value noise (16, 9 and
   5 cm cells, drifting downwind) at slope 0.12, fading out from 6 to 22 m
-  (`plan/waterRipples.ts`, compiled into the water strip only). It reads as a
+  (`plan/waterRipples.ts`, in the water pipeline the strip and the lake polygons share). It reads as a
   ruffled surface on the phone and breaks up the banding close in on the
   desktop shots too; the white cloud smears beside the stern are gone
   (rip4, rip5). +0.03 to +0.05 ms GPU over the catalogue.

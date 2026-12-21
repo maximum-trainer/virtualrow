@@ -349,7 +349,7 @@ describe('centimetre ripples under the camera (water-fine-ripples)', () => {
     expect(water).toContain('g = g + waterRippleNoise(in.worldXZ, frame.time, length(fwidth(in.worldXZ)), WATER_RIPPLE_SLOPE * rippleNear(camDist) * chopScale);');
   });
 
-  it('compiles the ripple module into the water strip only', async () => {
+  it('compiles the ripple module into the shared water pipeline (strip and lake polygons)', async () => {
     const src = read('water.ts');
     expect(src).toContain('WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl');
   });
