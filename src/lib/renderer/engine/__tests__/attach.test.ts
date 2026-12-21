@@ -1797,7 +1797,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('Scenario: the warm-up probe finds 30 ms over the 60 Hz budget: it softens, and keeps the tier (30 fps at 85%, #1629)', async () => {
+  it('Scenario: the warm-up probe finds 30 ms over the 60 Hz budget: it softens, and keeps the tier (30 fps, #1629)', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 30;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
     rowFor(renderer, 3_000);
@@ -1807,7 +1807,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('Scenario: the warm-up probe finds 50 ms, a miss of 30 fps even at 85%, so the next row on auto starts a tier lower', async () => {
+  it('Scenario: the warm-up probe finds 50 ms, a miss of 30 fps, so the next row on auto starts a tier lower', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 50;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
     rowFor(renderer, 3_000);

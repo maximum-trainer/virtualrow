@@ -24,7 +24,7 @@ import {
   type TierCostWeights,
   type TierProbePolicy,
 } from '../domain/tierProbeSearch';
-import { AUTO_TIER_FRAME_MS, AUTO_TIER_RENDER_SCALE } from '../renderer/plan/gpuGovernor';
+import { AUTO_TIER_FRAME_MS } from '../renderer/plan/gpuGovernor';
 import { RENDER_BUDGET } from '../renderer/renderBudget';
 
 /** #1629 — each tier's `RENDER_BUDGET.gpuMs`: what its scene costs the GPU against the others. */
@@ -60,11 +60,8 @@ export interface TierProbeOptions {
   readonly clearTimer?: (handle: unknown) => void;
 }
 
-/** #1629 (Dan, 21 Dec) — Auto aims for 30 fps, and a tier may be drawn at 85% to get there. */
-export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = {
-  minBudgetMs: AUTO_TIER_FRAME_MS,
-  renderScale: AUTO_TIER_RENDER_SCALE,
-};
+/** #1629 (Dan, 21 Dec) — Auto aims for 30 fps; the in-row governor may still soften to chase the display. */
+export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = { minBudgetMs: AUTO_TIER_FRAME_MS };
 
 /** #1629 — what the device check measured, and the tier it kept (null until it has). */
 export interface TierProbeSnapshot {

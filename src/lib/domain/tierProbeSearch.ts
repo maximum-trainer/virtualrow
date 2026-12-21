@@ -56,15 +56,13 @@ export const PREDICTION_MARGIN = 1.35;
 
 /**
  * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's target: every
- * scene is held to at least `minBudgetMs`, and a tier fits when its cost drawn
- * at `renderScale` (pixel-bound: cost × scale²) is inside that budget.
+ * scene is held to at least `minBudgetMs`, measured as drawn at full scale.
  */
 export interface TierProbePolicy {
   readonly minBudgetMs: number;
-  readonly renderScale: number;
 }
 
-const NO_POLICY: TierProbePolicy = { minBudgetMs: 0, renderScale: 1 };
+const NO_POLICY: TierProbePolicy = { minBudgetMs: 0 };
 
 /** The next tier to build, or the tier to keep. `results` are in the order they were probed. */
 export const nextTierProbe = (
@@ -114,18 +112,17 @@ const predictedStep = (
   // scene's own rAF intervals only make the screen look slower than it is.
   // Never under the policy's floor (Auto: 30 fps).
   const budgetMs = Math.max(policy.minBudgetMs, Math.min(...results.map((r) => r.budgetMs)));
-  const soften = policy.renderScale * policy.renderScale;
   let lo = -1;
   let hi: number = PROBE_TIERS.length;
   for (const r of results) {
-    if (fitsWithin(r, budgetMs / soften)) lo = Math.max(lo, rank(r.tier));
+    if (fitsWithin(r, budgetMs)) lo = Math.max(lo, rank(r.tier));
     else hi = Math.min(hi, rank(r.tier));
   }
   const keep = (): TierProbeStep => ({ kind: 'pick', tier: PROBE_TIERS[Math.max(0, lo)] ?? 'basic', measured: true });
   const tried = new Set(results.map((r) => r.tier));
   const candidates = PROBE_TIERS.filter((t) => rank(t) > lo && rank(t) < hi && !tried.has(t));
   if (candidates.length === 0) return keep();
-  const predict = (t: ProbeTier): number => (lastMs * soften * weights[t]) / weights[last.tier];
+  const predict = (t: ProbeTier): number => (lastMs * weights[t]) / weights[last.tier];
   const fitting = candidates.filter((t) => predict(t) <= budgetMs);
   const jump = fitting[fitting.length - 1];
   if (jump !== undefined) return { kind: 'try', tier: jump };

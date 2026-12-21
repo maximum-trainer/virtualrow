@@ -72,18 +72,16 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.steps).toBe(4);
   });
 
-  it('#1629 — a row that would hold 30 fps at 85% keeps its tier: the ladder ends without a drop', () => {
+  it('#1629 — laptop pass 3: Intel high at 0.7 costing 22–26 ms holds 30 fps, so the ladder ends without a drop', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
-    // 20 ms at 0.7 is over a 60 Hz frame; at 85% it would be 20 × (0.85 / 0.7)² = 29.5 ms, inside 33.3 ms.
-    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 20, cpuMs: 0 });
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 26, cpuMs: 0 });
     expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade']);
     expect(g.tierDropDue).toBe(false);
   });
 
-  it('#1629 — a row that would miss 30 fps at 85% still drops a tier', () => {
+  it('#1629 — a row that misses 30 fps even at the lowest scale still drops a tier', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
-    // 25 × (0.85 / 0.7)² = 36.9 ms.
-    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 25, cpuMs: 0 });
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 36, cpuMs: 0 });
     expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
   });
 
@@ -285,15 +283,16 @@ describe('GPU-time governor (#1187 FR5)', () => {
       return { g, actions };
     };
 
-    it('Scenario: 30 ms at medium is over the 60 Hz budget, so it softens, but holds 30 fps at 85% and keeps its tier (#1629)', () => {
+    it('Scenario: 30 ms at medium is over the 60 Hz budget, so it softens, but holds 30 fps and keeps its tier (#1629)', () => {
       const { g } = probe(30);
       expect(g.renderScale).toBeLessThan(1);
       expect(g.probeTierDrop).toBe(false);
     });
 
-    it('Scenario: 50 ms at medium misses 30 fps even at 85%, so the next row starts a tier lower (#1629)', () => {
-      // 50 × 0.85² = 36 ms > 33.3 ms.
-      const { g } = probe(50);
+    it('Scenario: 36 ms at medium misses 30 fps, so the next row starts a tier lower (#1629)', () => {
+      // Measured at full scale, as drawn: no credit for a softer picture (laptop pass 3:
+      // Intel gen-9 at 0.7 still cost 22–26 ms, far above the pixel-count guess).
+      const { g } = probe(36);
       expect(g.probeTierDrop).toBe(true);
     });
 
@@ -302,8 +301,8 @@ describe('GPU-time governor (#1187 FR5)', () => {
       let t = 0;
       let i = 0;
       while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
-        // Median 38 ms (×0.85² = 27.5 ms), with one 70 ms upload frame in ten.
-        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 38, cpuMs: 0 });
+        // Median 30 ms, with one 70 ms upload frame in ten.
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 30, cpuMs: 0 });
         t += 16.7;
         i += 1;
       }

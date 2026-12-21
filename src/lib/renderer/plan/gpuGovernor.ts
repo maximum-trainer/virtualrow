@@ -28,19 +28,18 @@ export const CPU_WINDOW_MS = 2_000;
 export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's frame target
- * when it picks a tier. The render scale still chases the display, but a tier
- * is only given up (the warm-up probe's drop, the ladder's last step, and the
- * device check's search) when it misses 30 fps even at {@link AUTO_TIER_RENDER_SCALE}.
+ * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's frame target.
+ * The render scale still chases the display, but a tier is only given up (the
+ * warm-up probe's drop, the ladder's last step, and the device check's search)
+ * when its frame, as measured, misses 30 fps. No credit is given for drawing
+ * smaller before it happens: on Intel gen-9 (laptop pass 3) high still cost
+ * 22–26 ms at 0.7 scale, far more than the pixel count says.
  */
 export const AUTO_TIER_FRAME_MS = 1000 / 30;
 
-/** #1629 — the render scale a tier may be drawn at and still count as fitting. */
-export const AUTO_TIER_RENDER_SCALE = 0.85;
-
-/** #1629 — whether a frame costing `gpuMs` at full scale holds the Auto target at its softened scale. */
+/** #1629 — whether a measured frame of `gpuMs` holds Auto's target (or the display, when slower). */
 export const holdsAutoTarget = (gpuMs: number, budgetMs: number): boolean =>
-  gpuMs * AUTO_TIER_RENDER_SCALE * AUTO_TIER_RENDER_SCALE <= Math.max(budgetMs, AUTO_TIER_FRAME_MS);
+  gpuMs <= Math.max(budgetMs, AUTO_TIER_FRAME_MS);
 
 /** The rolling window the p95 is read over, and the least time between steps. */
 export const GOVERNOR_WINDOW_MS = 5_000;
@@ -289,10 +288,8 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let ladderSpent = false;
   const dropTier = (nowMs: number, p95?: number): GovernorAction | null => {
     clear(nowMs);
-    // #1629 — the ladder is spent but the frame would still hold 30 fps at
-    // 85% (pixel-bound: cost scales with the pixel count): keep the tier.
-    const scale = RENDER_SCALE_STEPS[scaleIndex] ?? 1;
-    const holds = p95 !== undefined && holdsAutoTarget((p95 / (scale * scale)), budget());
+    // #1629 — the ladder is spent but the frame, as drawn now, holds 30 fps: keep the tier.
+    const holds = p95 !== undefined && holdsAutoTarget(p95, budget());
     if (!canDropTier || holds) {
       ladderSpent = true;
       return null;
@@ -403,8 +400,8 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         const p95 = p95Since(windowStart);
         probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget() };
         if (p95 === null || p95 <= budget()) return null;
-        // #1629 — the tier stays while its median holds 30 fps at 85%; the
-        // scale below still chases the display.
+        // #1629 — the tier stays while its median holds 30 fps; the scale
+        // below still chases the display.
         probeTierDrop = canDropTier && !holdsAutoTarget(probeResult.p50Ms ?? p95, budget());
         let target = RENDER_SCALE_STEPS.length - 1;
         for (let i = scaleIndex + 1; i < RENDER_SCALE_STEPS.length; i++) {

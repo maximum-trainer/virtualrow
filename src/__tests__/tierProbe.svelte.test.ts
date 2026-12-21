@@ -213,18 +213,17 @@ describe('the device check reads the warm-up median (#1629 laptop pass 2)', () =
   });
 });
 
-describe("Auto's 30 fps / 85% target (#1629, Dan 21 Dec)", () => {
-  it('is 33.3 ms at 85% resolution', () => {
+describe("Auto's 30 fps target (#1629, Dan 21 Dec)", () => {
+  it('is 33.3 ms', () => {
     expect(AUTO_TIER_PROBE_POLICY.minBudgetMs).toBeCloseTo(1000 / 30, 5);
-    expect(AUTO_TIER_PROBE_POLICY.renderScale).toBe(0.85);
   });
 
-  it("Intel gen-9 at a 38.6 ms medium median (laptop pass 2) keeps medium once high misses", () => {
+  it('Intel gen-9 (laptop pass 3, run 1): medium at 30.6 ms fits, high at 41.5 ms does not: keeps medium', () => {
     const { probe, picks } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, policy: AUTO_TIER_PROBE_POLICY });
     probe.begin();
-    probe.report({ p95Ms: 63.2, p50Ms: 38.6, budgetMs: 34 });
+    probe.report({ p95Ms: 57.4, p50Ms: 30.6, budgetMs: 34 });
     expect(probe.tier).toBe('high');
-    probe.report({ p95Ms: 80, p50Ms: 52, budgetMs: B });
+    probe.report({ p95Ms: 57.7, p50Ms: 41.5, budgetMs: B });
     expect(picks).toEqual([{ tier: 'medium', measured: true }]);
   });
 });
