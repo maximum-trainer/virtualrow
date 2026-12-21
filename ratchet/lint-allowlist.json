@@ -184,7 +184,6 @@
     "src/lib/utils/courseCorners.ts",
     "src/lib/utils/crashBoot.ts",
     "src/lib/utils/crashRedactor.ts",
-    "src/lib/utils/devicePerformanceProbe.ts",
     "src/lib/utils/glbBounds.ts",
     "src/lib/utils/gpuUtils.ts",
     "src/lib/utils/osmWaterMask.ts",
