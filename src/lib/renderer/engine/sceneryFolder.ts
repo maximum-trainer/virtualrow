@@ -42,6 +42,15 @@ export const RIDGE_IDS: ReadonlySet<string> = new Set(['f46-hill-ridge-far', 'f1
  */
 export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip']);
 
+/**
+ * `kit-woodhill` — the wooded hillside rebuilt as a hill under a wood
+ * (`SCENERY_WOODHILL=1 scripts/build_scenery.py`): a hill-shaped mass under
+ * 55 crowns 8 to 13 m across, not nine 18 to 30 m topiary bushes.
+ * Served from `backdrop/woodhill/` with every rung the kit has, each at or
+ * under the kit rung's triangle count and inside its envelope.
+ */
+export const WOODHILL_IDS: ReadonlySet<string> = new Set(['f11-hillside-wooded']);
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,
@@ -49,6 +58,7 @@ export const sceneryAssetDirFor = (
   facades = false,
   ridges = false,
   treeline = false,
+  woodhill = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `kit-facades`: the OSM-building kit rebuilt with windows on every wall a
@@ -57,6 +67,7 @@ export const sceneryAssetDirFor = (
   if (facades && id.startsWith('d-osm-')) return 'buildings/facades';
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
+  if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 
