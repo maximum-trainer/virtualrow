@@ -126,7 +126,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import { createTaa, taaSharpen, withoutTaa } from './taa';
@@ -680,7 +680,7 @@ export const createRideScene = async (
   );
   // #890 FR3 — the buildings pass has been retired; its draw is now one
   // of the kit-mesh instanced draws in `sceneryMeshPass`.
-  const cloudsPassPending = tierCaps.drawClouds
+  const cloudsPassPending = cloudsDrawn(opts.tier, opts.graphicsFeatures)
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #574 rain overlay: on only when the tier allows it AND the dev has

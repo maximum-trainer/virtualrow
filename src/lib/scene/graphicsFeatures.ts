@@ -60,6 +60,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'taa-sharpen',
   'water-glint',
   'sky-sun-world',
+  'low-clouds',
   'water-flat-strip',
   'bank-grass',
   'terrain-heightmap',
@@ -142,6 +143,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
+  },
+  'low-clouds': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The cloud deck on the low tier too, whose sky was a flat grey; one full-screen pass',
   },
   'sky-sun-world': {
     minTier: 'basic',
@@ -304,6 +311,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'taa-sharpen': partial['taa-sharpen'] === true,
   'water-glint': partial['water-glint'] === true,
   'sky-sun-world': partial['sky-sun-world'] === true,
+  'low-clouds': partial['low-clouds'] === true,
   'water-flat-strip': partial['water-flat-strip'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,
