@@ -537,6 +537,26 @@
       "resourceType": 0
     }
   ],
+  "upscale.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "src",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 1,
+      "name": "samp",
+      "resourceType": 4
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "u",
+      "resourceType": 0
+    }
+  ],
   "wakeParticles.wgsl": [
     {
       "group": 0,

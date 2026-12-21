@@ -218,7 +218,7 @@ export const createRideScene = async (
 
   // #1141 FR1 — the canvas's CSS and backing sizes and the render targets
   // (`renderTargets.ts`). `width`/`height` mirror its CSS size each frame.
-  const targets = createRenderTargets({ canvas, device, format, telemetry, opts });
+  const targets = createRenderTargets({ canvas, device, format, outputFormat, telemetry, opts });
   let width = targets.width;
   let height = targets.height;
 
@@ -772,7 +772,7 @@ export const createRideScene = async (
   targets.connectSsr(waterSsrCapture);
 
   // `water-reflections` — the opaque kit ahead of the SSR capture (`framePasses.ts`).
-  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass };
+  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
   const waterReflections = opts.graphicsFeatures?.['water-reflections'] === true;
   const reflectKit = kitReflects(waterReflections, passSet);
   sceneryMeshPass.setTranslucentDeferred(reflectKit);
@@ -1218,7 +1218,7 @@ export const createRideScene = async (
     uniforms.writeShadows(eye, target, up, fovY, width, height, viewportInsets, governor.cascadesShed);
 
     const outputTexture = context.getCurrentTexture();
-    const outputView = outputTexture.createView();
+    const outputView = targets.presentView(outputTexture.createView());
     const sceneView = targets.colourTarget.createView();
     const depthView = targets.depthTarget.createView();
     graph.run(device, sceneView, depthView, targets.pixelWidth, targets.pixelHeight, frame, outputView);

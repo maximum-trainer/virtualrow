@@ -23,12 +23,19 @@ const set = (over: Partial<FramePassSet> = {}): FramePassSet => ({
   puddlePass: null,
   msaaResolvePass: pass('resolve'),
   postFx: pass('postFx'),
+  upscalePass: null,
   ...over,
 });
 
 const names = (passes: readonly Pass[]): string[] => passes.map((p) => p.name);
 
 describe('framePasses', () => {
+  it('upscales the finished frame to the screen last (upscale-sharp)', () => {
+    const list = names(framePasses(set({ upscalePass: pass('upscale') }), false));
+    expect(list.at(-1)).toBe('upscale');
+    expect(list.at(-2)).toBe('postFx');
+  });
+
   it('keeps the established order without the flag, skipping the passes a tier lacks', () => {
     expect(names(framePasses(set(), false))).toEqual([
       'shadow', 'sky', 'clouds', 'bank', 'scenery', 'ssr', 'water', 'boat', 'sceneryMesh', 'rain', 'splash', 'resolve', 'postFx',

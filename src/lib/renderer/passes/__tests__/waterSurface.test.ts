@@ -14,7 +14,7 @@ import {
   AERIAL_FOG_WGSL,
   WATER_SURFACE_WGSL,
 } from '../../engine/shaderSnippets';
-import { WATER_BODY_COLOUR, WATER_CAPILLARY_TRAINS, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
+import { WATER_BODY_COLOUR, WATER_CAPILLARY_TRAINS, WATER_FINE_RIPPLE_TRAINS, WATER_WAVE_TRAINS } from '../../plan/waterWaves';
 
 const passesDir = dirname(fileURLToPath(import.meta.url)) + '/..';
 const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
@@ -58,7 +58,7 @@ describe('shared water surface (#734)', () => {
     // FR3: the far water still dissolves through the shared horizon haze.
     expect(wgsl).toContain('horizonAlpha(camDist)');
     // The twelve trains and the detail octave, plus the `water-capillary` trains.
-    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1 + WATER_CAPILLARY_TRAINS.length);
+    expect(WATER_SURFACE_WGSL.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1 + WATER_CAPILLARY_TRAINS.length + WATER_FINE_RIPPLE_TRAINS.length);
   });
 });
 
@@ -330,6 +330,25 @@ describe('short ripples near the camera (water-capillary)', () => {
   });
 });
 
+
+describe('centimetre ripples under the camera (water-fine-ripples)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_FINE_RIPPLES: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-fine-ripples').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_FINE_RIPPLES: bool = true;');
+  });
+
+  it('adds them to the slope everywhere near the camera, not only in the gust patches', () => {
+    const at = water.indexOf('if (WATER_FINE_RIPPLES) {');
+    expect(at).toBeGreaterThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
+    expect(at).toBeLessThan(water.indexOf('let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));'));
+    expect(water).toContain('g = g + waterFineRipples(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);');
+  });
+});
 
 describe('water-flat-strip: no folds where the swell tilts the strip triangles', () => {
   const water = read('water.wgsl');

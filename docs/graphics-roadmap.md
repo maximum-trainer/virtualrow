@@ -1169,6 +1169,36 @@ toward darker, ±35 % at most, fading out over 12-30 m). Cost +0.003 to
 ±50 %, reports/gfx/scat2) drew the three capillary trains as a regular
 hatch, so it was not kept. Wants the phone A/B before it graduates.
 
+### Why the phone's near water reads out of focus (2026-12-21)
+
+With the whole stack on, the lower half of both phone shots is a soft
+smear (reports/gfx/look3). Four causes, three of them ruled out:
+
+- **Not a blur pass.** DOF runs at extra-high only; TAA on, off or with
+  `taa-sharpen` gives the same water at full resolution (reports/gfx/up2).
+- **The browser's stretch, partly.** At medium the phone's canvas is
+  552×1145 drawn into 1082×2402 device pixels: the browser stretches it 2×
+  bilinearly. **`upscale-sharp`** (new, experimental, from `low`) gives the
+  canvas the screen's pixels (dpr capped at 3, 4.2 Mpx) and keeps the scene
+  at the tier's budget; post-FX finishes into a present texture and a last
+  pass draws it up with a Catmull-Rom bicubic held inside the four nearest
+  texels, plus a light unsharp step. Riggers, oars and the hull edge are
+  crisper (reports/gfx/up1); +0.21 ms GPU on the phone shots on the laptop,
+  nothing on desktop at dpr 1. The governor's render scale now changes the
+  scene size, never the canvas.
+- **No detail at that scale.** Even the capillaries (26-45 cm) span ~50
+  pixels a crest close in. **`water-fine-ripples`** (new, experimental, from
+  `low`) adds three short-crested trains of 7.5-14.5 cm within 7 m of the
+  camera, everywhere rather than only in the gust patches; +0.01 ms.
+  A ripple floor outside the patches (0.35, 0.6) changed nothing visible
+  (reports/gfx/floor-*).
+- **The real limit: contrast.** Drawn as colour, the slope field is sharp
+  (reports/gfx/slope1). Looking steeply down, the reflected rays all hit the
+  flat overhead sky, so ripples of slope 0.05 barely change the colour:
+  `water-scatter` was a first answer. Next: let the near reflection pick up
+  the sky's brighter low band or a soft cloud texture at real slope, so a
+  ripple shows as light and dark.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
