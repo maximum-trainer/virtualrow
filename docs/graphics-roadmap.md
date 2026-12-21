@@ -1487,6 +1487,10 @@ more than alone because `foliage-cards` dresses each extra tree.
 Frame pacing with the whole stack plus `parkland`, the demo now carrying
 its landscape: every tier passes (p95 16.8–16.9 ms, worst in-row frame
 29–41 ms, none over 50 ms; laptop GPU, Vulkan).
+Again with today's whole stack plus `upscale-sharp`, `water-fine-ripples`,
+`bark-natural`, `ramp-turf`, `flat-horizon` and `kit-treeline`
+(2026-12-21, after the upscale and TAA savings): all five tiers pass their
+budget over 90 s of rowing each (laptop GPU, Vulkan).
 
 ### Phase 7: Measurement upgrades, when needed
 
