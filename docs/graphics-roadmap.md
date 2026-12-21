@@ -875,6 +875,8 @@ a bug fix and the first candidate to graduate.
 Surveyed: the budget phone at golden hour (`GFX_SURVEY_LIGHTING=golden`,
 full stack with `sky-sun-world`; reports/gfx/surv18). Clean: the bank, the
 bridge and the buildings read, no false sun, no seams.
+At dusk (surv19) too: dark enough to read as evening, not black (with
+`low-sun-lift`), the lit windows (#846) show, no seams.
 
 ### Cost of the stack, leave-one-out (2026-12-21)
 
