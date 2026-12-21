@@ -671,16 +671,23 @@ def _ridge(width, depth, height, seed, peaks, rough=0.22, n=48, sections=((-1.0,
     return cq.Workplane().add(cq.Solid.makeLoft(wires, ruled=True))
 
 
-def _f46_ridges():  # far hill ridge 200x60x42, a crest line
+# A ridge keeps its kit model's size (the ellipsoid it replaces): it is a
+# change of shape, not of height. The far row falls back to these hills where
+# there is no relief data, and a ridge built half again as tall and narrower
+# stood as an alpine range over a flat Dutch canal (gfx lab, course 277).
+# The loft's section jitter lifts the crest up to 10 %, so the nominal
+# heights sit that far under the kit's tops (30 m and 8 m);
+# `src/__tests__/ridgeBuildEnvelope.test.ts` holds the shipped rungs to them.
+def _f46_ridges():  # far hill ridge 250x60x27, a crest line
     p = []
-    p.append((_ridge(200000, 60000, 42000, 46, ((0.22, 0.8, 0.6), (0.58, 1.0, 0.6), (0.9, 0.62, 0.5)), rough=0.05, n=40), HILLFAR))
-    return "f", "200000 x 60000 x 42000mm (backdrop, tiles)", p
+    p.append((_ridge(250000, 60000, 27000, 46, ((0.22, 0.8, 0.6), (0.58, 1.0, 0.6), (0.9, 0.62, 0.5)), rough=0.05, n=40), HILLFAR))
+    return "f", "250000 x 60000 x 27000mm (backdrop, tiles)", p
 
 
-def _f10_ridges():  # rolling meadow ridge 60x40x12, a gentle crest line
+def _f10_ridges():  # rolling meadow ridge 66x40x7, a gentle crest line
     p = []
-    p.append((_ridge(60000, 40000, 11000, 10, ((0.3, 0.9, 0.8), (0.72, 1.0, 0.8)), rough=0.05, n=24), GRASS))
-    return "f", "60000 x 40000 x 12000mm (tiles)", p
+    p.append((_ridge(66000, 40000, 7000, 10, ((0.3, 0.9, 0.8), (0.72, 1.0, 0.8)), rough=0.05, n=24), GRASS))
+    return "f", "66000 x 40000 x 7000mm (tiles)", p
 
 
 if RIDGES:
