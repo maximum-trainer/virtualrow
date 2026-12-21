@@ -79,6 +79,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'upscale-sharp',
   'flat-horizon',
   'kit-treeline',
+  'relief-wooded',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -278,6 +279,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The canvas at the screen\'s own pixels, the scene drawn at the tier\'s budget and upscaled with a sharp bicubic instead of the browser\'s bilinear stretch, so a phone frame is not soft',
   },
+  'relief-wooded': {
+    minTier: 'low',
+    phase: 3,
+    status: 'experimental',
+    summary: 'A hill past the land cover\'s reach takes the wooded form where most of the mapped land around the route is woodland or town, instead of a bright mown meadow',
+  },
   'kit-treeline': {
     minTier: 'low',
     phase: 3,
@@ -386,6 +393,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'upscale-sharp': partial['upscale-sharp'] === true,
   'flat-horizon': partial['flat-horizon'] === true,
   'kit-treeline': partial['kit-treeline'] === true,
+  'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,

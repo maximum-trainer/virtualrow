@@ -1390,6 +1390,22 @@ skyline standing alone in open land, which is a placement question
 (`silhouetteFamilyFor` picks the built family from the route's dominant
 profile), not the model's.
 
+### Lime domes round a New England lake (`relief-wooded`, 2026-12-21)
+
+A survey of Lake Quinsigamond (course 1, Worcester) showed its hills as
+smooth, bright green domes, like mown meadow mountains; the real ones are
+wooded. The relief planner (#763) dresses a hill as woods only where the
+land cover says woodland or built, and the land cover reaches only so far
+from the water: every hill past it took the meadow form. `relief-wooded`
+(off): where most of the mapped land around the route is woodland or built
+(`woodedShare` over 0.5), an unmapped hill takes the wooded form; in open
+country, or with no land cover at all, the meadow stays. A layout flag:
+the row page passes it to `toEngineRouteCached`, whose cache keys on it.
+reports/gfx/rw1: from the chase camera the far shore is a wooded hill line
+instead of lime domes; close up, beside the boat, `f11`'s crowns read as
+large topiary, no more natural than the meadow they replace (the model's
+limit, not the choice's). GPU unchanged (the same kit models).
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

@@ -283,7 +283,9 @@
       // The `flat-horizon` graphics flag: on land the map shows is flat, the
       // distant rows' hills become tree lines (routeForFlatHorizon).
       routeForFlatHorizon(
-        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape),
+        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, {
+          reliefWooded: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['relief-wooded'],
+        }),
         readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['flat-horizon'],
       ),
     ),
