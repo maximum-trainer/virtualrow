@@ -49,13 +49,13 @@ async function waitForDeviceConnected(page: Page, label: string) {
 /** The Power card's value, as the rower reads it. */
 const powerCardText = (page: Page) =>
   page.evaluate(() => {
-    const cards = Array.from(document.querySelectorAll('.activity-stat-card'));
+    const cards = Array.from(document.querySelectorAll('.stroke-headline-item'));
     const card = cards.find((c) =>
       // `startsWith`, because the label carries the unit since #344:
       // "Power (W)" over a value of "187".
-      c.querySelector('.activity-stat-label')?.textContent?.trim().startsWith('Power'),
+      c.querySelector('.stroke-headline-label')?.textContent?.trim().startsWith('Power'),
     );
-    return card?.querySelector('.activity-stat-value')?.textContent?.trim() ?? '';
+    return card?.querySelector('.stroke-headline-value')?.textContent?.trim() ?? '';
   });
 
 test('a PM5 rower sees their power, live and in the summary', async ({ page }) => {

@@ -297,19 +297,20 @@ test.describe('responsive layout', () => {
     // not the split they were rowing to. This is the assertion that would have
     // failed then and passes now - every tile inside the viewport, with the
     // page unscrolled.
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeVisible({
+    // #1631 — they head the strokes overlay now; the strip is Pause / End.
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeVisible({
       timeout: 20_000,
     });
     const hud = await page.evaluate(() => {
       const stage = document.querySelector('.activity-route-stage')!.getBoundingClientRect();
-      const cards = Array.from(document.querySelectorAll('.row-hud .activity-stat-card'));
+      const cards = Array.from(document.querySelectorAll('.row-hud .stroke-headline-item'));
       const strip = document.querySelector('.row-hud-strip')?.getBoundingClientRect();
       return {
         scrollY: window.scrollY,
-        labels: cards.map((c) => c.querySelector('.activity-stat-label')?.textContent ?? ''),
+        labels: cards.map((c) => c.querySelector('.stroke-headline-label')?.textContent ?? ''),
         outside: cards
           .map((c) => ({
-            label: c.querySelector('.activity-stat-label')?.textContent,
+            label: c.querySelector('.stroke-headline-label')?.textContent,
             r: c.getBoundingClientRect(),
           }))
           .filter(
@@ -326,8 +327,9 @@ test.describe('responsive layout', () => {
     expect(hud.scrollY, 'the page had to scroll before the strip was measured').toBe(0);
     expect(hud.outside, 'metric tiles fall outside the viewport').toEqual([]);
     expect(hud.onStage, 'the metric strip is not on the stage').toBe(true);
-    // Four on a phone, six above 900px — `rowHudPlan.ts` owns which.
-    expect(hud.labels).toHaveLength((page.viewportSize()?.width ?? 0) >= 900 ? 6 : 4);
+    // Four and the elapsed time on a phone, six above 900px — `rowHudPlan.ts`
+    // (`headlineTiles`, #1631) owns which.
+    expect(hud.labels).toHaveLength((page.viewportSize()?.width ?? 0) >= 900 ? 6 : 5);
     expect(hud.labels, 'the split is the one number that must always be there').toContain(
       'Split (/500m)',
     );
@@ -459,7 +461,7 @@ test.describe('responsive layout', () => {
     });
     await page.goto('./');
     await startDemo(page);
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeVisible({
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeVisible({
       timeout: 20_000,
     });
 
@@ -521,10 +523,11 @@ test.describe('responsive layout', () => {
       const source = document.querySelector('.rower3d-canvas-container canvas') as
         | HTMLCanvasElement
         | null;
-      const strip = document.querySelector('.row-hud-strip');
-      const card = document.querySelector('.row-hud .activity-stat-card');
-      const label = card?.querySelector('.activity-stat-label');
-      const value = card?.querySelector('.activity-stat-value');
+      // #1631 — the numbers sit on the strokes overlay's card, over the scene.
+      const strip = document.querySelector('.row-hud-stroke-panel');
+      const card = document.querySelector('.row-hud .stroke-panel');
+      const label = card?.querySelector('.stroke-headline-label');
+      const value = card?.querySelector('.stroke-headline-value');
       if (!source || !strip || !label || !value) return null;
 
       // The scene as pixels. Drawn into a 2D canvas because a WebGL context's
@@ -854,9 +857,9 @@ const PINNED_SELECTORS = {
   ],
   workout: [
     '.activity-route-stage',
-    '.activity-stat-card',
-    '.activity-stat-label',
-    '.activity-stat-value',
+    '.stroke-headline-item',
+    '.stroke-headline-label',
+    '.stroke-headline-value',
     '.btn-activity-control',
     '.btn-activity-control--danger',
     '.activity-map-overlay',

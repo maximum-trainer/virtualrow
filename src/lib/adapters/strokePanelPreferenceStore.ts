@@ -1,7 +1,8 @@
 // #1607 FR4 — the live stroke panel's state, remembered between rows.
 //
-// D1 (Dan, 12-20): closed by default, opened from a HUD button. The tab, the
-// best-stroke measure and the trends window are remembered with it. A failed
+// #1631: the panel is always open on /row, so the old `open` flag is gone (a
+// stored one is ignored). The tab, the best-stroke measure, the trends window
+// and whether a phone's sheet is folded (D4, folded by default) are remembered. A failed
 // read or write falls back to the defaults and warns, as the other
 // preference stores do.
 
@@ -13,14 +14,15 @@ export type StrokePanelTab = 'stroke' | 'trends';
 export type TrendWindow = 'recent' | 'all';
 
 export interface StrokePanelPrefs {
-  readonly open: boolean;
+  /** #1631 D4 — a phone's sheet shows the headline alone. No effect wider. */
+  readonly collapsed: boolean;
   readonly tab: StrokePanelTab;
   readonly bestBy: BestStrokeBy;
   readonly window: TrendWindow;
 }
 
 export const STROKE_PANEL_DEFAULTS: StrokePanelPrefs = {
-  open: false,
+  collapsed: true,
   tab: 'stroke',
   bestBy: 'power',
   window: 'recent',
@@ -39,9 +41,9 @@ export function parseStrokePanelPrefs(raw: string | null): StrokePanelPrefs {
     return STROKE_PANEL_DEFAULTS;
   }
   if (!isRecord(parsed)) return STROKE_PANEL_DEFAULTS;
-  const { open, tab, bestBy, window } = parsed;
+  const { collapsed, tab, bestBy, window } = parsed;
   return {
-    open: typeof open === 'boolean' ? open : STROKE_PANEL_DEFAULTS.open,
+    collapsed: typeof collapsed === 'boolean' ? collapsed : STROKE_PANEL_DEFAULTS.collapsed,
     tab: tab === 'stroke' || tab === 'trends' ? tab : STROKE_PANEL_DEFAULTS.tab,
     bestBy: bestBy === 'power' || bestBy === 'peakForce' ? bestBy : STROKE_PANEL_DEFAULTS.bestBy,
     window: window === 'recent' || window === 'all' ? window : STROKE_PANEL_DEFAULTS.window,

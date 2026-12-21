@@ -118,7 +118,7 @@ test.describe('mobile parity — row HUD (#1251)', () => {
     // A DOM click: the "WebGPU is required" overlay may already be mounting
     // and the point of this case is the HUD under it, not the tap.
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeAttached({ timeout: 30_000 });
 
     const viewport = page.viewportSize();
     const portraitPhone = !!viewport && viewport.width < 600;
@@ -166,9 +166,11 @@ test.describe('mobile parity — row HUD (#1251)', () => {
     await page.getByRole('button', { name: 'Close settings' }).click();
 
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-    const cards = page.locator('.row-hud .activity-stat-card');
-    await expect(cards).toHaveCount(3, { timeout: 30_000 });
+    // #1631 FR2 — the picked three head the strokes overlay, with the elapsed time.
+    const cards = page.locator('.row-hud .stroke-headline-item');
+    await expect(cards).toHaveCount(4, { timeout: 30_000 });
     expect(await cards.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['metric']))).toEqual([
+      'time',
       'split',
       'spm',
       'distance',
