@@ -942,6 +942,24 @@ gets its blue sky, clouds and ridges back (contrast 20.8); river frames
 come down 10-20 % from the milky lift, dusk reads warmer. Medium and below
 do not meter and are unchanged.
 
+### Found by surveying more courses (2026-12-21)
+
+The lab rode courses 61, 179, 237, 257 and 277 with the whole stack
+(reports/gfx/rt*). Fixed: the backdrop ridges stood as an alpine range on
+flat land (`kit-ridges`, above), and a lake route drew only its lakes, so
+Portage Bay and the Montlake Cut on course 237 were grass (ad871d70; the
+enrichment cache moves to v8 so imported routes re-detect).
+
+Not a graphics fix, recorded for the backlog: a course given only as gate
+points is rowed along straight legs between them, and where a leg cuts a
+corner of the shore the boat rows over land. Share of the detection samples
+on land, from the OSM fixtures: 237 14 % (5 points, through Montlake), 277
+25 % (16 points), 257 12 % (69 points); the traced courses (61, 153, 179)
+0 %. Course 1's fixture is 30 %, but the app replaces its gates with
+rownative's traced path. A fix would route each leg through the water mask
+(a shortest path on the water between gates), at import, where the mask is
+already built.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`
