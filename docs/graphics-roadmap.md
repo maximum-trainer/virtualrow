@@ -2164,6 +2164,13 @@ shows its dark body, and the hull lies along the middle of that zone. Real
 water does the same; nothing to fix. Probe note: a probe of `lit` must be
 scaled down (×0.15), or shadow and sun both clip to white after exposure.
 
+Then the body's colour (dc1-3): the light patches gone, the overcast water
+was still a saturated teal. The body's colour is sunlight scattered up
+through the water, so `water-diffuse-light` also greys it as the direct
+share falls, by up to half (`DIFFUSE_BODY_DESAT`; a third of its chroma
+under overcast; 0.4 and 0.6 tried). The overcast frames read grey-green;
+full sun unchanged.
+
 Frame pacing with the whole stack (50 flags, `water-flat-strip` and
 `water-diffuse-light` added; pace17): 5/5 tiers held.
 
