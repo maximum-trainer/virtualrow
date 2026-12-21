@@ -878,6 +878,21 @@ bridge and the buildings read, no false sun, no seams.
 At dusk (surv19) too: dark enough to read as evening, not black (with
 `low-sun-lift`), the lit windows (#846) show, no seams.
 
+#### A lake keeps its landscape (2026-12-21)
+
+With its bundle served (the lab now does), course 1's landscape landed
+and was then lost: the waterway walk traces the gate chain anew (108
+points to 191), the landscape is asked for again for the new line, and
+offline, or with the live services down, that answer has no layer at
+all; it replaced the bundle's terrain, land cover and skyline, so the
+lake drew invented alpine ridges and bare banks. A later load that gets
+nothing now keeps the landed one, moved to the new line's origin (~10 m
+away; `keepLandedLandscape`, `reoriginLandscape`). The lake shows its
+real low hills, shore houses and wooded island (land3); cost unchanged.
+The lab's route captures are also repeatable now: an imported course's
+id is the import time and seeds the bank scenery, so the lab pins the
+clock for the import.
+
 #### `water-body` re-keys the auto-exposure (2026-12-21)
 
 The lake survey (GFX_ROUTE=1) showed the full stack's lake as white haze:

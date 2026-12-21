@@ -164,7 +164,9 @@ seeds come from the id, so each import dresses the banks differently. The
 lab pins `Date.now` for the import alone, so every capture of a course is
 the same scene (three captures of one shot are pixel-identical); before,
 one capture in eleven caught a stretch of skyline strips the others did
-not have. Two limits remain: the landscape layer (#762: terrain, land
-cover, built form) never lands in the lab, so a route draws the invented
-backdrop ring (#725) a rower without the landscape sees; and a variant
-run is a fresh import each time, so it costs the import's minute.
+not have. A route rides its published landscape bundle (#1181: terrain,
+land cover, built form), as a rower on the course gets it: the lab fetches
+`<id>.json` and `index.json` from the deploy once into `reports/gfx/.cache/`
+(ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE=0` rides
+without, on the invented backdrop ring (#725). A variant run is a fresh
+import each time, so it costs the import's minute.
