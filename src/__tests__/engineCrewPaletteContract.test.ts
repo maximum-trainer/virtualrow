@@ -20,11 +20,11 @@ import { CREW_SLOT_PATTERNS, type CrewSlot } from '../lib/renderer/plan/crewPale
 // contract test depends on nothing but the pre-#542 path's regex shape.
 // A pattern change on either side forces an edit here and on the engine.
 const LEGACY_SLOT_PATTERNS: Record<CrewSlot, RegExp> = {
-  top: /^(Torso_Spine|Torso_Shoulders)_part$/,
-  shorts: /^(Left|Right)Thigh_part$/,
-  shoes: /^(Left|Right)Foot_part$/,
-  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?_part$/,
-  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?_part$/,
+  top: /^(Torso_Spine|Torso_Shoulders)(_part)?$/,
+  shorts: /^(Left|Right)Thigh(_part)?$/,
+  shoes: /^(Left|Right)Foot(_part)?$/,
+  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?(_part)?$/,
+  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?(_part)?$/,
 };
 
 describe('engine crew-palette slot contract (#578 AC4)', () => {
