@@ -226,6 +226,13 @@ for (const variant of VARIANTS) {
           // Which line the scene was built on (a background trace swaps it).
           line: w['__SELECTED_ROUTE'] ?? null,
           camera: w['__ROWER3D_CAMERA'] ?? null,
+          // What the horizon is made of: the distant rows (`@far`/`@mid`)
+          // and the terrain's own hills.
+          horizon: (() => {
+            const sc = w['__ROWER3D_SCENERY'] as { registeredAtFirstFrame?: string[] | null; relief?: unknown } | undefined;
+            const ids = sc?.registeredAtFirstFrame ?? [];
+            return { relief: sc?.relief ?? null, models: ids.filter((id) => /@(far|mid)$|^m-|^f\d/.test(id)) };
+          })(),
           boats: {
             boat: w['__ROWER3D_BOAT'] ?? null,
             fleet: (w['__ROWER3D_FLEET'] as { model?: unknown; length?: unknown } | undefined)?.model ?? null,
@@ -292,6 +299,7 @@ for (const variant of VARIANTS) {
         boats: probe.boats,
         line: probe.line,
         camera: probe.camera,
+        horizon: probe.horizon,
         health: probe.health,
         adapter,
         cost: {

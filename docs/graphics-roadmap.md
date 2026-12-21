@@ -1316,6 +1316,27 @@ phone's medium shot (wcost1), the water's largest is `water-fine-ripples`,
 +0.08 ms; returning early past its fade and at the first faded octave did
 not move it (0.075), so that was not kept.
 
+### Mountains over a Dutch polder (`flat-horizon`, 2026-12-21)
+
+The Heerenveen canal (course 277) rows through land with a few metres of
+relief, yet its horizon was a grey alpine range. Recording what the
+horizon is made of in the lab (`horizon` in each shot's JSON: the distant
+rows and the terrain's hills) found two sources. The 2 and 4 km rows draw
+low kit hills where the relief is under the mountain threshold, 50 m
+high at that distance; and the backdrop ring (#725 VP-07 FR4), invented
+where there is no terrain grid, stands 30 m `f46` ridges every 120 m at
+300 m and every 300 m at 650 m. That ring is the range.
+
+`flat-horizon` (off): where the relief the route knows
+(`realReliefMeters`, now on the engine route as `horizonReliefM`) is under
+40 m, the rows' hills become `f45` tree lines, and the ring's invented
+ridges keep their place at a quarter of their height, a low rise. A tree
+line in each ring slot would be 11k triangles against 2k, so the ring is
+lowered, not swapped. Without relief data nothing changes (no data is not
+flat), nor where the elevation grid placed a ridge (`ringRidgesInvented`).
+Course 277 (reports/gfx/flat3): the range gone, a flat horizon of rises
+and tree lines; GPU +0.00 to +0.01 ms.
+
 ### Graduation proposal (2026-12-21, awaiting review)
 
 A flag graduates by becoming `ready`: it then turns on from its `minTier`

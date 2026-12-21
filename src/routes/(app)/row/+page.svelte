@@ -16,6 +16,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { landscapeForParkland } from '$lib/scenery/parkland';
+  import { routeForFlatHorizon } from '$lib/scenery/flatHorizon';
   import { readGraphicsFeatures } from '$lib/adapters/graphicsFeatureSource';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
@@ -279,7 +280,12 @@
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
     measureAttach('route', () =>
-      toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape),
+      // The `flat-horizon` graphics flag: on land the map shows is flat, the
+      // distant rows' hills become tree lines (routeForFlatHorizon).
+      routeForFlatHorizon(
+        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape),
+        readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['flat-horizon'],
+      ),
     ),
   );
 
