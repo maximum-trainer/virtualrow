@@ -15,13 +15,13 @@
 
 /** Where in the loaded GLB each colourable slot lives. */
 export const SLOT_NODE_PATTERNS = {
-  top: /^(Torso_Spine|Torso_Shoulders)_part$/,
-  shorts: /^(Left|Right)Thigh_part$/,
-  shoes: /^(Left|Right)Foot_part$/,
+  top: /^(Torso_Spine|Torso_Shoulders)(_part)?$/,
+  shorts: /^(Left|Right)Thigh(_part)?$/,
+  shoes: /^(Left|Right)Foot(_part)?$/,
   /** Match both Phase 1's single Hair_part and Phase 2's Hair_<Style>_<Part>_part. */
-  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?_part$/,
+  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?(_part)?$/,
   /** Phase 2 only — Hat_<Style>_<Part>_part. */
-  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?_part$/,
+  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?(_part)?$/,
 } as const;
 
 export type AppearanceSlot = keyof typeof SLOT_NODE_PATTERNS;
