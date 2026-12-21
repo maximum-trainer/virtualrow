@@ -1590,6 +1590,22 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### Soft near water on the phone, probed (2026-12-21)
+
+On `phone-chase-medium` the water under the boat reads as soft, dark
+blobs. Taking flags out one at a time (nw1): TAA is not the cause (the frame
+is frozen); without `water-scatter` the near water is a flat dark teal; so
+the blobs are scatter shading the body by the slope along the view, and
+that slope is mostly the metre-scale wave table. Tried, all as temporary
+shader constants: a steeper response (`SCATTER_GAIN` 4 to 12, nw2) cuts the
+same blobs into hard-edged camouflage; the capillary and fine-ripple
+slope weighted on its own (gain 14, nw3; gain 7, nw4) lifts the water a
+few metres out (livelier glints beside the hull) but leaves camouflage or
+blobs under the camera. Not kept. The fix is the ripples' shape, not their
+weight: value-noise slopes are round, and real ripples seen from above are
+sharp-crested (narrow bright facets between broad troughs). A crest-shaped
+ripple octave is the next thing to try there.
+
 ### `depth-near` (2026-12-21)
 
 The cheap half of reversed-Z. Standard-Z depth resolves about
