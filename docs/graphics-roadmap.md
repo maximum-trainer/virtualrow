@@ -1590,6 +1590,18 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### `shore-foam-soft` (2026-12-21)
+
+On the canal a dashed pale line ran along the far bank. It is the shore
+foam (#894 FR2, #1190 FR5): its width and speckle come from a hash of
+20 cm cells, and past ~30 m the band (0.2-0.6 m) is under a pixel, so the
+cells alias into dashes. With the flag the cell value is smooth noise on a
+1.2 m scale, and the foam fades as the pixel footprint grows from 0.3 to
+0.8 of the band. Lab sf1: the dashes are gone, the changes sit on the
+shorelines, GPU within +0.01 ms. Pacing for the stack before it (pace13,
+with the crown AO, the hash fixes and `water-crest-ripples`): all five
+tiers pass.
+
 ### Crown AO on the leaf-card trees (2026-12-21)
 
 The kit's CAD trees carry a ray-baked `_AO` (#1040); the `foliage-cards`
