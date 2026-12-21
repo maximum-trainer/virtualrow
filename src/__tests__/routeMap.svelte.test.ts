@@ -1,5 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 // jsdom has no real 2D canvas, so `getContext` logs "Not implemented" when
 // called for real. Every test here either stubs it to null (the component
 // bails gracefully, as it does in a non-canvas browser) or to a recording
@@ -155,6 +157,22 @@ describe('RouteMap.svelte', () => {
       render(RouteMap, { route: route(LINE), highlightMode: true, progressPercent: 50, headingUp: true });
       expect(labelAt('Finish').x).toBeCloseTo(labelAt('Start').x, 3);
       expect(labelAt('Finish').y).toBeLessThan(labelAt('Start').y);
+    });
+
+    // Dan 21 Dec 2026: the row screen's map points to geographic north, so
+    // mid-row the north-east LINE still reads Finish up and to the right.
+    it('north-up by default: mid-row the route keeps its compass bearing', () => {
+      render(RouteMap, { route: route(LINE), highlightMode: true, progressPercent: 50 });
+      expect(labelAt('Finish').x).toBeGreaterThan(labelAt('Start').x);
+      expect(labelAt('Finish').y).toBeLessThan(labelAt('Start').y);
+      expect(document.querySelector('.route-map')?.hasAttribute('data-heading-up')).toBe(false);
+    });
+
+    it('the row screen map is north-up, not heading-up', () => {
+      const page = readFileSync(resolve(__dirname, '../routes/(app)/row/+page.svelte'), 'utf8');
+      const map = page.slice(page.indexOf('<RouteMap'), page.indexOf('/>', page.indexOf('<RouteMap')));
+      expect(map).toContain('progressPercent=');
+      expect(map).not.toMatch(/headingUp/);
     });
 
     it('draws the route line and start/end markers', () => {

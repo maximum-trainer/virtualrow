@@ -37,7 +37,11 @@
     others?: readonly RouteMapDot[];
     /** #1476 FR2 — the way the route is rowed: reverse swaps Start/Finish and grows progress from the reverse start. */
     direction?: Direction;
-    /** #1476 D1 (Dan: heading-up) — turn the map so the way of travel points up. */
+    /**
+     * #1476 D1 — turn the map so the way of travel points up. Off everywhere
+     * since 21 Dec 2026: Dan wants the row map north-up so the route keeps
+     * its real orientation.
+     */
     headingUp?: boolean;
   }
 
