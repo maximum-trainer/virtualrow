@@ -1590,6 +1590,24 @@ behind the abutment. What reads as a wall is the 1:1.5 batter seen
 head-on from the water, which is how a grass embankment looks from there.
 Reverted.
 
+### Sine hashes at course coordinates (2026-12-21, fixed)
+
+The crested ripples showed faint straight streaks and sawtooth crest edges
+(cr1). Cause: the hash `fract(sin(dot(c, k)) × 43758.5)` at cells near
+7,000 (16 cm ripple cells, a course 1 km from the origin) takes the sine of
+a few million, and a GPU's f32 sine there turns correlated along lines.
+Wrapping the cell to [0, 289) before the sine removed them (hs1, hs2): the
+round ripples come out a little more even too, GPU within noise. The glint
+and glitter hash (6 cm cells, indices near 20,000) had the same flaw and
+is wrapped the same way; the gust noise, with metre cells and small
+arguments, keeps the unwrapped hash under its own name, so the gusts do
+not move (gh2 against dn1: 0-7 % of pixels, all ripple and glint detail).
+Not behind a flag: a bug fix, but glitter draws from medium up, so the
+visual baselines move with it; re-record them (`visual-baseline`) when the
+GPU jobs come back. Other sine hashes checked: bank and clouds use a
+sine-free hash; kit grass (`kitGrassHash`, cells from 1.8 m) sees indices
+near 1,000, borderline, left as is.
+
 ### `water-crest-ripples` (2026-12-21)
 
 The follow-up to the probe below. Each fine-ripple octave is ridged,
