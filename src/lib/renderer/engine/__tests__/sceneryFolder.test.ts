@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_DETAIL_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -213,5 +213,43 @@ describe('sceneryLookFor with ramp-turf', () => {
     expect(sceneryLookFor('tier-c', false, 'c25-ramp-abutment', true)).toBe('none');
     const { RAMP_EMBANKMENT_MODEL } = await import('../../../scenery/bridgeRamps');
     expect(sceneryLookFor('tier-c', false, RAMP_EMBANKMENT_MODEL, true)).toBe('turf');
+  });
+});
+
+// `kit-launch-hull`: the umpire / coach launch was a box with rounded corners,
+// a crate on the water beside the crew. Its hull build stands where the kit's
+// does, in the kit's footprint (5.2 x 1.8 m) and no taller, drawing no more
+// than 0.3 m below the waterline, and costs no more triangles than the box did.
+describe('sceneryAssetDirFor (kit-launch-hull)', () => {
+  const none = new Set<string>();
+
+  it('loads the launch from its hull build while the flag is on, and only it', () => {
+    expect(sceneryAssetDirFor('a08-umpire-launch', false, none, false, false, false, false, false, true)).toBe('backdrop/launch');
+    expect(sceneryAssetDirFor('a08-umpire-launch', false, none, false, false, false, false, false, false)).toBe('scenery/tier-a');
+    expect(sceneryAssetDirFor('a03-pontoon-floating-dock', false, none, false, false, false, false, false, true)).toBe('scenery/tier-a');
+  });
+
+  it('ships every rung in the kit\'s footprint, at no more triangles than the kit', async () => {
+    const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/launch')));
+    for (const id of LAUNCH_HULL_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-a')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = readFileSync(join(assets, 'scenery/tier-a', f));
+        const bytes = readFileSync(join(assets, 'backdrop/launch', f));
+        expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(glbTriangleCount(kit));
+        const b = readGlbWorldBounds(bytes)!;
+        const k = readGlbWorldBounds(kit)!;
+        expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(Math.max(k.x, k.z) + 10);
+        expect(Math.min(b.x, b.z), f).toBeLessThanOrEqual(Math.min(k.x, k.z) + 10);
+        // The box stopped at the waterline; the hull draws as a launch does
+        // (the HQ outboard's leg already reached below that in the kit).
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(Math.min(-300, k.min[1]! - 10));
+        expect(b.max[1]!, f).toBeLessThanOrEqual(k.max[1]! + 10);
+      }
+    }
   });
 });

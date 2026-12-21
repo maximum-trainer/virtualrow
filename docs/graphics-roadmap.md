@@ -1492,6 +1492,23 @@ stiffeners, ballast and a walkway rail was made and taken back out: no
 recorded course in the lab shows one (course 61's Grand Junction crossing,
 77 m, is dressed with the cantilever), so it could not be judged.
 
+### A launch, not a crate (`kit-launch-hull`, 2026-12-21)
+
+The umpire and coach launch (`a08`, moored on the course and out beside a
+structured workout) was a 5.2 x 1.8 x 0.9 m box with rounded corners that
+stopped at the waterline: in `cockpit-crews-midday` a pale crate on the
+water with the coach standing in it. With `SCENERY_LAUNCH=1`
+(`_a08_natural`) it is a lofted hull: a transom carrying the outboard, a V
+bottom, sides that flare to the gunwale, the sheer and forefoot rising to
+a raked stem, a rubbing strake in the trim colour, and 0.28 m of hull below
+the waterline so it sits in the water. The cockpit floor stays 0.45 m up,
+where the coach stands (`LAUNCH_COCKPIT_M`), and the seats, windscreen,
+engine, flag and HQ fittings where they were. Cheaper than the box (its
+fillets were the cost): LOD0 2,741 → 641 triangles, LOD1 945 → 327, HQ
+32,006 → 10,124. Served from `public/assets/backdrop/launch/` behind
+`kit-launch-hull` (off). reports/gfx/lh2: reads as a motor launch; GPU
+unchanged.
+
 ### Bright far water on the phone's low tier, checked (2026-12-21)
 
 `phone-chase-low` (golden, low tier) shows the far third of the water as a
