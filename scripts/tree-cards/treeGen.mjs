@@ -266,7 +266,7 @@ const ring = (sides) => Array.from({ length: sides }, (_, i) => (i / sides) * Ma
  * side count by radius. Returns `{ positions, normals, indices }`, with
  * `uvs` given a `tile` and `ao` (`barkAo`) given the crown `envelope`.
  */
-export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile, envelope } = {}) => {
+export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile, envelope, trunkMinRadius = 0 } = {}) => {
   const positions = [];
   const ao = [];
   const normals = [];
@@ -281,19 +281,28 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
   const uSpan = tw * (1 - 2 * inset);
   const vSpan = th * (1 - 2 * inset);
   for (const seg of skeleton.segments) {
-    if (seg.ra < minRadius || seg.generation > maxGeneration) continue;
-    const sides = seg.ra > 0.2 ? 9 : seg.ra > 0.08 ? 6 : 4;
+    // The trunk (generation 0) stays whatever the rung: a coarse rung's
+    // `minRadius` sheds twigs, not the stem the crown stands on.
+    // A far rung thickens its trunk to `trunkMinRadius` and its limbs to
+    // half that, as the CAD far rung's stem is: a true 0.3 m trunk is under
+    // a pixel at 300 m, and without the limbs the crown cards start metres
+    // above the trunk's top.
+    const thick = seg.generation === 0 ? trunkMinRadius : seg.generation === 1 ? trunkMinRadius / 2 : 0;
+    if ((seg.generation > 0 && Math.max(seg.ra, thick) < minRadius) || seg.generation > maxGeneration) continue;
+    const ra = Math.max(seg.ra, thick);
+    const rb = Math.max(seg.rb, thick);
+    const sides = ra > 0.2 ? 9 : ra > 0.08 ? 6 : 4;
     const axis = norm(sub(seg.b, seg.a));
     const u = perpendicular(axis);
     const v = cross(axis, u);
     const base = positions.length / 3;
     // Once round the tile, and along it by the segment's length over its
     // girth (capped at the tile), so the furrows keep their aspect.
-    const along = Math.min(1, len(sub(seg.b, seg.a)) / (2 * Math.PI * seg.ra));
+    const along = Math.min(1, len(sub(seg.b, seg.a)) / (2 * Math.PI * ra));
     const ringAt = [...ring(sides), Math.PI * 2];
     for (const [end, radius, vt] of [
-      [seg.a, seg.ra, 0],
-      [seg.b, seg.rb, along],
+      [seg.a, ra, 0],
+      [seg.b, rb, along],
     ]) {
       ringAt.forEach((t, k) => {
         const n = add(scale(u, Math.cos(t)), scale(v, Math.sin(t)));
