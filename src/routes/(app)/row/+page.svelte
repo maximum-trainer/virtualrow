@@ -28,7 +28,7 @@
   import { TierProbe } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
-  import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
+  import { prepareEngineRouteCached, toEngineRouteCached } from '$lib/ui/sceneryRoute';
   import { measureAttach } from '$lib/renderer/engine/attachMeasure';
   import { holdForTierProbe, progressFromReports, withPhaseCounts, type PhaseCount } from '$lib/utils/loadingProgress';
   import { getSessionStore } from '$lib/ui/sessionContext';
@@ -290,15 +290,38 @@
     let cancelMount = (): void => undefined;
     // First the layout, alone (it fills the engine-route cache), then the
     // host's mount, in the task after.
-    const cancelLayout = afterFirstPaint(() => {
+    const mount = (): void => {
       void engineRoute;
       cancelMount = afterFirstPaint(() => (sceneHostReady = true));
-    });
+    };
+    // `layout-steps` — the layout itself in stages, a task each.
+    const cancelLayout = graphicsFlags()['layout-steps']
+      ? prepareEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, layoutOptions(), layoutStep(), mount)
+      : afterFirstPaint(mount);
     return () => {
       cancelLayout();
       cancelMount();
     };
   });
+  /** The graphics flags, as the layout reads them. */
+  const graphicsFlags = () => readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags;
+  const layoutOptions = () => ({
+    reliefWooded: graphicsFlags()['relief-wooded'],
+    osmTerraces: graphicsFlags()['osm-terraces'],
+    woodDrawnGround: graphicsFlags()['wood-drawn-ground'],
+  });
+  /** The first stage after the page's first paint, each later one in the next task. */
+  const layoutStep = () => {
+    let first = true;
+    return (step: () => void): (() => void) => {
+      if (first) {
+        first = false;
+        return afterFirstPaint(step);
+      }
+      const id = setTimeout(step, 0);
+      return () => clearTimeout(id);
+    };
+  };
 
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
@@ -306,11 +329,7 @@
       // The `flat-horizon` graphics flag: on land the map shows is flat, the
       // distant rows' hills become tree lines (routeForFlatHorizon).
       routeForFlatHorizon(
-        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, {
-          reliefWooded: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['relief-wooded'],
-          osmTerraces: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['osm-terraces'],
-          woodDrawnGround: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['wood-drawn-ground'],
-        }),
+        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, layoutOptions()),
         readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['flat-horizon'],
       ),
     ),

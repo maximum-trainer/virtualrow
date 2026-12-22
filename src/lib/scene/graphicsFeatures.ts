@@ -103,6 +103,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'woodhill-cards',
   'water-canal-olive',
   'water-ssr-contact',
+  'layout-steps',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -354,6 +355,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Park and wood trees stand on the ground the scene draws, not floating at a map height nothing draws past the bank',
+  },
+  'layout-steps': {
+    minTier: 'basic',
+    phase: 7,
+    status: 'experimental',
+    summary: 'With ride-start-split, the course is laid out in stages, a task each, so no one task holds the page',
   },
   'water-ssr-contact': {
     minTier: 'medium',
@@ -614,6 +621,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'woodhill-cards': partial['woodhill-cards'] === true,
   'water-canal-olive': partial['water-canal-olive'] === true,
   'water-ssr-contact': partial['water-ssr-contact'] === true,
+  'layout-steps': partial['layout-steps'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

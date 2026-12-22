@@ -470,13 +470,20 @@ export interface EngineRouteOptions {
   woodDrawnGround?: boolean;
 }
 
-export const toEngineRoute = (
+/**
+ * `layout-steps` — the layout as a generator that yields between its big
+ * stages (the bank and its placements; the map's land and hills; the woods;
+ * the built form), so a caller can run each in a task of its own
+ * (`prepareEngineRouteCached`). At the ride start it was one 130-170 ms task
+ * with no stage dominating (webgpu-ride-start-jank, 2026-12-22).
+ */
+export function* engineRouteSteps(
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
   options: EngineRouteOptions = {},
-): EngineRoute | null => {
+): Generator<void, EngineRoute | null, void> {
   if (!route) return null;
 
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
@@ -848,6 +855,7 @@ export const toEngineRoute = (
   // (#496) will key its density tile off. A route may cover several profiles;
   // one tile per route is good enough for the current single-mesh bank, and
   // matches the single `fallback` the pass used before this change.
+  yield;
   const routeProfiles = distinctProfiles(enrichment ?? null);
   const dominantProfile: SceneryProfile = routeProfiles[0] ?? 'fallback';
 
@@ -928,6 +936,7 @@ export const toEngineRoute = (
   for (const p of relief?.placements ?? []) addKit(p.id, { position: [p.x, 0, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
   // #764 FR5 — kit trees inside the real woods near the course, at the
   // route profile's density, in the wood's leaf type or the route's species.
+  yield;
   let woodlandTrees = 0;
   let woodlandBlocks = 0;
   if (fromLandscape && landscape?.landCover.data) {
@@ -1001,6 +1010,7 @@ export const toEngineRoute = (
   }
   // #765 — the map's buildings by distance band, town skylines and landmarks
   // (none of it without built-form data, FR9).
+  yield;
   const caps = tierCapsFor(tier);
   const built =
     landscape?.built.source !== 'unavailable' && landscape?.built.data && curvePoints.length >= 2
@@ -1137,6 +1147,20 @@ export const toEngineRoute = (
       ? { reliefForProgress: (progress: number): number => getTerrainReliefForProgress(routeTerrain, progress) }
       : {}),
   };
+}
+
+/** The layout, all at once: `engineRouteSteps` run to the end. */
+export const toEngineRoute = (
+  route: WaterRoute | null | undefined,
+  enrichment?: RouteEnrichmentData | null,
+  tier: PerformanceMode = DEFAULT_SCENERY_TIER,
+  landscape?: Landscape | null,
+  options: EngineRouteOptions = {},
+): EngineRoute | null => {
+  const steps = engineRouteSteps(route, enrichment, tier, landscape, options);
+  let next = steps.next();
+  while (next.done !== true) next = steps.next();
+  return next.value;
 };
 
 /**
@@ -1164,6 +1188,61 @@ interface EngineRouteCacheEntry {
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
 
+interface EngineRouteKey {
+  routeId: string;
+  distance: number;
+  coordinates: WaterRoute['coordinates'];
+  enrichment: RouteEnrichmentData | null;
+  tier: PerformanceMode;
+  landscape: Landscape | null;
+  reliefWooded: boolean;
+  osmTerraces: boolean;
+  woodDrawnGround: boolean;
+}
+
+const engineRouteKey = (
+  route: WaterRoute,
+  enrichment: RouteEnrichmentData | null | undefined,
+  tier: PerformanceMode,
+  landscape: Landscape | null | undefined,
+  options: EngineRouteOptions,
+): EngineRouteKey => ({
+  routeId: route.id,
+  distance: route.distance,
+  coordinates: route.coordinates,
+  enrichment: enrichment ?? null,
+  tier,
+  landscape: landscape ?? null,
+  reliefWooded: options.reliefWooded === true,
+  osmTerraces: options.osmTerraces === true,
+  woodDrawnGround: options.woodDrawnGround === true,
+});
+
+const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
+  engineRouteCache.find(
+    (e) =>
+      e.routeId === key.routeId &&
+      e.distance === key.distance &&
+      e.coordinates === key.coordinates &&
+      e.enrichment === key.enrichment &&
+      e.tier === key.tier &&
+      e.landscape === key.landscape &&
+      e.reliefWooded === key.reliefWooded &&
+      e.osmTerraces === key.osmTerraces &&
+      e.woodDrawnGround === key.woodDrawnGround,
+  );
+
+const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
+  reliefWooded: key.reliefWooded,
+  osmTerraces: key.osmTerraces,
+  woodDrawnGround: key.woodDrawnGround,
+});
+
+const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
+  engineRouteCache.unshift({ ...key, result });
+  engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);
+};
+
 export const toEngineRouteCached = (
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,
@@ -1172,37 +1251,49 @@ export const toEngineRouteCached = (
   options: EngineRouteOptions = {},
 ): EngineRoute | null => {
   if (!route) return null;
-  const enr = enrichment ?? null;
-  const land = landscape ?? null;
-  const reliefWooded = options.reliefWooded === true;
-  const osmTerraces = options.osmTerraces === true;
-  const woodDrawnGround = options.woodDrawnGround === true;
-  const hit = engineRouteCache.find(
-    (e) =>
-      e.routeId === route.id &&
-      e.distance === route.distance &&
-      e.coordinates === route.coordinates &&
-      e.enrichment === enr &&
-      e.tier === tier &&
-      e.landscape === land &&
-      e.reliefWooded === reliefWooded &&
-      e.osmTerraces === osmTerraces &&
-      e.woodDrawnGround === woodDrawnGround,
-  );
+  const key = engineRouteKey(route, enrichment, tier, landscape, options);
+  const hit = cachedEngineRoute(key);
   if (hit) return hit.result;
-  const result = toEngineRoute(route, enr, tier, land, { reliefWooded, osmTerraces, woodDrawnGround });
-  engineRouteCache.unshift({
-    routeId: route.id,
-    distance: route.distance,
-    coordinates: route.coordinates,
-    enrichment: enr,
-    tier,
-    landscape: land,
-    reliefWooded,
-    osmTerraces,
-    woodDrawnGround,
-    result,
-  });
-  engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);
+  const result = toEngineRoute(route, key.enrichment, tier, key.landscape, keyOptions(key));
+  cacheEngineRoute(key, result);
   return result;
+};
+
+/**
+ * `layout-steps` — lay the course out into the cache `toEngineRouteCached`
+ * reads, one stage per task: `schedule` runs a step later (in a task of its
+ * own) and returns a cancel; `done` runs once the layout is cached, at once
+ * when it already was. Returns a cancel; a cancelled layout caches nothing.
+ */
+export const prepareEngineRouteCached = (
+  route: WaterRoute | null | undefined,
+  enrichment: RouteEnrichmentData | null | undefined,
+  tier: PerformanceMode,
+  landscape: Landscape | null | undefined,
+  options: EngineRouteOptions,
+  schedule: (step: () => void) => () => void,
+  done: () => void,
+): (() => void) => {
+  if (!route) {
+    done();
+    return () => undefined;
+  }
+  const key = engineRouteKey(route, enrichment, tier, landscape, options);
+  if (cachedEngineRoute(key)) {
+    done();
+    return () => undefined;
+  }
+  const steps = engineRouteSteps(route, key.enrichment, tier, key.landscape, keyOptions(key));
+  let cancel = (): void => undefined;
+  const step = (): void => {
+    const next = steps.next();
+    if (next.done === true) {
+      if (!cachedEngineRoute(key)) cacheEngineRoute(key, next.value);
+      done();
+    } else {
+      cancel = schedule(step);
+    }
+  };
+  cancel = schedule(step);
+  return () => cancel();
 };
