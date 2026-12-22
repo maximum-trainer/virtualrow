@@ -2218,6 +2218,10 @@ sky; from the high camera at dawn the water goes flatter, as it should with
 no sun in it (el1/el2; water pass within noise).
 Frame pacing after it (pace20): 5/5.
 
+Surveyed after it: the cockpit and side views at golden hour (surv-gold,
+20 frames). Clean: no seams, floating objects or blotches; the sun's glint
+and the mirrored banks sit where they should.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
