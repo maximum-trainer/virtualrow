@@ -235,6 +235,6 @@ describe('`water-ssr-sides` — the side fade narrows; the top keeps its own', (
   it('every hit in the shader goes through the one edge function', () => {
     expect(WATER_SSR_WGSL).toContain('fn ssrEdge(uv: vec2<f32>) -> f32');
     expect(WATER_SSR_WGSL).not.toContain('min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))');
-    expect(WATER_SSR_WGSL.match(/ssrEdge\(uv\)/g)?.length).toBe(3);
+    expect(WATER_SSR_WGSL.match(/ssrEdge\(\w+(\.xy)?\)/g)?.length).toBe(3);
   });
 });
