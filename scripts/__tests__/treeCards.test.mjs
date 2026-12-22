@@ -5,7 +5,9 @@ import fc from 'fast-check';
 import {
   ATLAS_GRID,
   DEFAULT_SHAPE,
+  barkAo,
   barkMesh,
+  BARK_GROUND_AO,
   CROWN_AO_FLOOR,
   CROWN_AO_FOOT,
   cardMesh,
@@ -324,5 +326,48 @@ describe('crown AO', () => {
       for (let k = 0; k < 8; k += 1) expect(mesh.ao[i * 8 + k]).toBe(expected);
     });
     expect(cardMesh(cards).ao).toBeUndefined();
+  });
+  describe('bark under the crown', () => {
+    const bottom = cy - ry;
+
+    it('takes the crown AO from the crown base up, so a branch inside the crown is shaded like the leaves round it', () => {
+      for (const p of [[cx, cy, cz], [cx + rx * 0.5, cy - ry * 0.5, cz], [cx, cy + ry * 0.8, cz], [cx + rx * 1.2, cy, cz]]) {
+        expect(barkAo(env, p)).toBeCloseTo(crownAo(env, p), 9);
+      }
+    });
+
+    it('opens down the trunk from the crown\'s foot to BARK_GROUND_AO at the ground', () => {
+      expect(barkAo(env, [0, bottom, 0])).toBeCloseTo(crownAo(env, [0, bottom, 0]), 9);
+      expect(barkAo(env, [0, 0, 0])).toBeCloseTo(BARK_GROUND_AO, 9);
+      expect(BARK_GROUND_AO).toBeGreaterThan(CROWN_AO_FOOT);
+      expect(BARK_GROUND_AO).toBeLessThan(1);
+      const y = fc.double({ min: 0, max: bottom, noNaN: true });
+      fc.assert(fc.property(y, y, (a, b) => {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        // Darker, never lighter, the higher up the trunk, under the crown.
+        expect(barkAo(env, [0, hi, 0])).toBeLessThanOrEqual(barkAo(env, [0, lo, 0]) + 1e-9);
+      }));
+    });
+
+    it('stays in [floor × foot, 1] anywhere', () => {
+      const c = fc.double({ min: -30, max: 30, noNaN: true });
+      fc.assert(fc.property(c, c, c, (x, y, z) => {
+        const ao = barkAo(env, [x, y, z]);
+        expect(ao).toBeGreaterThanOrEqual(CROWN_AO_FLOOR * CROWN_AO_FOOT - 1e-9);
+        expect(ao).toBeLessThanOrEqual(1);
+      }));
+    });
+
+    it('barkMesh writes one AO byte per vertex from the envelope, and none without it', () => {
+      const skeleton = growSkeleton(oak, 3);
+      const mesh = barkMesh(skeleton, { envelope: skeleton.envelope });
+      expect(mesh.ao).toBeInstanceOf(Uint8Array);
+      expect(mesh.ao.length).toBe(mesh.positions.length / 3);
+      for (let i = 0; i < mesh.ao.length; i += 1) {
+        const p = [mesh.positions[i * 3], mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2]];
+        expect(mesh.ao[i]).toBe(Math.round(barkAo(skeleton.envelope, p) * 255));
+      }
+      expect(barkMesh(skeleton).ao).toBeUndefined();
+    });
   });
 });
