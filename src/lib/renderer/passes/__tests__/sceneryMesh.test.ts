@@ -1195,6 +1195,21 @@ describe('culling by cell (#727)', () => {
     expect(p.stats.farInstances).toBe(2);
   });
 
+  // A cell that starts before the far rung's band but reaches into it holds
+  // a tree the near rung is dithering out: the far rung draws that cell too,
+  // or the tree thins to a screen door (chase-bank-golden, 2026-12-22).
+  it('draws the far rung for a cell reaching into its band from nearer (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    // One 120 m cell: a tree at 300 m (whole) and one at 340 m (fading).
+    p.setInstances('tree', [at(0, -300), at(0, -340)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const { drawIndexed } = encodeAll(p);
+    const farDrawn = drawIndexed.mock.calls.filter((c) => c[0] === 15).reduce((n, c) => n + (c[1] as number), 0);
+    expect(farDrawn).toBe(2);
+  });
+
   it('casts no shadow from the far rung (#1184 FR1)', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
