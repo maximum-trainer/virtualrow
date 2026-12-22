@@ -28,6 +28,8 @@ export interface DecodedScenery {
   baseColor: [number, number, number, number];
   /** #846 FR5 — vec3 per vertex (u, v, textured). */
   uvs: Float32Array;
+  /** #1040 FR1 — the baked per-vertex AO (1 = open), when the decode carried it. */
+  ao?: Float32Array;
   /** #846 FR5 — the model's albedo (and normal) image, relative to its URL or embedded. */
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
@@ -124,6 +126,7 @@ const createWorkerPool = (factory: () => Worker): GlbDecoderPool => {
         colors: new Float32Array(msg.colors),
         baseColor: msg.baseColor,
         uvs: new Float32Array(msg.uvs),
+        ...(msg.ao ? { ao: new Float32Array(msg.ao) } : {}),
         ...(msg.albedo ? { albedo: msg.albedo } : {}),
         ...(msg.normalMap ? { normalMap: msg.normalMap } : {}),
       };

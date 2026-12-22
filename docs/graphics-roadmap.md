@@ -1630,6 +1630,9 @@ tiers pass.
 
 ### Crown AO on the leaf-card trees (2026-12-21)
 
+(Correction, 2026-12-22: the decode dropped every `_AO`, so this AO never
+reached the screen until `baked-ao`; see that entry below.)
+
 The kit's CAD trees carry a ray-baked `_AO` (#1040); the `foliage-cards`
 trees, built outside the kit, had none, so with that flag a near crown read
 as one flat green. `build-tree-cards.mjs` now writes `_AO` per card from the
@@ -2343,6 +2346,39 @@ Frame pacing with it, 54 flags (pace24): 5/5.
 
 The dark straight band seen from the high camera at 0.57 is the John F.
 Kennedy Street bridge's shadow, overhead: right, not a seam.
+
+### The kit's baked AO never reached the screen (`baked-ao`, 2026-12-22)
+
+Looking at the merged stack side-on under overcast (sync1), the card trees'
+branches showed as near-white sticks through their crowns. The card trees
+baked AO into their leaves only, so `barkMesh` now writes `_AO` from the
+crown envelope too (`barkAo`: the crown's AO from its base up, and down the
+trunk opening from the crown's foot to 0.8 at the ground).
+
+The lab (ba1) changed not one pixel. The loader read the bark AO fine; the
+decode worker merged every primitive's `_AO` (`mergeSceneryPrimitives`) and
+then left it out of its reply. 405 of the 412 GLBs carry a baked `_AO`
+(#1040, the kit's ray bake, and the card trees' crown AO), and the shader
+folds it in at 0.75, but every kit model has drawn fully open since #1040.
+The crown-AO entry above (ca1-ca3) is wrong: what changed in those frames
+was not the AO. This is a bug on `dev` too.
+
+The decode now carries `ao` across (`decodeOkPayload`, in the transfer list)
+and the pool rebuilds it. Behind `baked-ao` the loader hands it to the pass
+for LOD0, LOD1 and HQ (`rungAo`); the far rung takes none. Off, the pass
+gets none: exactly today's look.
+
+Lab ao1 (the full stack ± `baked-ao`, 11 shots): 3.9 % of pixels on average,
+side overcast 10.8 %, golden bank 7.4 %, cockpit 6.1 %, dusk bridge 5 %,
+bridge 4 %, phones 0-2.4 %, high dawn 0 %. Crowns read deeper (darker inside,
+lighter at the rim), the bridge's underside and the inner faces of its piers
+sit in shade, trunks dim under their crowns. GPU time unchanged.
+
+Frame pacing with it, 54 flags (pace25): 5/5. (The earlier "54 flags" of
+pace24 was 53: the spec's count missed its last line.)
+
+Open: on `dev` the fix would turn #1040's AO on for everyone, a visible
+change no one has reviewed; here it waits behind the flag.
 
 ### The GPU specs, run on the laptop (2026-12-22)
 
