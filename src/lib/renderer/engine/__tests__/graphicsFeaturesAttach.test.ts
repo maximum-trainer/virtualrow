@@ -7,7 +7,7 @@ import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { releaseTelemetry } from '../telemetry';
 import type { RideSceneOpts } from '../rideSceneTypes';
-import { DEFAULT_GRAPHICS_FEATURES, GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
+import { DEFAULT_GRAPHICS_FEATURES, GRAPHICS_FEATURES_STORAGE_KEY, enabledGraphicsFeatures, graphicsFeaturesForTier } from '../../../scene/graphicsFeatures';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
 
 const published = () => (window as unknown as Record<string, unknown>)['__VIRTUALROW_GFX_FEATURES'];
@@ -31,16 +31,20 @@ describe('attach resolves the graphics flags for the scene', () => {
     renderer.dispose();
   };
 
-  it('publishes every flag off by default: the shipped look', async () => {
+  it('publishes the graduated flags of the tier by default: the shipped look', async () => {
     await ride('medium');
-    expect(published()).toEqual({ enabled: [], unknown: [] });
+    expect(published()).toEqual({ enabled: enabledGraphicsFeatures(graphicsFeaturesForTier('medium')), unknown: [] });
   });
 
   it('applies the stored pin, then the ?gfx= switch over it, and reports unknown names', async () => {
     localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, 'scenery-pbr,taa');
     window.history.replaceState({}, '', '/?gfx=-taa,sky-ibl,raytracing');
     await ride('high');
-    expect(published()).toEqual({ enabled: ['scenery-pbr', 'sky-ibl'], unknown: ['raytracing'] });
+    const shown = published() as { enabled: string[]; unknown: string[] };
+    const enabled = shown.enabled;
+    expect(new Set(enabled)).toEqual(new Set([...enabledGraphicsFeatures(graphicsFeaturesForTier('high')), 'scenery-pbr', 'sky-ibl']));
+    expect(enabled).not.toContain('taa');
+    expect(shown.unknown).toEqual(['raytracing']);
   });
 
   it('types the scene option as the full flag record', () => {
