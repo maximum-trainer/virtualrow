@@ -2468,6 +2468,24 @@ as balls is the domes' outline and smooth shade, not their surface: the
 lever is the woodhill's crown count and size in `SCENERY_WOODHILL`, not a
 shader.
 
+### Woods, not green balls (`woodhill-cards`, 2026-12-22)
+
+After `crown-clumps` (above), the woodhill gets what the treeline got:
+`scripts/build-woodhill-cards.mjs` lays out the kit recipe's hill (the
+mass, 55 crowns of 4-6.5 m radius, sunk into it, kept inside the 89 x 53 x
+17 m envelope) and draws each crown as a low-poly core in the shade green
+wrapped in broadleaf cards from the shared atlas; the mass stays a core.
+Rungs of 16,000 / 5,200 / 32,000 triangles (the kit's solid rungs are
+6,126 / 1,916 / 32,000; cards need more, and a woodhill stands a few times
+a course). The treeline builder's rung writer is now shared
+(`buildCardRung`); the treeline rebuilds byte-identical. Served from
+`backdrop/woodhill-cards/`; the flag wins over `kit-woodhill`.
+
+Lab wc237 (course 237, phone and desktop chase at 0.05 and 0.65): the hill
+reads as the edge of a wood, not a heap of domes; a little lighter in tone.
+GPU +0.01 ms on the phone, +0.04 ms on the desktop, 28-56 k more triangles
+where a woodhill is in view. Frame pacing, 57 flags (pace28): 5/5.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
