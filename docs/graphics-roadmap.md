@@ -2719,8 +2719,9 @@ notes asked for. (1) Its own card texture: `grass-tuft.png` (256 px,
 43 KB, `scripts/tree-cards/grassTuft.mjs`), a tuft near solid in its lower
 half that splits into blade tips, in place of the atlas's reed tile. The
 card material names it as its image, so the leaf atlas and every tree card
-are unchanged. Cards are as wide as they are tall (`widthShare` 1.1), 14 a
-strip (22 on HQ). (2) The waterline: a strip laid along the bank keeps clear
+are unchanged. Cards are 0.7-0.96 of their height wide (`widthShare` 0.7), 20 a
+strip (30 on HQ): at 1.1 and 14 the clumps read as separate low bushes,
+narrower and more of them read as one line of tussocks (bg9). (2) The waterline: a strip laid along the bank keeps clear
 by its half-depth (0.52 m), not its 1.95 m radius (`footprintReachFor`,
 `ALONG_BANK_STRIP_IDS`), both in the margin placement and in the every-leg
 corridor check. On a river narrower than the racing corridor the corridor
