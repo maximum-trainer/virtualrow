@@ -126,6 +126,10 @@ const BIOME_BLEND_START_M: f32 = 10.0;
 
 @vertex
 fn vs_ground(@location(0) position: vec3<f32>) -> VSOut {
+  return groundVertex(position);
+}
+
+fn groundVertex(position: vec3<f32>) -> VSOut {
   var out: VSOut;
   let world = vec3<f32>(position.x + frame.camPos.x, position.y + grass.groundLift, position.z + frame.camPos.z);
   // From below, the land's top cannot be seen; with no depth test it would
@@ -141,6 +145,16 @@ fn vs_ground(@location(0) position: vec3<f32>) -> VSOut {
   out.worldPos = world;
   let viewPos = frame.view * vec4<f32>(world, 1.0);
   out.viewZ = -viewPos.z;
+  return out;
+}
+
+// `ground-late` — the same plane on the far plane (depth 1, the clear
+// value), drawn after the opaque passes with a less-equal test: it fills only
+// the pixels nothing else drew, and never shades the river under the water.
+@vertex
+fn vs_ground_late(@location(0) position: vec3<f32>) -> VSOut {
+  var out = groundVertex(position);
+  out.pos.z = out.pos.w;
   return out;
 }
 

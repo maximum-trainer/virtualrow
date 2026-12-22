@@ -72,3 +72,17 @@ describe('framePasses', () => {
     }
   });
 });
+
+// `ground-late` — the land plane after every opaque draw but before the
+// translucent ones, which blend over it.
+describe('framePasses (ground-late)', () => {
+  it('draws the ground pass right after the boat, in either order', () => {
+    expect(names(framePasses(set({ groundPass: pass('ground') }), false))).toEqual([
+      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'ssr', 'water', 'boat', 'ground', 'sceneryMesh', 'rain', 'splash', 'resolve', 'postFx',
+    ]);
+    expect(names(framePasses(set({ groundPass: pass('ground') }), true))).toEqual([
+      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'sceneryMesh', 'ssr', 'water', 'boat', 'ground', 'sceneryMesh-translucent', 'rain', 'splash', 'resolve', 'postFx',
+    ]);
+  });
+});
+

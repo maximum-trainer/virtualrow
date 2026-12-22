@@ -217,8 +217,8 @@ brightness tan reads as autumn red. A/B twice (margoff/margon 1-2): GPU
 The reed stand (`f20`, twelve 22 mm stems) and the grass tuft (`f18`, nine
 16 × 7 mm sticks, blades only) follow, both evergreen. A/B twice
 (tuftoff/tufton 1-2): under 0.6 % of pixels on these shots, GPU unchanged.
-Still open:
-a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
+Still open: real leaf photos for the atlas. (`taa` shipped as its own flag;
+the card far rung is `far-cards`, below.)
 
 **Decision needed (team):** leaf cards *inside a GLB* are authored kit
 geometry, not the procedural "billboard cards for trees" that #957 forbids.
@@ -2552,6 +2552,29 @@ the scene host.
 
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
+
+### Per-pass cost on the phone (`ground-late`, `sprite-trees-off`, 2026-12-22)
+
+The lab's per-pass timing (`GFX_PASS_TIMING=1`, reports/gfx/pt1) on the
+phone chase: water 0.53 ms, kit meshes 0.51, TAA + post 0.35, then two
+passes that paid for nothing on screen.
+
+- `bank` 0.21 ms where the bank is a sliver at the horizon: the land plane
+  beyond the strips is drawn first with no depth test, so it shaded the
+  whole river before the water covered it. `ground-late` (experimental,
+  from `basic`) draws it in its own pass after the opaque draws, on the far
+  plane with a less-equal test, so it fills only what nothing else drew.
+  GPU −4.4 % (gl1); the phone shots are pixel-identical, the others differ
+  only by TAA history at edges (0.026 % with TAA off), lake course 237 the
+  same (gl3).
+- `scenery` 0.16–0.2 ms, resolution-independent, for 45 sprites: the
+  pre-kit sprite flora. Skipped, the only loss was the pale ghost lumps on
+  the canal banks. One compute pass for all eight culls, or the cull at the
+  start of the frame, saved nothing (sc3, ce1). `sprite-trees-off`
+  (experimental, from `basic`) leaves the foliage pools out: GPU −6.1 %
+  (st1), course 61 unchanged but for reflection noise (st2).
+
+Together about −10 % on every shot, the phone chase 2.48 → ~2.15 ms.
 
 ### A card far rung (`far-cards`, 2026-12-22)
 
