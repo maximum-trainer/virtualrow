@@ -2292,6 +2292,30 @@ cost. This also answers part of the open question on `water-scatter`:
 along the water it does what it should, and now nothing where it did not.
 Frame pacing with it, 53 flags (pace22): 5/5.
 
+### Grey lumps under the sun on a phone (`water-glint-smooth`, 2026-12-22)
+
+A phone survey of the whole stack (sv9) had one frame unlike the rest: at
+0.85 of the demo, on that heading, the midday sun's highlight falls just in
+front of the phone's chase camera, and the water there was grey plastic
+lumps under white polka dots. Leave-one-out over ten water flags (sp2): the
+lumps go with `water-fine-ripples` off, the dots with `water-glint` off,
+and with `water-glint` off the lumps turn silver. `water-glint` keeps a
+quarter of the sun's broad lobe under its points so the glint reads as one
+region, and took it on the fine-ripple normal, so it shaded each 16 cm
+ripple.
+
+The points stand for the small facets; the sheen under them is their
+average, so behind `water-glint-smooth` it takes the normal before the fine
+ripples. On that normal at full strength the long wave trains drew a
+ruled, milky rectangle (gs1). An average of facets is a broader lobe with a
+lower peak for the same light: exponent and peak ×0.25 (gs3, picked from
+×0.3, ×0.12 and a half-peak variant) leave sparkles over dark, finely
+rippled water.
+
+Lab gs4: 18 % and 11 % of the two probe frames change, chase-bridge 3.6 %,
+golden bank 1.9 %, the standard phone shots 0 %; GPU time unchanged. The
+phone survey with it (sv10) has no frame like the old one.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
