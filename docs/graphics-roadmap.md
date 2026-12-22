@@ -2384,6 +2384,28 @@ kept.
 Open: on `dev` the fix would turn #1040's AO on for everyone, a visible
 change no one has reviewed; here it waits behind the flag.
 
+### Green walls by the bridge, again (`embankment-scrub`, 2026-12-22)
+
+The earlier check (Green walls beside the bridge) put the walls down to the
+1:1.5 batter seen head-on. A probe painting kit grass magenta (kg1) showed
+the batters do take the grass detail; it is about 5/255 from the water, and
+the face is one tall plain plane. The hedgerow (`embankment-hedges`) keeps
+to the toe, climbing only where its foot is wet, so the upper slope beside
+the abutment, where the wedge stands 6-8 m, is bare.
+
+Behind `embankment-scrub`, `embankmentScrub` grows two rows of alder scrub,
+a birch one plant in seven, on the mid slope (0.3-0.6 of the way up) and the
+upper slope (0.62-0.92, kept 0.6 m off the crest road), every 5 m with gaps,
+over the half of each wedge by the bridge.
+
+Lab es1 (one upper row, 6 m, the hedge's scrub sizes): two shrubs on the
+crest edge of an 8 m face; not enough. es2 (two rows, larger scrub): the
+right embankment at dusk reads as a planted bank, the left gets crowns along
+its top; midday 7.6 %, dusk 4.3 % of pixels. +5 % GPU (0.15 ms) on the
+desktop bridge shots, 137k triangles. The phones see no change: scrub draws
+to 250 m and the phone shots' bridge is beyond it. Still bare there: the
+low-tier phone's view of the far approaches.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
