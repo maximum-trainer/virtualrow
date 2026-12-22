@@ -77,6 +77,16 @@ export const RUNGS = {
   '.lod0_hq': { cards: 2600, minRadius: 0.015 },
 };
 
+/**
+ * `far-cards` — the far rung (400 m to the far distance) from the same
+ * skeleton: a few big cluster cards on the main limbs, so a tree keeps its
+ * ragged crown past the handover instead of turning into the CAD `.far`
+ * lollipop. Written beside it as `<id>.far-cards.glb`; the CAD rung stays.
+ */
+export const FAR_CARDS_RUNG = { cards: 56, minRadius: 0.3, maxCardOfRadius: 0.8 };
+/** A crown over three times as tall as it is wide: its far rung stays the CAD column. */
+export const isColumnar = (cad) => cad.height > 3 * (2 * cad.crownRadius);
+
 /** r² · h of a 14 m-wide, 18 m-tall broadleaf: the crown a rung's full budget is for. */
 const REFERENCE_CROWN = 7 ** 2 * 18;
 
@@ -137,7 +147,7 @@ const buildRung = async (id, cad, habit, rung) => {
   // pollard a share of it (never below 30 %).
   const crownVolume = cad.crownRadius ** 2 * cad.height;
   const budget = Math.round(rung.cards * Math.min(1, Math.max(0.3, crownVolume / REFERENCE_CROWN)));
-  const shape = { ...habit, height: cad.height, crownRadius: cad.crownRadius * 0.92, cards: budget };
+  const shape = { ...habit, height: cad.height, crownRadius: cad.crownRadius * 0.92, cards: budget, ...(rung.maxCardOfRadius ? { maxCardOfRadius: rung.maxCardOfRadius } : {}) };
   const tree = growTree(shape, seedOf(id), budget);
   const doc = new Document();
   const buffer = doc.createBuffer();
@@ -356,7 +366,19 @@ const main = async () => {
         summary.push(`${suffix || 'lod0'} ${out.cards} cards ${(out.bytes.length / 1024).toFixed(0)} KB`);
       }
       const far = path.join(TIER_E, `${id}.far.glb`);
-      if (fs.existsSync(far)) fs.copyFileSync(far, path.join(OUT, `${id}.far.glb`));
+      if (fs.existsSync(far)) {
+        fs.copyFileSync(far, path.join(OUT, `${id}.far.glb`));
+        // A column (a Lombardy poplar) keeps the CAD rung: at the far rung's
+        // budget its cards left a short, dotted column (reports/gfx/fc3).
+        if (isColumnar(cad)) {
+          fs.copyFileSync(far, path.join(OUT, `${id}.far-cards.glb`));
+          summary.push('far-cards = CAD far');
+        } else {
+          const farCards = await buildRung(id, cad, habit, FAR_CARDS_RUNG);
+          fs.writeFileSync(path.join(OUT, `${id}.far-cards.glb`), farCards.bytes);
+          summary.push(`far-cards ${farCards.cards} cards ${(farCards.bytes.length / 1024).toFixed(0)} KB`);
+        }
+      }
       console.log(`${id.padEnd(36)} ${cad.height.toFixed(1)} m × ⌀${(cad.crownRadius * 2).toFixed(1)} m  ${summary.join(' · ')}`);
       built.push(id);
     }

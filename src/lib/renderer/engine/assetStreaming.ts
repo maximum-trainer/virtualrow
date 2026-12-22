@@ -71,7 +71,7 @@ import { createDecodeReuse } from './decodeReuse';
 import { createKitAlbedoCache, loadKitAlbedo } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
+import { farRungSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
 import { TREE_CARD_IDS } from '../../scenery/treeCardIds';
 import {
   createRegistrationQueue,
@@ -177,6 +177,8 @@ export interface SceneryLoaderDeps {
   launchHull?: boolean | undefined;
   /** `kit-pylon` — load the electricity pylon from its braced build. */
   pylon?: boolean | undefined;
+  /** `far-cards` — a card tree's far rung from its card build. */
+  farCards?: boolean | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
   barkNatural?: boolean | undefined;
   /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
@@ -429,7 +431,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // last (it is a couple of KB) so the first frame is unchanged.
     const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
     const far = hasFar
-      ? await decodeOnce(`${id}.far`, assetUrl(`/assets/${dir}/${base}.far.glb`), look).catch(() => undefined)
+      ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
       : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
