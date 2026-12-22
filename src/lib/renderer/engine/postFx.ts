@@ -28,7 +28,7 @@ import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
 import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY } from './postFxMath';
 import { CAMERA_FAR_M, CAMERA_NEAR_M, depthTunedUniforms, nearFromProjection } from './cameraRange';
-import { buildNeutralLutPixels } from './postFxMath';
+import { bloomPyramid, buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
 
 export interface PostFxCaps {
@@ -69,6 +69,8 @@ export interface PostFxOptions {
   caps: PostFxCaps;
   bloomMipLevels?: number;
   bloomStrength?: number;
+  /** `bloom-quarter`: the pyramid from a quarter of the frame (`bloomPyramid`). */
+  bloomQuarter?: boolean;
   vignetteStrength?: number;
   /** `taa-sharpen`: the composite's clamped sharpen strength; 0 (default) is off. */
   sharpen?: number;
@@ -114,8 +116,9 @@ const BLOOM_MIPS_DEFAULT = 6;
 
 export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> => {
   const { device, sceneFormat, outputFormat, caps } = opts;
-  const bloomMipLevels = Math.max(2, opts.bloomMipLevels ?? BLOOM_MIPS_DEFAULT);
-  const bloomStrength = opts.bloomStrength ?? 0.08;
+  const pyramid = bloomPyramid(Math.max(2, opts.bloomMipLevels ?? BLOOM_MIPS_DEFAULT), opts.bloomQuarter === true);
+  const bloomMipLevels = pyramid.levels;
+  const bloomStrength = (opts.bloomStrength ?? 0.08) * pyramid.strengthScale;
   const vignetteStrength = opts.vignetteStrength ?? 0.4;
 
   // Shared full-screen sampler.
@@ -419,8 +422,9 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     let w = Math.max(2, inputs.width);
     let h = Math.max(2, inputs.height);
     for (let i = 0; i < bloomMipLevels; i += 1) {
-      w = Math.max(1, Math.floor(w / 2));
-      h = Math.max(1, Math.floor(h / 2));
+      const d = i === 0 ? pyramid.firstDivisor : 2;
+      w = Math.max(1, Math.floor(w / d));
+      h = Math.max(1, Math.floor(h / d));
       const tex = device.createTexture({
         label: `bloom-mip-${i}`,
         size: { width: w, height: h },
@@ -469,6 +473,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     b[0] = bright ? 1 : 0;
     b[1] = 1.0; // threshold
     b[2] = 0.5; // knee
+    b[3] = bright ? pyramid.firstTapScale : 1; // tap offset, half-texels
     device.queue.writeBuffer(bloomDownUniforms, 0, b as BufferSource);
   };
 

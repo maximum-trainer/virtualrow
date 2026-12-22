@@ -114,6 +114,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'building-far',
   'water-short-crests',
   'water-ssr-low',
+  'bloom-quarter',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -377,6 +378,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
+  },
+  'bloom-quarter': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The bloom pyramid starts at a quarter of the frame, its first pass a 4x4 box (bloomPyramid)',
   },
   'water-ssr-low': {
     minTier: 'basic',
@@ -702,6 +709,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'building-far': partial['building-far'] === true,
   'water-short-crests': partial['water-short-crests'] === true,
   'water-ssr-low': partial['water-ssr-low'] === true,
+  'bloom-quarter': partial['bloom-quarter'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

@@ -7,7 +7,9 @@ struct BloomUniforms {
   brightPass: f32,
   threshold: f32,
   knee: f32,
-  _pad: f32,
+  // `bloom-quarter`: the first pass's taps a texel out (2), each a 2x2 average,
+  // the four a 4x4 box for a quarter-size level. 0 or 1: half a texel, as before.
+  tapScale: f32,
 };
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -45,7 +47,7 @@ fn brightPass(c: vec3<f32>) -> vec3<f32> {
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // 4-tap box downsample.
   let dims = vec2<f32>(textureDimensions(src, 0));
-  let o = vec2<f32>(0.5, 0.5) / dims;
+  let o = vec2<f32>(0.5, 0.5) * max(uBloom.tapScale, 1.0) / dims;
   let s = textureSample(src, samp, in.uv + vec2<f32>(-o.x, -o.y))
         + textureSample(src, samp, in.uv + vec2<f32>( o.x, -o.y))
         + textureSample(src, samp, in.uv + vec2<f32>(-o.x,  o.y))
