@@ -339,7 +339,7 @@ export const batchFoliagePools = (
       const cy = sumY / own!.length;
       const half = Math.max(maxX - cx, maxZ - cz);
       const radius = Math.hypot(half, maxHeight) + maxHeight;
-      const bounds: PoolBounds = { cx, cy, cz, radius };
+      const bounds: PoolBounds = { cx, cy, cz, radius, xzBox: { minX, maxX, minZ, maxZ } };
       pools.push({
         kind: 'foliage',
         speciesIndex: s,
