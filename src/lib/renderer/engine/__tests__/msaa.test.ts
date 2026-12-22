@@ -1,5 +1,6 @@
 // #731 VP-13 FR3 — 4x MSAA on the scene at medium and up, FXAA below.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 import { WgslReflect } from 'wgsl_reflect/wgsl_reflect.module.js';
 import {
   createMsaaResolvePass,
@@ -100,8 +101,17 @@ describe('attach builds the scene at the tier sample count', () => {
     return log;
   };
 
-  it('medium: 4-sample scene targets and pipelines, resolved before post-FX', async () => {
+  it('medium by default: taa (graduated) in place of MSAA, single-sample scene', async () => {
     const log = await ride('medium');
+    expect(log.createdTextures.filter((t) => t.sampleCount !== 1)).toEqual([]);
+    expect(log.encoderPasses).not.toContain('msaa-depth-resolve');
+  });
+
+  it('medium: 4-sample scene targets and pipelines, resolved before post-FX', async () => {
+    // The MSAA path, with the graduated taa pinned off.
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa');
+    const log = await ride('medium');
+    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
     const msaa = log.createdTextures.filter((t) => t.sampleCount === 4).map((t) => t.label);
     expect(msaa).toEqual(expect.arrayContaining(['scene-hdr-msaa', 'depth-msaa']));
     for (const label of SCENE_PIPELINES) {

@@ -173,7 +173,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   taa: {
     minTier: 'medium',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Temporal anti-aliasing with jitter, replacing FXAA on medium and up',
   },
   'foliage-wind': {
@@ -191,13 +191,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'kit-ridges': {
     minTier: 'low',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The backdrop hills two kilometres off are ridgelines with a broken crest, not smooth ellipsoid domes',
   },
   'water-flat-strip': {
     minTier: 'basic',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
   },
   'low-clouds': {
@@ -209,7 +209,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'sky-sun-world': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'On the tiers without the sky model the sun disc is drawn where the sun is in the world, not at a fixed spot on the screen (it stretched tall on a portrait phone and sat at the horizon at midday)',
   },
   'water-glint': {
@@ -335,7 +335,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-open-edges': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'No shore foam or mirrored bank along a river strip\'s edge where the water carries on past it, as where an out-and-back course\'s legs overlap',
   },
   'water-far-calm': {
@@ -383,37 +383,37 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'treeline-far': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
   },
   'treeline-far-near': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'With treeline-far, the strips take their row of crowns from 250 m, not 400 m',
   },
   'scrub-far': {
     minTier: 'medium',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The alder scrub (7 m across) draws to 400 m and hands over to a far rung like a tree, instead of dissolving into dots at 250 m',
   },
   'low-far-trees': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Basic and low draw the 26-triangle far tree rung to 900 m (540 m at their View distance) instead of no trees past 240 m',
   },
   'life-lod': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Bank figures and birds past 45 m draw from their LOD1 (the static cull grid never reached them)',
   },
   'bloom-quarter': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The bloom pyramid starts at a quarter of the frame, its first pass a 4x4 box (bloomPyramid)',
   },
   'bank-fringe': {
@@ -449,7 +449,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'lod-by-size': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A small card tree or shrub switches to its light rung where it is as small on screen as an oak is at 120 m, not at 120 m itself',
   },
   'leaf-photo': {
@@ -527,7 +527,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-ssr-sides': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Reflections fade over the outer 2 % at the left and right edges, not 8 %: a mirror ray climbs its own column, so the trees at the sides keep theirs',
   },
   'water-ssr-reach': {
@@ -563,7 +563,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'shore-foam-soft': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Shore foam broken up by smooth noise and faded once it is under a pixel, not a dashed white line along a distant bank',
   },
   'water-crest-ripples': {
@@ -575,7 +575,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'depth-near': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The camera\'s near plane at 0.5 m, not 0.1 m, on every view but the cockpit: five times finer depth at every distance, so distant windows and other detail stop merging into their walls',
   },
   'treeline-cards': {
@@ -624,7 +624,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'flat-horizon': {
     minTier: 'medium',
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Where the map shows the land around a route is flat (under 40 m of relief), the distant rows are tree lines and skylines, not hills',
   },
   'wake-natural': {
@@ -636,19 +636,19 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'boat-waterline': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The boat floats on the drawn swell at its real draft, pitched and rolled with it, instead of hovering above it',
   },
   'water-detail': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Breaks the regular wave bands into wind-gust patches and bent crests (same wave table, no extra trains)',
   },
   'sky-world': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Sky gradient and clouds in world space: the dome matches the fog and water, clouds hold still and recede to the horizon',
   },
   'bank-detail': {
