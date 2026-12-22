@@ -47,6 +47,7 @@ const makeCtx = () => {
     setBindGroup: vi.fn(),
     setVertexBuffer: vi.fn(),
     setIndexBuffer: vi.fn(),
+    setViewport: vi.fn((...v: number[]) => calls.push(`viewport:${v.join(',')}`)),
     drawIndexed: vi.fn((n: number) => calls.push(`draw:${n}`)),
     end: vi.fn(),
   };
@@ -54,6 +55,8 @@ const makeCtx = () => {
     encoder: { beginRenderPass: vi.fn(() => pass) },
     swapView: {},
     depthView: {},
+    width: 640,
+    height: 360,
   };
   return { ctx: ctx as never, calls };
 };
@@ -89,6 +92,29 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
     expect(ground).toBeGreaterThanOrEqual(0);
     expect(bank).toBeGreaterThan(ground);
     expect(calls.filter((c) => c.startsWith('draw:')).length).toBe(2);
+  });
+
+  it('groundLast: the ground draws from its own pass, only where the depth is still clear', async () => {
+    const { device, pipelines } = makeDevice();
+    const pass = await createBankPass({ ...opts(device), groundLast: true });
+    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
+    expect(ground.depthStencil).toMatchObject({ depthWriteEnabled: false, depthCompare: 'less-equal' });
+    const strips = makeCtx();
+    pass.encode(strips.ctx);
+    expect(strips.calls).not.toContain('pipeline:bank-ground');
+    const after = makeCtx();
+    pass.groundPass!.encode(after.ctx);
+    // The [1, 1] depth range is what stops it fighting the water 0.1 m below.
+    expect(after.calls).toEqual(['viewport:0,0,640,360,1,1', 'pipeline:bank-ground', 'draw:6']);
+    pass.dispose();
+    const gone = makeCtx();
+    pass.groundPass!.encode(gone.ctx);
+    expect(gone.calls).toEqual([]);
+  });
+
+  it('has no separate ground pass by default', async () => {
+    const { device } = makeDevice();
+    expect((await createBankPass(opts(device))).groundPass).toBeNull();
   });
 
   it('fades by alpha, so ground, bank and water all blend into the sky behind', async () => {

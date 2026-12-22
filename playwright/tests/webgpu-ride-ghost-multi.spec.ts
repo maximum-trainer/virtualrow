@@ -46,7 +46,7 @@ type ExtraGhostWindow = {
 
 /** Per-tier visible count: slot 0 + `extraGhostCount` from `tierCaps.ts`. */
 const TIER_VISIBLE: Record<'medium' | 'high' | 'extra-high', number> = {
-  medium: 2,
+  medium: 3,
   high: 3,
   'extra-high': 3,
 };
