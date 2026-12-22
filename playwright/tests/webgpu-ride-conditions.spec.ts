@@ -62,8 +62,11 @@ type W = Window & {
 const meanSky = async (page: Page): Promise<[number, number, number]> => {
   const canvas = page.locator('.rower3d-canvas-container canvas').first();
   await forceRender(page);
-  const png = process.platform === 'win32' ? (await canvas.screenshot()).toString('base64') : null;
-  return canvas.evaluate(async (el, data) => {
+  // A screenshot on every platform: drawImage of the WebGPU canvas outside
+  // its frame reads a cleared texture (a black sky that passed the golden
+  // row) or the frame before (dawn read as Midday, delta 0) on Linux too.
+  const png = (await canvas.screenshot()).toString('base64');
+  const sky = await canvas.evaluate(async (el, data) => {
     const c = el as HTMLCanvasElement;
     let src: CanvasImageSource = c;
     let w = c.width;
@@ -93,6 +96,8 @@ const meanSky = async (page: Page): Promise<[number, number, number]> => {
     const n = d.length / 4;
     return [sum[0] / n, sum[1] / n, sum[2] / n] as [number, number, number];
   }, png);
+  expect(sky[0] + sky[1] + sky[2], 'the sky was read, not a cleared canvas').toBeGreaterThan(30);
+  return sky;
 };
 
 const rideWith = async (page: Page, conditions: string): Promise<'ready' | 'fallback'> => {
