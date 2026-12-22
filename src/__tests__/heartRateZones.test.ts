@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
 import { Effect, Either } from 'effect';
 import {
@@ -84,11 +85,68 @@ describe('where zones come from (#1610 D1)', () => {
   });
 });
 
+// Let the store's queued seal and write land.
+const settled = (store: HeartRateProfileStore): Promise<void> =>
+  store.whenLoaded().then(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
 describe('heart-rate profile store and sync (#1610 FR1)', () => {
+  // Each store's seal-and-write is async: let every one land before the next test clears.
+  const made: HeartRateProfileStore[] = [];
+  const newStore = (...args: ConstructorParameters<typeof HeartRateProfileStore>): HeartRateProfileStore => {
+    const store = new HeartRateProfileStore(...args);
+    made.push(store);
+    return store;
+  };
   beforeEach(() => localStorage.clear());
+  afterEach(() => Promise.all(made.splice(0).map(settled)).then(() => localStorage.clear()));
+
+  it('keeps only a sealed copy in localStorage and reads it back (CodeQL #16)', async () => {
+    const store = newStore();
+    store.set({ maxHr: 188, zones: [130, 145, 160, 172, 185] });
+    await settled(store);
+    const stored = localStorage.getItem(HEART_RATE_PROFILE_KEY) ?? '';
+    expect(stored).toMatch(/^v1\./);
+    expect(stored).not.toContain('188');
+    expect(stored).not.toContain('maxHr');
+    const reloaded = newStore();
+    const seen = vi.fn();
+    reloaded.subscribe(seen);
+    await reloaded.whenLoaded();
+    expect(reloaded.get()).toEqual({ maxHr: 188, zones: [130, 145, 160, 172, 185] });
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('seals a clear-text copy left from before the vault', async () => {
+    localStorage.setItem(HEART_RATE_PROFILE_KEY, JSON.stringify({ maxHr: 175, zones: null }));
+    const store = newStore();
+    await settled(store);
+    expect(store.get().maxHr).toBe(175);
+    expect(localStorage.getItem(HEART_RATE_PROFILE_KEY)).toMatch(/^v1\./);
+  });
+
+  it('keeps the profile in memory only when no key can be had', async () => {
+    const vault = { seal: () => Promise.resolve(null), open: () => Promise.resolve(null) };
+    localStorage.setItem(HEART_RATE_PROFILE_KEY, JSON.stringify({ maxHr: 175, zones: null }));
+    const store = newStore({ vault });
+    await settled(store);
+    store.set({ maxHr: 190 });
+    await settled(store);
+    expect(store.get().maxHr).toBe(190);
+    expect(localStorage.getItem(HEART_RATE_PROFILE_KEY)).toBeNull();
+  });
+
+  it('lets a change made before the stored copy is read win', async () => {
+    const first = newStore();
+    first.set({ maxHr: 175 });
+    await settled(first);
+    const store = newStore();
+    store.set({ maxHr: 181 });
+    await settled(store);
+    expect(store.get().maxHr).toBe(181);
+  });
 
   it('keeps the max heart rate and the zones, cleaned', () => {
-    const store = new HeartRateProfileStore();
+    const store = newStore();
     const seen = vi.fn();
     store.subscribe(seen);
     store.set({ maxHr: 188 });
@@ -100,7 +158,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
   });
 
   it('pushes each change stamped, and takes a newer server copy on sync', async () => {
-    const store = new HeartRateProfileStore();
+    const store = newStore();
     const client = { get: vi.fn(), put: vi.fn(() => Promise.resolve(null)) };
     const sync = createHeartRateProfileSync({ store, client, storage: localStorage, now: () => 100 });
     store.set({ maxHr: 190 });
@@ -119,8 +177,10 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
   });
 
   it('seeds an empty server from the local copy', async () => {
-    const store = new HeartRateProfileStore();
-    localStorage.setItem(HEART_RATE_PROFILE_KEY, JSON.stringify({ maxHr: 175, zones: null }));
+    const first = newStore();
+    first.set({ maxHr: 175 });
+    await settled(first);
+    const store = newStore();
     const client = { get: vi.fn().mockResolvedValue({ value: null, updatedAt: null }), put: vi.fn(() => Promise.resolve(null)) };
     await createHeartRateProfileSync({ store, client, storage: localStorage, now: () => 7 }).sync();
     expect(client.put).toHaveBeenCalledWith('heart_rate', { maxHr: 175, zones: null }, 7);
