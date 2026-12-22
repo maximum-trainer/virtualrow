@@ -76,7 +76,7 @@ import {
   fetchRoutePlacementsRegistry,
 } from '../../scenery/placementsForRoute';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
-import { createInstancePool, type InstancePool, type PoolInput } from '../plan/instancePools';
+import { createInstancePool, drawnScenePools, type InstancePool, type PoolInput } from '../plan/instancePools';
 // #890 FR3 — the buildings pool/pass has been retired; the kit-mesh pass
 // draws every building. The segment cap and visibility rank run in
 // `sceneryRoute.ts` and the resolved kit entries arrive on the engine
@@ -328,7 +328,7 @@ export const createRideScene = async (
   });
   const offPools = { contains: (x: number, z: number, m?: number) => rejectOnWater.contains(x, z, m) || ramps.footprint.contains(x, z, m) };
   // D7-a of #555: wire the scenery pass unconditionally.
-  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], offPools);
+  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? drawnScenePools(opts.route.pools, opts.graphicsFeatures) : [], offPools);
   rejectedOnWater += offWater.rejected;
   const sceneryPoolInputs: PoolInput[] = offWater.pools;
   // Scenery pool telemetry starts fresh on each scene build so a reattach
