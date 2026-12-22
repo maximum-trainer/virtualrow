@@ -32,6 +32,15 @@ export const BACKDROP_DRAW_METRES = 1200;
  */
 export const WOODLAND_BLOCK_DRAW_METRES = 1700;
 
+/**
+ * `scrub-far` — the alder scrub is named scrub but stands 7 m across: drawn
+ * as detail it dissolved into a screen door of dots at 200-250 m with no
+ * rung to take over (reports/gfx/dot5). With the flag its mesh keeps the
+ * detail distance and the far rung `build-scenery-far.mjs` bakes for it
+ * takes over from where the mesh fades, as a tree's does.
+ */
+export const SCRUB_TREE_IDS: ReadonlySet<string> = new Set(['e09-alder-scrub', 'e09-alder-scrub-autumn']);
+
 /** Metres from the camera beyond which `id` is not drawn; 0 draws it at any distance. */
 export const sceneryDrawDistanceFor = (id: string): number => {
   // #725 FR9 — a distant silhouette is drawn wherever the camera can see.

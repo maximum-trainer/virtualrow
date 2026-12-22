@@ -117,6 +117,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bloom-quarter',
   'life-lod',
   'treeline-far-near',
+  'scrub-far',
   'bank-fringe',
   'wood-drawn-ground',
   'kit-pylon',
@@ -387,6 +388,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'With treeline-far, the strips take their row of crowns from 250 m, not 400 m',
+  },
+  'scrub-far': {
+    minTier: 'medium',
+    phase: 6,
+    status: 'experimental',
+    summary: 'The alder scrub (7 m across) draws to 400 m and hands over to a far rung like a tree, instead of dissolving into dots at 250 m',
   },
   'life-lod': {
     minTier: 'basic',
@@ -733,6 +740,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bloom-quarter': partial['bloom-quarter'] === true,
   'life-lod': partial['life-lod'] === true,
   'treeline-far-near': partial['treeline-far-near'] === true,
+  'scrub-far': partial['scrub-far'] === true,
   'bank-fringe': partial['bank-fringe'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
