@@ -104,6 +104,10 @@ const CAUSTIC_FAR_M = 40.0;
 // its own cell size, moved by less than a cell (reports/gfx/hg2).
 const CAUSTIC_WARP_SCALE_M = 6.0;
 const CAUSTIC_WARP_M = 1.5;
+// `water-caustics-shallow` — metres from the bank over which the caustics
+// fade from whole to the floor they keep mid-river (reports/gfx/hm2).
+const CAUSTIC_SHALLOW_M = vec2<f32>(4.0, 15.0);
+const CAUSTIC_DEEP_FLOOR = 0.25;
 // `water-scatter` — how far the slope toward the camera shades the body.
 const SCATTER_GAIN = 4.0;
 const SCATTER_STRENGTH = 0.35;
@@ -349,7 +353,10 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let f = -lap * CAUSTIC_GAIN;
     let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
     let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
-    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);
+    // `water-caustics-shallow` — focused light shows on a bed you can see:
+    // whole along the banks, a floor of it mid-river.
+    let shallow = select(1.0, mix(CAUSTIC_DEEP_FLOOR, 1.0, 1.0 - smoothstep(CAUSTIC_SHALLOW_M.x, CAUSTIC_SHALLOW_M.y, min(in.shore.x, in.shore.y))), WATER_CAUSTICS_SHALLOW);
+    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater * shallow);
   }
   // `water-scatter` — looking steeply down at the water near the camera,
   // Fresnel is near F0, the body is the whole pixel, and the body did not

@@ -251,7 +251,7 @@ describe('light through the ripples (water-caustics)', () => {
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
     expect(water).toContain('let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);');
-    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater * shallow);');
   });
 
   it('keeps the trough darkening well under the crest brightening', () => {
@@ -529,7 +529,7 @@ describe('water-diffuse-light', () => {
   });
 
   it('scales the caustics by the square of the direct share', () => {
-    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater * shallow);');
   });
 
   it('keeps a floor of the scatter, so overcast water is not flat', () => {
@@ -696,5 +696,53 @@ describe('water-glint-smooth', () => {
     for (const c of [1, 0.999, 0.99, 0.95, 0.9, 0.7]) expect(spread * c ** (power * spread)).toBeLessThanOrEqual(1);
     const halfWidth = (p: number) => Math.acos(0.5 ** (1 / p));
     expect(halfWidth(power * spread)).toBeGreaterThan(halfWidth(power));
+  });
+});
+
+// `water-caustics-shallow` — the caustics lift the body where the wave
+// crests focus sunlight, everywhere within 40 m of the camera. Seen from the
+// high camera they covered mid-river with a regular pale mottle
+// (reports/gfx/hm1: gone with `water-caustics` off). Focused light shows on
+// a bed you can see: in a murky river, the shallows along the banks. Mid-
+// river keeps a floor of it, so the body is not a flat sheet again.
+describe('water-caustics-shallow', () => {
+  const water = read('water.wgsl');
+  const shallowConsts = () => {
+    const m = /const CAUSTIC_SHALLOW_M = vec2<f32>\(([0-9.]+), ([0-9.]+)\);/.exec(water);
+    const floor = Number(/const CAUSTIC_DEEP_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
+    return { near: Number(m?.[1]), far: Number(m?.[2]), floor };
+  };
+  const smoothstep = (lo: number, hi: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+    return t * t * (3 - 2 * t);
+  };
+  const share = (shoreM: number) => {
+    const { near, far, floor } = shallowConsts();
+    return floor + (1 - floor) * (1 - smoothstep(near, far, shoreM));
+  };
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CAUSTICS_SHALLOW: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-caustics-shallow').flags)).toContain(
+      'const WATER_CAUSTICS_SHALLOW: bool = true;\n',
+    );
+  });
+
+  it('keeps the caustics whole along the bank and a floor of them mid-river', () => {
+    expect(share(0)).toBe(1);
+    expect(share(3)).toBe(1);
+    expect(share(30)).toBeCloseTo(shallowConsts().floor, 9);
+    expect(shallowConsts().floor).toBeGreaterThan(0);
+    expect(shallowConsts().floor).toBeLessThan(0.5);
+    for (let d = 0; d < 40; d += 1) expect(share(d + 1)).toBeLessThanOrEqual(share(d));
+  });
+
+  it('scales the caustics by it, and by 1 with the flag off', () => {
+    expect(water).toContain(
+      'let shallow = select(1.0, mix(CAUSTIC_DEEP_FLOOR, 1.0, 1.0 - smoothstep(CAUSTIC_SHALLOW_M.x, CAUSTIC_SHALLOW_M.y, min(in.shore.x, in.shore.y))), WATER_CAUSTICS_SHALLOW);',
+    );
+    expect(water).toContain('* inWater * inWater * shallow);');
   });
 });
