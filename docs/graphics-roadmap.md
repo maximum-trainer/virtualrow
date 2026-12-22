@@ -1331,6 +1331,17 @@ keeps OSM's inner rings (islands) through clipping, slimming and the
 tier cap. What a viewer could miss is dressing: the far shores are a thin
 strip with few trees or houses on them.
 
+Tried and shelved (st-237, st-1; `git stash` "shore-treeline
+experiment"): `planShoreTreelines` laid f45 treeline strips along each
+lake's shore where it faces the course across the water, 250 m to 2 km
+off, 8 m up the land, skipping shores where the other side is water, a
+mapped wood, or a clip edge of the route's box (exactly axis-aligned on the
+bounds of all the lakes). On course 1 at 95 % they fill the gap in the far
+shore, but as flat-topped blocks on the waterline; on course 237 they
+barely show. GPU +0.1 to +0.34 ms a frame on both courses, much of it
+where nothing new is seen. A far shore wants a lighter, softer form (a
+silhouette band, or the far-card trees) before it is worth that.
+
 ### A green ceiling over a sunken canal (2026-12-21, fixed)
 
 A chase-and-side survey of the Heerenveen canal (course 277, the narrow
