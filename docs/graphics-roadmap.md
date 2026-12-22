@@ -2605,7 +2605,9 @@ stand on the bank at the waterline, where the bank is level with it.
 - **Speckled crown edges.** Single leaf cards a few pixels wide at the
   crown's rim, magnified by medium's 1.5 → 2.6 upscale. Not `far-cards`
   (same with it off) and not alpha-to-coverage (already sharpened to a
-  pixel ramp). Left as it is.
+  pixel ramp). Not `LEAF_CARD_MIP_SHARPEN` either (spk1: at 0 the poplars
+  stay speckled while a broad crown goes skeletal and the bank bushes
+  vanish, so the boost stays). Left as it is.
 - **Softness overall.** Measured with the new `GFX_DPR_CAP` lab knob: ratio
   2.0 instead of medium's 1.5 is only a little sharper for +33% GPU. Not
   worth it on a phone.
