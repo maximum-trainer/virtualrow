@@ -2712,6 +2712,28 @@ water does that. (3) Course 153 (the Charles): the far tower blocks read
 as plain grey boxes, but they are the full kit models softened by the
 aerial haze; `building-far` leaves them unchanged (tow153).
 
+### `bank-grass`, built (2026-12-22, bg7, bg8)
+
+The shelved experiment, rebuilt on today's branch with the two fixes its
+notes asked for. (1) Its own card texture: `grass-tuft.png` (256 px,
+43 KB, `scripts/tree-cards/grassTuft.mjs`), a tuft near solid in its lower
+half that splits into blade tips, in place of the atlas's reed tile. The
+card material names it as its image, so the leaf atlas and every tree card
+are unchanged. Cards are as wide as they are tall (`widthShare` 1.1), 14 a
+strip (22 on HQ). (2) The waterline: a strip laid along the bank keeps clear
+by its half-depth (0.52 m), not its 1.95 m radius (`footprintReachFor`,
+`ALONG_BANK_STRIP_IDS`), both in the margin placement and in the every-leg
+corridor check. On a river narrower than the racing corridor the corridor
+still holds it back (2 m on the canal).
+
+On the canal the bank's foot now carries a line of darker, ragged clumps
+over the wet earth, where bg4 had a row of solid blocks 3 m up and bg5 had
+nothing. Close to, they read as low clumps more than as tall grass. GPU
+flat to -0.02 ms; the kit-pass triangles fall on some shots, as the
+density floor counts the strips as bank objects and thins its fill.
+`experimental`, from `medium`. Pairs with `bank-fringe`, which paints the
+band the clumps stand in.
+
 ### `bank-fringe`: long grass painted at the waterline (2026-12-22, bf1, bf2)
 
 The shader route the `bank-grass` note pointed to. `bank.wgsl` paints a
@@ -3175,8 +3197,8 @@ the engine or dropped. What is left, by what it needs:
   base and the tips go ragged. The 4 x 3 atlas (`leafAtlas.mjs`) has no
   free slot: it needs a fourth row, which moves every card's v and so
   rebuilds every card GLB (`build-tree-cards.mjs`, `build-treeline-cards.mjs`)
-  and grows the atlas by a third. Worth doing together with any other
-  atlas change, not alone.
+  and grows the atlas by a third. Built without that (below): a card's
+  material reads its own model's albedo, so the strip has its own texture.
 
 **Checked and not needed.** Drawing the sky last (fails on the horizon
 blend), a shorter SSR march (loses near reflections), the eight-tap

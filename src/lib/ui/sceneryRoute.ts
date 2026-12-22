@@ -468,6 +468,8 @@ export interface EngineRouteOptions {
    * point of the course), not on the DEM, which nothing draws past the bank.
    */
   woodDrawnGround?: boolean;
+  /** `bank-grass` — the grass margin (`f48`) along each bare run of the waterline margin (`scenery/waterlineMargin.ts`). */
+  bankGrass?: boolean;
 }
 
 /**
@@ -685,8 +687,8 @@ export function* engineRouteSteps(
       return { trees, bankObjects };
     };
     const shoreStrip = layoutEnrichment?.shoreBiomes;
-    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
-    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
+    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true });
+    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true });
     const requests = routeStructures({
       side: 'left',
       hasCurve: true,
@@ -1184,6 +1186,7 @@ interface EngineRouteCacheEntry {
   reliefWooded: boolean;
   osmTerraces: boolean;
   woodDrawnGround: boolean;
+  bankGrass: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1198,6 +1201,7 @@ interface EngineRouteKey {
   reliefWooded: boolean;
   osmTerraces: boolean;
   woodDrawnGround: boolean;
+  bankGrass: boolean;
 }
 
 const engineRouteKey = (
@@ -1216,6 +1220,7 @@ const engineRouteKey = (
   reliefWooded: options.reliefWooded === true,
   osmTerraces: options.osmTerraces === true,
   woodDrawnGround: options.woodDrawnGround === true,
+  bankGrass: options.bankGrass === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1229,13 +1234,15 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.landscape === key.landscape &&
       e.reliefWooded === key.reliefWooded &&
       e.osmTerraces === key.osmTerraces &&
-      e.woodDrawnGround === key.woodDrawnGround,
+      e.woodDrawnGround === key.woodDrawnGround &&
+      e.bankGrass === key.bankGrass,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   reliefWooded: key.reliefWooded,
   osmTerraces: key.osmTerraces,
   woodDrawnGround: key.woodDrawnGround,
+  bankGrass: key.bankGrass,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

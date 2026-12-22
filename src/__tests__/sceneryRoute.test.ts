@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
 import { prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
 import { COASTAL_SEA_HALF_WIDTH_METERS } from '../lib/scenery/waterType';
+import { DEFAULT_WATER_WIDTH_METERS } from '../lib/scenery/waterHalfWidth';
+import { keepClearHalfWidth } from '../lib/scenery/laneClearance';
 import { RING_RIDGE_ID, RING_SKYLINE_ID } from '../lib/scenery/sceneryPlacement';
 import { RELIEF_MODELS } from '../lib/scenery/horizonRelief';
 
@@ -778,5 +780,37 @@ describe('#1404 (RR-07) FR3 routeWaterEdgesMetres — the water the lanes fit, w
         expect(edges(p).right).toBeCloseTo(engine.waterEdgesForProgress!(p).right, 6);
       }
     }
+  });
+});
+
+// `bank-grass` — the grass margin (`f48`) along each bare run of the
+// waterline margin (`scenery/waterlineMargin.ts`).
+describe('toEngineRoute (bank-grass)', () => {
+  const margin = (r: ReturnType<typeof toEngineRoute>) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === 'f48-grass-margin')?.instances ?? [];
+
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+
+  it('lines both banks with grass-margin pieces at the waterline', () => {
+    expect(margin(toEngineRoute(long(), null, 'medium'))).toEqual([]);
+    const pieces = margin(toEngineRoute(long(), null, 'medium', null, { bankGrass: true }));
+    expect(pieces.length).toBeGreaterThan(20);
+    const zs = pieces.map((i) => i.position[2]);
+    expect(Math.min(...zs)).toBeLessThan(0);
+    expect(Math.max(...zs)).toBeGreaterThan(0);
+    // One line per bank, at the bank's inner edge.
+    const offsets = pieces.map((i) => Math.abs(i.position[2]));
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+    // As near the water as the footing margin (1 m) and the racing corridor
+    // allow: the strip lies along the bank, so its half-depth (0.52 m), not
+    // its 1.95 m radius, is what it keeps clear by.
+    const nearest = Math.max(DEFAULT_WATER_WIDTH_METERS / 2 + 1, keepClearHalfWidth());
+    expect(Math.max(...offsets)).toBeLessThan(nearest + 0.6);
+  });
+
+  it('leaves the trees as they were (the density floor counts the pieces as bank objects, so its fill thins)', () => {
+    const trees = (r: ReturnType<typeof toEngineRoute>) =>
+      JSON.stringify((r?.sceneryGlbs ?? []).filter((g) => /^e\d\d-/.test(g.id) && !/reed|grass/.test(g.id)));
+    expect(trees(toEngineRoute(long(), null, 'medium', null, { bankGrass: true }))).toBe(trees(toEngineRoute(long(), null, 'medium')));
   });
 });

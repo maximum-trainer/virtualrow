@@ -26,13 +26,14 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
-import { marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
+import { GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
+  footprintReachFor,
   type FootprintLookup,
 } from './sceneryFootprints';
 
@@ -212,6 +213,8 @@ export interface PlacementInput {
   resolvedByProfile: Map<SceneryProfile, ResolvedScenery>;
   budget: number;
   side: 'left' | 'right';
+  /** `bank-grass` — the grass margin along each bare run of the waterline margin. */
+  grassMargin?: boolean;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -558,7 +561,7 @@ const marginPlacements = (
     kitTrees ? ((resolvedByProfile.get(profileAt(along)) ?? fallback)?.trees ?? []) : [];
   const out: Placement[] = [];
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-  for (const item of marginItems(runs, treeIdsAt, seed + 11)) {
+  for (const item of marginItems(runs, treeIdsAt, seed + 11, { grassOnBare: input.grassMargin === true })) {
     // A run that strays across into a built reach stops at its wall.
     if (marginKindFor(profileAt(item.alongMetres), 0) === 'wall') continue;
     const t = tAt(item.alongMetres);
@@ -569,7 +572,9 @@ const marginPlacements = (
     const px = -tz! / tl;
     const pz = tx! / tl;
     const halfWidth = waterHalfWidthAt(enrichment, t, side);
-    const radius = footprintRadiusFor(item.id as SceneryModelId, footprintLookup);
+    // `bank-grass` — a strip laid along the bank keeps off the water by its
+    // depth, not by its length.
+    const radius = footprintReachFor(item.id, footprintLookup);
     const range = placementOffsetRange('bankEdge', halfWidth, radius, bandsClearOf(halfWidth).bankEdge[1]);
     if (!range) continue;
     const offset = sign * (range.inner + item.inset * Math.min(2, range.outer - range.inner));
@@ -584,7 +589,7 @@ const marginPlacements = (
     // every 8 m fringe piece across the bank, pointing at the water. Fringe
     // pieces lie square at one size so neighbours overlap without a step at
     // each joint (laptop review, 12-12); clumps and trees keep their jitter.
-    const fringe = item.id === REED_MARGIN_ID;
+    const fringe = item.id === REED_MARGIN_ID || item.id === GRASS_MARGIN_ID;
     const rotationY = tree
       ? towardWater
       : towardWater + (fringe ? 0 : (seededRandom(item.seed + 2) - 0.5) * 0.3);

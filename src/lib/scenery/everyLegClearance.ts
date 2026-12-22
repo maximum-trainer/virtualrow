@@ -11,7 +11,7 @@
  */
 
 import { keepClearHalfWidth } from './laneClearance';
-import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from './sceneryFootprints';
+import { BUILT_IN_FOOTPRINT_LOOKUP, footprintReachFor } from './sceneryFootprints';
 
 /** Nearest-centreline distance on a bend runs a little short of the placement's perpendicular. */
 export const EVERY_LEG_BEND_TOLERANCE_METRES = 1;
@@ -102,7 +102,8 @@ export const clearOfEveryLeg = <P extends { id: string; position: readonly [numb
 ): P[] =>
   placements.filter((p) => {
     if (onWaterByDesign(p.id)) return true;
-    const reach = corridor + footprintRadiusFor(p.id, BUILT_IN_FOOTPRINT_LOOKUP);
+    // `bank-grass` — a strip along the bank reaches the corridor by its depth.
+    const reach = corridor + footprintReachFor(p.id, BUILT_IN_FOOTPRINT_LOOKUP);
     return centreline.distance(p.position[0], p.position[2], reach) >= reach;
   });
 
