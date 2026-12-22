@@ -436,6 +436,21 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
   palette gate, which was written for flat colours.
 
+Built (2026-12-22): `scripts/ingest-kit-glb.mjs`. It takes a GLB, Y or Z up,
+with any node transforms, meshopt or quantised, and writes
+`<tier>/<id>.glb` (≤ `--tris`, 8 000 by default) and `<id>.lod0_hq.glb`
+(≤ `--hq-tris`) as `build_scenery.py` would: millimetres, Y up, centred,
+on y = 0, flat `mat_N` materials (a texture's or vertex colours' mean,
+in linear light, folded into the base colour; metalness binary,
+dielectric roughness in [0.4, 1]), no UVs, skins or extensions. It
+refuses a licence the public repo can't ship (CC0-1.0, CC-BY-4.0 and MIT
+with an author, own-work) and writes the source, author and sha256 to
+`assets-src/scenery/licences/<id>.json`. The usual steps then take it:
+compress (and its `.lod1`), AO bake, palette snap, manifest, and the id in
+`SceneryModelId`. Flat colours keep it inside today's art direction; a
+textured path still waits on the decision above. Checked on the scull
+GLB (meshopt, 60 nodes): 8.0 × 5.5 × 0.67 m, on its base.
+
 `kit-facades` (added to the plan, **experimental**, from `low`): the
 `tier-d-osm` recipes glaze the street front only, and the river usually
 sees a side or the back, so most riverside buildings were blank boxes. With
