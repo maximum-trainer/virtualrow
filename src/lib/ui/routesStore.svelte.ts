@@ -481,10 +481,11 @@ export class RoutesStore {
       .then(async ({ bundle }) => {
         if (!bundle) return;
         await bundles.loadAllChunks?.(bundle);
-        if (this.#lineChanged(route)) return;
+        const sent = this.#lineOf(route);
+        if (this.#lineChanged(route, sent)) return;
         const full = await this.#enrichRoute(route);
-        if (this.#lineChanged(route)) return;
-        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: full };
+        if (this.#lineChanged(route, sent)) return;
+        this.#hold(route, full, sent);
       })
       .catch(() => undefined)
       .finally(() => this.#countChunkStream(-1));
@@ -496,15 +497,22 @@ export class RoutesStore {
     this.#chunkStreams += step;
   }
 
+  /** The key of the line map data is read for: take it when the request is sent. */
+  #lineOf(route: WaterRoute): string {
+    return coordinatesKey(route.coordinates ?? []);
+  }
+
   /**
-   * #1181 — whether the route's line was replaced since `route` was read, so
-   * map data read along the old line must not land on the new one.
+   * #1181 — whether the route's line was replaced since the request for
+   * `sentLine` went out, so map data read along the old line must not land
+   * on the new one. Compared by key, not by the route object: the line is
+   * replaced in place, so the object read then already carries the new one
+   * (#753 FR5: the gate chain's answer landed as the traced line's).
    */
-  #lineChanged(route: WaterRoute): boolean {
+  #lineChanged(route: WaterRoute, sentLine: string): boolean {
     const current = this.#routeService.getRouteById(route.id);
-    if (!current?.coordinates || !route.coordinates) return false;
-    if (current.coordinates === route.coordinates) return false;
-    return coordinatesKey(current.coordinates) !== coordinatesKey(route.coordinates);
+    if (!current?.coordinates) return false;
+    return coordinatesKey(current.coordinates) !== sentLine;
   }
 
   /** Playwright reads `window.__SELECTED_ROUTE` to verify an attach / remove
@@ -526,14 +534,26 @@ export class RoutesStore {
       : undefined;
   }
 
+  /**
+   * #753 FR5 — the line each held enrichment was made for. Enriching a route
+   * again (a re-select, its line settling) read the cache's copy of the data
+   * already held and wrote it: a new object, so the engine route changed and
+   * the scene rebuilt a second time for nothing.
+   */
+  #heldLine = new Map<string, string>();
+  #hold(route: WaterRoute, enrichment: RouteEnrichmentData, line: string): void {
+    this.#heldLine.set(route.id, line);
+    this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+  }
+
   #enrich(route: WaterRoute, lineSettled = false): void {
     if (!this.#needsMapData(route)) return;
     if (!lineSettled && this.#awaitBundledLine(route)) return;
     this.#loadLandscape(route);
     const cached = this.#enrichment.readCached(route.id);
-    if (cached.data) {
-      this.routeEnrichments = { ...this.routeEnrichments, [route.id]: cached.data };
-    }
+    const sent = this.#lineOf(route);
+    const holdsThisLine = !!this.routeEnrichments[route.id] && this.#heldLine.get(route.id) === sent;
+    if (cached.data && !holdsThisLine) this.#hold(route, cached.data, sent);
     if (cached.data && !cached.stale) {
       this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: false };
       return;
@@ -543,8 +563,8 @@ export class RoutesStore {
       this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
     })
       .then((enrichment) => {
-        if (this.#lineChanged(route)) return;
-        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+        if (this.#lineChanged(route, sent)) return;
+        this.#hold(route, enrichment, sent);
         this.#streamChunks(route, enrichment);
       })
       .finally(() => {
@@ -567,13 +587,14 @@ export class RoutesStore {
     for (const key of [...this.#streamed]) if (key.startsWith(`${route.id}|`)) this.#streamed.delete(key);
     this.#landscapeRequested.delete(`${route.id}:${route.coordinates?.length ?? 0}`);
     this.#loadLandscape(route);
+    const sent = this.#lineOf(route);
     this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
     void this.#enrichRoute(route, (phase) => {
       this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
     })
       .then((enrichment) => {
-        if (this.#lineChanged(route)) return;
-        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+        if (this.#lineChanged(route, sent)) return;
+        this.#hold(route, enrichment, sent);
         this.#streamChunks(route, enrichment);
       })
       .finally(() => {
@@ -605,10 +626,11 @@ export class RoutesStore {
       const cached = this.#enrichment.readCached(route.id);
       if (cached.data && !cached.stale) continue;
       try {
+        const sent = this.#lineOf(route);
         const enrichment = await this.#enrichRoute(route);
         if (!alive()) return;
-        if (this.#lineChanged(route)) continue;
-        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+        if (this.#lineChanged(route, sent)) continue;
+        this.#hold(route, enrichment, sent);
       } catch {
         // The selection re-tries this route if it is opened; move on.
       }
