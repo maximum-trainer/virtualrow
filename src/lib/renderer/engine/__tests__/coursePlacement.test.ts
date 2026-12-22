@@ -273,6 +273,34 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  // `trees-off-water` — a route GLB is taken out only 3 m inside the water
+  // (bank-edge kit overhangs it); a tree's trunk 1-2 m in read as a tree
+  // standing in the river (reports/gfx/rv1, bow-crew, cockpit-crews).
+  it('trees-off-water: takes a tree out with its trunk anywhere on the water, other kit only 3 m in', () => {
+    // Shore distance = metres into the water from x = 0 (the bank) toward +x.
+    const water = { contains: (x: number, _z: number, margin = 0.5) => x >= 0 && x >= margin };
+    const place = (treesOffWater: boolean) =>
+      placeCourse(
+        input({
+          rejectOnWater: water,
+          treesOffWater,
+          opts: {
+            route: sceneryRoute({
+              sceneryGlbs: [
+                { id: 'e04-english-oak', instances: [{ position: [1.5, 0, -50], rotationY: 0, scale: 1 }, { position: [-2, 0, -60], rotationY: 0, scale: 1 }] },
+                { id: 'b05-quay-wall-stone', instances: [{ position: [1.5, 0, -70], rotationY: 0, scale: 1 }] },
+              ],
+            }),
+            routeId: 'test-route',
+          },
+        }),
+      ).sceneryInstanceMats;
+    expect(place(false).get('e04-english-oak')).toHaveLength(2);
+    expect(place(true).get('e04-english-oak')).toHaveLength(1);
+    expect(place(true).get('b05-quay-wall-stone')).toHaveLength(1);
+    releaseTelemetry();
+  });
+
   it('draws a distant silhouette darker, not hazed away', () => {
     const course = placeCourse(
       input({
