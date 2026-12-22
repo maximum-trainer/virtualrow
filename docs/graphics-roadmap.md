@@ -2588,6 +2588,15 @@ split is decided per cell (lbs1, with 120 m cells, changed nothing).
 lbs2: phone-start-medium 2.33 -> 2.22 ms, chase-bridge-midday 4.19 -> 4.07
 (pixel-identical), the rest level, no visible change on the phone.
 
+Since then: `lod-by-size` widened to every kit model with an LOD1 (lbs3)
+gains nothing over the card trees alone (phone-start 2.213 against 2.22 ms),
+so it stays with the card trees. The water's +0.2 ms on the phone is spread
+thin (wcost, leaving one water flag out at a time): `water-fine-ripples`
+-0.054 ms, `water-caustics` -0.037, `water-detail` -0.036, `water-glint`
+-0.031, the rest under 0.025. Early-outs in the fine ripples (no call past
+22 m, no octave past the first faded one; wcost2) saved 0.008 ms and moved
+glint pixels by float reordering, so they were not kept.
+
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
 Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
