@@ -108,6 +108,8 @@ describe('shoreline (water-shoreline)', () => {
     const { waterFeatureWgsl } = await import('../water');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(waterFeatureWgsl(undefined)).toContain('const WATER_SHORELINE: bool = false;\n');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SSR_SIDES: bool = false;\n');
+    expect(waterFeatureWgsl({ 'water-ssr-sides': true } as never)).toContain('const WATER_SSR_SIDES: bool = true;\n');
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-shoreline').flags;
     expect(waterFeatureWgsl(on)).toContain('const WATER_SHORELINE: bool = true;\n');
   });

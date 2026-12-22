@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
 import { mat4, mat4LookAt, mat4Multiply, mat4Perspective } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
 import {
+  SSR_EDGE_FADE,
+  SSR_SIDE_EDGE_FADE,
+  ssrEdgeWeight,
   SSR_FIRST_STEP_M,
   SSR_STEPS,
   SSR_THICKNESS_M,
@@ -292,5 +296,38 @@ describe('ssrProbe (water-ssr-contact)', () => {
 
   it('declares the shader twin', () => {
     expect(WATER_SSR_WGSL).toContain('fn ssrProbe(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32>');
+  });
+});
+
+describe('`water-ssr-sides` — the side fade narrows; the top keeps its own', () => {
+  const unit = fc.double({ min: 0, max: 1, noNaN: true });
+
+  it('is the old four-edge fade with the flag off, exactly', () => {
+    fc.assert(
+      fc.property(unit, unit, (u, v) => {
+        const old = Math.max(0, Math.min(1, Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE));
+        expect(ssrEdgeWeight(u, v, false)).toBeCloseTo(old, 12);
+      }),
+    );
+  });
+
+  it('never weighs a hit less with the flag on, and only the sides change', () => {
+    expect(SSR_SIDE_EDGE_FADE).toBeLessThan(SSR_EDGE_FADE);
+    fc.assert(
+      fc.property(unit, unit, (u, v) => {
+        expect(ssrEdgeWeight(u, v, true)).toBeGreaterThanOrEqual(ssrEdgeWeight(u, v, false) - 1e-12);
+        // Mid-screen across: the top and bottom fade as before.
+        expect(ssrEdgeWeight(0.5, v, true)).toBeCloseTo(ssrEdgeWeight(0.5, v, false), 12);
+      }),
+    );
+    // 3 % in from the side: faded before, full now.
+    expect(ssrEdgeWeight(0.03, 0.5, false)).toBeLessThan(0.5);
+    expect(ssrEdgeWeight(0.03, 0.5, true)).toBe(1);
+  });
+
+  it('every hit in the shader goes through the one edge function', () => {
+    expect(WATER_SSR_WGSL).toContain('fn ssrEdge(uv: vec2<f32>) -> f32');
+    expect(WATER_SSR_WGSL).not.toContain('min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))');
+    expect(WATER_SSR_WGSL.match(/ssrEdge\(\w+(\.xy)?\)/g)?.length).toBe(3);
   });
 });
