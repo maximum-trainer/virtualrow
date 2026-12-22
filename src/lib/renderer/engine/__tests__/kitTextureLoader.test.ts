@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
-import { createKitAlbedoCache, loadKitAlbedo, resolveBeside } from '../kitTextureLoader';
+import { createKitAlbedoCache, loadKitAlbedo, resolveBeside, withLeafPhotoAtlas } from '../kitTextureLoader';
 
 const bc7 = () => ({ width: 4, height: 4, levels: [new Uint8Array(16)] });
 const withBc = () => {
@@ -80,5 +80,17 @@ describe('createKitAlbedoCache (foliage-cards: one leaf atlas for every species)
     await cache.load('/kit/a.glb', { uri: 'ok.png' });
     await cache.load('/kit/b.glb', { uri: '../kit/ok.png' });
     expect(cache.textures()).toHaveLength(1);
+  });
+});
+
+// `leaf-photo` — the card trees' leaf atlas swapped for the one stamped with
+// photographed leaves; every other image left as it is.
+describe('withLeafPhotoAtlas', () => {
+  it('points the leaf-card atlas at its photo twin, and nothing else', () => {
+    expect(withLeafPhotoAtlas({ uri: '../leaf-cards.png', mimeType: 'image/png' })).toEqual({ uri: '../leaf-cards-photo.png', mimeType: 'image/png' });
+    const bark = { uri: '../bark/deciduous.png' };
+    expect(withLeafPhotoAtlas(bark)).toBe(bark);
+    const embedded = { bytes: new Uint8Array([1]) };
+    expect(withLeafPhotoAtlas(embedded)).toBe(embedded);
   });
 });
