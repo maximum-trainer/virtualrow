@@ -40,4 +40,18 @@ describe('GraphicsQualityPicker', () => {
       'No shadows or effects',
     );
   });
+
+  it('#1603 FR1/FR2: under Auto, says which tier it picked and offers a re-check', async () => {
+    const onRecheck = vi.fn();
+    render(GraphicsQualityPicker, { quality: 'auto', onChange: vi.fn(), autoStatus: 'Auto (now: Medium)', onRecheck });
+    expect(screen.getByTestId('graphics-auto-status').textContent).toBe('Auto (now: Medium)');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check this device again' }));
+    expect(onRecheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1603: a pinned tier shows no Auto status or re-check', () => {
+    render(GraphicsQualityPicker, { quality: 'low', onChange: vi.fn(), autoStatus: 'Auto (now: Medium)', onRecheck: vi.fn() });
+    expect(screen.queryByTestId('graphics-auto-status')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check this device again' })).toBeNull();
+  });
 });

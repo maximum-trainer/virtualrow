@@ -1,5 +1,5 @@
 import { render, fireEvent } from '@testing-library/svelte';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 import RouteOverviewMap from '../lib/ui/RouteOverviewMap.svelte';
 import type { WaterRoute } from '../lib/types/index';
@@ -109,5 +109,58 @@ describe('RouteOverviewMap.svelte', () => {
     const rnPins = container.querySelectorAll('[data-testid="route-pin-rownative"]');
     expect(rnPins.length).toBe(2);
     expect(rnPins[0]!.getAttribute('data-rownative-id')).toBe('thames');
+  });
+
+  describe('#1598 tile layers', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('FR1/D2: offers Map, Terrain and Satellite with Terrain pressed by default', () => {
+      const { getByTestId } = render(RouteOverviewMap, { routes: ROUTES, selectedRouteId: null, onSelect: vi.fn() });
+      const group = getByTestId('route-map-layers');
+      expect([...group.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+        'Map',
+        'Terrain',
+        'Satellite',
+      ]);
+      expect(getByTestId('route-map-layer-terrain').getAttribute('aria-pressed')).toBe('true');
+      expect(getByTestId('route-map-layer-map').getAttribute('aria-pressed')).toBe('false');
+      expect(getByTestId('route-overview-attribution').textContent).toContain(
+        'Data © OpenStreetMap contributors and others, Rendering © EOX',
+      );
+    });
+
+    it('FR1/FR2: choosing a layer presses it, stores it and swaps the credit', async () => {
+      const { getByTestId } = render(RouteOverviewMap, { routes: ROUTES, selectedRouteId: null, onSelect: vi.fn() });
+      await fireEvent.click(getByTestId('route-map-layer-satellite'));
+      expect(getByTestId('route-map-layer-satellite').getAttribute('aria-pressed')).toBe('true');
+      expect(localStorage.getItem('virtualrow:route-map-layer')).toBe('satellite');
+      const credit = getByTestId('route-overview-attribution');
+      expect(credit.textContent).toContain('Contains modified Copernicus Sentinel data 2016');
+      expect([...credit.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+        'https://cloudless.eox.at',
+        'https://creativecommons.org/licenses/by/4.0/',
+        'https://maps.eox.at',
+      ]);
+
+      await fireEvent.click(getByTestId('route-map-layer-map'));
+      expect(getByTestId('route-overview-attribution').textContent).toContain('OpenStreetMap contributors');
+      expect(localStorage.getItem('virtualrow:route-map-layer')).toBe('map');
+    });
+
+    it('FR1: opens on the stored layer', () => {
+      localStorage.setItem('virtualrow:route-map-layer', 'map');
+      const { getByTestId } = render(RouteOverviewMap, { routes: ROUTES, selectedRouteId: null, onSelect: vi.fn() });
+      expect(getByTestId('route-map-layer-map').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('FR5: a guest (bundled outlines) gets no layer switcher', () => {
+      const { queryByTestId } = render(RouteOverviewMap, {
+        routes: ROUTES,
+        selectedRouteId: null,
+        onSelect: vi.fn(),
+        offlineBasemap: true,
+      });
+      expect(queryByTestId('route-map-layers')).toBeNull();
+    });
   });
 });

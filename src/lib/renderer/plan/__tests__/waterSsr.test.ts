@@ -10,15 +10,19 @@ import {
   SSR_STEPS,
   SSR_THICKNESS_M,
   WATER_SSR_WGSL,
+  calmReflect,
   linearDepth,
+  ssrFade,
   ssrFirstStep,
   ssrMarch,
+  ssrMarchTight,
   ssrProbe,
   SSR_PROBE_FRACTIONS,
   SSR_TIGHT_MIN_M,
   ssrStepDistance,
   ssrTightThickness,
 } from '../waterSsr';
+import { PANORAMA_NORMAL_SHARE } from '../horizonPanorama';
 
 const camera = () => {
   const proj = mat4Perspective(mat4(), (60 * Math.PI) / 180, 16 / 9, 0.1, 1000);
@@ -84,7 +88,7 @@ describe('waterSsr (#894 FR4)', () => {
       const l = Math.hypot(...toP);
       const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
       const loose = ssrMarch(p, r, viewProj, proj, oar);
-      const tight = ssrMarch(p, r, viewProj, proj, oar, ssrTightThickness);
+      const tight = ssrMarchTight(p, r, viewProj, proj, oar);
       expect(loose).not.toBeNull();
       expect(tight).toBeNull();
     });
@@ -96,7 +100,7 @@ describe('waterSsr (#894 FR4)', () => {
       const toP = [0, -1.5, -12];
       const l = Math.hypot(...toP);
       const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
-      expect(ssrMarch(p, r, viewProj, proj, wall, ssrTightThickness)).not.toBeNull();
+      expect(ssrMarchTight(p, r, viewProj, proj, wall)).not.toBeNull();
     });
 
     it('steps out in proportion to the distance of the water, from the near first step', () => {
@@ -112,8 +116,8 @@ describe('waterSsr (#894 FR4)', () => {
       const toP = [0, -1.5, -150];
       const l = Math.hypot(...toP);
       const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l];
-      expect(ssrMarch(p, r, viewProj, proj, bridge, ssrTightThickness)).toBeNull();
-      expect(ssrMarch(p, r, viewProj, proj, bridge, ssrTightThickness, ssrFirstStep(150))).not.toBeNull();
+      expect(ssrMarchTight(p, r, viewProj, proj, bridge)).toBeNull();
+      expect(ssrMarchTight(p, r, viewProj, proj, bridge, ssrFirstStep(150))).not.toBeNull();
     });
 
     it('declares the tight shader twin beside the loose one', () => {
@@ -122,6 +126,95 @@ describe('waterSsr (#894 FR4)', () => {
       expect(WATER_SSR_WGSL).toContain('fn ssrFirstStep(camDist: f32) -> f32');
       expect(WATER_SSR_WGSL).toContain('max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)');
     });
+  });
+});
+
+describe('#1600 FR6 — the SSR docs say which tiers draw it', () => {
+  it('names medium and up, as tierCaps.drawWaterSsr does, not "extra-high only"', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+    for (const src of [read('../waterSsr.ts'), read('../../engine/tierCaps.ts')]) expect(src).not.toMatch(/reflections[^\n]*extra-high only|\(extra-high\)\. \*\//);
+    expect(read('../waterSsr.ts')).toMatch(/medium and up/);
+  });
+});
+
+describe('#1615 — the near-boat reflection moves smoothly with the waves', () => {
+  type V3 = [number, number, number];
+  const eye: V3 = [0, 1.5, 0];
+  const p: V3 = [0, 0, -12];
+  const toEye = (): V3 => {
+    const d: V3 = [eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]];
+    const l = Math.hypot(...d);
+    return [d[0] / l, d[1] / l, d[2] / l];
+  };
+  /** A wave normal tilted `a` radians toward the camera. */
+  const tilted = (a: number): V3 => [0, Math.cos(a), Math.sin(a)];
+
+  it('FR1/D1: calms the reflected ray by the panorama share, so the SSR and the far water agree', () => {
+    const v = toEye();
+    const calm = calmReflect(v, tilted(0.3));
+    const full = calmReflect(v, tilted(0.3), 1);
+    const flat = calmReflect(v, [0, 1, 0]);
+    // The calm ray leans PANORAMA_NORMAL_SHARE of the way toward the full one, roughly.
+    const swing = (a: V3) => Math.atan2(a[1], -a[2]) - Math.atan2(flat[1], -flat[2]);
+    expect(swing(calm)).toBeGreaterThan(0);
+    expect(Math.abs(swing(calm))).toBeLessThan(Math.abs(swing(full)) * (PANORAMA_NORMAL_SHARE + 0.15));
+    expect(Math.hypot(...calm)).toBeCloseTo(1, 6);
+  });
+
+  it('AC1: a small change of normal moves the hit point continuously, with no step', () => {
+    const { proj, viewProj } = camera();
+    // A bank 30 m ahead fills the upper screen and rises away from the
+    // water (a hillside), so different rays cross it at different steps.
+    const bank = (_u: number, v: number) => (v < 0.55 ? ndcAt(proj, 30 + 150 * (0.55 - v)) : 1);
+    const v = toEye();
+    let last: { u: number; v: number; weight: number } | null = null;
+    let hits = 0;
+    for (let a = -0.25; a <= 0.25; a += 0.0005) {
+      const hit = ssrMarch(p, calmReflect(v, tilted(a)), viewProj, proj, bank);
+      if (hit && last) {
+        expect(Math.abs(hit.v - last.v)).toBeLessThan(0.004);
+        expect(Math.abs(hit.u - last.u)).toBeLessThan(0.004);
+        expect(Math.abs(hit.weight - last.weight)).toBeLessThan(0.02);
+      }
+      if (hit) hits += 1;
+      last = hit;
+    }
+    expect(hits).toBeGreaterThan(100);
+  });
+
+  it('FR2: a hit fades to nothing at the thickness limit and at the end of the march, not a hard cut', () => {
+    const end = ssrStepDistance(SSR_STEPS - 1);
+    expect(ssrFade(0.1, 5)).toBeCloseTo(1, 6);
+    expect(ssrFade(SSR_THICKNESS_M * 0.999, 5)).toBeLessThan(0.01);
+    expect(ssrFade(0.1, end * 0.999)).toBeLessThan(0.01);
+    // Monotone in between: no plateau that then drops off.
+    let prev = 2;
+    for (let b = 0; b < SSR_THICKNESS_M; b += 0.25) {
+      const f = ssrFade(b, 5);
+      expect(f).toBeLessThanOrEqual(prev + 1e-9);
+      prev = f;
+    }
+  });
+
+  it('the shader twin refines the hit between steps, samples it bilinearly and fades it', () => {
+    expect(WATER_SSR_WGSL).toContain('fn ssrFade(');
+    expect(WATER_SSR_WGSL).toMatch(/prevBehind/);
+    expect(WATER_SSR_WGSL).toContain('fn ssrColourAt(');
+  });
+
+  it('costs no depth read before the march: the water point is taken to lie just in front (laptop gpuMs, 12-21)', () => {
+    expect(WATER_SSR_WGSL).not.toContain('ssrBehind(p, size)');
+  });
+
+  it('water.wgsl marches the calm ray, not the full wave reflection', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { dirname, join } = await import('node:path');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const wgsl = readFileSync(join(here, '..', '..', 'passes', 'water.wgsl'), 'utf8');
+    expect(wgsl).toMatch(/ssrHit\(in\.worldPos,[^)]*rPano/);
   });
 });
 
@@ -165,7 +258,7 @@ describe('ssrProbe (water-ssr-contact)', () => {
 
   it('the tight march from its first step misses a hull that low', () => {
     const { proj, viewProj } = side();
-    expect(ssrMarch(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrTightThickness, ssrFirstStep(12))).toBeNull();
+    expect(ssrMarchTight(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrFirstStep(12))).toBeNull();
   });
 
   it('a probe finds it', () => {

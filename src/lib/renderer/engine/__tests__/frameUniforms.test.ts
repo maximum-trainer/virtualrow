@@ -1,6 +1,7 @@
 // #1141 FR1 — the uniform buffers and their writers, split out of
 // `rideScene.ts`: the frame block, the lighting a condition sets, the water
 // effects and the shadow cascades.
+import { kelvinFxFor } from '../../plan/kelvinWake';
 import { describe, expect, it, vi } from 'vitest';
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { vec3 } from '../../math/vec3';
@@ -75,12 +76,12 @@ describe('createFrameUniforms', () => {
     };
     // The conditions' bias is untouched; the lift rides as a shadow lift,
     // so the bright sky is not pushed into the tone curve's shoulder.
+    // Since #1649 every tier meters (`drawAutoExposure`), so the flag lifts
+    // nothing; `lowSunLiftEv` itself still lifts a tier that would not.
     expect(biasFor('low', false)).toEqual([golden.exposureBias, 0]);
-    const [bias, lift] = biasFor('low', true);
-    expect(bias).toBeCloseTo(golden.exposureBias, 9);
-    expect(lift).toBeCloseTo(lowSunLiftEv(golden.sunElevationDeg, false), 9);
-    expect(lift).toBeGreaterThan(0.3);
+    expect(biasFor('low', true)).toEqual([golden.exposureBias, 0]);
     expect(biasFor('high', true)).toEqual([golden.exposureBias, 0]);
+    expect(lowSunLiftEv(golden.sunElevationDeg, false)).toBeGreaterThan(0.3);
   });
 
   it('writes the frame block with the eye as its camera position', () => {
@@ -113,6 +114,28 @@ describe('createFrameUniforms', () => {
     expect(shadowStage.payload.cascades[0]!.refresh).toBe(true);
     uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 1);
     expect(shadowStage.payload.cascadeCount).toBe(Math.max(1, all - 1));
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('writes no cascades at a tier where nothing casts, once', () => {
+    const { uniforms, writes, telemetry } = build('low');
+    const shadowStage = stage();
+    uniforms.bind({
+      postFx: { setExposureBias: () => undefined },
+      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
+      shadowStage,
+    });
+    writes.mockClear();
+    const shoot = (): void => uniforms.writeShadows(vec3(0, 3, 6), vec3(0, 0, -10), vec3(0, 1, 0), 1, 800, 600, NO_INSETS, 0);
+    shoot();
+    shoot();
+    expect(shadowStage.payload.cascadeCount).toBe(0);
+    expect(telemetry.shadows.cascades).toBe(0);
+    const shadowWrites = writes.mock.calls.filter(([buffer]) => buffer === uniforms.shadowUniformsBuf);
+    expect(shadowWrites).toHaveLength(1);
+    // The water's canopy shade still starts at the shadow distance, not at the camera.
+    expect(new Float32Array(shadowWrites[0]![2] as unknown as ArrayLike<number>)[64]).toBe(400);
     uniforms.dispose();
     releaseTelemetry();
   });
@@ -182,10 +205,10 @@ describe('createFrameUniforms', () => {
   it('hull-contact: hands the boat\'s heading to the water, at the boat', () => {
     const { uniforms, writes } = build('extra-high');
     writes.mockClear();
-    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, 0);
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0);
     const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
     const data = Array.from(call![2] as Float32Array);
-    expect(data.slice(48, 52)).toEqual([3, 4, 0, 1]);
+    expect(data.slice(68, 72)).toEqual([3, 4, 0, 1]);
     uniforms.dispose();
     releaseTelemetry();
   });
@@ -196,11 +219,11 @@ describe('createFrameUniforms', () => {
   it('hull-contact: puts the shade where the hull is drawn, not on the wake\'s path', () => {
     const { uniforms, writes } = build('extra-high');
     writes.mockClear();
-    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, 0, { x: 3.2, z: 4.9 });
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0, { x: 3.2, z: 4.9 });
     const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
     const data = Array.from(call![2] as Float32Array);
-    expect(data[48]).toBeCloseTo(3.2, 5);
-    expect(data[49]).toBeCloseTo(4.9, 5);
+    expect(data[68]).toBeCloseTo(3.2, 5);
+    expect(data[69]).toBeCloseTo(4.9, 5);
     uniforms.dispose();
     releaseTelemetry();
   });
@@ -217,6 +240,21 @@ describe('createFrameUniforms', () => {
       return data;
     };
     expect(packed(0.25)).not.toEqual(packed(1));
+  });
+
+  it('#1602 FR1: lays the Kelvin wedge from medium up, not at low', () => {
+    const kelvinOn = (tier: 'low' | 'medium'): number => {
+      const { uniforms, writes } = build(tier);
+      writes.mockClear();
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null, 1, kelvinFxFor(0, 0, 0, 4, 0.9));
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = call![2] as Float32Array;
+      uniforms.dispose();
+      releaseTelemetry();
+      return data[55]!;
+    };
+    expect(kelvinOn('medium')).toBe(1);
+    expect(kelvinOn('low')).toBe(0);
   });
 
   it('water-canal-olive: a canal route takes the muted tint only with the flag on', async () => {

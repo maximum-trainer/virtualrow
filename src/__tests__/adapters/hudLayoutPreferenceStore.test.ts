@@ -3,7 +3,7 @@ import {
   HUD_LAYOUT_KEY,
   HudLayoutPreferenceStore,
 } from '../../lib/adapters/hudLayoutPreferenceStore';
-import { DEFAULT_NARROW, DEFAULT_WIDE } from '../../lib/ui/rowHudPlan';
+import { DEFAULT_NARROW, DEFAULT_WIDE, rowViewOf } from '../../lib/ui/rowHudPlan';
 
 describe('HudLayoutPreferenceStore', () => {
   beforeEach(() => {
@@ -78,5 +78,36 @@ describe('HudLayoutPreferenceStore', () => {
     store.reset();
     expect(localStorage.getItem(HUD_LAYOUT_KEY)).toBeNull();
     expect(after).toEqual({ wide: null, narrow: null });
+  });
+
+  describe('#1605 FR1 — the row view', () => {
+    it('is Immersive for a new rower (D1)', () => {
+      expect(rowViewOf(new HudLayoutPreferenceStore().get())).toBe('immersive');
+    });
+
+    it('persists Classic beside the tiles, and the tiles survive the change', () => {
+      const store = new HudLayoutPreferenceStore();
+      store.setWide(['split', 'spm']);
+      store.setView('classic');
+      store.setNarrow(['split', 'hr']);
+      const fresh = new HudLayoutPreferenceStore().get();
+      expect(rowViewOf(fresh)).toBe('classic');
+      expect(fresh.wide).toEqual(['split', 'spm']);
+      expect(fresh.narrow).toEqual(['split', 'hr']);
+      expect(JSON.parse(localStorage.getItem(HUD_LAYOUT_KEY) ?? '{}')).toMatchObject({ view: 'classic' });
+    });
+
+    it('ignores a stored view it does not know', () => {
+      localStorage.setItem(HUD_LAYOUT_KEY, JSON.stringify({ view: 'kino' }));
+      expect(rowViewOf(new HudLayoutPreferenceStore().get())).toBe('immersive');
+    });
+
+    it('tells subscribers', () => {
+      const store = new HudLayoutPreferenceStore();
+      const seen: unknown[] = [];
+      store.subscribe((v) => seen.push(rowViewOf(v)));
+      store.setView('classic');
+      expect(seen).toEqual(['classic']);
+    });
   });
 });

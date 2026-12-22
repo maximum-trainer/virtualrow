@@ -31,6 +31,7 @@
     type GraphicsFeature,
   } from '../scene/graphicsFeatures';
   import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
+  import { getServices } from './servicesContext';
   import type { GraphicsQualityStore } from './graphicsQuality.svelte';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import PM5Simulator from './PM5Simulator.svelte';
@@ -47,6 +48,8 @@
     graphics: GraphicsQualityStore;
     /** A simulated PM5 frame is fed to the same ride intake the demo uses. */
     onPm5Data?: (data: PM5Data) => void;
+    /** #1627 FR6 — the PM5 simulator started/stopped: the device chip reads "Simulated". */
+    onPm5SimulatorChange?: ((running: boolean) => void) | undefined;
     /** #1414 (RR-17) — play a race on the local simulator. */
     onSimulateRace?: ((settings: SimulatedRaceSettings) => void) | undefined;
     onEndRace?: (() => void) | undefined;
@@ -65,6 +68,7 @@
     onClose,
     graphics,
     onPm5Data,
+    onPm5SimulatorChange,
     onSimulateRace,
     onEndRace,
     raceSimulated = false,
@@ -124,8 +128,28 @@
 
   // Only polled while the panel is open (#232).
   const renderStore = new RenderStatsReadingStore();
+  const { smartRowBluetoothService } = getServices();
+  const smartRowLog = $derived.by(() => {
+    void renderStore.reading;
+    return isOpen ? smartRowBluetoothService.diagnostics() : '';
+  });
+  let copyStatus = $state('');
+  function copySmartRowLog() {
+    const fallback = 'Select the log and copy it manually.';
+    if (!navigator.clipboard) {
+      copyStatus = fallback;
+      return;
+    }
+    copyStatus = '';
+    navigator.clipboard.writeText(smartRowLog).then(
+      () => { copyStatus = 'Copied'; },
+      () => { copyStatus = fallback; },
+    );
+  }
+
   $effect(() => {
     renderStore.setEnabled(isOpen);
+    if (!isOpen) copyStatus = '';
     return () => renderStore.stop();
   });
 
@@ -175,6 +199,17 @@
       <h4>🔧 Debug Mode</h4>
       <button class="debug-close-btn" onclick={onClose}>✕</button>
     </div>
+
+    {#if smartRowLog}
+      <div class="debug-section">
+        <h5>SmartRow Bluetooth</h5>
+        <pre class="debug-telemetry-log" data-testid="smartrow-diagnostics">{smartRowLog}</pre>
+        <div class="debug-telemetry-actions">
+          <button type="button" class="btn btn-debug-action" onclick={copySmartRowLog}>Copy SmartRow log</button>
+          <p role="status">{copyStatus}</p>
+        </div>
+      </div>
+    {/if}
 
     <div class="debug-section">
       <h5>Session</h5>
@@ -226,7 +261,11 @@
 
     <div class="debug-section debug-simulator-section">
       <h5>PM5 Simulator</h5>
-      <PM5Simulator onDataReceived={onPm5Data} />
+      <PM5Simulator
+        onDataReceived={onPm5Data}
+        onConnected={() => onPm5SimulatorChange?.(true)}
+        onDisconnected={() => onPm5SimulatorChange?.(false)}
+      />
     </div>
 
     <div class="debug-section debug-simulator-section">

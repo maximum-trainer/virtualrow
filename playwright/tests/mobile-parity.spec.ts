@@ -32,13 +32,13 @@ test.describe('mobile parity — guest landing', () => {
     });
   });
 
-  test('MP-2: the start control is reachable and clearly disabled without a PM5', async ({ page }) => {
+  test('MP-2: the start control is reachable, and without a PM5 it opens the devices sheet', async ({ page }) => {
     await page.goto('./');
 
     const start = page.locator('.btn-start-workout');
     await expect(start).toBeVisible({ timeout: 30_000 });
-    await expect(start).toBeDisabled();
-    await expect(start).toContainText(/Connect PM5 First/i);
+    // #1627 — the chip says what is missing; Start opens the devices pop-up.
+    await expect(page.getByTestId('device-status-chip')).toContainText(/PM5: Not connected/);
 
     // Reachable: inside the viewport, above the fold. Any clipping under a
     // notch, gesture bar or safe-area inset would push its bottom edge off.
@@ -48,6 +48,19 @@ test.describe('mobile parity — guest landing', () => {
     expect(viewport).not.toBeNull();
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
     expect(box!.x).toBeGreaterThanOrEqual(0);
+
+    // #1627 FR8 — on a phone the pop-up is a full-height sheet, its Start row
+    // waiting for the machine and inside the screen.
+    await start.click();
+    const sheet = page.getByTestId('devices-dialog');
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId('devices-dialog-start')).toBeDisabled();
+    const sheetBox = await sheet.boundingBox();
+    if (viewport!.width <= 600) {
+      expect(Math.round(sheetBox!.height)).toBeGreaterThanOrEqual(viewport!.height - 1);
+    }
+    const sheetStart = await page.getByTestId('devices-dialog-start').boundingBox();
+    expect(sheetStart!.y + sheetStart!.height).toBeLessThanOrEqual(viewport!.height);
   });
 
   test('MP-3: guest limits and sign-in copy are visible', async ({ page }) => {
@@ -118,7 +131,7 @@ test.describe('mobile parity — row HUD (#1251)', () => {
     // A DOM click: the "WebGPU is required" overlay may already be mounting
     // and the point of this case is the HUD under it, not the tap.
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeAttached({ timeout: 30_000 });
 
     const viewport = page.viewportSize();
     const portraitPhone = !!viewport && viewport.width < 600;
@@ -166,9 +179,11 @@ test.describe('mobile parity — row HUD (#1251)', () => {
     await page.getByRole('button', { name: 'Close settings' }).click();
 
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
-    const cards = page.locator('.row-hud .activity-stat-card');
-    await expect(cards).toHaveCount(3, { timeout: 30_000 });
+    // #1631 FR2 — the picked three head the strokes overlay, with the elapsed time.
+    const cards = page.locator('.row-hud .stroke-headline-item');
+    await expect(cards).toHaveCount(4, { timeout: 30_000 });
     expect(await cards.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['metric']))).toEqual([
+      'time',
       'split',
       'spm',
       'distance',

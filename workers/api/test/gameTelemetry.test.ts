@@ -174,6 +174,38 @@ describe('POST /api/telemetry/session (#1086)', () => {
     expect((await post('/api/telemetry/session', session({ id: 'sess-3234567890', governorSteps: 1.5 }))).status).toBe(400);
   });
 
+  // #1612 FR1 — whether the rower was signed in, so guest usage can be told apart.
+  it('stores whether the row was a guest\'s or a signed-in rower\'s', async () => {
+    expect((await post('/api/telemetry/session', session({ account: 'guest' }))).status).toBe(202);
+    expect((await post('/api/telemetry/session', session({ id: 'sess-2234567890', account: 'signed-in' }))).status).toBe(202);
+    expect((await post('/api/telemetry/session', session({ id: 'sess-3234567890' }))).status).toBe(202);
+    const rows = raw.prepare('SELECT id, account FROM game_sessions ORDER BY id').all();
+    expect(rows).toEqual([
+      { id: 'sess-1234567890', account: 'guest' },
+      { id: 'sess-2234567890', account: 'signed-in' },
+      { id: 'sess-3234567890', account: null },
+    ]);
+  });
+
+  it('rejects an unknown account', async () => {
+    const res = await post('/api/telemetry/session', session({ account: 'admin' }));
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({ error: 'invalid account' });
+    expect(count('game_sessions')).toBe(0);
+  });
+
+  // #1612 FR2 — a row left mid-row ships "abandoned"; the same row finishing
+  // later (page restored from the back/forward cache) upgrades it.
+  it('upgrades an abandoned row when the same row later completes', async () => {
+    await post('/api/telemetry/session', session({ outcome: 'abandoned', endedAt: clock - 60_000, elapsedMs: 19 * 60 * 1000 }));
+    clock += 60_000;
+    const res = await post('/api/telemetry/session', session({ endedAt: clock, elapsedMs: 21 * 60 * 1000 }));
+    expect(res.status).toBe(202);
+    expect(count('game_sessions')).toBe(1);
+    const row = raw.prepare('SELECT outcome, elapsed_ms, ended_at FROM game_sessions').get();
+    expect(row).toEqual({ outcome: 'completed', elapsed_ms: 21 * 60 * 1000, ended_at: clock });
+  });
+
   it('rate-limits a flood from one IP', async () => {
     let last = 202;
     for (let i = 0; i < 70; i++) {
@@ -219,6 +251,34 @@ describe('cron retention + aggregation (#1086)', () => {
   });
 });
 
+describe('guest usage in the daily aggregate (#1612 FR3)', () => {
+  it('keeps guest sessions, guest time and guest riders per day', async () => {
+    const fresh = clock - DAY;
+    raw
+      .prepare(
+        `INSERT INTO game_sessions (id, received_at, started_at, ended_at, elapsed_ms, route_id, route_name,
+          selected_duration_s, player_count, device_kind, device_label, tier, deploy_env, anon_user_id, outcome, account)
+        VALUES
+          ('g-aaaaaaaa', ?, 0, 0, 600000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-1', 'completed', 'guest'),
+          ('g-bbbbbbbb', ?, 0, 0, 120000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-1', 'abandoned', 'guest'),
+          ('s-cccccccc', ?, 0, 0, 900000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-2', 'completed', 'signed-in'),
+          ('o-dddddddd', ?, 0, 0, 300000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-3', 'completed', NULL)`,
+      )
+      .run(fresh, fresh, fresh, fresh);
+
+    await runGameSessionsRetention(env.DB, clock);
+
+    const row = raw.prepare('SELECT * FROM game_sessions_daily').get() as Record<string, unknown>;
+    expect(row).toMatchObject({
+      sessions: 4,
+      distinct_users: 3,
+      guest_sessions: 2,
+      guest_elapsed_ms: 720000,
+      guest_users: 1,
+    });
+  });
+});
+
 describe('GET /api/telemetry/stats (#1086)', () => {
   it('requires the bearer token', async () => {
     const res = await get('/api/telemetry/stats');
@@ -237,6 +297,36 @@ describe('GET /api/telemetry/stats (#1086)', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { rows: Record<string, unknown>[] };
     expect(body.rows[0]).toMatchObject({ route_id: 'charles', sessions: 3, distinct_users: 2 });
+  });
+
+  it('summarises guest usage over the window (#1612 FR3)', async () => {
+    const at = Date.now() - DAY;
+    raw
+      .prepare(
+        `INSERT INTO game_sessions (id, received_at, started_at, ended_at, elapsed_ms, route_id, route_name,
+          selected_duration_s, player_count, device_kind, device_label, tier, deploy_env, anon_user_id, outcome, account)
+        VALUES
+          ('g-aaaaaaaa', ?, 0, 0, 600000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-1', 'completed', 'guest'),
+          ('g-bbbbbbbb', ?, 0, 0, 120000, 'thames', 'Thames', NULL, 1, 'ftms-ble', NULL, 'high', 'production', 'u-1', 'abandoned', 'guest'),
+          ('g-cccccccc', ?, 0, 0, 300000, 'charles', 'Charles', NULL, 1, 'demo', NULL, 'high', 'production', 'u-4', 'completed', 'guest'),
+          ('g-dddddddd', ?, 0, 0, 300000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'local', 'u-5', 'completed', 'guest'),
+          ('s-eeeeeeee', ?, 0, 0, 900000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-2', 'completed', 'signed-in'),
+          ('g-ffffffff', ?, 0, 0, 900000, 'charles', 'Charles', NULL, 1, 'pm5-ble', NULL, 'high', 'production', 'u-6', 'completed', 'guest')`,
+      )
+      .run(at, at, at, at, at, at - 40 * DAY);
+    const res = await get('/api/telemetry/stats?days=30', { Authorization: 'Bearer read-key' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { guest: Record<string, unknown> };
+    // Local builds are left out, like the top-20; the 40-day-old row is outside the window.
+    expect(body.guest).toEqual({
+      sessions: 3,
+      riders: 2,
+      elapsedMs: 1_020_000,
+      completed: 2,
+      abandoned: 1,
+      demo: 1,
+      routes: 2,
+    });
   });
 
   it('answers 503 when no read key is configured', async () => {

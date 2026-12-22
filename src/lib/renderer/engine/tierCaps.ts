@@ -77,9 +77,10 @@ export interface BuildingTierCaps {
    * route (#727) while the lit geometry is still the HQ file.
    */
   shadowSceneryHq: boolean;
-  /** #574 — auto-exposure (1×1 luminance render + composite divisor).
-   *  On at `high` + `extra-high`; off below so a weaker GPU doesn't take
-   *  the extra render pass per frame. */
+  /** #574 — auto-exposure (1×1 luminance render + composite divisor). On at
+   *  every tier: it was off below `high` to save its pass, which costs
+   *  0.07 ms on an Intel gen-9 iGPU, and without it the sky, the water and
+   *  the plants there washed out to white. */
   drawAutoExposure: boolean;
   /** #574 — subtle chromatic aberration in the composite pass: 3-tap radial
    *  colour-channel offset. #732: off at every tier by default (it read as
@@ -109,9 +110,15 @@ export interface BuildingTierCaps {
   drawWaterWake: boolean;
   /** #894 FR3 — sun glitter: a tight specular sparkle on the water. Medium and up. */
   drawWaterGlitter: boolean;
-  /** #894 FR4 — partial screen-space reflections of the bank and buildings (extra-high). */
+  /**
+   * #894 FR4 — partial screen-space reflections. High and up. It was on at
+   * medium too (#1134), where it cost 5 of 22 ms on an Intel gen-9 iGPU and
+   * the frame looks the same without it: the capture is taken before the kit
+   * scenery is drawn, so it holds only the bank, and the trees and buildings
+   * in the water come from the horizon panorama.
+   */
   drawWaterSsr: boolean;
-  /** #893 FR1, FR2, FR4 — the Hosek-Wilkie sky and spectral aerial perspective. Medium and up. */
+  /** #893 FR1, FR2, FR4 — the Hosek-Wilkie sky and spectral aerial perspective. Every tier, so the sky, and the water that reflects it, are the same colours at each. */
   drawSkyModel: boolean;
   /** #493 Phase 5 / FR9 / AC7 — per-tier polygon-water vertex cap.
    *  OSM lake rings can carry tens of thousands of vertices; this is
@@ -120,6 +127,13 @@ export interface BuildingTierCaps {
    *  verbatim (islands are already small). Caps are generous: the
    *  cost is the ear-clip, not the GPU draw. */
   polygonWaterMaxVertices: number;
+  /** #1602 FR2 / D1 — blade-ripple height field cells a side (32 m patch); 0 = off (puddle decals stay). */
+  rippleGridSize: number;
+  /** #1601 FR1 — shoreline distance + canopy field texels a side; 0 = per-vertex distance only. */
+  shoreFieldSize: number;
+  /** #1600 FR1 / FR5 / D1 — the horizon panorama the water reflects (texels); 0 = sky only. Medium and up. */
+  panoramaWidth: number;
+  panoramaHeight: number;
   /**
    * #712 FR6 / D6 — soft cap on the number of OSM / kit buildings drawn per
    * `~500m` route segment, so a `small-city` profile can't blow FR10 gpuMs on
@@ -162,11 +176,24 @@ export interface BuildingTierCaps {
    * on the ride session; slot 0 drives the HUD today, and this cap says
    * how many of the remaining slots the engine draws at this tier.
    *
-   * basic / low: 0 — the extra scull per slot is budget-sensitive.
-   * medium: 1.
-   * high / extra-high: 2 (the full remainder of `MAX_GHOST_SLOTS`).
+   * 2 at every tier (the full remainder of `MAX_GHOST_SLOTS`), so every
+   * ghost the rower picked is on the water. They are further instances of
+   * the scull's own draws: ~42 k triangles each and no extra draw call.
    */
   extraGhostCount: number;
+  /**
+   * Whether anything casts a shadow at this tier. Basic and low cast none,
+   * so their cascades are not drawn or sampled at all (they cleared and
+   * copied empty maps every frame, 0.9 ms on an Intel gen-9 iGPU).
+   */
+  drawShadows: boolean;
+  /**
+   * Skip work nobody sees at basic, low and medium: the far ground is drawn
+   * after the water and only where it shows, the sky model is not evaluated
+   * behind the ground, and the MSAA depth is not resolved unless SSAO or DOF
+   * reads it. Off at `high` and `extra-high`, which draw exactly as before.
+   */
+  leanPasses: boolean;
 }
 
 const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
@@ -188,7 +215,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSceneryHq: false,
     farTreeMetres: 0,
     shadowSceneryHq: false,
-    drawAutoExposure: false,
+    drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: false,
     drawWakeParticles: false,
@@ -197,15 +224,21 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
-    drawSkyModel: false,
+    drawSkyModel: true,
     polygonWaterMaxVertices: 256,
+    panoramaWidth: 0,
+    panoramaHeight: 0,
+    rippleGridSize: 0,
+    shoreFieldSize: 0,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
     maxSkylineInstances: 0,
     maxLandmarks: 0,
     fleetCount: 0,
     castFleetShadows: false,
-    extraGhostCount: 0,
+    extraGhostCount: 2,
+    drawShadows: false,
+    leanPasses: true,
     maxPixelRatio: 1.0,
     maxBackingPixels: 2_100_000,
     antialias: 'fxaa',
@@ -228,7 +261,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSceneryHq: false,
     farTreeMetres: 0,
     shadowSceneryHq: false,
-    drawAutoExposure: false,
+    drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,
     drawWakeParticles: true,
@@ -237,15 +270,21 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
-    drawSkyModel: false,
+    drawSkyModel: true,
     polygonWaterMaxVertices: 512,
+    panoramaWidth: 0,
+    panoramaHeight: 0,
+    rippleGridSize: 0,
+    shoreFieldSize: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
     maxSkylineInstances: 20,
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
-    extraGhostCount: 0,
+    extraGhostCount: 2,
+    drawShadows: false,
+    leanPasses: true,
     maxPixelRatio: 1.25,
     maxBackingPixels: 2_100_000,
     antialias: 'fxaa',
@@ -268,7 +307,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSceneryHq: false,
     farTreeMetres: 1500,
     shadowSceneryHq: false,
-    drawAutoExposure: false,
+    drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,
     drawWakeParticles: true,
@@ -276,16 +315,22 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
-    drawWaterSsr: true,
+    drawWaterSsr: false,
     drawSkyModel: true,
     polygonWaterMaxVertices: 1024,
+    panoramaWidth: 1024,
+    panoramaHeight: 128,
+    rippleGridSize: 128,
+    shoreFieldSize: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
     maxSkylineInstances: 40,
     maxLandmarks: 12,
     fleetCount: 4,
     castFleetShadows: true,
-    extraGhostCount: 1,
+    extraGhostCount: 2,
+    drawShadows: true,
+    leanPasses: true,
     maxPixelRatio: 1.5,
     maxBackingPixels: 2_100_000,
     antialias: 'msaa',
@@ -319,6 +364,10 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 2048,
+    panoramaWidth: 2048,
+    panoramaHeight: 256,
+    rippleGridSize: 256,
+    shoreFieldSize: 1024,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
     maxSkylineInstances: 60,
@@ -326,6 +375,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     fleetCount: 6,
     castFleetShadows: true,
     extraGhostCount: 2,
+    drawShadows: true,
+    leanPasses: false,
     maxPixelRatio: 2.0,
     maxBackingPixels: 3_700_000,
     antialias: 'msaa',
@@ -359,6 +410,10 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 4096,
+    panoramaWidth: 2048,
+    panoramaHeight: 256,
+    rippleGridSize: 256,
+    shoreFieldSize: 1024,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
     maxSkylineInstances: 80,
@@ -366,6 +421,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     fleetCount: 8,
     castFleetShadows: true,
     extraGhostCount: 2,
+    drawShadows: true,
+    leanPasses: false,
     maxPixelRatio: 2.0,
     maxBackingPixels: 8_300_000,
     antialias: 'msaa+fxaa',

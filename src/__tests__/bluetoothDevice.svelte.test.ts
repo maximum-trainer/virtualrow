@@ -84,7 +84,8 @@ describe('BluetoothDevice.svelte', () => {
     expect(hint?.textContent).toMatch(/Recommended 120–130 for heavyweight women: in range/);
   });
 
-  it('renders the live metrics grid from a data event', async () => {
+  // #1627 D4 — one live value to test the machine; the row HUD has the rest.
+  it('renders one live pace readout from a data event', async () => {
     const { container } = render(BluetoothDevice);
     fake.emit('data', {
       pace: 123.45,
@@ -99,10 +100,14 @@ describe('BluetoothDevice.svelte', () => {
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) =>
       n.textContent,
     );
-    expect(values).toContain('123.5'); // pace
-    expect(values).toContain('2.50'); // distance km
-    expect(values).toContain('1:05'); // time
-    expect(values).toContain('180'); // power
+    expect(values).toEqual(['2:03']); // pace only
+    expect(container.querySelector('[data-testid="device-test-readout"]')?.textContent).toContain('Pace');
+  });
+
+  it('#1627 — starts connected when mounted after the PM5 connected elsewhere', () => {
+    const { container } = render(BluetoothDevice, { initiallyConnected: true });
+    expect(container.querySelector('.device-status.connected')).not.toBeNull();
+    expect(container.querySelector('.btn-disconnect')).not.toBeNull();
   });
 
   it('disconnects on the disconnect button and clears state on the event', async () => {
@@ -151,13 +156,12 @@ describe('BluetoothDevice.svelte', () => {
     );
   });
 
-  it('renders "--" for a zero pace and an hours-long time', async () => {
+  it('renders a placeholder for a zero pace', async () => {
     const { container } = render(BluetoothDevice);
     fake.emit('data', { pace: 0, distance: 5000, elapsedTime: 3_700_000 });
     await tick();
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) => n.textContent);
-    expect(values).toContain('--'); // pace is falsy
-    expect(values).toContain('1:01:40'); // hours branch of formatTime
+    expect(values).toEqual(['--:--']);
   });
 
   it('removes its listeners on unmount', () => {

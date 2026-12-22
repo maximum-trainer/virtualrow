@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { decodeModelGlb } from '../../../scenery/glbDecodeWorker';
 import type { GlbPrimitive } from '../../../scenery/glbLoader';
-import { bladeUvs, carbonUvs, screenUvs, scullPartUvs, UV_BLADE, UV_CARBON, UV_GLOSS, UV_TEXTURED } from '../scullSurfaceUvs';
+import { bladeUvs, carbonUvs, scullPartUvs, UV_BLADE, UV_CARBON, UV_GLOSS } from '../scullSurfaceUvs';
 
 const load = async (file: string): Promise<GlbPrimitive[]> =>
   (await decodeModelGlb(new Uint8Array(readFileSync(join(process.cwd(), 'public/assets/boat', file))), true)).primitives;
@@ -75,45 +75,29 @@ describe('scull surface coordinates (#1142)', () => {
     });
   }
 
-  it('the stroke coach screen textures only the face turned to the rower, top edge at v 0', async () => {
-    const prims = await load('scull-male.glb');
-    const screen = prims.find((p) => p.nodeName === 'Monitor_Screen')!;
-    expect(screen).toBeDefined();
-    const uv = screenUvs(screen.positions, screen.normals, screen.nodeWorldMatrix!);
-    const n = screen.positions.length / 3;
-    const faced: number[] = [];
-    for (let i = 0; i < n; i += 1) if (uv[i * 3 + 2] === UV_TEXTURED) faced.push(i);
-    expect(faced.length).toBeGreaterThanOrEqual(4);
-    expect(faced.length).toBeLessThan(n);
-    // The highest corner of the face is the top of the picture.
-    const top = faced.reduce((a, b) => (worldOf(screen, b)[1] > worldOf(screen, a)[1] ? b : a));
-    expect(uv[top * 3 + 1]).toBeLessThan(0.05);
-  });
 });
 
 describe('scull part coordinates: which rule each part takes', () => {
   const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
   const node = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const codes = (uvs: Float32Array | undefined): number[] | undefined => uvs && Array.from({ length: uvs.length / 3 }, (_, i) => uvs[i * 3 + 2]!);
 
   it('marks the hull and its underside glossy gelcoat, every vertex, and no other code uses it', () => {
     expect(UV_GLOSS).toBeLessThan(0);
     for (const slot of ['hull', 'hullUnderside'] as const) {
-      expect(codes(scullPartUvs({ slot, positions, normals, nodeWorld: node }))).toEqual([UV_GLOSS, UV_GLOSS, UV_GLOSS]);
+      expect(codes(scullPartUvs({ slot, positions, nodeWorld: node }))).toEqual([UV_GLOSS, UV_GLOSS, UV_GLOSS]);
     }
-    expect([UV_TEXTURED, UV_BLADE, UV_CARBON]).not.toContain(UV_GLOSS);
+    expect([UV_BLADE, UV_CARBON]).not.toContain(UV_GLOSS);
   });
 
-  it('keeps the blade, loom and screen rules, and leaves other parts flat', () => {
+  it('keeps the blade and loom rules, and leaves other parts flat', () => {
     const pivot: [number, number, number] = [-1, 0, 0];
-    expect(codes(scullPartUvs({ slot: 'oarBlade', positions, normals, nodeWorld: node, pivot }))).toEqual([UV_BLADE, UV_BLADE, UV_BLADE]);
-    expect(codes(scullPartUvs({ slot: 'oarShaft', positions, normals, nodeWorld: node, pivot }))).toEqual([UV_CARBON, UV_CARBON, UV_CARBON]);
-    expect(codes(scullPartUvs({ monitor: true, positions, normals, nodeWorld: node }))).toEqual([UV_TEXTURED, UV_TEXTURED, UV_TEXTURED]);
-    expect(scullPartUvs({ slot: 'riggers', positions, normals, nodeWorld: node })).toBeUndefined();
-    expect(scullPartUvs({ slot: 'top', positions, normals, nodeWorld: node })).toBeUndefined();
+    expect(codes(scullPartUvs({ slot: 'oarBlade', positions, nodeWorld: node, pivot }))).toEqual([UV_BLADE, UV_BLADE, UV_BLADE]);
+    expect(codes(scullPartUvs({ slot: 'oarShaft', positions, nodeWorld: node, pivot }))).toEqual([UV_CARBON, UV_CARBON, UV_CARBON]);
+    expect(scullPartUvs({ slot: 'riggers', positions, nodeWorld: node })).toBeUndefined();
+    expect(scullPartUvs({ slot: 'top', positions, nodeWorld: node })).toBeUndefined();
     // A blade without its gate, or a part without a node matrix, stays flat.
-    expect(scullPartUvs({ slot: 'oarBlade', positions, normals, nodeWorld: node })).toBeUndefined();
-    expect(scullPartUvs({ slot: 'hull', positions, normals })).toBeUndefined();
+    expect(scullPartUvs({ slot: 'oarBlade', positions, nodeWorld: node })).toBeUndefined();
+    expect(scullPartUvs({ slot: 'hull', positions })).toBeUndefined();
   });
 });

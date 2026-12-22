@@ -1,19 +1,20 @@
 import { test, expect } from '../fixtures/crash-watch';
 
 /**
- * #1522 (UX-14) — after a demo row the device panel tells the truth.
+ * #1522 (UX-14) — after a demo row the device status tells the truth.
+ * #1627 — the device panel became a status chip and a devices pop-up.
  *
  * Scenario: After a demo
  *   Given I have ended a demo row and no real machine is connected
- *   Then the device card reads "Not connected"
- *   And the start button reads "Connect PM5 First"
+ *   Then the device chip reads "Not connected"
+ *   And Start opens the devices pop-up asking for the PM5
  */
-test('after a demo row the panel reads "Not connected" and the start button asks for the PM5', async ({ page }) => {
+test('after a demo row the chip reads "Not connected" and Start asks for the PM5', async ({ page }) => {
   await page.goto('./');
-  // FR3: both steps are listed before the first press.
-  const checklist = page.getByTestId('start-checklist');
-  await expect(checklist).toContainText('1 Rowing machine: not connected');
-  await expect(checklist).toContainText('2 Heart rate (optional): not connected');
+  // #1522 FR3 / #1627 FR3: both devices are shown before the first press.
+  const chip = page.getByTestId('device-status-chip');
+  await expect(chip).toContainText('PM5: Not connected');
+  await expect(chip).toContainText('HR: Not connected');
 
   const demo = page.locator('.btn-try-demo');
   await expect(demo).toBeVisible({ timeout: 15_000 });
@@ -28,8 +29,10 @@ test('after a demo row the panel reads "Not connected" and the start button asks
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Row', exact: true }).click();
   }
 
-  await expect(page.getByTestId('rower-device-status')).toHaveText('Not connected', { timeout: 10_000 });
-  await expect(page.locator('.btn-start-workout')).toHaveText('⚠ Connect PM5 First');
-  await expect(page.locator('.btn-start-workout')).toBeDisabled();
-  await expect(checklist).toContainText('1 Rowing machine: not connected');
+  await expect(chip).toContainText('PM5: Not connected', { timeout: 10_000 });
+  // #1627 FR6 — the demo skipped the pop-up; a real start now asks for the machine.
+  await page.locator('.btn-start-workout').click();
+  await expect(page.getByTestId('rower-device-status')).toHaveText('Not connected');
+  await expect(page.getByRole('button', { name: 'Connect PM5', exact: true })).toBeVisible();
+  await expect(page.getByTestId('devices-dialog-start')).toBeDisabled();
 });

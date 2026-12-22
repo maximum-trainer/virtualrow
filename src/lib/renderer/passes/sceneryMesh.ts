@@ -396,6 +396,9 @@ interface RegisteredMesh {
 export interface SceneryMeshSnapshot {
   readonly id: string;
   readonly positionBuffer: GPUBuffer;
+  /** #1600 — the lit vertex streams, for the horizon panorama's bake. */
+  readonly normalBuffer: GPUBuffer;
+  readonly colorBuffer: GPUBuffer;
   readonly indexBuffer: GPUBuffer;
   readonly indexFormat: 'uint16' | 'uint32';
   readonly indexCount: number;
@@ -1438,6 +1441,8 @@ export const createSceneryMeshPass = async ({
   const snapshotOf = (mesh: RegisteredMesh, lod: MeshGeometry | null = null): SceneryMeshSnapshot => {
     shadowSnapshot.id = mesh.id;
     shadowSnapshot.positionBuffer = lod ? lod.positionBuffer : mesh.positionBuffer;
+    shadowSnapshot.normalBuffer = lod ? lod.normalBuffer : mesh.normalBuffer;
+    shadowSnapshot.colorBuffer = lod ? lod.colorBuffer : mesh.colorBuffer;
     shadowSnapshot.indexBuffer = lod ? lod.indexBuffer : mesh.indexBuffer;
     shadowSnapshot.indexFormat = lod ? lod.indexFormat : mesh.indexFormat;
     shadowSnapshot.indexCount = lod ? lod.indexCount : mesh.indexCount;

@@ -25,7 +25,13 @@
 //     frameP50Ms?: number | null,      (0..10000)
 //     frameP95Ms?: number | null,      (0..10000)
 //     gpuP95Ms?: number | null,        (0..10000)
+//     // #1612 — optional; older clients omit it.
+//     account?: 'guest' | 'signed-in' | null,
 //   }
+//
+// #1612 FR2: a row left mid-row arrives as `abandoned`. A later beacon for
+// the same row (page restored from the back/forward cache, then finished or
+// left again) replaces it. A replay over any other outcome is a no-op.
 
 const DAY_MS = 86_400_000;
 
@@ -44,6 +50,7 @@ const DEVICE_KINDS = new Set([
 const TIERS = new Set(['basic', 'low', 'medium', 'high', 'extra-high']);
 const ENVS = new Set(['production', 'dev', 'local']);
 const OUTCOMES = new Set(['completed', 'abandoned', 'disconnected']);
+const ACCOUNTS = new Set(['guest', 'signed-in']);
 
 export interface GameSessionIn {
   id: string;
@@ -65,6 +72,7 @@ export interface GameSessionIn {
   frameP50Ms: number | null;
   frameP95Ms: number | null;
   gpuP95Ms: number | null;
+  account: string | null;
 }
 
 const bad = (error: string) => Response.json({ error }, { status: 400 });
@@ -127,6 +135,9 @@ function parse(body: Record<string, unknown>): GameSessionIn | string {
   const gpuP95Ms = optionalNumber(body.gpuP95Ms, 0, 10_000);
   if (frameP50Ms === undefined || frameP95Ms === undefined || gpuP95Ms === undefined) return 'invalid frame time';
 
+  const account = body.account == null ? null : typeof body.account === 'string' && ACCOUNTS.has(body.account) ? body.account : null;
+  if (body.account != null && account == null) return 'invalid account';
+
   return {
     id: body.id,
     startedAt,
@@ -147,6 +158,7 @@ function parse(body: Record<string, unknown>): GameSessionIn | string {
     frameP50Ms,
     frameP95Ms,
     gpuP95Ms,
+    account,
   };
 }
 
@@ -172,9 +184,20 @@ export async function ingestGameSession(db: D1Database, request: Request, now: n
         id, received_at, started_at, ended_at, elapsed_ms,
         route_id, route_name, selected_duration_s, player_count,
         device_kind, device_label, tier, deploy_env, anon_user_id, outcome,
-        render_scale, governor_steps, frame_p50_ms, frame_p95_ms, gpu_p95_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO NOTHING`,
+        render_scale, governor_steps, frame_p50_ms, frame_p95_ms, gpu_p95_ms, account
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        received_at = excluded.received_at,
+        ended_at = excluded.ended_at,
+        elapsed_ms = excluded.elapsed_ms,
+        tier = excluded.tier,
+        outcome = excluded.outcome,
+        render_scale = excluded.render_scale,
+        governor_steps = excluded.governor_steps,
+        frame_p50_ms = excluded.frame_p50_ms,
+        frame_p95_ms = excluded.frame_p95_ms,
+        gpu_p95_ms = excluded.gpu_p95_ms
+      WHERE game_sessions.outcome = 'abandoned'`,
     )
     .bind(
       parsed.id,
@@ -197,6 +220,7 @@ export async function ingestGameSession(db: D1Database, request: Request, now: n
       parsed.frameP50Ms,
       parsed.frameP95Ms,
       parsed.gpuP95Ms,
+      parsed.account,
     )
     .run();
 
@@ -215,6 +239,20 @@ export interface StatsRow {
   completed: number;
   abandoned: number;
   disconnected: number;
+  guest_sessions: number;
+  guest_elapsed_ms: number;
+  guest_users: number;
+}
+
+/** #1612 FR3 — guest (not signed-in) rows over the stats window. */
+export interface GuestSummary {
+  sessions: number;
+  riders: number;
+  elapsedMs: number;
+  completed: number;
+  abandoned: number;
+  demo: number;
+  routes: number;
 }
 
 export async function getStats(db: D1Database, request: Request, env: { TELEMETRY_READ_KEY?: string }): Promise<Response> {
@@ -229,14 +267,35 @@ export async function getStats(db: D1Database, request: Request, env: { TELEMETR
     .prepare(
       `SELECT day, route_id, device_kind, tier, deploy_env,
               sessions, total_elapsed_ms, distinct_users,
-              completed, abandoned, disconnected
+              completed, abandoned, disconnected,
+              guest_sessions, guest_elapsed_ms, guest_users
        FROM game_sessions_daily
        WHERE day >= date('now', ?)
        ORDER BY day DESC, sessions DESC`,
     )
     .bind(`-${days} days`)
     .all<StatsRow>();
-  return Response.json({ days, rows: results });
+  // #1612 FR3 — read from the row-level table, so riders are distinct across
+  // the whole window (the daily table can only sum per-day riders). Row
+  // level data is kept 90 days, so a longer window counts those 90 days.
+  // Local builds are left out, like the weekly top 20.
+  const guest = await db
+    .prepare(
+      `SELECT COUNT(*) AS sessions,
+              COUNT(DISTINCT COALESCE(anon_user_id, id)) AS riders,
+              COALESCE(SUM(elapsed_ms), 0) AS elapsedMs,
+              COALESCE(SUM(CASE WHEN outcome = 'completed' THEN 1 ELSE 0 END), 0) AS completed,
+              COALESCE(SUM(CASE WHEN outcome = 'abandoned' THEN 1 ELSE 0 END), 0) AS abandoned,
+              COALESCE(SUM(CASE WHEN device_kind = 'demo' THEN 1 ELSE 0 END), 0) AS demo,
+              COUNT(DISTINCT route_id) AS routes
+       FROM game_sessions
+       WHERE account = 'guest'
+         AND received_at >= ?
+         AND COALESCE(deploy_env, '') <> 'local'`,
+    )
+    .bind(Date.now() - days * DAY_MS)
+    .first<GuestSummary>();
+  return Response.json({ days, rows: results, guest });
 }
 
 /**
@@ -256,7 +315,8 @@ export async function runGameSessionsRetention(db: D1Database, now: number): Pro
       `INSERT INTO game_sessions_daily (
          day, route_id, device_kind, tier, deploy_env,
          sessions, total_elapsed_ms, distinct_users,
-         completed, abandoned, disconnected
+         completed, abandoned, disconnected,
+         guest_sessions, guest_elapsed_ms, guest_users
        )
        SELECT
          date(received_at / 1000, 'unixepoch') AS day,
@@ -269,7 +329,10 @@ export async function runGameSessionsRetention(db: D1Database, now: number): Pro
          COUNT(DISTINCT COALESCE(anon_user_id, id)) AS distinct_users,
          SUM(CASE WHEN outcome = 'completed' THEN 1 ELSE 0 END) AS completed,
          SUM(CASE WHEN outcome = 'abandoned' THEN 1 ELSE 0 END) AS abandoned,
-         SUM(CASE WHEN outcome = 'disconnected' THEN 1 ELSE 0 END) AS disconnected
+         SUM(CASE WHEN outcome = 'disconnected' THEN 1 ELSE 0 END) AS disconnected,
+         SUM(CASE WHEN account = 'guest' THEN 1 ELSE 0 END) AS guest_sessions,
+         SUM(CASE WHEN account = 'guest' THEN elapsed_ms ELSE 0 END) AS guest_elapsed_ms,
+         COUNT(DISTINCT CASE WHEN account = 'guest' THEN COALESCE(anon_user_id, id) END) AS guest_users
        FROM game_sessions
        GROUP BY day, COALESCE(route_id, ''), device_kind, COALESCE(tier, ''), COALESCE(deploy_env, '')
        ON CONFLICT(day, route_id, device_kind, tier, deploy_env) DO UPDATE SET
@@ -278,7 +341,10 @@ export async function runGameSessionsRetention(db: D1Database, now: number): Pro
          distinct_users = excluded.distinct_users,
          completed = excluded.completed,
          abandoned = excluded.abandoned,
-         disconnected = excluded.disconnected`,
+         disconnected = excluded.disconnected,
+         guest_sessions = excluded.guest_sessions,
+         guest_elapsed_ms = excluded.guest_elapsed_ms,
+         guest_users = excluded.guest_users`,
     )
     .run();
 

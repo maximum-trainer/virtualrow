@@ -4,6 +4,7 @@ import type {
   Coordinate,
   HeartRateSample,
   PM5Data,
+  RowerType,
   Split,
   WorkoutProgress,
   WorkoutSession,
@@ -13,6 +14,7 @@ import { ActivitySampler } from './activitySampler';
 import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
 import { testSeamsEnabled } from '../deployEnv';
 import { csvDocument } from '../domain/csv';
+import { sessionAveragePace, timeWeightedMeanBpm } from '../domain/rowSoFar';
 
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
@@ -23,54 +25,6 @@ export const SPLIT_DISTANCE_METERS = 500;
  * at the interval end, so the split time is the PM5's interval time.
  */
 export const INTERVAL_END_SNAP_METRES = 1;
-
-/**
- * #1127 FR2 — time-weighted mean bpm over the row. Each sample's weight is
- * the elapsed time back to the previous sample, clamped to 10 s so a pause
- * (BLE dropped, the row was paused with HR still broadcasting) cannot let a
- * single sample claim ten minutes. The first sample weighs one second,
- * which lets a one-sample session still report an average.
- */
-function timeWeightedMeanBpm(samples: HeartRateSample[]): number {
-  if (samples.length === 0) return 0;
-  // Degenerate timestamps (every sample shares the same ms, which can happen
-  // in synchronous test harnesses) fall back to the plain mean — nothing in
-  // the timestamps tells us how long each sample stood for, so weighting by
-  // them would just amplify noise. One real second of spread between the
-  // first and last sample is enough to treat timestamps as meaningful.
-  const first = samples[0];
-  const last = samples[samples.length - 1];
-  const spanMs =
-    first && last ? last.timestamp.getTime() - first.timestamp.getTime() : 0;
-  if (spanMs < 1000) {
-    return samples.reduce((s, v) => s + v.bpm, 0) / samples.length;
-  }
-  const MAX_WEIGHT_SECONDS = 10;
-  let totalWeight = 0;
-  let weightedSum = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i];
-    if (!sample) continue;
-    let weight = 1;
-    if (i > 0) {
-      const prev = samples[i - 1];
-      if (prev) {
-        const deltaMs = sample.timestamp.getTime() - prev.timestamp.getTime();
-        // A delta of zero means "same ms as the previous sample" — use a
-        // 0.25 s nominal weight (4 Hz PM5 broadcast) rather than clamping
-        // to a floor that would let a burst of coincident samples dominate.
-        if (deltaMs > 0) {
-          weight = Math.min(MAX_WEIGHT_SECONDS, deltaMs / 1000);
-        } else {
-          weight = 0.25;
-        }
-      }
-    }
-    totalWeight += weight;
-    weightedSum += sample.bpm * weight;
-  }
-  return totalWeight > 0 ? weightedSum / totalWeight : 0;
-}
 
 export class WorkoutService {
   private sessions: WorkoutSession[] = [];
@@ -165,10 +119,11 @@ export class WorkoutService {
     routeId: string,
     routeName: string,
     structuredWorkoutId?: string,
-    rowerType?: 'pm5' | 'ftms',
+    rowerType?: RowerType,
     hrConnectedAtStart?: boolean,
     isGuest?: boolean,
     routeCoordinates?: Coordinate[],
+    smartRowWarmup?: PM5Data | null,
   ): WorkoutSession {
     const session: WorkoutSession = {
       // #1147 FR4 — two sessions started in the same millisecond (a quick
@@ -194,6 +149,14 @@ export class WorkoutService {
 
     this.currentSession = session;
     this.normaliser.reset();
+    // The pulley is already streaming. Baseline its counters before the first stroke.
+    if (rowerType === 'smartrow') {
+      this.normaliser.next({
+        distance: smartRowWarmup?.distance ?? 0,
+        strokeCount: smartRowWarmup?.strokeCount,
+        elapsedTime: 0,
+      });
+    }
     this.latestReading = null;
     this.restMetres = 0;
     this.restSeconds = 0;
@@ -226,7 +189,7 @@ export class WorkoutService {
     // 2 000 m / 8:00 piece watched 20 s before the first pull reported 8:20
     // and a slower average pace than the monitor. Fall back to wall-clock
     // only when no PM5 reading arrived at all.
-    if (this.currentSession.duration <= 0) {
+    if (this.currentSession.duration <= 0 && this.currentSession.rowerType !== 'smartrow') {
       this.currentSession.duration =
         Math.floor(
           (this.currentSession.endTime.getTime() -
@@ -241,11 +204,8 @@ export class WorkoutService {
     // drifted because split pace carried the instantaneous pace at the
     // boundary rather than the split's own average, and left a row shorter
     // than 500 m with no average at all.
-    if (this.currentSession.distance > 0 && this.currentSession.duration > 0) {
-      this.currentSession.averagePace =
-        Math.round((this.currentSession.duration / (this.currentSession.distance / 500)) * 10) /
-        10;
-    }
+    const averagePace = sessionAveragePace(this.currentSession.distance, this.currentSession.duration);
+    if (averagePace !== null) this.currentSession.averagePace = averagePace;
 
     // Persist heart rate aggregate metrics. The average is time-weighted
     // (#1127 FR2) so a 4 Hz PM5 source and a 1 Hz strap source produce the
@@ -428,6 +388,9 @@ export class WorkoutService {
       if (data.dragFactor != null) this.currentSession.dragFactor = data.dragFactor;
       return;
     }
+    if (this.currentSession.rowerType === 'smartrow' && !this.latestReading) {
+      this.currentSession.startTime = new Date();
+    }
     const reading = this.normaliser.next(data);
     this.updateSessionWithReading(reading);
   }
@@ -506,6 +469,7 @@ export class WorkoutService {
   updateSessionHeartRate(bpm: number, source: 'strap' | 'pm5' = 'strap') {
     if (!this.currentSession) return;
     const session = this.currentSession;
+    if (session.rowerType === 'smartrow' && !this.latestReading) return;
     if (!session.heartRateSamples) {
       session.heartRateSamples = [];
     }

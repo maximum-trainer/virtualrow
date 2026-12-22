@@ -158,10 +158,9 @@ export interface BoatScullPrimitive {
   /** GLB node name; decides hairstyle / hat sibling visibility (#672). */
   nodeName?: string;
   /**
-   * #1142 — `blade` wears each instance's club paint (FR3); `monitor` is
-   * the stroke coach, drawn on the player's boat only (FR5).
+   * #1142 — `blade` wears each instance's club paint (FR3).
    */
-  surface?: 'blade' | 'monitor';
+  surface?: 'blade';
   /** #1142 FR3 — the player's instance of a blade, carrying its paint. */
   playerPainted: { model: Mat4; paint: readonly [number, number, number, number] | undefined };
   /**
@@ -967,8 +966,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           } else {
             instances.push(playerModel);
           }
-          // #1142 FR5 — only the player's boat carries the stroke coach.
-          if (prim.surface === 'monitor') continue;
           if (ghostTrs) {
             const ghost = prim.ghost;
             scullPrimitiveTransform(ghost.model, prim, ghostPoseArgs);
@@ -1207,7 +1204,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
-          if (prim.surface === 'monitor') continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, memberPose);
           inst.alpha = fade;
@@ -1434,7 +1430,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         tintScratch[2] = hull[2];
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
-          if (prim.surface === 'monitor') continue;
           const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, pose);
           inst.alpha = slot.alpha;

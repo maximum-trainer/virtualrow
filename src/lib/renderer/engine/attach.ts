@@ -170,7 +170,7 @@ export type RideAttachOpts = {
   /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
   onLoadCount?: (phase: string, done: number, total: number) => void;
   /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once (see rideScene). */
-  onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => void;
+  onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number }) => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has

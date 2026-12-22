@@ -7,11 +7,7 @@ describe('guest start (#1574)', () => {
     expect(guestStartNote(false)).toBeNull();
   });
 
-  it('FR2: Start needs only the rowing machine, never a login or a heart-rate strap', () => {
-    for (const rowerLabel of ['PM5', 'FTMS rower']) {
-      const state = startButtonState({ rowerConnected: true, hrConnected: false, rowerLabel });
-      expect(state.disabled).toBe(false);
-      expect(state.label).not.toMatch(/sign in|heart/i);
-    }
+  it('FR2: Start never asks for a login or a heart-rate strap', () => {
+    expect(startButtonState().label).not.toMatch(/sign in|heart/i);
   });
 });

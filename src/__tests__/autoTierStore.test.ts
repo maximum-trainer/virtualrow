@@ -2,11 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTO_TIER_STORAGE_KEY,
   AUTO_TIER_TTL_MS,
+  autoTierStatus,
+  clearAutoTier,
   demoteAutoTier,
   readAutoTier,
+  readAutoTierEntry,
   writeAutoTier,
 } from '../lib/adapters/autoTierStore';
 import { resolvePerformanceMode, shouldProbeTiers } from '../lib/scene/constants';
+
+/** The retired WebGL benchmark's cache key (#454; removed by #1629), still cleared. */
+const DEVICE_PERFORMANCE_STORAGE_KEY = 'virtualrow:device-performance:v1';
 
 beforeEach(() => {
   localStorage.clear();
@@ -105,6 +111,43 @@ describe('shouldProbeTiers: build candidate tiers while loading (#1187 FR6)', ()
     w['__PLAYWRIGHT_TESTING'] = true;
     expect(shouldProbeTiers()).toBe(false);
     w['__VIRTUALROW_FORCE_TIER_PROBE'] = true;
+    expect(shouldProbeTiers()).toBe(true);
+  });
+});
+
+describe('#1603 FR1/FR2 — Auto shows its tier and can be re-checked', () => {
+  it('reads the stored entry with its source', () => {
+    writeAutoTier('high', 'probe', 10);
+    expect(readAutoTierEntry(11)).toEqual({ tier: 'high', source: 'probe', storedAt: 10 });
+    expect(readAutoTierEntry(AUTO_TIER_TTL_MS + 11)).toBeNull();
+  });
+
+  it('labels the tier Auto picked, and says when the governor stepped it down', () => {
+    expect(autoTierStatus({ tier: 'medium', source: 'probe', storedAt: 0 })).toBe('Auto (now: Medium)');
+    expect(autoTierStatus({ tier: 'extra-high', source: 'probe', storedAt: 0 })).toBe('Auto (now: Extra High)');
+    expect(autoTierStatus({ tier: 'low', source: 'governor', storedAt: 0 })).toBe(
+      'Auto (now: Low, lowered to keep rows smooth)',
+    );
+    expect(autoTierStatus(null)).toBe('Auto (checks this device on your next row)');
+  });
+
+  it('a governor drop shows in the label after a row', () => {
+    writeAutoTier('high', 'probe', 0);
+    demoteAutoTier('high', 1);
+    expect(autoTierStatus(readAutoTierEntry(2))).toBe('Auto (now: Medium, lowered to keep rows smooth)');
+  });
+
+  it('clearing forgets the measured tier and the old benchmark cache, so the next row probes again', () => {
+    writeAutoTier('medium', 'probe');
+    localStorage.setItem(DEVICE_PERFORMANCE_STORAGE_KEY, '{"tier":"medium"}');
+    const w = window as unknown as Record<string, unknown>;
+    delete w['__VIRTUALROW_PERFORMANCE_MODE'];
+    delete w['__PLAYWRIGHT_TESTING'];
+    expect(shouldProbeTiers()).toBe(false);
+    clearAutoTier();
+    expect(localStorage.getItem(AUTO_TIER_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(DEVICE_PERFORMANCE_STORAGE_KEY)).toBeNull();
+    expect(readAutoTier()).toBeNull();
     expect(shouldProbeTiers()).toBe(true);
   });
 });

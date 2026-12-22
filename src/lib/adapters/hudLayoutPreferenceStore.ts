@@ -13,9 +13,11 @@ import {
   DEFAULT_WIDE,
   NARROW_TILE_LIMIT,
   WIDE_TILE_LIMIT,
+  isRowView,
   sanitiseTileList,
   type HudLayout,
   type HudMetric,
+  type RowView,
 } from '../ui/rowHudPlan';
 
 export const HUD_LAYOUT_KEY = 'virtualrow:hudLayout';
@@ -25,6 +27,8 @@ type Listener = (next: HudLayout) => void;
 interface StoredLayout {
   wide?: readonly string[];
   narrow?: readonly string[];
+  /** #1605 FR1 — the row view, beside the tiles. */
+  view?: string;
 }
 
 function parse(raw: string | null): HudLayout {
@@ -38,6 +42,7 @@ function parse(raw: string | null): HudLayout {
     return {
       wide: wide && wide.length > 0 ? wide : null,
       narrow: narrow && narrow.length > 0 ? narrow : null,
+      ...(isRowView(parsed.view) ? { view: parsed.view } : {}),
     };
   } catch {
     return { wide: null, narrow: null };
@@ -58,6 +63,7 @@ function writeRaw(value: HudLayout): void {
     const stored: StoredLayout = {
       ...(value.wide ? { wide: [...value.wide] } : {}),
       ...(value.narrow ? { narrow: [...value.narrow] } : {}),
+      ...(value.view ? { view: value.view } : {}),
     };
     localStorage.setItem(HUD_LAYOUT_KEY, JSON.stringify(stored));
   } catch (err) {
@@ -82,8 +88,8 @@ export class HudLayoutPreferenceStore {
   setWide(tiles: readonly HudMetric[] | null): void {
     const current = this.get();
     const next: HudLayout = {
+      ...current,
       wide: tiles === null ? null : sanitiseTileList(tiles, WIDE_TILE_LIMIT),
-      narrow: current.narrow,
     };
     writeRaw(next);
     this.emit(next);
@@ -92,9 +98,16 @@ export class HudLayoutPreferenceStore {
   setNarrow(tiles: readonly HudMetric[] | null): void {
     const current = this.get();
     const next: HudLayout = {
-      wide: current.wide,
+      ...current,
       narrow: tiles === null ? null : sanitiseTileList(tiles, NARROW_TILE_LIMIT),
     };
+    writeRaw(next);
+    this.emit(next);
+  }
+
+  /** #1605 FR1 — Immersive or Classic; kept with the tiles. */
+  setView(view: RowView): void {
+    const next: HudLayout = { ...this.get(), view };
     writeRaw(next);
     this.emit(next);
   }

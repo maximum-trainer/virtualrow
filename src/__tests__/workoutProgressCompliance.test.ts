@@ -54,6 +54,20 @@ describe('WorkoutProgressController compliance window (#1127)', () => {
     expect(progress.deviations?.pace).toBe(0);
   });
 
+  it('exposes the rolling pace mean the split-tile gap reads (#1606 FR1)', () => {
+    const n = makeNormaliser();
+    const ctl = new WorkoutProgressController(
+      workoutOf([seg({ targetPaceMin: 135, targetPaceMax: 145 })]),
+    );
+    const feed = (t: number, d: number, pace: number, strokes: number): RowReading =>
+      n.next({ elapsedTime: t, distance: d, pace, strokeCount: strokes } as RawReading);
+    ctl.update(feed(1, 5, 140, 1));
+    ctl.update(feed(3, 10, 140, 2));
+    ctl.update(feed(5, 15, 140, 3));
+    const progress = ctl.update(feed(7, 20, 128, 4));
+    expect(progress.paceWindowMean).toBe(137);
+  });
+
   it('flags a persistent out-of-band pace', () => {
     const n = makeNormaliser();
     const ctl = new WorkoutProgressController(

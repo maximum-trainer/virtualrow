@@ -2,6 +2,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../mock-bluetooth.js');
@@ -27,6 +28,7 @@ const readLog = (page: Page) =>
 async function startRowing(page: Page) {
   await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
   await page.goto('./');
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await page.waitForFunction(() => {
     const cs = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -43,6 +45,7 @@ async function startRowing(page: Page) {
     const t = cs.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
     return t?.querySelector('.device-status')?.textContent?.includes('Connected') ?? false;
   }, undefined, { timeout: 15_000 });
+  await closeDevices(page);
   await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click());
   await expect(page.locator('.rower3d-canvas-container')).toBeVisible({ timeout: 30_000 });
 }

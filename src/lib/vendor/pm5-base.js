@@ -85,8 +85,9 @@ class PM5 {
     this.server = null;
   }
 
-  doConnect() {
-    return this.connect()
+  // #1627 FR5 — an optional, already-permitted device skips the picker.
+  doConnect(device) {
+    return this.connect(device)
       .then(() => {
         if (this.cb_connecting) this.cb_connecting();
         return this.addEventListener('multiplexed-information', this.cb_message || (() => {}));
@@ -159,13 +160,15 @@ class PM5 {
     }
   }
 
-  connect() {
+  connect(knownDevice) {
     if (!navigator.bluetooth) return Promise.reject('Bluetooth not available');
-    return navigator.bluetooth
-      .requestDevice({
-        filters: [{ services: [services.discovery.id] }],
-        optionalServices: [services.information.id, services.control.id, services.rowing.id],
-      })
+    const chosen = knownDevice
+      ? Promise.resolve(knownDevice)
+      : navigator.bluetooth.requestDevice({
+          filters: [{ services: [services.discovery.id] }],
+          optionalServices: [services.information.id, services.control.id, services.rowing.id],
+        });
+    return chosen
       .then((device) => {
         this.device = device;
         this.device.addEventListener('gattserverdisconnected', () => {

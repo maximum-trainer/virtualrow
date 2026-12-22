@@ -299,6 +299,16 @@ describe('SettingsPanel layout (#1523 UX-15)', () => {
     expect(graphics.setQuality).toHaveBeenCalledWith('low');
   });
 
+  it('#1603 FR1/FR2: shows the tier Auto picked and re-checks the device', async () => {
+    localStorage.setItem('virtualrow:auto-tier:v1', JSON.stringify({ tier: 'low', source: 'governor', storedAt: Date.now() }));
+    render(SettingsPanel, { ...base(), graphics: { quality: 'auto' as const, setQuality: vi.fn() } });
+    const status = screen.getByTestId('graphics-auto-status');
+    expect(status.textContent).toBe('Auto (now: Low, lowered to keep rows smooth)');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check this device again' }));
+    expect(localStorage.getItem('virtualrow:auto-tier:v1')).toBeNull();
+    expect(screen.getByTestId('graphics-auto-status').textContent).toBe('Auto (checks this device on your next row)');
+  });
+
   it('FR2: sections in order of use: Row with others, Row screen, Graphics, Diagnostics', () => {
     render(SettingsPanel, { ...base(), graphics: { quality: 'auto' as const, setQuality: vi.fn() } });
     const titles = Array.from(document.querySelectorAll('.settings-panel h3')).map((h) => h.textContent?.trim());
@@ -323,5 +333,79 @@ describe('SettingsPanel map credits (#1524 UX-16 FR4)', () => {
     const credits = screen.getByTestId('settings-map-credits').textContent ?? '';
     expect(credits).toContain('© OpenStreetMap contributors');
     expect(credits).toContain('Copernicus DEM GLO-90');
+  });
+});
+
+describe('SettingsPanel row view (#1605 FR1)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('offers Immersive (picked for a new rower) and Classic, and keeps the choice', async () => {
+    const { HudLayoutPreferenceStore } = await import('../lib/adapters/hudLayoutPreferenceStore');
+    const { rowViewOf } = await import('../lib/ui/rowHudPlan');
+    const store = new HudLayoutPreferenceStore();
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+      hudLayoutStore: store,
+    });
+    const immersive = screen.getByTestId<HTMLInputElement>('settings-row-view-immersive');
+    const classic = screen.getByTestId<HTMLInputElement>('settings-row-view-classic');
+    expect(immersive.checked).toBe(true);
+    expect(classic.checked).toBe(false);
+    await fireEvent.click(classic);
+    flushSync();
+    expect(rowViewOf(store.get())).toBe('classic');
+    expect(classic.checked).toBe(true);
+  });
+});
+
+describe('SettingsPanel heart-rate zones (#1610 D1)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const renderWith = async (seed?: Record<string, unknown>) => {
+    const { HeartRateProfileStore } = await import('../lib/adapters/heartRateProfileStore');
+    const store = new HeartRateProfileStore();
+    if (seed) store.set(seed);
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+      heartRateStore: store,
+    });
+    return store;
+  };
+
+  it('hints where zones come from when there are none', async () => {
+    await renderWith();
+    expect(screen.getByTestId('settings-hr-zones-hint').textContent).toContain('max heart rate');
+    expect(screen.queryByTestId('settings-hr-zones-source')).toBeNull();
+  });
+
+  it('keeps the max heart rate typed in and says the zones come from it', async () => {
+    const store = await renderWith();
+    const input = screen.getByTestId<HTMLInputElement>('settings-max-hr');
+    await fireEvent.change(input, { target: { value: '188' } });
+    flushSync();
+    expect(store.get().maxHr).toBe(188);
+    expect(screen.getByTestId('settings-hr-zones-source').textContent).toContain('max heart rate');
+  });
+
+  it('clears the max heart rate when the field is emptied', async () => {
+    const store = await renderWith({ maxHr: 190 });
+    await fireEvent.change(screen.getByTestId<HTMLInputElement>('settings-max-hr'), { target: { value: '' } });
+    flushSync();
+    expect(store.get().maxHr).toBeNull();
+  });
+
+  it('names intervals.icu when its rowing zones are kept', async () => {
+    await renderWith({ maxHr: 190, zones: [120, 140, 155, 170, 200] });
+    expect(screen.getByTestId('settings-hr-zones-source').textContent).toContain('intervals.icu');
   });
 });

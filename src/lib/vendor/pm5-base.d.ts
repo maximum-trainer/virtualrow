@@ -99,7 +99,7 @@ export default class PM5 {
   device: BluetoothDevice | null;
 
   /** Initiate the BLE pairing + GATT connection sequence. */
-  doConnect(): Promise<void>;
+  doConnect(device?: BluetoothDevice): Promise<void>;
 
   /** Tear down the GATT connection (idempotent). */
   doDisconnect(): void;

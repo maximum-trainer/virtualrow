@@ -105,9 +105,9 @@ test('#1513 (UX-05) the race owns the screen, then offers the way out after the 
   await expect(page.getByTestId('race-standings')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.workout-block-panel')).toHaveCount(0);
   // FR2 — "To the line" counts down from the race distance.
-  const toTheLine = page.locator('.activity-stat-card', { has: page.locator('.activity-stat-label', { hasText: 'To the line' }) });
+  const toTheLine = page.locator('.stroke-headline-item', { has: page.locator('.stroke-headline-label', { hasText: 'To the line' }) });
   await expect(toTheLine).toBeVisible();
-  const left = async () => Number(await toTheLine.locator('.activity-stat-value').textContent());
+  const left = async () => Number(await toTheLine.locator('.stroke-headline-value').textContent());
   await expect.poll(left, { timeout: 30_000 }).toBeLessThan(200);
   // FR4 — no Pause or Reset once the start is called.
   await expect(page.getByRole('button', { name: /Pause/ })).toHaveCount(0);

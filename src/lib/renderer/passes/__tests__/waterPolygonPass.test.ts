@@ -55,12 +55,6 @@ describe('polygon water shares the strip water program (#493, #894)', () => {
     expect(lake && 'setReflectionInputs' in lake).toBe(true);
   });
 
-  it('feeds a shore distance per vertex, far from any bank, so a lake has no foam line across it', async () => {
-    const { POLYGON_SHORE_DISTANCE_M, polygonShore } = await import('../waterPolygon');
-    expect(POLYGON_SHORE_DISTANCE_M).toBeGreaterThanOrEqual(100);
-    const shore = polygonShore(4);
-    expect(Array.from(shore)).toEqual(new Array(8).fill(POLYGON_SHORE_DISTANCE_M));
-  });
 
   it('draws nothing for polygons that tessellate to nothing', async () => {
     const empty = await createWaterPolygonPass({ device: makeMockDevice(), ...base(), polygons: [{ outer: [{ x: 0, z: 0 }], holes: [] }] });

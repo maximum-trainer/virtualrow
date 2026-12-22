@@ -9,7 +9,7 @@
  */
 
 import type { GhostSource } from '../../scene/ghost';
-import type { CameraView } from './camera';
+import type { CameraNudge, CameraView } from './camera';
 
 export interface RideFrame {
   paceSPer500: number;
@@ -41,6 +41,8 @@ export interface RideFrame {
    * no frame and the engine falls back to the chase camera.
    */
   view?: CameraView | undefined;
+  /** #1609 — the rower's nudge to `view`; absent is today's framing. */
+  cameraNudge?: CameraNudge | undefined;
   /**
    * The route is being looped (#647). When true, boat placement wraps
    * `distanceMeters` modulo the route length rather than clamping at the
@@ -107,6 +109,7 @@ export const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
   dst.elapsedSeconds = src.elapsedSeconds;
   dst.ghost = src.ghost;
   dst.view = src.view;
+  dst.cameraNudge = src.cameraNudge; // #1609
   dst.loop = src.loop;
   dst.restYawRad = src.restYawRad; // #1139 FR3
   dst.laneOffsetM = src.laneOffsetM; // #1404 FR1
