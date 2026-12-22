@@ -1910,7 +1910,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
 `embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
 `parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
-`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp` and `foliage-cards` (`embankment-hedges` and
+`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp`, `water-ssr-reach` and `foliage-cards` (`embankment-hedges` and
 `foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
@@ -2221,6 +2221,30 @@ Frame pacing after it (pace20): 5/5.
 Surveyed after it: the cockpit and side views at golden hour (surv-gold,
 20 frames). Clean: no seams, floating objects or blotches; the sun's glint
 and the mirrored banks sit where they should.
+
+### Banks that hardly mirrored (`water-ssr-reach`, 2026-12-22)
+
+A close look at the side and bridge shots at full size: the water barely
+mirrored the bank, its trees, the house or the bridge piers, though at
+those grazing angles Fresnel sends half the light or more to the
+reflection, and the sky's silver streaks showed through (rf1: the march
+off, the frame hardly changes). Probing the march's weight (rf2): it hit,
+but weakly. The tight march weighed a hit by `1 - i/SSR_STEPS`, so a bank
+or a pier, which the reflected ray reaches only after many growing steps,
+mirrored at a third to a half.
+
+Built as `water-ssr-reach` (**experimental**, from `medium` like
+`water-reflections`): a hit keeps full weight until the last quarter of the
+march and fades to 0 at its last step (`ssrStepWeight`, the shader's twin;
+property-tested never below the linear fade and never rising along the
+march). The banks, trees, piers, launch and buildings mirror as on a real
+river (rf3, sr1); the meter lifts the frame 4-8 % for the darker water, so
+most pixels of the bridge and side shots move; no GPU cost on any shot;
+the low tier has no SSR and is unchanged. Rowing live (sr2) the reflections
+hold together; one frame cannot show flicker, so a phone check in motion is
+still to do. Where the reflected ray leaves the top of the screen (a deck
+overhead) the mirror ends at the edge fade; the linear fade had hidden that
+by dimming everything.
 
 ### Phase 7: Measurement upgrades, when needed
 
