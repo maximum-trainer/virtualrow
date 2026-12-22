@@ -1319,6 +1319,18 @@ differences into strong streaks. That is largely what real water does at a
 grazing angle; what would soften it is a continuous spectrum (an FFT ocean)
 rather than twelve trains, a larger piece of work kept for later.
 
+### Open water on course 237, checked (2026-12-22, tiber1-4)
+
+A chase survey of course 237 (Montlake Cut into Union Bay, Seattle) shows
+water to the horizon from 55 % on, which first read as islands drawn as
+lake. It is not: the camera at 75 % stands at -122.281, east of Foster
+Island and at the mouth of Lake Washington, whose far shore is 4 km off;
+the north shore's tree line is where Laurelhurst is, and the same frame
+with every flag off (tiber4 `bare`) looks the same. The lake pipeline
+keeps OSM's inner rings (islands) through clipping, slimming and the
+tier cap. What a viewer could miss is dressing: the far shores are a thin
+strip with few trees or houses on them.
+
 ### A green ceiling over a sunken canal (2026-12-21, fixed)
 
 A chase-and-side survey of the Heerenveen canal (course 277, the narrow
