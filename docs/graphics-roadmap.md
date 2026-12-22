@@ -1353,9 +1353,10 @@ toy-like near, but read as a wooded far shore at 1-2 km. Committed as
 Tried after: a per-strip height (0.8-1.3x by a hash of its position, st3-1)
 barely shows; the regular look is the even spacing of like crowns inside
 each strip, not in the placement. Reverted. Seeded uneven bins in
-`stripCrowns` (st4-1) did not change that frame either, so the even crowns
-there are not the far rung; reverted too. The next look is which rung
-draws those strips at that distance.
+`stripCrowns` (st4-1) did not visibly change that frame either; reverted
+too. Those rows are the far rung (st5, painted blue), and the lab rebuilds
+the app each run, so the uneven bins were drawn: at 1-2 km a crown is
+about 4 pixels wide and the spacing change does not show. Left there.
 
 ### A green ceiling over a sunken canal (2026-12-21, fixed)
 
