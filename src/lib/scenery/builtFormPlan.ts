@@ -185,8 +185,10 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
   const course = [...input.course];
   if (!built || course.length < 2) return null;
 
-  const wet = (x: number, z: number, clear: number): boolean =>
-    nearestOnCourse(course, x, z).distance < clear ||
+  // `known`: the caller's own course distance for (x, z), when it has one,
+  // so a footprint is not measured twice (#729 FR6).
+  const wet = (x: number, z: number, clear: number, known?: number): boolean =>
+    (known ?? nearestOnCourse(course, x, z).distance) < clear ||
     water.some((ring) => insideRing(ring, x, z)) ||
     (mask !== null && [LandCoverClass.water, LandCoverClass.sea].includes(classAt(mask, x, z) as 9 | 11));
   // FR5 — raised to the terrain, but never above the landform drawn there.
@@ -205,7 +207,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
     if (!made) continue;
     const { spec, areaM2 } = made;
     const d = nearestOnCourse(course, spec.x, spec.z).distance;
-    if (d > BUILT_MID_M || wet(spec.x, spec.z, BUILT_WATER_CLEAR_M + Math.min(spec.halfWidth, spec.halfDepth))) continue;
+    if (d > BUILT_MID_M || wet(spec.x, spec.z, BUILT_WATER_CLEAR_M + Math.min(spec.halfWidth, spec.halfDepth), d)) continue;
     if (d > BUILT_NEAR_M) {
       if (spec.height <= MID_MIN_HEIGHT_M && areaM2 <= MID_MIN_AREA_M2) continue;
       mid += 1;
@@ -264,7 +266,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
     }
   }
   skylines = skylines
-    .filter((s) => !wet(s.x, s.z, BUILT_NEAR_M))
+    .filter((s) => !wet(s.x, s.z, BUILT_NEAR_M, s.distance))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, Math.max(0, input.maxSkylines))
     .map((s) => ({ ...s, y: standOn(s.x, s.z) }));
@@ -274,7 +276,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
     .map((l): LandmarkInstance | null => {
       const model = LANDMARK_MODELS[l.kind];
       const distance = nearestOnCourse(course, l.x, l.z).distance;
-      if (distance > LANDSCAPE_REACH_M || wet(l.x, l.z, BUILT_WATER_CLEAR_M)) return null;
+      if (distance > LANDSCAPE_REACH_M || wet(l.x, l.z, BUILT_WATER_CLEAR_M, distance)) return null;
       const height = l.heightM ?? model.defaultHeight;
       return { id: model.id, kind: l.kind, x: l.x, y: 0, z: l.z, scale: height / model.top, height, distance };
     })
