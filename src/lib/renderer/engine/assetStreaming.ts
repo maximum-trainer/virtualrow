@@ -48,6 +48,7 @@ import {
   SCRUB_TREE_IDS,
   TREE_CROSSFADE_SHARE,
   treeDistancesFor,
+  farTreeCapFor,
   treelineFarDistances,
   buildingFarDistances,
 } from '../plan/sceneryDrawDistance';
@@ -192,6 +193,8 @@ export interface SceneryLoaderDeps {
   treelineFarNear?: boolean | undefined;
   /** `scrub-far` — the alder scrub draws and hands over like a kit tree. */
   scrubFar?: boolean | undefined;
+  /** `low-far-trees` — tiers with no far tree rung draw one to 900 m. */
+  lowFarTrees?: boolean | undefined;
   /** `life-lod` — fetch the figures' and birds' LOD1s (`lod1Wanted`). */
   lifeLod?: boolean | undefined;
   /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
@@ -255,7 +258,7 @@ export const loaderDistanceRules = (
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
-  const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
+  const treeDistances = treeDistancesFor(farTreeCapFor(tierCaps.farTreeMetres, deps.lowFarTrees === true), deps.distanceTier);
   const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier);
   const drawDistanceFor = rules.drawFor;
   /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */

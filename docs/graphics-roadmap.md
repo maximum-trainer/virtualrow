@@ -3090,6 +3090,17 @@ Found on the way: `db666fa0` had swapped the image line of the tree and
 reed card builders, so `bank-grass` shipped sampling the leaf atlas and
 the tree builder failed. Fixed in b543821b; the card test names the tuft.
 
+### Bare far banks on low (`low-far-trees`, 2026-12-22)
+
+Basic and low had no far tree rung (`farTreeMetres: 0`), so every tree
+was gone past 240 m and the banks beyond the first bridge stood bare.
+`low-far-trees` gives those tiers the far rung out to 900 m (540 m at
+their View distance), handing over at 192 m as the other tiers do
+(`farTreeCapFor`). phone-chase-low (lf2, twice): +4k triangles, +0.005
+ms, and the far banks carry trees. With `far-cards` the far crowns are
+card rungs: +78k triangles, +0.08 ms (lf1), so on low the CAD rung is
+the one to keep.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
