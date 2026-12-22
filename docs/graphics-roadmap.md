@@ -2318,6 +2318,30 @@ phone survey with it (sv10) has no frame like the old one.
 
 Frame pacing with it, 53 flags (pace23): 5/5. (pace22's "53 flags" was 52.)
 
+### A mottled river from the high camera (`water-caustics-shallow`, 2026-12-22)
+
+A side and high survey of the full stack (sv11): the high camera saw
+mid-river covered in a regular pale mottle of 2-4 m blobs. Leave-one-out
+over ten water flags (hm1) put it all on `water-caustics`, which lifts the
+body where the crests of the metre-scale waves focus sunlight, everywhere
+within 40 m of the camera; `water-caustics-warp` had bent its lattice but
+kept the blobs. Focused light shows on a bed you can see, and in a murky
+river that is the shallows along the banks.
+
+Behind `water-caustics-shallow` the caustics are whole within 4 m of a bank
+(`in.shore`, already on every water vertex) and fade to a quarter of their
+strength by 15 m, so mid-river keeps some life and is not a flat sheet. The
+high view reads as deep water, and the pale blotches under the phone's boat
+go too.
+
+Lab cs1: high view 14 %, phone start 17 %, phone chase 14 %, bridge 6 %,
+canal 2 %, bow 2 %, dawn and overcast 0 %; GPU time unchanged. Not checked
+on a frame that looks straight down into the shallows by a bank: the survey
+has none.
+
+The dark straight band seen from the high camera at 0.57 is the John F.
+Kennedy Street bridge's shadow, overhead: right, not a seam.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
