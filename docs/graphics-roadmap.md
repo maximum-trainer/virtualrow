@@ -2699,6 +2699,17 @@ moves the minifier's names can set it off; the pier loop now halves with
 `0.5 *`. Found by dumping the chunk and bisecting it with acorn and
 es-module-lexer.
 
+### Courses 179 and 257, surveyed with the full spec (2026-12-22, sv179, sv257)
+
+Both read coherently: banks, trees and their reflections, open water. Two
+things checked and left: (1) a white foam line along both banks of a
+narrow reach on course 179 is in a frame from 21 December, before
+`shore-foam-soft`; the same spot today is open water without it. (2) On
+course 257 the near water shows hard white flecks in clumps. They are
+the overcast sky mirrored almost fully by steep fine-ripple facets
+(197 at most against the sky's 182-190), not clipped foam; real near
+water does that.
+
 ### The upscale's centre tap from its clamp texels, tried (2026-12-22, up8/up9, not kept)
 
 The upscale's centre bilinear tap reads the same four texels it loads for
