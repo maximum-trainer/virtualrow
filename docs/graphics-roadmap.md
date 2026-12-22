@@ -2739,6 +2739,10 @@ Surveyed (sv277g): the canal at five points, with and without
 `bank-fringe` + `bank-grass`. Every grassy reach now meets the water
 through a band of darker, tufted long grass; no strips on the water,
 across a built reach or floating, and none past the town walls.
+The lake (237) and course 61 at three points each (svg237, svg61): the
+banks there are far from the boat, so the pair barely differs, and no
+strip reaches the water at the lake's far legs (the every-leg check
+now measures the strip by its half-depth).
 
 ### `bank-fringe`: long grass painted at the waterline (2026-12-22, bf1, bf2)
 
