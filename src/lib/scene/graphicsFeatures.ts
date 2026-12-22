@@ -116,6 +116,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-ssr-low',
   'bloom-quarter',
   'life-lod',
+  'treeline-far-near',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -379,6 +380,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
+  },
+  'treeline-far-near': {
+    minTier: 'basic',
+    phase: 6,
+    status: 'experimental',
+    summary: 'With treeline-far, the strips take their row of crowns from 250 m, not 400 m',
   },
   'life-lod': {
     minTier: 'basic',
@@ -718,6 +725,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-ssr-low': partial['water-ssr-low'] === true,
   'bloom-quarter': partial['bloom-quarter'] === true,
   'life-lod': partial['life-lod'] === true,
+  'treeline-far-near': partial['treeline-far-near'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
