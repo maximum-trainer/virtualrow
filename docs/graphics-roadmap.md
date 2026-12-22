@@ -2408,6 +2408,28 @@ low-tier phone's view of the far approaches.
 
 Frame pacing with it, 55 flags (pace26): 5/5.
 
+### Snow on the water under a high sun (`water-glint-crests`, 2026-12-22)
+
+The lab's shots are all on the demo course, where the sun's mirror point is
+never right under the camera. A phone survey of course 153 (svp153) found
+it there at 0.05-0.45: the near water strewn with round white discs, like
+snow. Leave-one-out (svp153b): without `water-glint` the same water is the
+grey plastic lumps `water-glint-smooth` dealt with, so the discs are the
+glint's points. It draws one dot a cell, cells from 6 cm (`GLINT_CELL_M`),
+and the phone renders under its screen and scales up about 2.6x: a dot of
+3-4 rendered pixels is a disc on the glass.
+
+Close up the ripples (`water-fine-ripples`) are resolved, and their facets
+catch the sun themselves, as crescents. Behind `water-glint-crests`, where a
+glint cell grows past 3-6 rendered pixels (`GLINT_DOT_PX`) the dots give way
+to a lobe six times sharper on the rippled normal (`GLINT_CREST_*`).
+
+gc1 (switch at 10-20 px): no change, the cells are smaller than that. gc2
+(3-6 px): a field of broken crescents, the far water unchanged. gc3, the 11
+default shots: 0-1.7 % of pixels, GPU unchanged.
+
+Frame pacing with it, 56 flags (pace27): 5/5.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`

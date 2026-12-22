@@ -99,6 +99,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-caustics-shallow',
   'baked-ao',
   'embankment-scrub',
+  'water-glint-crests',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -323,6 +324,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
+  },
+  'water-glint-crests': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Close under the camera the sun catches the ripples as thin crescents, not as round discs of snow on the water',
   },
   'embankment-scrub': {
     minTier: 'low',
@@ -561,6 +568,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-caustics-shallow': partial['water-caustics-shallow'] === true,
   'baked-ao': partial['baked-ao'] === true,
   'embankment-scrub': partial['embankment-scrub'] === true,
+  'water-glint-crests': partial['water-glint-crests'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
