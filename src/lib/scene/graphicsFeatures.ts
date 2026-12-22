@@ -113,6 +113,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'treeline-far',
   'building-far',
   'water-short-crests',
+  'water-ssr-low',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -376,6 +377,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
+  },
+  'water-ssr-low': {
+    minTier: 'basic',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The low tiers\' water reflects the bank, bridges and buildings (screen-space), not the sky alone',
   },
   'water-short-crests': {
     minTier: 'low',
@@ -694,6 +701,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'treeline-far': partial['treeline-far'] === true,
   'building-far': partial['building-far'] === true,
   'water-short-crests': partial['water-short-crests'] === true,
+  'water-ssr-low': partial['water-ssr-low'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
