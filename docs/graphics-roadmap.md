@@ -3201,6 +3201,9 @@ the engine or dropped. What is left, by what it needs:
   prepared as one commit on the local branch
   `claude/graphics-graduate-group1` (15 flags, verify green, +0.02 to
   +0.06 ms per shot, reports/gfx/grad1): merge it to graduate them.
+  `taa` is a second commit on `claude/graphics-graduate-taa`, on top of
+  it: with both, the default frame is 0.06-0.10 ms cheaper on high and
+  level on medium (grad2).
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.
