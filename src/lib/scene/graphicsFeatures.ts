@@ -104,6 +104,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-canal-olive',
   'wood-drawn-ground',
   'kit-pylon',
+  'ride-start-split',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -334,6 +335,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Wooded hills read as a wood of leaves, not a pile of smooth green balls',
+  },
+  'ride-start-split': {
+    minTier: 'basic',
+    phase: 7,
+    status: 'experimental',
+    summary: 'Starting a row paints the page first and lays the course out in a task of its own, so the click does not stall',
   },
   'kit-pylon': {
     minTier: 'basic',
@@ -601,6 +608,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-canal-olive': partial['water-canal-olive'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
+  'ride-start-split': partial['ride-start-split'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
