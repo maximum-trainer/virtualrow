@@ -307,7 +307,32 @@ describe('the hull meets the water (hull-contact)', () => {
   it('shades the water in the boat\'s frame, from the pose the fx uniform carries', () => {
     expect(water).toContain('hull: vec4<f32>,');
     expect(water).toContain('if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {');
-    expect(water).toContain('col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
+    expect(water).toContain('let contact = hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
+  });
+
+  it('spares the mirrored hull: the shade weighs only the sky part of the reflection (reports/gfx/hr2)', () => {
+    expect(water).toContain('var mirrorCover = 0.0;');
+    expect(water).toContain('mirrorCover = hit.a * ssrGuard;');
+    expect(water).toContain('col = col * hullContactOverMirror(contact, mirrorCover);');
+  });
+});
+
+describe('the hull low on the water mirrors (water-ssr-contact)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SSR_CONTACT: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-ssr-contact').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SSR_CONTACT: bool = true;');
+  });
+
+  it('probes before the tight march, and keeps the march where the probe found nothing', () => {
+    expect(water).toContain('if (WATER_SSR_CONTACT && camDist < SSR_PROBE_MAX_M) {\n        probe = ssrProbe(in.worldPos, rr, ssrFirstStep(camDist));');
+    expect(water).toContain('if (probe.a > 0.0) {\n        hit = probe;\n      } else {\n        hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));');
+    // \`select\` evaluates both sides: the probes must not run with the flag off.
+    expect(water).not.toMatch(/select\([^;]*ssrProbe/);
   });
 });
 

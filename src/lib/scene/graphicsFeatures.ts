@@ -102,6 +102,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-glint-crests',
   'woodhill-cards',
   'water-canal-olive',
+  'water-ssr-contact',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -353,6 +354,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Park and wood trees stand on the ground the scene draws, not floating at a map height nothing draws past the bank',
+  },
+  'water-ssr-contact': {
+    minTier: 'medium',
+    phase: 4,
+    status: 'experimental',
+    summary: 'A hull sitting low on the water still mirrors in it: short probes before the reflection march',
   },
   'water-canal-olive': {
     minTier: 'basic',
@@ -606,6 +613,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-glint-crests': partial['water-glint-crests'] === true,
   'woodhill-cards': partial['woodhill-cards'] === true,
   'water-canal-olive': partial['water-canal-olive'] === true,
+  'water-ssr-contact': partial['water-ssr-contact'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

@@ -111,6 +111,52 @@ export const ssrMarch = (
 };
 
 /**
+ * `water-ssr-contact` — samples along the reflected ray before the tight
+ * march's first step, as fractions of it. With `boat-waterline` the hull
+ * stands 0-16 cm on the water, and from the side the ray passes it within
+ * that first step (0.6 m + 2 cm per metre of distance): its first sample is
+ * already above the hull, which had no reflection (reports/gfx/hr4, sc1).
+ * The hull's mirror image covers the water out to about one first step in
+ * front of it, so the probes fill the step, not only its start.
+ */
+export const SSR_PROBE_FRACTIONS = [0.2, 0.4, 0.6, 0.8] as const;
+/** Water further from the camera than this does not probe: the hull is a few pixels there. */
+export const SSR_PROBE_MAX_M = 60;
+/** The slab behind the depth buffer a probe counts, for a first step: twice the spacing, at least the tight minimum. */
+export const ssrProbeThickness = (firstStep: number): number => ssrTightThickness(firstStep * 0.2);
+
+/**
+ * The probes, CPU twin of `ssrProbe`: the first that lands behind the depth
+ * buffer within its slab is the hit, at full weight but for the screen edge.
+ */
+export const ssrProbe = (
+  origin: Vec3,
+  dir: Vec3,
+  viewProj: Mat4,
+  proj: Mat4,
+  sceneDepth: (u: number, v: number) => number,
+  firstStep: number,
+): { u: number; v: number; weight: number } | null => {
+  const slab = ssrProbeThickness(firstStep);
+  for (const f of SSR_PROBE_FRACTIONS) {
+    const t = f * firstStep;
+    const q: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+    const c = mulPoint(viewProj, q);
+    if (c[3] <= 1e-4) return null;
+    const ndc = [c[0] / c[3], c[1] / c[3], c[2] / c[3]];
+    if (Math.abs(ndc[0]!) > 1 || Math.abs(ndc[1]!) > 1 || ndc[2]! > 1) return null;
+    const u = ndc[0]! * 0.5 + 0.5;
+    const v = 0.5 - ndc[1]! * 0.5;
+    const behind = linearDepth(proj, ndc[2]!) - linearDepth(proj, sceneDepth(u, v));
+    if (behind > 0 && behind < slab) {
+      const edge = Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE;
+      return { u, v, weight: Math.max(0, Math.min(1, edge)) };
+    }
+  }
+  return null;
+};
+
+/**
  * The shader twin. Needs `frame` (viewProj, proj) and the capture bound at
  * `ssrColour` / `ssrDepth`; `ssrHit(p, r)` returns (rgb, weight).
  */
@@ -173,6 +219,27 @@ fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
       return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, w);
     }
     step = step * SSR_GROWTH;
+  }
+  return vec4<f32>(0.0);
+}
+const SSR_PROBE_MAX_M: f32 = ${SSR_PROBE_MAX_M.toFixed(3)};
+// \`water-ssr-contact\` — samples within the tight march's first step (\`ssrProbe\`).
+fn ssrProbe(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
+  let size = vec2<f32>(textureDimensions(ssrDepth));
+  let slab = max(firstStep * 0.2 * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M);
+  for (var i = 1u; i <= ${SSR_PROBE_FRACTIONS.length}u; i = i + 1u) {
+    let t = firstStep * 0.2 * f32(i);
+    let c = frame.viewProj * vec4<f32>(p + r * t, 1.0);
+    if (c.w <= 1e-4) { break; }
+    let ndc = c.xyz / c.w;
+    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0 || ndc.z > 1.0) { break; }
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
+    let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
+    if (behind > 0.0 && behind < slab) {
+      let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / SSR_EDGE_FADE;
+      return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, clamp(edge, 0.0, 1.0));
+    }
   }
   return vec4<f32>(0.0);
 }
