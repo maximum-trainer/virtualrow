@@ -351,5 +351,14 @@ describe('ground-late', () => {
   it('is no longer a vertex entry point of its own', () => {
     expect(read('bank.wgsl')).not.toContain('vs_ground_late');
   });
+
+  // Removing vs_ground_late once left its `@vertex` on hash12, which the
+  // browser rejected ("missing entry point IO attribute"): no ride started.
+  it('puts every stage attribute on an entry point', () => {
+    const stages = [...read('bank.wgsl').matchAll(/@(vertex|fragment)\s+fn\s+(\w+)/g)].map((m) => m[2]);
+    const attrs = read('bank.wgsl').match(/@(vertex|fragment)\b/g) ?? [];
+    expect(stages.length).toBe(attrs.length);
+    for (const name of stages) expect(name).toMatch(/^(vs|fs)_/);
+  });
 });
 
