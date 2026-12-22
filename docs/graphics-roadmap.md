@@ -3160,13 +3160,12 @@ the engine or dropped. What is left, by what it needs:
 - TWA packaging and the download budget (KTX2, a per-route cap).
 
 **Buildable, larger than a flag.**
-- The rower figure (`crew_body.py`). It shades correctly (skin 155-193 across
-  a forearm on phone medium) but reads as a mannequin: tube limbs, a blank
-  face, a vest with no folds. A sculpted body with a seam-free skin, hands
-  that close round the handles and a few face planes would be the biggest
-  gain in the one object always on screen. It is kit work (GLB-first),
-  needs the rig's node contract (`public/assets/boat/README.md`) kept, and
-  is weeks, not a session.
+- The rower figure (`crew_body.py`): not worth it now. It is already an
+  anatomical loft (biceps belly, tapering forearm, calves, jointed fingers
+  round the handle, #672); on phone medium the figure is ~90 px tall and
+  shades 155-193 across a forearm. The face and the suit's folds are the
+  only coarse parts, and no camera comes close enough to see them (the
+  chase sits 7 m back; the cockpit looks forward, away from the rower).
 - Waterline grass as geometry: blade cards are sub-pixel at bank distance
   (`bank-grass`). It needs a clump-silhouette tile, as the tree cards are.
   `bank-fringe` paints the band meanwhile.
