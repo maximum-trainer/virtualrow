@@ -10,7 +10,7 @@ import { parseHeartRateProfile, type HeartRateProfile } from '../domain/heartRat
 export const HEART_RATE_PROFILE_UPDATED_AT_KEY = `${HEART_RATE_PROFILE_KEY}:updatedAt`;
 
 export interface HeartRateProfileSyncOptions {
-  readonly store: Pick<HeartRateProfileStore, 'get' | 'set' | 'subscribe'>;
+  readonly store: Pick<HeartRateProfileStore, 'get' | 'set' | 'subscribe'> & Partial<Pick<HeartRateProfileStore, 'whenLoaded'>>;
   readonly client: Pick<ProfileApiClient, 'get' | 'put'>;
   readonly now?: () => number;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -52,8 +52,8 @@ export function createHeartRateProfileSync(options: HeartRateProfileSyncOptions)
 
   return {
     sync: () =>
-      client
-        .get<unknown>('heart_rate')
+      (store.whenLoaded?.() ?? Promise.resolve())
+        .then(() => client.get<unknown>('heart_rate'))
         .catch(() => null)
         .then((server) => {
           if (!server) return;
