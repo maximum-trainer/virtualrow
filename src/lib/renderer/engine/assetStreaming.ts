@@ -169,8 +169,8 @@ export interface SceneryLoaderDeps {
   ridges?: boolean | undefined;
   /** `kit-treeline` — load the distant treeline strip from its wood-edge build; `'cards'` (`treeline-cards`) from its leaf-card build. */
   treeline?: boolean | 'cards' | undefined;
-  /** `kit-woodhill` — load the wooded hillside from its hill-under-a-wood build. */
-  woodhill?: boolean | undefined;
+  /** `kit-woodhill` — load the wooded hillside from its hill-under-a-wood build; `'cards'` (`woodhill-cards`) from its leaf-card build. */
+  woodhill?: boolean | 'cards' | undefined;
   /** `kit-bridge-detail` — load the concrete road bridge from its detailed build. */
   bridgeDetail?: boolean | undefined;
   /** `kit-launch-hull` — the umpire / coach launch from its hull build. */
@@ -208,7 +208,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill === true, deps.bridgeDetail === true, deps.launchHull === true);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];

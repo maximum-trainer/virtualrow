@@ -86,7 +86,7 @@ export const stripShapes = (seed = 145) => {
 };
 
 /** A low-poly ellipsoid, cut at the ground: `{ positions, normals, indices }`. */
-const coreMesh = (shapes, segments, rings, shrink) => {
+export const coreMesh = (shapes, segments, rings, shrink) => {
   const positions = [];
   const normals = [];
   const indices = [];
@@ -119,7 +119,7 @@ const coreMesh = (shapes, segments, rings, shrink) => {
   return { positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint32Array(indices) };
 };
 
-const coreTriangles = (shapes, segments, rings) => shapes.length * segments * 2 * (rings - 1);
+export const coreTriangles = (shapes, segments, rings) => shapes.length * segments * 2 * (rings - 1);
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => {
@@ -209,16 +209,20 @@ const withJson = (glb, json) => {
 
 const mm = (a) => Float32Array.from(a, (v) => v * 1000);
 
-const buildRung = async (rung) => {
-  const shapes = stripShapes();
+/**
+ * One rung: `shapes` as low-poly cores in `shade`, the `cardShapes` (all of
+ * `shapes` when omitted) wrapped in leaf cards in `greens`, within
+ * `rung.triangles`. Shared by the woodhill (build-woodhill-cards.mjs).
+ */
+export const buildCardRung = async (rung, { id, shapes, cardShapes = shapes, greens, shade: shadeHex, cardSeed = 7 }) => {
   const coreTris = coreTriangles(shapes, rung.coreSegments, rung.coreRings);
-  const cards = shellCards(shapes, Math.floor((rung.triangles - coreTris) / CARD_TRIANGLES));
+  const cards = shellCards(cardShapes, Math.floor((rung.triangles - coreTris) / CARD_TRIANGLES), cardSeed);
   const doc = new Document();
   const buffer = doc.createBuffer();
-  const mesh = doc.createMesh(ID);
+  const mesh = doc.createMesh(id);
   const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const core = coreMesh(shapes, rung.coreSegments, rung.coreRings, 0.8);
-  const shade = doc.createMaterial('leaf:core').setBaseColorFactor([...srgbToLinear(SHADE), 1]).setMetallicFactor(0).setRoughnessFactor(0.9);
+  const shade = doc.createMaterial('leaf:core').setBaseColorFactor([...srgbToLinear(shadeHex), 1]).setMetallicFactor(0).setRoughnessFactor(0.9);
   shade.setExtras({ leaf: true });
   mesh.addPrimitive(
     doc
@@ -229,9 +233,9 @@ const buildRung = async (rung) => {
       .setMaterial(shade),
   );
   // Each card takes one of the three greens.
-  const groups = GREENS.map(() => []);
+  const groups = greens.map(() => []);
   cards.forEach((card, i) => groups[((i * 2654435761) >>> 0) % groups.length].push(card));
-  GREENS.forEach((hex, k) => {
+  greens.forEach((hex, k) => {
     if (groups[k].length === 0) return;
     const geom = cardMesh(groups[k]);
     const mat = doc
@@ -253,7 +257,7 @@ const buildRung = async (rung) => {
         .setMaterial(mat),
     );
   });
-  doc.createScene().addChild(doc.createNode(ID).setMesh(mesh));
+  doc.createScene().addChild(doc.createNode(id).setMesh(mesh));
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
   const glb = Buffer.from(await io.writeBinary(doc));
   const json = readJson(glb);
@@ -263,6 +267,8 @@ const buildRung = async (rung) => {
   for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
   return { bytes: withJson(glb, json), cards: cards.length, triangles: coreTris + cards.length * CARD_TRIANGLES };
 };
+
+const buildRung = (rung) => buildCardRung(rung, { id: ID, shapes: stripShapes(), greens: GREENS, shade: SHADE });
 
 const main = async () => {
   await MeshoptEncoder.ready;
