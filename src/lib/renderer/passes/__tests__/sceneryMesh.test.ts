@@ -1087,6 +1087,21 @@ describe('culling by cell (#727)', () => {
     expect(p.stats.triangles).toBe(2 + 1);
   });
 
+  // `lod-by-size` — a 3 m shrub at 120 m covers what an 18 m oak does at
+  // 700: a small model takes its LOD1 nearer, by its own `lod1Metres`.
+  it('switches to LOD1 at the model\'s own distance when it gives one', async () => {
+    const draws = async (lod1Metres?: number) => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withLod(), cullCellMetres: 10, ...(lod1Metres === undefined ? {} : { lod1Metres }) });
+      p.setInstances('tree', [at(0, -10), at(0, -60)]);
+      p.setView(lookingNorth(), [0, 0, 0]);
+      return encodeAll(p).drawIndexed.mock.calls.map((c) => [c[0], c[1]]).sort();
+    };
+    expect((await draws()).every(([indices]) => indices === 6)).toBe(true);
+    expect(await draws(30)).toEqual([[3, 1], [6, 1]]);
+  });
+
   it('draws LOD0 everywhere until it knows where the eye is (FR4)', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });

@@ -186,6 +186,11 @@ export interface SceneryMeshInput {
    */
   sway?: SwayKind;
   /**
+   * `lod-by-size` — where this model's LOD1 takes over, metres; omitted,
+   * {@link SCENERY_LOD1_METRES}. A small model reads as far at less.
+   */
+  lod1Metres?: number;
+  /**
    * #727 FR4 — the model's LOD1, drawn (and cast) for the cells further
    * than {@link SCENERY_LOD1_METRES} from the eye. Same instances, lighter
    * geometry. Only used with `cullCellMetres`, once `setView` has an eye.
@@ -322,6 +327,8 @@ interface InstanceGroup {
 
 interface RegisteredMesh {
   id: string;
+  /** `lod-by-size` — where its LOD1 takes over, metres. */
+  lod1Metres: number;
   /** #1149 — the LOD0's bounding radius about its origin, for caster boxes. */
   casterRadius: number;
   /** #1149 — world box of the current instances, padded by radius × scale; null with none. */
@@ -1184,6 +1191,7 @@ export const createSceneryMeshPass = async ({
       translucentBindGroup,
       castsShadow: input.castsShadow ?? true,
       dynamic: input.dynamic === true,
+      lod1Metres: input.lod1Metres ?? SCENERY_LOD1_METRES,
       casterRadius: meshRadius(input.positions),
       casterBox: null,
       cull:
@@ -1367,15 +1375,15 @@ export const createSceneryMeshPass = async ({
       nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD0_HQ_METRES) : SCENERY_LOD0_HQ_METRES;
       nearLimit.minDistance = undefined;
     } else if (side === 'near') {
-      nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD1_METRES) : SCENERY_LOD1_METRES;
+      nearLimit.maxDistance = limit > 0 ? Math.min(limit, mesh.lod1Metres) : mesh.lod1Metres;
       nearLimit.minDistance = hqSplit ? SCENERY_LOD0_HQ_METRES : undefined;
     } else if (side === 'far') {
-      if (limit > 0 && limit <= SCENERY_LOD1_METRES) {
+      if (limit > 0 && limit <= mesh.lod1Metres) {
         runResult.count = 0;
         return runResult;
       }
       nearLimit.maxDistance = limit;
-      nearLimit.minDistance = SCENERY_LOD1_METRES;
+      nearLimit.minDistance = mesh.lod1Metres;
     } else {
       nearLimit.maxDistance = limit;
       nearLimit.minDistance = undefined;
