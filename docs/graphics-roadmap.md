@@ -2430,6 +2430,31 @@ default shots: 0-1.7 % of pixels, GPU unchanged.
 
 Frame pacing with it, 56 flags (pace27): 5/5.
 
+### Frozen frames lacked every model streamed in late (2026-12-22)
+
+A chase survey of course 61 (svc61) showed its road bridges as two
+abutments with nothing between them, with and without any flag. A side view
+at the crossing (br61c) showed the span's shadow on the water, so the mesh
+drew in the shadow pass and not in colour. Telemetry: the model streamed in
+at frame 2, `registeredAt` 12.5 s, `revealAlpha` 0. A model streamed in
+after the first frame fades in from `frame.time` over four seconds, and
+`__ROWER3D_FREEZE` pins that clock, so the fade never left 0. Every frozen
+capture, the lab's and the visual baselines', lacked whatever streamed in
+late; A/B pairs within one run are unaffected (both sides lacked the same).
+Frozen, a model now registers revealed (`frozen` on the streaming deps); a
+real ride is unchanged. On its own branch, `claude/fix-frozen-reveal`, off
+`dev`. Visual baselines recorded after it will gain those models.
+
+On the way, `embankment-scrub` was suspected of hiding the deck: shrunk to
+5 % the plants gave the approach deck back. With the span drawn (sc61*),
+the scrub covers the long land approach of a 12 m road embankment and
+leaves the span and piers clear, as an overgrown embankment does. A cap of
+crowns at 1 or 3 m over the deck changed that frame little and cost the
+footbridges most of their scrub (28 plants at scale 1.07 to 11 at 0.43), so
+it was not kept.
+
+`GFX_SURVEY_AT=0.55,0.57` sets survey points of one's own.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
