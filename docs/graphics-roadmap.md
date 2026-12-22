@@ -2699,7 +2699,7 @@ moves the minifier's names can set it off; the pier loop now halves with
 `0.5 *`. Found by dumping the chunk and bisecting it with acorn and
 es-module-lexer.
 
-### Faint dark specks on the dawn water from above (2026-12-22, open, smg1-4)
+### Faint dark specks on the dawn water from above (2026-12-22, explained, smg1-5)
 
 `high-water-dawn` shows two clusters of soft dark specks, and a scattered
 trail between them, at the bottom of the frame, about 15 levels darker
@@ -2712,7 +2712,14 @@ dropping `water-body`, `water-reflections`, `water-ssr-reach`,
 and `water-shoreline`. With every flag off the pattern moves and turns into
 dark ovals, so it is the water shader's own surface or sky term, not an
 object. Not chased further: it does not show at the chase or phone
-cameras. A next step would be to bisect the shader's terms directly.
+cameras.
+
+**Explained (smg5).** Dropping the wave flags one at a time moves the
+clusters (`water-short-crests`, `water-detail`, `water-fine-ripples`)
+without removing them: they sit where wave trains add up to steep facets,
+whose mirrored ray, clamped at the horizon, reads the dawn sky's darker
+western horizon. Real water seen from above shows dark facets the same
+way, so nothing is changed.
 
 ### Bloom from a quarter of the frame (`bloom-quarter`, 2026-12-22, pfx1-3, bq1)
 
