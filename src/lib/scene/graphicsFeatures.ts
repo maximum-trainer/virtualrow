@@ -95,6 +95,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-caustics-warp',
   'water-ssr-reach',
   'water-scatter-graze',
+  'water-glint-smooth',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -320,6 +321,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
   },
+  'water-glint-smooth': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The sun on the water near the boat is a soft glow under its sparkles, not a field of grey plastic lumps',
+  },
   'water-ssr-reach': {
     minTier: 'medium',
     phase: 4,
@@ -529,6 +536,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-caustics-warp': partial['water-caustics-warp'] === true,
   'water-ssr-reach': partial['water-ssr-reach'] === true,
   'water-scatter-graze': partial['water-scatter-graze'] === true,
+  'water-glint-smooth': partial['water-glint-smooth'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

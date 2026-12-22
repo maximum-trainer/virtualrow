@@ -652,3 +652,49 @@ describe('water-scatter-graze', () => {
     expect(water).toContain('let graze = select(1.0, 1.0 - smoothstep(SCATTER_GRAZE.x, SCATTER_GRAZE.y, v.y), WATER_SCATTER_GRAZE);');
   });
 });
+
+// `water-glint-smooth` — `water-glint` keeps a quarter of the sun's broad
+// lobe under its points so the glint reads as one region. That lobe was
+// taken on the fine-ripple normal, so near the phone's camera it shaded
+// every 16 cm ripple into a grey plastic lump (reports/gfx/sp2: gone with
+// `water-fine-ripples` off). The points stand for the small facets; the
+// sheen under them is their average, so it takes the normal before the
+// fine ripples.
+describe('water-glint-smooth', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_GLINT_SMOOTH: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-glint-smooth').flags)).toContain(
+      'const WATER_GLINT_SMOOTH: bool = true;\n',
+    );
+  });
+
+  it('keeps the slope from before the fine ripples', () => {
+    const kept = water.indexOf('let gSmooth = g;');
+    expect(kept).toBeGreaterThan(-1);
+    expect(kept).toBeLessThan(water.indexOf('if (WATER_FINE_RIPPLES) {'));
+  });
+
+  it('takes the sheen on that normal with the flag on, on the rippled one with it off', () => {
+    expect(water).toContain('let sheenN = select(n, normalize(vec3<f32>(-gSmooth.x, 1.0, -gSmooth.y)), WATER_GLINT_SMOOTH);');
+    expect(water).toContain(
+      '+ GLINT_SHEEN * sheenSpread * pow(max(dot(sheenN, hv), 0.0), WATER_SPECULAR_POWER * sheenSpread)',
+    );
+    expect(water).toContain('let sheenSpread = select(1.0, GLINT_SMOOTH_SPREAD, WATER_GLINT_SMOOTH);');
+  });
+
+  it('spreads the sheen into a broader, dimmer lobe: wider than the lobe, never brighter', () => {
+    const spread = Number(/const GLINT_SMOOTH_SPREAD = ([0-9.]+);/.exec(water)?.[1]);
+    expect(spread).toBeGreaterThan(0);
+    expect(spread).toBeLessThan(1);
+    const power = 100;
+    // At any angle off the half vector the spread lobe is no brighter than
+    // the sheen it replaces at its peak (1), and its half-width is wider.
+    for (const c of [1, 0.999, 0.99, 0.95, 0.9, 0.7]) expect(spread * c ** (power * spread)).toBeLessThanOrEqual(1);
+    const halfWidth = (p: number) => Math.acos(0.5 ** (1 / p));
+    expect(halfWidth(power * spread)).toBeGreaterThan(halfWidth(power));
+  });
+});
