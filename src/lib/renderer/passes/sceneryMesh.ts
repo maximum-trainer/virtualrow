@@ -1309,7 +1309,7 @@ export const createSceneryMeshPass = async ({
   let viewSet = false;
   const cascadePlanes = new Float32Array(24);
   // #725 FR7 — the eye, for meshes with a draw distance.
-  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number | undefined; lodBox?: boolean } = { x: 0, z: 0, maxDistance: 0 };
+  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number | undefined; lodBox?: boolean; minFromFarthest?: boolean } = { x: 0, z: 0, maxDistance: 0 };
   let eyeSet = false;
   const wholeRun = new Uint32Array(2);
   const runResult: { runs: Uint32Array; count: number } = { runs: wholeRun, count: 0 };
@@ -1347,8 +1347,11 @@ export const createSceneryMeshPass = async ({
       runResult.runs = mesh.far.runs;
       nearLimit.maxDistance = mesh.far.drawMetres;
       nearLimit.minDistance = mesh.far.startMetres;
+      // The near rung fades per pixel: every cell reaching into the band.
+      nearLimit.minFromFarthest = true;
       runResult.count = visibleRuns(mesh.cull.layout, planes, runResult.runs, nearLimit);
       nearLimit.minDistance = undefined;
+      nearLimit.minFromFarthest = false;
       return runResult;
     }
     const limit = eyeSet ? (forShadow ? mesh.cull.shadowDistance : mesh.cull.drawDistance) : 0;
