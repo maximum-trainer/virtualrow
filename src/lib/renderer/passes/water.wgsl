@@ -343,6 +343,11 @@ const GLINT_SHEEN = 0.25;
 const GLINT_NEAR_M = 12.0;
 // `water-glint-smooth` — the sheen's exponent and peak, as a share of the lobe's.
 const GLINT_SMOOTH_SPREAD = 0.25;
+// `water-glint-crests` — the cell size on screen (pixels) over which the dots
+// give way to a sharp highlight on the rippled normal, and that highlight.
+const GLINT_DOT_PX = vec2<f32>(3.0, 6.0);
+const GLINT_CREST_SHARPEN = 6.0;
+const GLINT_CREST_GAIN = 3.0;
 const GLINT_FAR_M = 30.0;
 const CAPILLARY_PAW_M = 3.5;
 const CAPILLARY_PAW_EDGE = vec2<f32>(0.3, 0.7);
@@ -654,7 +659,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let radius = mix(0.15, 0.35, glitterHash(cg + vec2<f32>(13.0, 29.0)));
     let present = step(GLINT_EMPTY, glitterHash(cg + vec2<f32>(71.0, 37.0)));
     let dotMask = (1.0 - smoothstep(radius * 0.6, radius, length(fract(qg) - spot))) * present;
-    let sparkle = pow(max(dot(nf, hv), 0.0), WATER_SPECULAR_POWER * GLINT_SHARPEN) * GLINT_GAIN * dotMask
+    // `water-glint-crests` — near the camera a cell is tens of pixels and its
+    // dot a disc of snow; the ripples are resolved there, so their own facets
+    // catch the sun, as thin crescents on a sharper lobe.
+    let cellPx = glintCell / max(glintFootprint, 1e-6);
+    let crestShare = select(0.0, smoothstep(GLINT_DOT_PX.x, GLINT_DOT_PX.y, cellPx), WATER_GLINT_CRESTS);
+    let sparkle = (pow(max(dot(nf, hv), 0.0), WATER_SPECULAR_POWER * GLINT_SHARPEN) * GLINT_GAIN * dotMask * (1.0 - crestShare)
+      + GLINT_CREST_GAIN * crestShare * pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER * GLINT_CREST_SHARPEN))
       * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit
       + GLINT_SHEEN * sheenSpread * pow(max(dot(sheenN, hv), 0.0), WATER_SPECULAR_POWER * sheenSpread)
         * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
