@@ -122,6 +122,36 @@ describe('sceneryPass', () => {
     for (const p of pools) p.dispose();
   });
 
+  // #870 FR3 — a lone tree just past the draw distance: its sphere (radius
+  // twice its height) reached into range, the GPU culled it to nothing, and
+  // the empty pool still cost a dispatch and a draw. By its trees' box, none.
+  it('skips a pool whose trees are all past the draw distance, though its sphere reaches in (#870 FR3)', async () => {
+    const device = makeMockDevice();
+    const frameUniforms = makeUniformBuffer(device);
+    const lone = (cz: number, chunkIndex: number): InstancePool =>
+      createInstancePool(device, {
+        kind: 'foliage',
+        speciesIndex: 1,
+        chunkIndex,
+        positions: new Float32Array([0, 0, cz]),
+        bounds: { cx: 0, cy: 0, cz, radius: 40, xzBox: { minX: 0, maxX: 0, minZ: cz, maxZ: cz } },
+      });
+    // At +z: the test's orthographic box keeps clip z in [0, 1] there.
+    const pools = [lone(DEFAULT_MAX_DISTANCE - 5, 0), lone(DEFAULT_MAX_DISTANCE + 20, 1)];
+    const ctx = makeFrameCtx(device);
+    const viewProj = mat4Identity(mat4());
+    viewProj[0] = 1 / 1000;
+    viewProj[5] = 1 / 1000;
+    viewProj[10] = 1 / 1000;
+    ctx.frame.viewProj = viewProj;
+    const pass = await createSceneryPass({ device, format: 'bgra8unorm', frameUniforms, sproutUniforms: frameUniforms, pools });
+    pass.encode(ctx);
+    expect(device.__log.computeDispatches).toBe(1);
+    expect(device.__log.indirectDraws).toBe(1);
+    pass.dispose();
+    for (const p of pools) p.dispose();
+  });
+
   it('owns the midday lighting buffer only when none is supplied (#725 FR6)', async () => {
     const destroyedAfter = async (withLighting: boolean): Promise<number> => {
       const device = makeMockDevice();
