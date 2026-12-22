@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
 import { loadTestRoute } from './helpers/loadTestRoute';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #224 — the scene has to come up quickly whatever route is loaded, and
@@ -92,6 +93,7 @@ async function rowGeneratedCourse(
 
   await loadTestRoute(page, routeName, coordinates);
 
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
 
@@ -104,6 +106,7 @@ async function rowGeneratedCourse(
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
 
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
   await page.evaluate(() => {

@@ -23,8 +23,8 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
-  import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
-  import { TierProbe } from '$lib/ui/tierProbe.svelte';
+  import { isTelemetryPublished, resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
+  import { AUTO_TIER_PROBE_POLICY, RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
@@ -42,7 +42,7 @@
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
-  import { isCompactHud, isCondensedWorkout, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
+  import { isCompactHud, isCondensedWorkout, rowViewOf, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
   import { forceCurvePanelPreferenceStore } from '$lib/adapters/forceCurvePanelPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
@@ -58,6 +58,7 @@
   import { presenceRowState } from '$lib/domain/presenceWire';
   import { presenceMark } from '$lib/ui/presenceMark';
   import { presenceService as stubPresenceService } from '$lib/adapters/presenceService';
+  import { runEither } from '$lib/entry/runEffect';
   import { getServices } from '$lib/ui/servicesContext';
   import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
@@ -72,6 +73,11 @@
   import RouteLoadingBar from '$lib/ui/RouteLoadingBar.svelte';
   import LandscapeAttribution from '$lib/ui/LandscapeAttribution.svelte';
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
+  import { paceTargetGap, targetSplitOf } from '$lib/ui/paceTargetGap';
+  import { rowSoFar } from '$lib/domain/rowSoFar';
+  import { resolveZones, zoneOf } from '$lib/domain/heartRateZones';
+  import { heartRateProfileStore } from '$lib/adapters/heartRateProfileStore';
+  import { getOpenSettings } from '$lib/ui/settingsContext';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
@@ -98,6 +104,8 @@
 
   const session = getSessionStore();
   const ride = getRideSession();
+  // #1608 FR1 — the pause card's Settings opens the layout's gear panel.
+  const openSettings = getOpenSettings() ?? null;
   const routes = getRoutesStore();
   // #1425 (RR-27) FR5 — a "row with" link (`/row?route=<id>&with=<playerId>`)
   // opens that route's dialog with the rower chosen.
@@ -192,6 +200,8 @@
   // the window listener so it leaves with the ride view.
   const cameraView = new CameraViewStore();
   $effect(() => cameraView.bindKeyboard());
+  // #1609 FR2 — the wheel over the 3D view nudges the camera's distance.
+  $effect(() => (stageEl ? cameraView.bindWheel(stageEl) : undefined));
 
   const workout = $derived(session.currentWorkout);
 
@@ -200,18 +210,6 @@
   // water strip. Shell's `WaterRoute` carries none of this, so adapt it, and
   // pass whatever enrichment the routes store already has cached so the water
   // bends with the OSM-measured river (#570 AC2 + #549 scenery slice).
-  // #764 — the route's map landscape (#762), once it has loaded.
-  const selectedLandscape = $derived(
-    routes.selectedRoute ? routes.routeLandscapes[routes.selectedRoute.id] ?? null : null,
-  );
-  // The `parkland` graphics flag: off, the route is laid out without the
-  // map's parks and cemeteries (landscapeForParkland).
-  const sceneLandscape = $derived(
-    landscapeForParkland(
-      selectedLandscape,
-      readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags.parkland,
-    ),
-  );
   const selectedEnrichment = $derived(
     routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] ?? null : null,
   );
@@ -230,7 +228,7 @@
   const placeCaption = $derived(
     // #1524 (UX-16) FR2 — not over "Attention" and the first 10 s of a race.
     routes.selectedRoute && !(raceLinked && startIsQuiet(race.phase, race.myGoAtMs, race.serverNowMs))
-      ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
+      ? captionAt(directedPlaces(namedPlaces, ride.direction), ride.mapProgressPercent / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
   // #1181 FR4 — the row screen tells the rower when the live map pipeline
@@ -263,12 +261,49 @@
   // #1187 FR6 — with quality on auto and nothing measured on this device yet,
   // build candidate tiers behind the loading screen, time each one's warm-up
   // frames on the GPU, and keep the highest that fits (stored for 30 days).
+  // #1629 FR1 — the candidates are built on one fixed scene (the bundled
+  // Charles demo) and its gpuMs is held to the display's frame time (at
+  // least 33.3 ms), with
+  // RENDER_BUDGET's per-tier GPU cost predicting the tiers not yet built.
   const tierProbe = new TierProbe({
     start: 'medium',
+    weights: RENDER_BUDGET_TIER_WEIGHTS,
+    // #1629 (Dan, 21 Dec) — 30 fps, measured at full scale; the governor may soften in the row.
+    policy: AUTO_TIER_PROBE_POLICY,
+    keptSceneDiffers: () => {
+      const fixed = routes.probeSceneRoute();
+      return fixed !== null && routes.selectedRoute != null && routes.selectedRoute.id !== fixed.id;
+    },
     onPick: (tier) => writeAutoTier(tier, 'probe'),
+    // #1629 — what the check measured, for the laptop check and the debug panel.
+    publish: (snapshot) => {
+      if (isTelemetryPublished()) window.__VIRTUALROW_TIER_PROBE = snapshot;
+    },
   });
-  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) tierProbe.begin();
+  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) {
+    routes.prepareProbeScene();
+    tierProbe.begin();
+  }
   onDestroy(() => tierProbe.dispose());
+  const scene = $derived.by(() => {
+    const fixed = routes.probeSceneRoute();
+    return probeScene({
+      searching: tierProbe.searching,
+      selected: routes.selectedRoute,
+      fixed,
+      fixedReady: fixed !== null && !!routes.routeEnrichments[fixed.id],
+    });
+  });
+  const sceneEnrichment = $derived(scene.route ? routes.routeEnrichments[scene.route.id] ?? null : null);
+  const sceneLandscapeRaw = $derived(scene.route ? routes.routeLandscapes[scene.route.id] ?? null : null);
+  // The `parkland` graphics flag: off, the route is laid out without the
+  // map's parks and cemeteries (landscapeForParkland).
+  const sceneLandscape = $derived(
+    landscapeForParkland(
+      sceneLandscapeRaw,
+      readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags.parkland,
+    ),
+  );
   const resolvedTier = $derived.by(() => {
     if (typeof window === 'undefined') return undefined;
     return graphics?.performanceMode ?? tierProbe.tier ?? resolvePerformanceMode();
@@ -283,7 +318,7 @@
       // The `flat-horizon` graphics flag: on land the map shows is flat, the
       // distant rows' hills become tree lines (routeForFlatHorizon).
       routeForFlatHorizon(
-        toEngineRouteCached(routes.selectedRoute, selectedEnrichment, resolvedTier, sceneLandscape, {
+        toEngineRouteCached(scene.route, sceneEnrichment, resolvedTier, sceneLandscape, {
           reliefWooded: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['relief-wooded'],
           osmTerraces: readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['osm-terraces'],
         }),
@@ -336,6 +371,11 @@
   // `auto` follows the intervals.icu profile, otherwise male. The engine stays
   // free of this policy — it just loads the GLB url the shell resolves.
   const resolvedCrew = $derived(resolveCrew(auth.user?.gender ?? null, crewPreference.preference));
+
+  const smartRow = getServices().smartRowBluetoothService;
+  const smartRowCurve = $derived(
+    session.smartRow.relativeCurve === ride.smartRowWarmupCurve ? null : session.smartRow.relativeCurve,
+  );
 
   // #1083 Phase 4 — wire the local presence publisher and the live-rowers
   // roster. The publisher's lifecycle is tied to the route: it opens a
@@ -551,10 +591,18 @@
     hudLayout = hudLayoutPreferenceStore.get();
     return off;
   });
+  // #1605 — the Immersive row view (default) fills the window with the stage.
+  const immersive = $derived(rowViewOf(hudLayout) === 'immersive');
 
   // #1137 FR2 — the force-curve panel on a phone is the rower's opt-in.
   let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
   $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
+
+  // #1610 — the heart-rate tile's training zone (intervals.icu zones, else
+  // the profile's max heart rate).
+  let heartRateProfile = $state(heartRateProfileStore.get());
+  $effect(() => heartRateProfileStore.subscribe((next) => (heartRateProfile = next)));
+  const heartRateZones = $derived(resolveZones(heartRateProfile));
 
   // Ride loop target in the HUD-friendly `distance | time | null` shape.
   // #1138 FR2 — a free row and a route row have no finish-line projection.
@@ -634,7 +682,7 @@
     rowingSignedIn={auth.user !== null && session.sessionActive && (workout.current?.id ?? DEMO_WORKOUT_ID) !== DEMO_WORKOUT_ID}
   />
   {#if session.sessionActive && ride.currentSession}
-    <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
+    <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}{immersive ? ' activity-view--immersive' : ''}">
       <div class="activity-screen">
         <div
           class="activity-route-stage{compactHud ? ' activity-route-stage--compact-hud' : ''}{condensedWorkout
@@ -692,9 +740,9 @@
             tier={resolvedTier}
             distanceTier={resolvedDistance}
             route={engineRoute}
-            routeId={routes.selectedRoute?.id}
+            routeId={scene.route?.id}
             {testMode}
-            getFrame={() => ({ ...ride.frame(), view: cameraView.view })}
+            getFrame={() => ({ ...ride.frame(), view: cameraView.view, cameraNudge: cameraView.nudge })}
             crew={resolvedCrew}
             appearance={initialPalette}
             {appearancePatch}
@@ -708,7 +756,9 @@
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
             onLoadCount={(phase, done, total) => (loadCounts = new Map(loadCounts).set(phase, { done, total }))}
-            onWarmupCost={(cost) => tierProbe.report(cost)}
+            onWarmupCost={(cost) => {
+              if (scene.measure) tierProbe.report(cost);
+            }}
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}
             {remoteRowersSource}
@@ -721,7 +771,6 @@
               segments={workout.segments}
               progress={workout.progress}
               currentPaceSecondsPer500={ride.pm5Data?.pace ?? null}
-              currentPowerWatts={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
               currentRateSpm={ride.pm5Data?.cadence ?? null}
               currentHeartRate={ride.latestHeartRate}
               deviceConnected={session.selectedRowerConnected}
@@ -749,11 +798,10 @@
               <RouteMap
                 route={routes.selectedRoute}
                 highlightMode={true}
-                progressPercent={ride.activityProgressPercent}
+                progressPercent={ride.mapProgressPercent}
                 places={namedPlaces}
                 others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000, ride.direction)}
                 direction={ride.direction}
-                headingUp={true}
               />
             {/if}
           </div>
@@ -770,7 +818,19 @@
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
-          {#if session.pm5WorkoutNotice}
+          {#if session.activeRowerType === 'smartrow' && !session.selectedRowerConnected}
+            <div class="activity-pm5-notice" role="status">
+              {session.smartRow.error ?? 'SmartRow disconnected. Pull the handle to wake the pulley.'}
+              <button
+                type="button"
+                class="btn btn-connect"
+                disabled={session.smartRow.status === 'connecting'}
+                onclick={() => void runEither(smartRow.connect())}
+              >
+                {session.smartRow.status === 'connecting' ? 'Connecting…' : 'Reconnect SmartRow'}
+              </button>
+            </div>
+          {:else if session.pm5WorkoutNotice}
             <!-- #1315 FR3 — once, when the PM5 could not take the workout. -->
             <p class="activity-pm5-notice" role="status" data-testid="pm5-workout-notice">
               {session.pm5WorkoutNotice}
@@ -782,6 +842,7 @@
             strokeRate={ride.pm5Data?.cadence ?? null}
             power={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
             heartRate={ride.latestHeartRate}
+            hrZone={zoneOf(ride.latestHeartRate, heartRateZones)}
             distanceMeters={ride.currentSession.distance}
             elapsedMs={ride.workoutElapsedTimeMs}
             paused={session.sessionState === 'paused'}
@@ -797,9 +858,16 @@
             camera={cameraView}
             ghost={ride.ghostGap}
             layout={hudLayout}
+            {immersive}
+            paceGap={workout.current && !racePlan.hideWorkout ? paceTargetGap(workout.progress, workout.progress?.currentSegment) : null}
+            pauseSummary={session.sessionState === 'paused' ? rowSoFar(ride.currentSession) : null}
+            onSettings={openSettings}
+            strokeLog={ride.strokeLog}
+            strokeVersion={ride.strokeVersion}
+            splitTarget={workout.current ? targetSplitOf(workout.progress?.currentSegment) : null}
             target={hudTarget}
-            totalStrokes={ride.pm5Data?.strokeCount ?? null}
-            forceCurve={ride.pm5Data?.forceCurve ?? null}
+            totalStrokes={session.activeRowerType === 'smartrow' ? ride.reading?.strokes ?? null : ride.pm5Data?.strokeCount ?? null}
+            forceCurve={session.activeRowerType === 'smartrow' ? smartRowCurve : ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
             presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}

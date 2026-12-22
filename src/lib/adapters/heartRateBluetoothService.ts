@@ -7,6 +7,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
 
 type EventCallback = (data: unknown) => void;
 
@@ -26,6 +27,30 @@ export class HeartRateBluetoothService {
   private readonly HR_MEASUREMENT_CHAR_UUID = '00002a37-0000-1000-8000-00805f9b34fb'; // Heart Rate Measurement characteristic
 
   async connect(): Promise<boolean> {
+    return this.connectTo((bluetooth) =>
+      bluetooth.requestDevice({
+        filters: [{ services: [this.HR_SERVICE_UUID] }],
+        optionalServices: ['device_information'],
+      }),
+      false,
+    );
+  }
+
+  /**
+   * #1627 FR5 — the strap this browser paired last time, with no picker.
+   * False, quietly, when the browser cannot hand it back or it is out of range.
+   */
+  async connectKnown(): Promise<boolean> {
+    if (this.hrChar && this.device?.gatt?.connected) return true;
+    const known = await findKnownBleDevice('hr');
+    if (!known) return false;
+    return this.connectTo(() => Promise.resolve(known), true);
+  }
+
+  private async connectTo(
+    pick: (bluetooth: NonNullable<Navigator['bluetooth']>) => Promise<BluetoothDevice>,
+    silent: boolean,
+  ): Promise<boolean> {
     const startedAt = performance.now();
     let step: BleStep = 'requestDevice';
     try {
@@ -36,10 +61,7 @@ export class HeartRateBluetoothService {
         this.emit('connected', { name: this.device.name });
         return true;
       }
-      this.device = await navigator.bluetooth.requestDevice({
-        filters: [{ services: [this.HR_SERVICE_UUID] }],
-        optionalServices: ['device_information'],
-      });
+      this.device = await pick(navigator.bluetooth);
 
       this.emit('connecting', { name: this.device.name });
       this.device.addEventListener('gattserverdisconnected', () => this.handleDisconnect());
@@ -57,9 +79,11 @@ export class HeartRateBluetoothService {
 
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'hr', elapsedMs: performance.now() - startedAt });
+      rememberBleDevice('hr', this.device);
       this.emit('connected', { name: this.device.name });
       return true;
     } catch (err) {
+      if (silent) return false;
       const msg = err instanceof Error ? err.message : String(err);
       recordBleConnectError({ role: 'hr', step, error: err, elapsedMs: performance.now() - startedAt });
       this.emit('error', { message: msg });

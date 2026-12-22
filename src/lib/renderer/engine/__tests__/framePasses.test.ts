@@ -48,6 +48,15 @@ describe('framePasses', () => {
     ]);
   });
 
+  it('runs dev\'s water-motion passes (#1602 ripples, #1601 shore field, #1600 panorama) after the SSR capture and right before the water, in either order', () => {
+    const motion = [pass('ripple'), pass('shoreField'), pass('panorama')];
+    for (const reflect of [false, true]) {
+      const list = names(framePasses(set({ waterMotionPasses: motion }), reflect));
+      const at = list.indexOf('water');
+      expect(list.slice(at - 4, at)).toEqual(['ssr', 'ripple', 'shoreField', 'panorama']);
+    }
+  });
+
   it('has nothing to reflect into without an SSR capture, so keeps the order', () => {
     expect(names(framePasses(set({ waterSsrCapture: null }), true))).toEqual(
       names(framePasses(set({ waterSsrCapture: null }), false)),

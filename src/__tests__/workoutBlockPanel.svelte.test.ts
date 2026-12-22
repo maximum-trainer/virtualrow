@@ -56,7 +56,6 @@ interface PanelOverrides {
   segments?: WorkoutSegment[];
   progress?: WorkoutProgress;
   currentPaceSecondsPer500?: number | null;
-  currentPowerWatts?: number | null;
   deviceConnected?: boolean;
 }
 
@@ -73,7 +72,6 @@ function renderPanel(over: PanelOverrides = {}) {
       segments,
       progress: prog,
       currentPaceSecondsPer500: over.currentPaceSecondsPer500 ?? 112,
-      currentPowerWatts: over.currentPowerWatts ?? 235,
       deviceConnected: over.deviceConnected ?? true,
       isDemo: (over as PanelOverrides & { isDemo?: boolean }).isDemo ?? false,
       ...over,
@@ -110,8 +108,8 @@ describe('WorkoutBlockPanel', () => {
     expect(step.style.backgroundColor).not.toBe('');
   });
 
-  it('shows the prescribed pace band and power, and the live actual values', () => {
-    const { container } = renderPanel({ currentPaceSecondsPer500: 112, currentPowerWatts: 235 });
+  it('shows the prescribed pace band and the live pace', () => {
+    const { container } = renderPanel({ currentPaceSecondsPer500: 112 });
 
     const paceTile = container.querySelector('.workout-block-tile[data-metric="pace"]') as HTMLElement;
     expect(paceTile.querySelector('.workout-block-tile-label')?.textContent).toBe('Pace');
@@ -121,22 +119,42 @@ describe('WorkoutBlockPanel', () => {
     expect(paceTile.querySelector('.workout-block-tile-actual')?.getAttribute('data-has-target')).toBe(
       'true',
     );
-
-    const powerTile = container.querySelector('.workout-block-tile[data-metric="power"]') as HTMLElement;
-    expect(powerTile.querySelector('.workout-block-tile-prescribed')?.textContent).toBe('240 W');
-    expect(powerTile.querySelector('.workout-block-tile-actual')?.textContent?.trim()).toBe('235 W');
   });
 
-  it('shows a dash for actual pace and power before the first stroke', () => {
-    const { container } = renderPanel({ currentPaceSecondsPer500: null, currentPowerWatts: null });
+  // #1640 D4 — power is on the strokes overlay's data panel; the hub drops it.
+  it('has no power tile, even when the segment prescribes watts', () => {
+    const { container } = renderPanel();
+    expect(container.querySelector('.workout-block-tile[data-metric="power"]')).toBeNull();
+    expect(container.textContent).not.toContain('240 W');
+  });
+
+  it('shows a dash for actual pace before the first stroke', () => {
+    const { container } = renderPanel({ currentPaceSecondsPer500: null });
     const paceActual = container.querySelector(
       '.workout-block-tile[data-metric="pace"] .workout-block-tile-actual',
     );
-    const powerActual = container.querySelector(
-      '.workout-block-tile[data-metric="power"] .workout-block-tile-actual',
-    );
     expect(paceActual?.textContent?.trim()).toBe('—');
-    expect(powerActual?.textContent?.trim()).toBe('—');
+  });
+
+  // #1640 D2 — the timeline is a thin progress bar: rowed steps are marked
+  // done, the current step fills by how far into it the rower is, and each
+  // step stands as tall as its zone so the profile reads without colour (#344).
+  it('marks rowed steps done and fills the current step by its progress', () => {
+    const { container } = renderPanel();
+    const steps = Array.from(container.querySelectorAll<HTMLElement>('.workout-block-timeline-step'));
+    expect(steps.map((s) => s.classList.contains('is-done'))).toEqual([true, false, false]);
+    expect(steps[1]!.style.getPropertyValue('--step-progress')).toBe('25%');
+    expect(steps[0]!.style.getPropertyValue('--step-progress')).toBe('');
+  });
+
+  it('stands each step as tall as its zone', () => {
+    const { container } = renderPanel();
+    const levels = Array.from(container.querySelectorAll<HTMLElement>('.workout-block-timeline-step')).map(
+      (s) => Number(s.style.getPropertyValue('--step-level')),
+    );
+    // recovery, zone3, zone1
+    expect(levels[0]).toBeLessThan(levels[2]!);
+    expect(levels[2]).toBeLessThan(levels[1]!);
   });
 
   it('marks the tiles as untargeted when the segment sets no targets', () => {
@@ -282,7 +300,6 @@ describe('WorkoutBlockPanel — #1139 live rate and rest HR', () => {
         segments: [rated],
         progress: progress({ currentSegment: rated }),
         currentPaceSecondsPer500: 125,
-        currentPowerWatts: 150,
         currentRateSpm: 19.4,
         deviceConnected: true,
       },
@@ -299,7 +316,6 @@ describe('WorkoutBlockPanel — #1139 live rate and rest HR', () => {
         segments: [rated],
         progress: progress({ currentSegment: rated }),
         currentPaceSecondsPer500: null,
-        currentPowerWatts: null,
         currentRateSpm: null,
         deviceConnected: true,
       },
@@ -316,7 +332,6 @@ describe('WorkoutBlockPanel — #1139 live rate and rest HR', () => {
         segments: [rest],
         progress: progress({ currentSegment: rest, restSecondsRemaining: 42 }),
         currentPaceSecondsPer500: null,
-        currentPowerWatts: null,
         currentHeartRate: 151,
         deviceConnected: true,
       },
@@ -335,7 +350,6 @@ describe('WorkoutBlockPanel — #1139 live rate and rest HR', () => {
         segments: [rated],
         progress: progress({ currentSegment: rated }),
         currentPaceSecondsPer500: 125,
-        currentPowerWatts: 150,
         currentHeartRate: 140,
         deviceConnected: true,
       },

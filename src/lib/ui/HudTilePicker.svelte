@@ -2,7 +2,8 @@
   HUD tile picker (#1251 D1 (c) for phones, #1138 FR2 for laptops), on
   #1138's stored layout.
 
-  Which numbers the row screen shows: up to four on a phone (`size="narrow"`,
+  #1631 D3 — the numbers at the head of the strokes overlay (the bottom strip
+  is gone). Which numbers the row screen shows: up to four on a phone (`size="narrow"`,
   the default), up to six on a laptop (`size="wide"`). The strip lays out whatever is
   picked (one tile takes the row, three put the third on its own row), so the
   rower can trade a tile for room. The list is in the order a rower scans the
@@ -73,7 +74,8 @@
 
 <fieldset class="hud-tile-picker">
   <legend class="settings-helper hud-tile-picker-legend">
-    Up to {limit} numbers on {device} row screen.
+    Up to {limit} numbers at the top of the strokes panel on {device} row screen.
+    Time and meters always show; meters and time remaining show on a row with that goal.
   </legend>
   <ul class="hud-tile-picker-list">
     {#each ALL_HUD_METRICS as metric (metric)}

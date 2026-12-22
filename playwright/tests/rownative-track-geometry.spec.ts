@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../mock-bluetooth.js');
@@ -92,8 +93,10 @@ test.describe('rownative course geometry (issue #194)', () => {
     await page.goto('./?rownativeCourseId=179');
     await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
 
+    await openDevices(page);
     await connectDevice(page, 'Concept2 PM5');
     await connectDevice(page, 'Heart Rate Monitor');
+    await closeDevices(page);
 
     await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
     await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click());

@@ -87,7 +87,7 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
   // `?? OFFSETS.chase` fallback is the only unreachable branch.
   // #1142 FR5 — rigid: a damped eye trails v x POSITION_TAU (1.5 m at a
   // 2:00 split) astern of the seat, past the stretcher, so the laptop's
-  // cockpit frame (11 Dec) showed open water with no hull or stroke coach.
+  // cockpit frame (11 Dec) showed open water with no hull or stretcher.
   cockpit: { back: 0, up: 0, side: 0, ahead: 0, rigid: true },
 };
 
@@ -95,13 +95,13 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
  * #1136 FR3 — eye height above the hull waterline at the sculler's head.
  * #1142 FR5: 1.05 m, measured off the crewed scull GLB (the seat top is
  * 0.2 m up, the head tops out near 1.15 m). The old 1.4 m sat above the
- * rower's head, too high to look down onto the stroke coach.
+ * rower's head, too high to look down onto the foot stretcher.
  */
 export const COCKPIT_EYE_HEIGHT_METRES = 1.05;
 /**
  * #1142 FR5 — the look-at's height above the waterline, `COCKPIT_LOOK_METRES`
  * astern: half a metre under the surface, so the eye looks ~11° down over
- * the stern deck and the stretcher's stroke coach sits inside the bottom of the frame.
+ * the stern deck and the foot stretcher sit inside the bottom of the frame.
  */
 export const COCKPIT_LOOK_HEIGHT_METRES = -0.5;
 /**
@@ -228,6 +228,8 @@ export interface RigInput {
    * #937 framing, boat at the centre.
    */
   framing?: boolean | undefined;
+  /** #1609 — the rower's nudge to this view; omitted, today's framing. */
+  nudge?: CameraNudge | undefined;
 }
 
 /** How far under a bridge deck the camera keeps (#724 FR4). */
@@ -249,6 +251,106 @@ export interface RigTarget {
 
 const clamp = (v: number, lo: number, hi: number): number =>
   v < lo ? lo : v > hi ? hi : v;
+
+// ---------------------------------------------------------------------------
+// #1609 — the rower nudges the current view: closer or further (a distance
+// multiplier) and an orbit round the boat. Defaults are today's framing.
+
+export interface CameraNudge {
+  /** Multiplies the view's distance from the boat. */
+  readonly distance: number;
+  /** Orbit round the boat's vertical axis, degrees; + turns the camera to the boat's left. */
+  readonly orbitDeg: number;
+}
+
+export const DEFAULT_CAMERA_NUDGE: CameraNudge = { distance: 1, orbitDeg: 0 };
+export const NUDGE_DISTANCE_MIN = 0.6;
+export const NUDGE_DISTANCE_MAX = 1.8;
+export const NUDGE_ORBIT_MAX_DEG = 60;
+/** One press of Closer or Further, and one of Turn left or Turn right. */
+export const NUDGE_DISTANCE_STEP = 0.1;
+export const NUDGE_ORBIT_STEP_DEG = 10;
+/**
+ * #1609 FR4 — no nudge brings the eye nearer the boat's centre than this
+ * (horizontally): past the 4.1 m half-hull and the 2.9 m blade tips, so the
+ * camera never sits inside the boat.
+ */
+export const CAMERA_MIN_RADIUS_METRES = 4.6;
+
+/** #1609 FR5 — cockpit and bow take no orbit; the cockpit takes no nudge at all. */
+export const takesOrbit = (view: CameraView): boolean => view !== 'cockpit' && view !== 'bow';
+export const takesNudge = (view: CameraView): boolean => view !== 'cockpit';
+
+/** A nudge held to its range for `view` (FR1, FR5). Non-finite parts fall back to the default. */
+export const clampNudge = (view: CameraView, nudge: CameraNudge): CameraNudge => {
+  if (!takesNudge(view)) return DEFAULT_CAMERA_NUDGE;
+  const distance = Number.isFinite(nudge.distance) ? clamp(nudge.distance, NUDGE_DISTANCE_MIN, NUDGE_DISTANCE_MAX) : 1;
+  const orbitDeg = takesOrbit(view) && Number.isFinite(nudge.orbitDeg)
+    ? clamp(nudge.orbitDeg, -NUDGE_ORBIT_MAX_DEG, NUDGE_ORBIT_MAX_DEG)
+    : 0;
+  return { distance: Math.round(distance * 100) / 100, orbitDeg: Math.round(orbitDeg) };
+};
+
+export const isDefaultNudge = (n: CameraNudge): boolean => n.distance === 1 && n.orbitDeg === 0;
+
+/**
+ * #1609 — move `position` (already the view's framing) by the nudge: orbit
+ * round the boat, scale the offset, then keep it out of the boat and inside
+ * the water (FR4). The look-at does not move, so the boat stays where the
+ * #1136/#937 rules put it on the stage.
+ */
+export const applyCameraNudge = (
+  position: Vec3,
+  boat: Vec3,
+  tangent: Vec3,
+  view: CameraView,
+  raw: CameraNudge,
+  waterEdges?: { left: number; right: number },
+): void => {
+  const nudge = clampNudge(view, raw);
+  if (isDefaultNudge(nudge)) return;
+  let dx = position[0]! - boat[0]!;
+  let dz = position[2]! - boat[2]!;
+  const dy = position[1]! - boat[1]!;
+  if (nudge.orbitDeg !== 0) {
+    const a = nudge.orbitDeg * DEG;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const x = dx * cos - dz * sin;
+    dz = dx * sin + dz * cos;
+    dx = x;
+  }
+  dx *= nudge.distance;
+  dz *= nudge.distance;
+  const r = Math.hypot(dx, dz);
+  if (r > 1e-6 && r < CAMERA_MIN_RADIUS_METRES) {
+    dx *= CAMERA_MIN_RADIUS_METRES / r;
+    dz *= CAMERA_MIN_RADIUS_METRES / r;
+  }
+  if (waterEdges) {
+    // Keep the eye SIDE_CAMERA_BANK_MARGIN_METRES inside the water (+perp is `right`).
+    const perpX = -tangent[2]!;
+    const perpZ = tangent[0]!;
+    const lateral = dx * perpX + dz * perpZ;
+    const max = Math.max(0, waterEdges.right - SIDE_CAMERA_BANK_MARGIN_METRES);
+    const min = -Math.max(0, waterEdges.left - SIDE_CAMERA_BANK_MARGIN_METRES);
+    const held = clamp(lateral, min, max);
+    dx += (held - lateral) * perpX;
+    dz += (held - lateral) * perpZ;
+    // Narrow water: the lateral hold can bring the eye back over the boat.
+    // Make up the radius fore or aft, where there is water.
+    if (Math.hypot(dx, dz) < CAMERA_MIN_RADIUS_METRES) {
+      const along = dx * tangent[0]! + dz * tangent[2]!;
+      const need = Math.sqrt(Math.max(0, CAMERA_MIN_RADIUS_METRES ** 2 - held * held));
+      const sign = along > 0 ? 1 : -1;
+      dx = held * perpX + sign * need * tangent[0]!;
+      dz = held * perpZ + sign * need * tangent[2]!;
+    }
+  }
+  position[0] = boat[0]! + dx;
+  position[1] = boat[1]! + dy * nudge.distance;
+  position[2] = boat[2]! + dz;
+};
 
 const DEG = Math.PI / 180;
 
@@ -388,6 +490,7 @@ export const cameraTarget = (
     chaseLagMetres = 0,
     waterEdges,
     framing,
+    nudge,
   }: RigInput,
   out: RigTarget,
 ): RigTarget => {
@@ -453,6 +556,7 @@ export const cameraTarget = (
     boat[1]! + camUp,
     boat[2]! - tangent[2]! * back + perpZ! * side,
   );
+  if (nudge) applyCameraNudge(out.position, boat, tangent, view, nudge, waterEdges);
   if (ceilingAt) {
     const ceiling = ceilingAt(out.position[0]!, out.position[2]!) - CEILING_CLEARANCE_METRES;
     if (ceiling < out.position[1]!) out.position[1] = ceiling;

@@ -5,6 +5,7 @@ import {
   fitLabels,
   liveRowerDots,
   niceScaleMetres,
+  pointAlong,
   polylineLength,
   ROUTE_MAP_COLOURS,
   tickStepMetres,
@@ -143,6 +144,28 @@ describe('drawRouteMap (#738)', () => {
     expect(strokes).toContain(ROUTE_MAP_COLOURS.completed);
     expect(strokes).toContain(ROUTE_MAP_COLOURS.remaining);
     expect(strokes).not.toContain(ROUTE_MAP_COLOURS.route);
+  });
+
+  // Dan 21 Dec 2026: the marker sits at the distance rowed, not at a vertex
+  // count — a route with dense points at one end no longer bunches it there.
+  it('puts the rower’s marker at the distance rowed along the line', () => {
+    const uneven: MetrePoint[] = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 1000, y: 0 }];
+    const r = recorder();
+    drawRouteMap(r.ctx, { points: uneven, bounds: boundsOf(uneven), width: 400, height: 300, progressPercent: 50 });
+    const arcs = r.calls.filter((c) => c.op === 'arc' && c.args[2] === 10);
+    expect(arcs).toHaveLength(1);
+    const endArc = r.calls.filter((c) => c.op === 'arc' && c.args[2] === 8);
+    const xs = endArc.map((c) => c.args[0] as number);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    expect(arcs[0]!.args[0] as number).toBeCloseTo(mid, 0);
+  });
+
+  it('pointAlong reads a fraction of the line by distance', () => {
+    const line: MetrePoint[] = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 110, y: 0 }];
+    expect(pointAlong(line, 0)).toEqual({ index: 1, t: 0, point: { x: 0, y: 0 } });
+    expect(pointAlong(line, 0.5).point).toEqual({ x: 55, y: 0 });
+    expect(pointAlong(line, 0.5).index).toBe(2);
+    expect(pointAlong(line, 1).point).toEqual({ x: 110, y: 0 });
   });
 
   it('draws the same picture every time (no random texture)', () => {

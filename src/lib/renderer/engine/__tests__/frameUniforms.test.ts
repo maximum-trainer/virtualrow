@@ -1,6 +1,7 @@
 // #1141 FR1 — the uniform buffers and their writers, split out of
 // `rideScene.ts`: the frame block, the lighting a condition sets, the water
 // effects and the shadow cascades.
+import { kelvinFxFor } from '../../plan/kelvinWake';
 import { describe, expect, it, vi } from 'vitest';
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { vec3 } from '../../math/vec3';
@@ -182,10 +183,10 @@ describe('createFrameUniforms', () => {
   it('hull-contact: hands the boat\'s heading to the water, at the boat', () => {
     const { uniforms, writes } = build('extra-high');
     writes.mockClear();
-    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, 0);
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0);
     const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
     const data = Array.from(call![2] as Float32Array);
-    expect(data.slice(48, 52)).toEqual([3, 4, 0, 1]);
+    expect(data.slice(68, 72)).toEqual([3, 4, 0, 1]);
     uniforms.dispose();
     releaseTelemetry();
   });
@@ -202,5 +203,20 @@ describe('createFrameUniforms', () => {
       return data;
     };
     expect(packed(0.25)).not.toEqual(packed(1));
+  });
+
+  it('#1602 FR1: lays the Kelvin wedge from medium up, not at low', () => {
+    const kelvinOn = (tier: 'low' | 'medium'): number => {
+      const { uniforms, writes } = build(tier);
+      writes.mockClear();
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null, 1, kelvinFxFor(0, 0, 0, 4, 0.9));
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = call![2] as Float32Array;
+      uniforms.dispose();
+      releaseTelemetry();
+      return data[55]!;
+    };
+    expect(kelvinOn('medium')).toBe(1);
+    expect(kelvinOn('low')).toBe(0);
   });
 });

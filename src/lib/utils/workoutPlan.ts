@@ -265,6 +265,27 @@ export const INTENSITY_MARKS: Record<NonNullable<WorkoutSegment['intensity']>, s
 export const intensityMark = (intensity: WorkoutSegment['intensity']): string =>
   intensity ? INTENSITY_MARKS[intensity] : '–';
 
+/**
+ * How tall a step stands in the hub's progress bar, as a fraction of the bar
+ * (#1640 D2). The bar is too thin for the #344 digits, so the zone is written
+ * as height instead: the bar draws the workout's profile, and a rower who
+ * cannot tell the colours apart still sees the hard blocks stand up. An
+ * unzoned step stands as low as recovery.
+ */
+export const INTENSITY_LEVELS: Record<NonNullable<WorkoutSegment['intensity']>, number> = {
+  recovery: 0.25,
+  zone1: 0.35,
+  zone2: 0.45,
+  zone3: 0.6,
+  zone4: 0.75,
+  zone5: 0.9,
+  max: 1,
+};
+
+/** The bar height for a segment's zone, in (0, 1]. */
+export const intensityLevel = (intensity: WorkoutSegment['intensity']): number =>
+  intensity ? INTENSITY_LEVELS[intensity] : INTENSITY_LEVELS.recovery;
+
 /** Segment type as a heading: `work` → `Work`. */
 export const segmentTypeLabel = (type: WorkoutSegment['type']): string =>
   type.charAt(0).toUpperCase() + type.slice(1);

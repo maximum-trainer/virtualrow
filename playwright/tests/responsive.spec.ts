@@ -144,8 +144,8 @@ test.describe('responsive layout', () => {
     // And the demo entry point that a visitor with no hardware needs.
     await expectHitTestable(page, '.btn-try-demo', 'Try a demo row');
     // #1006 item 1 — the in-panel "Change route" button was removed. Route
-    // discovery still has one door, via the "Pick a route" CTA when nothing
-    // is selected.
+    // discovery is the Routes tab, where a signed-in rower with no route
+    // is sent.
   });
 
   test('the routes list is reachable on the Routes screen', async ({ page }) => {
@@ -182,45 +182,19 @@ test.describe('responsive layout', () => {
     if (hasDrawer) await expectHitTestable(page, '[data-testid="routes-drawer-toggle"]', 'list toggle');
   });
 
-  test('the device strips are short, wide rectangles side by side', async ({ page }, testInfo) => {
-    // issue #219, AC5.1/AC5.2. Geometry is asserted where there is room for the
-    // side-by-side layout; the narrower projects cover stacking through the
-    // overflow and hit-test checks above.
+  test('the device status is one compact chip, not a sidebar', async ({ page }, testInfo) => {
+    // #1627 FR3 (D3) — the device strips of #219 R5 are gone; one chip under
+    // Start says how the machine and the strap stand and opens the pop-up.
     test.skip(
       !['laptop', 'desktop'].includes(testInfo.project.name),
-      'strip geometry is specified at laptop and above',
+      'chip geometry is specified at laptop and above',
     );
     await page.goto('./');
-
-    const boxes = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('.routes-devices-row > .device-panel')).map((el) => {
-        const r = el.getBoundingClientRect();
-        return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) };
-      }),
-    );
-
-    // At 1366 the heart-rate strip's connect button no longer fits beside the
-    // bpm readouts and wraps under them, which is the state a signed-out
-    // visitor actually sees — 107px of it on macOS, where the text runs widest.
-    // Budgeting for the connected strip only meant this passed or failed on
-    // whichever state the run happened to render (#224 CI triage).
-    const heightBudget = testInfo.project.name === 'laptop' ? 112 : 96;
-
-    expect(boxes.length, 'expected a rower strip and a heart-rate strip').toBe(2);
-    for (const b of boxes) {
-      expect(
-        b.h,
-        `strip is ${b.h}px tall, over the ${heightBudget}px budget`,
-      ).toBeLessThanOrEqual(heightBudget);
-      expect(
-        b.w,
-        `strip is ${b.w}x${b.h} — not a horizontal rectangle`,
-      ).toBeGreaterThan(2 * b.h);
-    }
-    expect(
-      Math.abs(boxes[0].top - boxes[1].top),
-      'the two strips should sit side by side, not stacked',
-    ).toBeLessThanOrEqual(2);
+    await expect(page.locator('.routes-devices-row, .app-sidebar .device-panel')).toHaveCount(0);
+    const chip = page.getByTestId('device-status-chip');
+    await expect(chip).toBeVisible();
+    const box = (await chip.boundingBox())!;
+    expect(box.height, `chip is ${Math.round(box.height)}px tall`).toBeLessThanOrEqual(80);
   });
 
   test('the stage takes the majority of the main panel', async ({ page }, testInfo) => {
@@ -259,20 +233,21 @@ test.describe('responsive layout', () => {
       .toBeGreaterThanOrEqual(floor);
   });
 
-  test('the device panels stay inside the viewport', async ({ page }) => {
+  test('the device chip and the devices pop-up stay inside the viewport', async ({ page }) => {
+    // #1627 FR8 — at every viewport, and a full-height sheet on a phone.
     await page.goto('./');
-    const overflowing = await page.evaluate(() => {
-      const row = document.querySelector('.routes-devices-row');
-      if (!row) return null;
-      const r = row.getBoundingClientRect();
-      return { right: Math.round(r.right), innerWidth: window.innerWidth };
-    });
-    if (overflowing) {
-      expect(
-        overflowing.right,
-        `device panels overflow the right edge: ${overflowing.right} > ${overflowing.innerWidth}`,
-      ).toBeLessThanOrEqual(overflowing.innerWidth + 1);
-    }
+    const chip = page.getByTestId('device-status-chip');
+    await expect(chip).toBeVisible();
+    const width = page.viewportSize()!.width;
+    const chipBox = (await chip.boundingBox())!;
+    expect(chipBox.x + chipBox.width, 'the chip overflows the right edge').toBeLessThanOrEqual(width + 1);
+    await chip.click();
+    const dialog = page.getByTestId('devices-dialog');
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width, 'the pop-up overflows the right edge').toBeLessThanOrEqual(width + 1);
+    await expectHitTestable(page, '[data-testid="devices-dialog-done"]', 'devices Done');
   });
 
   /**
@@ -297,19 +272,20 @@ test.describe('responsive layout', () => {
     // not the split they were rowing to. This is the assertion that would have
     // failed then and passes now - every tile inside the viewport, with the
     // page unscrolled.
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeVisible({
+    // #1631 — they head the strokes overlay now; the strip is Pause / End.
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeVisible({
       timeout: 20_000,
     });
     const hud = await page.evaluate(() => {
       const stage = document.querySelector('.activity-route-stage')!.getBoundingClientRect();
-      const cards = Array.from(document.querySelectorAll('.row-hud .activity-stat-card'));
+      const cards = Array.from(document.querySelectorAll('.row-hud .stroke-headline-item'));
       const strip = document.querySelector('.row-hud-strip')?.getBoundingClientRect();
       return {
         scrollY: window.scrollY,
-        labels: cards.map((c) => c.querySelector('.activity-stat-label')?.textContent ?? ''),
+        labels: cards.map((c) => c.querySelector('.stroke-headline-label')?.textContent ?? ''),
         outside: cards
           .map((c) => ({
-            label: c.querySelector('.activity-stat-label')?.textContent,
+            label: c.querySelector('.stroke-headline-label')?.textContent,
             r: c.getBoundingClientRect(),
           }))
           .filter(
@@ -326,8 +302,9 @@ test.describe('responsive layout', () => {
     expect(hud.scrollY, 'the page had to scroll before the strip was measured').toBe(0);
     expect(hud.outside, 'metric tiles fall outside the viewport').toEqual([]);
     expect(hud.onStage, 'the metric strip is not on the stage').toBe(true);
-    // Four on a phone, six above 900px — `rowHudPlan.ts` owns which.
-    expect(hud.labels).toHaveLength((page.viewportSize()?.width ?? 0) >= 900 ? 6 : 4);
+    // Four and the elapsed time on a phone, six above 900px — `rowHudPlan.ts`
+    // (`headlineTiles`, #1631) owns which.
+    expect(hud.labels).toHaveLength((page.viewportSize()?.width ?? 0) >= 900 ? 6 : 5);
     expect(hud.labels, 'the split is the one number that must always be there').toContain(
       'Split (/500m)',
     );
@@ -459,7 +436,7 @@ test.describe('responsive layout', () => {
     });
     await page.goto('./');
     await startDemo(page);
-    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeVisible({
+    await expect(page.locator('.row-hud .stroke-headline-item').first()).toBeVisible({
       timeout: 20_000,
     });
 
@@ -521,10 +498,11 @@ test.describe('responsive layout', () => {
       const source = document.querySelector('.rower3d-canvas-container canvas') as
         | HTMLCanvasElement
         | null;
-      const strip = document.querySelector('.row-hud-strip');
-      const card = document.querySelector('.row-hud .activity-stat-card');
-      const label = card?.querySelector('.activity-stat-label');
-      const value = card?.querySelector('.activity-stat-value');
+      // #1631 — the numbers sit on the strokes overlay's card, over the scene.
+      const strip = document.querySelector('.row-hud-stroke-panel');
+      const card = document.querySelector('.row-hud .stroke-panel');
+      const label = card?.querySelector('.stroke-headline-label');
+      const value = card?.querySelector('.stroke-headline-value');
       if (!source || !strip || !label || !value) return null;
 
       // The scene as pixels. Drawn into a 2D canvas because a WebGL context's
@@ -834,9 +812,7 @@ const PINNED_SELECTORS = {
     '.nav-tab',
     '.nav-tab.active',
     '.app-main',
-    '.device-panel',
-    '.panel-title',
-    '.device-selector-tab',
+    '.device-status-chip',
     '.route-details-panel .route-info-overlay',
     '.route-info-overlay .meta-badge',
     '.btn-start-workout',
@@ -854,9 +830,9 @@ const PINNED_SELECTORS = {
   ],
   workout: [
     '.activity-route-stage',
-    '.activity-stat-card',
-    '.activity-stat-label',
-    '.activity-stat-value',
+    '.stroke-headline-item',
+    '.stroke-headline-label',
+    '.stroke-headline-value',
     '.btn-activity-control',
     '.btn-activity-control--danger',
     '.activity-map-overlay',

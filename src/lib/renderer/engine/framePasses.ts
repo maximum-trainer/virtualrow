@@ -18,6 +18,8 @@ export interface FramePassSet {
   bankPass: Pass;
   sceneryPass: Pass;
   waterSsrCapture: Pass | null;
+  /** #1602 / #1601 / #1600 — the ripple steps, shoreline field and panorama bake, ahead of the water. */
+  waterMotionPasses?: readonly Pass[] | undefined;
   waterPass: Pass;
   waterDebugPass: Pass | null;
   boatPass: Pass;
@@ -47,6 +49,7 @@ export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] 
     p.sceneryPass,
     reflect ? p.sceneryMeshPass : null,
     p.waterSsrCapture,
+    ...(p.waterMotionPasses ?? []),
     p.waterPass,
     p.waterDebugPass,
     p.boatPass,

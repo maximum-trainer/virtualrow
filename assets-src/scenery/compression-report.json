@@ -2212,10 +2212,10 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 1249016,
-      "bytesAfter": 300988,
-      "trianglesBefore": 52980,
-      "trianglesAfter": 41440,
+      "bytesBefore": 1238064,
+      "bytesAfter": 296852,
+      "trianglesBefore": 52876,
+      "trianglesAfter": 41336,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2229,10 +2229,10 @@
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 1281488,
-      "bytesAfter": 302668,
-      "trianglesBefore": 54832,
-      "trianglesAfter": 41782,
+      "bytesBefore": 1270532,
+      "bytesAfter": 298536,
+      "trianglesBefore": 54728,
+      "trianglesAfter": 41678,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2247,9 +2247,9 @@
     "scull": {
       "path": "public/assets/boat/scull.glb",
       "bytesBefore": 247228,
-      "bytesAfter": 62088,
+      "bytesAfter": 57972,
       "trianglesBefore": 8256,
-      "trianglesAfter": 5594,
+      "trianglesAfter": 5490,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -5313,10 +5313,10 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2898688,
-      "bytesAfter": 665924,
-      "trianglesBefore": 140176,
-      "trianglesAfter": 140176,
+      "bytesBefore": 2887640,
+      "bytesAfter": 662856,
+      "trianglesBefore": 140072,
+      "trianglesAfter": 140072,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,
@@ -5330,10 +5330,10 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2931152,
-      "bytesAfter": 677984,
-      "trianglesBefore": 142028,
-      "trianglesAfter": 142028,
+      "bytesBefore": 2920104,
+      "bytesAfter": 674916,
+      "trianglesBefore": 141924,
+      "trianglesAfter": 141924,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,
@@ -5348,9 +5348,9 @@
     "scull.lod0_hq": {
       "path": "public/assets/boat/scull.lod0_hq.glb",
       "bytesBefore": 1896852,
-      "bytesAfter": 417744,
+      "bytesAfter": 414420,
       "trianglesBefore": 95452,
-      "trianglesAfter": 95452,
+      "trianglesAfter": 95348,
       "bounds": [
         -2.7568652966993117,
         -0.18500000238418451,

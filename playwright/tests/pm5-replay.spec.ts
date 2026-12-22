@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { SIM_HTTP_PORT, SIM_WS_PORT, useSimServer, releaseSimServer } from '../utils/sim-server';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * #1124 (RV-05) Playwright variant: Dan's real PM5 row of 2026-12-13
@@ -83,10 +84,12 @@ async function connectDevices(page: Page) {
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
 
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await deviceConnected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await deviceConnected('Heart Rate Monitor');
+  await closeDevices(page);
 }
 
 function liveSession(page: Page) {

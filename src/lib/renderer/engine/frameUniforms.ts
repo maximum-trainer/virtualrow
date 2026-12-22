@@ -254,6 +254,10 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
+    kelvin: Parameters<typeof packWaterFx>[8] = null,
+    ripple: Parameters<typeof packWaterFx>[9] = null,
+    shoreField: Parameters<typeof packWaterFx>[10] = null,
+    panorama: Parameters<typeof packWaterFx>[11] = null,
     /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz). */
     hullHeading?: number,
   ): void => {
@@ -270,6 +274,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     0,
     packWaterFx(
       waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
+      tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama,
       hullHeading === undefined ? null : { x: wakeBx, z: wakeBz, heading: hullHeading },
     ) as BufferSource,
   );

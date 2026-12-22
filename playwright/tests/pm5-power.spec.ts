@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * A Concept2 rower has to see their power (#306).
@@ -49,13 +50,13 @@ async function waitForDeviceConnected(page: Page, label: string) {
 /** The Power card's value, as the rower reads it. */
 const powerCardText = (page: Page) =>
   page.evaluate(() => {
-    const cards = Array.from(document.querySelectorAll('.activity-stat-card'));
+    const cards = Array.from(document.querySelectorAll('.stroke-headline-item'));
     const card = cards.find((c) =>
       // `startsWith`, because the label carries the unit since #344:
       // "Power (W)" over a value of "187".
-      c.querySelector('.activity-stat-label')?.textContent?.trim().startsWith('Power'),
+      c.querySelector('.stroke-headline-label')?.textContent?.trim().startsWith('Power'),
     );
-    return card?.querySelector('.activity-stat-value')?.textContent?.trim() ?? '';
+    return card?.querySelector('.stroke-headline-value')?.textContent?.trim() ?? '';
   });
 
 test('a PM5 rower sees their power, live and in the summary', async ({ page }) => {
@@ -65,6 +66,7 @@ test('a PM5 rower sees their power, live and in the summary', async ({ page }) =
   await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
   await page.goto('./');
 
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
@@ -75,6 +77,7 @@ test('a PM5 rower sees their power, live and in the summary', async ({ page }) =
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
   await page.evaluate(() =>
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click(),

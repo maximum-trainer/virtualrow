@@ -73,7 +73,7 @@ test('the row keeps updating distance after the renderer goes unavailable', asyn
         const out: SampleFrame[] = [];
         const t0 = performance.now();
         const read = (): number => {
-          const tile = document.querySelector('[data-metric="distance"] .activity-stat-value');
+          const tile = document.querySelector('[data-metric="distance"] .stroke-headline-value');
           const txt = tile?.textContent?.trim() ?? '';
           const n = Number.parseFloat(txt.replace(/[^0-9.]/g, ''));
           return Number.isFinite(n) ? n : 0;

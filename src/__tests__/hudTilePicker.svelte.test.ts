@@ -92,6 +92,15 @@ describe('HudTilePicker (#1251 D1)', () => {
  * tiles. AC "Tiles persist": picking average split instead of power is
  * saved, and a fresh store (a reload) reads it back.
  */
+// #1631 D3 — the picker now chooses the strokes overlay's headline numbers.
+describe('HudTilePicker copy (#1631 D3)', () => {
+  it('says the picks head the strokes panel', () => {
+    const store = new HudLayoutPreferenceStore();
+    const { container } = render(HudTilePicker, { store });
+    expect(container.querySelector('legend')?.textContent).toContain('at the top of the strokes panel');
+  });
+});
+
 describe('HudTilePicker, wide (#1138 FR2)', () => {
   beforeEach(() => {
     localStorage.clear();
