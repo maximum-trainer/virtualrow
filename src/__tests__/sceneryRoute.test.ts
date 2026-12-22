@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
-import { toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
+import { prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
 import { COASTAL_SEA_HALF_WIDTH_METERS } from '../lib/scenery/waterType';
 import { RING_RIDGE_ID, RING_SKYLINE_ID } from '../lib/scenery/sceneryPlacement';
 import { RELIEF_MODELS } from '../lib/scenery/horizonRelief';
@@ -239,6 +239,79 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 
   it('passes no route through as null', () => {
     expect(toEngineRouteCached(null, null, 'medium')).toBeNull();
+  });
+});
+
+// `layout-steps` — the layout ran as one 130-170 ms task at the ride start
+// (webgpu-ride-start-jank, 2026-12-22): no single stage dominates, so it
+// runs in stages, one task each, and fills the cache the page then reads.
+describe('prepareEngineRouteCached (layout-steps)', () => {
+  /** A scheduler the test drives: each queued step runs when `flush` is called. */
+  const queue = () => {
+    const pending: (() => void)[] = [];
+    let cancelled = 0;
+    const schedule = (step: () => void): (() => void) => {
+      let live = true;
+      pending.push(() => {
+        if (live) step();
+      });
+      return () => {
+        live = false;
+        cancelled += 1;
+      };
+    };
+    const flushOne = (): boolean => {
+      const next = pending.shift();
+      next?.();
+      return next !== undefined;
+    };
+    return { schedule, flushOne, get cancelled() { return cancelled; } };
+  };
+
+  it('lays the course out over several tasks, the same as at once, into the cache', () => {
+    const route = makeRoute({ id: 'steps-a', distance: 2.5, coordinates: [{ lat: 51.5, lng: -0.1 }, { lat: 51.5, lng: -0.09 }, { lat: 51.505, lng: -0.08 }] });
+    const q = queue();
+    let done = 0;
+    prepareEngineRouteCached(route, null, 'medium', null, {}, q.schedule, () => (done += 1));
+    let tasks = 0;
+    while (q.flushOne()) tasks += 1;
+    expect(done).toBe(1);
+    expect(tasks).toBeGreaterThanOrEqual(3);
+    const cached = toEngineRouteCached(route, null, 'medium', null, {});
+    // The same data (its closures, the water edges and the like, are new each time).
+    expect(JSON.stringify(cached)).toBe(JSON.stringify(toEngineRoute(route, null, 'medium', null, {})));
+    expect(cached?.pools.length).toBeGreaterThan(0);
+    // The cache now holds it: the page's read is free.
+    expect(toEngineRouteCached(route, null, 'medium', null, {})).toBe(cached);
+  });
+
+  it('finishes at once when the layout is already cached', () => {
+    const route = makeRoute({ id: 'steps-b' });
+    toEngineRouteCached(route, null, 'medium');
+    const q = queue();
+    let done = 0;
+    prepareEngineRouteCached(route, null, 'medium', null, {}, q.schedule, () => (done += 1));
+    expect(done).toBe(1);
+    expect(q.flushOne()).toBe(false);
+  });
+
+  it('stops when cancelled, and leaves nothing half-made in the cache', () => {
+    const route = makeRoute({ id: 'steps-c' });
+    const q = queue();
+    let done = 0;
+    const cancel = prepareEngineRouteCached(route, null, 'medium', null, {}, q.schedule, () => (done += 1));
+    q.flushOne();
+    cancel();
+    while (q.flushOne());
+    expect(done).toBe(0);
+    expect(q.cancelled).toBeGreaterThan(0);
+  });
+
+  it('passes no route through as done', () => {
+    const q = queue();
+    let done = 0;
+    prepareEngineRouteCached(null, null, 'medium', null, {}, q.schedule, () => (done += 1));
+    expect(done).toBe(1);
   });
 });
 

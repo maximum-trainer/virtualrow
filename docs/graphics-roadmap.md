@@ -2530,6 +2530,29 @@ phone, 25 %): tapered, braced towers with a peak; GPU p50 2.04 ms both.
 The build rewrites `assets-src/scenery/tier-f/f40-pylon-lattice.step`:
 restore it, the kit's own source is unchanged.
 
+### The course laid out in stages (`layout-steps`, 2026-12-22)
+
+With `ride-start-split` the click's task is small, but the layout's own task
+was still 152-174 ms with every flag on. Profiled with 62 flags it has no
+dominant stage: course index 26 ms, built form 21, land cover 20, grid 16,
+skylines 16, placements 15, footprints 13, GC 13. So the layout became a
+generator (`engineRouteSteps`) that yields between its big stages, and
+`prepareEngineRouteCached` runs one stage per task into the layout cache;
+`toEngineRoute` still runs it all at once for every other caller. On
+`layout-steps` the Row page lays the course out that way before mounting
+the scene host.
+
+| ride start, longest task after the click | flags | result |
+|---|---|---|
+| default build | none | ~200 ms, fails |
+| `ride-start-split` | 1 | 132-138 ms |
+| every flag, split | 62 | 152-174 ms, fails |
+| every flag, split + steps | 64 | 60, 64 ms |
+| `ride-start-split,layout-steps` | 2 | 62 ms |
+
+Frames are unchanged (ls1). Both flags change no pixels, so they are the
+first candidates to turn on for every tier.
+
 ### The hull's reflection (`water-ssr-contact`, 2026-12-22)
 
 With every flag on, `side-bank-overcast` showed the rower and the oar in
