@@ -2258,6 +2258,34 @@ piers, trees and house hold their place and only their rippled edges move
 with the waves; no hit/miss sparkle. The extra change is a higher-contrast
 mirror moving, not flicker. A real phone in motion is still the last word.
 
+### The GPU specs, run on the laptop (2026-12-22)
+
+The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
+specs were run on the laptop (Vulkan, system Chromium, no retries).
+13 failures were the machine: those specs launch Playwright's own headless
+shell, which is not installed here (`npx playwright install
+chromium-headless-shell`). Of the rest, four were stale or flaky specs,
+fixed on this branch: `webgpu-bridge-traverse` and `webgpu-water-shadow`
+expected the invented Charles arches the real crossings superseded
+(d3a0becc, 30315a95); `webgpu-ride-conditions` read the WebGPU canvas
+with drawImage outside its frame, and `webgpu-ride-ghost-visibility`
+screenshotted before the compositor showed the masked frame (62ed8854).
+
+Failing on `dev` as well, so not this branch's, and each a call for its
+owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
+- `webgpu-scenery-cull`: the demo route is 4,921 m, the spec needs > 6 km
+  (the demo became the real Charles course).
+- `webgpu-scenery-kit-budgets`: a forest costs 10 draw calls, budget 8
+  (basic and medium).
+- `webgpu-route-placements` (#449 AC9): the demo no longer carries its
+  hand-authored extras (`b01-boathouse-new-england`); placements with
+  curated tier-r kits replace them (`composePlacementsForRoute`).
+- `webgpu-ride-recovery-drips`: 62 drip pixels, needs 80.
+- `webgpu-ride-start-jank`: six main-thread tasks over 150 ms between
+  the click and ready.
+- `webgpu-route-rebuild` (#753 FR5): late enrichment rebuilds the scene
+  twice, not once.
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
