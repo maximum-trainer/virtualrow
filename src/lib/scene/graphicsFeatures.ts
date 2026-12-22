@@ -233,10 +233,10 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'OSM buildings glazed on every wall a rower sees, not only the street front',
   },
   'bank-grass': {
-    minTier: 'high',
+    minTier: 'medium',
     phase: 2,
-    status: 'planned',
-    summary: 'GPU-instanced grass and reed blades along the bank strips',
+    status: 'experimental',
+    summary: 'A fringe of knee-high kit grass tufts along each grassy waterline, with mown gaps',
   },
   'terrain-heightmap': {
     minTier: 'medium',

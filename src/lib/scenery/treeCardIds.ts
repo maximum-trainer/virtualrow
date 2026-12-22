@@ -41,4 +41,5 @@ export const TREE_CARD_IDS: ReadonlySet<string> = new Set<string>([
   'f03-bank-reed-margin',
   'f18-grass-tuft-clump',
   'f20-reed-stand',
+  'f48-grass-margin',
 ]);
