@@ -49,6 +49,8 @@ export interface GlbDecodeOk {
   baseColor: [number, number, number, number];
   /** #846 FR5 — vec3 per vertex (u, v, textured). */
   uvs: ArrayBufferLike;
+  /** #1040 FR1 — the baked per-vertex AO (1 = open); 1 everywhere a GLB has none. */
+  ao?: ArrayBufferLike;
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
 }
@@ -118,6 +120,8 @@ export const decodeSceneryGlb = async (
   colors: Float32Array;
   baseColor: [number, number, number, number];
   uvs: Float32Array;
+  /** #1040 FR1 — the baked per-vertex AO (1 = open). */
+  ao: Float32Array;
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
 }> => {
@@ -153,9 +157,43 @@ export const decodeSceneryGlb = async (
     colors,
     baseColor,
     uvs: toned.uvs,
+    ao: merged.ao,
     ...(merged.albedo ? { albedo: merged.albedo } : {}),
     ...(merged.normalMap ? { normalMap: merged.normalMap } : {}),
   };
+};
+
+/**
+ * The worker's reply to a decode, and the buffers it transfers (each once):
+ * every array the main thread rebuilds, the baked AO included (#1040 FR1 —
+ * it was merged and then left behind, so no kit AO ever reached the GPU).
+ */
+export const decodeOkPayload = (
+  requestId: number,
+  id: string,
+  decoded: Awaited<ReturnType<typeof decodeSceneryGlb>>,
+): { payload: GlbDecodeOk; transfers: ArrayBuffer[] } => {
+  const transfers: ArrayBuffer[] = [];
+  const add = (b: ArrayBufferLike): void => {
+    if (b instanceof ArrayBuffer && !transfers.includes(b)) transfers.push(b);
+  };
+  for (const a of [decoded.positions, decoded.normals, decoded.indices, decoded.colors, decoded.uvs, decoded.ao]) add(a.buffer);
+  const payload: GlbDecodeOk = {
+    type: 'ok',
+    requestId,
+    id,
+    positions: decoded.positions.buffer,
+    normals: decoded.normals.buffer,
+    indices: decoded.indices.buffer,
+    indicesIs32: decoded.indices instanceof Uint32Array,
+    colors: decoded.colors.buffer,
+    baseColor: decoded.baseColor,
+    uvs: decoded.uvs.buffer,
+    ao: decoded.ao.buffer,
+    ...(decoded.albedo ? { albedo: decoded.albedo } : {}),
+    ...(decoded.normalMap ? { normalMap: decoded.normalMap } : {}),
+  };
+  return { payload, transfers };
 };
 
 // The branch below runs only inside a Worker. Guard the registration so the
@@ -207,29 +245,7 @@ if (isWorkerScope && workerScope) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const bytes = new Uint8Array(await res.arrayBuffer());
         const decoded = await decodeSceneryGlb(bytes, req.look, req.id);
-        const transfers: ArrayBuffer[] = [
-          decoded.positions.buffer as ArrayBuffer,
-          decoded.normals.buffer as ArrayBuffer,
-          decoded.indices.buffer as ArrayBuffer,
-        ];
-        const colorBuf = decoded.colors.buffer as ArrayBuffer;
-        if (!transfers.includes(colorBuf)) transfers.push(colorBuf);
-        const uvBuf = decoded.uvs.buffer as ArrayBuffer;
-        if (!transfers.includes(uvBuf)) transfers.push(uvBuf);
-        const payload: GlbDecodeOk = {
-          type: 'ok',
-          requestId: req.requestId,
-          id: req.id,
-          positions: decoded.positions.buffer,
-          normals: decoded.normals.buffer,
-          indices: decoded.indices.buffer,
-          indicesIs32: decoded.indices instanceof Uint32Array,
-          colors: decoded.colors.buffer,
-          baseColor: decoded.baseColor,
-          uvs: decoded.uvs.buffer,
-          ...(decoded.albedo ? { albedo: decoded.albedo } : {}),
-          ...(decoded.normalMap ? { normalMap: decoded.normalMap } : {}),
-        };
+        const { payload, transfers } = decodeOkPayload(req.requestId, req.id, decoded);
         workerScope.postMessage(payload, transfers);
       } catch (err) {
         const payload: GlbDecodeErr = {

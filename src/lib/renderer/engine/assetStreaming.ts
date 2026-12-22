@@ -171,6 +171,8 @@ export interface SceneryLoaderDeps {
   barkNatural?: boolean | undefined;
   /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
   rampTurf?: boolean | undefined;
+  /** `baked-ao` — hand the kit's baked per-vertex AO (#1040) to the pass. */
+  bakedAo?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -179,6 +181,14 @@ export interface SceneryLoaderDeps {
   /** #1194 FR5 — told when the atlas lands (`__ROWER3D_BUILDINGS.materials`). */
   onBuildingMaterials?: (kind: BuildingAtlas['kind']) => void;
 }
+
+/**
+ * `baked-ao` — a rung's baked AO for the pass, only with the flag on. Every
+ * kit GLB carries `_AO` (#1040), but the decode used to leave it behind, so
+ * the kit has always drawn as if fully open; off keeps that look exactly.
+ */
+export const rungAo = (rung: Pick<DecodedScenery, 'ao'>, on: boolean): { ao: Float32Array } | Record<string, never> =>
+  on && rung.ao ? { ao: rung.ao } : {};
 
 /** #1194 FR5 — the models that sample the building material atlas. */
 export const usesBuildingAtlas = (id: string): boolean => id.startsWith('d-osm-') || id in BRIDGE_MATERIAL;
@@ -428,6 +438,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       colors: decoded.colors,
       // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
       ...(rungKeepsUvs(id, decoded) ? { uvs: decoded.uvs } : {}),
+      ...rungAo(decoded, deps.bakedAo === true),
       ...(decoded.albedo ? { textured: true } : {}),
       baseColor: decoded.baseColor,
       maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
@@ -463,6 +474,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.lod1.indices,
               colors: decoded.lod1.colors,
               ...(rungKeepsUvs(id, decoded.lod1) ? { uvs: decoded.lod1.uvs } : {}),
+              ...rungAo(decoded.lod1, deps.bakedAo === true),
             },
           }
         : {}),
@@ -476,6 +488,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.lod0_hq.indices,
               colors: decoded.lod0_hq.colors,
               ...(rungKeepsUvs(id, decoded.lod0_hq) ? { uvs: decoded.lod0_hq.uvs } : {}),
+              ...rungAo(decoded.lod0_hq, deps.bakedAo === true),
             },
           }
         : {}),

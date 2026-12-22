@@ -156,7 +156,7 @@ const buildRung = async (id, cad, habit, rung) => {
     mesh.addPrimitive(prim);
   };
   if (cad.bark) {
-    const bark = barkMesh(tree, { minRadius: rung.minRadius, tile: BARK_TILES[barkFamily(id)] });
+    const bark = barkMesh(tree, { minRadius: rung.minRadius, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
     const mat = doc.createMaterial(cad.bark.name).setBaseColorFactor(cad.bark.colour).setMetallicFactor(0).setRoughnessFactor(0.9);
     mat.setExtras({ leaf: false, atlas: true });
     addPrimitive(bark, mat);
