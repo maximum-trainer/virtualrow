@@ -324,7 +324,7 @@ export const createRideScene = async (
   // #1323 — the bridge approach ramps, before the pools so trees keep off them.
   const ramps = planCourseRamps({
     opts, routeCurve, totalDistanceMeters, waterEdgesForProgress, reliefForProgress: routeRelief, water: rejectOnWater, placementsRegistry,
-    hedges: opts.graphicsFeatures?.['embankment-hedges'] === true,
+    hedges: opts.graphicsFeatures?.['embankment-hedges'] === true, scrub: opts.graphicsFeatures?.['embankment-scrub'] === true,
   });
   const offPools = { contains: (x: number, z: number, m?: number) => rejectOnWater.contains(x, z, m) || ramps.footprint.contains(x, z, m) };
   // D7-a of #555: wire the scenery pass unconditionally.
