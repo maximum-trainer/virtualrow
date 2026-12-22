@@ -159,10 +159,14 @@ export const BUILDING_FAR_METRES = 20_000;
 /**
  * `building-far` — an OSM kit building of footprint radius `radius` m draws
  * its mesh until it is about 14 px wide on a phone (150 × its radius, in
- * [600, 1500] m: a 1 m window is under 2 px there), then its far box (`<id>.far.glb`, 10-14 triangles) out to
+ * [600, 1500] m: a 1 m window is under 2 px there; scaled by the View
+ * distance as the trees are, `viewDistanceScaleFor`), then its far box (`<id>.far.glb`, 10-14 triangles) out to
  * {@link BUILDING_FAR_METRES}, the two crossfaded as a tree's are. Pure.
  */
-export const buildingFarDistances = (radius: number): { meshMetres: number; farMetres: number; farStartMetres: number } => {
-  const meshMetres = Math.min(1500, Math.max(600, Math.round(150 * radius)));
+export const buildingFarDistances = (
+  radius: number,
+  distanceTier?: string,
+): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const meshMetres = Math.round(Math.min(1500, Math.max(600, 150 * radius)) * viewDistanceScaleFor(distanceTier));
   return { meshMetres, farMetres: BUILDING_FAR_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
 };

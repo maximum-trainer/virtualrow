@@ -98,4 +98,11 @@ describe('buildingFarDistances', () => {
     expect(buildingFarDistances(4).meshMetres).toBe(600);
     expect(buildingFarDistances(25).meshMetres).toBe(1500);
   });
+
+  it('scales the switch with the View distance, as the trees', () => {
+    expect(buildingFarDistances(7, 'low').meshMetres).toBe(630);
+    expect(buildingFarDistances(7, 'high').meshMetres).toBe(1470);
+    expect(buildingFarDistances(7, 'medium').meshMetres).toBe(1050);
+    expect(buildingFarDistances(7, 'low').farMetres).toBe(BUILDING_FAR_METRES);
+  });
 });

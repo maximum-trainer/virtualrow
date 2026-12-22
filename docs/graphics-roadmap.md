@@ -2676,6 +2676,13 @@ side-bank-overcast 2.903 -> 2.806 (pixel-identical); the phone chase and
 start are level. Far rows read the same; in golden light their rooflines are
 a touch lighter.
 
+The switch then took the View distance scale the trees use (x0.6 low, x1.4
+high; bf5): phone-chase-low 1.564 -> 1.278 ms (-18 %); the high-tier shots
+keep the mesh further out and save less (chase-bridge-midday -0.30 ms). Two
+more probes found nothing worth a far form: the wooded hills (f11, 1,916
+triangles at LOD1) cost 0.10 ms past 1 km on chase-bridge and none on the
+phones (hillcap), and capping them would show.
+
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
 Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
