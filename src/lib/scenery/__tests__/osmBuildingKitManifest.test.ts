@@ -20,9 +20,10 @@ describe('osmBuildingKit <-> tier-d-osm/ (#890 FR3)', () => {
   it('ships a GLB for every enumerated kit id', () => {
     const files = fs
       .readdirSync(KIT_DIR)
+      // `building-far`: `.far.glb` is the far box of the same id.
       // #1015: `.lod0_hq.glb` is the near-cone HQ rung (#973), same id as
       // the main rung, not its own kit entry.
-      .filter((f) => f.endsWith('.glb') && !f.endsWith('.lod1.glb') && !f.endsWith('.lod0_hq.glb'))
+      .filter((f) => f.endsWith('.glb') && !f.endsWith('.lod1.glb') && !f.endsWith('.lod0_hq.glb') && !f.endsWith('.far.glb'))
       .map((f) => f.replace(/\.glb$/, ''))
       .sort();
     expect(files).toEqual([...OSM_BUILDING_KIT_IDS].sort());

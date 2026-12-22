@@ -12,6 +12,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
@@ -45,6 +46,7 @@ import {
   sceneryShadowDistanceFor,
   treeDistancesFor,
   treelineFarDistances,
+  buildingFarDistances,
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 import { scullPartUvs } from '../plan/scullSurfaceUvs';
@@ -183,6 +185,8 @@ export interface SceneryLoaderDeps {
   farCards?: boolean | undefined;
   /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
   treelineFar?: boolean | undefined;
+  /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
+  buildingFar?: boolean | undefined;
   /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
   lodBySize?: boolean | undefined;
   /** `leaf-photo` — the card trees read the leaf atlas stamped with photographed leaves. */
@@ -222,9 +226,17 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
-  /** `treeline-far` — a treeline strip whose row of crowns loaded draws its mesh only near. */
-  const stripFarFor = (id: string, decoded: { far?: unknown }): boolean =>
-    deps.treelineFar === true && id === TREELINE_MODEL_ID && decoded.far !== undefined;
+  /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
+  const ownFarWanted = (id: string, dir: string): boolean =>
+    (deps.treelineFar === true && id === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
+  /** Where such a model's mesh hands over to its far rung, once the rung has loaded. */
+  const ownFarDistances = (id: string, decoded: { far?: unknown }): { meshMetres: number; farMetres: number; farStartMetres: number } | null =>
+    decoded.far === undefined || !(id === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
+      ? null
+      : id === TREELINE_MODEL_ID
+        ? treelineFarDistances()
+        : // A terrace row switches where one of its houses would.
+          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7);
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
@@ -409,8 +421,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
     // last (it is a couple of KB) so the first frame is unchanged.
     const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
-    // `treeline-far` — a treeline strip's row of crowns, in each folder it ships in.
-    const stripFar = deps.treelineFar === true && base === TREELINE_MODEL_ID;
+    // `treeline-far` / `building-far` — a strip's row of crowns, a building's box.
+    const stripFar = ownFarWanted(base, dir);
     const far = hasFar
       ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
       : stripFar
@@ -475,12 +487,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
       cullCellMetres: INSTANCE_CELL_METRES,
       // #725 FR7 — small detail and kit trees only near the camera.
-      drawDistanceMetres: stripFarFor(id, decoded) ? treelineFarDistances().meshMetres : drawDistanceFor(id),
+      drawDistanceMetres: ownFarDistances(id, decoded)?.meshMetres ?? drawDistanceFor(id),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
       // #1358 — a long bridge splits its LOD rungs at its centre.
       ...lodReachInput(id),
       // #1184 FR1 — the far rung, from where the mesh fades out to the tier's far distance.
-      ...(decoded.far && (treeDistances.farMetres > 0 || stripFarFor(id, decoded))
+      ...(decoded.far && (treeDistances.farMetres > 0 || ownFarDistances(id, decoded))
         ? {
             far: {
               positions: decoded.far.positions,
@@ -488,8 +500,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.far.indices,
               colors: decoded.far.colors,
               uvs: decoded.far.uvs,
-              startMetres: stripFarFor(id, decoded) ? treelineFarDistances().farStartMetres : treeDistances.farStartMetres,
-              drawMetres: stripFarFor(id, decoded) ? treelineFarDistances().farMetres : treeDistances.farMetres,
+              startMetres: ownFarDistances(id, decoded)?.farStartMetres ?? treeDistances.farStartMetres,
+              drawMetres: ownFarDistances(id, decoded)?.farMetres ?? treeDistances.farMetres,
             },
           }
         : {}),

@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import fc from 'fast-check';
+import { BUILDING_FAR_PATHS } from '../lib/scenery/buildingFarPaths.generated';
 import { CROWN_LUMINANCE, crownColour } from '../lib/scenery/vegetationPalette';
 // @ts-expect-error — a build script, plain ESM with no types.
-import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
+import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, buildingFarGeometry, farFitsSilhouette, fitBuildingFar, nearestSwatch, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
 
 /**
  * #1184 FR1 — every kit tree has a far rung beside it: a crown of at most 24
@@ -164,5 +165,158 @@ describe('stripCrowns', () => {
   it('leaves out a bin with too few points to make a crown', () => {
     const sparse = [...strip(16_000, 400), [40_000, 1000, 0], [40_100, 1200, 0]];
     expect(stripCrowns(sparse).every((c: { centre: number[] }) => c.centre[0]! < 20_000)).toBe(true);
+  });
+});
+
+// `building-far` — an OSM kit building past a few hundred metres draws as its
+// walls and roof: a box to the eaves and a ridge roof, in their mean colours.
+describe('buildingFarGeometry', () => {
+  type Tri = { p: number[][]; colour: number[] };
+  const quad = (a: number[], b: number[], c: number[], d: number[], colour: number[]): Tri[] => [
+    { p: [a, b, c], colour },
+    { p: [a, c, d], colour },
+  ];
+  const WALL = [0.6, 0.5, 0.4];
+  const ROOF = [0.3, 0.1, 0.1];
+  const GLASS = [0.05, 0.1, 0.4];
+  /** A 12 × 8 m house, eaves at `eave`, ridge along x at `ridge`, gable ends on ±x. */
+  const house = (eave: number, ridge: number): Tri[] => [
+    ...quad([-6, 0, -4], [6, 0, -4], [6, eave, -4], [-6, eave, -4], WALL),
+    ...quad([-6, 0, 4], [6, 0, 4], [6, eave, 4], [-6, eave, 4], WALL),
+    ...quad([-6, 0, -4], [-6, 0, 4], [-6, eave, 4], [-6, eave, -4], WALL),
+    ...quad([6, 0, -4], [6, 0, 4], [6, eave, 4], [6, eave, -4], WALL),
+    ...quad([-2, 1, -4], [2, 1, -4], [2, 3, -4], [-2, 3, -4], GLASS),
+    ...(ridge > eave
+      ? [
+          ...quad([-6, eave, -4], [6, eave, -4], [6, ridge, 0], [-6, ridge, 0], ROOF),
+          ...quad([-6, eave, 4], [6, eave, 4], [6, ridge, 0], [-6, ridge, 0], ROOF),
+          { p: [[-6, eave, -4], [-6, eave, 4], [-6, ridge, 0]], colour: WALL },
+          { p: [[6, eave, -4], [6, eave, 4], [6, ridge, 0]], colour: WALL },
+        ]
+      : quad([-6, eave, -4], [6, eave, -4], [6, eave, 4], [-6, eave, 4], ROOF)),
+  ];
+  const tris = (g: { indices: number[] }): number => g.indices.length / 3;
+  const extent = (g: { positions: number[] }, axis: number): [number, number] => {
+    const v = g.positions.filter((_, i) => i % 3 === axis);
+    return [Math.min(...v), Math.max(...v)];
+  };
+
+  it('keeps a pitched roof: walls to the eaves, the ridge at its height, in at most 14 triangles', () => {
+    const far = buildingFarGeometry(house(5, 8));
+    expect(tris(far.walls) + tris(far.roof)).toBeLessThanOrEqual(14);
+    // The gable ends are wall, up to the ridge; the roof starts at the eaves.
+    expect(extent(far.walls, 1)).toEqual([0, 8]);
+    expect(extent(far.roof, 1)).toEqual([5, 8]);
+    expect(extent(far.walls, 0)).toEqual([-6, 6]);
+    expect(extent(far.walls, 2)).toEqual([-4, 4]);
+  });
+
+  it('runs the ridge between the gables, even across the longer side', () => {
+    // The house squeezed to 6 × 8: its gables (±x) are now on the shorter side,
+    // so the ridge still runs along x (z = 0), not along the longer z.
+    const squeezed = house(5, 8).map((t) => ({ ...t, p: t.p.map(([x, y, z]) => [x! * 0.5, y!, z!]) }));
+    const far = buildingFarGeometry(squeezed);
+    const ridgeZs = far.roof.positions.filter((_: number, i: number) => i % 3 === 2 && Math.abs(far.roof.positions[i - 1]! - 8) < 1e-6);
+    expect(ridgeZs.length).toBeGreaterThan(0);
+    expect(ridgeZs.every((z: number) => Math.abs(z) < 1e-6)).toBe(true);
+    expect(farFitsSilhouette(squeezed, far)).toBe(true);
+  });
+
+  it('gives a flat-roofed block a flat top', () => {
+    const far = buildingFarGeometry(house(9, 9));
+    expect(extent(far.roof, 1)).toEqual([9, 9]);
+    expect(tris(far.roof)).toBe(2);
+  });
+
+  it('colours the walls by their area-weighted mean, glazing in, and the roof by its own', () => {
+    const far = buildingFarGeometry(house(5, 8));
+    const wallArea = 2 * 12 * 5 + 2 * 8 * 5 + 2 * (8 * 3) / 2;
+    const glass = 4 * 2;
+    for (let i = 0; i < 3; i += 1) {
+      expect(far.walls.colour[i]).toBeCloseTo((WALL[i]! * wallArea + GLASS[i]! * glass) / (wallArea + glass), 3);
+      expect(far.roof.colour[i]).toBeCloseTo(ROOF[i]!, 6);
+    }
+  });
+
+  it('takes the roof colour from the roof alone, not from floors or sills below the eaves', () => {
+    const floor = quad([-6, 0, -4], [6, 0, -4], [6, 0, 4], [-6, 0, 4], [0.9, 0.9, 0.9]);
+    const far = buildingFarGeometry([...house(5, 8), ...floor]);
+    for (let i = 0; i < 3; i += 1) expect(far.roof.colour[i]).toBeCloseTo(ROOF[i]!, 6);
+  });
+
+  it('fits a house, and refuses a tower on a podium, which a box with a roof cannot draw', () => {
+    const h = house(5, 8);
+    expect(farFitsSilhouette(h, buildingFarGeometry(h))).toBe(true);
+    const tower = [
+      ...house(4, 4),
+      ...quad([-1, 4, -1], [1, 4, -1], [1, 30, -1], [-1, 30, -1], WALL),
+      ...quad([-1, 4, 1], [1, 4, 1], [1, 30, 1], [-1, 30, 1], WALL),
+      ...quad([-1, 4, -1], [-1, 4, 1], [-1, 30, 1], [-1, 30, -1], WALL),
+      ...quad([1, 4, -1], [1, 4, 1], [1, 30, 1], [1, 30, -1], WALL),
+    ];
+    expect(farFitsSilhouette(tower, buildingFarGeometry(tower))).toBe(false);
+  });
+
+  it('draws two rows back to back as two halves, each with its own ridge', () => {
+    const shift = (tris: Tri[], dz: number): Tri[] => tris.map((t) => ({ ...t, p: t.p.map(([x, y, z]) => [x!, y!, z! + dz]) }));
+    // Steep roofs, so the notch between the ridges is too deep for one profile.
+    const pair = [...shift(house(3, 9), -4), ...shift(house(3, 9), 4)];
+    expect(farFitsSilhouette(pair, buildingFarGeometry(pair))).toBe(false);
+    const parts = fitBuildingFar(pair);
+    expect(parts).toHaveLength(2);
+    const ridges = parts!.flatMap((g: { roof: { positions: number[] } }) => g.roof.positions.filter((_: number, i: number) => i % 3 === 2 && Math.abs(g.roof.positions[i - 1]! - 9) < 1e-6));
+    expect(new Set(ridges.map((z: number) => Math.round(z)))).toEqual(new Set([-4, 4]));
+  });
+
+  it('fits a plain house whole, and gives up on a tower on a podium', () => {
+    expect(fitBuildingFar(house(5, 8))).toHaveLength(1);
+    const tower = [
+      ...house(4, 4),
+      ...quad([-1, 4, -1], [1, 4, -1], [1, 30, -1], [-1, 30, -1], WALL),
+      ...quad([-1, 4, 1], [1, 4, 1], [1, 30, 1], [-1, 30, 1], WALL),
+      ...quad([-1, 4, -1], [-1, 4, 1], [-1, 30, 1], [-1, 30, -1], WALL),
+      ...quad([1, 4, -1], [1, 4, 1], [1, 30, 1], [1, 30, -1], WALL),
+    ];
+    expect(fitBuildingFar(tower)).toBeNull();
+  });
+
+  it('faces every triangle outwards', () => {
+    const far = buildingFarGeometry(house(5, 8));
+    for (const g of [far.walls, far.roof]) {
+      for (let t = 0; t < g.indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => g.positions.slice(g.indices[t + k]! * 3, g.indices[t + k]! * 3 + 3));
+        const n = [0, 1, 2].map((i) => {
+          const u = b!.map((v: number, k: number) => v - a![k]!);
+          const w = c!.map((v: number, k: number) => v - a![k]!);
+          return u[(i + 1) % 3]! * w[(i + 2) % 3]! - u[(i + 2) % 3]! * w[(i + 1) % 3]!;
+        });
+        const centre = [0, 1, 2].map((i) => (a![i]! + b![i]! + c![i]!) / 3);
+        const out = [centre[0]!, centre[1]! - 4, centre[2]!];
+        expect(n[0]! * out[0]! + n[1]! * out[1]! + n[2]! * out[2]!).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+// A far rung's mean colour is snapped onto its biome's palette (#1132 FR2).
+describe('nearestSwatch', () => {
+  it('returns the palette swatch nearest in Lab, the swatch itself when on it', () => {
+    const swatches = [[0.5, 0.4, 0.3], [0.05, 0.1, 0.4], [0.9, 0.85, 0.7]];
+    expect(nearestSwatch([0.5, 0.4, 0.3], swatches)).toEqual([0.5, 0.4, 0.3]);
+    expect(nearestSwatch([0.45, 0.38, 0.3], swatches)).toEqual([0.5, 0.4, 0.3]);
+    expect(nearestSwatch([0.8, 0.8, 0.75], swatches)).toEqual([0.9, 0.85, 0.7]);
+  });
+});
+
+// `building-far` — the streamer asks only for far rungs that exist.
+describe('BUILDING_FAR_PATHS', () => {
+  it('lists exactly the building far rungs on disk', () => {
+    const onDisk = ['scenery/tier-d-osm', 'buildings/facades', 'buildings/terraces'].flatMap((dir) =>
+      fs
+        .readdirSync(path.join(process.cwd(), 'public', 'assets', dir))
+        .filter((f) => /^d-osm-.*\.far\.glb$/.test(f))
+        .map((f) => `${dir}/${f.replace(/\.far\.glb$/, '')}`),
+    );
+    expect([...BUILDING_FAR_PATHS].sort()).toEqual(onDisk.sort());
   });
 });

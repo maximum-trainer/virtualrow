@@ -2648,6 +2648,34 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
 
+### Far buildings as walls and a roof (`building-far`, 2026-12-22, tri1, osmcap, bf1-bf4)
+
+Triangles per model (tri1, a lab-only probe, not committed) showed the OSM
+buildings as the largest share on phone-chase-low: about a thousand in
+view, 236k of 669k scenery triangles, drawn at every distance. Capping them
+at 800 m (osmcap) cut phone-chase-low by 0.28 ms and chase-bridge-midday by
+0.74 ms, so they were worth a far form.
+
+`build-scenery-far.mjs --buildings` bakes one per OSM kit building in all
+three builds (tier-d-osm, facades, terraces): walls to each long side's own
+eaves, a roof profile up to the band where the building reaches its full
+height, gable or hipped ends, in the mean wall and roof colours snapped to
+the tier-d-osm palette. A far rung is kept only where its front and side
+silhouettes overlap the building's by 85 % (`farFitsSilhouette`), whole or
+as two halves (back-to-back terraces). The first pass (bf1, one bounding box
+with a ridge along the longer side) was cheaper but wrong: ridges across
+the gables, towers and steeples as pyramids, roofs paled by floors and
+sills. The silhouette check caught those (bf2). The roof profile and the
+halves (bf3) bring most models back; the churches and industrial-medium
+keep their mesh.
+
+The mesh draws to 150 x the building's radius, in [600, 1500] m; the box
+from there to 20 km. bf3/bf4: phone-chase-low 1.512 -> 1.336 ms GPU,
+chase-bridge-midday 4.073 -> 3.485, chase-bank-golden 2.935 -> 2.733,
+side-bank-overcast 2.903 -> 2.806 (pixel-identical); the phone chase and
+start are level. Far rows read the same; in golden light their rooflines are
+a touch lighter.
+
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
 Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/

@@ -152,3 +152,17 @@ export const treelineFarDistances = (): { meshMetres: number; farMetres: number;
   farMetres: BACKDROP_DRAW_METRES,
   farStartMetres: TREELINE_MESH_METRES * (1 - TREE_CROSSFADE_SHARE),
 });
+
+/** `building-far` — how far a building's far box draws: as far as the camera sees. */
+export const BUILDING_FAR_METRES = 20_000;
+
+/**
+ * `building-far` — an OSM kit building of footprint radius `radius` m draws
+ * its mesh until it is about 14 px wide on a phone (150 × its radius, in
+ * [600, 1500] m: a 1 m window is under 2 px there), then its far box (`<id>.far.glb`, 10-14 triangles) out to
+ * {@link BUILDING_FAR_METRES}, the two crossfaded as a tree's are. Pure.
+ */
+export const buildingFarDistances = (radius: number): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const meshMetres = Math.min(1500, Math.max(600, Math.round(150 * radius)));
+  return { meshMetres, farMetres: BUILDING_FAR_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
+};
