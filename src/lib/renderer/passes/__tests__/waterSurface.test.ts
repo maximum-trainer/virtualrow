@@ -746,3 +746,46 @@ describe('water-caustics-shallow', () => {
     expect(water).toContain('* inWater * inWater * shallow);');
   });
 });
+
+// `water-glint-crests` — `water-glint`'s points are one round dot a cell,
+// cells at least GLINT_CELL_M. Right under the phone's camera a 6 cm cell is
+// tens of pixels, and the dots read as discs of snow on the water
+// (reports/gfx/svp153, course 153, 0.05-0.45). There the ripples themselves
+// are resolved: their facets catch the sun as thin crescents. Where a cell
+// grows past GLINT_DOT_PX the dots give way to a sharp highlight on the
+// rippled normal.
+describe('water-glint-crests', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_GLINT_CRESTS: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-glint-crests').flags)).toContain(
+      'const WATER_GLINT_CRESTS: bool = true;\n',
+    );
+  });
+
+  it('fades the dots by the cell\'s size on screen, not at all with the flag off', () => {
+    expect(water).toContain('let cellPx = glintCell / max(glintFootprint, 1e-6);');
+    expect(water).toContain('let crestShare = select(0.0, smoothstep(GLINT_DOT_PX.x, GLINT_DOT_PX.y, cellPx), WATER_GLINT_CRESTS);');
+    expect(water).toContain('* GLINT_GAIN * dotMask * (1.0 - crestShare)');
+    const px = /const GLINT_DOT_PX = vec2<f32>\(([0-9.]+), ([0-9.]+)\);/.exec(water);
+    // Rendered pixels: the phone renders under its screen and scales up
+    // (~2.6×), so a dot of 3-4 of them is a disc on screen (gc1: 10-20 px
+    // changed nothing there; gc2: 3-6). Under 3 the dots are the points they
+    // stand for.
+    expect(Number(px?.[1])).toBeGreaterThanOrEqual(3);
+    expect(Number(px?.[2])).toBeGreaterThan(Number(px?.[1]));
+  });
+
+  it('puts a sharper lobe on the rippled normal in their place, inside the glint', () => {
+    expect(water).toContain('+ GLINT_CREST_GAIN * crestShare * pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER * GLINT_CREST_SHARPEN)');
+    const sharpen = Number(/const GLINT_CREST_SHARPEN = ([0-9.]+);/.exec(water)?.[1]);
+    const sharpenDots = Number(/const GLINT_SHARPEN = ([0-9.]+);/.exec(water)?.[1]);
+    expect(sharpen).toBeGreaterThan(sharpenDots);
+    const at = water.indexOf('let crestShare =');
+    expect(at).toBeGreaterThan(water.indexOf('if (WATER_GLINT) {'));
+    expect(at).toBeLessThan(water.indexOf('let glintNear ='));
+  });
+});
