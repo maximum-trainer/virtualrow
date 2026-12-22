@@ -1984,6 +1984,7 @@ this group as they are.
 | `water-short-crests` | low | The river's parallel stripes of sky break into patches | +0.02 ms; A/B ab-32 |
 | `water-ssr-low` | basic | The low tiers' water mirrors the bank, not the sky alone | +0.14 ms phone low; A/B ab-34 |
 | `bloom-quarter` | basic | The bloom pyramid starts at a quarter of the frame | -0.035 to -0.046 ms, no visible change |
+| `life-lod` | basic | Figures and birds past 45 m draw from their LOD1 | -0.014 to -0.022 ms, pixel-identical |
 
 The first two change no pixel and could go to group 1. `water-ssr-low`
 spends half of what `building-far` saves on the low tier, so the two are
@@ -2669,6 +2670,25 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 237 chase survey): +0.000 / +0.005 / +0.035 / +0.008 ms at 25 / 55 / 75 /
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
+
+### Figures and birds at a distance (`life-lod`, 2026-12-22, tri5, lifelod1)
+
+The per-model triangle probe (tri5) put the bank's figures at 7-10 % of the
+kit's triangles on the phone shots: a figure is ten parts and ~7,700
+triangles, each part under the LOD builder's 1,500 threshold, and figures
+and birds are dynamic instances that never meet the static cull grid that
+picks an LOD1 anyway. Figure parts now get an LOD1 from 600 triangles, and
+with the flag `sceneLife` splits each frame's instances at 45 m from the
+boat (`splitByDistance`), the far ones drawn from the LOD1. 29-38k
+triangles fewer, kit pass -0.014 to -0.022 ms, no visible change.
+
+**A build hazard found on the way (fixed, `claude/fix-build-of-regex`).**
+The minifier named `PIER_SPACING_METRES` `of`, and Vite's import scanner
+read `for(let V=of/2;…)` as `for … of` followed by a regex, failing the
+production build with a parse error far from the cause. Any change that
+moves the minifier's names can set it off; the pier loop now halves with
+`0.5 *`. Found by dumping the chunk and bisecting it with acorn and
+es-module-lexer.
 
 ### Faint dark specks on the dawn water from above (2026-12-22, open, smg1-4)
 
