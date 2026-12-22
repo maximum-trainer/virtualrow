@@ -2130,6 +2130,13 @@ Together about −0.05 ms on phone medium, a tenth of its water pass. The
 rest of the water is the look itself; the next room is in the march's
 step count, not tried yet.
 
+**The step count, tried (2026-12-22, st12/st20, not kept).** Twelve steps
+growing by 1.47 reach as far as twenty by 1.22 (214 against 238 first
+steps). Water −0.025 ms on phone low and −0.03 on phone medium, −0.055 on
+the desktop shots, but 10-12 % of the desktop pixels change and on the
+phone the near tree on the left loses its reflection: the coarser steps
+overshoot thin near objects. Not worth it at any tier.
+
 ### Golden hour on a phone went grey (2026-12-21)
 
 With the whole stack, a phone at golden hour drew a flat grey-white sky on
