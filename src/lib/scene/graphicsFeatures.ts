@@ -93,6 +93,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-far-calm',
   'water-diffuse-light',
   'water-caustics-warp',
+  'water-ssr-reach',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -312,6 +313,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Far water mirrors the sky as a calmer surface, the way a pixel of it averages many slopes: no regular bright and dark bands across the middle distance at a low sun',
   },
+  'water-ssr-reach': {
+    minTier: 'medium',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The banks, trees and bridge piers mirror in the water at full strength, not faded by how far the reflected ray had to travel',
+  },
   'water-caustics-warp': {
     minTier: 'low',
     phase: 4,
@@ -513,6 +520,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-far-calm': partial['water-far-calm'] === true,
   'water-diffuse-light': partial['water-diffuse-light'] === true,
   'water-caustics-warp': partial['water-caustics-warp'] === true,
+  'water-ssr-reach': partial['water-ssr-reach'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
