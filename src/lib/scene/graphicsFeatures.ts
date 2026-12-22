@@ -393,13 +393,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'scrub-far': {
     minTier: 'medium',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The alder scrub (7 m across) draws to 400 m and hands over to a far rung like a tree, instead of dissolving into dots at 250 m',
   },
   'low-far-trees': {
     minTier: 'basic',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Basic and low draw the 26-triangle far tree rung to 900 m (540 m at their View distance) instead of no trees past 240 m',
   },
   'life-lod': {
