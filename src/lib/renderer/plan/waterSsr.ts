@@ -34,6 +34,20 @@ export const SSR_EDGE_FADE = 0.08;
  * march counts a hit only within twice the step that reached it.
  */
 export const SSR_TIGHT_PER_STEP = 2;
+/**
+ * `water-ssr-reach` — the share of the march after which a hit starts to
+ * fade. The linear fade over every step left a bank or a bridge pillar,
+ * reached after many growing steps, at a third to a half of its strength
+ * (reports/gfx/rf1-rf3); the fade only has to hide the march running out.
+ */
+export const SSR_REACH_FADE_FROM = 0.75;
+const smoothstep = (lo: number, hi: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+  return t * t * (3 - 2 * t);
+};
+/** A hit's weight for the step `i` that found it (the tight march's twin). */
+export const ssrStepWeight = (i: number, reach: boolean): number =>
+  reach ? 1 - smoothstep(SSR_REACH_FADE_FROM, 1, (i + 1) / SSR_STEPS) : 1 - i / SSR_STEPS;
 export const SSR_TIGHT_MIN_M = 0.25;
 export const ssrTightThickness = (step: number): number => Math.max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M);
 
@@ -132,6 +146,7 @@ fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
   return vec4<f32>(0.0);
 }
 const SSR_TIGHT_PER_STEP: f32 = ${SSR_TIGHT_PER_STEP.toFixed(3)};
+const SSR_REACH_FADE_FROM: f32 = ${SSR_REACH_FADE_FROM.toFixed(3)};
 const SSR_TIGHT_MIN_M: f32 = ${SSR_TIGHT_MIN_M.toFixed(3)};
 const SSR_STEP_PER_M: f32 = ${SSR_STEP_PER_M.toFixed(3)};
 fn ssrFirstStep(camDist: f32) -> f32 {
@@ -154,7 +169,7 @@ fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
     let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
     if (behind > 0.0 && behind < max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)) {
       let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / SSR_EDGE_FADE;
-      let w = clamp(edge, 0.0, 1.0) * (1.0 - f32(i) / f32(SSR_STEPS));
+      let w = clamp(edge, 0.0, 1.0) * select(1.0 - f32(i) / f32(SSR_STEPS), 1.0 - smoothstep(SSR_REACH_FADE_FROM, 1.0, f32(i + 1u) / f32(SSR_STEPS)), WATER_SSR_REACH);
       return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, w);
     }
     step = step * SSR_GROWTH;
