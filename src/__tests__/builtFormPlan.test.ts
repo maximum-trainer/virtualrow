@@ -62,6 +62,15 @@ describe('planBuiltForm (#765)', () => {
     expect(out.summary).toMatchObject({ near: 2, mid: 2 });
   });
 
+  // #729 FR6 — the footprint loop measures each footprint's distance to the
+  // course once and hands it to the water test: the clearance edge is where
+  // that shared distance decides.
+  it('drops a building inside the water clearance and keeps one just past it', () => {
+    // A 4 m half-width shed clears the course at 30 + 4 = 34 m from its centre.
+    const out = plan(form({ footprints: [shed(33.5, 0), shed(34.5, 0), shed(-33.5, 100), shed(-34.5, 100)] }));
+    expect(out.buildings.map((b) => b.x).sort((a, b) => a - b)).toEqual([-34.5, 34.5]);
+  });
+
   it('keeps buildings off the water (FR7)', () => {
     const lake = square(300, 0, 100);
     const mask = buildLandCoverMask({ bounds: { minX: -3000, minZ: -3000, maxX: 3000, maxZ: 3000 }, features: [], water: [square(-300, 0, 60)] });
