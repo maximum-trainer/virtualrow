@@ -190,6 +190,21 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  // The wake follows the boat's mean path (`placement.world`), the drawn hull
+  // its surge too: the shade lagged the hull by up to a metre mid-stroke, a
+  // dark blob past the stern from the chase camera (reports/gfx/sh4).
+  it('hull-contact: puts the shade where the hull is drawn, not on the wake\'s path', () => {
+    const { uniforms, writes } = build('extra-high');
+    writes.mockClear();
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, 0, { x: 3.2, z: 4.9 });
+    const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+    const data = Array.from(call![2] as Float32Array);
+    expect(data[48]).toBeCloseTo(3.2, 5);
+    expect(data[49]).toBeCloseTo(4.9, 5);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
   it('stamps the wake ring with the speed-scaled strength it is given (#1166)', () => {
     const packed = (strength: number): number[] => {
       const { uniforms, writes } = build('extra-high');
