@@ -514,7 +514,7 @@ export const createRideScene = async (
     distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true, barkNatural: opts.graphicsFeatures?.['bark-natural'] === true, rampTurf: opts.graphicsFeatures?.['ramp-turf'] === true, bakedAo: opts.graphicsFeatures?.['baked-ao'] === true,
     facades: opts.graphicsFeatures?.['kit-facades'] === true,
     ridges: opts.graphicsFeatures?.['kit-ridges'] === true,
-    treeline: opts.graphicsFeatures?.['treeline-cards'] === true ? 'cards' : opts.graphicsFeatures?.['kit-treeline'] === true, woodhill: opts.graphicsFeatures?.['kit-woodhill'] === true, bridgeDetail: opts.graphicsFeatures?.['kit-bridge-detail'] === true, launchHull: opts.graphicsFeatures?.['kit-launch-hull'] === true,
+    treeline: opts.graphicsFeatures?.['treeline-cards'] === true ? 'cards' : opts.graphicsFeatures?.['kit-treeline'] === true, woodhill: opts.graphicsFeatures?.['woodhill-cards'] === true ? 'cards' : opts.graphicsFeatures?.['kit-woodhill'] === true, bridgeDetail: opts.graphicsFeatures?.['kit-bridge-detail'] === true, launchHull: opts.graphicsFeatures?.['kit-launch-hull'] === true,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },

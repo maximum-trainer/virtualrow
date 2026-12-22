@@ -123,6 +123,29 @@ describe('sceneryAssetDirFor (treeline-cards)', () => {
   });
 });
 
+// `woodhill-cards`: the wooded hillside as leaf cards over solid cores
+// (scripts/build-woodhill-cards.mjs); `kit-woodhill`'s smooth crowns read as
+// a pile of green balls on the phone (svp237).
+describe('sceneryAssetDirFor (woodhill-cards)', () => {
+  const none = new Set<string>();
+  const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+
+  it('loads the woodhill from its card build while the flag is on, over kit-woodhill', () => {
+    expect(sceneryAssetDirFor('f11-hillside-wooded', false, none, false, false, false, 'cards')).toBe('backdrop/woodhill-cards');
+    expect(sceneryAssetDirFor('f11-hillside-wooded', false, none, false, false, false, true)).toBe('backdrop/woodhill');
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, false, 'cards')).toBe('scenery/tier-f');
+  });
+
+  it('serves every rung the kit has, and names the shared atlas from its folder', () => {
+    for (const f of readdirSync(join(assets, 'scenery/tier-f')).filter((n) => n.startsWith('f11-hillside-wooded.'))) {
+      expect(readdirSync(join(assets, 'backdrop/woodhill-cards'))).toContain(f);
+    }
+    const glb = readFileSync(join(assets, 'backdrop/woodhill-cards', 'f11-hillside-wooded.glb'));
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as { images: { uri: string }[] };
+    expect(new URL(json.images[0]!.uri, 'https://x/a/backdrop/woodhill-cards/f11-hillside-wooded.glb').pathname).toBe('/a/flora/leaf-cards.png');
+  });
+});
+
 describe('sceneryAssetDirFor (kit-treeline)', () => {
   const none = new Set<string>();
 
