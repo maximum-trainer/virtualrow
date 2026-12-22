@@ -101,6 +101,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'embankment-scrub',
   'water-glint-crests',
   'woodhill-cards',
+  'water-canal-olive',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -331,6 +332,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Wooded hills read as a wood of leaves, not a pile of smooth green balls',
+  },
+  'water-canal-olive': {
+    minTier: 'basic',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Canal water reads as a dull olive-brown green, not the bright lawn green of a saturated tint',
   },
   'water-glint-crests': {
     minTier: 'low',
@@ -577,6 +584,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'embankment-scrub': partial['embankment-scrub'] === true,
   'water-glint-crests': partial['water-glint-crests'] === true,
   'woodhill-cards': partial['woodhill-cards'] === true,
+  'water-canal-olive': partial['water-canal-olive'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
