@@ -3385,9 +3385,15 @@ na-east, boreal, mediterranean, continental, oceanic, other) and swaps each
 generic tree for local ones, for the bank trees and the woods' trees.
 Lab (rt-1, rt-277): +0.01-0.04 ms, +6-23k triangles (the new species are a
 little heavier); the canal at 277 shows mixed crowns where it had a row of
-like oaks. No recorded Mediterranean or US-south course exists for the lab;
-unit tests cover those climates. Experimental, from basic. Next: a
-recorded course in Italy or Texas for the lab, and tropical broadleaves.
+like oaks. Recorded for the lab since: 72 (Benderson Park, Sarasota) and 243 (Tiber
+above Rome). rt-72 and rt-243: live oaks and a palm in Florida, olive and
+stone pine crowns on the Tiber, and cheaper there (-5k to -35k triangles,
+-0.01 to -0.04 ms). Experimental, from basic. Next: tropical broadleaves.
+
+Found on the way: on 243 the Tiber reads as open water to the horizon,
+with trees standing in it, with or without the flag. The water shape for
+that course is wrong somewhere (recorded water, or the polygon pass);
+its own item.
 
 ## Risks
 
