@@ -174,7 +174,7 @@ describe('resolveGraphicsFeatures', () => {
 describe('graduated defaults (group 1 of the proposal)', () => {
   it('turns each ready flag on from its minTier and never below it', () => {
     const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
-    expect(ready.length).toBe(15);
+    expect(ready.length).toBe(16);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
@@ -191,9 +191,9 @@ describe('browser access', () => {
     const host = { location: { search: '?review=1&gfx=scenery-pbr,-taa' }, localStorage: storage };
     expect(readUrlGraphicsFeatureSpec(host)).toBe('scenery-pbr,-taa');
     expect(readStoredGraphicsFeatureSpec(host)).toBe('taa');
-    // On top of the tier's graduated defaults: the build adds sky-ibl and
-    // the URL scenery-pbr (and takes back the stored taa).
-    const tierDefaults = enabledGraphicsFeatures(graphicsFeaturesForTier('high'));
+    // On top of the tier's graduated defaults: the build adds sky-ibl, the
+    // URL scenery-pbr and takes taa off.
+    const tierDefaults = enabledGraphicsFeatures(graphicsFeaturesForTier('high')).filter((id) => id !== 'taa');
     expect(new Set(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags))).toEqual(
       new Set([...tierDefaults, 'scenery-pbr', 'sky-ibl']),
     );

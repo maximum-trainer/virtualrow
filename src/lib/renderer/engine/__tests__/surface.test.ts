@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, UPSCALE_MAX_DPR, UPSCALE_MAX_PIXELS, withDprCap } from '../surface';
 import { tierCapsFor } from '../tierCaps';
+import { antialiasWithTaa, taaOn } from '../msaa';
+import { graphicsFeaturesForTier } from '../../../scene/graphicsFeatures';
 import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
@@ -193,7 +195,8 @@ describe('the engine sizes its canvas by the dpr (FR1, FR4)', () => {
       // The canvas's own size: the same as the scene's without upscale-sharp.
       outputWidth: 640,
       outputHeight: 480,
-      antialias: tierCapsFor('high').antialias,
+      // `taa` is graduated from medium up: it stands in for the tier's MSAA.
+      antialias: antialiasWithTaa(tierCapsFor('high').antialias, taaOn(graphicsFeaturesForTier('high'))),
       // #1187 FR5 — the governor has taken no step yet.
       renderScale: 1,
       governorSteps: 0,

@@ -1974,6 +1974,13 @@ GPU +0.02 to +0.06 ms (phone low 0.96 -> 1.02 ms, phone medium 1.68 ->
 dark-blue sky band; the regular water stripes break up. Needs, before
 merging: a person's yes, and the visual baselines re-recorded.
 
+`taa` as a second step (branch `claude/graphics-graduate-taa`, on top of
+the first; reports/gfx/grad2): from medium up it replaces 4x MSAA. The
+MSAA test keeps the MSAA path with `taa` pinned off and a new test holds
+the single-sample default. Shipped look against both steps: high
+-0.06 to -0.10 ms, medium -0.006 to -0.019, low +0.04 (low has no
+`taa`). So with `taa` the graduation pays for itself from medium up.
+
 **2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
 `water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
