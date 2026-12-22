@@ -281,7 +281,7 @@ describe('the ripples show in the near water (water-scatter)', () => {
     const at = water.indexOf('if (WATER_SCATTER && camDist < SCATTER_FAR_M) {');
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
-    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * graze * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
   });
 
   it('stays a modulation: never black, never more than half again as bright', () => {
@@ -536,7 +536,7 @@ describe('water-diffuse-light', () => {
     const floor = Number(/const DIFFUSE_SCATTER_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
     expect(floor).toBeGreaterThan(0);
     expect(floor).toBeLessThan(1);
-    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * graze * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
   });
 
   it('lets a low sun into the water by its elevation: none at dusk, all of it high up', () => {
@@ -607,5 +607,48 @@ describe('water-caustics-warp', () => {
       'let cw = select(vec2<f32>(0.0), (vec2<f32>(waterNoise(cq + vec2<f32>(17.3, 4.1)), waterNoise(cq + vec2<f32>(2.9, 23.7))) - 0.5) * 2.0 * CAUSTIC_WARP_M, WATER_CAUSTICS_WARP);',
     );
     expect(water).toContain('let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);');
+  });
+});
+
+// `water-scatter-graze` — the scatter shades a wave by its slope along the
+// view: light through a thin crest, seen along the water. Looking down at
+// it (the phone's high chase camera near the boat) the path through a
+// crest hardly changes, yet the term embossed every wave into a rocky
+// floor (reports/gfx/lo1: the largest share of the near-water lumps).
+describe('water-scatter-graze', () => {
+  const water = read('water.wgsl');
+  const graze = () => {
+    const m = /const SCATTER_GRAZE = vec2<f32>\(([0-9.]+), ([0-9.]+)\);/.exec(water);
+    return [Number(m?.[1]), Number(m?.[2])] as const;
+  };
+  const smoothstep = (lo: number, hi: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+    return t * t * (3 - 2 * t);
+  };
+  const share = (elevationDeg: number) => {
+    const [lo, hi] = graze();
+    return 1 - smoothstep(lo, hi, Math.sin((elevationDeg * Math.PI) / 180));
+  };
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SCATTER_GRAZE: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-scatter-graze').flags)).toContain(
+      'const WATER_SCATTER_GRAZE: bool = true;\n',
+    );
+  });
+
+  it('keeps the full term along the water and none looking steeply down', () => {
+    expect(share(5)).toBe(1);
+    expect(share(12)).toBe(1);
+    expect(share(50)).toBe(0);
+    expect(share(70)).toBe(0);
+    expect(share(25)).toBeGreaterThan(0);
+    expect(share(25)).toBeLessThan(1);
+  });
+
+  it('scales the scatter by it, and by 1 with the flag off', () => {
+    expect(water).toContain('let graze = select(1.0, 1.0 - smoothstep(SCATTER_GRAZE.x, SCATTER_GRAZE.y, v.y), WATER_SCATTER_GRAZE);');
   });
 });
