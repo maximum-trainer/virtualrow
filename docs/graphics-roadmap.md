@@ -3139,6 +3139,45 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   "Show the result". Pages for the open art calls (`water-flat-strip`,
   `low-sun-lift`, dusk metering) are in `reports/gfx/decide/`.
 
+## Phase 7: after the survey (added 2026-12-22)
+
+Every recorded course that imports (1, 61, 153, 179, 237, 257, 277)
+surveys clean with the full spec. The planned flags are built, folded into
+the engine or dropped. What is left, by what it needs:
+
+**Needs a decision.**
+- Graduation: which experimental flags join the Graphics quality setting
+  (table "2a" above, plus `bank-fringe`). Until then a user sees none of
+  this work.
+- `kit-textured`, `terrain-splat`: textures on kit models and ground break
+  the art direction's palette and no-texture rules (#1132). The next
+  visible jump in the scenery is here.
+
+**Needs a phone.**
+- `dynamic-resolution`: the governor exists; its steps and hold times want
+  a real Adreno/Mali device and a 10-minute thermal run.
+- A phone tier in `RENDER_BUDGET`, measured on that device.
+- TWA packaging and the download budget (KTX2, a per-route cap).
+
+**Buildable, larger than a flag.**
+- The rower figure (`crew_body.py`). It shades correctly (skin 155-193 across
+  a forearm on phone medium) but reads as a mannequin: tube limbs, a blank
+  face, a vest with no folds. A sculpted body with a seam-free skin, hands
+  that close round the handles and a few face planes would be the biggest
+  gain in the one object always on screen. It is kit work (GLB-first),
+  needs the rig's node contract (`public/assets/boat/README.md`) kept, and
+  is weeks, not a session.
+- Waterline grass as geometry: blade cards are sub-pixel at bank distance
+  (`bank-grass`). It needs a clump-silhouette tile, as the tree cards are.
+  `bank-fringe` paints the band meanwhile.
+
+**Checked and not needed.** Drawing the sky last (fails on the horizon
+blend), a shorter SSR march (loses near reflections), the eight-tap
+upscale (bandwidth bound), the far tower blocks on the Charles (full
+models in haze), the near-water specks on 257 and phone-start (ripples
+mirroring the sky), the white hull (the gelcoat mirrors the sky evenly;
+the bow ball is there).
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
