@@ -55,7 +55,8 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
     for (const id of ids) {
       const cards = json(path.join(CARDS, `${id}.glb`));
       const cad = json(path.join(kitDir(id), `${id}.glb`));
-      expect(cards.images?.map((i) => i.uri)).toEqual(['../leaf-cards.png']);
+      // `bank-grass` — the grass margin's cards sample its own tuft, not the leaf atlas.
+      expect(cards.images?.map((i) => i.uri), id).toEqual([id === 'f48-grass-margin' ? '../grass-tuft.png' : '../leaf-cards.png']);
       const leaves = (cards.materials ?? []).filter((m) => m.extras?.leaf === true);
       expect(leaves.length, id).toBeGreaterThan(0);
       for (const m of leaves) expect(m.extras?.card, `${id} ${m.name}`).toBe(true);

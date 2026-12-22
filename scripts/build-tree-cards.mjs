@@ -197,7 +197,7 @@ const buildRung = async (id, cad, habit, rung) => {
   const glb = Buffer.from(await io.writeBinary(doc));
   // The atlas lives once beside the kit, not inside every GLB.
   const json = readJson(glb);
-  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) {
@@ -340,7 +340,7 @@ const buildReedRung = async (id, cad, reed, count) => {
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
   const glb = Buffer.from(await io.writeBinary(doc));
   const json = readJson(glb);
-  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };

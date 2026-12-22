@@ -45,6 +45,8 @@ import {
   sceneryDrawDistanceAt,
   sceneryDrawDistanceFor,
   sceneryShadowDistanceFor,
+  SCRUB_TREE_IDS,
+  TREE_CROSSFADE_SHARE,
   treeDistancesFor,
   treelineFarDistances,
   buildingFarDistances,
@@ -188,6 +190,8 @@ export interface SceneryLoaderDeps {
   treelineFar?: boolean | undefined;
   /** `treeline-far-near` — the strips' crowns from 250 m (`TREELINE_NEAR_MESH_METRES`). */
   treelineFarNear?: boolean | undefined;
+  /** `scrub-far` — the alder scrub draws and hands over like a kit tree. */
+  scrubFar?: boolean | undefined;
   /** `life-lod` — fetch the figures' and birds' LOD1s (`lod1Wanted`). */
   lifeLod?: boolean | undefined;
   /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
@@ -226,11 +230,34 @@ export const usesBuildingAtlas = (id: string): boolean => id.startsWith('d-osm-'
 
 export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
 
+/**
+ * The loader's distance rules in one place: how far a model's mesh draws,
+ * how far it shows at all, and the band its far rung covers (null: none).
+ * A kit tree takes the tier's band; with `scrubFar` (`scrub-far`) the alder
+ * scrub keeps its 250 m mesh and its far rung takes over from where that
+ * mesh starts to fade. Pure.
+ */
+export const loaderDistanceRules = (
+  scrubFar: boolean,
+  trees: { meshMetres: number; farMetres: number; farStartMetres: number },
+  distanceTier?: string,
+) => {
+  const drawFor = (id: string): number => sceneryDrawDistanceAt(id, distanceTier);
+  const farBand = (id: string): { startMetres: number; drawMetres: number } | null => {
+    if (trees.farMetres <= 0) return null;
+    if (sceneryDrawDistanceFor(id) === TREE_DRAW_METRES) return { startMetres: trees.farStartMetres, drawMetres: trees.farMetres };
+    if (scrubFar && SCRUB_TREE_IDS.has(id)) return { startMetres: drawFor(id) * (1 - TREE_CROSSFADE_SHARE), drawMetres: trees.farMetres };
+    return null;
+  };
+  return { drawFor, farBand, visibleFor: (id: string): number => farBand(id)?.drawMetres ?? drawFor(id) };
+};
+
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
-  const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
+  const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier);
+  const drawDistanceFor = rules.drawFor;
   /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
   const ownFarWanted = (id: string, dir: string): boolean =>
     (deps.treelineFar === true && id === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
@@ -426,7 +453,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       : undefined;
     // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
     // last (it is a couple of KB) so the first frame is unchanged.
-    const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
+    const hasFar = !!entry?.far && rules.farBand(base) !== null;
     // `treeline-far` / `building-far` — a strip's row of crowns, a building's box.
     const stripFar = ownFarWanted(base, dir);
     const far = hasFar
@@ -506,8 +533,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.far.indices,
               colors: decoded.far.colors,
               uvs: decoded.far.uvs,
-              startMetres: ownFarDistances(id, decoded)?.farStartMetres ?? treeDistances.farStartMetres,
-              drawMetres: ownFarDistances(id, decoded)?.farMetres ?? treeDistances.farMetres,
+              startMetres: ownFarDistances(id, decoded)?.farStartMetres ?? rules.farBand(id)?.startMetres ?? treeDistances.farStartMetres,
+              drawMetres: ownFarDistances(id, decoded)?.farMetres ?? rules.farBand(id)?.drawMetres ?? treeDistances.farMetres,
             },
           }
         : {}),
@@ -561,7 +588,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   };
   /** #1184 FR1 — how far a model draws at all: a kit tree to its far rung on tiers that draw one. */
   const visibleDistanceFor = (id: string): number =>
-    treeDistances.farMetres > 0 && sceneryDrawDistanceFor(id) === TREE_DRAW_METRES ? treeDistances.farMetres : drawDistanceFor(id);
+    rules.visibleFor(id);
   return {
     drawDistanceFor,
     visibleDistanceFor,

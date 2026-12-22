@@ -3055,6 +3055,31 @@ far rung now drops only cells wholly nearer than its start
 (f12fa225; `claude/fix-far-rung-cells` off `dev`): it restores what #1184
 FR1 states, a handover that "neither doubles nor thins the crown".
 
+### Scrub dissolving into dots (`scrub-far`, 2026-12-22)
+
+`phone-start-medium` showed whole crowns on the hill across the lake as a
+screen door of dots, with `taa` on or off. Painting the fading pixels by
+their model's draw limit (dot5) put them all on the 250 m detail rung:
+`e09-alder-scrub`, filed as detail by its name though it stands 7 m
+across. It faded over 200-250 m with nothing to take over, and a capture
+or a still frame catches it mid-fade. (`taa` cannot smooth it: where the
+dots are sparse, the neighbourhood clamp pulls each background pixel's
+history back to background.)
+
+`scrub-far` gives it a far rung (`build-scenery-far.mjs` now bakes one,
+26 triangles) that takes over from where its 250 m mesh starts to fade,
+out to the tier's far-tree distance; the mesh and its shadow stay detail.
+Drawn to 400 m as a full mesh instead (sf1) it cost up to +740k
+triangles and +0.9 ms on the desktop shots. As a far rung (sf3): within
+noise on every shot, at most +17k triangles; the hill reads as scrub
+instead of dots. With `far-cards` the scrub's card crown is 800
+triangles and the same flag costs up to +0.49 ms (sf2), so the two
+together want a lighter scrub card rung first.
+
+Found on the way: `db666fa0` had swapped the image line of the tree and
+reed card builders, so `bank-grass` shipped sampling the leaf atlas and
+the tree builder failed. Fixed in b543821b; the card test names the tuft.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`

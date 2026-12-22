@@ -57,6 +57,14 @@ const mainTrees = fs
   .filter((id) => (wantsFarRung as (id: string) => boolean)(id));
 
 describe('far tree rung (#1184 FR1)', () => {
+  it('`scrub-far`: the alder scrub, a 7 m bush, is a tree here; bramble and reed stay ground cover', () => {
+    const wants = wantsFarRung as (id: string) => boolean;
+    expect(wants('e09-alder-scrub')).toBe(true);
+    expect(wants('e09-alder-scrub-autumn')).toBe(true);
+    expect(wants('e11-reed-bed-clump')).toBe(false);
+    expect(wants('e13-mown-bank-grass')).toBe(false);
+  });
+
   it('sits beside every kit tree that has leaves', () => {
     expect(mainTrees.length).toBeGreaterThan(20);
     const missing = mainTrees.filter((id) => !fs.existsSync(path.join(TIER_E, `${id}.far.glb`)) && leafColours(readJson(path.join(TIER_E, `${id}.glb`))).length > 0);
