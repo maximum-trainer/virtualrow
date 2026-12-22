@@ -2216,6 +2216,7 @@ midday unchanged). The body's greying stays on the direct share alone.
 Dusk and golden lose the blotches and read as dark water mirroring a gold
 sky; from the high camera at dawn the water goes flatter, as it should with
 no sun in it (el1/el2; water pass within noise).
+Frame pacing after it (pace20): 5/5.
 
 ### Phase 7: Measurement upgrades, when needed
 
