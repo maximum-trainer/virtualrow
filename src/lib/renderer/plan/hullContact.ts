@@ -36,6 +36,17 @@ export const hullWaterlineDistance = (along: number, side: number): number => {
 export const hullContactShade = (along: number, side: number): number =>
   1 - HULL_CONTACT_DARK * (1 - smoothstep(0, HULL_CONTACT_M, hullWaterlineDistance(along, side)));
 
+/**
+ * The shade over a reflection that is partly a mirror hit: the shade is the
+ * sky the hull hides, so where the reflection found the hull itself (SSR
+ * cover `mirrored`, 0..1) it gives way. At a low side view the white hull's
+ * own reflection lies inside the contact band (reports/gfx/hr2).
+ */
+export const hullContactOverMirror = (shade: number, mirrored: number): number => {
+  const m = Math.min(1, Math.max(0, mirrored));
+  return shade + (1 - shade) * m;
+};
+
 const f = (n: number): string => n.toFixed(4);
 
 export const HULL_CONTACT_WGSL = /* wgsl */ `
@@ -49,5 +60,9 @@ fn hullContactShade(along: f32, side: f32) -> f32 {
   let halfBeam = HULL_HALF_BEAM_M * sqrt(max(0.0, 1.0 - a * a));
   let d = length(vec2<f32>(max(abs(along) - HULL_HALF_LENGTH_M, 0.0), max(abs(side) - halfBeam, 0.0)));
   return 1.0 - HULL_CONTACT_DARK * (1.0 - smoothstep(0.0, HULL_CONTACT_M, d));
+}
+
+fn hullContactOverMirror(shade: f32, mirrored: f32) -> f32 {
+  return mix(shade, 1.0, clamp(mirrored, 0.0, 1.0));
 }
 `;
