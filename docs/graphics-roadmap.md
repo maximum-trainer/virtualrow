@@ -3168,7 +3168,15 @@ the engine or dropped. What is left, by what it needs:
   chase sits 7 m back; the cockpit looks forward, away from the rower).
 - Waterline grass as geometry: blade cards are sub-pixel at bank distance
   (`bank-grass`). It needs a clump-silhouette tile, as the tree cards are.
-  `bank-fringe` paints the band meanwhile.
+  `bank-fringe` paints the band meanwhile. The design: the f48 cards cut
+  from the reed tile (`REED_TILE` 11, `reedGen.mjs`), whose thin blades
+  average away. A grass tile would paint a tuft, near solid in its lower
+  half and splitting into blade tips above, so the mipped alpha keeps the
+  base and the tips go ragged. The 4 x 3 atlas (`leafAtlas.mjs`) has no
+  free slot: it needs a fourth row, which moves every card's v and so
+  rebuilds every card GLB (`build-tree-cards.mjs`, `build-treeline-cards.mjs`)
+  and grows the atlas by a third. Worth doing together with any other
+  atlas change, not alone.
 
 **Checked and not needed.** Drawing the sky last (fails on the horizon
 blend), a shorter SSR march (loses near reflections), the eight-tap
