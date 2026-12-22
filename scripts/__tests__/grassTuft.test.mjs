@@ -43,7 +43,7 @@ describe('the grass margin cards', () => {
     for (const q of blades) {
       expect(q.vTop).toBe(0);
       expect(q.vBottom).toBe(1);
-      expect(q.width).toBeGreaterThan((q.top - q.bottom) * 0.9);
+      expect(q.width).toBeGreaterThan((q.top - q.bottom) * 0.6);
     }
     const uv = quadMesh(blades, { u0: 0, tw: 1 }).uvs;
     expect(Math.min(...uv)).toBe(0);

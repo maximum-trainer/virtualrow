@@ -235,8 +235,8 @@ export const REEDS = {
     // Its own tuft texture, near solid at the base (`grassTuft.mjs`): the
     // reed tile's thin blades averaged away at bank distance.
     texture: GRASS_TUFT_URI,
-    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 1.1 },
-    rungs: { '': 14, '.lod0_hq': 22 },
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
   },
   // A grass tuft: blades only, in the kit's grass green.
   'f18-grass-tuft-clump': {
