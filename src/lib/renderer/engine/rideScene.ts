@@ -23,9 +23,10 @@ import {
   mat4LookAt,
   mat4Multiply,
 } from '../math/mat4';
-import { vec3 } from '../math/vec3';
+import { vec3, vec3Copy, vec3Scale } from '../math/vec3';
 import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
 import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
+import { bendAheadProgress, orientWaterEdges, startCameraSample } from './cameraTravel';
 import { type StartPose } from './startVisibility';
 import {
   NO_INSETS,
@@ -48,6 +49,7 @@ import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake, wakeLifetimeSec, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
+import { createWaterMotion } from './waterMotion';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { airborneOarDripCount, clearOarDrips, createOarSplashState } from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
@@ -56,6 +58,7 @@ import { createWaterPass, finishLineFor, type WaterPass } from '../passes/water'
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { createSkyPass } from '../passes/sky';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
+import { polygonRefineTriangleBudget } from '../plan/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
 import { buildRiverGuides } from '../plan/waterDebugLines';
@@ -621,6 +624,7 @@ export const createRideScene = async (
         shadow: shadowResources,
         graphics: opts.graphicsFeatures,
         polygons: polygonLakes,
+        refineMaxTriangles: polygonRefineTriangleBudget(tierCaps.polygonWaterMaxVertices),
       })
     : Promise.resolve(null);
   // #493 AC6 follow-up — publish the polygon-water render telemetry so a
@@ -663,8 +667,7 @@ export const createRideScene = async (
       ? opts.route.waterDetectionSummary
       : EMPTY_WATER_DETECTION_SUMMARY,
   );
-  // Polygon tessellation can be empty (all rings clipped away or
-  // malformed); fall back to the strip rather than drop water entirely.
+  // An empty lake tessellation (rings clipped away or malformed) falls back to the strip.
   const waterPassPending = polygonWaterPassPending.then(
     (polygonWater) =>
       polygonWater ??
@@ -679,8 +682,7 @@ export const createRideScene = async (
         edgesForProgress: stripEdgesForProgress, graphics: opts.graphicsFeatures, ...(opts.graphicsFeatures?.['water-open-edges'] === true ? { openWater: (x: number, z: number) => routeWaterWithBasins.contains(x, z) } : {}),
       }),
   );
-  // #890 FR3 — the buildings pass has been retired; its draw is now one
-  // of the kit-mesh instanced draws in `sceneryMeshPass`.
+  // #890 FR3 — buildings draw as kit meshes in `sceneryMeshPass`.
   const cloudsPassPending = cloudsDrawn(opts.tier, opts.graphicsFeatures)
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
@@ -708,10 +710,9 @@ export const createRideScene = async (
   const oarSplashPassPending = tierCaps.drawOarSplash
     ? createOarSplashPass({ device, format, frameUniforms, state: oarSplashState })
     : Promise.resolve(null);
-  // #1164 — puddle ring decals at each extraction, shared by every boat.
-  // Gated by the same tier cap as the short-lived oar-splash pass.
+  // #1164 — puddle decals at each extraction, every boat; #1602 FR4: only where the ripple field (FR2) is off.
   const puddleState = createPuddleDecalState();
-  const puddlePassPending = tierCaps.drawOarSplash
+  const puddlePassPending = tierCaps.drawOarSplash && tierCaps.rippleGridSize === 0
     ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
 
@@ -742,6 +743,7 @@ export const createRideScene = async (
     wakePass,
     oarSplashPass,
     puddlePass,
+    waterMotion,
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
@@ -754,15 +756,15 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
+    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }),
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures), exposureKey: exposureKeyFor(opts.graphicsFeatures) }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
 
-  // #894 FR4 — at extra-high the river water reflects what is drawn before
-  // it (bank, buildings, sprite flora): a capture of the frame so far runs
-  // just ahead of it. Lake polygons keep the sky reflection.
+  // #894 FR4 / #1134 — from medium up the water (river and, #1599, lakes) reflects a
+  // capture of what is drawn before it; #1602 its ripple patch is connected after.
   const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
   const waterSsrCapture =
     tierCaps.drawWaterSsr && reflectingWater
@@ -771,9 +773,10 @@ export const createRideScene = async (
         )
       : null;
   targets.connectSsr(waterSsrCapture);
+  waterMotion.connect(waterPass);
 
   // `water-reflections` — the opaque kit ahead of the SSR capture (`framePasses.ts`).
-  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
+  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterMotionPasses: waterMotion.passes, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
   const waterReflections = opts.graphicsFeatures?.['water-reflections'] === true;
   const reflectKit = kitReflects(waterReflections, passSet);
   sceneryMeshPass.setTranslucentDeferred(reflectKit);
@@ -988,20 +991,6 @@ export const createRideScene = async (
     }
     if (holdFrame && !heldFrame) heldFrame = { time: frame.time, ride: rideFrame };
     if (!holdFrame) heldFrame = null;
-    // #1142 FR5 — the stroke coach follows the live split and rate.
-    if (loader.strokeMonitorMeshIds.length > 0) {
-      const pixels = loader.strokeMonitor.update(
-        frame.time,
-        rideFrame?.paceSPer500 ?? Number.NaN,
-        rideFrame?.cadence ?? Number.NaN,
-      );
-      if (pixels) loader.writeStrokeMonitor(pixels);
-      const shown = loader.strokeMonitor.shown;
-      if (shown) {
-        telemetry.crew.monitorSplit = shown.split;
-        telemetry.crew.monitorRate = shown.rate;
-      }
-    }
 
     // #736 — both derived frames are written into scratch, not spread anew.
     let rowedFrame: RideFrame | null = null;
@@ -1075,7 +1064,8 @@ export const createRideScene = async (
     // speed: emission rate, spread and height all follow
     // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
     // monitor's pace, or last frame's measured travel when there is none.
-    const wakeIntensity = bowWaveIntensity(wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed()));
+    const wakeSpeed = wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed());
+    const wakeIntensity = bowWaveIntensity(wakeSpeed);
     updateWake(
       wakeState,
       wakeBx!,
@@ -1086,8 +1076,12 @@ export const createRideScene = async (
       { intensity: wakeIntensity, bowWave: true },
     );
     lastWakeTime = frame.time;
-    // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity, boatPlacement.heading);
+    // #894 FR1 wake rings; #1602 the Kelvin wedge and the blade-ripple patch.
+    const motion = waterMotion.update({ boatX: wakeBx!, boatZ: wakeBz!, heading: boatPlacement.heading, speedMps: wakeSpeed, intensity: wakeIntensity, moving: wakeMoving, dt: wakeDt });
+    uniforms.writeWaterFx(
+      wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity,
+      motion.kelvin, motion.ripple, motion.shore, motion.panorama, boatPlacement.heading,
+    );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
@@ -1168,27 +1162,25 @@ export const createRideScene = async (
     camBoat[1] = boatPlacement.world[1]!;
     camBoat[2] = boatPlacement.world[2]!;
     routeCurve.sample(boatPlacement.progress, camSample);
-    camTangent[0] = camSample.tangent[0]!;
-    camTangent[1] = camSample.tangent[1]!;
-    camTangent[2] = camSample.tangent[2]!;
+    // The views frame the way the boat travels, so a reversed row looks like a forward one.
+    vec3Copy(camTangent, boatPlacement.travel);
+    const dir = boatPlacement.direction;
     // FR5 — the side camera sits on the outside of the bend 30 m ahead.
-    {
-      const lengthM = routeCurve.lengthMeters;
-      const step = lengthM > 0 ? 30 / lengthM : 0;
-      let ahead = boatPlacement.progress + step;
-      ahead = isSceneryRoute(opts.route) && opts.route.isClosedLoop ? ahead % 1 : Math.min(1, ahead);
-      routeCurve.sample(ahead, bendAhead);
-      cameraBendSign = bendSignFromTangents(camTangent, bendAhead.tangent, cameraBendSign);
-    }
+    const closedLoop = isSceneryRoute(opts.route) && !!opts.route.isClosedLoop;
+    routeCurve.sample(bendAheadProgress(boatPlacement.progress, dir, routeCurve.lengthMeters, closedLoop), bendAhead);
+    vec3Scale(bendAhead.tangent, bendAhead.tangent, dir);
+    cameraBendSign = bendSignFromTangents(camTangent, bendAhead.tangent, cameraBendSign);
     const cameraDt = lastCameraTime < 0 ? 0 : frame.time - lastCameraTime;
     lastCameraTime = frame.time;
     // #1186 FR4 — water either side of the boat, so the side camera stays over it.
-    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camTangent, cameraWater);
+    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camSample.tangent, cameraWater);
+    orientWaterEdges(cameraWater, dir);
     stepCameraRig(cameraRig, {
       boat: camBoat,
       tangent: camTangent,
       velocityMps: speedMps,
       view: rideFrame?.view ?? 'chase',
+      nudge: rideFrame?.cameraNudge, // #1609
       bendSign: cameraBendSign,
       ceilingAt,
       dt: cameraDt,
@@ -1387,8 +1379,7 @@ export const createRideScene = async (
   const startCameraPose = (): StartPose | null => {
     if (!(routeCurve.lengthMeters > 0)) return null;
     const ride = opts.getFrame?.() ?? null;
-    const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-    routeCurve.sample(0, sample);
+    const sample = startCameraSample(routeCurve, ride?.startDirection === -1 ? -1 : 1);
     const aspect = height > 0 ? width / height : 1;
     const stageAspect = stageAspectFor(width, height, viewportInsets);
     // #1186 — frame the start pose like the rig's first frame (same FOV and chase distance).
@@ -1465,6 +1456,7 @@ export const createRideScene = async (
       disposed = true;
       streaming.dispose();
       graph.dispose();
+      waterMotion.dispose();
       gpuTimer?.dispose();
       loader.dispose();
       for (const pool of scenePools) pool.dispose();

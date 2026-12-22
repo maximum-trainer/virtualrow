@@ -61,7 +61,7 @@ for (const vp of [
       const button = document.querySelector('.row-hud-actions .btn-hud-camera')!.getBoundingClientRect();
       const others = [
         ...document.querySelectorAll(
-          '.activity-stat-card, .activity-controls button, .row-hud-lap, .row-hud-gap, .btn-hud-fullscreen',
+          '.row-hud-stroke-panel, .activity-controls button, .row-hud-lap, .row-hud-gap, .btn-hud-fullscreen',
         ),
       ];
       return others

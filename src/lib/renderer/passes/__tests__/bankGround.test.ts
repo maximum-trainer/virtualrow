@@ -101,9 +101,8 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
         .toEqual(HORIZON_BLEND);
     }
     expect(read('water.wgsl')).toContain('horizonAlpha(');
-    expect(read('water.ts')).toContain('blend: HORIZON_BLEND');
-    // Lakes draw through the strip's own pipeline (waterPolygonPass.test.ts).
-    expect(read('waterPolygon.ts')).toContain('return createWaterSurfacePass(');
+    // #1599 — both water passes draw with the shared program.
+    expect(read('waterProgram.ts')).toContain('blend: HORIZON_BLEND');
   });
 
   it('gives the far ground the mean grass colour in linear space', () => {

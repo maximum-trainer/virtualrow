@@ -5,7 +5,7 @@
 
 **[🌐 Website](https://maximum-trainer.github.io/virtualrow/) · [📦 GitHub](https://github.com/maximum-trainer/virtualrow)**
 
-VirtualRow is a web-based fitness application that lets you row on virtual water routes while connected to your Concept2 PM5 indoor rower via Bluetooth. Experience immersive 3D rowing visualization from your home.
+VirtualRow is a web-based fitness application that lets you row on virtual water routes while connected to a Concept2 PM5, an FTMS rower or a SmartRow pulley via Bluetooth. Experience immersive 3D rowing visualization from your home.
 
 ## Features
 
@@ -35,6 +35,19 @@ To row real-world courses, search and import them directly from **rownative.icu*
 - Real-time performance metrics: pace, distance, time, power, stroke rate, calories
 - Connection persists across route changes and UI navigation
 - Built-in PM5 Simulator for testing and demo without physical hardware
+
+### SmartRow for WaterRower
+
+1. Open VirtualRow in Chrome or Edge on a Bluetooth-enabled computer using HTTPS or localhost.
+2. Close the SmartRow app. Pull the handle to wake the pulley, then open **Profile → Devices** (or the **Ready to row?** pop-up before a row), pick **SmartRow** under **Rowing machine**, choose **Connect SmartRow** and select the pulley.
+3. VirtualRow starts measurements automatically. If the pulley is already sending readings, it keeps streaming. Otherwise VirtualRow resets the pulley's counters. Take a few warm-up strokes to check watts, stroke rate and distance. **Reset counters** is still available before the workout.
+4. Choose a course and **Start Workout**. VirtualRow excludes the warm-up and starts the clock on your first new stroke. If the connection drops, wake the pulley and choose **Reconnect SmartRow** in the workout.
+
+The force graph shows the relative shape of each stroke. These samples have no calibrated Newton scale and are excluded from PM5 force analysis and FIT force data. Direct sessions do not sync to the SmartRow app.
+
+In a local or development build, open **🐛 Debug → SmartRow Bluetooth** after a connection attempt. **Copy SmartRow log** copies counts by packet type, the age and size of the latest packet, write results and recent events. Known measurement headers have names. An unknown ASCII header shows its first byte in hex, and a non-ASCII header shows as `Binary`. The log excludes measurement payloads and stays in memory until the next connection attempt or page reload.
+
+The direct client uses [Rowing Bridge](https://github.com/andreaseger/rowing-bridge/tree/b177c528d79297fc87bfd8753cb1d0b4764d6240) under the MIT license. The pinned browser bundle in `src/lib/vendor/rowing-bridge.js` includes the license, recognizes V3.10 alongside V3.00 and isolates the decoder per connection. VirtualRow replaces the library’s delayed reset with the connection check above.
 
 ### Heart Rate Monitoring
 
@@ -96,7 +109,7 @@ src/
     scenery/                      # Scenery placement and kit resolution
     entry/                        # Effect → UI bridges (runEffect.ts)
     utils/                        # Pure utilities (parsers, coordinate math)
-    vendor/                       # Vendored third-party (pm5-base.js)
+    vendor/                       # Vendored third-party (pm5-base.js, rowing-bridge.js)
  components/
     rower3d/                      # Scene configuration modules (pure, no framework)
  __tests__/                       # Vitest unit + contract + property tests
@@ -166,7 +179,7 @@ npm run dev
 
 ## Troubleshooting
 
-See [PM5_TROUBLESHOOTING.md](./PM5_TROUBLESHOOTING.md) for PM5 connection issues.
+See [PM5_TROUBLESHOOTING.md](./PM5_TROUBLESHOOTING.md) for PM5 connection issues, and [SmartRow for WaterRower](#smartrow-for-waterrower) above for the SmartRow pulley.
 
 ## Development
 

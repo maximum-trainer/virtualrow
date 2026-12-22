@@ -156,3 +156,17 @@
   padding: 0.35rem 0.5rem;
   max-width: 16rem;
 }
+
+/* #1610 — the max heart rate field. */
+.settings-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm, 8px);
+}
+
+.settings-field-row input {
+  width: 6rem;
+  min-height: 36px;
+  font: inherit;
+}

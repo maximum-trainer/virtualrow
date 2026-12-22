@@ -47,6 +47,16 @@ describe('osmTileBackdrop', () => {
   });
 
   describe('osmTileFor', () => {
+    it('#1598 FR4: builds an EOX terrain-light URL in {z}/{y}/{x} order on the same tile', () => {
+      const osm = osmTileFor({ lat: 42.366, lng: -71.125 }, 14);
+      const terrain = osmTileFor({ lat: 42.366, lng: -71.125 }, 14, 'terrain');
+      expect([terrain.x, terrain.y, terrain.bbox]).toEqual([osm.x, osm.y, osm.bbox]);
+      expect(terrain.url).toBe(
+        `https://tiles.maps.eox.at/wmts/1.0.0/terrain-light_3857/default/g/14/${osm.y}/${osm.x}.jpg`,
+      );
+    });
+
+
     it('builds a tile URL in the openstreetmap format', () => {
       const tile = osmTileFor({ lat: 51.5, lng: -0.1 }, 10);
       expect(tile.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/10\/\d+\/\d+\.png$/);

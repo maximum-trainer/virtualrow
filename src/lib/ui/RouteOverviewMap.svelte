@@ -8,7 +8,18 @@
   Playwright selectors keep resolving.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { isOutlineFailure, overviewBasemap } from './overviewBasemap';
+  import {
+    ROUTE_MAP_LAYERS,
+    ROUTE_MAP_LAYER_LABELS,
+    isTileLayerFailure,
+    readStoredRouteMapLayer,
+    routeMapCredits,
+    routeMapStyle,
+    writeStoredRouteMapLayer,
+    type RouteMapLayer,
+  } from '../utils/mapTileLayers';
   import type { WaterRoute, Coordinate } from '../types/index';
   import { routeCentroid } from '../utils/routeCentroid';
   import {
@@ -75,6 +86,29 @@
       outlinesFailed,
     }) === 'outlines',
   );
+
+  // #1598 FR1 — the tile layer the user picked (persisted), and FR6 — whether
+  // an EOX layer failed this session, which drops the map back to OSM.
+  let chosenLayer = $state<RouteMapLayer>(readStoredRouteMapLayer());
+  let eoxFailed = $state(false);
+  const activeLayer = $derived<RouteMapLayer>(eoxFailed ? 'map' : chosenLayer);
+  const activeCredits = $derived(routeMapCredits(activeLayer));
+
+  function chooseLayer(layer: RouteMapLayer) {
+    chosenLayer = layer;
+    eoxFailed = false;
+    writeStoredRouteMapLayer(layer);
+  }
+
+  // The live map, so a layer change restyles it in place instead of rebuilding
+  // it (which would lose the user's pan and zoom).
+  let liveMap = $state.raw<{ setStyle: (style: unknown) => void } | null>(null);
+
+  $effect(() => {
+    const map = liveMap;
+    const layer = activeLayer;
+    if (map && !untrack(() => bundledBasemap)) map.setStyle(routeMapStyle(layer));
+  });
 
   let chooser = $state<{ members: ChooserMember[]; lat: number; lng: number } | null>(null);
 
@@ -171,6 +205,7 @@
           setWorkerUrl: (url: string) => void;
           Map: new (opts: Record<string, unknown>) => {
             remove: () => void;
+            setStyle: (style: unknown) => void;
             project: (lnglat: [number, number]) => { x: number; y: number };
             fitBounds: (
               bounds: [[number, number], [number, number]],
@@ -209,19 +244,7 @@
                 },
               ],
             }
-          : {
-              version: 8,
-              sources: {
-                osm: {
-                  type: 'raster',
-                  tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-                  tileSize: 256,
-                  maxzoom: 19,
-                  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                },
-              },
-              layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
-            };
+          : routeMapStyle(untrack(() => activeLayer));
 
         const map = new maplibre.Map({
           container: el,
@@ -238,6 +261,12 @@
           map.on('error', (event) => {
             if (isOutlineFailure(event, 'world') && navigator.onLine !== false) outlinesFailed = true;
           });
+        } else {
+          // #1598 FR6 — an EOX tile that cannot load hands the map to OSM.
+          // Listening also keeps MapLibre from logging tile failures.
+          map.on('error', (event) => {
+            if (isTileLayerFailure(event)) eoxFailed = true;
+          });
         }
         mapInstance = map;
         mapInstanceRef = map;
@@ -249,6 +278,7 @@
         }
 
         mapReady = true;
+        if (!useBundled) liveMap = map;
         projection = (c: Coordinate) => map.project([c.lng, c.lat]);
 
         let openingFit = true;
@@ -280,6 +310,7 @@
       mapInstance?.remove();
       mapInstance = null;
       mapInstanceRef = null;
+      liveMap = null;
       mapReady = false;
       projection = null;
       chooser = null;
@@ -455,12 +486,36 @@
       Map outlines: Natural Earth
     </div>
   {:else if pins.length > 0 && !bundledBasemap}
-    <div class="route-overview-map__attribution" data-testid="route-overview-attribution">
-      ©
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-        OpenStreetMap
-      </a>
-      contributors
+    <div
+      class="route-overview-map__attribution"
+      data-testid="route-overview-attribution"
+      data-layer={activeLayer}
+    >
+      {#each activeCredits as credit, i (credit.href + credit.text)}
+        {#if i > 0}<span aria-hidden="true"> · </span>{/if}
+        <a href={credit.href} target="_blank" rel="noopener noreferrer">{credit.text}</a>
+      {/each}
+    </div>
+  {/if}
+  {#if !bundledBasemap}
+    <div
+      class="route-overview-map__layers"
+      role="group"
+      aria-label="Map layer"
+      data-testid="route-map-layers"
+      data-active-layer={activeLayer}
+    >
+      {#each ROUTE_MAP_LAYERS as layer (layer)}
+        <button
+          type="button"
+          class="route-overview-map__layer"
+          data-testid={`route-map-layer-${layer}`}
+          aria-pressed={chosenLayer === layer ? 'true' : 'false'}
+          onclick={() => chooseLayer(layer)}
+        >
+          {ROUTE_MAP_LAYER_LABELS[layer]}
+        </button>
+      {/each}
     </div>
   {/if}
 </div>

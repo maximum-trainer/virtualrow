@@ -7,8 +7,8 @@ import { createWakeTrail } from '../../plan/waterEffects';
 
 describe('packWaterFx (#1134 FR3, FR4)', () => {
   it('lays out flags, then the per-type tint (rgb + still), then the wake trail', () => {
-    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 4 (hull) = 52 floats.
-    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 4);
+    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) + 4 (ripple) + 4 (#1601 shore field) + 4 (#1600 panorama) + 4 (hull-contact) = 72 floats.
+    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8 + 4 + 4 + 4 + 4);
   });
 
   it('packs the per-type tint into slots 4..7', () => {
@@ -85,13 +85,71 @@ describe('finish-line band (#1183 FR4, D2)', () => {
 
   it('hull-contact: packs the boat\'s waterline pose last, zero when there is none', () => {
     const out = new Float32Array(WATER_FX_FLOATS);
-    packWaterFx(out, false, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, { x: 12, z: -40, heading: Math.PI / 2 });
-    expect(out[48]).toBe(12);
-    expect(out[49]).toBe(-40);
+    packWaterFx(out, false, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, null, null, null, { x: 12, z: -40, heading: Math.PI / 2 });
+    expect(out[68]).toBe(12);
+    expect(out[69]).toBe(-40);
     // The hull's axis in world XZ, as the wake and the boat matrix use it.
-    expect(out[50]).toBeCloseTo(1, 6);
-    expect(out[51]).toBeCloseTo(0, 6);
+    expect(out[70]).toBeCloseTo(1, 6);
+    expect(out[71]).toBeCloseTo(0, 6);
     packWaterFx(out, false, false, createWakeTrail(), 0);
-    expect(Array.from(out.slice(48, 52))).toEqual([0, 0, 0, 0]);
+    expect(Array.from(out.slice(68, 72))).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('#1602 FR1 — the Kelvin wake block', () => {
+  it('WaterFx in water.wgsl is WATER_FX_FLOATS long', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'water.wgsl'), 'utf8');
+    const body = /struct WaterFx \{([\s\S]*?)\};/.exec(wgsl)?.[1] ?? '';
+    let floats = 0;
+    for (const m of body.matchAll(/:\s*(vec4<f32>|array<vec4<f32>,\s*(\d+)>)/g)) floats += m[2] ? Number(m[2]) * 4 : 4;
+    expect(floats).toBe(WATER_FX_FLOATS);
+  });
+
+  it('packs the stern, the course direction, speed, intensity, slope scale and on after the finish band', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, {
+      sternX: 2,
+      sternZ: -7,
+      dirX: 0,
+      dirZ: -1,
+      speedMps: 4,
+      intensity: 0.5,
+      slopeScale: 3,
+    });
+    expect(WATER_FX_FLOATS).toBe(72);
+    expect(Array.from(out.slice(48, 56))).toEqual([2, -7, 0, -1, 4, 0.5, 3, 1]);
+  });
+
+  it('switches the wedge off with no boat', () => {
+    const out = new Float32Array(WATER_FX_FLOATS).fill(9);
+    packWaterFx(out, true, false, createWakeTrail(), 0);
+    expect(out[55]).toBe(0);
+    expect(out[53]).toBe(0);
+    expect(out[59]).toBe(0);
+  });
+
+  it('#1602 FR2: packs the ripple patch corner, side and on last', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, { originX: -16, originZ: 4, extent: 32 });
+    expect(Array.from(out.slice(56, 60))).toEqual([-16, 4, 32, 1]);
+  });
+
+  it('#1601: packs the shoreline field corner, side and on after the ripple patch', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, null, { originX: -300, originZ: 120, extent: 900 });
+    expect(Array.from(out.slice(60, 64))).toEqual([-300, 120, 900, 1]);
+    packWaterFx(out, true, false, createWakeTrail(), 0);
+    expect(out[63]).toBe(0);
+  });
+
+  it('#1600: packs the live panorama\'s bake eye and on last', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, true, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, null, null, { eyeX: 12, eyeY: 0.4, eyeZ: -300 });
+    expect(Array.from(out.slice(64, 68))).toEqual([12, Math.fround(0.4), -300, 1]);
+    packWaterFx(out, true, false, createWakeTrail(), 0);
+    expect(out[67]).toBe(0);
   });
 });

@@ -21,6 +21,25 @@ describe('session pace and duration (#1122)', () => {
     service = new WorkoutService();
   });
 
+  it('starts the SmartRow recording at the first stroke, including its metres', () => {
+    const row = service.startSession('r', 'R', undefined, 'smartrow');
+    row.startTime = new Date(0);
+    service.updateSessionHeartRate(98);
+    expect(row.heartRateSamples).toHaveLength(0);
+    service.updateSessionWithPM5Data({ distance: 3, elapsedTime: 0, strokeCount: 1, power: 120 });
+    expect(row.startTime.getTime()).toBeGreaterThan(0);
+    expect(row.distance).toBe(3);
+    expect(row.samples?.[0]).toMatchObject({ t: 0 });
+    service.updateSessionHeartRate(105);
+    expect(row.heartRateSamples).toHaveLength(1);
+  });
+
+  it('does not count the wait when a SmartRow workout ends before the first stroke', () => {
+    const row = service.startSession('r', 'R', undefined, 'smartrow');
+    row.startTime = new Date(Date.now() - 15000);
+    expect(service.endSession()?.duration).toBe(0);
+  });
+
   const feed = (rows: Array<PM5Data>): WorkoutSession => {
     service.startSession('r', 'R');
     for (const r of rows) service.updateSessionWithPM5Data(r);

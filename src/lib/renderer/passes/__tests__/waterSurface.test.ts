@@ -20,18 +20,19 @@ const passesDir = dirname(fileURLToPath(import.meta.url)) + '/..';
 const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
 
 describe('shared water surface (#734)', () => {
-  it('waterPolygon.ts draws through the strip pass, so it compiles the same WGSL (FR5, waterPolygonPass.test.ts)', () => {
-    expect(read('waterPolygon.ts')).toContain('return createWaterSurfacePass(');
-  });
-
-  it.each(['water.ts'])('%s builds its shader from the shared sky and water snippets (FR5)', (f) => {
-    expect(read(f)).toContain(
-      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL',
+  it('the shared water program builds its shader from the flags, the sky, water, effects and SSR snippets (FR5, #894, #1599)', () => {
+    const program = read('waterProgram.ts').replace(/\s+/g, ' ');
+    expect(program).toContain(
+      'waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + KELVIN_WGSL + PANORAMA_WGSL + waterWgsl',
     );
   });
 
-  it('water.ts adds the wake and shore-foam snippet (#894)', () => {
-    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl');
+  it.each(['water.ts', 'waterPolygon.ts'])('%s draws with the shared water program and the graphics flags (#1599 FR1)', (f) => {
+    const src = read(f);
+    expect(src).toContain('createWaterPipeline(device, format,');
+    expect(src).toMatch(/createWaterPipeline\(device, format, '[a-z-]+', graphics\)/);
+    expect(src).toContain('createWaterBindings(device, pipeline,');
+    expect(src).not.toContain('waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
@@ -76,15 +77,17 @@ describe('kit reflections (water-reflections)', () => {
 
   it('marches tight, and only one march per fragment, when the kit is in the capture', () => {
     expect(water).toContain('let kit = fx.flags.w > 0.5;');
-    expect(water).toContain('hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));');
+    expect(water).toContain('hit = ssrHitTight(in.worldPos, normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z)), ssrFirstStep(camDist));');
     // The mirror image follows the ripples' mean slope.
     expect(water).toContain('let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));');
-    expect(water).toContain('hit = ssrHit(in.worldPos, rr);');
+    // #1615 — without the kit, dev's calm ray.
+    expect(water).toContain('hit = ssrHit(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.02), rPano.z)));');
     expect(water).not.toMatch(/select\(ssrHit/);
   });
 
   it('lets the kit mirror right up to the bank: the tight march has no floating blob (#1190 FR1)', () => {
-    expect(water).toContain('let ssrGuard = select(smoothstep(0.5, 3.0, nearBank), 1.0, kit);');
+    // #1600's nearGuard fades the hit near the bank, except for the tight kit march.
+    expect(water).toContain('reflected = mix(reflected, hit.rgb, hit.a * select(nearGuard, 1.0, kit));');
   });
 
   it('fades the kit reflection out only on the water right under the camera, so the side view mirrors the crew', () => {
@@ -146,7 +149,7 @@ describe('river-coloured body (water-body)', () => {
 
   it('swaps the pool cyan for a dark, less saturated river body, keeping the per-type tint', () => {
     expect(water).toContain('let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);');
-    expect(water).toContain('var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);');
+    expect(water).toContain('var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * edgeDark * kelvinShade;');
     const river = rgb('RIVER_BODY');
     // Seen from above the body is most of the pixel: it must be dark enough
     // for the 2-5 % of sky it reflects to show the ripples.
@@ -172,7 +175,7 @@ describe('mirrored clouds (sky-world)', () => {
   it('lays the cloud deck over the reflected sky, from the water, before any hit replaces it', () => {
     const at = water.indexOf('if (WATER_CLOUDS) {');
     expect(at).toBeGreaterThan(water.indexOf('var sky = skyColourToward(skyDir);'));
-    expect(at).toBeLessThan(water.indexOf('var reflected = sky;'));
+    expect(at).toBeLessThan(water.indexOf('var reflected = sky * (1.0 - pano.a * nearGuard)'));
     expect(water).toContain('let deck = worldCloudsTowardFine(deckDir, in.worldPos, frame._pad2.xy, frame.time, select(1.0, 0.0, WATER_CLOUDS_COARSE));');
     expect(water).toContain('sky = mix(sky, deck.rgb, deck.a);');
   });
@@ -358,8 +361,8 @@ describe('centimetre ripples under the camera (water-fine-ripples)', () => {
   });
 
   it('compiles the ripple module into the shared water pipeline (strip and lake polygons)', async () => {
-    const src = read('water.ts');
-    expect(src).toContain('WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl');
+    const src = read('waterProgram.ts').replace(/\s+/g, ' ');
+    expect(src).toContain('WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL');
   });
 });
 
@@ -741,7 +744,7 @@ describe('water-caustics-shallow', () => {
 
   it('scales the caustics by it, and by 1 with the flag off', () => {
     expect(water).toContain(
-      'let shallow = select(1.0, mix(CAUSTIC_DEEP_FLOOR, 1.0, 1.0 - smoothstep(CAUSTIC_SHALLOW_M.x, CAUSTIC_SHALLOW_M.y, min(in.shore.x, in.shore.y))), WATER_CAUSTICS_SHALLOW);',
+      'let shallow = select(1.0, mix(CAUSTIC_DEEP_FLOOR, 1.0, 1.0 - smoothstep(CAUSTIC_SHALLOW_M.x, CAUSTIC_SHALLOW_M.y, shoreDist)), WATER_CAUSTICS_SHALLOW);',
     );
     expect(water).toContain('* inWater * inWater * shallow);');
   });

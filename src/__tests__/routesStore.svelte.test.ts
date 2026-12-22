@@ -436,6 +436,19 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(signedInServices.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
+  it('#1629 — the device check loads the demo scene for a signed-in athlete without selecting it', () => {
+    const services = stubServices([route('1'), route('7')]);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[1]!);
+    const demo = store.probeSceneRoute();
+    expect(demo?.id).toBe('1');
+    store.prepareProbeScene();
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(demo, expect.any(Function));
+    expect(store.selectedRoute?.id).toBe('7');
+  });
+
   it('enriches the selected route once the guest signs in', () => {
     const services = stubServices([route('7')]);
     const store = new RoutesStore(services);

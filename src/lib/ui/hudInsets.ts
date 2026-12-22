@@ -10,8 +10,8 @@
  */
 import { bottomStackHeight, hudInsetsFromRects, type HudInsets, type HudRect } from './rowHudPlan';
 
-/** The panels that sit over the 3D view. Existing class names (FR5). */
-export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap, .row-hud-presence-row';
+/** The panels that sit over the 3D view. Existing class names (FR5); the stroke panel (#1607 FR4). */
+export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap, .row-hud-presence-row, .row-hud-stroke-panel';
 
 /**
  * The panels the workout block stacks on (#1251 FR3): the strip and its chips,
@@ -19,6 +19,12 @@ export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row
  * otherwise sat on top of the block (laptop run, 15 Dec 2026).
  */
 export const HUD_BOTTOM_STACK_SELECTOR = '.row-hud-strip, .row-hud-gap, .row-hud-lap, .row-hud-presence-row';
+
+/**
+ * #1631 D4 — the strokes overlay joins the bottom stack where it is a bottom
+ * sheet (a phone), not where it hangs from the top-left corner.
+ */
+export const HUD_BOTTOM_SHEET_SELECTOR = '.row-hud-stroke-panel';
 
 /** The stage's size and how far up it the bottom stack reaches, in CSS px. */
 export interface HudStageMetrics {
@@ -63,12 +69,19 @@ export const observeHudInsets = (
     rebind(panels);
     const stageRect = toRect(stage);
     const insets = hudInsetsFromRects(stageRect, panels.map(toRect));
+    const mid = (stageRect.top + stageRect.bottom) / 2;
+    const inBottomStack = (p: Element): boolean => {
+      if (p.matches(HUD_BOTTOM_STACK_SELECTOR)) return true;
+      if (!p.matches(HUD_BOTTOM_SHEET_SELECTOR)) return false;
+      const r = toRect(p);
+      return (r.top + r.bottom) / 2 >= mid;
+    };
     const metrics: HudStageMetrics = {
       width: stageRect.right - stageRect.left,
       height: stageRect.bottom - stageRect.top,
       bottomStack: bottomStackHeight(
         stageRect,
-        panels.filter((p) => p.matches(HUD_BOTTOM_STACK_SELECTOR)).map(toRect),
+        panels.filter(inBottomStack).map(toRect),
       ),
     };
     const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack}`;
