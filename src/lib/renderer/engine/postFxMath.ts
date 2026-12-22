@@ -365,3 +365,26 @@ export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number 
   const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);
   return LOW_SUN_LIFT_EV * (1 - x * x * (3 - 2 * x));
 };
+
+/** The bloom pyramid's shape (`bloomPyramid`). */
+export interface BloomPyramid {
+  /** The first level's size is the frame's over this. */
+  readonly firstDivisor: 2 | 4;
+  /** The first down-pass's tap offset, in source texels over 0.5. */
+  readonly firstTapScale: 1 | 2;
+  readonly levels: number;
+  /** Multiplies the bloom strength: every level adds a copy of the bright image. */
+  readonly strengthScale: number;
+}
+
+/**
+ * `bloom-quarter` — the pyramid from a quarter of the frame. The four taps of
+ * the first down-pass sit a texel out, so each bilinear tap averages a 2x2
+ * block and the four cover a 4x4 box: nothing is skipped. One level fewer
+ * leaves the smallest level the size it was, and the strength takes back the
+ * dropped level's copy. Without the flag, the half-resolution pyramid. Pure.
+ */
+export const bloomPyramid = (levels: number, quarter: boolean): BloomPyramid =>
+  quarter && levels > 2
+    ? { firstDivisor: 4, firstTapScale: 2, levels: levels - 1, strengthScale: levels / (levels - 1) }
+    : { firstDivisor: 2, firstTapScale: 1, levels, strengthScale: 1 };
