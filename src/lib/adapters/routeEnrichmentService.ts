@@ -503,31 +503,54 @@ export const calculateBearingDeltaForSegments = (bearings: number[]) =>
     index === 0 ? 0 : normalizeBearingDelta(bearings[index - 1]!, bearing),
   );
 
-const interpolateCoordinateAtDistance = (
+/**
+ * Running distance (m) to each point of a course, summed once per array in
+ * the walk's own order, so each entry is the walk's `travelled` exactly.
+ * #729 FR6: the walk from the start once per segment end cost ~44 ms of the
+ * ride start's long task.
+ */
+const cumulativeDistances = new WeakMap<readonly Coordinate[], Float64Array>();
+const cumulativeFor = (coordinates: readonly Coordinate[]): Float64Array => {
+  let cum = cumulativeDistances.get(coordinates);
+  if (cum && cum.length === coordinates.length) return cum;
+  cum = new Float64Array(coordinates.length);
+  for (let index = 1; index < coordinates.length; index++) {
+    const start = coordinates[index - 1]!;
+    const end = coordinates[index]!;
+    cum[index] = cum[index - 1]! + distanceBetweenLatLng(start.lat, start.lng, end.lat, end.lng);
+  }
+  cumulativeDistances.set(coordinates, cum);
+  return cum;
+};
+
+export const interpolateCoordinateAtDistance = (
   coordinates: Coordinate[],
   distanceMeters: number,
 ): Coordinate => {
   if (coordinates.length === 0) return { lat: 0, lng: 0 };
   if (coordinates.length === 1 || distanceMeters <= 0) return coordinates[0]!;
 
-  let travelled = 0;
-  for (let index = 1; index < coordinates.length; index++) {
-    const start = coordinates[index - 1];
-    const end = coordinates[index];
-    const segmentDistance = distanceBetweenLatLng(
-      start!.lat,
-      start!.lng,
-      end!.lat,
-      end!.lng,
-    );
-    if (travelled + segmentDistance >= distanceMeters && segmentDistance > 0) {
-      const t = (distanceMeters - travelled) / segmentDistance;
+  const cum = cumulativeFor(coordinates);
+  // The first leg whose end reaches the distance; a zero-length leg there
+  // is passed over, as the walk does.
+  let lo = 1;
+  let hi = coordinates.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid]! >= distanceMeters) hi = mid;
+    else lo = mid + 1;
+  }
+  for (let index = lo; index < coordinates.length; index++) {
+    const start = coordinates[index - 1]!;
+    const end = coordinates[index]!;
+    const segmentDistance = distanceBetweenLatLng(start.lat, start.lng, end.lat, end.lng);
+    if (segmentDistance > 0) {
+      const t = (distanceMeters - cum[index - 1]!) / segmentDistance;
       return {
-        lat: start!.lat + (end!.lat - start!.lat) * t,
-        lng: start!.lng + (end!.lng - start!.lng) * t,
+        lat: start.lat + (end.lat - start.lat) * t,
+        lng: start.lng + (end.lng - start.lng) * t,
       };
     }
-    travelled += segmentDistance;
   }
 
   return coordinates[coordinates.length - 1]!;
@@ -1129,6 +1152,24 @@ export const loadCachedRouteEnrichment = (
   } catch {
     return { data: null, stale: false };
   }
+};
+
+/** How long a deferred cache write may wait for idle, ms. */
+export const CACHE_WRITE_IDLE_TIMEOUT_MS = 5000;
+
+/**
+ * #729 FR6 — run a cache write at the browser's next idle moment (within
+ * {@link CACHE_WRITE_IDLE_TIMEOUT_MS}), or at once where there is no
+ * `requestIdleCallback` (jsdom, older Safari). The ride start's long task
+ * carried the enrichment's write, ~28 ms.
+ */
+export const scheduleCacheWrite = (
+  write: () => void,
+  host: { requestIdleCallback?: (callback: () => void, options: { timeout: number }) => unknown } = globalThis,
+): void => {
+  const idle = host.requestIdleCallback;
+  if (typeof idle === 'function') idle.call(host, write, { timeout: CACHE_WRITE_IDLE_TIMEOUT_MS });
+  else write();
 };
 
 export const saveCachedRouteEnrichment = (
@@ -1999,7 +2040,8 @@ export class RouteEnrichmentService {
           ...(scenery.ok ? {} : { sceneryUnavailable: true as const }),
         };
         if (scenery.ok && chunksPending === 0) {
-          saveCachedRouteEnrichment(route.id, enrichment, this.storage, route.coordinates);
+          const storage = this.storage;
+          scheduleCacheWrite(() => saveCachedRouteEnrichment(route.id, enrichment, storage, route.coordinates));
         }
         return enrichment;
       } catch {
