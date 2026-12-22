@@ -2532,6 +2532,16 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   (~95 ms) and the layout (~130 ms) sharing one task; splitting them means
   laying the course out one task after the mount, which leaves `route` null
   for that task. Open decision.
+  **Profiled again (2026-12-22, CDP sampling in the spec, jank2):** three
+  long runs around the start. The hover prefetch's route enrichment (~196
+  ms, before the click, so not counted) lost two parts that needed no
+  decision (95e479c2; `claude/perf-enrichment-start` off `dev`): a
+  point-at-distance walk from the course's start per segment end (~44 ms,
+  now summed once and binary-searched, the same answers bit for bit) and
+  the cache write (~26 ms, now on idle). The counted task (198-212 ms) is
+  the Row page's mount and the `route` layout (~140 ms of it): the course
+  index 28 ms, built form 25, land cover 16, then a dozen steps of 5-14 ms.
+  No one step brings it under 150 ms; the split stays the decision.
 - `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
   hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
   predates the atlas growing from three to eight species (#917, 28 Nov);
