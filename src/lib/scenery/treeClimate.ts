@@ -1,0 +1,127 @@
+/**
+ * `regional-trees` (docs/graphics-roadmap.md) — the kit trees a course plants
+ * follow its climate.
+ *
+ * The scenery profiles name generic species ("oak", "pine", "ornamental"),
+ * and `TREE_SPECIES_MODELS` / `LEAF_TYPE_MODELS` turn them into the same
+ * English oak, London plane and eastern white pine everywhere: the Tiber and
+ * Lady Bird Lake looked like the Thames. The kit has had the trees of other
+ * places for a while (olive, stone pine, live oak, palm, beech, lime, birch,
+ * American sycamore, red maple); this picks them by where the course is.
+ *
+ * Like `sceneryRegion.ts` it reads the route's own midpoint against coarse
+ * boxes: offline, deterministic and testable. The boxes decide which trees
+ * stand on a bank, not anyone's whereabouts. Pure.
+ */
+import type { Coordinate } from '../types/index';
+
+export const TREE_CLIMATES = [
+  'oceanic',
+  'continental',
+  'boreal',
+  'mediterranean',
+  'na-east',
+  'na-south',
+  'na-west',
+  'tropical',
+  'other',
+] as const;
+export type TreeClimate = (typeof TREE_CLIMATES)[number];
+
+interface Box {
+  readonly climate: TreeClimate;
+  readonly lat: readonly [number, number];
+  readonly lng: readonly [number, number];
+}
+
+/**
+ * Tested in order, the first box holding the midpoint wins: the narrower
+ * climates before the wide ones they sit in.
+ */
+const BOXES: readonly Box[] = [
+  { climate: 'tropical', lat: [-23.5, 23.5], lng: [-180, 180] },
+  // California and the dry south-west: live oak, sycamore, palm.
+  { climate: 'na-west', lat: [23.5, 42], lng: [-125, -114] },
+  // The Gulf and the south-east: live oak, palm.
+  { climate: 'na-south', lat: [23.5, 33.5], lng: [-114, -75] },
+  { climate: 'na-east', lat: [33.5, 52], lng: [-114, -52] },
+  // Scandinavia, Finland and the Baltic, and anywhere further north.
+  { climate: 'boreal', lat: [57, 72], lng: [4, 60] },
+  // The Mediterranean basin: up to the Po's south bank and the Alps' foot.
+  { climate: 'mediterranean', lat: [30, 44.5], lng: [-10, 37] },
+  // Germany, the Alps, Poland, Czechia, Hungary and the north of Italy.
+  { climate: 'continental', lat: [44.5, 57], lng: [6.5, 40] },
+  // Britain, Ireland, the Low Countries and France.
+  { climate: 'oceanic', lat: [42, 61], lng: [-11, 6.5] },
+];
+
+const usable = (c: Coordinate | undefined): c is Coordinate => !!c && Number.isFinite(c.lat) && Number.isFinite(c.lng);
+
+/** The climate at a course's midpoint; `other` without one, or outside every box. */
+export const treeClimateFor = (coordinates?: readonly Coordinate[] | null): TreeClimate => {
+  const points = (coordinates ?? []).filter(usable);
+  const mid = points[Math.floor(points.length / 2)];
+  if (!mid) return 'other';
+  const box = BOXES.find((b) => mid.lat >= b.lat[0] && mid.lat <= b.lat[1] && mid.lng >= b.lng[0] && mid.lng <= b.lng[1]);
+  return box?.climate ?? 'other';
+};
+
+/**
+ * Per climate, what each generic kit tree becomes. A tree a climate does not
+ * list stays as it is; `other` changes nothing.
+ */
+const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly string[]>>>> = {
+  oceanic: {
+    'e04-english-oak': ['e04-english-oak', 'e16-european-beech'],
+    'e01-london-plane': ['e01-london-plane', 'e18-lime-linden', 'e17-horse-chestnut'],
+    'e07-eastern-white-pine': ['e08-scots-pine'],
+  },
+  continental: {
+    'e04-english-oak': ['e04-english-oak', 'e16-european-beech', 'e20-field-maple'],
+    'e01-london-plane': ['e18-lime-linden', 'e17-horse-chestnut', 'e01-london-plane'],
+    'e07-eastern-white-pine': ['e08-scots-pine'],
+  },
+  boreal: {
+    'e04-english-oak': ['e19-silver-birch', 'e04-english-oak'],
+    'e01-london-plane': ['e19-silver-birch', 'e18-lime-linden'],
+    'e03-lombardy-poplar': ['e19-silver-birch'],
+    'e07-eastern-white-pine': ['e08-scots-pine'],
+  },
+  mediterranean: {
+    'e04-english-oak': ['e29-olive', 'e28-mediterranean-stone-pine', 'e04-english-oak'],
+    'e01-london-plane': ['e01-london-plane', 'e10-italian-cypress'],
+    'e08-scots-pine': ['e28-mediterranean-stone-pine'],
+    'e07-eastern-white-pine': ['e28-mediterranean-stone-pine'],
+  },
+  'na-east': {
+    'e04-english-oak': ['e04-english-oak', 'e05-red-maple', 'e24-american-sycamore'],
+    'e01-london-plane': ['e24-american-sycamore', 'e05-red-maple'],
+    'e08-scots-pine': ['e07-eastern-white-pine'],
+  },
+  'na-south': {
+    'e04-english-oak': ['e27-live-oak', 'e24-american-sycamore'],
+    'e01-london-plane': ['e27-live-oak', 'e15-palm'],
+    'e10-italian-cypress': ['e15-palm'],
+    'e08-scots-pine': ['e07-eastern-white-pine'],
+  },
+  'na-west': {
+    'e04-english-oak': ['e27-live-oak'],
+    'e01-london-plane': ['e24-american-sycamore', 'e15-palm'],
+    'e08-scots-pine': ['e07-eastern-white-pine'],
+  },
+  tropical: {
+    'e04-english-oak': ['e27-live-oak', 'e15-palm'],
+    'e01-london-plane': ['e15-palm', 'e27-live-oak'],
+    'e03-lombardy-poplar': ['e15-palm'],
+    'e10-italian-cypress': ['e15-palm'],
+    'e08-scots-pine': ['e15-palm'],
+    'e07-eastern-white-pine': ['e15-palm'],
+  },
+  other: {},
+};
+
+/** `ids` as `climate` plants them: each swapped for its local trees, in order, once each. */
+export const regionalTreeIds = (ids: readonly string[], climate: TreeClimate): string[] => {
+  const swaps = SWAPS[climate];
+  return [...new Set(ids.flatMap((id) => swaps[id] ?? [id]))];
+};

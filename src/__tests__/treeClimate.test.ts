@@ -1,0 +1,74 @@
+// `regional-trees` — the kit trees a course plants follow its climate: an
+// olive and a stone pine on the Tiber, a live oak and a palm in Texas, a
+// birch in Stockholm, where every course used to plant the same English oak
+// and eastern white pine.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { TREE_CLIMATES, regionalTreeIds, treeClimateFor, type TreeClimate } from '../lib/scenery/treeClimate';
+import { TREE_SPECIES_MODELS } from '../lib/scene/sceneryAssets';
+import { LEAF_TYPE_MODELS } from '../lib/scenery/woodlandTreePlan';
+
+const manifest: { models: Record<string, unknown> } = JSON.parse(readFileSync(resolve(__dirname, '../../public/assets/scenery/manifest.json'), 'utf8'));
+const kit = new Set(Object.keys(manifest.models));
+const at = (lat: number, lng: number): TreeClimate => treeClimateFor([{ lat, lng }]);
+
+describe('treeClimateFor', () => {
+  it.each([
+    ['London, the Thames', 51.48, -0.22, 'oceanic'],
+    ['Amsterdam, the Bosbaan', 52.33, 4.82, 'oceanic'],
+    ['Munich, Oberschleissheim', 48.25, 11.53, 'continental'],
+    ['Turin, the Po', 45.06, 7.69, 'continental'],
+    ['Rome, the Tiber', 41.92, 12.47, 'mediterranean'],
+    ['Seville, the Guadalquivir', 37.4, -5.99, 'mediterranean'],
+    ['Boston, the Charles', 42.36, -71.08, 'na-east'],
+    ['Austin, Lady Bird Lake', 30.26, -97.75, 'na-south'],
+    ['Sacramento, Lake Natoma', 38.64, -121.2, 'na-west'],
+    ['Stockholm', 59.33, 18.07, 'boreal'],
+    ['Singapore', 1.3, 103.8, 'tropical'],
+    ['Sydney, Penrith', -33.75, 150.68, 'other'],
+  ])('%s is %s', (_name, lat, lng, climate) => {
+    expect(at(lat, lng)).toBe(climate);
+  });
+
+  it('reads the middle of the course, and has no climate without one', () => {
+    expect(treeClimateFor([{ lat: 51.5, lng: -0.2 }, { lat: 41.9, lng: 12.5 }, { lat: 41.9, lng: 12.5 }])).toBe('mediterranean');
+    expect(treeClimateFor([])).toBe('other');
+    expect(treeClimateFor(null)).toBe('other');
+    expect(treeClimateFor([{ lat: Number.NaN, lng: 0 }])).toBe('other');
+  });
+});
+
+describe('regionalTreeIds', () => {
+  const generic = [...new Set([...Object.values(TREE_SPECIES_MODELS).flat(), ...Object.values(LEAF_TYPE_MODELS).flat()])];
+
+  it('plants only trees the kit has, never none, and the same every time', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...TREE_CLIMATES), fc.subarray(generic, { minLength: 1 }), (climate, ids) => {
+        const out = regionalTreeIds(ids, climate);
+        expect(out.length).toBeGreaterThan(0);
+        for (const id of out) expect(kit.has(id), id).toBe(true);
+        expect(new Set(out).size).toBe(out.length);
+        expect(regionalTreeIds(ids, climate)).toEqual(out);
+      }),
+    );
+  });
+
+  it('leaves a climate it has no trees for, and an empty list, as they are', () => {
+    expect(regionalTreeIds(['e04-english-oak', 'e08-scots-pine'], 'other')).toEqual(['e04-english-oak', 'e08-scots-pine']);
+    expect(regionalTreeIds([], 'mediterranean')).toEqual([]);
+    expect(regionalTreeIds(['f45-treeline-strip'], 'tropical')).toEqual(['f45-treeline-strip']);
+  });
+
+  it('plants the trees of the place', () => {
+    expect(regionalTreeIds(['e04-english-oak'], 'mediterranean')).toContain('e29-olive');
+    expect(regionalTreeIds(['e08-scots-pine', 'e07-eastern-white-pine'], 'mediterranean')).toEqual(['e28-mediterranean-stone-pine']);
+    expect(regionalTreeIds(['e04-english-oak'], 'na-south')).toContain('e27-live-oak');
+    expect(regionalTreeIds(['e01-london-plane'], 'na-south')).toContain('e15-palm');
+    expect(regionalTreeIds(['e08-scots-pine'], 'na-east')).toEqual(['e07-eastern-white-pine']);
+    expect(regionalTreeIds(['e07-eastern-white-pine'], 'oceanic')).toEqual(['e08-scots-pine']);
+    expect(regionalTreeIds(['e04-english-oak'], 'boreal')).toContain('e19-silver-birch');
+    expect(regionalTreeIds(['e04-english-oak'], 'tropical')).toContain('e15-palm');
+  });
+});

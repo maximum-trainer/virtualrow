@@ -29,6 +29,7 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
+import { regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -472,6 +473,8 @@ export interface EngineRouteOptions {
   bankGrass?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
+  /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
+  regionalTrees?: boolean;
 }
 
 /**
@@ -491,6 +494,8 @@ export function* engineRouteSteps(
   if (!route) return null;
 
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
+  // `regional-trees` — the climate whose trees the kit plants; none without the flag.
+  const climate = options.regionalTrees === true ? treeClimateFor(route.coordinates ?? null) : undefined;
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 
@@ -668,7 +673,8 @@ export function* engineRouteSteps(
     for (const profile of profiles) {
       const waterType = resolvedWater.waterType;
       const treeSpecies = SCENERY_PROFILES[profile]?.trees.species ?? [];
-      resolvedByProfile.set(profile, resolveSceneryModels(profile, waterType, treeSpecies, region));
+      const resolved = resolveSceneryModels(profile, waterType, treeSpecies, region);
+      resolvedByProfile.set(profile, climate ? { ...resolved, trees: regionalTreeIds(resolved.trees, climate) } : resolved);
     }
     const kitTrees = keepsKitTrees(mode);
     // #725 FR8 — the sprite trees and the reed and rock sprites on each bank
@@ -955,6 +961,7 @@ export function* engineRouteSteps(
       // #965 FR4/FR5 — one route plants the same stand every session;
       // two routes plant visibly different ones (seeded jitter + density).
       routeId: route.id,
+      climate,
     });
     // #886 FR3 — stand each tree on the real ground: the DEM sample at (x, z),
     // raised to any kit landform the plan put over that spot so a tree on a
@@ -1191,6 +1198,7 @@ interface EngineRouteCacheEntry {
   woodDrawnGround: boolean;
   bankGrass: boolean;
   shoreTreeline: boolean;
+  regionalTrees: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1207,6 +1215,7 @@ interface EngineRouteKey {
   woodDrawnGround: boolean;
   bankGrass: boolean;
   shoreTreeline: boolean;
+  regionalTrees: boolean;
 }
 
 const engineRouteKey = (
@@ -1227,6 +1236,7 @@ const engineRouteKey = (
   woodDrawnGround: options.woodDrawnGround === true,
   bankGrass: options.bankGrass === true,
   shoreTreeline: options.shoreTreeline === true,
+  regionalTrees: options.regionalTrees === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1242,7 +1252,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.osmTerraces === key.osmTerraces &&
       e.woodDrawnGround === key.woodDrawnGround &&
       e.bankGrass === key.bankGrass &&
-      e.shoreTreeline === key.shoreTreeline,
+      e.shoreTreeline === key.shoreTreeline &&
+      e.regionalTrees === key.regionalTrees,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1251,6 +1262,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   woodDrawnGround: key.woodDrawnGround,
   bankGrass: key.bankGrass,
   shoreTreeline: key.shoreTreeline,
+  regionalTrees: key.regionalTrees,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
