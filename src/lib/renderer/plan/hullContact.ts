@@ -32,9 +32,20 @@ export const hullWaterlineDistance = (along: number, side: number): number => {
   return Math.hypot(Math.max(Math.abs(along) - HULL_HALF_LENGTH_M, 0), Math.max(Math.abs(side) - halfBeam, 0));
 };
 
-/** The water colour's multiplier: 1 - DARK at the hull, 1 from CONTACT_M out. */
-export const hullContactShade = (along: number, side: number): number =>
-  1 - HULL_CONTACT_DARK * (1 - smoothstep(0, HULL_CONTACT_M, hullWaterlineDistance(along, side)));
+/**
+ * The beam share under which the shade fades out toward the bow and stern:
+ * the fine ends rise clear of the water and hide no sky. At full strength
+ * the round cap past the stern read as a dark blob from the chase camera
+ * on a phone, where no hull reflection lifts it (reports/gfx/sh5).
+ */
+export const HULL_CONTACT_END_FADE = 0.4;
+
+/** The water colour's multiplier: 1 - DARK at the hull, 1 from CONTACT_M out, fading to 1 at the ends. */
+export const hullContactShade = (along: number, side: number): number => {
+  const a = Math.min(Math.abs(along), HULL_HALF_LENGTH_M) / HULL_HALF_LENGTH_M;
+  const ends = smoothstep(0, HULL_CONTACT_END_FADE, Math.sqrt(Math.max(0, 1 - a * a)));
+  return 1 - HULL_CONTACT_DARK * ends * (1 - smoothstep(0, HULL_CONTACT_M, hullWaterlineDistance(along, side)));
+};
 
 /**
  * The shade over a reflection that is partly a mirror hit: the shade is the
@@ -54,12 +65,15 @@ const HULL_HALF_LENGTH_M = ${f(HULL_HALF_LENGTH_M)};
 const HULL_HALF_BEAM_M = ${f(HULL_HALF_BEAM_M)};
 const HULL_CONTACT_M = ${f(HULL_CONTACT_M)};
 const HULL_CONTACT_DARK = ${f(HULL_CONTACT_DARK)};
+const HULL_CONTACT_END_FADE = ${f(HULL_CONTACT_END_FADE)};
 
 fn hullContactShade(along: f32, side: f32) -> f32 {
   let a = min(abs(along), HULL_HALF_LENGTH_M) / HULL_HALF_LENGTH_M;
-  let halfBeam = HULL_HALF_BEAM_M * sqrt(max(0.0, 1.0 - a * a));
+  let beam = sqrt(max(0.0, 1.0 - a * a));
+  let halfBeam = HULL_HALF_BEAM_M * beam;
   let d = length(vec2<f32>(max(abs(along) - HULL_HALF_LENGTH_M, 0.0), max(abs(side) - halfBeam, 0.0)));
-  return 1.0 - HULL_CONTACT_DARK * (1.0 - smoothstep(0.0, HULL_CONTACT_M, d));
+  let ends = smoothstep(0.0, HULL_CONTACT_END_FADE, beam);
+  return 1.0 - HULL_CONTACT_DARK * ends * (1.0 - smoothstep(0.0, HULL_CONTACT_M, d));
 }
 
 fn hullContactOverMirror(shade: f32, mirrored: f32) -> f32 {
