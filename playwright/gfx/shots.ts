@@ -217,12 +217,24 @@ export const selectShots = (raw: string | undefined): readonly GfxShot[] => {
   return picked;
 };
 
+/** The survey's points: ten from 0.05 to 0.95, or the `GFX_SURVEY_AT` list. */
+export const surveyPoints = (at?: string): number[] => {
+  const listed = (at ?? '').split(',').map((v) => Number(v.trim())).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1);
+  if (at && at.trim() !== '' && listed.length > 0) return listed;
+  return Array.from({ length: 10 }, (_, i) => Math.round((0.05 + i * 0.1) * 100) / 100);
+};
+
 /**
  * `GFX_SURVEY=chase,side`: instead of the catalogue, sweep the demo route at
  * ten points per view, small and at midday, to choose catalogue shots from
  * (and to re-choose them when the demo route changes).
  */
-export const surveyShots = (raw: string | undefined, lighting: GfxLighting = 'midday'): GfxShot[] | null => {
+export const surveyShots = (
+  raw: string | undefined,
+  lighting: GfxLighting = 'midday',
+  /** `GFX_SURVEY_AT=0.57,0.58`: these points instead of the ten. */
+  at?: string,
+): GfxShot[] | null => {
   if (!raw || raw.trim() === '') return null;
   const views = raw.split(',').map((v) => v.trim());
   const known: readonly GfxView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
@@ -231,10 +243,9 @@ export const surveyShots = (raw: string | undefined, lighting: GfxLighting = 'mi
   const bad = views.filter((v) => v !== 'phone' && v !== 'phone-low' && !known.some((k) => k === v));
   if (bad.length > 0) throw new Error(`GFX_SURVEY: unknown view(s) ${bad.join(', ')}`);
   const points = (name: string, make: (progress: number) => Omit<GfxShot, 'id' | 'focus' | 'progress'>): GfxShot[] =>
-    Array.from({ length: 10 }, (_, i) => {
-      const progress = Math.round((0.05 + i * 0.1) * 100) / 100;
+    surveyPoints(at).map((progress) => {
       return {
-        id: `survey-${name}-${String(Math.round(progress * 100)).padStart(2, '0')}`,
+        id: `survey-${name}-${String(Math.round(progress * 1000) % 10 === 0 ? Math.round(progress * 100) : Math.round(progress * 1000)).padStart(2, '0')}`,
         focus: `Survey: ${name} at ${progress}`,
         progress,
         ...make(progress),

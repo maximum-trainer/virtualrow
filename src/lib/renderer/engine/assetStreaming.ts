@@ -586,6 +586,11 @@ export interface SceneryStreamingDeps {
   /** The canvas's CSS size now. */
   viewSize: () => { width: number; height: number };
   testMode: boolean;
+  /**
+   * `__ROWER3D_FREEZE` is set: the clock stands still, so a model streamed
+   * in registers revealed; a fade from a time that never moves stays at 0.
+   */
+  frozen?: boolean | undefined;
   /** The route's racing-line points, for the scenery-clearance seam. */
   waterCurveSource: ReadonlyArray<readonly [number, number, number]>;
 }
@@ -746,7 +751,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   const registerNextScenery = (): void => {
     sceneryRegistrations.drainBudget(({ id, decoded }) => {
       // #726 FR3 — fade it in from this frame rather than pop it in.
-      registerSceneryModel(id, decoded, frame.time);
+      registerSceneryModel(id, decoded, deps.frozen === true ? undefined : frame.time);
       const vis = revealVisibilityFor(entryById.get(id));
       const reveal = {
         id,
