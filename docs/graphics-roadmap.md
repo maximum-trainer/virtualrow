@@ -217,7 +217,7 @@ brightness tan reads as autumn red. A/B twice (margoff/margon 1-2): GPU
 The reed stand (`f20`, twelve 22 mm stems) and the grass tuft (`f18`, nine
 16 × 7 mm sticks, blades only) follow, both evergreen. A/B twice
 (tuftoff/tufton 1-2): under 0.6 % of pixels on these shots, GPU unchanged.
-Still open: real leaf photos for the atlas. (`taa` shipped as its own flag;
+Real leaf photos for the atlas: built as `leaf-photo` (2026-12-22, below). (`taa` shipped as its own flag;
 the card far rung is `far-cards`, below.)
 
 **Decision needed (team):** leaf cards *inside a GLB* are authored kit
@@ -2567,6 +2567,26 @@ the scene host.
 
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
+
+### Photographed leaves (`leaf-photo`, 2026-12-22)
+
+Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
+leaf-photos/README.md`), cut out by `scripts/tree-cards/extract_leaf_photos.py`
+and stamped by `paintLeafAtlas` where the painted ellipses were, into a
+second atlas, `leaf-cards-photo.png`. The flag swaps it in at load
+(`withLeafPhotoAtlas`). Lab lp1: finer leaf texture on near crowns and
+bushes, slightly less blotchy; past ~40 m a leaf is a few pixels and the
+two atlases look alike. GPU and triangles unchanged. The photo sprays are
+flatter than the painted ones, which shade one half of each blade: a
+per-leaf tone jitter is the next knob if they read as too even.
+
+### Trees out of the river (`trees-off-water`, 2026-12-22)
+
+A route GLB was taken off the water only 3 m in (`GLB_WATER_MARGIN_METRES`,
+for bank-edge kit that overhangs it); the flag holds kit trees to 0 m, so
+no trunk stands on the water ribbon (tw1: 5 fewer trees on bow-crew and
+cockpit-crews, GPU unchanged). Trees still seen "in" the water from afar
+stand on the bank at the waterline, where the bank is level with it.
 
 ### The phone chase, looked over again (2026-12-22, sp1-sp5, sh1-sh7)
 
