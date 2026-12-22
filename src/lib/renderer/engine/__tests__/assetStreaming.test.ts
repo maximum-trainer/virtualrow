@@ -145,3 +145,14 @@ describe('HQ rung requests (#870 FR4)', () => {
     expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
   });
 });
+
+describe('rung AO (`baked-ao`)', () => {
+  const ao = new Float32Array([0.4, 1]);
+
+  it('hands a rung\'s baked AO to the pass only with the flag on', async () => {
+    const { rungAo } = await import('../assetStreaming');
+    expect(rungAo({ ao }, true)).toEqual({ ao });
+    expect(rungAo({ ao }, false)).toEqual({});
+    expect(rungAo({}, true)).toEqual({});
+  });
+});

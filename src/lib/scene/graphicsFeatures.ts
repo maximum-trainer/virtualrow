@@ -97,6 +97,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-scatter-graze',
   'water-glint-smooth',
   'water-caustics-shallow',
+  'baked-ao',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -322,6 +323,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
   },
+  'baked-ao': {
+    minTier: 'low',
+    phase: 5,
+    status: 'experimental',
+    summary: 'The kit\'s baked ambient occlusion reaches the screen: crowns darker inside, eaves and crevices shaded, branches dim under their leaves',
+  },
   'water-caustics-shallow': {
     minTier: 'low',
     phase: 4,
@@ -545,6 +552,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-scatter-graze': partial['water-scatter-graze'] === true,
   'water-glint-smooth': partial['water-glint-smooth'] === true,
   'water-caustics-shallow': partial['water-caustics-shallow'] === true,
+  'baked-ao': partial['baked-ao'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
