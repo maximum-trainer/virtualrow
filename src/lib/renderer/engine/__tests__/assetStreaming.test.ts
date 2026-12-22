@@ -30,7 +30,7 @@ const at = (x: number, z: number) => {
   return m;
 };
 
-const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set()) => {
+const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set(), frozen = false) => {
   const telemetry = createTelemetry(() => undefined);
   const registerSceneryModel = vi.fn();
   const setInstances = vi.fn();
@@ -52,6 +52,7 @@ const streaming = (models: Record<string, [number, number][]>, failing: Readonly
     frame: { time: 0, fog: new Float32Array([0.001, 0.0005, 0, 0]) } as unknown as FrameUniforms,
     viewSize: () => ({ width: 800, height: 600 }),
     testMode: false,
+    ...(frozen ? { frozen: true } : {}),
     waterCurveSource: [[0, 0, 0], [0, 0, -3000]],
   };
   return { telemetry, registerSceneryModel, setInstances, loadSceneryModel, s: createSceneryStreaming(deps) };
@@ -107,6 +108,17 @@ describe('createSceneryStreaming', () => {
     expect(t.telemetry.scenery.frame).toBe(1);
     expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), 0);
     expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
+    releaseTelemetry();
+  });
+  // A frozen scene's clock stands still: a fade started at that time never
+  // got past 0, and a model streamed in after the first frame stayed
+  // invisible in every frozen frame, its shadow drawn (the lab's course 61
+  // bridges, br61c). Frozen, it registers revealed.
+  it('a model streamed in while the scene is frozen registers revealed, not with a fade', async () => {
+    const t = streaming({ 'a06-finish-tower': [[5, -50]] }, new Set(), true);
+    await t.s.startLoading(null, { isDisposed: () => false, firstFrameDrawn: () => true });
+    t.s.stepFrame(0, false);
+    expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), undefined);
     releaseTelemetry();
   });
 });

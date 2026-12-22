@@ -42,7 +42,7 @@ const surveyLighting = (raw: string | undefined): GfxLighting => {
   if (found === undefined) throw new Error(`GFX_SURVEY_LIGHTING: unknown lighting ${raw ?? ''}`);
   return found;
 };
-const SHOTS = (surveyShots(process.env.GFX_SURVEY, surveyLighting(process.env.GFX_SURVEY_LIGHTING)) ?? selectShots(process.env.GFX_SHOTS)).filter(
+const SHOTS = (surveyShots(process.env.GFX_SURVEY, surveyLighting(process.env.GFX_SURVEY_LIGHTING), process.env.GFX_SURVEY_AT) ?? selectShots(process.env.GFX_SHOTS)).filter(
   // GFX_SURVEY_POINTS=85,95 keeps only those survey points (a survey id ends in its point).
   (s) => !process.env.GFX_SURVEY_POINTS || !s.id.startsWith('survey-') || process.env.GFX_SURVEY_POINTS.split(',').some((p) => s.id.endsWith(`-${p.trim()}`)),
 );
