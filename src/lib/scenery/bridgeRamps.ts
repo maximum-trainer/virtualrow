@@ -568,6 +568,75 @@ export const embankmentHedges = (
   return out;
 };
 
+/**
+ * `embankment-scrub` (docs/graphics-roadmap.md) — the hedgerow keeps to the
+ * foot and the lower slope, so by the bridge, where the wedge stands tallest,
+ * its upper slope stayed one plain green face: from the water it read as a
+ * wall either side of the abutments (chase-bridge-dusk, phone-chase-low).
+ * Bridge-end batters are scrubbed over to the top. This grows two rows of
+ * scrub, on the mid slope and the upper slope up to the crest's road (the
+ * hedgerow keeps to the toe unless its foot is wet), over the half of each
+ * wedge by the bridge; a birch now and then.
+ */
+export const SCRUB_MODELS: readonly string[] = [HEDGE_MODEL, 'e06-white-birch'];
+export const SCRUB_SPACING_METRES = 5;
+/** Where each row grows, as a share of the slope up from the toe, plus up to SCRUB_JITTER. */
+const SCRUB_ROWS: readonly number[] = [0.3, 0.62];
+const SCRUB_JITTER = 0.3;
+/** Kept this far off the crest's edge (the road's verge). */
+const SCRUB_CREST_CLEAR_M = 0.6;
+const SCRUB_GAP_SHARE = 0.2;
+const SCRUB_TREE_SHARE = 0.15;
+
+export const embankmentScrub = (
+  plans: readonly RampPlan[],
+  onWater: (x: number, z: number) => boolean,
+): HedgePlant[] => {
+  const out: HedgePlant[] = [];
+  for (const plan of plans) {
+    for (const piece of plan.pieces) {
+      if (piece.role !== 'embankment') continue;
+      const ux = Math.cos(piece.rotationY);
+      const uz = -Math.sin(piece.rotationY);
+      const length = PIECE_LENGTH * piece.scaleX;
+      const toe = EMBANKMENT_TOE_HALF * piece.scaleZ;
+      const top = piece.position[1];
+      const ground = top - UNIT_HEIGHT * piece.scaleY;
+      const crest = EMBANKMENT_CREST_HALF * piece.scaleZ;
+      // The half by the bridge: `along` from -length / 2 (the bridge end) to 0.
+      const half = length / 2;
+      const count = Math.floor(half / SCRUB_SPACING_METRES);
+      for (const side of [-1, 1]) {
+        for (const [row, climb] of SCRUB_ROWS.entries()) for (let i = 0; i < count; i += 1) {
+          const s = hedgeHash(piece.position[0] * 0.37 + i * 2.9 + row * 13.1, piece.position[2] * 0.53 + side * 7.7);
+          if (hedgeHash(s * 4.3, i + side) < SCRUB_GAP_SHARE) continue;
+          const along = Math.min(0, Math.max(-half, -half + (i + 0.5) * (half / count) + (s - 0.5) * 0.6 * SCRUB_SPACING_METRES));
+          const down = along / length + 0.5;
+          const toeHere = toe - down * (toe - crest);
+          const up = climb + SCRUB_JITTER * hedgeHash(s, i * 1.3);
+          const off = Math.max(SCRUB_CREST_CLEAR_M, (1 - up) * (toeHere - crest));
+          const across = side * (crest + off);
+          const x = piece.position[0] + ux * along - uz * across;
+          const z = piece.position[2] + uz * along + ux * across;
+          if (onWater(x, z)) continue;
+          // Each batter is one plane through the crest at the bridge end, its
+          // toe there and the wedge's foot (see embankmentHedges).
+          const t = Math.min(1, Math.max(0, 1 - down - off / (toe - crest)));
+          const size = hedgeHash(i, s);
+          const birch = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          out.push({
+            id: birch ? SCRUB_MODELS[1]! : SCRUB_MODELS[0]!,
+            position: [x, ground + t * (top - ground), z],
+            rotationY: s * 2 * Math.PI,
+            scale: birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size,
+          });
+        }
+      }
+    }
+  }
+  return out;
+};
+
 export const rampFootprint = (plans: readonly RampPlan[]) => ({
   contains: (x: number, z: number, margin = 0): boolean => {
     for (const { footprint: f } of plans) {
