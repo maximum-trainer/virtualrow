@@ -138,3 +138,17 @@ export const sceneryDrawDistanceAt = (id: string, distanceTier?: string): number
   const base = sceneryDrawDistanceFor(id);
   return base === TREE_DRAW_METRES ? treeDistancesFor(0, distanceTier).meshMetres : base;
 };
+
+/** `treeline-far` — metres a treeline strip draws its mesh to; its far rung beyond. */
+export const TREELINE_MESH_METRES = 400;
+
+/**
+ * `treeline-far` — a treeline strip (`f45`) draws its ~10 k-triangle mesh to
+ * {@link TREELINE_MESH_METRES} and its row of crowns (`.far.glb`) from where
+ * the mesh begins to fade out to the strip's own {@link BACKDROP_DRAW_METRES}.
+ */
+export const treelineFarDistances = (): { meshMetres: number; farMetres: number; farStartMetres: number } => ({
+  meshMetres: TREELINE_MESH_METRES,
+  farMetres: BACKDROP_DRAW_METRES,
+  farStartMetres: TREELINE_MESH_METRES * (1 - TREE_CROSSFADE_SHARE),
+});

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { BACKDROP_STRIP_IDS } from '../lib/renderer/plan/sceneryDrawDistance';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -61,7 +62,9 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     // #1184 FR1 — the far tree rung: beside its model, a crown of at most 24 triangles plus a trunk.
     if (m.far.path !== m.path.replace(/\.glb$/, '.far.glb')) problems.push(`${id}: far path`);
     if (!isCount(m.far.bytes) || !isCount(m.far.triangles)) problems.push(`${id}: far counts`);
-    if (m.far.triangles > 32) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap 32)`);
+    // `treeline-far` — a treeline strip's is a row of such crowns, one per 8 m of its 100 m.
+    const farCap = BACKDROP_STRIP_IDS.has(id) ? 400 : 32;
+    if (m.far.triangles > farCap) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap ${farCap})`);
     if (m.far.triangles > (m.lod1?.triangles ?? m.triangles)) problems.push(`${id}: far triangles > lod1`);
   }
   return problems;

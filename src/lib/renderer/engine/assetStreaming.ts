@@ -12,6 +12,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { TREELINE_MODEL_ID } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
@@ -43,6 +44,7 @@ import {
   sceneryDrawDistanceFor,
   sceneryShadowDistanceFor,
   treeDistancesFor,
+  treelineFarDistances,
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 import { scullPartUvs } from '../plan/scullSurfaceUvs';
@@ -187,6 +189,8 @@ export interface SceneryLoaderDeps {
   pylon?: boolean | undefined;
   /** `far-cards` — a card tree's far rung from its card build. */
   farCards?: boolean | undefined;
+  /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
+  treelineFar?: boolean | undefined;
   /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
   lodBySize?: boolean | undefined;
   /** `leaf-photo` — the card trees read the leaf atlas stamped with photographed leaves. */
@@ -226,6 +230,9 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
+  /** `treeline-far` — a treeline strip whose row of crowns loaded draws its mesh only near. */
+  const stripFarFor = (id: string, decoded: { far?: unknown }): boolean =>
+    deps.treelineFar === true && id === TREELINE_MODEL_ID && decoded.far !== undefined;
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
@@ -444,9 +451,13 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
     // last (it is a couple of KB) so the first frame is unchanged.
     const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
+    // `treeline-far` — a treeline strip's row of crowns, in each folder it ships in.
+    const stripFar = deps.treelineFar === true && base === TREELINE_MODEL_ID;
     const far = hasFar
       ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
-      : undefined;
+      : stripFar
+        ? await decodeOnce(`${id}.far`, assetUrl(`/assets/${dir}/${base}.far.glb`), look).catch(() => undefined)
+        : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
     if (lod0_hq) out.lod0_hq = lod0_hq;
@@ -506,12 +517,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
       cullCellMetres: INSTANCE_CELL_METRES,
       // #725 FR7 — small detail and kit trees only near the camera.
-      drawDistanceMetres: drawDistanceFor(id),
+      drawDistanceMetres: stripFarFor(id, decoded) ? treelineFarDistances().meshMetres : drawDistanceFor(id),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
       // #1358 — a long bridge splits its LOD rungs at its centre.
       ...lodReachInput(id),
       // #1184 FR1 — the far rung, from where the mesh fades out to the tier's far distance.
-      ...(decoded.far && treeDistances.farMetres > 0
+      ...(decoded.far && (treeDistances.farMetres > 0 || stripFarFor(id, decoded))
         ? {
             far: {
               positions: decoded.far.positions,
@@ -519,8 +530,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.far.indices,
               colors: decoded.far.colors,
               uvs: decoded.far.uvs,
-              startMetres: treeDistances.farStartMetres,
-              drawMetres: treeDistances.farMetres,
+              startMetres: stripFarFor(id, decoded) ? treelineFarDistances().farStartMetres : treeDistances.farStartMetres,
+              drawMetres: stripFarFor(id, decoded) ? treelineFarDistances().farMetres : treeDistances.farMetres,
             },
           }
         : {}),

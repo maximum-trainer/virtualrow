@@ -110,6 +110,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'trees-off-water',
   'leaf-photo',
   'lod-by-size',
+  'treeline-far',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -367,6 +368,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Drops the old billboard sprite trees past 120 m: the kit trees stand there already, the sprites read as pale lumps',
+  },
+  'treeline-far': {
+    minTier: 'basic',
+    phase: 6,
+    status: 'experimental',
+    summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
   },
   'lod-by-size': {
     minTier: 'basic',
@@ -670,6 +677,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'trees-off-water': partial['trees-off-water'] === true,
   'leaf-photo': partial['leaf-photo'] === true,
   'lod-by-size': partial['lod-by-size'] === true,
+  'treeline-far': partial['treeline-far'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
