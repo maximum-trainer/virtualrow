@@ -1052,7 +1052,10 @@ baselines (frozen at progress 0.31, now right at River Street Bridge)
 need re-recording with the `visual-baseline` label. Already failing
 before this, and unchanged by it: `webgpu-bridge-traverse.spec.ts`
 expects the two hand-authored Charles arches (`c01-bridge-arch-masonry`)
-and finds none placed (run on the laptop's GPU; its CI job is gated off).
+and finds none placed (run on the laptop's GPU; its CI job is gated off). Fixed 2026-12-22: the
+spec now rows until the camera is first under a deck, whichever bridge
+that is, and holds a modelled-as-built span (the Weeks Footbridge's real
+~3.5 m side arches) to 2.5 m of headroom instead of the kit's 4.5 m.
 
 Two more duplicates (083b14a7, 5c268ead): a course out and back
 (CharlesSkiff, 153) drew River Street and Western Avenue twice, 13-14 m
