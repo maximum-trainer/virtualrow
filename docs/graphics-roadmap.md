@@ -2885,17 +2885,18 @@ the placement). What it would need: a margin band measured from the strip's
 half-depth, not its radius, and a blade tile that stays sparse when mipped,
 or a bank-shader fringe at the waterline instead of geometry.
 
-**Why the blades went solid (found 2026-12-22, for the next attempt).**
-It is not the box mips. `sceneryMesh.wgsl` sharpens every card's alpha by
-its mip level (`texelA.a * (1 + mip * LEAF_CARD_MIP_SHARPEN)`) so that a
-far crown keeps its coverage instead of thinning to nothing. A grass
-tile is dense to begin with, so the same sharpening pushes its averaged
-alpha over the cutoff at every texel: the solid rectangles. The next
-attempt needs a per-card sharpen (zero for blade cards, e.g. through the
-card's material code), not a new mip build; then the margin band from the
-strip's half-depth as noted above. The stash conflicts with the loader,
-flags and manifest as they now are, so it is a rebuild on today's
-branch, not a pop.
+**The mip sharpen, tested (2026-12-22, bg5, bg6).** `sceneryMesh.wgsl`
+sharpens every card's alpha by its mip level so a far crown keeps its
+coverage. The stash was rebuilt on today's branch with a per-mesh scale
+for that sharpen (in `MeshParams.motion.w`). At 0 the blades vanish
+entirely past ~20 m, at 0.5 they leave faint green specks, at 1 they are
+the solid blocks: a 16 mm blade on a card is sub-pixel at bank distance,
+so its mipped alpha is either all over the cutoff or all under it. No
+sharpen setting gives a ragged edge. The next attempt needs a different
+source, not tuning: a tile drawn as a clump silhouette (a few wide,
+overlapping blade shapes, as the tree crowns' cards are) rather than
+individual blades, or a shader fringe on the bank strip. Cost was flat
+(±0.02 ms). Rebuilt and reverted; the stash is unchanged.
 
 It found a real bug on the way: every route model had 1024 instance slots
 and drew only the first 1024 of a longer list. On a synthetic 20 km course
