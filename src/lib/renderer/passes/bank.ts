@@ -111,6 +111,12 @@ export interface BankPass extends Pass {
    * writes the uniform only when the mix changes.
    */
   setBoatProgress(progress: number): void;
+  /**
+   * `ground-late` — the land plane in a pass of its own, for after the
+   * opaque draws (`framePasses`); null without the flag, when the bank pass
+   * draws it first.
+   */
+  readonly groundPass: Pass | null;
 }
 
 /** Metres of route either side of the boat the ground plane's biome mix averages over. */
@@ -214,6 +220,10 @@ export const createBankPass = async ({
       format: 'depth32float',
     },
   });
+  // `ground-late` — the plane on the far plane after the opaque draws: it
+  // shades only the pixels nothing covered, not the whole river under the
+  // water (0.21 of 2.47 ms on the phone chase, reports/gfx/pt1).
+  const groundLate = graphics?.['ground-late'] === true;
   // The land beyond the strips (`plan/groundPlane.ts`). Same shader module
   // and the same three bind groups, so its colour matches the strips where
   // they meet. No depth write and no depth test: it is drawn first, straight
@@ -225,7 +235,7 @@ export const createBankPass = async ({
     layout: 'auto',
     vertex: {
       module,
-      entryPoint: 'vs_ground',
+      entryPoint: groundLate ? 'vs_ground_late' : 'vs_ground',
       buffers: [
         {
           arrayStride: 12,
@@ -237,7 +247,7 @@ export const createBankPass = async ({
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: {
       depthWriteEnabled: false,
-      depthCompare: 'always',
+      depthCompare: groundLate ? 'less-equal' : 'always',
       format: 'depth32float',
     },
   });
@@ -503,9 +513,35 @@ export const createBankPass = async ({
   });
   device.queue.writeBuffer(indexBuffer, 0, indexUpload(geom.indices) as BufferSource);
 
+  const drawGround = (pass: GPURenderPassEncoder): void => {
+    pass.setPipeline(groundPipeline);
+    pass.setBindGroup(0, groundBindGroup);
+    pass.setBindGroup(1, groundShadowBindGroup);
+    pass.setBindGroup(2, groundGrassBindGroup);
+    pass.setVertexBuffer(0, groundPositionBuffer);
+    pass.setIndexBuffer(groundIndexBuffer, 'uint16');
+    pass.drawIndexed(ground.indices.length);
+  };
   let disposed = false;
+  const groundPass: Pass | null = groundLate
+    ? {
+        name: 'bank-ground',
+        encode(ctx: FrameContext) {
+          if (disposed) return;
+          const pass = ctx.encoder.beginRenderPass({
+            label: 'bank-ground',
+            colorAttachments: [{ view: ctx.swapView, loadOp: 'load', storeOp: 'store' }],
+            depthStencilAttachment: { view: ctx.depthView, depthLoadOp: 'load', depthStoreOp: 'store' },
+          });
+          drawGround(pass);
+          pass.end();
+        },
+        dispose: () => undefined,
+      }
+    : null;
   return {
     name: 'bank',
+    groundPass,
     setBoatProgress,
     encode(ctx: FrameContext) {
       if (disposed) return;
@@ -524,13 +560,7 @@ export const createBankPass = async ({
           depthStoreOp: 'store',
         },
       });
-      pass.setPipeline(groundPipeline);
-      pass.setBindGroup(0, groundBindGroup);
-      pass.setBindGroup(1, groundShadowBindGroup);
-      pass.setBindGroup(2, groundGrassBindGroup);
-      pass.setVertexBuffer(0, groundPositionBuffer);
-      pass.setIndexBuffer(groundIndexBuffer, 'uint16');
-      pass.drawIndexed(ground.indices.length);
+      if (!groundLate) drawGround(pass);
 
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
