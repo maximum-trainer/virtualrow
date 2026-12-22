@@ -2199,6 +2199,7 @@ web (hg2; 4 m / 1 m tried, streakier). The high frames lose the grid, the
 chase and phone frames keep their look (cw1/cw2). Water pass +0.02-0.035 ms:
 two noise lookups, inside the caustic range only. It belongs with
 `water-caustics` in the graduation proposal's group 2.
+Frame pacing with the stack at 51 flags (pace19): 5/5 tiers held.
 
 ### Phase 7: Measurement upgrades, when needed
 
