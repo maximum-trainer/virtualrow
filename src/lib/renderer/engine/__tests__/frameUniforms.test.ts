@@ -200,8 +200,8 @@ describe('createFrameUniforms', () => {
     uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0, { x: 3.2, z: 4.9 });
     const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
     const data = Array.from(call![2] as Float32Array);
-    expect(data[48]).toBeCloseTo(3.2, 5);
-    expect(data[49]).toBeCloseTo(4.9, 5);
+    expect(data[68]).toBeCloseTo(3.2, 5);
+    expect(data[69]).toBeCloseTo(4.9, 5);
     uniforms.dispose();
     releaseTelemetry();
   });
