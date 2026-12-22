@@ -773,7 +773,7 @@ export const createRideScene = async (
   targets.connectSsr(waterSsrCapture);
 
   // `water-reflections` — the opaque kit ahead of the SSR capture (`framePasses.ts`).
-  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
+  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterPass, waterDebugPass, boatPass, groundPass: bankPass.groundPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
   const waterReflections = opts.graphicsFeatures?.['water-reflections'] === true;
   const reflectKit = kitReflects(waterReflections, passSet);
   sceneryMeshPass.setTranslucentDeferred(reflectKit);

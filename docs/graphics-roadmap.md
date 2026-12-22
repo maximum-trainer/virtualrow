@@ -217,8 +217,8 @@ brightness tan reads as autumn red. A/B twice (margoff/margon 1-2): GPU
 The reed stand (`f20`, twelve 22 mm stems) and the grass tuft (`f18`, nine
 16 × 7 mm sticks, blades only) follow, both evergreen. A/B twice
 (tuftoff/tufton 1-2): under 0.6 % of pixels on these shots, GPU unchanged.
-Still open:
-a card-based far rung, `taa` against shimmer, and real leaf photos for the atlas.
+Still open: real leaf photos for the atlas. (`taa` shipped as its own flag;
+the card far rung is `far-cards`, below.)
 
 **Decision needed (team):** leaf cards *inside a GLB* are authored kit
 geometry, not the procedural "billboard cards for trees" that #957 forbids.

@@ -287,3 +287,41 @@ describe('vs_ground hides the land seen from below', () => {
     expect(vs).toContain('out.pos = select(vec4<f32>(2.0, 2.0, 2.0, 1.0), frame.viewProj * vec4<f32>(world, 1.0), seen);');
   });
 });
+
+// `ground-late` — the land plane was shaded under the whole river, then the
+// water drew over it: 0.21 of 2.47 ms on the phone chase (reports/gfx/pt1).
+// Late, it sits on the far plane and fills only what nothing else drew.
+describe('ground-late', () => {
+  const late = (device: GPUDevice) => ({ ...opts(device), graphics: { 'ground-late': true } as never });
+
+  it('leaves the ground out of the bank pass and draws it in its own pass', async () => {
+    const { device } = makeDevice();
+    const pass = await createBankPass(late(device));
+    const { ctx, calls } = makeCtx();
+    pass.encode(ctx);
+    expect(calls).not.toContain('pipeline:bank-ground');
+    expect(calls).toContain('pipeline:bank');
+    expect(pass.groundPass).not.toBeNull();
+    const after = makeCtx();
+    pass.groundPass!.encode(after.ctx);
+    expect(after.calls).toEqual(['pipeline:bank-ground', `draw:${6}`]);
+  });
+
+  it('tests depth on the far plane, so only uncovered pixels shade, and writes none', async () => {
+    const { device, pipelines } = makeDevice();
+    await createBankPass(late(device));
+    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
+    expect(ground.vertex.entryPoint).toBe('vs_ground_late');
+    expect(ground.depthStencil.depthWriteEnabled).toBe(false);
+    expect(ground.depthStencil.depthCompare).toBe('less-equal');
+    const wgsl = read('bank.wgsl');
+    const vs = wgsl.slice(wgsl.indexOf('fn vs_ground_late'));
+    expect(vs.slice(0, vs.indexOf('\n}'))).toMatch(/out\.pos\.z = out\.pos\.w/);
+  });
+
+  it('has no ground pass without the flag', async () => {
+    const { device } = makeDevice();
+    expect((await createBankPass(opts(device))).groundPass).toBeNull();
+  });
+});
+

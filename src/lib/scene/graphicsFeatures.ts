@@ -105,6 +105,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-ssr-contact',
   'layout-steps',
   'far-cards',
+  'ground-late',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -356,6 +357,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Park and wood trees stand on the ground the scene draws, not floating at a map height nothing draws past the bank',
+  },
+  'ground-late': {
+    minTier: 'basic',
+    phase: 7,
+    status: 'experimental',
+    summary: 'The land beyond the banks is drawn last, only where nothing covers it, instead of under the whole river',
   },
   'far-cards': {
     minTier: 'medium',
@@ -630,6 +637,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-ssr-contact': partial['water-ssr-contact'] === true,
   'layout-steps': partial['layout-steps'] === true,
   'far-cards': partial['far-cards'] === true,
+  'ground-late': partial['ground-late'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
