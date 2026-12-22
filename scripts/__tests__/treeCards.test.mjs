@@ -229,6 +229,22 @@ describe('leafAtlas', () => {
       for (const tile of [...LEAF_TILES.needle, REED_TILE]) expect(same(tile)).toBe(true);
     });
 
+    // Stamped with brightness alone the photo sprays spread their tone less
+    // than the painted ones (std 20 against 32: a flatter crown). Each leaf
+    // now takes its own tone too, and one half of the blade catches the light.
+    it('shades the photo leaves leaf by leaf and half by half, as the painted ones are', () => {
+      const flat = { width: 40, height: 16, data: new Uint8Array(40 * 16 * 4).map((_, i) => (i % 4 === 3 ? 255 : 200)) };
+      const sprayed = paintLeafAtlas(256, 7, {}, { broadleaf: [flat] });
+      const g = [];
+      for (let y = 0; y < 256; y += 1) for (let x = 0; x < 256; x += 1) {
+        const i = (y * sprayed.width + x) * 4;
+        if (sprayed.data[i + 3] === 255) g.push(sprayed.data[i]);
+      }
+      const mean = g.reduce((a, v) => a + v, 0) / g.length;
+      const sd = Math.sqrt(g.reduce((a, v) => a + (v - mean) ** 2, 0) / g.length);
+      expect(sd).toBeGreaterThan(26);
+    });
+
     it('still covers a leaf tile about as densely as the painted leaves', () => {
       for (const tile of LEAF_TILES.broadleaf) {
         expect(tileCoverage(photo, tile)).toBeGreaterThan(0.6 * tileCoverage(atlas, tile));
