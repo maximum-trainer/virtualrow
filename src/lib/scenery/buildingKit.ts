@@ -38,6 +38,7 @@ import type { FootprintLookup } from './sceneryFootprints';
 import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
 import { buildingIdFor, osmColourTint } from './buildingPalette';
 import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
+import { visitNearSegments } from './courseIndex';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
 export type BuildingProfile = 'residential' | 'commercial' | 'industrial' | 'fallback';
@@ -333,9 +334,10 @@ export const rankBuildingsByVisibility = (
   }
   const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
   if (specs.length <= budget) return [...specs];
+  // Only the segments near (x, z) are measured (#729 FR6).
   const distanceTo = (x: number, z: number): number => {
     let best = Infinity;
-    for (let k = 0; k < course.length; k += 1) {
+    visitNearSegments(course, x, z, (k) => {
       const [x0, z0] = course[k]!;
       const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
       const dx = x1 - x0;
@@ -343,7 +345,8 @@ export const rankBuildingsByVisibility = (
       const len2 = dx * dx + dz * dz;
       const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
       best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
-    }
+      return best;
+    });
     return best;
   };
   const ranked = specs.map((spec, index) => ({
