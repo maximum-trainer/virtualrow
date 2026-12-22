@@ -1621,6 +1621,18 @@ which the simplifier cannot reduce to 35 % with the outline held. Their
 LOD1 has to be authored (`build_scenery.py --lod lod1` with a recipe
 that draws the windows as bands), a next step for this flag.
 
+Tried and shelved (2026-12-22, bb1; `git stash` "building-bands
+experiment"): `banded()` in `tier_d_osm.py` built an LOD1 for all twenty
+rows with each floor's windows on a wall merged into one band of glass,
+its height scaled by the windows' fill so the facade keeps its average
+colour: 45-78 % fewer triangles (apartments-medium-x3-d2 4,272 -> 1,200).
+A single kit building gains too little for the 35 % LOD1 gate (552 -> 216),
+so only the rows had one, behind a `building-bands` flag. GPU:
+chase-bridge-midday 4.07 -> 3.92 ms, side-bank -0.035, the phone shots
+0.001-0.03. But past 120 m on the phone a terrace's windows still read as
+separate dots, and the bands turn them into ribbon windows, another
+building. Not worth it for what the phone gains.
+
 ### Green walls beside the bridge, checked (2026-12-21)
 
 On `phone-chase-low` both approaches to the road bridge read as flat green
