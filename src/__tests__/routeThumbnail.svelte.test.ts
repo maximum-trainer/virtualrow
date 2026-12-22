@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
 import { describe, it, expect } from 'vitest';
 
 import RouteThumbnail from '../lib/ui/RouteThumbnail.svelte';
@@ -46,5 +46,18 @@ describe('RouteThumbnail.svelte', () => {
     const backdrop = container.querySelector('[data-testid="route-thumbnail-backdrop"]');
     expect(backdrop).not.toBeNull();
     expect(backdrop!.getAttribute('src')).toBeTruthy();
+  });
+
+  it('#1598 FR4/FR6: draws a terrain-light backdrop, falls back to OSM, then hides', async () => {
+    const { container } = render(RouteThumbnail, {
+      coordinates: COORDS,
+      showBackdrop: true,
+    });
+    const img = () => container.querySelector('[data-testid="route-thumbnail-backdrop"]');
+    expect(img()!.getAttribute('src')).toMatch(/^https:\/\/tiles\.maps\.eox\.at\/wmts\/1\.0\.0\/terrain-light_3857\//);
+    await fireEvent.error(img()!);
+    expect(img()!.getAttribute('src')).toMatch(/^https:\/\/tile\.openstreetmap\.org\//);
+    await fireEvent.error(img()!);
+    expect(img()).toBeNull();
   });
 });

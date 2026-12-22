@@ -1,11 +1,12 @@
 /*
- * Below-rower block panel styles (issue #445, D5(a)).
+ * Below-rower block panel styles (issue #445, D5(a); #1640).
  *
- * Pinned to the bottom of `.activity-route-stage`; sits above `RowHud` when
- * both are on the stage (the HUD strip takes the very bottom, the panel is
- * the strip immediately above it). Tile chrome mirrors the RowHud
- * `.activity-stat-card` pattern so a rower reads them as the same family of
- * numbers.
+ * #1640: one slim line pinned straight on the Pause / End bar (D1) — a thin
+ * progress bar of the workout's blocks along its top (D2), then the current
+ * block and its pace / rate targets against the live numbers. At most 64 px
+ * tall on a laptop and 48 px on a phone (`workout-hub-layout.spec.ts`). The
+ * zone colours are `INTENSITY_COLORS`, unchanged (D3); the compliance line
+ * keeps its words and colours (D4).
  */
 .workout-block-panel {
   position: absolute;
@@ -14,11 +15,15 @@
   /* On the strip and its chips as measured (#1251 FR3); the CSS guess is
      only the first frame's. */
   bottom: var(--row-hud-stack-height, var(--row-hud-strip-height, 0));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 16px;
-  min-height: 120px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'bar bar'
+    'prefix body';
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 4px 16px;
   /* 0.8, not 0.55 (#1251 FR5): at 0.55 over the brightest water the
      "Ease off" amber read 2.1:1 and the muted labels 2.8:1. */
   background: rgba(10, 14, 20, 0.8);
@@ -28,57 +33,93 @@
   pointer-events: none;
 }
 
+/* #1640 D1 — with the hub on the stage the Pause / End bar gives up its spare
+   top band, so the hub sits on the buttons rather than a strip's height above
+   them. Its padding is the only gap left. */
+.activity-route-stage:has(.workout-block-panel) .row-hud-strip {
+  min-height: 0;
+  padding-top: var(--space-2xs);
+}
+
+/* --- the progress bar (#1640 D2) ------------------------------------------ */
 .workout-block-timeline {
+  grid-area: bar;
   display: flex;
+  align-items: flex-end;
   gap: 2px;
   padding: 0;
   margin: 0;
   list-style: none;
-  height: 14px;
+  height: 10px;
 }
 
 .workout-block-timeline-step {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 6px;
-  height: 100%;
-  border-radius: 3px;
-  opacity: 0.85;
-  color: #0b0f14;
-  font-size: 12px;
-  font-weight: 600;
+  min-width: 4px;
+  /* As tall as its zone (`intensityLevel`), so the bar is the workout's
+     profile and reads without the colour (#344). */
+  height: calc(var(--step-level, 1) * 100%);
+  min-height: 3px;
+  border-radius: 1px;
+  opacity: 0.9;
   transition: opacity 200ms ease-out;
+}
+
+.workout-block-timeline-step.is-done {
+  opacity: 0.4;
 }
 
 .workout-block-timeline-step.is-current {
   opacity: 1;
-  outline: 2px solid #f7f9fb;
-  outline-offset: -1px;
+  outline: 1px solid #f7f9fb;
+  outline-offset: 0;
+  /* The part of the current block already rowed, as a light wash. */
+  background-image: linear-gradient(
+    to right,
+    rgba(247, 249, 251, 0.55) var(--step-progress, 0%),
+    transparent var(--step-progress, 0%)
+  );
 }
 
-.workout-block-timeline-mark {
-  display: block;
-  line-height: 1;
+/* --- the line under it ------------------------------------------------------ */
+.workout-block-sample-prefix {
+  grid-area: prefix;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(247, 249, 251, 0.75);
 }
 
 .workout-block-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
+  grid-area: body;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .workout-block-card,
 .workout-block-tile {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.08);
   min-width: 0;
+  white-space: nowrap;
+}
+
+.workout-block-card {
+  flex: 0 1 auto;
+}
+
+.workout-block-tile {
+  flex: 0 0 auto;
 }
 
 .workout-block-card-head {
@@ -89,7 +130,7 @@
 }
 
 .workout-block-zone {
-  padding: 2px 6px;
+  padding: 1px 6px;
   border-radius: 999px;
   color: #0b0f14;
   font-size: 12px;
@@ -105,24 +146,25 @@
   white-space: nowrap;
 }
 
-.workout-block-type {
-  font-size: 12px;
-  color: rgba(247, 249, 251, 0.85);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+/* The block type and the elapsed time are on the summary after (#1640 FR2). */
+.workout-block-type,
+.workout-block-timing > span:first-child {
+  display: none;
 }
 
 .workout-block-timing {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   font-size: 12px;
   color: rgba(247, 249, 251, 0.85);
+  white-space: nowrap;
 }
 
 .workout-block-compliance {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .workout-block-compliance[data-compliance='on-target'] { color: #7dd57a; }
 .workout-block-compliance[data-compliance='too-fast'] { color: #ffb057; }
@@ -134,6 +176,7 @@
   margin: 0;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   color: #7dd57a;
 }
 
@@ -145,14 +188,15 @@
 }
 
 .workout-block-tile-prescribed {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: rgba(247, 249, 251, 0.9);
 }
 
 .workout-block-tile-actual {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
@@ -160,100 +204,27 @@
   color: rgba(247, 249, 251, 0.75);
 }
 
-@media (max-width: 640px) {
-  .workout-block-panel {
-    min-height: 160px;
-    padding: 8px 10px;
-  }
-  .workout-block-body {
-    grid-template-columns: 1fr 1fr;
-  }
-  .workout-block-card {
-    grid-column: 1 / -1;
-  }
-}
-
 /*
- * #472 D8a — signed-out "Sample workout" gate. The panel keeps its full layout
- * so the Playwright DOM contract is unchanged, but a visible prefix sits above
- * the timeline and the current-block card drops its opacity so the guest can
- * tell this is a demo, not a plan their coach pushed.
+ * #472 D8a — signed-out "Sample workout" gate: the prefix leads the line and
+ * the current-block card is marked, so the guest can tell this is a demo, not
+ * a plan their coach pushed. Marked by a dashed edge rather than the 0.72
+ * opacity it used to carry, which took its text under 4.5:1 over bright water
+ * (#1251 FR5).
  */
-.workout-block-sample-prefix {
-  margin: 0 0 2px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(247, 249, 251, 0.75);
-}
-
-/* Marked by a dashed edge rather than the 0.72 opacity it used to carry,
-   which took its text under 4.5:1 over bright water (#1251 FR5). */
 .workout-block-card--demo {
   outline: 1px dashed rgba(247, 249, 251, 0.55);
   outline-offset: -1px;
 }
 
 /* --- condensed (#733 VP-15 FR4, #1251 D2) -----------------------------------
-   On a short wide stage, and on any phone, the block becomes one line: the zone, the
-   step's name, the target pace against the live one, and the time remaining.
-   The timeline, the step type, the elapsed time and the power tile go; they
-   are all on the full panel on a taller screen and on the summary after. The
-   "Sample workout" prefix and the demo card stay: they say what this row is. */
-.activity-route-stage--condensed-workout .workout-block-panel {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  min-height: 0;
-  padding: 4px 12px;
-}
-
-.activity-route-stage--condensed-workout .workout-block-timeline,
-.activity-route-stage--condensed-workout .workout-block-type,
-.activity-route-stage--condensed-workout .workout-block-timing > span:first-child,
-.activity-route-stage--condensed-workout .workout-block-tile[data-metric='power'],
+   On a short wide stage, and on any phone, the tile labels go too. */
 .activity-route-stage--condensed-workout .workout-block-tile-label {
   display: none;
 }
 
-.activity-route-stage--condensed-workout .workout-block-sample-prefix {
-  margin: 0;
-  white-space: nowrap;
-}
-
-.activity-route-stage--condensed-workout .workout-block-body {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.activity-route-stage--condensed-workout .workout-block-card,
-.activity-route-stage--condensed-workout .workout-block-tile {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-}
-
-.activity-route-stage--condensed-workout .workout-block-card {
-  flex: 1 1 auto;
-}
-
-.activity-route-stage--condensed-workout .workout-block-card-head,
-.activity-route-stage--condensed-workout .workout-block-timing {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.activity-route-stage--condensed-workout .workout-block-compliance,
-.activity-route-stage--condensed-workout .workout-block-done {
-  margin: 0;
-  white-space: nowrap;
+.activity-route-stage--condensed-workout .workout-block-panel {
+  padding: 2px 12px;
+  row-gap: 3px;
 }
 
 /* --- phones (#1251 D2) ---------------------------------------------------------
@@ -270,6 +241,10 @@
 
   .activity-route-stage--condensed-workout .workout-block-panel {
     padding: 2px var(--space-sm);
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-timeline {
+    height: 6px;
   }
 
   .activity-route-stage--condensed-workout .workout-block-card-head {

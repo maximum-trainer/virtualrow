@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #221 — a signed-in athlete finishes a row and saves it to intervals.icu.
@@ -87,6 +88,7 @@ async function openApp(page: Page) {
 
 /** Connect the mocked PM5 and heart-rate strap. */
 async function connectDevices(page: Page) {
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await page.waitForFunction(() => {
     const names = Array.from(document.querySelectorAll('.device-name'));
@@ -102,6 +104,7 @@ async function connectDevices(page: Page) {
     const status = hr?.querySelector('.device-status');
     return !!status && String(status.textContent).includes('Connected');
   }, undefined, { timeout: 20_000 });
+  await closeDevices(page);
 }
 
 /** PM5 general status: elapsed time (24-bit LE, x0.01s) then distance (24-bit LE, x0.1m). */

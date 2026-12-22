@@ -14,7 +14,7 @@
   come from context (the auth and services contexts).
 -->
 <script lang="ts">
-  import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
+  import type { GeometrySource, WorkoutSession } from '../types/index';
   import { Effect, Either } from 'effect';
   import { runEither } from '../entry/runEffect';
   import { getAuth } from './authContext';
@@ -44,6 +44,7 @@
   import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../adapters/stravaPushService';
   import { stravaDescription, type SessionMediaClient } from '../adapters/sessionMediaClient';
   import { rowScreenshotFor } from './rowScreenshot';
+  import { roundedMean } from '../domain/rowSoFar';
   import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
   import './SessionSummary.css';
 
@@ -188,15 +189,6 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
-  function averageOf(
-    samples: ActivitySample[],
-    pick: (sample: ActivitySample) => number | undefined,
-  ): number | null {
-    const values = samples.map(pick).filter((value): value is number => value !== undefined);
-    if (values.length === 0) return null;
-    return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
-  }
-
   /** The FIT bytes for this row. Encoder is dynamically imported so it stays out of the main chunk. */
   async function encode(s: WorkoutSession): Promise<Uint8Array> {
     const { encodeSession } = await import('../adapters/fitEncoderService');
@@ -205,7 +197,8 @@
 
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
   const hasSamples = $derived(session.samples.length > 0);
-  const averagePower = $derived(averageOf(session.samples, (s) => s.power));
+  // #1608 AC1 — the pause card reads the same helper.
+  const averagePower = $derived(roundedMean(session.samples, (s) => s.power));
   // #1139 FR4 — a structured workout with rests reports work averages over
   // the active laps only, and the rest apart from them.
   const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));

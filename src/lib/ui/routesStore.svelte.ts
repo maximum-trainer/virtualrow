@@ -260,8 +260,9 @@ export class RoutesStore {
    * Opening behaviour (#955):
    *   - A signed-out guest lands on Charles (the demo route, no external
    *     map data).
-   *   - A signed-in athlete gets NO auto-selection (FR11); `/` shows the
-   *     "Pick a route" CTA when there is no `selectedRoute`.
+   *   - A signed-in athlete gets NO auto-selection (FR11); with no
+   *     `selectedRoute` the shell sends `/` to the Routes map
+   *     (`landingRedirect.ts`).
    *
    * Idempotent for the opening selection so a late `auth.user` resolution
    * doesn't snap it. Live for the sign-in / sign-out branch so Charles
@@ -276,7 +277,7 @@ export class RoutesStore {
     if (this.#hasPreselected) {
       // Sign-out with no explicit selection should fall back to Charles.
       // Sign-in with Charles still selected should clear the selection so
-      // the signed-in path shows the "Pick a route" CTA.
+      // the signed-in rower is sent to the Routes map to choose one.
       if (!signedIn && !this.selectedRoute) {
         this.#select(this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null);
       } else if (signedIn && this.selectedRoute?.id === DEMO_ROUTE_ID) {
@@ -368,6 +369,20 @@ export class RoutesStore {
     return this.#signedIn
       ? this.#enrichment.enrichRoute(route, onPhase)
       : this.#enrichment.enrichRoute(route, onPhase, { bundleOnly: true });
+  }
+
+  /**
+   * #1629 FR1 — the fixed scene the Auto device check measures: the bundled
+   * Charles demo, whose map data is same-origin for every visitor.
+   */
+  probeSceneRoute(): WaterRoute | null {
+    return this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null;
+  }
+
+  /** #1629 — bring the device check's scene's map data in, without selecting it. */
+  prepareProbeScene(): void {
+    const route = this.probeSceneRoute();
+    if (route) this.#enrich(route);
   }
 
   /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */

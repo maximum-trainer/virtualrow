@@ -31,6 +31,14 @@ which checked the scheme against a real PM5.
 If no curve arrives at all, the summary's Force analysis says the force curve
 was unavailable on this firmware.
 
+### SmartRow
+
+A WaterRower SmartRow pulley sends its own per-stroke force samples
+(`smartRowBluetoothService.ts`, through the vendored Rowing Bridge decoder).
+They have no calibrated newton scale, so the row screen draws them as a
+relative stroke shape only. They never enter `forceCurves`: the session
+summary's Force analysis and the FIT force fields stay empty for a SmartRow row.
+
 ## What is measured (FR2)
 
 `curveShape()` in `src/lib/domain/forceCurveMetrics.ts` measures over the
@@ -51,7 +59,7 @@ the handle. Treat the bands as guides.
 
 | Destination | What | Notes |
 |---|---|---|
-| Session summary (D3) | "Force analysis" accordion: mean curve, peak histogram, the four measures against the targets, notes | Starts collapsed and remembers whether it was last opened. FTMS rows show nothing. |
+| Session summary (D3) | "Force analysis" accordion: mean curve, peak histogram, the four measures against the targets, notes | Starts collapsed and remembers whether it was last opened. FTMS and SmartRow rows show nothing. |
 | FIT file (D2) | Every stroke's curve as RITA standard field 60 (+ axis fields 90–92), and our own `rectangle_index`, `peak_position`, `catch_gradient`, `finish_plateau` (whole %) on the same record | `fitForceCurves.ts`, `fitEncoderService.ts`. intervals.icu keeps the original file. |
 | JSON sidecar | Each stroke's curve at the PM5's own point count | Download button in the summary. |
 | Concept2 Logbook (D4) | One comment line: stroke count, peak and average force, and the four measures | The results API has no field for force curves or their shape: its `stroke_data` carries time, distance, pace, rate and heart rate only. |

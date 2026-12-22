@@ -7,6 +7,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
 import { pm5MessageToData } from './pm5MessageMap';
 import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
 import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
@@ -99,6 +100,21 @@ export class Concept2BluetoothService {
   }
 
   async connect(): Promise<boolean> {
+    return this.connectTo(undefined, false);
+  }
+
+  /**
+   * #1627 FR5 — the PM5 this browser paired last time, with no picker.
+   * False, quietly, when the browser cannot hand it back or it is out of range.
+   */
+  async connectKnown(): Promise<boolean> {
+    if (this.isConnected()) return true;
+    const known = await findKnownBleDevice('pm5');
+    if (!known) return false;
+    return this.connectTo(known, true);
+  }
+
+  private async connectTo(known: BluetoothDevice | undefined, silent: boolean): Promise<boolean> {
     const startedAt = performance.now();
     try {
       if (!navigator.bluetooth) {
@@ -120,7 +136,7 @@ export class Concept2BluetoothService {
         (msg: PM5Message) => this.handlePM5Message(msg)
       );
 
-      await this.pm5Wrapper.doConnect();
+      await this.pm5Wrapper.doConnect(known);
 
       // After connection, keep a reference to the underlying device
       try {
@@ -179,12 +195,17 @@ export class Concept2BluetoothService {
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
+      rememberBleDevice('pm5', this.device);
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
       // #1147 FR2 — the drag factor before the row, not only at its end.
       void this.readDragFactor();
 
       return true;
     } catch (error) {
+      if (silent) {
+        this.pm5Wrapper = null;
+        return false;
+      }
       const message = error instanceof Error ? error.message : String(error);
       console.error('Bluetooth connection error:', message);
       recordBleConnectError({

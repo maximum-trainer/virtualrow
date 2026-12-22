@@ -132,3 +132,22 @@ describe('db/migrations', () => {
     ).toThrow(/CHECK/);
   });
 });
+
+describe('0023 heart-rate profile field (#1610)', () => {
+  it('stores the heart-rate zones as JSON and refuses anything else', () => {
+    const db = migrate();
+    db.exec(`INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u', 'i', 1, 1)`);
+    db.exec(`INSERT INTO user_profile (user_id, heart_rate, heart_rate_updated_at, updated_at) VALUES ('u', '{"maxHr":190,"zones":null}', 5, 5)`);
+    const row = db.prepare("SELECT heart_rate, heart_rate_updated_at FROM user_profile WHERE user_id = 'u'").get() as { heart_rate: string; heart_rate_updated_at: number };
+    expect(JSON.parse(row.heart_rate)).toEqual({ maxHr: 190, zones: null });
+    expect(row.heart_rate_updated_at).toBe(5);
+    expect(() => db.exec(`UPDATE user_profile SET heart_rate = 'not json' WHERE user_id = 'u'`)).toThrow();
+  });
+});
+
+describe('heart_rate is a profile field (#1610)', () => {
+  it('is served by /api/profile/{field}', async () => {
+    const { isProfileField } = await import('../src/profile');
+    expect(isProfileField('heart_rate')).toBe(true);
+  });
+});

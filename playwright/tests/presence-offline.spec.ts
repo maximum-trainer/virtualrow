@@ -25,6 +25,7 @@ import { fileURLToPath } from 'url';
 import { installRideHarness, pinGpuGovernor, pinTier, waitForRideOutcome } from './helpers/engineRide';
 import { simPortsForWorker } from '../utils/simPorts';
 import { isOverpassUrl } from './helpers/overpass';
+import { openDevices, closeDevices } from '../utils/devices';
 
 test.use({
   headless: process.env['VISUAL_HEADFUL'] === '1' ? false : undefined,
@@ -118,10 +119,12 @@ async function connectDevices(page: Page): Promise<void> {
       const device = containers.find((c) => String(c.querySelector('.device-name')?.textContent).includes(name));
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await connected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await connected('Heart Rate Monitor');
+  await closeDevices(page);
 }
 
 /** PM5 readings for `from`..`to` seconds of the erg's clock (wire format as pm5-base.js parses it). */
