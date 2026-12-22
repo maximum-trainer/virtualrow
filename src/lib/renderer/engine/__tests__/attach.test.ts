@@ -128,10 +128,10 @@ describe('attach', () => {
     // oarSplash, puddleDecals (#1164). (#890 FR3 retired the dedicated
     // buildings pass — the kit-mesh pass now draws every building, so
     // the colour-pass count drops by one.) Rain overlay is opt-in
-    // (default off) and is not counted here. #731 FR3 — plus the MSAA
-    // depth resolve at medium (the test tier). #1134 FR1 — plus the
-    // water SSR capture, which is on from medium upward. #1600 — plus the
-    // first slice of the horizon panorama's bake (medium and up).
+    // (default off) and is not counted here. #1600 — plus the
+    // first slice of the horizon panorama's bake (medium and up). At medium
+    // the far ground is its own pass after the water, auto-exposure meters
+    // the frame, and neither the depth resolve nor the water SSR capture runs.
     expect(renderer._telemetry.renderStats.draws).toBe(13);
     renderer.dispose();
   });

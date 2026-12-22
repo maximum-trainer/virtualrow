@@ -93,6 +93,13 @@ export interface BankPassOptions {
   landCover?: LandCoverMask | null | undefined;
   /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
   season?: number;
+  /**
+   * Draw the land beyond the strips from its own pass, {@link BankPass.groundPass},
+   * after the water and only where nothing nearer was drawn. Drawn first, as
+   * it is otherwise, it shades the whole lower half of the frame with this
+   * pass's full fragment and the water then covers nearly all of it.
+   */
+  groundLast?: boolean;
 }
 
 export interface BankPass extends Pass {
@@ -104,6 +111,8 @@ export interface BankPass extends Pass {
    * writes the uniform only when the mix changes.
    */
   setBoatProgress(progress: number): void;
+  /** The far ground on its own, to run after the water; null when this pass draws it first. */
+  readonly groundPass: Pass | null;
 }
 
 /** Metres of route either side of the boat the ground plane's biome mix averages over. */
@@ -159,6 +168,7 @@ export const createBankPass = async ({
   lakeShoreOnWater,
   landCover,
   season = 1,
+  groundLast = false,
 }: BankPassOptions): Promise<BankPass> => {
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
@@ -229,7 +239,8 @@ export const createBankPass = async ({
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: {
       depthWriteEnabled: false,
-      depthCompare: 'always',
+      // Last, it is drawn at the far plane (`groundPass`): only where the depth is still clear.
+      depthCompare: groundLast ? 'less-equal' : 'always',
       format: 'depth32float',
     },
   });
@@ -496,33 +507,55 @@ export const createBankPass = async ({
   device.queue.writeBuffer(indexBuffer, 0, indexUpload(geom.indices) as BufferSource);
 
   let disposed = false;
+  const beginPass = (ctx: FrameContext, label: string): GPURenderPassEncoder =>
+    ctx.encoder.beginRenderPass({
+      label,
+      colorAttachments: [
+        {
+          view: ctx.swapView,
+          loadOp: 'load',
+          storeOp: 'store',
+        },
+      ],
+      depthStencilAttachment: {
+        view: ctx.depthView,
+        depthLoadOp: 'load',
+        depthStoreOp: 'store',
+      },
+    });
+  const drawGround = (pass: GPURenderPassEncoder): void => {
+    pass.setPipeline(groundPipeline);
+    pass.setBindGroup(0, groundBindGroup);
+    pass.setBindGroup(1, groundShadowBindGroup);
+    pass.setBindGroup(2, groundGrassBindGroup);
+    pass.setVertexBuffer(0, groundPositionBuffer);
+    pass.setIndexBuffer(groundIndexBuffer, 'uint16');
+    pass.drawIndexed(ground.indices.length);
+  };
+  const groundPass: Pass | null = groundLast
+    ? {
+        name: 'bank-ground',
+        encode(ctx: FrameContext) {
+          if (disposed) return;
+          const pass = beginPass(ctx, 'bank-ground');
+          // A depth range of [1, 1] puts every fragment exactly on the cleared
+          // depth, whatever its distance, so it cannot fight the water 0.1 m below.
+          pass.setViewport(0, 0, ctx.width, ctx.height, 1, 1);
+          drawGround(pass);
+          pass.end();
+        },
+        // The bank pass owns the buffers.
+        dispose() {},
+      }
+    : null;
   return {
     name: 'bank',
     setBoatProgress,
+    groundPass,
     encode(ctx: FrameContext) {
       if (disposed) return;
-      const pass = ctx.encoder.beginRenderPass({
-        label: 'bank',
-        colorAttachments: [
-          {
-            view: ctx.swapView,
-            loadOp: 'load',
-            storeOp: 'store',
-          },
-        ],
-        depthStencilAttachment: {
-          view: ctx.depthView,
-          depthLoadOp: 'load',
-          depthStoreOp: 'store',
-        },
-      });
-      pass.setPipeline(groundPipeline);
-      pass.setBindGroup(0, groundBindGroup);
-      pass.setBindGroup(1, groundShadowBindGroup);
-      pass.setBindGroup(2, groundGrassBindGroup);
-      pass.setVertexBuffer(0, groundPositionBuffer);
-      pass.setIndexBuffer(groundIndexBuffer, 'uint16');
-      pass.drawIndexed(ground.indices.length);
+      const pass = beginPass(ctx, 'bank');
+      if (!groundPass) drawGround(pass);
 
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);

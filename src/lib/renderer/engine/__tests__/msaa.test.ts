@@ -113,10 +113,26 @@ describe('attach builds the scene at the tier sample count', () => {
     }
     expect(log.resolvingPasses).toContain('msaa-colour-resolve');
     const order = log.encoderPasses;
-    const resolveAt = order.indexOf('msaa-depth-resolve');
+    const resolveAt = order.indexOf('msaa-colour-resolve');
     expect(resolveAt).toBeGreaterThan(0);
     const firstPost = order.findIndex((n, i) => i > resolveAt && /post|composite|bloom|tonemap/i.test(n));
     expect(firstPost).toBeGreaterThan(resolveAt);
+    // Nothing at medium reads the resolved depth (no SSAO, no DOF).
+    expect(order).not.toContain('msaa-depth-resolve');
+  });
+
+  it('high: the depth is resolved too, before the SSAO that reads it, and the ground is drawn with the bank', async () => {
+    const order = (await ride('high')).encoderPasses;
+    const resolveAt = order.indexOf('msaa-depth-resolve');
+    expect(resolveAt).toBeGreaterThan(0);
+    expect(order.indexOf('ssao')).toBeGreaterThan(resolveAt);
+    expect(order).not.toContain('bank-ground');
+  });
+
+  it('medium: the far ground is drawn after the water, which covers most of it', async () => {
+    const order = (await ride('medium')).encoderPasses;
+    expect(order.indexOf('bank-ground')).toBeGreaterThan(order.indexOf('water'));
+    expect(order.indexOf('msaa-colour-resolve')).toBeGreaterThan(order.indexOf('bank-ground'));
   });
 
   it('basic: single-sample everywhere, no resolve', async () => {

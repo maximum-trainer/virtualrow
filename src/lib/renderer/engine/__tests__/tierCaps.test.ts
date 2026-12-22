@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_GHOST_SLOTS } from '../../../ui/ghostSlotsStore';
 import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
@@ -21,7 +22,7 @@ const basic = {
   drawSceneryHq: false,
   farTreeMetres: 0,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: false,
   drawWakeParticles: false,
@@ -30,7 +31,7 @@ const basic = {
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
-  drawSkyModel: false,
+  drawSkyModel: true,
   polygonWaterMaxVertices: 256,
   panoramaWidth: 0,
   panoramaHeight: 0,
@@ -42,7 +43,9 @@ const basic = {
   maxLandmarks: 0,
   fleetCount: 0,
   castFleetShadows: false,
-  extraGhostCount: 0,
+  extraGhostCount: 2,
+  drawShadows: false,
+  leanPasses: true,
   maxPixelRatio: 1.0,
   maxBackingPixels: 2_100_000,
   antialias: 'fxaa',
@@ -65,7 +68,7 @@ const low = {
   drawSceneryHq: false,
   farTreeMetres: 0,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
@@ -74,7 +77,7 @@ const low = {
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
-  drawSkyModel: false,
+  drawSkyModel: true,
   polygonWaterMaxVertices: 512,
   panoramaWidth: 0,
   panoramaHeight: 0,
@@ -86,7 +89,9 @@ const low = {
   maxLandmarks: 6,
   fleetCount: 2,
   castFleetShadows: false,
-  extraGhostCount: 0,
+  extraGhostCount: 2,
+  drawShadows: false,
+  leanPasses: true,
   maxPixelRatio: 1.25,
   maxBackingPixels: 2_100_000,
   antialias: 'fxaa',
@@ -109,7 +114,7 @@ const medium = {
   drawSceneryHq: false,
   farTreeMetres: 1500,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
@@ -117,7 +122,7 @@ const medium = {
   drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: true,
+  drawWaterSsr: false,
   drawSkyModel: true,
   polygonWaterMaxVertices: 1024,
   panoramaWidth: 1024,
@@ -130,7 +135,9 @@ const medium = {
   maxLandmarks: 12,
   fleetCount: 4,
   castFleetShadows: true,
-  extraGhostCount: 1,
+  extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: true,
   maxPixelRatio: 1.5,
   maxBackingPixels: 2_100_000,
   antialias: 'msaa',
@@ -175,6 +182,8 @@ const high = {
   fleetCount: 6,
   castFleetShadows: true,
   extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: false,
   maxPixelRatio: 2.0,
   maxBackingPixels: 3_700_000,
   antialias: 'msaa',
@@ -219,6 +228,8 @@ const extraHigh = {
   fleetCount: 8,
   castFleetShadows: true,
   extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: false,
   maxPixelRatio: 2.0,
   maxBackingPixels: 8_300_000,
   antialias: 'msaa+fxaa',
@@ -287,22 +298,45 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     }
   });
 
-  it('water reflections (SSR) turn on at medium and stay on above (#1134 FR1)', () => {
-    for (const t of ['basic', 'low'] as const) {
+  it('water reflections (SSR) are drawn at high and up; the panorama carries them at medium', () => {
+    for (const t of ['basic', 'low', 'medium'] as const) {
       expect(tierCapsFor(t).drawWaterSsr, t).toBe(false);
     }
-    for (const t of ['medium', 'high', 'extra-high'] as const) {
+    for (const t of ['high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawWaterSsr, t).toBe(true);
+    }
+    expect(tierCapsFor('medium').panoramaWidth).toBeGreaterThan(0);
+  });
+
+  it('the sky model colours the sky and the water at every tier (#893)', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawSkyModel, t).toBe(true);
     }
   });
 
-  it('auto-exposure turns on at high and stays on above (#574)', () => {
-    for (const t of ['basic', 'low', 'medium'] as const) {
-      expect(tierCapsFor(t).drawAutoExposure, t).toBe(false);
-    }
-    for (const t of ['high', 'extra-high'] as const) {
+  it('auto-exposure is on at every tier, so low and medium do not wash out', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawAutoExposure, t).toBe(true);
     }
+  });
+
+  it('draws every ghost the rower can pick at every tier (#970)', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      expect(1 + tierCapsFor(t).extraGhostCount, t).toBe(MAX_GHOST_SLOTS);
+    }
+  });
+
+  it('draws shadow cascades only where something casts into them', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      const c = tierCapsFor(t);
+      const casts = c.castBuildingShadows || c.castCharacterShadows || c.castFloraShadows || c.castSceneryShadows || c.castFleetShadows;
+      expect(c.drawShadows, t).toBe(casts);
+    }
+  });
+
+  it('only basic, low and medium skip the unseen work', () => {
+    for (const t of ['basic', 'low', 'medium'] as const) expect(tierCapsFor(t).leanPasses, t).toBe(true);
+    for (const t of ['high', 'extra-high'] as const) expect(tierCapsFor(t).leanPasses, t).toBe(false);
   });
 
   it('chromatic aberration is off at every tier by default (#732)', () => {
