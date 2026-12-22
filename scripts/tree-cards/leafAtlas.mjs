@@ -66,7 +66,7 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}, photos = {})
   };
 
   /** A photographed leaf from `base` along `angle`, `length` px long, at its own aspect. */
-  const photoLeaf = (sprite, bx, by, angle, length, lum) => {
+  const photoLeaf = (sprite, bx, by, angle, length, lum, fold) => {
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
     const scale = sprite.width / length;
@@ -98,7 +98,9 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}, photos = {})
       },
       (x, y) => {
         const [u, v] = uv(x, y);
-        return texel(u, v, 0) * (lum / 0.9);
+        // One half of the blade catches the light, as on the painted leaves.
+        const side = (v - sprite.height / 2) * fold > 0 ? 1.0 : 0.84;
+        return texel(u, v, 0) * (lum / 0.9) * side;
       },
     );
   };
@@ -107,7 +109,10 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}, photos = {})
   const leaf = (r, bx, by, angle, length, widthShare, lum, roundness = 0.8, habit = null) => {
     const sprites = habit ? photos[habit] : undefined;
     if (sprites && sprites.length > 0) {
-      photoLeaf(sprites[Math.floor(r() * sprites.length) % sprites.length], bx, by, angle, length * 1.15, lum);
+      const pick = r();
+      // Its own tone and which half is lit: a spray of one sprite is not one flat tone.
+      const tone = 0.8 + 0.2 * r();
+      photoLeaf(sprites[Math.floor(pick * sprites.length) % sprites.length], bx, by, angle, length * 1.15, lum * tone * 1.22, r() < 0.5 ? 1 : -1);
       return;
     }
     const ca = Math.cos(angle);
