@@ -2377,6 +2377,10 @@ sit in shade, trunks dim under their crowns. GPU time unchanged.
 Frame pacing with it, 54 flags (pace25): 5/5. (The earlier "54 flags" of
 pace24 was 53: the spec's count missed its last line.)
 
+Strength: the shader's 0.75 (`AO_STRENGTH_DEFAULT`) was never seen, so 1.0
+was probed (ao2): the near crowns at midday go nearly black inside. 0.75
+kept.
+
 Open: on `dev` the fix would turn #1040's AO on for everyone, a visible
 change no one has reviewed; here it waits behind the flag.
 
