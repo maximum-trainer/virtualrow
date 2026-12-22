@@ -192,7 +192,8 @@ const alongStartsOf = (course: readonly ScenePoint[]): Float64Array => {
   return starts;
 };
 
-const nearestOnCourse = (
+/** The nearest point of the course to (x, z): its distance, metres along the course, and the side. */
+export const nearestAlongCourse = (
   course: readonly ScenePoint[],
   x: number,
   z: number,
@@ -320,11 +321,11 @@ export const reliefClearanceMargin = (
     halfWidthAt,
   }: Pick<HorizonReliefInput, 'course' | 'landSide' | 'halfWidthAt'>,
 ): number => {
-  const centre = nearestOnCourse(course, p.x, p.z);
+  const centre = nearestAlongCourse(course, p.x, p.z);
   const clear = Math.max(RELIEF_WATER_CLEAR_M, (halfWidthAt?.(centre.along, centre.side) ?? 0) + RELIEF_BANK_MARGIN_M);
   let margin = Infinity;
   for (const [x, z] of reliefFootprint(p)) {
-    const near = nearestOnCourse(course, x, z);
+    const near = nearestAlongCourse(course, x, z);
     if (landSide !== undefined && near.side !== landSide) return -Infinity;
     margin = Math.min(margin, near.distance - clear);
   }

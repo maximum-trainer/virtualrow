@@ -2497,6 +2497,25 @@ same brightness within 5 %, and still 15° or more from the lake and the
 river. Lab co277 (phone, 15/55/85 %): it reads as muddy canal water. A
 uniform resolved once per scene: no GPU cost. Graduation candidate.
 
+### Trees in the sky (wood-drawn-ground, 2026-12-22)
+
+A phone survey of course 1 at 25 % showed a row of park trees hanging in
+the sky over the far shore. Leave-one-out over the tree flags pinned it on
+`parkland` (wd: fl1b), but `parkland` only supplied the trees: #886 FR3
+stands each woodland and park tree at max(DEM, kit landform), and nothing
+draws the DEM past the 60 m bank. Where the map rises and no kit hill
+stands, the tree floats at the DEM height over flat ground. On
+`wood-drawn-ground` a tree (and a wood block) stands on what is drawn: the
+kit landform where one stands, else the bank's relief at the nearest
+point of the course. Lab wd1: the trees stand on the far shore. Layout
+only, no GPU cost. Graduation candidate; it should graduate before or
+with `parkland`.
+
+Also seen there, not changed: the f40 electricity pylon reads as
+scaffolding at range (horizontal rings only, no X-braces despite the
+recipe's comment, thin cross-arms). A recipe rebuild changes the default
+look of every route with pylons, so it waits for a flagged kit variant.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
