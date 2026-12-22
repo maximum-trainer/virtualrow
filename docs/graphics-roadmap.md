@@ -2576,9 +2576,10 @@ and stamped by `paintLeafAtlas` where the painted ellipses were, into a
 second atlas, `leaf-cards-photo.png`. The flag swaps it in at load
 (`withLeafPhotoAtlas`). Lab lp1: finer leaf texture on near crowns and
 bushes, slightly less blotchy; past ~40 m a leaf is a few pixels and the
-two atlases look alike. GPU and triangles unchanged. The photo sprays are
-flatter than the painted ones, which shade one half of each blade: a
-per-leaf tone jitter is the next knob if they read as too even.
+two atlases look alike. GPU and triangles unchanged. The first photo
+sprays were flatter than the painted ones (tone std 28 against 32); each
+leaf now takes its own tone and one lit half, at the painted tile's mean
+(lp2).
 
 ### Trees out of the river (`trees-off-water`, 2026-12-22)
 
