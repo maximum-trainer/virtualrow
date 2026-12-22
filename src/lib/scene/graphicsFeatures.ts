@@ -112,6 +112,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'lod-by-size',
   'treeline-far',
   'building-far',
+  'water-short-crests',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -375,6 +376,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
+  },
+  'water-short-crests': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Each wave train\'s crests die away after a few wavelengths, so a long reach of water is not drawn as parallel bands of sky',
   },
   'building-far': {
     minTier: 'basic',
@@ -686,6 +693,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'lod-by-size': partial['lod-by-size'] === true,
   'treeline-far': partial['treeline-far'] === true,
   'building-far': partial['building-far'] === true,
+  'water-short-crests': partial['water-short-crests'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
