@@ -174,7 +174,7 @@ describe('resolveGraphicsFeatures', () => {
 describe('graduated defaults (group 1 of the proposal)', () => {
   it('turns each ready flag on from its minTier and never below it', () => {
     const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
-    expect(ready.length).toBe(16);
+    expect(ready.length).toBe(18);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
