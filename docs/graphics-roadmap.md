@@ -2327,6 +2327,17 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
 
 ### Phase 7: Measurement upgrades, when needed
 
+- `webgpu-ride-start-jank` (#729 FR6): the click's one long task fell from
+  450 ms to 223-239 ms, still over the 150 ms budget. Its CPU profile showed
+  ~320 ms of route layout, most of it nearest-course scans (159k queries on
+  the demo, each over every segment). `courseIndex.ts` (8bde67ad, f7ff2c4a;
+  `claude/perf-course-index` off `dev`) visits only the runs of segments
+  whose box could hold the nearest. Answers are the scans' exactly (law
+  tests; engine routes hash the same), and `toEngineRoute` on the demo takes
+  222 ms instead of 772 ms in jsdom. What is left is the Row page's mount
+  (~95 ms) and the layout (~130 ms) sharing one task; splitting them means
+  laying the course out one task after the mount, which leaves `route` null
+  for that task. Open decision.
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
   statistics, for a second opinion that is not hand-picked. **Tried (2026-12-21),
   not adopted:** `pyiqa` 0.1.17 on CPU torch 2.16 (CLIP-IQA no longer loads:
