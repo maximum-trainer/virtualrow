@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13479940,
+  "totalBytes": 13490300,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4487,6 +4487,28 @@
         "path": "assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
         "bytes": 63236,
         "triangles": 192
+      }
+    },
+    "f48-grass-margin": {
+      "path": "assets/scenery/tier-f/f48-grass-margin.glb",
+      "bytes": 10360,
+      "triangles": 576,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.8128,
+        "maxX": 2.0788,
+        "minZ": -0.5198,
+        "maxZ": 0.4846,
+        "extentX": 3.8916,
+        "extentZ": 1.0044,
+        "radius": 1.9458,
+        "centreX": 0.133,
+        "centreZ": -0.0176
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f48-grass-margin.lod0_hq.glb",
+        "bytes": 10360,
+        "triangles": 576
       }
     },
     "g01-skyscraper-tower": {

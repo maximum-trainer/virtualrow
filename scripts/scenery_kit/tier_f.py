@@ -686,6 +686,26 @@ def f46():  # far hill ridge 200x60x45
     p.append((ellipsoid(80000,30000,38000,(60000,0,-12000)), HILLFAR))
     return "f","200000 x 60000 x 45000mm (backdrop, tiles)",p
 
+def f48():
+    # grass margin (`bank-grass`): the uncut fringe a towpath keeps along
+    # the waterline, as the f03 reed margin is laid: a 4.2 m strip, so 3.6 m
+    # spacing overlaps every joint. Blades only, the f18 tuft's 16 x 7 mm
+    # sticks, 300 to 900 mm, leaning; the leaf-card build turns each into
+    # a blade card. Denser and taller toward the water (+Y).
+    parts=[]
+    import random; random.seed(48)
+    blades=None
+    for i in range(48):
+        x=random.uniform(-2100,2100); y=random.uniform(-500,450)
+        h=random.uniform(300,600)+(y+500)/950*random.uniform(0,300)
+        b=cq.Workplane("XY").rect(16,7).extrude(h).translate((x,y,0))
+        tilt=random.uniform(-14,14)
+        if abs(tilt)>3:
+            b=b.rotate((x,y,0),(1,0,0),tilt)
+        blades=b if blades is None else blades.union(b)
+    parts.append((blades, GRASS))
+    return "f", "4200 x 1000 x 900mm (tiles)", parts
+
 def f47():  # distant town skyline 100x20x35
     p=[]; random.seed(62)
     for i in range(16):
