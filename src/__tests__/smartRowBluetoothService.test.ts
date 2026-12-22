@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { runEither } from '../lib/entry/runEffect';
 import { SmartRowBluetoothService } from '../lib/adapters/smartRowBluetoothService';
+import { SmartRowTrace } from '../lib/adapters/smartRowClient';
 
 function pulley() {
   const device = new EventTarget();
@@ -180,5 +181,14 @@ describe('SmartRow direct', () => {
     expect(requestDevice).toHaveBeenCalledTimes(2);
     await runEither(service.disconnect());
     expect(gatt.connected).toBe(false);
+  });
+
+  it('reads V3 flag digits @-I and P-Y as readings, nothing else (CodeQL range)', () => {
+    const trace = new SmartRowTrace();
+    for (const packet of ['a01234', 'a@ABCI', 'aPQRXY', 'c9IY0@']) trace.packet(packet);
+    expect(trace.types.get('c Power')).toBe(1);
+    expect(trace.types.get('a Time')).toBe(3);
+    for (const packet of ['a:0000', 'a?0000', 'aJ0000', 'aO0000', 'aZ0000']) trace.packet(packet);
+    expect(trace.types.get('a Time')).toBe(3);
   });
 });
