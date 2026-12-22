@@ -2712,6 +2712,23 @@ water does that. (3) Course 153 (the Charles): the far tower blocks read
 as plain grey boxes, but they are the full kit models softened by the
 aerial haze; `building-far` leaves them unchanged (tow153).
 
+### `bank-fringe`: long grass painted at the waterline (2026-12-22, bf1, bf2)
+
+The shader route the `bank-grass` note pointed to. `bank.wgsl` paints a
+band of long grass from 0.15 m above the waterline to about 2.4 m up
+the bank, over the wet-earth strip. Its top edge wanders on a 2.6 m
+noise with a 20 cm jag near the camera, and about one stretch in seven
+is left as a mown or trodden gap. Darker and more olive than the turf,
+with a stalk grain and straw tips that fade out with the texture.
+It is kept off shore materials (sand, reed, gravel, rock) and off built
+ground.
+
+On the canal (course 277) the near bank now meets the water through a
+rough, darker band, not a smooth painted slope. It is no silhouette:
+from the boat the bank is seen almost flat-on, so a painted band works
+where blade cards could not. Cost: the bank pass +0.003 to 0.007 ms,
+whole frame within noise. Phase 2, `basic`.
+
 ### The sky last, considered and not built (2026-12-22)
 
 Sky and clouds cost 0.16 ms on phone medium and shade the whole frame

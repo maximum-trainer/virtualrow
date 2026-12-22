@@ -117,6 +117,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bloom-quarter',
   'life-lod',
   'treeline-far-near',
+  'bank-fringe',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -398,6 +399,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 1,
     status: 'experimental',
     summary: 'The bloom pyramid starts at a quarter of the frame, its first pass a 4x4 box (bloomPyramid)',
+  },
+  'bank-fringe': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A painted band of long grass along each grassy waterline, ragged on top, with mown gaps (bank.wgsl)',
   },
   'water-ssr-low': {
     minTier: 'basic',
@@ -726,6 +733,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bloom-quarter': partial['bloom-quarter'] === true,
   'life-lod': partial['life-lod'] === true,
   'treeline-far-near': partial['treeline-far-near'] === true,
+  'bank-fringe': partial['bank-fringe'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
