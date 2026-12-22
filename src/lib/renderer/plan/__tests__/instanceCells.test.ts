@@ -44,6 +44,27 @@ describe('visibleRuns near and far of a distance (#727 FR4)', () => {
   });
 });
 
+// #1184 FR1 — the far tree rung dithers in per pixel over the band where the
+// near rung dithers out. A cell whose box starts before the band but reaches
+// into it holds trees the near rung is fading: the far rung must draw it, or
+// those trees thin to a screen door (seen on chase-bank-golden, 2026-12-22).
+describe('visibleRuns for a fade band measured from the far side of each cell', () => {
+  // One 200 m cell holding a tree at 300 m and one at 380 m.
+  const layout = buildCellLayout(new Float32Array([0, 0, -300, 0, 0, -380]), new Float32Array([1, 1]), 200);
+  const planes = frustumPlanes(lookingNorth(), new Float32Array(24));
+
+  it('keeps a cell that starts before the band but reaches into it', () => {
+    const runs = new Uint32Array(4);
+    expect(visibleRuns(layout, planes, runs, { x: 0, z: 0, maxDistance: 400, minDistance: 320 })).toBe(0);
+    expect(visibleRuns(layout, planes, runs, { x: 0, z: 0, maxDistance: 400, minDistance: 320, minFromFarthest: true })).toBe(1);
+  });
+
+  it('still drops a cell wholly nearer than the band', () => {
+    const near = buildCellLayout(new Float32Array([0, 0, -100, 0, 0, -150]), new Float32Array([1, 1]), 200);
+    expect(visibleRuns(near, planes, new Uint32Array(4), { x: 0, z: 0, maxDistance: 400, minDistance: 320, minFromFarthest: true })).toBe(0);
+  });
+});
+
 // #1358 — a 110 m bridge has a 55 m bounding radius, so its cell box reaches
 // 55 m towards the eye and the 120 m LOD split landed ~190 m from the bridge.
 // An LOD reach measures the split from a smaller box round the pivots.

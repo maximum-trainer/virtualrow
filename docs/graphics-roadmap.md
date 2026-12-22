@@ -2530,6 +2530,20 @@ phone, 25 %): tapered, braced towers with a peak; GPU p50 2.04 ms both.
 The build rewrites `assets-src/scenery/tier-f/f40-pylon-lattice.step`:
 restore it, the kit's own source is unchanged.
 
+### Ghost trees at 320-400 m (far-rung cells, 2026-12-22)
+
+`chase-bank-golden` showed a tree crown as a screen door of dots and a
+poplar as a loose column of them, in every variant down to
+`camera-framing` alone (nw3), so in the engine itself. At 320-400 m the
+near rung dithers out per pixel and the far rung dithers in on the
+inverted noise (#1184 FR1); the far rung chose its cells by their
+nearest point, so a 120 m cell starting before 320 m and reaching into the
+band was left to the near rung alone and its trees faded to nothing. The
+far rung now drops only cells wholly nearer than its start
+(`NearLimit.minFromFarthest`). Lab fr1: whole crowns. A fix, not a flag
+(f12fa225; `claude/fix-far-rung-cells` off `dev`): it restores what #1184
+FR1 states, a handover that "neither doubles nor thins the crown".
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
