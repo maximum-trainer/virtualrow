@@ -2712,6 +2712,17 @@ water does that. (3) Course 153 (the Charles): the far tower blocks read
 as plain grey boxes, but they are the full kit models softened by the
 aerial haze; `building-far` leaves them unchanged (tow153).
 
+### The sky last, considered and not built (2026-12-22)
+
+Sky and clouds cost 0.16 ms on phone medium and shade the whole frame
+first, though water, banks and kit cover most of it. The reflection
+capture never uses the sky (a ray only hits geometry), so they could draw
+last against the depth buffer, after a bare clear pass. It fails on
+`HORIZON_BLEND`: the water and the bank fade into the sky behind them
+towards the horizon, and a sky drawn later would leave that fade over the
+clear colour. Compositing the sky behind by destination alpha would shade
+every pixel again. Not worth the reordering.
+
 ### The upscale's centre tap from its clamp texels, tried (2026-12-22, up8/up9, not kept)
 
 The upscale's centre bilinear tap reads the same four texels it loads for
