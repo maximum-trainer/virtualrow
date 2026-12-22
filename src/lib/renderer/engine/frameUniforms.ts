@@ -93,7 +93,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   const waterTypeFx: WaterTypeFx = ((): WaterTypeFx => {
     const type = isSceneryRoute(opts.route) ? opts.route.waterType : undefined;
     if (!type) return { tint: [1, 1, 1], still: 0 };
-    const look = waterTypeLook(type);
+    const look = waterTypeLook(type, { canalOlive: opts.graphicsFeatures?.['water-canal-olive'] === true });
     return { tint: look.tint, still: look.still };
   })();
   const waterWakeTrail = createWakeTrail();

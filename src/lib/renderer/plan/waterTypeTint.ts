@@ -41,8 +41,17 @@ export const WATER_TYPE_LOOKS: Record<WaterBodyType, WaterTypeLook> = {
   unknown: { tint: [1.0, 1.0, 1.0], still: 0 },
 };
 
-/** Convenience: the look for a type. */
-export const waterTypeLook = (type: WaterBodyType): WaterTypeLook => WATER_TYPE_LOOKS[type];
+/**
+ * `water-canal-olive` — the canal's tint on the flag: the body lands near
+ * (0.24, 0.32, 0.20), a dull olive-brown green (hue ~100°, saturation ~0.39
+ * against today's ~0.61) at about the same brightness. Today's canal tint
+ * reads as a lawn on course 277.
+ */
+export const CANAL_OLIVE_TINT: Vec3 = [1.85, 0.92, 0.44];
+
+/** Convenience: the look for a type, with the canal's muted tint on `canalOlive`. */
+export const waterTypeLook = (type: WaterBodyType, options: { canalOlive?: boolean } = {}): WaterTypeLook =>
+  type === 'canal' && options.canalOlive === true ? { ...WATER_TYPE_LOOKS.canal, tint: CANAL_OLIVE_TINT } : WATER_TYPE_LOOKS[type];
 
 /** Component-wise multiply (the shader's `WATER_BODY * fx.tint.rgb`). */
 export const applyTint = (base: Vec3, tint: Vec3): Vec3 => [base[0] * tint[0], base[1] * tint[1], base[2] * tint[2]];
