@@ -42,6 +42,7 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 | `GFX_SURVEY_LIGHTING` | midday | `dawn`, `golden`, `overcast` or `dusk`: the survey at that time of day |
 | `GFX_SURVEY_POINTS` | all | `85,95`: only those survey points (ids end in the point), to bisect one frame |
 | `GFX_MOTION` | unset | `1`: no freeze, the demo ride rows live and the frame is caught mid-motion. For temporal effects (`taa`): judge ghosting and fading oars by eye; variants are not pixel-comparable |
+| `GFX_MOTION_FRAMES` | `0` | With `GFX_MOTION=1`: that many more frames after the first, each forced ~50 ms of rowing later (`<shot>-m01.png`...), to measure flicker as frame-to-frame change in a band rather than judge one frame (`water-ssr-reach`, fl2) |
 | `GFX_COST_FRAMES` | 60 | Frames sampled for GPU/CPU cost after the shot |
 | `GFX_OUT` | `reports/gfx/<timestamp>` | Run folder |
 | `GFX_HEADLESS` | off | `1` for headless |

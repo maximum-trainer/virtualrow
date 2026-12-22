@@ -64,6 +64,10 @@ const APPEARANCE = process.env.GFX_APPEARANCE?.trim() || null;
 // mid-motion (camera, oars, crew): what a temporal effect has to survive.
 // Not comparable pixel for pixel between variants; judge it by eye.
 const MOTION = process.env.GFX_MOTION === '1';
+// GFX_MOTION_FRAMES=8 (with GFX_MOTION=1): that many more screenshots in a
+// row after the first, as fast as the browser gives them (<shot>-m01.png ...),
+// to measure flicker as frame-to-frame change rather than judge one frame.
+const MOTION_FRAMES = MOTION ? Math.max(0, Math.min(60, Number(process.env.GFX_MOTION_FRAMES ?? 0) || 0)) : 0;
 
 
 test.use({
@@ -203,6 +207,12 @@ for (const variant of VARIANTS) {
       await page.waitForTimeout(300);
       const shutter = process.env.GFX_KEEP_HUD === '1' ? page : canvas;
       await shutter.screenshot({ path: path.join(dir, `${shot.id}.png`), animations: 'disabled', timeout: 30_000 });
+      for (let m = 1; m <= MOTION_FRAMES; m += 1) {
+        // Headless, the engine draws when asked: one new frame, ~50 ms of ride on.
+        await page.waitForTimeout(50);
+        await forceRender(page);
+        await shutter.screenshot({ path: path.join(dir, `${shot.id}-m${String(m).padStart(2, '0')}.png`), animations: 'disabled', timeout: 30_000 });
+      }
 
       // Release the governor pin and sample what this frame costs. The image
       // is already taken, so a render-scale step from here on cannot touch it.

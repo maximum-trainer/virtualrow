@@ -2246,6 +2246,14 @@ still to do. Where the reflected ray leaves the top of the screen (a deck
 overhead) the mirror ends at the edge fade; the linear fade had hidden that
 by dimming everything.
 Frame pacing with it, 52 flags (pace21): 5/5.
+Flicker, measured (fl2, new lab option `GFX_MOTION_FRAMES=12` with
+`GFX_MOTION=1`: twelve more frames ~50 ms of rowing apart): the share of
+pixels in the band under the far bank that jump over 24 levels from frame
+to frame rises from 18 to 27 % (bridge) and 10 to 14 % (side), phone
+medium 5.0 to 5.0 %. Side by side the sequences show why: the mirrored
+piers, trees and house hold their place and only their rippled edges move
+with the waves; no hit/miss sparkle. The extra change is a higher-contrast
+mirror moving, not flicker. A real phone in motion is still the last word.
 
 ### Phase 7: Measurement upgrades, when needed
 
