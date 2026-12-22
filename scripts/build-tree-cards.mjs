@@ -35,6 +35,11 @@ const TIER_E = path.join(ROOT, 'public', 'assets', 'scenery', 'tier-e');
 const OUT = path.join(ROOT, 'public', 'assets', 'flora', 'tree-cards');
 const ATLAS = path.join(ROOT, 'public', 'assets', 'flora', 'leaf-cards.png');
 const ATLAS_URI = '../leaf-cards.png';
+/** `leaf-photo` — the atlas with photographed leaves, and the sprites it is stamped from. */
+const PHOTO_ATLAS = path.join(ROOT, 'public', 'assets', 'flora', 'leaf-cards-photo.png');
+const LEAF_PHOTOS = path.join(ROOT, 'assets-src', 'flora', 'leaf-photos');
+/** Which ambientCG sets stand for which habit: broad leaves, and the small leaves of willow, birch and olive. */
+export const PHOTO_SETS = { broadleaf: ['LeafSet004', 'LeafSet014', 'LeafSet024'], small: ['LeafSet005', 'LeafSet014'] };
 const IDS_TS = path.join(ROOT, 'src', 'lib', 'scenery', 'treeCardIds.ts');
 
 const broad = LEAF_TILES.broadleaf;
@@ -348,6 +353,25 @@ const main = async () => {
     .toFile(ATLAS);
   const coverage = [0, 1, 2, 3, 4, 5, 6, 7, 11].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
   console.log(`atlas  ${path.relative(ROOT, ATLAS)}  coverage per tile ${coverage}`);
+
+  // `leaf-photo` — the same atlas with photographed leaves (ambientCG, CC0;
+  // `assets-src/flora/leaf-photos/README.md`), read in place of this one
+  // when the flag is on (`withLeafPhotoAtlas`).
+  const sprites = async (prefixes) => {
+    const files = fs.readdirSync(LEAF_PHOTOS).filter((f) => f.endsWith('.png') && prefixes.some((p) => f.startsWith(p))).sort();
+    return Promise.all(files.map(async (f) => {
+      const { data, info } = await sharp(path.join(LEAF_PHOTOS, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      return { width: info.width, height: info.height, data: new Uint8Array(data) };
+    }));
+  };
+  if (fs.existsSync(LEAF_PHOTOS)) {
+    const photo = paintLeafAtlas(256, 7, bark, { broadleaf: await sprites(PHOTO_SETS.broadleaf), small: await sprites(PHOTO_SETS.small) });
+    await sharp(Buffer.from(photo.data), { raw: { width: photo.width, height: photo.height, channels: 4 } })
+      .png({ compressionLevel: 9, palette: false })
+      .toFile(PHOTO_ATLAS);
+    const photoCoverage = [0, 1, 2, 3, 6, 7].map((t) => tileCoverage(photo, t).toFixed(2)).join(' ');
+    console.log(`atlas  ${path.relative(ROOT, PHOTO_ATLAS)}  coverage per leaf tile ${photoCoverage}`);
+  }
 
   const built = [];
   for (const [base, habit] of Object.entries(SPECIES)) {

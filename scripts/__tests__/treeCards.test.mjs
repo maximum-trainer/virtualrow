@@ -197,6 +197,45 @@ describe('treeGen', () => {
 describe('leafAtlas', () => {
   const atlas = paintLeafAtlas(64);
 
+  // `leaf-photo` — photographed leaves (ambientCG, CC0) stamped where the
+  // painter draws its pointed ellipses: same sprays, real blades.
+  describe('with leaf photos', () => {
+    // A 40 × 16 sprite: an oval leaf, darker veins every 5 px.
+    const sprite = (() => {
+      const w = 40, h = 16, data = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+        const inside = ((x - 20) / 20) ** 2 + ((y - 8) / 8) ** 2 < 1;
+        const i = (y * w + x) * 4;
+        const v = x % 5 === 0 ? 120 : 220;
+        data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = inside ? 255 : 0;
+      }
+      return { width: w, height: h, data };
+    })();
+    const photo = paintLeafAtlas(64, 7, {}, { broadleaf: [sprite], small: [sprite] });
+
+    it('changes nothing without photos', () => {
+      expect(paintLeafAtlas(64, 7, {}, {}).data).toEqual(atlas.data);
+    });
+
+    it('stamps the photos on the broadleaf and small-leaf tiles, and leaves needles and reeds painted', () => {
+      const same = (tile) => {
+        const ox = (tile % ATLAS_COLUMNS) * 64, oy = Math.floor(tile / ATLAS_COLUMNS) * 64;
+        for (let y = oy; y < oy + 64; y += 1) for (let x = ox; x < ox + 64; x += 1) {
+          for (let c = 0; c < 4; c += 1) if (photo.data[(y * photo.width + x) * 4 + c] !== atlas.data[(y * atlas.width + x) * 4 + c]) return false;
+        }
+        return true;
+      };
+      for (const tile of [...LEAF_TILES.broadleaf, ...LEAF_TILES.small]) expect(same(tile)).toBe(false);
+      for (const tile of [...LEAF_TILES.needle, REED_TILE]) expect(same(tile)).toBe(true);
+    });
+
+    it('still covers a leaf tile about as densely as the painted leaves', () => {
+      for (const tile of LEAF_TILES.broadleaf) {
+        expect(tileCoverage(photo, tile)).toBeGreaterThan(0.6 * tileCoverage(atlas, tile));
+      }
+    });
+  });
+
   it('is a 4 × 3 grid of square tiles', () => {
     expect(atlas.width).toBe(64 * ATLAS_COLUMNS);
     expect(atlas.height).toBe(64 * ATLAS_ROWS);
