@@ -814,3 +814,27 @@ describe('toEngineRoute (bank-grass)', () => {
     expect(trees(toEngineRoute(long(), null, 'medium', null, { bankGrass: true }))).toBe(trees(toEngineRoute(long(), null, 'medium')));
   });
 });
+
+// `regional-trees` — the kit trees follow the course's climate
+// (`scenery/treeClimate.ts`): the Tiber plants olives and stone pines.
+describe('toEngineRoute (regional-trees)', () => {
+  const treeIds = (r: ReturnType<typeof toEngineRoute>): Set<string> =>
+    new Set((r?.sceneryGlbs ?? []).filter((g) => /^e\d\d-/.test(g.id) && !/reed|grass|litter/.test(g.id) && g.instances.length > 0).map((g) => g.id.replace(/-autumn$/, '')));
+  const at = (lat: number, lng: number) => makeRoute({ coordinates: [{ lat, lng }, { lat, lng: lng + 0.02 }] });
+  const local = ['e29-olive', 'e28-mediterranean-stone-pine', 'e27-live-oak', 'e15-palm'];
+
+  it('plants the local trees with the flag, and the generic ones without', () => {
+    const plain = treeIds(toEngineRoute(at(41.92, 12.47), null, 'medium'));
+    expect(plain.size).toBeGreaterThan(0);
+    for (const id of local) expect(plain.has(id), id).toBe(false);
+    const rome = treeIds(toEngineRoute(at(41.92, 12.47), null, 'medium', null, { regionalTrees: true }));
+    expect(['e29-olive', 'e28-mediterranean-stone-pine'].some((id) => rome.has(id))).toBe(true);
+    const texas = treeIds(toEngineRoute(at(30.26, -97.75), null, 'medium', null, { regionalTrees: true }));
+    expect(['e27-live-oak', 'e15-palm'].some((id) => texas.has(id))).toBe(true);
+  });
+
+  it('changes nothing where it knows no climate', () => {
+    const json = (r: ReturnType<typeof toEngineRoute>) => JSON.stringify(r?.sceneryGlbs ?? []);
+    expect(json(toEngineRoute(at(-33.75, 150.68), null, 'medium', null, { regionalTrees: true }))).toBe(json(toEngineRoute(at(-33.75, 150.68), null, 'medium')));
+  });
+});

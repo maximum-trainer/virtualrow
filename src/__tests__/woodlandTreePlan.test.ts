@@ -73,6 +73,20 @@ describe('planWoodlandTrees (#764 FR5)', () => {
     for (const t of none) expect(LEAF_TYPE_MODELS.mixed).toContain(t.id);
   });
 
+  // `regional-trees` — with a climate, a wood plants that place's trees,
+  // whether its species came from the leaf type or the region.
+  it('plants the climate\'s trees when given one, and the generic ones without', () => {
+    const broad = [wood(rect(100, 300, -100, 100), { leafType: 'broadleaved' })];
+    const rome = new Set(plan(broad, { climate: 'mediterranean' }).map((t) => t.id));
+    expect(rome.has('e29-olive') || rome.has('e28-mediterranean-stone-pine')).toBe(true);
+    const pines = new Set(plan([wood(rect(100, 300, -100, 100), { leafType: 'needleleaved' })], { climate: 'mediterranean' }).map((t) => t.id));
+    expect(pines).toEqual(new Set(['e28-mediterranean-stone-pine']));
+    const texas = new Set(plan([wood(rect(100, 300, -100, 100))], { climate: 'na-south' }).map((t) => t.id));
+    expect(texas.has('e27-live-oak')).toBe(true);
+    expect(texas.has('e04-english-oak')).toBe(false);
+    expect(plan(broad, { climate: 'other' })).toEqual(plan(broad));
+  });
+
   it('plants the same trees whatever else is on the map, and skips what is not a wood', () => {
     const alone = plan([wood(rect(100, 300, -100, 100))]);
     const withOthers = plan([

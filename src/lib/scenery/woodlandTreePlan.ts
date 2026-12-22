@@ -14,6 +14,7 @@
  * FR5) is keyed off `routeId` so two routes plant visibly different woods
  * but one route plants the same trees at the same sizes across sessions.
  */
+import { regionalTreeIds, type TreeClimate } from './treeClimate';
 import type { LandCoverFeature, LeafType, ScenePoint } from '../adapters/landscapeService';
 import { seededByRoute, hashRouteId } from './seededRandom';
 import { scaleEntryFor, speciesScaleForModel } from './treeSpeciesScale';
@@ -104,9 +105,11 @@ export interface WoodlandTreeInput {
   max: number;
   /** #965 FR4 — route id for the seeded species jitter and density scale. */
   routeId?: string | null;
+  /** `regional-trees` — the course's climate: each wood plants its trees (`treeClimate.ts`). */
+  climate?: TreeClimate | undefined;
 }
 
-export const planWoodlandTrees = ({ features, course, density, regionTrees, max, routeId = null }: WoodlandTreeInput): WoodlandTree[] => {
+export const planWoodlandTrees = ({ features, course, density, regionTrees, max, routeId = null, climate }: WoodlandTreeInput): WoodlandTree[] => {
   if (course.length < 2 || max <= 0 || density <= 0) return [];
   // #965 FR5 — a per-route density scale on top of the profile density, so
   // two routes with the same biome plant visibly different stands.
@@ -145,7 +148,8 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
     minZ = Math.max(minZ, reachBox.minZ);
     maxZ = Math.min(maxZ, reachBox.maxZ);
     if (minX > maxX || minZ > maxZ) continue;
-    const models = wood.leafType ? LEAF_TYPE_MODELS[wood.leafType] : regionTrees.length > 0 ? regionTrees : DEFAULT_WOOD_MODELS;
+    const generic = wood.leafType ? LEAF_TYPE_MODELS[wood.leafType] : regionTrees.length > 0 ? regionTrees : DEFAULT_WOOD_MODELS;
+    const models = climate ? regionalTreeIds(generic, climate) : generic;
     // A jittered lattice anchored to world multiples of the spacing, so the
     // same wood plants the same trees whatever else is on the map.
     for (let j = Math.floor(minZ / step); j * step <= maxZ; j += 1) {
