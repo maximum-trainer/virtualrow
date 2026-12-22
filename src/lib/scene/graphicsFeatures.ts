@@ -106,6 +106,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'layout-steps',
   'far-cards',
   'ground-late',
+  'sprite-trees-off',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -357,6 +358,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Park and wood trees stand on the ground the scene draws, not floating at a map height nothing draws past the bank',
+  },
+  'sprite-trees-off': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Drops the old billboard sprite trees past 120 m: the kit trees stand there already, the sprites read as pale lumps',
   },
   'ground-late': {
     minTier: 'basic',
@@ -638,6 +645,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'layout-steps': partial['layout-steps'] === true,
   'far-cards': partial['far-cards'] === true,
   'ground-late': partial['ground-late'] === true,
+  'sprite-trees-off': partial['sprite-trees-off'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
