@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -377,3 +377,22 @@ describe('sceneryAssetDirFor (osm-terraces)', () => {
     }
   });
 });
+
+// `far-cards` — past 400 m a card tree turned into the CAD `.far` lollipop
+// (course 277, cat1). The card build carries a far rung of its own.
+describe('farRungSuffix (far-cards)', () => {
+  it('reads the card far rung for a card tree on the flag, and the CAD one otherwise', () => {
+    expect(farRungSuffix('flora/tree-cards', true)).toBe('.far-cards');
+    expect(farRungSuffix('flora/tree-cards', false)).toBe('.far');
+    expect(farRungSuffix('scenery/tier-e', true)).toBe('.far');
+  });
+
+  it('every card tree with a far rung has its card far rung on disk', async () => {
+    const { existsSync, readdirSync } = await import('node:fs');
+    const dir = 'public/assets/flora/tree-cards';
+    const fars = readdirSync(dir).filter((f) => f.endsWith('.far.glb'));
+    expect(fars.length).toBeGreaterThan(20);
+    for (const f of fars) expect(existsSync(`${dir}/${f.replace('.far.glb', '.far-cards.glb')}`), f).toBe(true);
+  });
+});
+
