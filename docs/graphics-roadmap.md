@@ -2733,6 +2733,23 @@ water does that. (3) Course 153 (the Charles): the far tower blocks read
 as plain grey boxes, but they are the full kit models softened by the
 aerial haze; `building-far` leaves them unchanged (tow153).
 
+### The water's features by cost on the phone (2026-12-22, wloo, rip1)
+
+Leave-one-out of every water flag on phone medium (water pass 0.56 ms
+with all on): `water-fine-ripples` 0.066 ms, `water-caustics` 0.042,
+`water-detail` 0.040, `water-glint` 0.033, `water-ssr-contact` 0.027,
+`water-short-crests` and `water-caustics-warp` 0.025, `water-capillary`
+0.024; the rest under 0.015 each. `water-ssr-cull` (-0.042) and
+`water-clouds-coarse` (-0.021) save.
+
+The fine ripples' noise now stops where it adds nothing: past their near
+fade (22 m) it returns at once, and its octave loop breaks at the first
+octave faded out under the pixel (each octave is finer, so every later
+one is faded too; a property test holds that). Exact: phone medium is
+pixel-identical. Water pass -0.006 to -0.022 ms (golden -0.022, phone
+medium -0.008). Small: most of the ripples' cost is in the near water,
+where every octave counts.
+
 ### `bank-grass`, built (2026-12-22, bg7, bg8)
 
 The shelved experiment, rebuilt on today's branch with the two fixes its
@@ -3059,6 +3076,52 @@ far rung now drops only cells wholly nearer than its start
 (f12fa225; `claude/fix-far-rung-cells` off `dev`): it restores what #1184
 FR1 states, a handover that "neither doubles nor thins the crown".
 
+### Scrub dissolving into dots (`scrub-far`, 2026-12-22)
+
+`phone-start-medium` showed whole crowns on the hill across the lake as a
+screen door of dots, with `taa` on or off. Painting the fading pixels by
+their model's draw limit (dot5) put them all on the 250 m detail rung:
+`e09-alder-scrub`, filed as detail by its name though it stands 7 m
+across. It faded over 200-250 m with nothing to take over, and a capture
+or a still frame catches it mid-fade. (`taa` cannot smooth it: where the
+dots are sparse, the neighbourhood clamp pulls each background pixel's
+history back to background.)
+
+`scrub-far` gives it a far rung (`build-scenery-far.mjs` now bakes one,
+26 triangles) that takes over from where its 250 m mesh starts to fade,
+out to the tier's far-tree distance; the mesh and its shadow stay detail.
+Drawn to 400 m as a full mesh instead (sf1) it cost up to +740k
+triangles and +0.9 ms on the desktop shots. As a far rung (sf3): within
+noise on every shot, at most +17k triangles; the hill reads as scrub
+instead of dots. With `far-cards` the scrub's card crown is 800
+triangles and the same flag costs up to +0.49 ms (sf2), so the two
+together want a lighter scrub card rung first.
+
+A survey of every lab shot for fading pixels with no far rung under them
+(dot6): the rest are the intended cross-fades, and on low (no far rungs)
+hedges a few pixels tall, with no dots visible in the frame.
+
+The far card rung's stems are now capped at four sides (`maxSides` in
+`FAR_CARDS_RUNG`): each main limb was thickened past 0.2 m and so drawn
+with nine. Scrub card crown 800 -> 500 triangles, oak 398 -> 308; with
+`far-cards` and `scrub-far` on, up to -242k triangles and -0.18 ms on
+the desktop shots, -0.03 ms on phone start, no visible change (fcs1).
+
+Found on the way: `db666fa0` had swapped the image line of the tree and
+reed card builders, so `bank-grass` shipped sampling the leaf atlas and
+the tree builder failed. Fixed in b543821b; the card test names the tuft.
+
+### Bare far banks on low (`low-far-trees`, 2026-12-22)
+
+Basic and low had no far tree rung (`farTreeMetres: 0`), so every tree
+was gone past 240 m and the banks beyond the first bridge stood bare.
+`low-far-trees` gives those tiers the far rung out to 900 m (540 m at
+their View distance), handing over at 192 m as the other tiers do
+(`farTreeCapFor`). phone-chase-low (lf2, twice): +4k triangles, +0.005
+ms, and the far banks carry trees. With `far-cards` the far crowns are
+card rungs: +78k triangles, +0.08 ms (lf1), so on low the CAD rung is
+the one to keep.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
@@ -3200,8 +3263,14 @@ the engine or dropped. What is left, by what it needs:
 
 **Needs a decision.**
 - Graduation: which experimental flags join the Graphics quality setting
-  (table "2a" above, plus `bank-fringe`). Until then a user sees none of
-  this work.
+  (table "2a" above, plus `bank-fringe` and `bank-grass`). Until then a
+  user sees none of this work. Group 1 and the pixel-neutral rungs are
+  prepared as one commit on the local branch
+  `claude/graphics-graduate-group1` (15 flags, verify green, +0.02 to
+  +0.06 ms per shot, reports/gfx/grad1): merge it to graduate them.
+  `taa` is a second commit on `claude/graphics-graduate-taa`, on top of
+  it: with both, the default frame is 0.06-0.10 ms cheaper on high and
+  level on medium (grad2).
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.

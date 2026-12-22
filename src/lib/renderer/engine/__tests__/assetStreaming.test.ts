@@ -168,3 +168,35 @@ describe('rung AO (`baked-ao`)', () => {
     expect(rungAo({}, true)).toEqual({});
   });
 });
+
+describe('loader distance rules (`scrub-far`)', () => {
+  // Medium: trees mesh to 400 m, far rung from 320 m out to 1500 m.
+  const trees = { meshMetres: 400, farMetres: 1500, farStartMetres: 320 };
+
+  it('hand the alder scrub to a far rung where its 250 m mesh starts to fade, only with the flag', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    const on = loaderDistanceRules(true, trees, 'medium');
+    const off = loaderDistanceRules(false, trees, 'medium');
+    // The mesh keeps its detail distance and its detail shadow: the cost stays a 26-triangle rung.
+    expect(on.drawFor('e09-alder-scrub')).toBe(250);
+    expect(on.farBand('e09-alder-scrub')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(on.farBand('e09-alder-scrub-autumn')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(off.farBand('e09-alder-scrub')).toBeNull();
+    expect(on.visibleFor('e09-alder-scrub')).toBe(1500);
+    expect(off.visibleFor('e09-alder-scrub')).toBe(250);
+  });
+
+  it('give a kit tree its tier band either way, and no band where the tier draws none', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    for (const flag of [true, false]) {
+      const r = loaderDistanceRules(flag, trees, 'medium');
+      expect(r.farBand('e04-english-oak')).toEqual({ startMetres: 320, drawMetres: 1500 });
+      expect(r.visibleFor('e04-english-oak')).toBe(1500);
+      expect(r.farBand('f25-bramble-scrub')).toBeNull();
+      expect(r.farBand('f37-park-bench')).toBeNull();
+    }
+    const low = loaderDistanceRules(true, { meshMetres: 240, farMetres: 0, farStartMetres: 0 }, 'low');
+    expect(low.farBand('e09-alder-scrub')).toBeNull();
+    expect(low.farBand('e04-english-oak')).toBeNull();
+  });
+});

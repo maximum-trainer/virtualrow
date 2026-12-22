@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   RIPPLE_CELL_M,
+  RIPPLE_OCTAVES,
+  RIPPLE_OCTAVE_SHRINK,
   RIPPLE_FADE,
   RIPPLE_SLOPE,
   WATER_RIPPLES_WGSL,
@@ -167,5 +169,31 @@ describe('rippleHash wraps the cell', () => {
   it('the WGSL twin wraps the same way', () => {
     expect(WATER_RIPPLES_WGSL).toContain('let w = c - 289.0 * floor(c / 289.0);');
     expect(WATER_RIPPLES_WGSL).toContain('return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);');
+  });
+});
+
+describe('waterRippleNoise early-outs (phone cost)', () => {
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const fadeAt = (octave: number, footprint: number) => {
+    const cell = RIPPLE_CELL_M * RIPPLE_OCTAVE_SHRINK ** octave;
+    return 1 - smooth(cell / 4, cell / 1.5, footprint);
+  };
+
+  it('fades each octave no less than the one before, so a zero fade ends the loop exactly', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 2, noNaN: true }), (footprint) => {
+        for (let i = 1; i < RIPPLE_OCTAVES; i += 1) expect(fadeAt(i, footprint)).toBeLessThanOrEqual(fadeAt(i - 1, footprint) + 1e-12);
+      }),
+    );
+  });
+
+  it('skips the noise where it adds nothing: no scale, or an octave faded out', () => {
+    expect(WATER_RIPPLES_WGSL).toContain('if (scale <= 0.0) {\n    return vec2<f32>(0.0, 0.0);\n  }');
+    const loop = WATER_RIPPLES_WGSL.slice(WATER_RIPPLES_WGSL.indexOf('for (var i = 0;'));
+    expect(loop.indexOf('if (fade <= 0.0) {\n      break;\n    }')).toBeGreaterThan(0);
+    expect(loop.indexOf('if (fade <= 0.0)')).toBeLessThan(loop.indexOf('rippleNoiseGrad(q)'));
   });
 });
