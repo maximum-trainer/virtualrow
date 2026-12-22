@@ -1910,7 +1910,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
 `embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
 `parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
-`water-fine-ripples`, `water-diffuse-light` and `foliage-cards` (`embankment-hedges` and
+`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp` and `foliage-cards` (`embankment-hedges` and
 `foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
@@ -2179,6 +2179,26 @@ Also looked at, kept: golden-hour water at full resolution (gs1). Its
 bright crests and dark troughs across the middle distance read as real
 low-sun water, not bands. `sky-world`'s golden sky is hazier and paler
 than the sky without it; a taste call, not a fault.
+
+### A grid of blobs from the high camera (`water-caustics-warp`, 2026-12-22)
+
+Surveyed: the high and bow views at midday (surv-hb, 20 frames, full
+stack). The bow view is clean. From the high camera (9 m up) nearly every
+frame showed a regular grid of light and dark blobs over the river;
+dropping one water term at a time (hg1) traced it to `water-caustics`.
+The caustic is the Laplacian of the wave trains weighted by slope × k, so
+a few short trains dominate and interfere into a near-periodic lattice
+3-4 m across. The chase camera's grazing angle hides it; looking down from
+9 m, the whole 15-40 m caustic range fills the frame. `water-detail`'s warp
+(34 m, 5 m) only slides the lattice along.
+
+Built as `water-caustics-warp` (**experimental**, from `low`): the
+Laplacian is sampled at a point warped by a value noise on the lattice's
+own scale, 6 m, by up to 1.5 m, which bends the cells into an irregular
+web (hg2; 4 m / 1 m tried, streakier). The high frames lose the grid, the
+chase and phone frames keep their look (cw1/cw2). Water pass +0.02-0.035 ms:
+two noise lookups, inside the caustic range only. It belongs with
+`water-caustics` in the graduation proposal's group 2.
 
 ### Phase 7: Measurement upgrades, when needed
 
