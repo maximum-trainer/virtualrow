@@ -14,7 +14,8 @@
   finish lands with the next slice.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { afterFirstPaint } from '$lib/ui/afterFirstPaint';
   import { landscapeForParkland } from '$lib/scenery/parkland';
   import { routeForFlatHorizon } from '$lib/scenery/flatHorizon';
   import { readGraphicsFeatures } from '$lib/adapters/graphicsFeatureSource';
@@ -277,6 +278,28 @@
     if (typeof window === 'undefined') return undefined;
     return graphics?.distanceMode ?? resolvedTier;
   });
+  // `ride-start-split` (#729 FR6): the click's task mounted the page and
+  // laid the course out (~200 ms against 150). On the flag the scene host,
+  // which reads `engineRoute` and so runs the layout, mounts only after the
+  // page's first paint, in a task of its own. Off, it mounts at once.
+  let sceneHostReady = $state(
+    untrack(() => !readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['ride-start-split']),
+  );
+  $effect(() => {
+    if (sceneHostReady) return;
+    let cancelMount = (): void => undefined;
+    // First the layout, alone (it fills the engine-route cache), then the
+    // host's mount, in the task after.
+    const cancelLayout = afterFirstPaint(() => {
+      void engineRoute;
+      cancelMount = afterFirstPaint(() => (sceneHostReady = true));
+    });
+    return () => {
+      cancelLayout();
+      cancelMount();
+    };
+  });
+
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
     measureAttach('route', () =>
@@ -688,6 +711,7 @@
             onRetry={() => routes.selectedRoute && routes.retryEnrichment(routes.selectedRoute)}
           />
 
+          {#if sceneHostReady}
           <Canvas3DHost
             {attach}
             tier={resolvedTier}
@@ -715,6 +739,7 @@
             {remoteRowersSource}
             raceCourse={race.course ?? undefined}
           />
+          {/if}
 
           {#if workout.current && workout.progress && !racePlan.hideWorkout}
             <WorkoutBlockPanel
