@@ -2553,6 +2553,20 @@ the scene host.
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
 
+### A card far rung (`far-cards`, 2026-12-22)
+
+Phase 2 left "a card-based far rung" open. On the canal (course 277) the
+leaf-card trees turned into round lollipops at the 400 m handover, the CAD
+`.far` rung (26 triangles). `build-tree-cards.mjs` now writes a fourth
+rung, `<id>.far-cards.glb`, from the same skeleton: 56 cards scaled to the
+crown, the card size grown as the budget falls. A first build (fc1) turned
+a distant Lombardy poplar into a round tree, the cards wider than its
+column; capped at 0.8 of the narrower crown radius (fc2) it went sparse,
+so the count rises where the cap bites (fc3), and columns (poplars,
+cypress, the pollard) keep the CAD rung after all (fc4). The other rungs
+build byte for byte as before. ~200 triangles a tree; GPU +0.6 % on the
+four shots (+21 k triangles).
+
 ### The ride start on `dev` (2026-12-22)
 
 On the dev sync branch the ride-start check passes with the two start
