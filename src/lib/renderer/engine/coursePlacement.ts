@@ -33,6 +33,10 @@ import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
+import { TREE_SPECIES_MODELS } from '../../scene/sceneryAssets';
+
+/** `trees-off-water` — every kit tree model the scene can plant. */
+const KIT_TREE_MODEL_IDS: ReadonlySet<string> = new Set(Object.values(TREE_SPECIES_MODELS).flat());
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { SILHOUETTE_STRENGTH, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
@@ -104,6 +108,12 @@ export interface CoursePlacementInput {
   extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
   /** #1323 — the bridge approach ramps (`planCourseRamps`): drawn, and kept clear of other scenery. */
   ramps?: CourseRamps;
+  /**
+   * `trees-off-water` — a kit tree whose trunk stands anywhere on the water
+   * is taken out, not only one 3 m in (`GLB_WATER_MARGIN_METRES`, which lets
+   * bank-edge kit overhang the water).
+   */
+  treesOffWater?: boolean;
 }
 
 export interface CoursePlacement {
@@ -332,10 +342,11 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // #742 FR3 — bridges and buoys belong on the water; any other model
     // well inside some part of the route's water is not placed.
     const onWaterByDesign = group.id in BRIDGE_SPANS || group.id.includes('buoy');
+    const waterMargin = input.treesOffWater === true && KIT_TREE_MODEL_IDS.has(group.id) ? 0 : GLB_WATER_MARGIN_METRES;
     for (const inst of group.instances) {
       // A generic bridge where an authored span already stands is that span again.
       if (isGenericSpan(group.id) && coveredBySpan(authoredSpans, inst.position[0], inst.position[2])) continue;
-      if (!onWaterByDesign && rejectOnWater.contains(inst.position[0], inst.position[2], GLB_WATER_MARGIN_METRES)) {
+      if (!onWaterByDesign && rejectOnWater.contains(inst.position[0], inst.position[2], waterMargin)) {
         rejectedOnWater += 1;
         continue;
       }
