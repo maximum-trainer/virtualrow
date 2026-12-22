@@ -571,6 +571,77 @@ def f40():  # lattice electricity pylon 8x8x40
             p.append((strut((xo,0,z),(xo,0,z-1500),80), INSUL))    # insulator strings
     return "f","8000 x 8000 x 40000mm",p
 
+# `kit-pylon` (docs/graphics-roadmap.md) — the lattice pylon read as
+# scaffolding at range: four straight legs, horizontal rings only (the
+# "X-braces" of its comment were never drawn) and two thin box arms. With
+# SCENERY_PYLON=1 it is a transmission tower: legs that pull in hard to a
+# waist and run on as a narrow body, X-bracing in every panel of every
+# face, three tiers of truss cross-arms (top and bottom chords meeting at
+# the tip, the middle tier widest), insulator strings at each tip and an
+# earth-wire peak. Square bars, not round tubes: steel angle, and a third
+# of the triangles a round strut costs. Same 8 x 8 x 40 m envelope.
+PYLON_BRACED = os.environ.get("SCENERY_PYLON") in ("1", "lod1")
+# The far rung (SCENERY_PYLON=lod1, written by hand as `.lod1.glb`): the
+# arms' centre ties go, which no one sees at that range, so it stays under
+# the kit LOD1's triangles (the square bars leave the simplifier nothing).
+PYLON_FAR = os.environ.get("SCENERY_PYLON") == "lod1"
+
+
+def _bar(p1, p2, w=160):
+    """A square steel bar from p1 to p2 (mm): six faces, twelve triangles."""
+    v = np.array(p2, float) - np.array(p1, float)
+    L = float(np.linalg.norm(v))
+    d = v / L
+    side = np.cross(d, [0.0, 0.0, 1.0])
+    if np.linalg.norm(side) < 1e-6:
+        side = np.array([1.0, 0.0, 0.0])
+    side = side / np.linalg.norm(side)
+    plane = cq.Plane(origin=tuple(float(c) for c in p1), xDir=tuple(float(c) for c in side), normal=tuple(float(c) for c in d))
+    return cq.Workplane(plane).rect(w, w).extrude(L).val()
+
+
+def _f40_braced():
+    p = []
+    H = 36000                                    # top of the body
+    WAIST = 22000                                # where the legs stop pulling in
+    def half(z):                                 # body half-width at height z
+        if z <= WAIST:
+            f = z / WAIST
+            return 4000 + (1300 - 4000) * (f ** 0.8)
+        return 1300 + (900 - 1300) * (z - WAIST) / (H - WAIST)
+    levels = [0, 4500, 9000, 13000, 17000, 22000, 26000, 31000, 36000]
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    for sx, sy in corners:                       # legs, segment by segment
+        for z0, z1 in zip(levels, levels[1:]):
+            p.append((_bar((sx * half(z0), sy * half(z0), z0), (sx * half(z1), sy * half(z1), z1), 260), PYLON))
+    for z0, z1 in zip(levels, levels[1:]):       # every panel of every face: a ring and an X
+        h0, h1 = half(z0), half(z1)
+        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+            a0, b0 = (ax * h0, ay * h0, z0), (bx * h0, by * h0, z0)
+            a1, b1 = (ax * h1, ay * h1, z1), (bx * h1, by * h1, z1)
+            p.append((_bar(a1, b1, 140), PYLON))
+            p.append((_bar(a0, b1, 110), PYLON))
+            p.append((_bar(b0, a1, 110), PYLON))
+    for z, reach in ((26000, 5600), (31000, 6600), (36000, 5600)):   # truss cross-arms
+        h = half(z)
+        for sx in (-1, 1):
+            tip = (sx * reach, 0, z)
+            for sy in (-1, 1):
+                p.append((_bar((sx * h, sy * h, z), tip, 150), PYLON))          # bottom chords
+                p.append((_bar((sx * h, sy * h, z + 1600), tip, 120), PYLON))   # top chords
+            if not PYLON_FAR:
+                p.append((_bar((sx * h, 0, z), tip, 110), PYLON))               # centre tie
+            p.append((_bar(tip, (sx * reach, 0, z - 2200), 140), INSUL))         # insulator string
+    hp = half(H)                                 # earth-wire peak
+    for sx, sy in corners:
+        p.append((_bar((sx * hp, sy * hp, H), (0, 0, 40000), 140), PYLON))
+    return "f", "8000 x 8000 x 40000mm", p
+
+
+if PYLON_BRACED:
+    f40 = _f40_braced
+
+
 def f41():  # telegraph pole dia0.3x9
     p=[(cyl(150,9000,(0,0,0)), TELE)]
     p.append((box(2400,150,150,(0,0,8200)), TELE))                 # crossarm

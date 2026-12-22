@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -303,6 +303,42 @@ describe('sceneryAssetDirFor (kit-launch-hull)', () => {
         // (the HQ outboard's leg already reached below that in the kit).
         expect(b.min[1]!, f).toBeGreaterThanOrEqual(Math.min(-300, k.min[1]! - 10));
         expect(b.max[1]!, f).toBeLessThanOrEqual(k.max[1]! + 10);
+      }
+    }
+  });
+});
+
+// `kit-pylon`: the lattice pylon read as scaffolding at range (rings only,
+// thin arms). Its braced build stands in the kit's 8 x 8 x 40 m envelope
+// (the arms reach past it as the kit's did) at no more triangles.
+describe('sceneryAssetDirFor (kit-pylon)', () => {
+  const none = new Set<string>();
+
+  it('loads the pylon from its braced build while the flag is on, and only it', () => {
+    expect(sceneryAssetDirFor('f40-pylon-lattice', false, none, false, false, false, false, false, false, true)).toBe('backdrop/pylon');
+    expect(sceneryAssetDirFor('f40-pylon-lattice', false, none, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f41-telegraph-pole', false, none, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
+  });
+
+  it('ships every rung, as tall and as wide as the kit, at no more triangles', async () => {
+    const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/pylon')));
+    for (const id of PYLON_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = readFileSync(join(assets, 'scenery/tier-f', f));
+        const bytes = readFileSync(join(assets, 'backdrop/pylon', f));
+        expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(glbTriangleCount(kit));
+        const b = readGlbWorldBounds(bytes)!;
+        const k = readGlbWorldBounds(kit)!;
+        expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(Math.max(k.x, k.z) + 10);
+        expect(b.max[1]!, f).toBeLessThanOrEqual(k.max[1]! + 10);
+        expect(b.max[1]!, f).toBeGreaterThan(k.max[1]! * 0.95);
+        // The tilted square legs' corners dip a few cm into the ground (mm).
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(Math.min(-100, k.min[1]! - 10));
       }
     }
   });
