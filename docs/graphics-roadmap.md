@@ -3122,6 +3122,28 @@ ms, and the far banks carry trees. With `far-cards` the far crowns are
 card rungs: +78k triangles, +0.08 ms (lf1), so on low the CAD rung is
 the one to keep.
 
+### Reflections cut short at the sides (`water-ssr-sides`, 2026-12-22)
+
+`side-bank-overcast` showed the water under the trees at the left edge
+mirroring sky, with a vertical line where the reflection began. The
+screen-space reflection faded every hit over the outer 8 % of each edge.
+A mirror ray off flat water climbs its own column, so a hit near a side
+edge is still on screen; only the top, where the rays leave, needs the
+wide fade. `water-ssr-sides` narrows the left and right fade to 2 %
+(`ssrEdgeWeight`, a property test holds it to the old fade with the flag
+off and never weaker with it on). ss1: the bank reflections reach the
+edges on every shot with banks at the side (0.4-4.8 % of pixels), no hard
+cut where a ray does leave sideways, water pass within noise.
+
+Surveyed on the lake (course 237, ten phone points, sv237n) with and
+without the three (`scrub-far`, `low-far-trees`, `water-ssr-sides`): no
+page errors, 0-0.8 % of pixels change, -0.01 to +0.06 ms; at 0.35 the
+scrub fills the banks by the bridge where single trees stood.
+On the low tier (sv237l, sv237l2): `low-far-trees` turns the bare banks
+either side of the bridge at 0.35 into woods for +3.5k triangles, GPU
+within noise. With `far-cards` pinned on low it is +65k and +0.065 ms,
+but `far-cards` starts at medium, so only a pinned lab set meets that.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
@@ -3271,6 +3293,8 @@ the engine or dropped. What is left, by what it needs:
   `taa` is a second commit on `claude/graphics-graduate-taa`, on top of
   it: with both, the default frame is 0.06-0.10 ms cheaper on high and
   level on medium (grad2).
+  `scrub-far` and `low-far-trees` are a third commit on
+  `claude/graphics-graduate-fixes`, on top of that.
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.
