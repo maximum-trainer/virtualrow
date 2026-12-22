@@ -2245,6 +2245,7 @@ hold together; one frame cannot show flicker, so a phone check in motion is
 still to do. Where the reflected ray leaves the top of the screen (a deck
 overhead) the mirror ends at the edge fade; the linear fade had hidden that
 by dimming everything.
+Frame pacing with it, 52 flags (pace21): 5/5.
 
 ### Phase 7: Measurement upgrades, when needed
 
