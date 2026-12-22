@@ -288,7 +288,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     chopScale = chopScale * mix(WATER_GUST_CALM, 1.45, smoothstep(0.25, 0.75, gustNoise));
     waveScale = waveScale * mix(WATER_SWELL_CALM, 1.3, smoothstep(0.2, 0.8, gustNoise));
   }
-  var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
+  // `water-short-crests` — each train's crest dies away over a few of its
+  // wavelengths (`plan/waterWaves.ts`), so a reach is not parallel bands.
+  var g = vec2<f32>(0.0, 0.0);
+  if (WATER_SHORT_CRESTS) {
+    g = waterSlopeCrested(waveAt, frame.time, camDist, waveScale, chopScale);
+  } else {
+    g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
+  }
   // `water-capillary` — the short ripples near the camera (`plan/waterWaves.ts`),
   // each fading as it shrinks on screen; fwidth here, in uniform control flow.
   if (WATER_CAPILLARY) {

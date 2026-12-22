@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 
+import { waterSlopeCrestedWgsl } from '../plan/waterWaves';
 import { HULL_CONTACT_WGSL } from '../plan/hullContact';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
@@ -34,6 +35,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
   `const WATER_HULL_CONTACT: bool = ${graphics?.['hull-contact'] === true};\n` +
   `const WATER_CAPILLARY: bool = ${graphics?.['water-capillary'] === true};\n` +
+  `const WATER_SHORT_CRESTS: bool = ${graphics?.['water-short-crests'] === true};\n` +
   `const WATER_SCATTER: bool = ${graphics?.['water-scatter'] === true};\n` +
   `const WATER_FINE_RIPPLES: bool = ${graphics?.['water-fine-ripples'] === true};\n` +
   `const WATER_CREST_RIPPLES: bool = ${graphics?.['water-crest-ripples'] === true};\n` +
@@ -213,7 +215,7 @@ export const createWaterSurfacePass = async (
   geom: WaterSurfaceGeometry,
   label: string,
 ): Promise<WaterPass> => {
-  const code = waterFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl;
+  const code = waterFeatureWgsl(graphics) + waterSlopeCrestedWgsl() + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + WORLD_CLOUDS_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + WATER_SWELL_WGSL + WATER_RIPPLES_WGSL + HULL_CONTACT_WGSL + waterWgsl;
   const module = device.createShaderModule({ label, code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

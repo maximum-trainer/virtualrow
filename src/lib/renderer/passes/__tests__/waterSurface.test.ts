@@ -208,7 +208,7 @@ describe('broken-up surface (water-detail)', () => {
     expect(water).toContain('var waveAt = in.worldXZ;\n  var waveScale = frame.waveScale;\n  var chopScale = frame.chopScale;');
     const detail = water.indexOf('if (WATER_DETAIL) {');
     expect(detail).toBeGreaterThan(0);
-    expect(detail).toBeLessThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
+    expect(detail).toBeLessThan(water.indexOf('g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
     expect(water.match(/waterSlope\(/g)).toHaveLength(1);
     // Gust patches drift downwind with time, so they are not painted on.
     expect(water).toMatch(/fn waterNoise\(p: vec2<f32>\) -> f32/);
@@ -349,7 +349,7 @@ describe('short ripples near the camera (water-capillary)', () => {
 
   it('adds them to the slope at the warped position, fading by their size on screen', () => {
     const at = water.indexOf('if (WATER_CAPILLARY) {');
-    expect(at).toBeGreaterThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
+    expect(at).toBeGreaterThan(water.indexOf('g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
     expect(water).toContain('g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);');
   });
 
@@ -363,6 +363,23 @@ describe('short ripples near the camera (water-capillary)', () => {
   });
 });
 
+
+describe('short-crested waves (water-short-crests)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SHORT_CRESTS: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-short-crests').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SHORT_CRESTS: bool = true;');
+  });
+
+  it('takes the slope from the short-crested trains instead of the plain ones, never both', () => {
+    expect(water).toContain('if (WATER_SHORT_CRESTS) {\n    g = waterSlopeCrested(waveAt, frame.time, camDist, waveScale, chopScale);\n  } else {\n    g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);\n  }');
+    expect(read('water.ts')).toContain('waterSlopeCrestedWgsl()');
+  });
+});
 
 describe('centimetre ripples under the camera (water-fine-ripples)', () => {
   const water = read('water.wgsl');
