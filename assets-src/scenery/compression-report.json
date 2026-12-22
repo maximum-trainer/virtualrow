@@ -2212,10 +2212,10 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 1249024,
+      "bytesBefore": 1249016,
       "bytesAfter": 300988,
       "trianglesBefore": 52980,
-      "trianglesAfter": 41444,
+      "trianglesAfter": 41440,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2229,8 +2229,8 @@
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 1281464,
-      "bytesAfter": 302728,
+      "bytesBefore": 1281488,
+      "bytesAfter": 302668,
       "trianglesBefore": 54832,
       "trianglesAfter": 41782,
       "bounds": [
@@ -5313,8 +5313,8 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2898696,
-      "bytesAfter": 665956,
+      "bytesBefore": 2898688,
+      "bytesAfter": 665924,
       "trianglesBefore": 140176,
       "trianglesAfter": 140176,
       "bounds": [
@@ -5330,8 +5330,8 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2931132,
-      "bytesAfter": 678044,
+      "bytesBefore": 2931152,
+      "bytesAfter": 677984,
       "trianglesBefore": 142028,
       "trianglesAfter": 142028,
       "bounds": [
