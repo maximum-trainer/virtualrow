@@ -569,6 +569,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // filtered sample is premultiplied: blending it as straight alpha mixed
   // black into every edge (the dark outlines seen on the laptop, 12-20).
   var reflected = sky * (1.0 - pano.a * nearGuard) + pano.rgb * nearGuard;
+  // `hull-contact` — how much of the reflection is a mirror hit, not sky.
+  var mirrorCover = 0.0;
   // `water-ssr-cull` — the hit reaches the screen scaled by the Fresnel
   // term: where it sits near F0 (looking steeply down) the march is skipped,
   // and the hit fades in above, so no seam shows.
@@ -586,7 +588,18 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       // averages many ripples.
       let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));
       let rm = reflect(-v, nMirror);
-      hit = ssrHitTight(in.worldPos, normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z)), ssrFirstStep(camDist));
+      let rr = normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z));
+      // `water-ssr-contact` — the hull low on the water, within the first step.
+      // (Branches, not `select`: that would run both.)
+      var probe = vec4<f32>(0.0);
+      if (WATER_SSR_CONTACT && camDist < SSR_PROBE_MAX_M) {
+        probe = ssrProbe(in.worldPos, rr, ssrFirstStep(camDist));
+      }
+      if (probe.a > 0.0) {
+        hit = probe;
+      } else {
+        hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));
+      }
       hit.a = hit.a * smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist);
     } else {
       // #1615 FR1 / D1 — the SSR marches the same calm ray as the panorama
@@ -604,6 +617,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // `water-reflections` — the tight march ties a hit to the waterline,
     // so the bank and its trees may mirror right up to the shore.
     reflected = mix(reflected, hit.rgb, hit.a * select(nearGuard, 1.0, kit));
+    mirrorCover = hit.a * select(nearGuard, 1.0, kit);
   }
   // #1190 FR2 — a reflection must never read darker than 0.5× the local
   // water colour, so a shadowed canopy pixel can't paint an inky patch.
@@ -629,7 +643,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // darker right along the hull's waterline (`plan/hullContact.ts`).
   if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {
     let rel = in.worldXZ - fx.hull.xy;
-    col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));
+    let contact = hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));
+    // The hull's own reflection lies in the band: no sky is hidden there.
+    col = col * hullContactOverMirror(contact, mirrorCover);
   }
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.

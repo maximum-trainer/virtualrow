@@ -77,7 +77,8 @@ describe('kit reflections (water-reflections)', () => {
 
   it('marches tight, and only one march per fragment, when the kit is in the capture', () => {
     expect(water).toContain('let kit = fx.flags.w > 0.5;');
-    expect(water).toContain('hit = ssrHitTight(in.worldPos, normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z)), ssrFirstStep(camDist));');
+    expect(water).toContain('let rr = normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z));');
+    expect(water).toContain('hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));');
     // The mirror image follows the ripples' mean slope.
     expect(water).toContain('let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));');
     // #1615 — without the kit, dev's calm ray.
@@ -310,7 +311,32 @@ describe('the hull meets the water (hull-contact)', () => {
   it('shades the water in the boat\'s frame, from the pose the fx uniform carries', () => {
     expect(water).toContain('hull: vec4<f32>,');
     expect(water).toContain('if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {');
-    expect(water).toContain('col = col * hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
+    expect(water).toContain('let contact = hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));');
+  });
+
+  it('spares the mirrored hull: the shade weighs only the sky part of the reflection (reports/gfx/hr2)', () => {
+    expect(water).toContain('var mirrorCover = 0.0;');
+    expect(water).toContain('mirrorCover = hit.a * select(nearGuard, 1.0, kit);');
+    expect(water).toContain('col = col * hullContactOverMirror(contact, mirrorCover);');
+  });
+});
+
+describe('the hull low on the water mirrors (water-ssr-contact)', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag into the shader, off by default', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_SSR_CONTACT: bool = false;');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-ssr-contact').flags;
+    expect(waterFeatureWgsl(on)).toContain('const WATER_SSR_CONTACT: bool = true;');
+  });
+
+  it('probes before the tight march, and keeps the march where the probe found nothing', () => {
+    expect(water).toContain('if (WATER_SSR_CONTACT && camDist < SSR_PROBE_MAX_M) {\n        probe = ssrProbe(in.worldPos, rr, ssrFirstStep(camDist));');
+    expect(water).toContain('if (probe.a > 0.0) {\n        hit = probe;\n      } else {\n        hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));');
+    // \`select\` evaluates both sides: the probes must not run with the flag off.
+    expect(water).not.toMatch(/select\([^;]*ssrProbe/);
   });
 });
 

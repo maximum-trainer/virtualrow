@@ -50,6 +50,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_DIFFUSE_LIGHT: bool = ${graphics?.['water-diffuse-light'] === true};\n` +
   `const WATER_CAUSTICS_WARP: bool = ${graphics?.['water-caustics-warp'] === true};\n` +
   `const WATER_SSR_REACH: bool = ${graphics?.['water-ssr-reach'] === true};\n` +
+  `const WATER_SSR_CONTACT: bool = ${graphics?.['water-ssr-contact'] === true};\n` +
   `const WATER_SCATTER_GRAZE: bool = ${graphics?.['water-scatter-graze'] === true};\n` +
   `const WATER_GLINT_SMOOTH: bool = ${graphics?.['water-glint-smooth'] === true};\n` +
   `const WATER_GLINT_CRESTS: bool = ${graphics?.['water-glint-crests'] === true};\n` +
