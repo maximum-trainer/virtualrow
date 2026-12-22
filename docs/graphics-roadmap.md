@@ -1621,6 +1621,18 @@ which the simplifier cannot reduce to 35 % with the outline held. Their
 LOD1 has to be authored (`build_scenery.py --lod lod1` with a recipe
 that draws the windows as bands), a next step for this flag.
 
+Tried and shelved (2026-12-22, bb1; `git stash` "building-bands
+experiment"): `banded()` in `tier_d_osm.py` built an LOD1 for all twenty
+rows with each floor's windows on a wall merged into one band of glass,
+its height scaled by the windows' fill so the facade keeps its average
+colour: 45-78 % fewer triangles (apartments-medium-x3-d2 4,272 -> 1,200).
+A single kit building gains too little for the 35 % LOD1 gate (552 -> 216),
+so only the rows had one, behind a `building-bands` flag. GPU:
+chase-bridge-midday 4.07 -> 3.92 ms, side-bank -0.035, the phone shots
+0.001-0.03. But past 120 m on the phone a terrace's windows still read as
+separate dots, and the bands turn them into ribbon windows, another
+building. Not worth it for what the phone gains.
+
 ### Green walls beside the bridge, checked (2026-12-21)
 
 On `phone-chase-low` both approaches to the road bridge read as flat green
@@ -2587,6 +2599,15 @@ in [45, 120] off the HQ rung), with cull cells a third of that wide, as the
 split is decided per cell (lbs1, with 120 m cells, changed nothing).
 lbs2: phone-start-medium 2.33 -> 2.22 ms, chase-bridge-midday 4.19 -> 4.07
 (pixel-identical), the rest level, no visible change on the phone.
+
+Since then: `lod-by-size` widened to every kit model with an LOD1 (lbs3)
+gains nothing over the card trees alone (phone-start 2.213 against 2.22 ms),
+so it stays with the card trees. The water's +0.2 ms on the phone is spread
+thin (wcost, leaving one water flag out at a time): `water-fine-ripples`
+-0.054 ms, `water-caustics` -0.037, `water-detail` -0.036, `water-glint`
+-0.031, the rest under 0.025. Early-outs in the fine ripples (no call past
+22 m, no octave past the first faded one; wcost2) saved 0.008 ms and moved
+glint pixels by float reordering, so they were not kept.
 
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
