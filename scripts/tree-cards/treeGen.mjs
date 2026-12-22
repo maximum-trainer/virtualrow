@@ -118,6 +118,24 @@ export const crownAo = (env, p) => {
   return (CROWN_AO_FLOOR + (1 - CROWN_AO_FLOOR) * open) * (CROWN_AO_FOOT + (1 - CROWN_AO_FOOT) * height);
 };
 
+/** The bark's ambient at the ground, under the crown: a trunk sees the sky round its foot. */
+export const BARK_GROUND_AO = 0.8;
+
+/**
+ * The ambient bark at `p` gets, 0..1, baked as `_AO`: {@link crownAo} from
+ * the crown's base up, so a branch inside the crown is shaded like the
+ * leaves round it (side-bank-overcast showed near-white branches through
+ * the crowns), and down the trunk opening from the crown's foot to
+ * {@link BARK_GROUND_AO} at the ground, the crown still overhead.
+ */
+export const barkAo = (env, p) => {
+  const bottom = env.centre[1] - env.radii[1];
+  if (p[1] >= bottom || bottom <= 0) return crownAo(env, p);
+  const foot = crownAo(env, [p[0], bottom, p[2]]);
+  const t = Math.max(0, p[1]) / bottom;
+  return BARK_GROUND_AO + (foot - BARK_GROUND_AO) * t;
+};
+
 /**
  * The branching skeleton. Each segment: `{ a, b, ra, rb, generation }`;
  * `tips` are the twig ends the leaf cards cluster around.
@@ -239,10 +257,12 @@ const ring = (sides) => Array.from({ length: sides }, (_, i) => (i / sides) * Ma
 
 /**
  * Bark tubes for the skeleton's segments, thinnest skipped (`minRadius`), the
- * side count by radius. Returns `{ positions, normals, indices }`.
+ * side count by radius. Returns `{ positions, normals, indices }`, with
+ * `uvs` given a `tile` and `ao` (`barkAo`) given the crown `envelope`.
  */
-export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile } = {}) => {
+export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile, envelope } = {}) => {
   const positions = [];
+  const ao = [];
   const normals = [];
   const uvs = [];
   const indices = [];
@@ -271,8 +291,10 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
     ]) {
       ringAt.forEach((t, k) => {
         const n = add(scale(u, Math.cos(t)), scale(v, Math.sin(t)));
-        positions.push(...add(end, scale(n, radius)));
+        const at = add(end, scale(n, radius));
+        positions.push(...at);
         normals.push(...n);
+        if (envelope) ao.push(Math.round(barkAo(envelope, at) * 255));
         uvs.push(u0 + (k / sides) * uSpan, v0 + (1 - vt) * vSpan);
       });
     }
@@ -289,6 +311,7 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
     ...(tile === undefined ? {} : { uvs: new Float32Array(uvs) }),
+    ...(envelope ? { ao: new Uint8Array(ao) } : {}),
     indices: new Uint32Array(indices),
   };
 };
