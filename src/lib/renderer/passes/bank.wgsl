@@ -148,11 +148,6 @@ fn groundVertex(position: vec3<f32>) -> VSOut {
   return out;
 }
 
-// `ground-late` — the same plane on the far plane (depth 1, the clear
-// value), drawn after the opaque passes with a less-equal test: it fills only
-// the pixels nothing else drew, and never shades the river under the water.
-@vertex
-
 fn hash12(p: vec2<f32>) -> f32 {
   var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
   p3 = p3 + dot(p3, p3.yzx + 33.33);
