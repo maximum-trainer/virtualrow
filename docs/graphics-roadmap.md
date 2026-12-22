@@ -3326,6 +3326,28 @@ models in haze), the near-water specks on 257 and phone-start (ripples
 mirroring the sky), the white hull (the gelcoat mirrors the sky evenly;
 the bow ball is there).
 
+### Next large step: a spectrum slope texture for the water (`water-spectrum`)
+
+The grazing-angle streaks are the twelve analytic trains foreshortened
+edge-on; a continuous spectrum would soften them (see the slope study
+above). A full FFT is more than a lake needs. Design: a compute pass
+sums ~128 waves, their wave vectors on the integer lattice of a 64 m
+tile (so it tiles) and their amplitudes from a fetch-limited (JONSWAP)
+spectrum at the frame's wind, with seeded phases, into a 256² rgba16f
+slope texture each frame (~4 M multiply-adds, well under 0.1 ms on a
+phone GPU). The water fragment, with the flag, takes its train slope from
+two samples of it at different scales and rotations (hiding the tile)
+instead of `waterSlope`/`waterSlopeCrested`, scaled by the gust
+`waveScale`/`chopScale`; vertex displacement stays analytic. Pure parts
+first (`plan/waterSpectrum.ts`: the wave set, a CPU twin of the sum, a
+property test that the texture tiles and that its slope variance matches
+the spectrum's), then the pass.
+
+Build it on `dev`'s water pass (`waterProgram.ts`), not here: the
+overhaul branch still has the pre-split `water.ts`, and a new binding is
+where the two differ (the `water-ssr-sides` merge conflicted there). So
+it waits for the sync branch to reach `dev`.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
