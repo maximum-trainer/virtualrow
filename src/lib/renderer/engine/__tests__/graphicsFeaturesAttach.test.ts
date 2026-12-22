@@ -42,7 +42,9 @@ describe('attach resolves the graphics flags for the scene', () => {
     await ride('high');
     const shown = published() as { enabled: string[]; unknown: string[] };
     const enabled = shown.enabled;
-    expect(new Set(enabled)).toEqual(new Set([...enabledGraphicsFeatures(graphicsFeaturesForTier('high')), 'scenery-pbr', 'sky-ibl']));
+    expect(new Set(enabled)).toEqual(
+      new Set([...enabledGraphicsFeatures(graphicsFeaturesForTier('high')).filter((id) => id !== 'taa'), 'scenery-pbr', 'sky-ibl']),
+    );
     expect(enabled).not.toContain('taa');
     expect(shown.unknown).toEqual(['raytracing']);
   });
