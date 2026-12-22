@@ -109,6 +109,9 @@ const SCATTER_GAIN = 4.0;
 const SCATTER_STRENGTH = 0.35;
 const SCATTER_NEAR_M = 12.0;
 const SCATTER_FAR_M = 30.0;
+// `water-scatter-graze` — the view elevation (sine) over which the scatter
+// fades out: light through a crest shows along the water, not looking down.
+const SCATTER_GRAZE = vec2<f32>(0.25, 0.7);
 // `water-diffuse-light` — the scatter left under a sky with no direct sun.
 const DIFFUSE_SCATTER_FLOOR = 0.4;
 // `water-diffuse-light` — how much of the body's colour an overcast sky takes away.
@@ -354,7 +357,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let away = -toCam.xz / max(camDist, 0.001);
     let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);
     let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
-    body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));
+    let graze = select(1.0, 1.0 - smoothstep(SCATTER_GRAZE.x, SCATTER_GRAZE.y, v.y), WATER_SCATTER_GRAZE);
+    body = body * (1.0 + SCATTER_STRENGTH * facing * near * graze * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));
   }
   // `water-far-calm` — a pixel of far water seen edge-on averages many
   // slopes: its mirrored sky and Fresnel are a calmer surface's, or the
