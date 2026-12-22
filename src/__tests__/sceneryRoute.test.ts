@@ -595,6 +595,39 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     }
   });
 
+  // wood-drawn-ground — no ground is drawn at the DEM's height past the
+  // 60 m bank: a park tree on an 8 m plateau with no kit hill over it
+  // floated in the sky above course 1's far shore. On the flag it stands
+  // on what is drawn: the kit landform where one stands, else the bank's
+  // relief at the nearest point of the course (none here).
+  it('wood-drawn-ground: stands woodland trees on the drawn ground, not on the undrawn DEM', () => {
+    const on = kitInsideWood(toEngineRoute(makeRoute(), null, 'medium', landscape(8), { woodDrawnGround: true })!);
+    const off = kitInsideWood(toEngineRoute(makeRoute(), null, 'medium', landscape(8))!);
+    expect(on.length).toBe(off.length);
+    expect(on.length).toBeGreaterThan(0);
+    const key = (t: { position: readonly number[] }) => `${t.position[0]},${t.position[2]}`;
+    const offY = new Map(off.map((t) => [key(t), t.position[1]!]));
+    // A kit hill the plan raised from the plateau still carries the trees on
+    // it; the rest come down off the undrawn 8 m to the drawn ground.
+    let lowered = 0;
+    for (const t of on) {
+      const before = offY.get(key(t))!;
+      expect(t.position[1]).toBeGreaterThanOrEqual(0);
+      expect(t.position[1]).toBeLessThanOrEqual(before);
+      if (t.position[1]! < before - 1) lowered += 1;
+    }
+    expect(lowered).toBeGreaterThan(0);
+  });
+
+  it('wood-drawn-ground: the cache keeps the two answers apart', () => {
+    const r = makeRoute();
+    const land = landscape(8);
+    const off = toEngineRouteCached(r, null, 'medium', land);
+    const on = toEngineRouteCached(r, null, 'medium', land, { woodDrawnGround: true });
+    expect(on).not.toBe(off);
+    expect(toEngineRouteCached(r, null, 'medium', land, { woodDrawnGround: true })).toBe(on);
+  });
+
   it('leaves woodland trees at y=0 where the terrain is flat', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', landscape(0))!;
     const wooded = kitInsideWood(route);
