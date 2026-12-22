@@ -2428,6 +2428,8 @@ gc1 (switch at 10-20 px): no change, the cells are smaller than that. gc2
 (3-6 px): a field of broken crescents, the far water unchanged. gc3, the 11
 default shots: 0-1.7 % of pixels, GPU unchanged.
 
+Frame pacing with it, 56 flags (pace27): 5/5.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
