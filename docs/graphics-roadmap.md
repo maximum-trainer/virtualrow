@@ -2735,6 +2735,11 @@ density floor counts the strips as bank objects and thins its fill.
 `experimental`, from `medium`. Pairs with `bank-fringe`, which paints the
 band the clumps stand in.
 
+Surveyed (sv277g): the canal at five points, with and without
+`bank-fringe` + `bank-grass`. Every grassy reach now meets the water
+through a band of darker, tufted long grass; no strips on the water,
+across a built reach or floating, and none past the town walls.
+
 ### `bank-fringe`: long grass painted at the waterline (2026-12-22, bf1, bf2)
 
 The shader route the `bank-grass` note pointed to. `bank.wgsl` paints a
