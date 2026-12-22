@@ -98,6 +98,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-glint-smooth',
   'water-caustics-shallow',
   'baked-ao',
+  'embankment-scrub',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -322,6 +323,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
+  },
+  'embankment-scrub': {
+    minTier: 'low',
+    phase: 5,
+    status: 'experimental',
+    summary: 'Scrub over the tall upper slope of each bridge embankment, so the approaches are not plain green walls beside the abutments',
   },
   'baked-ao': {
     minTier: 'low',
@@ -553,6 +560,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-glint-smooth': partial['water-glint-smooth'] === true,
   'water-caustics-shallow': partial['water-caustics-shallow'] === true,
   'baked-ao': partial['baked-ao'] === true,
+  'embankment-scrub': partial['embankment-scrub'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,

@@ -18,6 +18,7 @@ import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
   embankmentHedges,
+  embankmentScrub,
   planBridgeRamps,
   rampFootprint,
   type RampPiece,
@@ -66,6 +67,8 @@ export interface CourseRampsInput {
   placementsRegistry: RoutePlacementsRegistry;
   /** `embankment-hedges` — plant a hedgerow along each embankment's foot. */
   hedges?: boolean | undefined;
+  /** `embankment-scrub` — scrub over each embankment's tall upper slope by the bridge. */
+  scrub?: boolean | undefined;
 }
 
 export interface CourseRamps {
@@ -152,8 +155,12 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       instanceMats.set(piece.id, list);
     }
   }
-  if (input.hedges === true) {
-    const hedges = embankmentHedges(plans, (x, z) => water.contains(x, z));
+  const planted = [
+    ...(input.hedges === true ? embankmentHedges(plans, (x, z) => water.contains(x, z)) : []),
+    ...(input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z)) : []),
+  ];
+  if (planted.length > 0) {
+    const hedges = planted;
     for (const h of hedges) {
       const list = instanceMats.get(h.id) ?? [];
       list.push(rampPieceMatrix({
