@@ -11,7 +11,7 @@ function packetType(packet: string): string {
   if (!packet) return 'Empty';
   const type = packetTypes[packet.charAt(0)];
   // V3 uses the high bits of the five distance digits for flags.
-  if (type && /^.[0-9@-IP-Y]{5}/.test(packet)) return type;
+  if (type && /^.[0-9@A-IP-Y]{5}/.test(packet)) return type;
   const version = packet.match(/\bV\d+\.\d+\b/);
   if (version) return 'Version ' + version[0];
   // The client's ASCII decoder can remap non-ASCII bytes to Unicode.
