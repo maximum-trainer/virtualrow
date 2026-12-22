@@ -27,6 +27,15 @@ describe('hull-contact: the shade along the waterline', () => {
     expect(hullWaterlineDistance(HULL_HALF_LENGTH_M + 1, 0)).toBeCloseTo(1, 6);
   });
 
+  // The fine ends rise clear of the water and hide no sky: a full-strength
+  // round cap past the stern read as a dark blob from the chase camera on
+  // a phone (reports/gfx/sh5), where no hull reflection lifts it.
+  it('fades out toward the bow and stern: nothing past the ends, full amidships', () => {
+    expect(hullContactShade(HULL_HALF_LENGTH_M + 0.1, 0)).toBeGreaterThan(0.97);
+    expect(hullContactShade(HULL_HALF_LENGTH_M, 0)).toBeGreaterThan(0.97);
+    expect(hullContactShade(HULL_HALF_LENGTH_M * 0.5, HULL_HALF_BEAM_M * Math.sqrt(0.75))).toBeCloseTo(1 - HULL_CONTACT_DARK, 6);
+  });
+
   it('law: symmetric about the keel and the beam, never brighter, monotone outward', () => {
     fc.assert(
       fc.property(

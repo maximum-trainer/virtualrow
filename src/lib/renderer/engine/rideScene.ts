@@ -1087,7 +1087,7 @@ export const createRideScene = async (
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity, boatPlacement.heading);
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity, boatPlacement.heading, { x: boatPlacement.modelMatrix[12]!, z: boatPlacement.modelMatrix[14]! });
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
