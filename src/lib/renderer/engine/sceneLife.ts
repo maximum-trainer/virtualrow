@@ -13,7 +13,8 @@
  * telemetry and the specs see them) but nothing draws.
  */
 import type { RouteCurve, CurvePoint } from '../math/curve';
-import { mat4 } from '../math/mat4';
+import { mat4, type Mat4 } from '../math/mat4';
+import { LIFE_LOD1_METRES, lifeLodId, splitByDistance } from '../plan/lifeLod';
 import { vec3 } from '../math/vec3';
 import type { SceneryMeshInput, SceneryInstance } from '../passes/sceneryMesh';
 import type { TelemetryHandles } from './telemetry';
@@ -57,6 +58,8 @@ export interface SceneLifeModel {
   indices: Uint16Array | Uint32Array;
   colors: Float32Array;
   baseColor: [number, number, number, number];
+  /** Its LOD1, when the manifest lists one (`life-lod`). */
+  lod1?: Omit<SceneLifeModel, 'lod1'> | undefined;
 }
 
 export interface SceneLifeInput {
@@ -70,6 +73,8 @@ export interface SceneLifeInput {
   towpathForProgress?: ((progress: number, side: 'left' | 'right') => TowpathSample | null) | undefined;
   rowingClubs?: readonly RowingClub[] | undefined;
   telemetry: Pick<TelemetryHandles, 'wildlife' | 'coachLaunch' | 'figures'>;
+  /** `life-lod` — figures and birds past `LIFE_LOD1_METRES` draw from their LOD1. */
+  lifeLod?: boolean | undefined;
 }
 
 export interface SceneLifeFrame {
@@ -159,20 +164,40 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
     maxInstances: number,
     drawDistanceMetres?: number,
   ): void => {
-    pass.register({
-      id,
-      positions: m.positions,
-      normals: m.normals,
-      indices: m.indices,
-      colors: m.colors,
-      baseColor: m.baseColor,
-      maxInstances,
-      // Small, and moving every frame: no shadow, drawn near only.
-      castsShadow: false,
-      dynamic: true,
-      sway: 'none',
-      ...(drawDistanceMetres !== undefined ? { drawDistanceMetres } : {}),
-    });
+    const rungs: [string, Omit<SceneLifeModel, 'lod1'>][] = [[id, m]];
+    if (input.lifeLod === true && m.lod1) {
+      rungs.push([lifeLodId(id), m.lod1]);
+      lodded.set(id, { near: [], far: [] });
+    }
+    for (const [rungId, g] of rungs) {
+      pass.register({
+        id: rungId,
+        positions: g.positions,
+        normals: g.normals,
+        indices: g.indices,
+        colors: g.colors,
+        baseColor: g.baseColor,
+        maxInstances,
+        // Small, and moving every frame: no shadow, drawn near only.
+        castsShadow: false,
+        dynamic: true,
+        sway: 'none',
+        ...(drawDistanceMetres !== undefined ? { drawDistanceMetres } : {}),
+      });
+    }
+  };
+  /** `life-lod` — this frame's instances, split near and far of the boat where the model has an LOD1. */
+  const lodded = new Map<string, { near: Mat4[]; far: Mat4[] }>();
+  const boatAt = mat4();
+  const setLife = (pass: { setInstances(id: string, instances: readonly SceneryInstance[]): void }, id: string, mats: Mat4[]): void => {
+    const split = lodded.get(id);
+    if (!split) {
+      pass.setInstances(id, mats);
+      return;
+    }
+    splitByDistance(mats, boatAt[12] ?? 0, boatAt[14] ?? 0, LIFE_LOD1_METRES, split.near, split.far);
+    pass.setInstances(id, split.near);
+    pass.setInstances(lifeLodId(id), split.far);
   };
 
   return {
@@ -297,8 +322,9 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
       ct.lateral = coachLaunch.d;
       ct.gapM = coachLaunch.s - frame.boatS;
       // FR2 — the birds near the boat scatter from it.
+      if (lodded.size > 0) routeFrameMatrix(boatAt, routeCurve, totalDistanceMeters, frame.boatS, 0, heading, 0, scratch, 1);
       for (const [id, mats] of wildlife.update(frame.boatS, frame.time, dt)) {
-        if (registered.has(id)) pass.setInstances(id, mats);
+        if (registered.has(id)) setLife(pass, id, mats);
       }
       const wt = telemetry.wildlife;
       wt.total = wildlife.telemetry.total;
@@ -307,7 +333,7 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
       wt.near = wildlife.telemetry.near.map((n) => ({ ...n }));
       // FR3 / FR7 — the people on the bank.
       for (const [id, mats] of figures.update(frame.boatS, dt, coachAboard ? coachRiders : noRiders)) {
-        if (registered.has(id)) pass.setInstances(id, mats);
+        if (registered.has(id)) setLife(pass, id, mats);
       }
       const ft = telemetry.figures;
       ft.total = figures.telemetry.total;
