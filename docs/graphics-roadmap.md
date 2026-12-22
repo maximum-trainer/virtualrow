@@ -2599,8 +2599,15 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   With all 61 flags on (pace30) the split start's layout task is 162-177
   ms: the layout flags (`relief-wooded`, `osm-terraces`, `parkland`,
   `flat-horizon`, `wood-drawn-ground`) add work of their own. Frame pacing
-  holds 5/5 with the deferred mount. Next: which of those layout flags
-  costs what, before any of them graduates.
+  holds 5/5 with the deferred mount. Per flag (split on, one layout
+  flag each, base 132-138 ms): `relief-wooded` 142, `wood-drawn-ground`
+  142, `flat-horizon` 147, `parkland` 150, `osm-terraces` 153. The woodland
+  planner walked every wood's lattice on the map before dropping points
+  past its 400 m reach; it now clips each wood to the course's box grown
+  by the reach (17e9471e, the same trees; `claude/perf-woodland-reach`
+  off `dev`). All flags then: 152-174 ms, still over. Tried and not
+  kept: shorter course-index runs (√n/2, √n/3, 8 segments): the visit
+  count falls but the box scans grow; √n stays the fastest.
 - `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
   hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
   predates the atlas growing from three to eight species (#917, 28 Nov);
