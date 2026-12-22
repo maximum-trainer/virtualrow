@@ -24,6 +24,14 @@ export interface KitTextureDeps {
 export const resolveBeside = (glbUrl: string, uri: string): string =>
   /^[a-z]+:|^\//i.test(uri) ? uri : glbUrl.slice(0, glbUrl.lastIndexOf('/') + 1) + uri;
 
+/**
+ * `leaf-photo` — the card trees' leaf atlas (`leaf-cards.png`) swapped for
+ * its twin stamped with photographed leaves (`leaf-cards-photo.png`, built
+ * beside it by `build-tree-cards.mjs`). Any other image is returned as is.
+ */
+export const withLeafPhotoAtlas = (ref: GlbTextureRef): GlbTextureRef =>
+  ref.uri !== undefined && /(^|\/)leaf-cards\.png$/.test(ref.uri) ? { ...ref, uri: ref.uri.replace(/leaf-cards\.png$/, 'leaf-cards-photo.png') } : ref;
+
 const isKtx2 = (ref: GlbTextureRef): boolean => ref.mimeType === 'image/ktx2' || /\.ktx2$/i.test(ref.uri ?? '');
 
 const defaultBitmapFromUrl = async (url: string): Promise<ImageBitmap | null> => {

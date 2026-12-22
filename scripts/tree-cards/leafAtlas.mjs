@@ -36,7 +36,14 @@ const srgbByte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
  * Paint the atlas. Returns `{ width, height, data }`, RGBA8 sRGB, top row
  * first (glTF UV v 0 at the top).
  */
-export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
+/**
+ * `photos` (`leaf-photo`): per habit (`broadleaf`, `small`), greyscale leaf
+ * sprites `{ width, height, data }` (RGBA8, stem at x = 0, long axis along
+ * +x; `extract_leaf_photos.py`). Where a habit has some, each leaf is one of
+ * them, stamped at the painted leaf's place, angle and length, instead of a
+ * pointed ellipse. Without, the atlas is exactly the painted one.
+ */
+export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}, photos = {}) => {
   const width = tileSize * ATLAS_COLUMNS;
   const height = tileSize * ATLAS_ROWS;
   const shade = new Float32Array(width * height);
@@ -58,8 +65,51 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
     }
   };
 
-  /** A pointed leaf from `base` along `angle`. */
-  const leaf = (r, bx, by, angle, length, widthShare, lum, roundness = 0.8) => {
+  /** A photographed leaf from `base` along `angle`, `length` px long, at its own aspect. */
+  const photoLeaf = (sprite, bx, by, angle, length, lum) => {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const scale = sprite.width / length;
+    const half = (sprite.height / scale) / 2;
+    const pad = length + 2;
+    const texel = (u, v, c) => {
+      const x = Math.min(sprite.width - 1, Math.max(0, u));
+      const y = Math.min(sprite.height - 1, Math.max(0, v));
+      const x0 = Math.floor(x), y0 = Math.floor(y);
+      const x1 = Math.min(sprite.width - 1, x0 + 1), y1 = Math.min(sprite.height - 1, y0 + 1);
+      const fx = x - x0, fy = y - y0;
+      const at = (xx, yy) => sprite.data[(yy * sprite.width + xx) * 4 + c] / 255;
+      return (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
+    };
+    const uv = (x, y) => {
+      const dx = x - bx;
+      const dy = y - by;
+      return [(dx * ca + dy * sa) * scale, (-dx * sa + dy * ca + half) * scale];
+    };
+    stamp(
+      bx - pad,
+      by - pad,
+      bx + pad,
+      by + pad,
+      (x, y) => {
+        const [u, v] = uv(x, y);
+        if (u < 0 || u > sprite.width || v < 0 || v > sprite.height) return 0;
+        return texel(u, v, 3);
+      },
+      (x, y) => {
+        const [u, v] = uv(x, y);
+        return texel(u, v, 0) * (lum / 0.9);
+      },
+    );
+  };
+
+  /** A pointed leaf from `base` along `angle`; a photographed one where `habit` has photos. */
+  const leaf = (r, bx, by, angle, length, widthShare, lum, roundness = 0.8, habit = null) => {
+    const sprites = habit ? photos[habit] : undefined;
+    if (sprites && sprites.length > 0) {
+      photoLeaf(sprites[Math.floor(r() * sprites.length) % sprites.length], bx, by, angle, length * 1.15, lum);
+      return;
+    }
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
     const half = (length * widthShare) / 2;
@@ -135,9 +185,9 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
         const py = sy + (ey - sy) * t;
         const side = j % 2 === 0 ? 1 : -1;
         const la = angle + side * (0.6 + r() * 0.5);
-        leaf(r, px, py, la, (36 + r() * 18) * S, 0.5 + r() * 0.12, 0.8 + r() * 0.22);
+        leaf(r, px, py, la, (36 + r() * 18) * S, 0.5 + r() * 0.12, 0.8 + r() * 0.22, 0.8, 'broadleaf');
       }
-      leaf(r, ex, ey, angle + (r() - 0.5) * 0.3, (38 + r() * 14) * S, 0.52, 0.85 + r() * 0.15);
+      leaf(r, ex, ey, angle + (r() - 0.5) * 0.3, (38 + r() * 14) * S, 0.52, 0.85 + r() * 0.15, 0.8, 'broadleaf');
     }
   }
 
@@ -180,7 +230,7 @@ export const paintLeafAtlas = (tileSize = 256, seed = 7, bark = {}) => {
         const px = sx + (ex - sx) * t;
         const py = sy + (ey - sy) * t;
         const side = j % 2 === 0 ? 1 : -1;
-        leaf(r, px, py, angle + side * (0.5 + r() * 0.7), (21 + r() * 9) * S, 0.62, 0.8 + r() * 0.22, 0.9);
+        leaf(r, px, py, angle + side * (0.5 + r() * 0.7), (21 + r() * 9) * S, 0.62, 0.8 + r() * 0.22, 0.9, 'small');
       }
     }
   }
