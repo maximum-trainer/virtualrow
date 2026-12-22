@@ -63,7 +63,8 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     if (m.far.path !== m.path.replace(/\.glb$/, '.far.glb')) problems.push(`${id}: far path`);
     if (!isCount(m.far.bytes) || !isCount(m.far.triangles)) problems.push(`${id}: far counts`);
     // `treeline-far` — a treeline strip's is a row of such crowns, one per 8 m of its 100 m.
-    const farCap = BACKDROP_STRIP_IDS.has(id) ? 400 : 32;
+    // `building-far` — an OSM building's is one or two blocks of at most 18 triangles.
+    const farCap = BACKDROP_STRIP_IDS.has(id) ? 400 : id.startsWith('d-osm-') ? 36 : 32;
     if (m.far.triangles > farCap) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap ${farCap})`);
     if (m.far.triangles > (m.lod1?.triangles ?? m.triangles)) problems.push(`${id}: far triangles > lod1`);
   }

@@ -111,6 +111,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'leaf-photo',
   'lod-by-size',
   'treeline-far',
+  'building-far',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -374,6 +375,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'Past 400 m a treeline strip draws as a row of round crowns (260 triangles) instead of its 10,000-triangle mesh, out to its usual 1.2 km',
+  },
+  'building-far': {
+    minTier: 'basic',
+    phase: 6,
+    status: 'experimental',
+    summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
   },
   'lod-by-size': {
     minTier: 'basic',
@@ -678,6 +685,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'leaf-photo': partial['leaf-photo'] === true,
   'lod-by-size': partial['lod-by-size'] === true,
   'treeline-far': partial['treeline-far'] === true,
+  'building-far': partial['building-far'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
