@@ -3101,6 +3101,19 @@ ms, and the far banks carry trees. With `far-cards` the far crowns are
 card rungs: +78k triangles, +0.08 ms (lf1), so on low the CAD rung is
 the one to keep.
 
+### Reflections cut short at the sides (`water-ssr-sides`, 2026-12-22)
+
+`side-bank-overcast` showed the water under the trees at the left edge
+mirroring sky, with a vertical line where the reflection began. The
+screen-space reflection faded every hit over the outer 8 % of each edge.
+A mirror ray off flat water climbs its own column, so a hit near a side
+edge is still on screen; only the top, where the rays leave, needs the
+wide fade. `water-ssr-sides` narrows the left and right fade to 2 %
+(`ssrEdgeWeight`, a property test holds it to the old fade with the flag
+off and never weaker with it on). ss1: the bank reflections reach the
+edges on every shot with banks at the side (0.4-4.8 % of pixels), no hard
+cut where a ray does leave sideways, water pass within noise.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`

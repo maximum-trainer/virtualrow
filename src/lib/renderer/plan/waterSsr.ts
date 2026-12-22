@@ -36,6 +36,19 @@ export const SSR_THICKNESS_M = 6;
 export const SSR_ORIGIN_GAP_M = 0.5;
 /** Share of the screen at each edge over which a hit fades out. */
 export const SSR_EDGE_FADE = 0.08;
+/**
+ * `water-ssr-sides` — the share at the left and right edges. A mirror ray
+ * off flat water climbs its own column, so a hit near a side edge is still
+ * on screen: the 8 % fade blanked the reflection of the trees standing
+ * there (reports/gfx). The top, where the rays leave, keeps the wide fade.
+ */
+export const SSR_SIDE_EDGE_FADE = 0.02;
+
+/** A hit's screen-edge weight at `(u, v)`; `sides` narrows the left and right fade. Pure, the shader's `ssrEdge`. */
+export const ssrEdgeWeight = (u: number, v: number, sides: boolean): number => {
+  const side = sides ? SSR_SIDE_EDGE_FADE : SSR_EDGE_FADE;
+  return Math.max(0, Math.min(1, Math.min(Math.min(u, 1 - u) / side, Math.min(v, 1 - v) / SSR_EDGE_FADE)));
+};
 
 /**
  * `water-reflections` — once the kit (boats, oars, trees) is in the capture,
@@ -269,6 +282,12 @@ const SSR_THICKNESS_M: f32 = ${SSR_THICKNESS_M.toFixed(3)};
 const SSR_EDGE_FADE: f32 = ${SSR_EDGE_FADE.toFixed(3)};
 const SSR_ORIGIN_GAP_M: f32 = ${SSR_ORIGIN_GAP_M.toFixed(3)};
 const SSR_MARCH_END_M: f32 = ${SSR_MARCH_END_M.toFixed(3)};
+const SSR_SIDE_EDGE_FADE: f32 = ${SSR_SIDE_EDGE_FADE.toFixed(3)};
+
+fn ssrEdge(uv: vec2<f32>) -> f32 {
+  let side = select(SSR_EDGE_FADE, SSR_SIDE_EDGE_FADE, WATER_SSR_SIDES);
+  return clamp(min(min(uv.x, 1.0 - uv.x) / side, min(uv.y, 1.0 - uv.y) / SSR_EDGE_FADE), 0.0, 1.0);
+}
 fn ssrLinearDepth(ndcDepth: f32) -> f32 {
   return frame.proj[3][2] / (ndcDepth + frame.proj[2][2]);
 }
@@ -319,7 +338,7 @@ fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
       // (~0 on a surface, large behind a thin object), faded, not cut.
       let thick = abs(at.z);
       if (thick < SSR_THICKNESS_M) {
-        let edge = min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y)) / SSR_EDGE_FADE;
+        let edge = ssrEdge(at.xy);
         let w = clamp(edge, 0.0, 1.0) * ssrFade(thick, tHit);
         return vec4<f32>(ssrColourAt(at.xy, size), w);
       }
@@ -352,7 +371,7 @@ fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
     let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
     let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
     if (behind > 0.0 && behind < max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)) {
-      let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / SSR_EDGE_FADE;
+      let edge = ssrEdge(uv);
       let w = clamp(edge, 0.0, 1.0) * select(1.0 - f32(i) / f32(SSR_STEPS), 1.0 - smoothstep(SSR_REACH_FADE_FROM, 1.0, f32(i + 1u) / f32(SSR_STEPS)), WATER_SSR_REACH);
       return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, w);
     }
@@ -375,7 +394,7 @@ fn ssrProbe(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
     let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
     let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
     if (behind > 0.0 && behind < slab) {
-      let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / SSR_EDGE_FADE;
+      let edge = ssrEdge(uv);
       return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, clamp(edge, 0.0, 1.0));
     }
   }
