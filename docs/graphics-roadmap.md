@@ -1985,6 +1985,7 @@ this group as they are.
 | `water-ssr-low` | basic | The low tiers' water mirrors the bank, not the sky alone | +0.14 ms phone low; A/B ab-34 |
 | `bloom-quarter` | basic | The bloom pyramid starts at a quarter of the frame | -0.035 to -0.046 ms, no visible change |
 | `life-lod` | basic | Figures and birds past 45 m draw from their LOD1 | -0.014 to -0.022 ms, pixel-identical |
+| `treeline-far-near` | basic | With `treeline-far`, strips take their crowns from 250 m | -0.058 ms phone medium, -0.074 golden |
 
 The first two change no pixel and could go to group 1. `water-ssr-low`
 spends half of what `building-far` saves on the low tier, so the two are
@@ -2670,6 +2671,14 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 237 chase survey): +0.000 / +0.005 / +0.035 / +0.008 ms at 25 / 55 / 75 /
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
+
+### Treeline crowns from 250 m (`treeline-far-near`, 2026-12-22, tl250, tfn1)
+
+The strips were still 17 % of the phone's kit triangles (tri5), all inside
+`treeline-far`'s 400 m. Handing over at 250 m: phone medium -0.058 ms
+(-2.8 %, 64k triangles), chase-bank-golden -0.074 ms; 0.21 % of the phone
+pixels change, dots in the far tree band, nothing that shows side by side.
+Its own flag, so `treeline-far` keeps its pixel-identical evidence.
 
 ### Figures and birds at a distance (`life-lod`, 2026-12-22, tri5, lifelod1)
 
