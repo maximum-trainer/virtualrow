@@ -331,7 +331,10 @@ const planEnd = (input: EndPlanInput): RampPlan => {
   let halfWidth = W / 2 + 1;
   const kind: ApproachKind = kindWanted === 'viaduct' ? 'viaduct' : 'embankment';
   if (kind === 'viaduct') {
-    for (let s = PIER_SPACING_METRES / 2; s < length; s += PIER_SPACING_METRES) {
+    // Half a spacing as `0.5 *`, not `/ 2`: the minifier may name the constant
+    // `of`, and Vite's import scanner (es-module-lexer 1.7) reads `of/2;…/` in a
+    // `for (let s = of/2; …)` head as a regex and fails the build (2026-12-22).
+    for (let s = 0.5 * PIER_SPACING_METRES; s < length; s += PIER_SPACING_METRES) {
       const [px, pz] = at(s);
       const top = H - gradient * s - deck.slab;
       const g = groundAt(px, pz);
