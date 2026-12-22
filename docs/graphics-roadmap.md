@@ -2316,6 +2316,8 @@ Lab gs4: 18 % and 11 % of the two probe frames change, chase-bridge 3.6 %,
 golden bank 1.9 %, the standard phone shots 0 %; GPU time unchanged. The
 phone survey with it (sv10) has no frame like the old one.
 
+Frame pacing with it, 53 flags (pace23): 5/5. (pace22's "53 flags" was 52.)
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
