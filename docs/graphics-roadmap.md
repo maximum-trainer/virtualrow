@@ -2123,6 +2123,19 @@ as before (pal1, 0.008 % of the rower crop past 8 levels, run noise); one
 who picked red now rows in red. A new test reads the real GLBs.
 `GFX_APPEARANCE='{"top":"red"}'` sets the rower's preference for a lab run.
 
+**A second bug: the eyes were inside the skull (2026-12-22, fixed on
+its own branch `claude/fix-crew-eyes`, off `dev`; also here).** The chase
+and stern cameras see the rower's face, and it was a blank oval on every
+rower. `crew_body.py` set the eyes 81 mm in front of the head's centre;
+the cranium's front at eye height is ~92 mm out, so a ray cast at the face
+met the skull before 99 % of each eye. The eyes now stand 8 mm further
+forward (`EYE_PROUD_M`), ~40 % of each showing in its socket under the
+brow. Rebuilt with the CadQuery venv (both rungs) and compress-scenery;
+`crewEyesVisible.test.ts` casts the ray at the shipped GLBs (2.5 % of an
+eye in view before, over 20 % required). Lab ey2 (stern view): two eyes
+where the face was blank; at phone size they are two faint marks, which is
+what a face at that size shows.
+
 **Tried, not kept: `crew-skin`.** Skin scattering a warm band into the
 terminator (and a softer highlight), and a lycra sheen on the unisuit,
 through surface codes on the crew's vertices. No cost (sk1), but at the size
