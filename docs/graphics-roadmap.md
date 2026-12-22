@@ -2430,6 +2430,62 @@ default shots: 0-1.7 % of pixels, GPU unchanged.
 
 Frame pacing with it, 56 flags (pace27): 5/5.
 
+### Frozen frames lacked every model streamed in late (2026-12-22)
+
+A chase survey of course 61 (svc61) showed its road bridges as two
+abutments with nothing between them, with and without any flag. A side view
+at the crossing (br61c) showed the span's shadow on the water, so the mesh
+drew in the shadow pass and not in colour. Telemetry: the model streamed in
+at frame 2, `registeredAt` 12.5 s, `revealAlpha` 0. A model streamed in
+after the first frame fades in from `frame.time` over four seconds, and
+`__ROWER3D_FREEZE` pins that clock, so the fade never left 0. Every frozen
+capture, the lab's and the visual baselines', lacked whatever streamed in
+late; A/B pairs within one run are unaffected (both sides lacked the same).
+Frozen, a model now registers revealed (`frozen` on the streaming deps); a
+real ride is unchanged. On its own branch, `claude/fix-frozen-reveal`, off
+`dev`. Visual baselines recorded after it will gain those models.
+
+On the way, `embankment-scrub` was suspected of hiding the deck: shrunk to
+5 % the plants gave the approach deck back. With the span drawn (sc61*),
+the scrub covers the long land approach of a 12 m road embankment and
+leaves the span and piers clear, as an overgrown embankment does. A cap of
+crowns at 1 or 3 m over the deck changed that frame little and cost the
+footbridges most of their scrub (28 plants at scale 1.07 to 11 at 0.43), so
+it was not kept.
+
+`GFX_SURVEY_AT=0.55,0.57` sets survey points of one's own.
+
+### `crown-clumps`, tried and not kept (2026-12-22)
+
+Course 237's wooded hill (`kit-woodhill`, svp237 0.05) still reads as a
+pile of green balls on the phone. Tried: world-space value noise (integer
+hash) at 4 m and 1.6 m darkening the gaps on every solid leaf surface,
+each size fading out under 3 pixels. cc237: faint mottling, the domes
+still domes; at a kilometre the cells are under the pixel limit. cc1, 11
+catalogue shots: 0-2.1 % of pixels, nothing visible by eye (the near trees
+are leaf cards, which it skips), GPU +1.3 %. What makes the far hill read
+as balls is the domes' outline and smooth shade, not their surface: the
+lever is the woodhill's crown count and size in `SCENERY_WOODHILL`, not a
+shader.
+
+### Woods, not green balls (`woodhill-cards`, 2026-12-22)
+
+After `crown-clumps` (above), the woodhill gets what the treeline got:
+`scripts/build-woodhill-cards.mjs` lays out the kit recipe's hill (the
+mass, 55 crowns of 4-6.5 m radius, sunk into it, kept inside the 89 x 53 x
+17 m envelope) and draws each crown as a low-poly core in the shade green
+wrapped in broadleaf cards from the shared atlas; the mass stays a core.
+Rungs of 16,000 / 5,200 / 32,000 triangles (the kit's solid rungs are
+6,126 / 1,916 / 32,000; cards need more, and a woodhill stands a few times
+a course). The treeline builder's rung writer is now shared
+(`buildCardRung`); the treeline rebuilds byte-identical. Served from
+`backdrop/woodhill-cards/`; the flag wins over `kit-woodhill`.
+
+Lab wc237 (course 237, phone and desktop chase at 0.05 and 0.65): the hill
+reads as the edge of a wood, not a heap of domes; a little lighter in tone.
+GPU +0.01 ms on the phone, +0.04 ms on the desktop, 28-56 k more triangles
+where a woodhill is in view. Frame pacing, 57 flags (pace28): 5/5.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
