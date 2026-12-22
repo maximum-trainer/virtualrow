@@ -43,15 +43,7 @@ import {
   treeDistancesFor,
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
-import { bladeUvs, carbonUvs, screenUvs } from '../plan/scullSurfaceUvs';
-import {
-  createStrokeMonitor,
-  MONITOR_HEIGHT,
-  MONITOR_WIDTH,
-  rasterStrokeMonitor,
-  STROKE_MONITOR_NODE,
-  strokeMonitorReadout,
-} from '../plan/strokeMonitor';
+import { bladeUvs, carbonUvs } from '../plan/scullSurfaceUvs';
 import {
   createGlbDecoderPool,
   type GlbDecoderPool,
@@ -173,32 +165,6 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
   const boatScullAltPrimitives: BoatScullPrimitive[] = [];
-  // #1142 FR5 — the stroke coach's live screen: one small texture the
-  // player's monitor samples, rewritten when the readout changes.
-  const strokeMonitorMeshIds: string[] = [];
-  const strokeMonitor = createStrokeMonitor();
-  const strokeMonitorTexture: GPUTexture | null = (() => {
-    try {
-      return device.createTexture({
-        label: 'stroke-monitor',
-        size: { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
-        format: 'rgba8unorm',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      });
-    } catch {
-      return null;
-    }
-  })();
-  const writeStrokeMonitor = (pixels: Uint8Array): void => {
-    if (!strokeMonitorTexture) return;
-    device.queue.writeTexture?.(
-      { texture: strokeMonitorTexture },
-      pixels as BufferSource,
-      { bytesPerRow: MONITOR_WIDTH * 4 },
-      { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
-    );
-  };
-  writeStrokeMonitor(rasterStrokeMonitor(strokeMonitorReadout(Number.NaN, Number.NaN)));
   // The fetch + GLB decode + primitive merge all run off-thread in a Worker
   // pool so the main thread only pays for the final GPU buffer upload. On a
   // tier-E tree the decode step was taking long enough to drop a frame each
@@ -260,12 +226,11 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
         const slotKey = prim.nodeName ?? prim.groupName;
         const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
         const merged = mergeNodeGeometry(parts);
-        // #1142 — blade, loom and stroke-coach coordinates for the shader.
+        // #1142 — blade and loom coordinates for the shader.
         const pivotPoint: [number, number, number] | undefined = prim.pivotWorldMatrix
           ? [prim.pivotWorldMatrix[12] ?? 0, prim.pivotWorldMatrix[13] ?? 0, prim.pivotWorldMatrix[14] ?? 0]
           : undefined;
-        const surface: BoatScullPrimitive['surface'] =
-          slot === 'oarBlade' ? 'blade' : slotKey === STROKE_MONITOR_NODE ? 'monitor' : undefined;
+        const surface: BoatScullPrimitive['surface'] = slot === 'oarBlade' ? 'blade' : undefined;
         const nodeMatrix = prim.nodeWorldMatrix;
         const surfaceUvs = !nodeMatrix
           ? undefined
@@ -273,9 +238,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
             ? bladeUvs(merged.positions, nodeMatrix, pivotPoint)
             : slot === 'oarShaft' && pivotPoint
               ? carbonUvs(merged.positions, nodeMatrix, pivotPoint)
-              : surface === 'monitor'
-                ? screenUvs(merged.positions, merged.normals, nodeMatrix)
-                : undefined;
+              : undefined;
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer
         // so a palette change can rewrite the same bytes. Cached so a reset
@@ -301,11 +264,6 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           ...(surfaceUvs ? { uvs: surfaceUvs } : {}),
         });
         if (paint) boatScullMeshIds.push(id);
-        // #1142 FR5 — the stroke coach's live screen.
-        if (surface === 'monitor' && paint) {
-          strokeMonitorMeshIds.push(id);
-          if (strokeMonitorTexture) sceneryMeshPass.setAlbedo(id, strokeMonitorTexture);
-        }
         const nodeWorld = mat4();
         if (prim.nodeWorldMatrix) {
           for (let k = 0; k < 16; k += 1) nodeWorld[k] = prim.nodeWorldMatrix[k]!;
@@ -501,7 +459,6 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     kitTexturesReleased = true;
     for (const texture of kitTextures) texture.destroy();
     void atlasPromise?.then((atlas) => atlas?.texture.destroy());
-    strokeMonitorTexture?.destroy();
   };
   /** #1184 FR1 — how far a model draws at all: a kit tree to its far rung on tiers that draw one. */
   const visibleDistanceFor = (id: string): number =>
@@ -514,9 +471,6 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     boatScullMeshIds,
     boatScullPrimitives,
     boatScullAltPrimitives,
-    strokeMonitorMeshIds,
-    strokeMonitor,
-    writeStrokeMonitor,
     loadScull,
     loadSceneryModel,
     registerSceneryModel,

@@ -84,7 +84,20 @@ export const DEFAULT_NARROW: readonly HudMetric[] = ['split', 'spm', 'hr', 'dist
 export interface HudLayout {
   readonly wide: readonly HudMetric[] | null;
   readonly narrow: readonly HudMetric[] | null;
+  /** #1605 FR1 — the row view; unset is {@link DEFAULT_ROW_VIEW}. */
+  readonly view?: RowView | undefined;
 }
+
+/**
+ * #1605 — Immersive: the stage fills the window mid-row, the numbers stand
+ * bare over the scene and the buttons fade when the rower is idle. Classic:
+ * the layout before it (#1136).
+ */
+export type RowView = 'immersive' | 'classic';
+/** #1605 D1 — new rowers get Immersive, on every screen size (D2). */
+export const DEFAULT_ROW_VIEW: RowView = 'immersive';
+export const isRowView = (value: unknown): value is RowView => value === 'immersive' || value === 'classic';
+export const rowViewOf = (layout: HudLayout | null | undefined): RowView => layout?.view ?? DEFAULT_ROW_VIEW;
 
 /**
  * The tiles to render at `viewportWidth`. Falls back to the default when the
@@ -98,6 +111,42 @@ export const metricTiles = (
     return layout.wide && layout.wide.length > 0 ? layout.wide : DEFAULT_WIDE;
   }
   return layout.narrow && layout.narrow.length > 0 ? layout.narrow : DEFAULT_NARROW;
+};
+
+/** #1631 — the goal a row is measured against, by kind; null on a free row. */
+export type HudGoalKind = 'distance' | 'time' | null;
+
+/** The numbers that only mean something against a goal, and which goal. */
+const GOAL_METRICS: Readonly<Partial<Record<HudMetric, 'distance' | 'time'>>> = {
+  distanceRemaining: 'distance',
+  projectedFinish: 'distance',
+  timeRemaining: 'time',
+};
+
+/**
+ * The headline block at the top of the strokes overlay (#1631 FR2, D3). The
+ * bottom strip is gone; the rower's picked tiles (#1138, #1251) choose the
+ * numbers here instead, with three rules on top:
+ *   - elapsed time and distance always show (missing ones go first);
+ *   - heart rate shows once there is a heart rate, not as `--`;
+ *   - a goal number shows only on a goal it applies to, where it is `--`
+ *     otherwise, and the ones that apply are added when not picked.
+ */
+export const headlineTiles = (
+  viewportWidth: number,
+  layout: HudLayout = { wide: null, narrow: null },
+  opts: { readonly goal: HudGoalKind; readonly hasHeartRate: boolean },
+): readonly HudMetric[] => {
+  const picked = metricTiles(viewportWidth, layout).filter((m) => {
+    if (m === 'hr') return opts.hasHeartRate;
+    const needs = GOAL_METRICS[m];
+    return needs === undefined || needs === opts.goal;
+  });
+  const always = (['time', 'distance'] as const).filter((m) => !picked.includes(m));
+  const goal = (Object.keys(GOAL_METRICS) as HudMetric[]).filter(
+    (m) => GOAL_METRICS[m] === opts.goal && !picked.includes(m),
+  );
+  return [...always, ...picked, ...goal];
 };
 
 /**

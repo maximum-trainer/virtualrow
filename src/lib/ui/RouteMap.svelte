@@ -19,7 +19,7 @@
 -->
 <script lang="ts">
   import { latLngToMeters } from '../utils/geoUtils';
-  import { drawRouteMap, progressIndex, type RouteMapDot } from './routeMapDraw';
+  import { drawRouteMap, progressAlong, type RouteMapDot } from './routeMapDraw';
   import type { WaterRoute } from '../types/index';
   import type { NamedPlace } from '../scenery/namedPlaces';
   import { directedRoute, type Direction } from '../domain/directedRoute';
@@ -37,7 +37,11 @@
     others?: readonly RouteMapDot[];
     /** #1476 FR2 — the way the route is rowed: reverse swaps Start/Finish and grows progress from the reverse start. */
     direction?: Direction;
-    /** #1476 D1 (Dan: heading-up) — turn the map so the way of travel points up. */
+    /**
+     * #1476 D1 — turn the map so the way of travel points up. Off everywhere
+     * since 21 Dec 2026: Dan wants the row map north-up so the route keeps
+     * its real orientation.
+     */
     headingUp?: boolean;
   }
 
@@ -104,8 +108,11 @@
     const coords = route?.coordinates ?? [];
     if (coords.length < 2) return { start: null, marker: null };
     const rowed = directedRoute({ coordinates: coords, landCrossings: route.landCrossings }, direction).coordinates;
-    const at = progressIndex(progressPercent, rowed.length);
-    return { start: latLng(rowed[0]), marker: at > 0 ? latLng(rowed[at]) : null };
+    const along = progressAlong(progressPercent, projection.points);
+    const a = along ? rowed[along.index - 1] : undefined;
+    const b = along ? rowed[along.index] : undefined;
+    const marker = along && a && b ? { lat: a.lat + (b.lat - a.lat) * along.t, lng: a.lng + (b.lng - a.lng) * along.t } : undefined;
+    return { start: latLng(rowed[0]), marker: latLng(marker) };
   });
 
   // #1476 D1 — heading-up: everything turns about the route's centre so the

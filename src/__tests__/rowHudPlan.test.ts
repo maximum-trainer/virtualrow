@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 
-import { metricTiles, HUD_METRIC_LABEL, WIDE_HUD_MIN_PX, ALL_HUD_METRICS, raceTiles, hudTileLabel } from '../lib/ui/rowHudPlan';
+import { metricTiles, HUD_METRIC_LABEL, WIDE_HUD_MIN_PX, ALL_HUD_METRICS, raceTiles, hudTileLabel, headlineTiles } from '../lib/ui/rowHudPlan';
 
 // #542 P1 workout view: which HUD tiles show is a function of the viewport,
 // ported verbatim from rowHudPlan.ts.
@@ -52,6 +52,72 @@ describe('rowHudPlan.metricTiles', () => {
       'distance',
       'time',
     ]);
+  });
+});
+
+// #1631 FR2 — the strokes overlay's headline: the picked numbers, with
+// elapsed time and distance always, HR only with a heart rate, and the goal
+// numbers only on a goal they apply to.
+describe('rowHudPlan.headlineTiles (#1631 FR2, D3)', () => {
+  const free = { goal: null, hasHeartRate: true } as const;
+
+  it('is the default six on a laptop', () => {
+    expect(headlineTiles(1280, undefined, free)).toEqual(['split', 'spm', 'power', 'hr', 'distance', 'time']);
+  });
+
+  it('adds elapsed time to the phone four', () => {
+    expect(headlineTiles(390, undefined, free)).toEqual(['time', 'split', 'spm', 'hr', 'distance']);
+  });
+
+  it('always carries time and distance, whatever was picked', () => {
+    expect(headlineTiles(1280, { wide: ['split', 'spm'], narrow: null }, free)).toEqual(['time', 'distance', 'split', 'spm']);
+  });
+
+  it('drops heart rate until a heart rate arrives', () => {
+    expect(headlineTiles(1280, undefined, { goal: null, hasHeartRate: false })).not.toContain('hr');
+  });
+
+  it('adds meters remaining and projected finish on a distance goal', () => {
+    expect(headlineTiles(1280, undefined, { goal: 'distance', hasHeartRate: true }).slice(-2)).toEqual([
+      'distanceRemaining',
+      'projectedFinish',
+    ]);
+  });
+
+  it('adds time remaining on a time goal, and no distance-goal numbers', () => {
+    const tiles = headlineTiles(1280, undefined, { goal: 'time', hasHeartRate: true });
+    expect(tiles[tiles.length - 1]).toBe('timeRemaining');
+    expect(tiles).not.toContain('distanceRemaining');
+    expect(tiles).not.toContain('projectedFinish');
+  });
+
+  it('hides a picked goal number on a row without that goal', () => {
+    const layout = { wide: ['split', 'timeRemaining', 'projectedFinish'] as const, narrow: null };
+    expect(headlineTiles(1280, layout, free)).toEqual(['time', 'distance', 'split']);
+    expect(headlineTiles(1280, layout, { goal: 'distance', hasHeartRate: true })).toEqual([
+      'time',
+      'distance',
+      'split',
+      'projectedFinish',
+      'distanceRemaining',
+    ]);
+  });
+
+  it('never repeats a number, for any picked layout and goal', () => {
+    fc.assert(
+      fc.property(
+        fc.subarray([...ALL_HUD_METRICS]),
+        fc.constantFrom('distance' as const, 'time' as const, null),
+        fc.boolean(),
+        fc.integer({ min: 320, max: 2560 }),
+        (wide, goal, hasHeartRate, width) => {
+          const tiles = headlineTiles(width, { wide, narrow: wide }, { goal, hasHeartRate });
+          expect(new Set(tiles).size).toBe(tiles.length);
+          expect(tiles).toContain('time');
+          expect(tiles).toContain('distance');
+        },
+      ),
+    );
   });
 });
 

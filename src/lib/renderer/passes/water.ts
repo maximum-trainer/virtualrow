@@ -2,24 +2,16 @@
 
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
-import {
-  HORIZON_BLEND,
-  HORIZON_HAZE_WGSL,
-  SKY_COLOUR_WGSL,
-  AERIAL_FOG_WGSL,
-  WATER_SURFACE_WGSL,
-  SAMPLE_SHADOW_WGSL,
-  SHADOW_UNIFORMS_WGSL,
-} from '../engine/shaderSnippets';
 import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
-import { WATER_EFFECTS_WGSL, WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
-import waterWgsl from './water.wgsl?raw';
+import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
+import type { KelvinFx } from '../plan/kelvinWake';
+import type { RippleFx, ShoreFieldFx } from '../engine/waterMotion';
+import type { ShoreGeometry } from '../plan/shoreField';
+import type { PanoramaFx } from '../plan/horizonPanorama';
 
 import type { ShadowResources } from './bank';
-import { renderPipelineAsync } from '../engine/pipelineAsync';
-import { sceneMultisample } from '../engine/msaa';
-import { WATER_SSR_WGSL } from '../plan/waterSsr';
+import { createWaterBindings, createWaterPipeline } from './waterProgram';
 
 export interface WaterPassOptions {
   device: GPUDevice;
@@ -45,13 +37,23 @@ export interface WaterPassOptions {
 export interface WaterPass extends Pass {
   /** Bind the reflection capture (`waterSsrCapture`); the 1×1 stand-in until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
+  /** #1602 FR2 — bind the blade-ripple patch (`waterMotion`); a flat stand-in until then. */
+  setRippleInput(view: GPUTextureView): void;
+  /** #1601 — bind the shoreline field (`waterMotion`); a stand-in until then. */
+  setShoreField(view: GPUTextureView): void;
+  /** #1600 — bind the live horizon panorama (`waterMotion`); a clear stand-in until then. */
+  setPanorama(view: GPUTextureView): void;
+  /** #1601 — the triangles this pass draws, for the shoreline field. */
+  readonly footprint: ShoreGeometry;
 }
 
 /**
  * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
  * tint (rgb multiplier + still-water flag in w), then the wake trail.
  */
-export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */;
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */ + 8 /* #1602 kelvin */ + 4 /* #1602 ripple */ + 4 /* #1601 shore field */ + 4 /* #1600 panorama */;
+
+export type { KelvinFx } from '../plan/kelvinWake';
 
 /** #1183 FR4 — depth of the chequered band before the finish line, metres. */
 export const FINISH_BAND_DEPTH_M = 5;
@@ -104,6 +106,10 @@ export const packWaterFx = (
   reflections = false,
   type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
   finish: FinishLineFx | null = null,
+  kelvin: KelvinFx | null = null,
+  ripple: RippleFx | null = null,
+  shoreField: ShoreFieldFx | null = null,
+  panorama: PanoramaFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
@@ -123,6 +129,31 @@ export const packWaterFx = (
   out[f + 5] = FINISH_BAND_CELL_M;
   out[f + 6] = finish ? 1 : 0;
   out[f + 7] = 0;
+  // #1602 FR1 — `kelvin` (stern xy, direction zw), `kelvinB` (speed, intensity, slope scale, on).
+  const k = f + 8;
+  out[k] = kelvin?.sternX ?? 0;
+  out[k + 1] = kelvin?.sternZ ?? 0;
+  out[k + 2] = kelvin?.dirX ?? 0;
+  out[k + 3] = kelvin?.dirZ ?? 0;
+  out[k + 4] = kelvin?.speedMps ?? 0;
+  out[k + 5] = kelvin?.intensity ?? 0;
+  out[k + 6] = kelvin?.slopeScale ?? 0;
+  out[k + 7] = kelvin && kelvin.intensity > 0 ? 1 : 0;
+  // #1602 FR2 — `ripple`: the patch's corner (xy), side (z), on (w).
+  out[k + 8] = ripple?.originX ?? 0;
+  out[k + 9] = ripple?.originZ ?? 0;
+  out[k + 10] = ripple?.extent ?? 1;
+  out[k + 11] = ripple ? 1 : 0;
+  // #1601 — `shoreField`: the field's corner (xy), side (z), on (w).
+  out[k + 12] = shoreField?.originX ?? 0;
+  out[k + 13] = shoreField?.originZ ?? 0;
+  out[k + 14] = shoreField?.extent ?? 1;
+  out[k + 15] = shoreField ? 1 : 0;
+  // #1600 — `panorama`: the live bake's eye (xyz), on (w).
+  out[k + 16] = panorama?.eyeX ?? 0;
+  out[k + 17] = panorama?.eyeY ?? 0;
+  out[k + 18] = panorama?.eyeZ ?? 0;
+  out[k + 19] = panorama ? 1 : 0;
   return out;
 };
 
@@ -136,67 +167,9 @@ export const createWaterPass = async ({
   curve = null,
   edgesForProgress,
 }: WaterPassOptions): Promise<WaterPass> => {
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
-  const module = device.createShaderModule({ label: 'water', code });
-  const pipeline = await renderPipelineAsync(device, {
-    multisample: sceneMultisample(device),
-    label: 'water',
-    layout: 'auto',
-    vertex: {
-      module,
-      entryPoint: 'vs_main',
-      buffers: [
-        {
-          arrayStride: 12,
-          attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
-        },
-        {
-          arrayStride: 8,
-          attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x2' }],
-        },
-      ],
-    },
-    fragment: { module, entryPoint: 'fs_main', targets: [{ format, blend: HORIZON_BLEND }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: {
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-      format: 'depth32float',
-    },
-  });
-  const bindGroup = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frameUniforms } },
-      { binding: 1, resource: { buffer: lightingUniforms } },
-      { binding: 2, resource: { buffer: fxUniforms } },
-    ],
-  });
-  const shadowBindGroup = device.createBindGroup({
-    label: 'water-shadow',
-    layout: pipeline.getBindGroupLayout(1),
-    entries: [
-      { binding: 0, resource: { buffer: shadow.uniforms } },
-      { binding: 1, resource: shadow.atlasView },
-      { binding: 2, resource: shadow.cmpSampler },
-    ],
-  });
-
-  // #894 FR4 — the reflection inputs: 1×1 stand-ins until a capture binds.
-  const standIn = (label: string, f: GPUTextureFormat): GPUTexture =>
-    device.createTexture({ label, size: { width: 1, height: 1 }, format: f, usage: GPUTextureUsage.TEXTURE_BINDING });
-  const standInColour = standIn('water-ssr-colour-standin', 'rgba8unorm');
-  const standInDepth = standIn('water-ssr-depth-standin', 'r32float');
-  const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
-    device.createBindGroup({
-      label: 'water-ssr',
-      layout: pipeline.getBindGroupLayout(2),
-      entries: [
-        { binding: 0, resource: colour },
-        { binding: 1, resource: depth },
-      ],
-    });
-  let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
+  // #1599 FR1 — the program and bindings are shared with the lake pass.
+  const pipeline = await createWaterPipeline(device, format, 'water');
+  const bindings = createWaterBindings(device, pipeline, 'water', { frameUniforms, lightingUniforms, fxUniforms, shadow });
 
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
@@ -224,8 +197,18 @@ export const createWaterPass = async ({
   let disposed = false;
   return {
     setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
-      reflectionBindGroup = reflectionGroup(colour, depth);
+      bindings.setReflectionInputs(colour, depth);
     },
+    setRippleInput(view: GPUTextureView) {
+      bindings.setRippleInput(view);
+    },
+    setShoreField(view: GPUTextureView) {
+      bindings.setShoreField(view);
+    },
+    setPanorama(view: GPUTextureView) {
+      bindings.setPanorama(view);
+    },
+    footprint: { positions: geom.positions, indices: geom.indices },
     name: 'water',
     encode(ctx: FrameContext) {
       if (disposed) return;
@@ -245,9 +228,7 @@ export const createWaterPass = async ({
         },
       });
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.setBindGroup(1, shadowBindGroup);
-      pass.setBindGroup(2, reflectionBindGroup);
+      bindings.apply(pass);
       pass.setVertexBuffer(0, positionBuffer);
       pass.setVertexBuffer(1, shoreBuffer);
       pass.setIndexBuffer(indexBuffer, 'uint16');
@@ -257,8 +238,7 @@ export const createWaterPass = async ({
     dispose() {
       if (disposed) return;
       disposed = true;
-      standInColour.destroy();
-      standInDepth.destroy();
+      bindings.dispose();
       positionBuffer.destroy();
       shoreBuffer.destroy();
       indexBuffer.destroy();

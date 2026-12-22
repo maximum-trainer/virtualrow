@@ -124,4 +124,23 @@ describe('#688 sceneryMesh pass — shadow-caster exemption', () => {
       { id: 'buoy', castsShadow: false },
     ]);
   });
+
+  it('#1600: every snapshot, culled or not, carries the lit vertex streams for the panorama bake', () => {
+    register(pass, 'boathouse', true);
+    const all: SnapshotStreams[] = [];
+    pass.forEachActiveMesh((m) => all.push({ normal: m.normalBuffer, colour: m.colorBuffer, position: m.positionBuffer }));
+    pass.forEachActiveShadowCaster((m) => all.push({ normal: m.normalBuffer, colour: m.colorBuffer, position: m.positionBuffer }));
+    const everywhere = new Float32Array(16);
+    everywhere[0] = 1e-6; everywhere[5] = 1e-6; everywhere[10] = 1e-6; everywhere[15] = 1;
+    pass.forEachShadowCasterIn(everywhere, (m) => all.push({ normal: m.normalBuffer, colour: m.colorBuffer, position: m.positionBuffer }));
+    expect(all).toHaveLength(3);
+    for (const s of all) {
+      expect(s.normal).toBeDefined();
+      expect(s.colour).toBeDefined();
+      expect(s.normal).not.toBe(s.position);
+      expect(s.colour).not.toBe(s.normal);
+    }
+  });
 });
+
+interface SnapshotStreams { normal: GPUBuffer; colour: GPUBuffer; position: GPUBuffer }

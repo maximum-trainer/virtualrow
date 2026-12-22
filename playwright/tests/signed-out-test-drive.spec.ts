@@ -38,16 +38,20 @@ test.describe('signed-out test drive', () => {
     expect(errors).toEqual([]);
   });
 
-  test('TD-1: the start control is disabled and names the missing device', async ({ page }) => {
+  test('TD-1: Start names the missing device in a pop-up that offers PM5 or FTMS', async ({ page }) => {
     await page.goto('./');
 
-    const start = page.locator('.btn-start-workout');
-    await expect(start).toBeDisabled();
-    await expect(start).toContainText(/Connect PM5 First/i);
+    // #1627 — a guest with no stored choice: Start opens the devices pop-up.
+    const chip = page.getByTestId('device-status-chip-rower');
+    await expect(chip).toContainText('PM5: Not connected');
+    await page.locator('.btn-start-workout').click();
+    await expect(page.getByRole('button', { name: 'Connect PM5', exact: true })).toBeVisible();
+    await expect(page.getByTestId('devices-dialog-start')).toBeDisabled();
 
-    // Switching rower type changes which device the label names.
-    await page.getByRole('button', { name: 'FTMS', exact: true }).click();
-    await expect(start).toContainText(/Connect FTMS First/i);
+    // Switching rower type changes which device the chip and the pop-up name.
+    await page.getByTestId('device-type-ftms').click();
+    await expect(page.getByRole('button', { name: 'Connect FTMS Rower', exact: true })).toBeVisible();
+    await expect(chip).toContainText('FTMS: Not connected');
   });
 
   test('TD-3: guest limits are stated in visible copy, and sign-in is above the fold', async ({ page }) => {
@@ -90,7 +94,7 @@ test.describe('signed-out test drive', () => {
 
     // TD-2.2 — rower and heart-rate data stream without touching connection controls.
     const value = (label: string) =>
-      page.locator('.activity-stat-card', { hasText: label }).locator('.activity-stat-value');
+      page.locator('.stroke-headline-item', { hasText: label }).locator('.stroke-headline-value');
     await expect(value('SPM')).not.toContainText('--', { timeout: 20_000 });
     await expect(value('Power')).not.toContainText('--');
     await expect(value('Heart Rate')).not.toContainText('--');

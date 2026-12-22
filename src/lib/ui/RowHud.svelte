@@ -6,16 +6,17 @@
   to was the one thing on the screen they could not see - and the 3D view they
   could see was a card with page chrome around it.
 
-  Everything here sits over the stage: the strip along the bottom, the controls
-  under it, and the fullscreen button in the corner. Which tiles appear is
-  `metricTiles`, because it is a judgement about legibility rather than a list.
+  Everything here sits over the stage: the strokes overlay with the headline
+  numbers (#1631 - the bottom tile strip is gone), the Pause / End bar along
+  the bottom, and the fullscreen button in the corner. Which numbers appear is
+  `headlineTiles`, because it is a judgement about legibility rather than a list.
 
   DOM, class names and copy are kept verbatim vs the pre-#542 component so the
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
   import OnWaterChip from './OnWaterChip.svelte';
-  import { metricTiles, hudTileLabel, raceTiles, type HudLayout, type HudMetric, type HudTile } from './rowHudPlan';
+  import { headlineTiles, hudTileLabel, raceTiles, type HudLayout, type HudMetric, type HudTile } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
     averageSplitSecondsPer500,
@@ -31,6 +32,13 @@
   import LiveRowersPanel from './LiveRowersPanel.svelte';
   import type { LiveRowerRow } from '../domain/liveRowerRows';
   import { END_ROW_QUESTION } from './rowLeaveGuard';
+  import { createIdleFade } from './idleFade';
+  import type { PaceTargetGap } from './paceTargetGap';
+  import StrokePanel from './StrokePanel.svelte';
+  import { StrokeLog } from '../domain/strokeLog';
+  import PauseCard from './PauseCard.svelte';
+  import type { RowSoFar } from '../domain/rowSoFar';
+  import type { HeartRateZone } from '../domain/heartRateZones';
   import './RowHud.css';
 
   interface Props {
@@ -65,7 +73,19 @@
      * passes its `CameraViewStore`, the same one `V` cycles). Omitted, the
      * corner shows the fullscreen button alone.
      */
-    camera?: { readonly view: CameraView; cycle: () => void } | null;
+    camera?: {
+      readonly view: CameraView;
+      cycle: () => void;
+      /** #1609 — nudge the current view; omitted, no nudge buttons. */
+      readonly nudge?: { readonly distance: number; readonly orbitDeg: number };
+      readonly canNudge?: boolean;
+      readonly canOrbit?: boolean;
+      closer?: () => void;
+      further?: () => void;
+      orbitLeft?: () => void;
+      orbitRight?: () => void;
+      resetNudge?: () => void;
+    } | null;
     /**
      * #1138 — rower-configurable tile layout. When null or empty for a given
      * width the default list for that width is shown (FR4).
@@ -82,7 +102,7 @@
     /** #1138 — stroke count since the start, for metres-per-stroke. */
     totalStrokes?: number | null;
     /**
-     * #1137 FR2 — the latest PM5 stroke's force curve (Newtons). Null on
+     * Latest stroke for display (PM5 Newtons or relative SmartRow samples). Null on
      * FTMS and before the first curve; the panel then stays hidden.
      */
     forceCurve?: readonly number[] | null;
@@ -115,6 +135,28 @@
      * "End your row?" with Save, Discard and Keep rowing. Null, not asked.
      */
     leaveConfirm?: { onSave: () => void; onDiscard: () => void; onStay: () => void } | null;
+    /**
+     * #1605 — the Immersive row view: the tiles stand bare over the scene
+     * and the buttons fade after a few idle seconds (FR3, FR4).
+     */
+    immersive?: boolean;
+    /** #1606 — the gap to the current segment's pace band, under the split; null hides the line. */
+    paceGap?: PaceTargetGap | null;
+    /**
+     * #1607 — the ride's stroke log. #1631 FR3: the overlay shows for the
+     * whole row; omitted, it carries the headline numbers over an empty log.
+     */
+    strokeLog?: StrokeLog | null;
+    /** #1607 — changes whenever the log does. */
+    strokeVersion?: number;
+    /** #1607 FR3 — the current segment's target split, for the trends' line. */
+    splitTarget?: number | null;
+    /** #1608 FR1 — the row so far, for the pause card; null, no card. */
+    pauseSummary?: RowSoFar | null;
+    /** #1608 FR1 — the pause card's Settings button. */
+    onSettings?: (() => void) | null;
+    /** #1610 FR2 — the live heart rate's training zone; null, no colour and no label. */
+    hrZone?: HeartRateZone | null;
   }
 
   let {
@@ -149,13 +191,70 @@
     controlsLocked = false,
     endConfirm = null,
     leaveConfirm = null,
+    immersive = false,
+    paceGap = null,
+    strokeLog = null,
+    strokeVersion = 0,
+    splitTarget = null,
+    pauseSummary = null,
+    onSettings = null,
+    hrZone = null,
   }: Props = $props();
+
+  /** #1610 — the zone on a five-step colour scale, whatever the number of zones. */
+  const zoneBand = (z: HeartRateZone): number => (z.of <= 1 ? 5 : Math.round(((z.zone - 1) / (z.of - 1)) * 4) + 1);
+
+  // #1631 FR3 — the strokes overlay is always there; no button opens or closes it.
+  const emptyLog = new StrokeLog();
+  const panelLog = $derived(strokeLog ?? emptyLog);
 
   let confirmingEnd = $state(false);
   const requestEnd = () => {
     if (endConfirm) confirmingEnd = true;
     else onEnd();
   };
+
+  // #1605 FR4 — in Immersive the buttons and the camera chip fade when the
+  // rower is idle; any pointer or key input, or focus on one, brings them
+  // back, and an open confirm holds them up.
+  let idle = $state(false);
+  let hudEl = $state<HTMLDivElement | null>(null);
+  const fade = createIdleFade((next) => (idle = next));
+  $effect(() => {
+    if (!immersive) {
+      fade.hold(true);
+      return;
+    }
+    fade.hold(false);
+    const wake = () => fade.activity();
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    for (const e of events) window.addEventListener(e, wake, { passive: true });
+    hudEl?.addEventListener('focusin', wake);
+    // A finger on a faded button only wakes the controls: the tap that
+    // follows is not a press of a button the rower could not see.
+    let swallow = false;
+    const onDown = (event: PointerEvent) => {
+      swallow = idle && event.pointerType === 'touch' && event.target instanceof Element && !!event.target.closest('.activity-controls, .row-hud-actions');
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!swallow) return;
+      swallow = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    hudEl?.addEventListener('pointerdown', onDown, true);
+    hudEl?.addEventListener('click', onClick, true);
+    return () => {
+      for (const e of events) window.removeEventListener(e, wake);
+      hudEl?.removeEventListener('focusin', wake);
+      hudEl?.removeEventListener('pointerdown', onDown, true);
+      hudEl?.removeEventListener('click', onClick, true);
+    };
+  });
+  $effect(() => {
+    if (immersive) fade.hold(!!leaveConfirm || confirmingEnd);
+  });
+  $effect(() => () => fade.dispose());
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
   // the panel keeps the last one either way, so it never blinks out.
@@ -176,7 +275,7 @@
   /**
    * How wide the window is, kept current.
    *
-   * `metricTiles` is a pure function of the width, so something has to tell it
+   * `headlineTiles` is a pure function of the width, so something has to tell it
    * when the width changes - a phone turning landscape is the case that
    * matters, and it crosses the six-tile threshold in one event.
    */
@@ -274,10 +373,19 @@
     }
   };
 
-  const ownTiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
+  const ownTiles = $derived(
+    headlineTiles(width, layout ?? { wide: null, narrow: null }, {
+      goal: target?.kind ?? null,
+      hasHeartRate: heartRate !== null,
+    }),
+  );
   const tiles = $derived<readonly HudTile[]>(race ? raceTiles(ownTiles) : ownTiles);
 
-  const showForceCurve = $derived(forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones));
+  // The strokes overlay draws the curve itself (#1607 FR2), and it is up for
+  // every row with a stroke log (#1631 FR7): the small panel never shows on /row.
+  const showForceCurve = $derived(
+    !strokeLog && forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones),
+  );
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';
@@ -291,7 +399,7 @@
   const shownPresence = $derived(presence && !(presence.dismissible && presenceDismissed) ? presence : null);
 </script>
 
-<div class="row-hud">
+<div class="row-hud{immersive ? ' row-hud--immersive' : ''}{immersive && idle ? ' row-hud--idle' : ''}" bind:this={hudEl}>
   <div class="row-hud-actions">
     {#if camera}
       <button
@@ -305,6 +413,20 @@
         <span class="btn-hud-camera-icon" aria-hidden="true">🎥</span>
         <span class="btn-hud-camera-label">{CAMERA_VIEW_LABEL[camera.view]}</span>
       </button>
+      {#if camera.canNudge && camera.closer && camera.further}
+        <!-- #1609 FR2 — nudge the view: closer, further, orbit, reset. -->
+        <div class="row-hud-camera-nudges" role="group" aria-label="Move the camera" data-testid="camera-nudges">
+          <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Camera closer (=)" title="Closer (=)" onclick={camera.closer}>＋</button>
+          <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Camera further (-)" title="Further (-)" onclick={camera.further}>－</button>
+          {#if camera.canOrbit && camera.orbitLeft && camera.orbitRight}
+            <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Turn the camera left ([)" title="Turn left ([)" onclick={camera.orbitLeft}>⟲</button>
+            <button type="button" class="btn-hud-action btn-hud-nudge" aria-label="Turn the camera right (])" title="Turn right (])" onclick={camera.orbitRight}>⟳</button>
+          {/if}
+          {#if camera.nudge && (camera.nudge.distance !== 1 || camera.nudge.orbitDeg !== 0) && camera.resetNudge}
+            <button type="button" class="btn-hud-action btn-hud-nudge" data-testid="camera-nudge-reset" aria-label="Reset the camera view" title="Reset view" onclick={camera.resetNudge}>↺</button>
+          {/if}
+        </div>
+      {/if}
     {/if}
     <button
       type="button"
@@ -321,12 +443,39 @@
   </div>
 
   {#if showForceCurve}
-    <!-- #1137 FR2 — live force curve, under the corner actions. Only a PM5
-         sends curves, so FTMS rows never show it. -->
+    <!-- The panel scales the samples without labelling an absolute force. -->
     <div class="row-hud-force-curve">
       <ForceCurvePanel curve={latestCurve} />
     </div>
   {/if}
+
+  <!-- #1607 — over the scene but counted in the HUD insets, so the boat is framed clear of it.
+       #1631 — always up, with the numbers the bottom strip used to carry at its head. -->
+  <div class="row-hud-stroke-panel">
+    <StrokePanel log={panelLog} version={strokeVersion} {splitTarget} {headline} liveCurve={latestCurve} />
+  </div>
+
+  {#snippet headline()}
+    <div class="stroke-headline" data-testid="stroke-panel-headline" data-count={tiles.length}>
+      {#each tiles as metric (metric)}
+        <div
+          class="stroke-headline-item"
+          data-metric={metric}
+          data-zone-band={metric === 'hr' && hrZone ? zoneBand(hrZone) : undefined}
+        >
+          <span class="stroke-headline-label">{hudTileLabel(metric, width)}</span>
+          <span class="stroke-headline-value">{valueFor(metric)}{#if metric === 'hr' && hrZone}<span class="stroke-headline-zone" data-testid="hr-zone" aria-label="zone {hrZone.zone}"> {hrZone.label}</span>{/if}</span>
+          {#if metric === 'split' && paceGap}
+            <!-- #1606 — the gap to the pace band; the words carry it, the colour repeats it (FR2). -->
+            <span class="stroke-headline-target" data-gap={paceGap.kind} data-testid="split-target-gap">
+              <span aria-hidden="true">{paceGap.text}</span>
+              <span class="sr-only">{paceGap.label}</span>
+            </span>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/snippet}
 
   {#if lap && lap.completed > 0}
     <!-- #647 FR4 — lap badge on a looped row. Hidden on a non-looped row so
@@ -376,20 +525,14 @@
     </p>
   {/if}
 
-  <div class="row-hud-strip">
-    <!-- The class names are the ones the panel below the stage used. The
-         tiles moved and were restyled; they are still the same six numbers,
-         and everything that reads them - a rower's eye included - should not
-         have to be retaught where they are. -->
-    <div class="activity-stats-grid" data-count={tiles.length}>
-      {#each tiles as metric (metric)}
-        <div class="activity-stat-card" data-metric={metric}>
-          <span class="activity-stat-label">{hudTileLabel(metric, width)}</span>
-          <span class="activity-stat-value">{valueFor(metric)}</span>
-        </div>
-      {/each}
-    </div>
+  {#if paused && !controlsLocked && pauseSummary && !leaveConfirm && !confirmingEnd}
+    <PauseCard summary={pauseSummary} {onResume} onRestart={onReset} onEnd={requestEnd} {onSettings} />
+  {/if}
 
+  <!-- #1631 D2 — the bar along the stage's foot: Pause / End and their confirms,
+       no numbers. The class name stays: the insets, the camera button and
+       the workout block all measure it. -->
+  <div class="row-hud-strip">
     <div class="activity-controls">
       {#if leaveConfirm}
         <div class="activity-end-confirm" role="alertdialog" aria-label={END_ROW_QUESTION} data-testid="row-hud-leave-confirm">
@@ -414,13 +557,8 @@
           >
             {paused ? '▶ Resume' : '⏸ Pause'}
           </button>
-          <button
-            class="btn btn-activity-control btn-activity-control--subtle"
-            onclick={onReset}
-            type="button"
-          >
-            ↺ Reset
-          </button>
+          <!-- #1608 FR2 — no Reset here: one stray tap wiped the row's clock.
+               It is "Restart row" on the pause card, and asks first. -->
         {/if}
         <button
           class="btn btn-activity-control btn-activity-control--danger btn-end-workout"

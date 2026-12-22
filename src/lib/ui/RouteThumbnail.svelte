@@ -2,7 +2,8 @@
   RouteThumbnail — lightweight SVG polyline preview of a route's coordinates
   (#542 P1, port of RouteThumbnail.tsx). Same DOM, class names and testids so
   the route-search Playwright specs keep passing. By default the polyline is
-  normalised to the SVG viewBox; with `showBackdrop` a single OSM raster tile
+  normalised to the SVG viewBox; with `showBackdrop` a single raster tile
+  (EOX terrain-light, `THUMBNAIL_TILE_LAYER`, #1598)
   is drawn behind it and the polyline is projected in Web Mercator relative to
   that tile. The CSS is imported verbatim and stays global.
 -->
@@ -10,6 +11,7 @@
   import type { Coordinate } from '../types/index';
   import { osmTileFor, pickBackdropZoom, projectInsideTile } from '../utils/osmTileBackdrop';
   import { routeCentroid } from '../utils/routeCentroid';
+  import { THUMBNAIL_TILE_LAYER } from '../utils/mapTileLayers';
   import './RouteThumbnail.css';
 
   interface Props {
@@ -38,19 +40,25 @@
     showBackdrop = false,
   }: Props = $props();
 
-  let failedUrl = $state<string | null>(null);
+  let failedUrls = $state<readonly string[]>([]);
 
+  // #1598 FR6: the chosen layer first, OSM if that tile fails, none after that.
   const backdrop = $derived.by(() => {
     if (!showBackdrop || !coordinates || coordinates.length < 2) return null;
     const centre = routeCentroid(coordinates);
     if (!centre) return null;
     const z = pickBackdropZoom(coordinates);
-    return osmTileFor(centre, z);
+    const layers = THUMBNAIL_TILE_LAYER === 'map' ? (['map'] as const) : [THUMBNAIL_TILE_LAYER, 'map' as const];
+    for (const layer of layers) {
+      const tile = osmTileFor(centre, z, layer);
+      if (!failedUrls.includes(tile.url)) return tile;
+    }
+    return null;
   });
 
   const hasPolyline = $derived(!!coordinates && coordinates.length >= 2);
 
-  const useBackdropProjection = $derived(backdrop !== null && failedUrl !== backdrop.url);
+  const useBackdropProjection = $derived(backdrop !== null);
 
   const points = $derived.by(() => {
     if (!hasPolyline) return '';
@@ -126,7 +134,7 @@
         loading="lazy"
         decoding="async"
         data-testid="route-thumbnail-backdrop"
-        onerror={() => (failedUrl = backdrop.url)}
+        onerror={() => (failedUrls = [...failedUrls, backdrop.url])}
       />
     {/if}
     <svg

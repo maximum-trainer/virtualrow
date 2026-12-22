@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
 import { simPortsForWorker } from '../utils/simPorts';
 import { isOverpassUrl } from './helpers/overpass';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * #493 AC8 (FR10, NFR5): with Overpass unreachable, a lake row still finishes,
@@ -132,10 +133,12 @@ async function connectDevices(page: Page) {
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
 
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await deviceConnected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await deviceConnected('Heart Rate Monitor');
+  await closeDevices(page);
 }
 
 /**

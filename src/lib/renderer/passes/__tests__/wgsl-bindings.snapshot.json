@@ -235,6 +235,26 @@
       "resourceType": 4
     }
   ],
+  "horizonPanorama.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "frame",
+      "resourceType": 0
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "pano",
+      "resourceType": 0
+    },
+    {
+      "group": 1,
+      "binding": 0,
+      "name": "instances",
+      "resourceType": 1
+    }
+  ],
   "luminance.wgsl": [
     {
       "group": 0,
@@ -536,6 +556,36 @@
       "group": 2,
       "binding": 1,
       "name": "ssrDepth",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 2,
+      "name": "kelvinTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 3,
+      "name": "kelvinSampler",
+      "resourceType": 4
+    },
+    {
+      "group": 2,
+      "binding": 4,
+      "name": "rippleTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 5,
+      "name": "shoreTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 6,
+      "name": "panoTex",
       "resourceType": 3
     }
   ],

@@ -70,45 +70,17 @@
       "letterSpacing": "normal",
       "textTransform": "none"
     },
-    ".device-panel": {
+    ".device-status-chip": {
       "backgroundColor": "rgb(255, 255, 255)",
       "backgroundImage": "none",
       "color": "rgb(51, 51, 51)",
-      "borderRadius": "8px",
+      "borderRadius": "4px",
       "borderColor": "rgb(221, 221, 221)",
       "borderWidth": "1px",
-      "boxShadow": "rgba(0, 0, 0, 0.15) 0px 2px 12px 0px",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "16px",
-      "fontWeight": "400",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
-    ".panel-title": {
-      "backgroundColor": "rgba(0, 0, 0, 0)",
-      "backgroundImage": "none",
-      "color": "rgb(85, 85, 85)",
-      "borderRadius": "0px",
-      "borderColor": "rgb(85, 85, 85)",
-      "borderWidth": "0px",
       "boxShadow": "none",
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "12px",
-      "fontWeight": "600",
-      "letterSpacing": "0.96px",
-      "textTransform": "uppercase"
-    },
-    ".device-selector-tab": {
-      "backgroundColor": "rgb(26, 58, 74)",
-      "backgroundImage": "none",
-      "color": "rgb(255, 255, 255)",
-      "borderRadius": "4px",
-      "borderColor": "rgb(26, 58, 74)",
-      "borderWidth": "1px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "12px",
-      "fontWeight": "600",
+      "fontSize": "12.8px",
+      "fontWeight": "500",
       "letterSpacing": "normal",
       "textTransform": "none"
     },
@@ -141,11 +113,11 @@
       "textTransform": "none"
     },
     ".btn-start-workout": {
-      "backgroundColor": "rgb(240, 244, 248)",
+      "backgroundColor": "rgb(26, 58, 74)",
       "backgroundImage": "none",
-      "color": "rgb(102, 102, 102)",
+      "color": "rgb(255, 255, 255)",
       "borderRadius": "4px",
-      "borderColor": "rgb(221, 221, 221)",
+      "borderColor": "rgba(0, 0, 0, 0)",
       "borderWidth": "1px",
       "boxShadow": "none",
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
@@ -270,35 +242,35 @@
       "letterSpacing": "normal",
       "textTransform": "none"
     },
-    ".activity-stat-card": {
-      "backgroundColor": "rgba(10, 14, 20, 0.7)",
+    ".stroke-headline-item": {
+      "backgroundColor": "rgba(0, 0, 0, 0)",
       "backgroundImage": "none",
-      "color": "rgb(51, 51, 51)",
+      "color": "rgb(230, 241, 248)",
       "borderRadius": "4px",
-      "borderColor": "rgba(255, 255, 255, 0.14)",
-      "borderWidth": "1px",
+      "borderColor": "rgb(230, 241, 248)",
+      "borderWidth": "0px",
       "boxShadow": "none",
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "16px",
+      "fontSize": "12px",
       "fontWeight": "400",
       "letterSpacing": "normal",
       "textTransform": "none"
     },
-    ".activity-stat-label": {
+    ".stroke-headline-label": {
       "backgroundColor": "rgba(0, 0, 0, 0)",
       "backgroundImage": "none",
-      "color": "rgba(255, 255, 255, 0.92)",
+      "color": "rgba(255, 255, 255, 0.85)",
       "borderRadius": "0px",
-      "borderColor": "rgba(255, 255, 255, 0.92)",
+      "borderColor": "rgba(255, 255, 255, 0.85)",
       "borderWidth": "0px",
       "boxShadow": "none",
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "16px",
+      "fontSize": "12px",
       "fontWeight": "600",
-      "letterSpacing": "0.64px",
+      "letterSpacing": "0.48px",
       "textTransform": "uppercase"
     },
-    ".activity-stat-value": {
+    ".stroke-headline-value": {
       "backgroundColor": "rgba(0, 0, 0, 0)",
       "backgroundImage": "none",
       "color": "rgb(255, 255, 255)",
@@ -307,7 +279,7 @@
       "borderWidth": "0px",
       "boxShadow": "none",
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "32px",
+      "fontSize": "26px",
       "fontWeight": "700",
       "letterSpacing": "normal",
       "textTransform": "none"

@@ -4,6 +4,7 @@ import {
   complianceOf,
   describeTargets,
   intensityLabel,
+  intensityLevel,
   INTENSITY_COLORS,
   segmentHasTarget,
   summariseWorkout,
@@ -168,6 +169,21 @@ describe('intensity presentation', () => {
   it('gets hotter as the zone climbs, so the timeline reads at a glance', () => {
     expect(INTENSITY_COLORS.recovery).not.toBe(INTENSITY_COLORS.max);
     expect(new Set(Object.values(INTENSITY_COLORS)).size).toBe(7);
+  });
+
+  // #1640 D2 — the progress bar stands each step as tall as its zone.
+  it('ranks the zones from recovery up to max, unzoned lowest', () => {
+    const order: WorkoutSegment['intensity'][] = [
+      undefined, 'recovery', 'zone1', 'zone2', 'zone3', 'zone4', 'zone5', 'max',
+    ];
+    const levels = order.map(intensityLevel);
+    for (let i = 1; i < levels.length; i++) {
+      expect(levels[i]).toBeGreaterThanOrEqual(levels[i - 1]!);
+    }
+    expect(intensityLevel('recovery')).toBeLessThan(intensityLevel('zone1'));
+    expect(intensityLevel('zone5')).toBeLessThan(intensityLevel('max'));
+    expect(intensityLevel('max')).toBe(1);
+    expect(intensityLevel(undefined)).toBeGreaterThan(0);
   });
 
   it('labels a zone for people rather than for the enum', () => {

@@ -4,7 +4,7 @@ An orientation for anyone — person or agent — opening the repo for the first
 
 ## What the app is
 
-A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS ergometer and (optionally) a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Completed rows are encoded to FIT and (for signed-in athletes) pushed to intervals.icu and Concept2 Logbook.
+A browser-based rowing simulator. A rower connects a Concept2 PM5, a WaterRower SmartRow pulley or an FTMS ergometer and (optionally) a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Completed rows are encoded to FIT and (for signed-in athletes) pushed to intervals.icu and Concept2 Logbook.
 
 ## Runtime shape
 
@@ -20,7 +20,7 @@ A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS ergome
 │    ├── lib/adapters/      Effect-returning adapters (BLE, HTTP, FIT)  │
 │    └── lib/renderer/      hand-written WebGPU engine (§ rendering.md) │
 │                                                                       │
-│   Web Bluetooth ◀────── PM5 / FTMS ergometer, HR strap                │
+│   Web Bluetooth ◀────── PM5 / SmartRow / FTMS, HR strap               │
 │                                                                       │
 └──────────┬──────────────────────┬─────────────────────┬───────────────┘
            │                      │                     │
@@ -42,7 +42,7 @@ Three independent data sources feed the row:
 
 | Source | Transport | Lives in |
 |---|---|---|
-| Ergometer metrics | Web Bluetooth GATT notifications | `src/lib/adapters/bluetoothService.ts`, `ftmsBluetoothService.ts` |
+| Ergometer metrics | Web Bluetooth GATT notifications | `src/lib/adapters/bluetoothService.ts`, `ftmsBluetoothService.ts`, `smartRowBluetoothService.ts` |
 | Heart rate | Web Bluetooth GATT notifications | `src/lib/adapters/heartRateBluetoothService.ts` |
 | Course + scenery | HTTPS fetch (rownative mirror, Overpass, Open-Meteo), then localStorage cache | `src/lib/adapters/routeService.ts`, `routeEnrichmentService.ts`, `rownativeService.ts` |
 

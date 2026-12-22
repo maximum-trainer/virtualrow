@@ -18,10 +18,14 @@
   import { presenceNameStore as defaultPresenceName, type PresenceNameStore } from '../adapters/presenceNameStore';
   import { GUEST_NAME, isValidHandle, presenceDisplayName, profileShortName, type PresenceNameMode } from '../domain/presenceName';
   import HudTilePicker from './HudTilePicker.svelte';
+  import { hudLayoutPreferenceStore as defaultHudLayout, type HudLayoutPreferenceStore } from '../adapters/hudLayoutPreferenceStore';
   import { LANDSCAPE_CREDITS_FULL } from '../adapters/landscapeService';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import type { GraphicsQuality } from './graphicsQuality.svelte';
-  import { WIDE_HUD_MIN_PX } from './rowHudPlan';
+  import { autoTierStatus, clearAutoTier, readAutoTierEntry } from '../adapters/autoTierStore';
+  import { WIDE_HUD_MIN_PX, rowViewOf, type RowView } from './rowHudPlan';
+  import { heartRateProfileStore as defaultHeartRate, type HeartRateProfileStore } from '../adapters/heartRateProfileStore';
+  import { MAX_HR_RANGE, isValidZones, type HeartRateProfile } from '../domain/heartRateZones';
   import './SettingsPanel.css';
 
   interface Props {
@@ -45,6 +49,10 @@
     graphics?: { quality: GraphicsQuality; setQuality: (quality: GraphicsQuality) => void } | undefined;
     /** #1523 FR7 — where Preferences (rower, boat and accounts) lives. */
     preferencesHref?: string | undefined;
+    /** #1605 FR1 — where the row view is kept; defaults to the app's HUD layout store. */
+    hudLayoutStore?: Pick<HudLayoutPreferenceStore, 'get' | 'setView' | 'subscribe'>;
+    /** #1610 — the max heart rate the zones fall back to. */
+    heartRateStore?: Pick<HeartRateProfileStore, 'get' | 'set' | 'subscribe'>;
   }
 
   let {
@@ -57,6 +65,8 @@
     profileName = null,
     graphics = undefined,
     preferencesHref = undefined,
+    hudLayoutStore = defaultHudLayout,
+    heartRateStore = defaultHeartRate,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -69,6 +79,35 @@
   let laptopTilesOpen = $state(
     typeof window !== 'undefined' && window.innerWidth >= WIDE_HUD_MIN_PX,
   );
+
+  // #1603 FR1 — the tier Auto picked, re-read each time the panel opens (a row
+  // may have measured or stepped it down since).
+  let autoStatus = $state(autoTierStatus(readAutoTierEntry()));
+  $effect(() => {
+    if (isOpen) autoStatus = autoTierStatus(readAutoTierEntry());
+  });
+  // #1603 FR2 — forget the measured tier; the next row on Auto measures again.
+  function recheckDevice() {
+    clearAutoTier();
+    autoStatus = autoTierStatus(null);
+  }
+
+  // #1605 FR1 — Immersive (the default) or Classic.
+  // svelte-ignore state_referenced_locally
+  // #1610 FR1, FR3 — heart-rate zones: intervals.icu's, else the max heart rate here.
+  let heartRate = $state<HeartRateProfile>(heartRateStore.get());
+  $effect(() => heartRateStore.subscribe((next) => (heartRate = next)));
+  const icuZones = $derived(heartRate.zones !== null && isValidZones(heartRate.zones));
+  const setMaxHr = (raw: string): void => {
+    const n = Number(raw);
+    heartRateStore.set({ maxHr: raw.trim() === '' || !Number.isFinite(n) ? null : Math.round(n) });
+  };
+  let rowView = $state<RowView>(rowViewOf(hudLayoutStore.get()));
+  $effect(() => hudLayoutStore.subscribe((next) => (rowView = rowViewOf(next))));
+  function setRowView(next: RowView) {
+    rowView = next;
+    hudLayoutStore.setView(next);
+  }
 
   // Keep the UI in step with external writes (AC8).
   $effect(() => crashReportsPreferenceStore.subscribe((next) => (enabled = next)));
@@ -280,6 +319,32 @@
       <!-- #1523 (UX-15) FR2 — what the row screen shows and says. -->
       <section class="settings-section" aria-labelledby="settings-row-screen-title">
         <h3 id="settings-row-screen-title">Row screen</h3>
+        <!-- #1605 FR1 — the row view. -->
+        <fieldset class="settings-subsection" data-testid="settings-row-view">
+          <legend>Row view</legend>
+          <label class="settings-toggle-row">
+            <input
+              type="radio"
+              name="row-view"
+              value="immersive"
+              data-testid="settings-row-view-immersive"
+              checked={rowView === 'immersive'}
+              onchange={() => setRowView('immersive')}
+            />
+            <span class="settings-toggle-label">Immersive: the scene fills the screen, buttons fade when idle</span>
+          </label>
+          <label class="settings-toggle-row">
+            <input
+              type="radio"
+              name="row-view"
+              value="classic"
+              data-testid="settings-row-view-classic"
+              checked={rowView === 'classic'}
+              onchange={() => setRowView('classic')}
+            />
+            <span class="settings-toggle-label">Classic: the scene in a card, numbers on panels</span>
+          </label>
+        </fieldset>
         <!-- #1251 D1 — the rower picks the phone tiles (#1138's narrow layout). -->
         <section class="settings-subsection" aria-labelledby="settings-phone-tiles-title">
           <h4 id="settings-phone-tiles-title">Phone tiles</h4>
@@ -335,6 +400,30 @@
           {/if}
         </section>
 
+        <!-- #1610 — heart-rate zones for the HR tile. -->
+        <section class="settings-subsection" aria-labelledby="settings-hr-zones-title" data-testid="settings-hr-zones">
+          <h4 id="settings-hr-zones-title">Heart-rate zones</h4>
+          <label class="settings-field-row">
+            <span>Max heart rate (bpm)</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              min={MAX_HR_RANGE.min}
+              max={MAX_HR_RANGE.max}
+              data-testid="settings-max-hr"
+              value={heartRate.maxHr ?? ''}
+              onchange={(e) => setMaxHr(e.currentTarget.value)}
+            />
+          </label>
+          {#if icuZones}
+            <p class="settings-helper" data-testid="settings-hr-zones-source">Using your rowing zones from intervals.icu.</p>
+          {:else if heartRate.maxHr !== null}
+            <p class="settings-helper" data-testid="settings-hr-zones-source">Five zones from your max heart rate.</p>
+          {:else}
+            <p class="settings-helper" data-testid="settings-hr-zones-hint">No heart-rate zones yet: set your max heart rate here, or rowing zones in intervals.icu.</p>
+          {/if}
+        </section>
+
         <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->
         <section class="settings-subsection" aria-labelledby="settings-force-curve-title">
           <h4 id="settings-force-curve-title">Force curve</h4>
@@ -373,7 +462,7 @@
         <!-- #1523 (UX-15) FR1 — the quality picker, also in the production build. -->
         <section class="settings-section" aria-labelledby="settings-graphics-title" data-testid="settings-graphics">
           <h3 id="settings-graphics-title">Graphics</h3>
-          <GraphicsQualityPicker quality={graphics.quality} onChange={graphics.setQuality} />
+          <GraphicsQualityPicker quality={graphics.quality} onChange={graphics.setQuality} {autoStatus} onRecheck={recheckDevice} />
           <p class="settings-helper">Auto picks for this device. Choose a lower level if rows stutter.</p>
         </section>
       {/if}

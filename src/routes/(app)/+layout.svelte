@@ -14,13 +14,15 @@
   onMount. The global stylesheets are imported here so every route shares them.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
   import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
+  import { refreshRowingZones, sharedHeartRateProfileSync } from '$lib/ui/sharedHeartRate';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { appViewFor, pageTitleFor } from '$lib/ui/appView';
+  import { landingRedirect } from '$lib/ui/landingRedirect';
   import '../../index.css';
   import '../../App.css';
   import { startTelemetry } from '$lib/utils/telemetryBoot';
@@ -129,7 +131,14 @@
     (window as unknown as Record<string, unknown>).__TEST_LOAD_ROUTE = (
       name: string,
       lngLat: readonly (readonly number[])[],
-    ): string => routes.loadTestRoute(name, lngLat).id;
+    ): string => {
+      const id = routes.loadTestRoute(name, lngLat).id;
+      // Like picking a course on the Routes map: the Row screen opens on it.
+      // A signed-in rower with no route is sent to the map, maybe while
+      // this runs, so go to the Row screen whichever page is showing.
+      if (appViewFor(page.url.pathname, base) !== 'workout') void goto(`${base}/`, { replaceState: true });
+      return id;
+    };
     (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_CHOICE = (
       choice: GhostChoiceSeam,
     ): void => {
@@ -181,12 +190,30 @@
   const sound = new SoundSubscriptions();
   const deepLink = setDeepLink(new RownativeDeepLinkRunner());
 
-  // #1515 (UX-07) FR2 — back to the page the rower signed in from.
+  // #1515 (UX-07) FR2 — back to the page the rower signed in from. A
+  // signed-in rower with no route goes to the Routes map instead of the Row
+  // screen's empty "Pick a route" page, straight after sign-in and later.
   $effect(() => {
-    const back = auth.returnTo;
-    if (!back || !auth.user) return;
-    auth.returnTo = null;
-    void goto(back, { replaceState: true });
+    const next = landingRedirect({
+      base,
+      pathname: page.url.pathname,
+      authLoading: auth.isLoading,
+      signedIn: auth.user !== null,
+      returnTo: auth.returnTo,
+      routesLoaded: routes.routes.length > 0,
+      hasSelectedRoute: routes.selectedRoute !== null,
+      deepLinkPending: deepLink.status.kind === 'loading',
+    });
+    if (!next) return;
+    if (next.clearReturn) auth.returnTo = null;
+    void goto(next.to, { replaceState: true });
+  });
+
+  // The chosen route's saved starting direction, so the boat and the row
+  // map set off the way the Row screen's preview shows (Dan, 21 Dec 2026).
+  $effect(() => {
+    const id = routes.selectedRoute?.id;
+    if (id) untrack(() => ride.adoptSavedDirection(id));
   });
 
   onMount(() => {
@@ -292,6 +319,13 @@
   // #417 — so is the "post my rows to Strava" setting.
   $effect(() => {
     if (auth.user?.id) void sharedStravaPushSync()?.sync();
+  });
+  // #1610 — so is the heart-rate profile; the rowing zones come fresh from
+  // intervals.icu on each sign-in (D1).
+  $effect(() => {
+    const athleteId = auth.user?.id;
+    if (!athleteId) return;
+    void sharedHeartRateProfileSync()?.sync().then(() => refreshRowingZones(athleteId));
   });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);
@@ -438,6 +472,7 @@
     onClose={() => (debugMode = false)}
     {graphics}
     onPm5Data={(d) => ride.onSimulatedData(d)}
+    onPm5SimulatorChange={(running) => session.setPm5Simulated(running)}
     onSimulateRace={simulateRace}
     onEndRace={() => endSimulatedRace(raceStore)}
     raceSimulated={raceStore.simulated}

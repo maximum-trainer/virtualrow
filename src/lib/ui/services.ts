@@ -12,6 +12,7 @@ import type { Services, RowerTargetPort } from '../ports';
 import { workoutService } from '../adapters/workoutService';
 import { routeService } from '../adapters/routeService';
 import { bluetoothService } from '../adapters/bluetoothService';
+import { smartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { authService } from '../adapters/authService';
@@ -54,6 +55,7 @@ export const defaultServices: Services = {
   routeService,
   pm5BluetoothService: bluetoothService,
   ftmsBluetoothService,
+  smartRowBluetoothService,
   heartRateBluetoothService,
   authService,
   rownativeService,
