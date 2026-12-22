@@ -260,8 +260,9 @@ describe('bank detail (bank-detail)', () => {
   it('compiles the flag into the shader as a constant, off when omitted', async () => {
     const { bankFeatureWgsl } = await import('../bank');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(bankFeatureWgsl(undefined)).toBe('const BANK_DETAIL: bool = false;\n');
-    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toBe('const BANK_DETAIL: bool = true;\n');
+    expect(bankFeatureWgsl(undefined)).toBe('const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = false;\n');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toBe('const BANK_DETAIL: bool = true;\nconst BANK_FRINGE: bool = false;\n');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-fringe').flags)).toBe('const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = true;\n');
     expect(read('bank.ts')).toContain('const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL');
   });
 
@@ -274,6 +275,25 @@ describe('bank detail (bank-detail)', () => {
     // The clumps fade with the texture past the middle distance, so far
     // ground does not shimmer.
     expect(bank).toMatch(/let clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
+  });
+});
+
+describe('bank fringe (bank-fringe)', () => {
+  const bank = read('bank.wgsl');
+
+  it('paints the long grass after the season tint and before the bank detail, only on grassy shore outside towns', () => {
+    const fringe = bank.indexOf('if (BANK_FRINGE) {');
+    expect(fringe).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
+    expect(fringe).toBeLessThan(bank.indexOf('if (BANK_DETAIL) {'));
+    expect(bank).toContain('let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);');
+  });
+
+  it('is a band above the waterline with a ragged top and mown gaps, its stalk grain gone with the texture', () => {
+    const fn = bank.slice(bank.indexOf('fn bankFringe'), bank.indexOf('}', bank.indexOf('return band')));
+    expect(fn).toContain('smoothstep(FRINGE_FOOT_M, FRINGE_FOOT_M + 0.25, d)');
+    expect(fn).toMatch(/let top = FRINGE_TOP_M \* \(.*valueNoise/);
+    expect(fn).toContain('let mown = smoothstep(FRINGE_MOWN_FROM, FRINGE_MOWN_FROM + 0.06, valueNoise(');
+    expect(fn).toContain('* (1.0 - farTex)');
   });
 });
 

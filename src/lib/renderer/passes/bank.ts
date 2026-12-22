@@ -50,9 +50,10 @@ export interface BankGrassConfig {
   tileSize?: number;
 }
 
-/** The WGSL constant the `bank-detail` flag compiles to in `bank.wgsl`. */
+/** The WGSL constants the `bank-detail` and `bank-fringe` flags compile to in `bank.wgsl`. */
 export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
-  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n`;
+  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n` +
+  `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n`;
 
 export interface BankPassOptions {
   /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */

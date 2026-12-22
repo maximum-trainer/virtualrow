@@ -233,6 +233,24 @@ fn valueNoise(p: vec2<f32>) -> f32 {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// `bank-fringe` — the uncut grass a towpath keeps along the water: a band
+// from just above the waterline over the wet-earth strip, about
+// FRINGE_TOP_M up the bank, its
+// top edge ragged (a 2.6 m wander plus, near, a per-20 cm jag), with mown
+// or trodden gaps. Painted, not geometry: a blade card is sub-pixel at bank
+// distance (see the roadmap's `bank-grass`).
+const FRINGE_FOOT_M: f32 = 0.15;
+const FRINGE_TOP_M: f32 = 2.4;
+const FRINGE_MOWN_FROM: f32 = 0.74;
+const FRINGE_TINT: vec3<f32> = vec3<f32>(0.5, 0.64, 0.34);
+const FRINGE_STRAW: vec3<f32> = vec3<f32>(1.9, 1.6, 1.05);
+fn bankFringe(xz: vec2<f32>, d: f32, farTex: f32) -> f32 {
+  let top = FRINGE_TOP_M * (0.55 + 0.8 * valueNoise(xz / 2.6)) + 0.35 * (hash12(floor(xz * 5.0)) - 0.5) * (1.0 - farTex);
+  let mown = smoothstep(FRINGE_MOWN_FROM, FRINGE_MOWN_FROM + 0.06, valueNoise(xz / 23.0 + vec2<f32>(5.3, 1.7)));
+  let band = smoothstep(FRINGE_FOOT_M, FRINGE_FOOT_M + 0.25, d) * (1.0 - smoothstep(top - 0.05, top + 0.05, d));
+  return band * (1.0 - mown);
+}
+
 // Stripes `periodM` apart along `dir`, faded out before they would alias.
 fn stripes(worldXZ: vec2<f32>, dir: vec2<f32>, periodM: f32, dist: f32, fadeM: f32) -> f32 {
   let w = 0.5 + 0.5 * sin(dot(worldXZ, dir) * 6.2832 / periodM);
@@ -485,6 +503,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // swatch. Three scales of value noise: dry patches (~20 m), clumps
   // (~2 m, near only: they fade with the texture past the middle
   // distance) and a tone wander (~60 m). Then pull the saturation back.
+  if (BANK_FRINGE) {
+    let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);
+    let long = seasonalGround(grass.grassMean * paletteTint * 1.6 * FRINGE_TINT, u32(grass.season + 0.5));
+    let stalk = mix(0.5, hash12(floor(in.worldXZ * 11.0)), 1.0 - farTex);
+    let tipped = mix(long, long * FRINGE_STRAW, step(0.78, stalk));
+    col = mix(col, tipped * (0.6 + 0.8 * stalk), fringeW);
+  }
   if (BANK_DETAIL) {
     let patchN = valueNoise(in.worldXZ / 19.0) * 0.7 + valueNoise(in.worldXZ / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
     let dry = smoothstep(0.4, 0.66, patchN);
