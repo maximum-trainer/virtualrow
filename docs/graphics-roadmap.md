@@ -2699,6 +2699,14 @@ moves the minifier's names can set it off; the pier loop now halves with
 `0.5 *`. Found by dumping the chunk and bisecting it with acorn and
 es-module-lexer.
 
+### The upscale's centre tap from its clamp texels, tried (2026-12-22, up8/up9, not kept)
+
+The upscale's centre bilinear tap reads the same four texels it loads for
+its clamp, so it can be computed instead of fetched (eight fetches, not
+nine; the medium phone shots change by at most one level). No time saved:
+0.175-0.182 ms either way. The fetch hits the cache; the pass is bound by
+writing the phone's full-resolution pixels.
+
 ### Faint dark specks on the dawn water from above (2026-12-22, explained, smg1-5)
 
 `high-water-dawn` shows two clusters of soft dark specks, and a scattered
