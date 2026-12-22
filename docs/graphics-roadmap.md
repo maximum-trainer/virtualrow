@@ -2541,6 +2541,15 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   species into one pool per chunk would meet the budget (species is per
   instance in the metadata) but loses the per-species drawn count #1184 FR6
   reports. Open decision: the budget, or the merge.
+  **Fixed without either (2026-12-22, 4395f9d4; `claude/fix-forest-pool-range`
+  off `dev`):** the three empty pools were lone rare trees just past the draw
+  distance. The CPU took a pool by its sphere (camera within the draw
+  distance plus the radius, twice a lone tree's height), the GPU keeps a tree
+  only when its centre is within the draw distance in xz. Each foliage pool
+  now carries the xz box of its trees' centres, and the CPU's test is the
+  distance to it (`poolInRange`): conservative against the GPU's (a property
+  test), exact for one tree. The budget spec passes 8/8; the per-species
+  counts stay.
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
   statistics, for a second opinion that is not hand-picked. **Tried (2026-12-21),
   not adopted:** `pyiqa` 0.1.17 on CPU torch 2.16 (CLIP-IQA no longer loads:
