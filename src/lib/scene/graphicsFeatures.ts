@@ -109,6 +109,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'sprite-trees-off',
   'trees-off-water',
   'leaf-photo',
+  'lod-by-size',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -366,6 +367,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Drops the old billboard sprite trees past 120 m: the kit trees stand there already, the sprites read as pale lumps',
+  },
+  'lod-by-size': {
+    minTier: 'basic',
+    phase: 6,
+    status: 'experimental',
+    summary: 'A small card tree or shrub switches to its light rung where it is as small on screen as an oak is at 120 m, not at 120 m itself',
   },
   'leaf-photo': {
     minTier: 'low',
@@ -662,6 +669,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'sprite-trees-off': partial['sprite-trees-off'] === true,
   'trees-off-water': partial['trees-off-water'] === true,
   'leaf-photo': partial['leaf-photo'] === true,
+  'lod-by-size': partial['lod-by-size'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

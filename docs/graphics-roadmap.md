@@ -2568,6 +2568,26 @@ the scene host.
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
 
+### What the stack costs, and `lod-by-size` (2026-12-22, cost1-3, lbs1-2)
+
+No flags against the whole lab stack (`reports/gfx/logs/spec.txt`), GPU p50
+on the laptop: phone-chase-medium 1.68 -> 2.07 ms (x1.23), phone-start-medium
+1.47 -> 2.23 (x1.51), phone-chase-low 0.97 -> 1.48 (x1.52), chase-bridge-midday
+2.43 -> 4.09 (x1.68). On the phone the growth is the scenery mesh (+0.35-0.54
+ms), TAA + upscale (+0.45-0.53, replacing MSAA and postFx), and the water
+(+0.18-0.22). Leaving one scenery flag out at a time on phone-start-medium
+(cost3): `embankment-scrub` -0.20 ms, `foliage-cards` -0.20,
+`embankment-hedges` -0.13, `treeline-cards` -0.13, `osm-terraces` -0.08, the
+rest under 0.01.
+
+The scrub and hedgerows are small card shrubs (radius ~3.4 m) that switched
+to their LOD1 at 120 m like an 18 m oak. `lod-by-size` switches a card tree
+where it is as small on screen as the oak at 120 m (`lod1MetresBySize`, kept
+in [45, 120] off the HQ rung), with cull cells a third of that wide, as the
+split is decided per cell (lbs1, with 120 m cells, changed nothing).
+lbs2: phone-start-medium 2.33 -> 2.22 ms, chase-bridge-midday 4.19 -> 4.07
+(pixel-identical), the rest level, no visible change on the phone.
+
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
 Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
