@@ -213,6 +213,8 @@ const GLINT_EMPTY = 0.45;
 // The broad lobe kept under the points, so the glint still reads as one region.
 const GLINT_SHEEN = 0.25;
 const GLINT_NEAR_M = 12.0;
+// `water-glint-smooth` — the sheen's exponent and peak, as a share of the lobe's.
+const GLINT_SMOOTH_SPREAD = 0.25;
 const GLINT_FAR_M = 30.0;
 const CAPILLARY_PAW_M = 3.5;
 const CAPILLARY_PAW_EDGE = vec2<f32>(0.3, 0.7);
@@ -287,6 +289,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // `water-fine-ripples` — centimetre ripples everywhere close in, as noise
   // slope (`plan/waterRipples.ts`): without them the water under a phone's
   // camera is a smear of metre-wide sines. fwidth here, in uniform control flow.
+  // `water-glint-smooth` — the slope before the fine ripples, for the glint's sheen.
+  let gSmooth = g;
   if (WATER_FINE_RIPPLES) {
     g = g + waterRippleNoise(in.worldXZ, frame.time, length(fwidth(in.worldXZ)), WATER_RIPPLE_SLOPE * rippleNear(camDist) * chopScale);
   }
@@ -462,6 +466,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // into round points; the cells drift with time, so they twinkle.
   if (WATER_GLINT) {
     let glintCell = max(GLINT_CELL_M, glintFootprint * GLINT_CELL_PX);
+    // `water-glint-smooth` — the sheen is the points' average, so it takes
+    // the normal before the fine ripples: on the rippled one it shaded each
+    // ripple into a grey lump under the phone's camera. The facets' average
+    // is also a broader lobe, with a lower peak for the same light; at full
+    // spread the long wave trains drew it as a ruled, milky rectangle.
+    let sheenN = select(n, normalize(vec3<f32>(-gSmooth.x, 1.0, -gSmooth.y)), WATER_GLINT_SMOOTH);
+    let sheenSpread = select(1.0, GLINT_SMOOTH_SPREAD, WATER_GLINT_SMOOTH);
     let qg = in.worldXZ / glintCell + vec2<f32>(frame.time * 0.9, frame.time * 0.5);
     let cg = floor(qg);
     let jg = vec2<f32>(glitterHash(cg + vec2<f32>(5.0, 9.0)), glitterHash(cg + vec2<f32>(23.0, 1.0))) - vec2<f32>(0.5);
@@ -473,7 +484,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let present = step(GLINT_EMPTY, glitterHash(cg + vec2<f32>(71.0, 37.0)));
     let dotMask = (1.0 - smoothstep(radius * 0.6, radius, length(fract(qg) - spot))) * present;
     let sparkle = pow(max(dot(nf, hv), 0.0), WATER_SPECULAR_POWER * GLINT_SHARPEN) * GLINT_GAIN * dotMask
-      * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit + GLINT_SHEEN * lobe;
+      * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit
+      + GLINT_SHEEN * sheenSpread * pow(max(dot(sheenN, hv), 0.0), WATER_SPECULAR_POWER * sheenSpread)
+        * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
     let glintNear = 1.0 - smoothstep(GLINT_NEAR_M, GLINT_FAR_M, camDist);
     lobe = mix(lobe, sparkle, glintNear);
   }
