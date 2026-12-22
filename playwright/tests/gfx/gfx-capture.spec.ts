@@ -55,6 +55,8 @@ const PASS_TIMING = process.env.GFX_PASS_TIMING === '1';
 /** GFX_SKIP_PASSES=water,boat: leave those passes out of every frame, to see which draws a stray shape. */
 const SKIP_PASSES = (process.env.GFX_SKIP_PASSES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
+/** GFX_DPR_CAP=2: the tier's pixel-ratio cap replaced (`__VIRTUALROW_DPR_CAP`), to see what a ratio buys. */
+const DPR_CAP = Number(process.env.GFX_DPR_CAP ?? 0);
 /**
  * GFX_APPEARANCE='{"top":"red","hat":"cap"}': the rower's appearance
  * preference, stored before the page loads (`virtualrow:appearance:v2`).
@@ -103,7 +105,7 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap }) => {
       try {
         if (appearance) localStorage.setItem('virtualrow:appearance:v2', appearance);
         localStorage.setItem('virtualrow:conditions', lighting);
@@ -122,6 +124,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       if (passTiming) (window as unknown as { __ROWER3D_PASS_TIMING?: boolean }).__ROWER3D_PASS_TIMING = true;
       // GFX_SKIP_PASSES: passes left out of every frame (frameGraph.ts).
       if (skipPasses.length > 0) (window as unknown as { __ROWER3D_SKIP_PASSES?: string[] }).__ROWER3D_SKIP_PASSES = skipPasses;
+      if (dprCap > 0) (window as unknown as { __VIRTUALROW_DPR_CAP?: number }).__VIRTUALROW_DPR_CAP = dprCap;
     },
     {
       lighting: shot.lighting,
@@ -132,6 +135,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       passTiming: PASS_TIMING,
       skipPasses: SKIP_PASSES,
       appearance: APPEARANCE,
+      dprCap: DPR_CAP,
     },
   );
 }
