@@ -12,6 +12,8 @@
 
 /// <reference types="@webgpu/types" />
 
+import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
+import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
 import { BRIDGE_MATERIAL } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
@@ -185,6 +187,8 @@ export interface SceneryLoaderDeps {
   pylon?: boolean | undefined;
   /** `far-cards` — a card tree's far rung from its card build. */
   farCards?: boolean | undefined;
+  /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
+  lodBySize?: boolean | undefined;
   /** `leaf-photo` — the card trees read the leaf atlas stamped with photographed leaves. */
   leafPhoto?: boolean | undefined;
   /** How many instances the route places of a model, for its slots (`routeModelSlots`). */
@@ -521,6 +525,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           }
         : {}),
       ...(revealAt !== undefined ? { revealAt } : {}),
+      // `lod-by-size` — a card shrub takes its LOD1 where an oak at 120 m would.
+      // The split is decided per cull cell, so the cells shrink with it (a
+      // 120 m cell reaches nearly to the eye from 60 m away).
+      ...(deps.lodBySize === true && assetDirFor(silhouetteBaseId(id)) === 'flora/tree-cards'
+        ? lodBySizeInput(SCENERY_FOOTPRINTS[silhouetteBaseId(id)]?.radius ?? LOD1_REFERENCE_RADIUS_M)
+        : {}),
       // #727 FR4 — drawn for the cells beyond 120 m.
       ...(decoded.lod1
         ? {
