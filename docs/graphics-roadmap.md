@@ -3272,8 +3272,8 @@ the engine or dropped. What is left, by what it needs:
   `taa` is a second commit on `claude/graphics-graduate-taa`, on top of
   it: with both, the default frame is 0.06-0.10 ms cheaper on high and
   level on medium (grad2).
-  `scrub-far` and `low-far-trees` are a third commit on
-  `claude/graphics-graduate-fixes`, on top of that.
+  `scrub-far`, `low-far-trees` and `water-ssr-sides` are the third step,
+  on `claude/graphics-graduate-fixes`, on top of that.
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.
