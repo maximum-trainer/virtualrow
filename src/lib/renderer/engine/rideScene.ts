@@ -877,7 +877,7 @@ export const createRideScene = async (
     cameraRig,
     frame,
     viewSize: () => ({ width, height }),
-    testMode: !!opts.testMode,
+    testMode: !!opts.testMode, frozen: readSceneFreeze(globalThis as { __ROWER3D_FREEZE?: unknown }) !== null,
     waterCurveSource,
   });
   const profileForProgressAtBoat = isSceneryRoute(opts.route) ? opts.route.profileForProgress : undefined;
