@@ -141,17 +141,21 @@ export const sceneryDrawDistanceAt = (id: string, distanceTier?: string): number
 
 /** `treeline-far` — metres a treeline strip draws its mesh to; its far rung beyond. */
 export const TREELINE_MESH_METRES = 400;
+/**
+ * `treeline-far-near` — the row of crowns holds up from here: the strips were
+ * 17 % of the phone's kit triangles (tri5), and at 250 m no change shows (tl250).
+ */
+export const TREELINE_NEAR_MESH_METRES = 250;
 
 /**
  * `treeline-far` — a treeline strip (`f45`) draws its ~10 k-triangle mesh to
  * {@link TREELINE_MESH_METRES} and its row of crowns (`.far.glb`) from where
  * the mesh begins to fade out to the strip's own {@link BACKDROP_DRAW_METRES}.
  */
-export const treelineFarDistances = (): { meshMetres: number; farMetres: number; farStartMetres: number } => ({
-  meshMetres: TREELINE_MESH_METRES,
-  farMetres: BACKDROP_DRAW_METRES,
-  farStartMetres: TREELINE_MESH_METRES * (1 - TREE_CROSSFADE_SHARE),
-});
+export const treelineFarDistances = (near = false): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const meshMetres = near ? TREELINE_NEAR_MESH_METRES : TREELINE_MESH_METRES;
+  return { meshMetres, farMetres: BACKDROP_DRAW_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
+};
 
 /** `building-far` — how far a building's far box draws: as far as the camera sees. */
 export const BUILDING_FAR_METRES = 20_000;

@@ -4,6 +4,7 @@ import {
   buildingFarDistances,
   BUILDING_FAR_METRES,
   treelineFarDistances,
+  TREELINE_NEAR_MESH_METRES,
   TREELINE_MESH_METRES,
   TREE_CROSSFADE_SHARE,
   BACKDROP_DRAW_METRES,
@@ -78,6 +79,16 @@ describe('treelineFarDistances', () => {
     expect(d.farStartMetres).toBeLessThan(d.meshMetres);
     expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE), 6);
     expect(d.farMetres).toBe(BACKDROP_DRAW_METRES);
+  });
+
+  // `treeline-far-near` — the crowns hold up nearer: phone medium -0.056 ms (tl250).
+  it('hands over at TREELINE_NEAR_MESH_METRES with the near flag, fading the same share', () => {
+    const d = treelineFarDistances(true);
+    expect(TREELINE_NEAR_MESH_METRES).toBeLessThan(TREELINE_MESH_METRES);
+    expect(d.meshMetres).toBe(TREELINE_NEAR_MESH_METRES);
+    expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE), 6);
+    expect(d.farMetres).toBe(BACKDROP_DRAW_METRES);
+    expect(treelineFarDistances(false)).toEqual(treelineFarDistances());
   });
 });
 

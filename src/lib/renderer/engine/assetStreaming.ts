@@ -185,6 +185,8 @@ export interface SceneryLoaderDeps {
   farCards?: boolean | undefined;
   /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
   treelineFar?: boolean | undefined;
+  /** `treeline-far-near` — the strips' crowns from 250 m (`TREELINE_NEAR_MESH_METRES`). */
+  treelineFarNear?: boolean | undefined;
   /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
   buildingFar?: boolean | undefined;
   /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
@@ -234,7 +236,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     decoded.far === undefined || !(id === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
       ? null
       : id === TREELINE_MODEL_ID
-        ? treelineFarDistances()
+        ? treelineFarDistances(deps.treelineFarNear === true)
         : // A terrace row switches where one of its houses would.
           buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true);
