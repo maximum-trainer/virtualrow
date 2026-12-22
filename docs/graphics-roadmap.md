@@ -2317,8 +2317,13 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
 - `webgpu-ride-recovery-drips`: 62 drip pixels, needs 80.
 - `webgpu-ride-start-jank`: six main-thread tasks over 150 ms between
   the click and ready.
-- `webgpu-route-rebuild` (#753 FR5): late enrichment rebuilds the scene
-  twice, not once.
+- ~~`webgpu-route-rebuild` (#753 FR5): late enrichment rebuilds the scene
+  twice, not once.~~ Fixed (81b9f4fa; `claude/fix-route-line-race` off
+  `dev`): a course's line is replaced in place while its first map-data
+  request is out, and the store's guard compared the route object with
+  itself, so the gate chain's answer landed as the traced line's and the
+  right one replaced it. Requests now carry the key of the line they were
+  sent for.
 
 ### Phase 7: Measurement upgrades, when needed
 
