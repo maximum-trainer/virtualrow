@@ -103,6 +103,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'woodhill-cards',
   'water-canal-olive',
   'wood-drawn-ground',
+  'kit-pylon',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -333,6 +334,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Wooded hills read as a wood of leaves, not a pile of smooth green balls',
+  },
+  'kit-pylon': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Electricity pylons read as braced transmission towers with arms, not as scaffolding',
   },
   'wood-drawn-ground': {
     minTier: 'basic',
@@ -593,6 +600,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'woodhill-cards': partial['woodhill-cards'] === true,
   'water-canal-olive': partial['water-canal-olive'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
+  'kit-pylon': partial['kit-pylon'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
