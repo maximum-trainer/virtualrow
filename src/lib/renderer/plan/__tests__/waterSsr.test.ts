@@ -12,6 +12,9 @@ import {
   ssrFirstStep,
   ssrMarch,
   ssrMarchTight,
+  ssrProbe,
+  SSR_PROBE_FRACTIONS,
+  SSR_TIGHT_MIN_M,
   ssrStepDistance,
   ssrTightThickness,
 } from '../waterSsr';
@@ -208,5 +211,86 @@ describe('#1615 — the near-boat reflection moves smoothly with the waves', () 
     const here = dirname(fileURLToPath(import.meta.url));
     const wgsl = readFileSync(join(here, '..', '..', 'passes', 'water.wgsl'), 'utf8');
     expect(wgsl).toMatch(/ssrHit\(in\.worldPos,[^)]*rPano/);
+  });
+});
+
+// `water-ssr-contact` — with `boat-waterline` the hull's side stands only
+// 0-16 cm on the water. Seen from the side (side-bank-overcast: 12 m off,
+// 2.4 m up) the reflected ray passes the hull within the tight march's
+// first step (0.84 m there) and its first sample is already above the
+// hull: the hull had no reflection (reports/gfx/hr4). A few short probes
+// before the march find it.
+describe('ssrProbe (water-ssr-contact)', () => {
+  const side = () => {
+    const proj = mat4Perspective(mat4(), (36 * Math.PI) / 180, 16 / 9, 0.1, 1000);
+    const view = mat4LookAt(mat4(), vec3(0, 2.4, 0), vec3(0, 1.0, -12), vec3(0, 1, 0));
+    const viewProj = mat4Multiply(mat4(), proj, view);
+    return { proj, viewProj };
+  };
+  const project = (m: Float32Array, q: [number, number, number]) => {
+    const y = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!;
+    const z = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;
+    const w = m[3]! * q[0] + m[7]! * q[1] + m[11]! * q[2] + m[15]!;
+    return { v: 0.5 - (y / w) * 0.5, depth: z / w };
+  };
+  // A hull 12.3 m off, its side facing the camera from the water to 16 cm
+  // up, and its 0.3 m deck behind that side.
+  const HULL_Z = -12.3;
+  const hullScene = (viewProj: Float32Array) => {
+    const top = project(viewProj, [0, 0.16, HULL_Z]);
+    const bottom = project(viewProj, [0, 0, HULL_Z]);
+    const mid = project(viewProj, [0, 0.08, HULL_Z]);
+    const deckBack = project(viewProj, [0, 0.16, HULL_Z - 0.3]);
+    const deck = project(viewProj, [0, 0.16, HULL_Z - 0.15]);
+    return (_u: number, v: number) =>
+      v >= top.v && v <= bottom.v ? mid.depth : v >= deckBack.v && v < top.v ? deck.depth : 1;
+  };
+  // The water 20 cm in front of the hull, and the ray the eye sees mirrored there.
+  const water: [number, number, number] = [0, 0, -12.1];
+  const mirrored = (): [number, number, number] => {
+    const l = Math.hypot(2.4, 12.1);
+    return [0, 2.4 / l, -12.1 / l];
+  };
+
+  it('the tight march from its first step misses a hull that low', () => {
+    const { proj, viewProj } = side();
+    expect(ssrMarch(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrTightThickness, ssrFirstStep(12))).toBeNull();
+  });
+
+  it('a probe finds it', () => {
+    const { proj, viewProj } = side();
+    const hit = ssrProbe(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrFirstStep(12));
+    expect(hit).not.toBeNull();
+    expect(hit!.weight).toBeGreaterThan(0.9);
+  });
+
+  // The hull's mirror image covers the water out to about one first step
+  // in front of it (~10 px there), not only the first few centimetres.
+  it('finds it from all the water within the first step, not only the nearest', () => {
+    const { proj, viewProj } = side();
+    for (const out of [0.1, 0.3, 0.5, 0.65]) {
+      const z = HULL_Z + out;
+      const l = Math.hypot(2.4, z);
+      const hit = ssrProbe([0, 0, z], [0, 2.4 / l, z / l], viewProj, proj, hullScene(viewProj), ssrFirstStep(12));
+      expect(hit, `water ${out} m out`).not.toBeNull();
+    }
+  });
+
+  it('finds nothing over open water with only sky behind', () => {
+    const { proj, viewProj } = side();
+    expect(ssrProbe(water, mirrored(), viewProj, proj, () => 1, ssrFirstStep(12))).toBeNull();
+  });
+
+  it('probes within the first step, a few samples', () => {
+    expect(SSR_PROBE_FRACTIONS.length).toBeLessThanOrEqual(4);
+    for (const f of SSR_PROBE_FRACTIONS) {
+      expect(f).toBeGreaterThan(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(SSR_TIGHT_MIN_M).toBe(0.25);
+  });
+
+  it('declares the shader twin', () => {
+    expect(WATER_SSR_WGSL).toContain('fn ssrProbe(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32>');
   });
 });
