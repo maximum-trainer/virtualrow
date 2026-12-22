@@ -33,3 +33,14 @@ export const splitByDistance = (mats: readonly Mat4[], x: number, z: number, met
     else near.push(m);
   }
 };
+
+/** The kit folder of the figures and birds, every one of them drawn by `sceneLife`. */
+export const LIFE_ASSET_DIR = 'scenery/tier-w';
+
+/**
+ * Whether a model in kit folder `dir` should fetch the LOD1 its manifest
+ * entry lists: the figures and birds draw theirs only with `life-lod`, so
+ * without it the fetch is a request for nothing (#1221's start fetch cap).
+ * Every other folder fetches it as before. Pure.
+ */
+export const lod1Wanted = (dir: string, lifeLod: boolean): boolean => dir !== LIFE_ASSET_DIR || lifeLod;

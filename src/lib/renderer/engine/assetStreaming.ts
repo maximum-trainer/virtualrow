@@ -12,6 +12,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { lod1Wanted } from '../plan/lifeLod';
 import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
@@ -187,6 +188,8 @@ export interface SceneryLoaderDeps {
   treelineFar?: boolean | undefined;
   /** `treeline-far-near` — the strips' crowns from 250 m (`TREELINE_NEAR_MESH_METRES`). */
   treelineFarNear?: boolean | undefined;
+  /** `life-lod` — fetch the figures' and birds' LOD1s (`lod1Wanted`). */
+  lifeLod?: boolean | undefined;
   /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
   buildingFar?: boolean | undefined;
   /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
@@ -402,7 +405,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const manifest = await loadSceneryManifest();
     // `osm-terraces` — a row of a kit building has the rungs its building has.
     const entry = manifest?.models[base] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
-    const hasLod = !!entry?.lod1;
+    // `life-lod` — the figures and birds draw an LOD1 only with the flag on (`lod1Wanted`).
+    const hasLod = !!entry?.lod1 && lod1Wanted(dir, deps.lifeLod === true);
     // #973 FR4 — HQ is loaded only on tiers whose cap enables it
     // (`drawSceneryHq`, high / extra-high), only for models the manifest
     // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
