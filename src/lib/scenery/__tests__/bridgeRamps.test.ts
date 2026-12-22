@@ -6,6 +6,9 @@ import {
   resolveDeckHeights,
   rampFootprint,
   embankmentHedges,
+  embankmentScrub,
+  SCRUB_MODELS,
+  SCRUB_SPACING_METRES,
   HEDGE_MODEL,
   HEDGE_TREE_MODELS,
   HEDGE_SPACING_METRES,
@@ -412,5 +415,80 @@ describe('RAMP_TURF_GAIN (ramp-turf)', () => {
     const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
     const grass = [0x5e, 0x8a, 0x46].map(lin);
     for (let c = 0; c < 3; c += 1) expect(authored[c]! * RAMP_TURF_GAIN[c]!).toBeCloseTo(grass[c]!, 3);
+  });
+});
+
+describe('embankment-scrub: scrub over the tall upper slope by the bridge', () => {
+  const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
+  const onWater = (x: number) => Math.abs(x) < 20;
+  const scrub = embankmentScrub(plans, onWater);
+  const embankments = plans.flatMap((p) => p.pieces.filter((q) => q.role === 'embankment'));
+  const local = (piece: (typeof embankments)[number], x: number, z: number) => {
+    const ux = Math.cos(piece.rotationY);
+    const uz = -Math.sin(piece.rotationY);
+    const dx = x - piece.position[0];
+    const dz = z - piece.position[2];
+    return { along: dx * ux + dz * uz, across: -dx * uz + dz * ux };
+  };
+  const pieceOf = (x: number, z: number) => embankments.find((q) => Math.abs(local(q, x, z).along) <= 5 * q.scaleX + 1e-6)!;
+  const downRamp = (piece: (typeof embankments)[number], along: number) => along / (10 * piece.scaleX) + 0.5;
+  const slopeHeight = (piece: (typeof embankments)[number], along: number, across: number) => {
+    const top = piece.position[1];
+    const ground = top - 6 * piece.scaleY;
+    const crest = 5 * piece.scaleZ;
+    const toe = 14 * piece.scaleZ - downRamp(piece, along) * 9 * piece.scaleZ;
+    const t = Math.min(1, Math.max(0, 1 - downRamp(piece, along) - (Math.abs(across) - crest) / (14 * piece.scaleZ - crest)));
+    void toe;
+    return ground + t * (top - ground);
+  };
+
+  it('plants two rows on both sides of the half of each wedge by the bridge, about one plant a spacing', () => {
+    for (const piece of embankments) {
+      const mine = scrub.filter((h) => pieceOf(h.position[0], h.position[2]) === piece);
+      const expected = 2 * 2 * Math.floor((10 * piece.scaleX) / 2 / SCRUB_SPACING_METRES);
+      expect(mine.length).toBeGreaterThanOrEqual(expected * 0.6);
+      expect(mine.length).toBeLessThanOrEqual(expected * 1.4 + 2);
+      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across > 0)).toBe(true);
+      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across < 0)).toBe(true);
+    }
+  });
+
+  it('grows on the mid and upper slope, between the crest and the hedgerow\'s toe row, where the wedge is tall, at the slope\'s height', () => {
+    expect(scrub.length).toBeGreaterThan(0);
+    for (const h of scrub) {
+      expect(SCRUB_MODELS).toContain(h.id);
+      const piece = pieceOf(h.position[0], h.position[2]);
+      const { along, across: signed } = local(piece, h.position[0], h.position[2]);
+      const down = downRamp(piece, along);
+      expect(down).toBeLessThanOrEqual(0.5 + 1e-6);
+      const crest = 5 * piece.scaleZ;
+      const toe = 14 * piece.scaleZ - down * 9 * piece.scaleZ;
+      const across = Math.abs(signed);
+      // Off the road on the crest, and up off the toe, where the hedgerow grows.
+      expect(across).toBeGreaterThan(crest + 0.5 - 1e-6);
+      expect(across).toBeLessThanOrEqual(crest + (toe - crest) * 0.7 + 1e-6);
+      expect(h.position[1]).toBeCloseTo(slopeHeight(piece, along, across), 6);
+      expect(h.scale).toBeGreaterThan(0.35);
+      expect(h.scale).toBeLessThan(1.45);
+    }
+  });
+
+  it('is mostly scrub, with a birch now and then', () => {
+    const trees = scrub.filter((h) => h.id !== HEDGE_MODEL).length / scrub.length;
+    expect(trees).toBeGreaterThan(0);
+    expect(trees).toBeLessThan(0.3);
+  });
+
+  it('keeps off the water, plants nothing without an embankment, and is the same every time', () => {
+    expect(scrub.every((h) => !onWater(h.position[0]))).toBe(true);
+    const noEmbankment = plans.map((p) => ({ ...p, pieces: p.pieces.filter((q) => q.role !== 'embankment') }));
+    expect(embankmentScrub(noEmbankment, onWater)).toEqual([]);
+    fc.assert(
+      fc.property(fc.double({ min: 3, max: 14, noNaN: true }), fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), (deck, rot) => {
+        const p = planBridgeRamps([span({ carriage: 'road', rotationY: rot })], river(), spans([deck, deck]));
+        expect(embankmentScrub(p, onWater)).toEqual(embankmentScrub(p, onWater));
+      }),
+      { numRuns: 20 },
+    );
   });
 });
