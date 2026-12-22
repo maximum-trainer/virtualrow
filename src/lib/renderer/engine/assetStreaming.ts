@@ -68,7 +68,7 @@ import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { createDecodeReuse } from './decodeReuse';
-import { createKitAlbedoCache, loadKitAlbedo } from './kitTextureLoader';
+import { createKitAlbedoCache, loadKitAlbedo, withLeafPhotoAtlas } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
 import { farRungSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
@@ -185,6 +185,8 @@ export interface SceneryLoaderDeps {
   pylon?: boolean | undefined;
   /** `far-cards` — a card tree's far rung from its card build. */
   farCards?: boolean | undefined;
+  /** `leaf-photo` — the card trees read the leaf atlas stamped with photographed leaves. */
+  leafPhoto?: boolean | undefined;
   /** How many instances the route places of a model, for its slots (`routeModelSlots`). */
   instanceCountFor?: ((id: string) => number) | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
@@ -467,7 +469,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
   // Shared by image URL: every tree of a bark family, and every card tree's
   // leaf atlas, is one texture.
-  const kitAlbedos = createKitAlbedoCache((glbUrl, ref) => loadKitAlbedo(device, glbUrl, ref));
+  const kitAlbedos = createKitAlbedoCache((glbUrl, ref) => loadKitAlbedo(device, glbUrl, deps.leafPhoto === true ? withLeafPhotoAtlas(ref) : ref));
   let kitTexturesReleased = false;
   const registerSceneryModel = (id: string, decoded: DecodedSceneryLods, revealAt?: number): void => {
     // #846 FR5 — a model whose material points at a texture draws with it
