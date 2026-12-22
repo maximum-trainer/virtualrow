@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13492384,
+  "totalBytes": 13492324,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -8522,7 +8522,7 @@
     "scull-female": {
       "path": "assets/boat/scull-female.glb",
       "bytes": 300988,
-      "triangles": 41444,
+      "triangles": 41440,
       "compressed": true,
       "footprint": {
         "minX": -0.0028,
@@ -8537,13 +8537,13 @@
       },
       "lod0_hq": {
         "path": "assets/boat/scull-female.lod0_hq.glb",
-        "bytes": 665956,
+        "bytes": 665924,
         "triangles": 140176
       }
     },
     "scull-male": {
       "path": "assets/boat/scull-male.glb",
-      "bytes": 302728,
+      "bytes": 302668,
       "triangles": 41782,
       "compressed": true,
       "footprint": {
@@ -8559,7 +8559,7 @@
       },
       "lod0_hq": {
         "path": "assets/boat/scull-male.lod0_hq.glb",
-        "bytes": 678044,
+        "bytes": 677984,
         "triangles": 142028
       }
     },
