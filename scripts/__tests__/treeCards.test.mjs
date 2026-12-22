@@ -138,6 +138,25 @@ describe('treeGen', () => {
     expect(barkMesh(growSkeleton(oak, 2)).uvs).toBeUndefined();
   });
 
+  // `far-cards` + `scrub-far` — at 200 m and out a stem's 9 sides read as
+  // 4: the alder scrub's many stems were 540 of its 800 triangles.
+  it('caps a far rung\'s stems at maxSides: same stems, four sides each', () => {
+    expect(FAR_CARDS_RUNG.maxSides).toBe(4);
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 60 }), (seed) => {
+        const skeleton = growSkeleton(oak, seed);
+        const opts = { minRadius: FAR_CARDS_RUNG.minRadius, trunkMinRadius: FAR_CARDS_RUNG.trunkMinRadius };
+        const full = barkMesh(skeleton, opts);
+        const capped = barkMesh(skeleton, { ...opts, maxSides: FAR_CARDS_RUNG.maxSides });
+        // Two rings of five vertices and eight triangles per stem.
+        const stems = capped.positions.length / 3 / 10;
+        expect(capped.indices.length / 3).toBe(stems * 8);
+        expect(capped.indices.length).toBeLessThan(full.indices.length);
+      }),
+      { numRuns: 40 },
+    );
+  });
+
   it('sheds the thin twigs from a lighter rung', () => {
     const skeleton = growSkeleton(oak, 9);
     const fine = barkMesh(skeleton, { minRadius: RUNGS['.lod0_hq'].minRadius });
