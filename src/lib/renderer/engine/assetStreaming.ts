@@ -97,6 +97,12 @@ export const BOAT_SCULL_PREFIX = 'boat-scull';
 /** #713 D2a — the other crew's scull, drawn only for fleet members. */
 export const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
 export const COURSE_FURNITURE_MAX_INSTANCES = 1024;
+/**
+ * Instance slots for a route model the route places `count` of. At a flat
+ * 1024, `setInstances` drew only the first 1024 of a longer list: on a 20 km
+ * course the reed margin (2868 pieces) stopped about 7 km in.
+ */
+export const routeModelSlots = (count: number): number => Math.max(COURSE_FURNITURE_MAX_INSTANCES, Math.ceil(count));
 
 /**
  * #688 — the sceneryMeshPass's shadow-depth loop iterates every
@@ -171,6 +177,8 @@ export interface SceneryLoaderDeps {
   pylon?: boolean | undefined;
   /** `far-cards` — a card tree's far rung from its card build. */
   farCards?: boolean | undefined;
+  /** How many instances the route places of a model, for its slots (`routeModelSlots`). */
+  instanceCountFor?: ((id: string) => number) | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
   barkNatural?: boolean | undefined;
   /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
@@ -445,7 +453,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       ...rungAo(decoded, deps.bakedAo === true),
       ...(decoded.albedo ? { textured: true } : {}),
       baseColor: decoded.baseColor,
-      maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
+      maxInstances: routeModelSlots(deps.instanceCountFor?.(id) ?? 0),
       castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
       // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
       cullCellMetres: INSTANCE_CELL_METRES,
