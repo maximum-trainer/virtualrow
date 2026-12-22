@@ -244,7 +244,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       : id === TREELINE_MODEL_ID
         ? treelineFarDistances()
         : // A terrace row switches where one of its houses would.
-          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7);
+          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
