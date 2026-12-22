@@ -3118,6 +3118,10 @@ Surveyed on the lake (course 237, ten phone points, sv237n) with and
 without the three (`scrub-far`, `low-far-trees`, `water-ssr-sides`): no
 page errors, 0-0.8 % of pixels change, -0.01 to +0.06 ms; at 0.35 the
 scrub fills the banks by the bridge where single trees stood.
+On the low tier (sv237l, sv237l2): `low-far-trees` turns the bare banks
+either side of the bridge at 0.35 into woods for +3.5k triangles, GPU
+within noise. With `far-cards` pinned on low it is +65k and +0.065 ms,
+but `far-cards` starts at medium, so only a pinned lab set meets that.
 
 ### The GPU specs, run on the laptop (2026-12-22)
 
