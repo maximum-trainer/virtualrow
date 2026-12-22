@@ -9,6 +9,10 @@ import {
   vignette,
   type Lut3D,
 } from '../postFxMath';
+import { bloomPyramid } from '../postFxMath';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
 
 const neutralLut: Lut3D = { pixels: buildNeutralLutPixels(32), size: 32 };
 
@@ -177,5 +181,35 @@ describe('shadow lift (low-sun-lift)', async () => {
         expect(b).toBeGreaterThanOrEqual(a - 1e-12);
       }),
     );
+  });
+});
+
+// `bloom-quarter` — the pyramid starts at a quarter of the frame: the first
+// down-pass's four bilinear taps cover a 4x4 box instead of point-sampling a
+// 2x2 one, one level fewer keeps the widest glow's reach, and the strength
+// takes back the copy the dropped level added (phone bloom 0.12-0.14 ms, pfx2).
+describe('bloomPyramid', () => {
+  it('is the half-resolution pyramid as before without the flag', () => {
+    expect(bloomPyramid(6, false)).toEqual({ firstDivisor: 2, firstTapScale: 1, levels: 6, strengthScale: 1 });
+  });
+
+  it('starts at a quarter with taps one texel out, a level fewer and the energy kept', () => {
+    const p = bloomPyramid(6, true);
+    expect(p).toEqual({ firstDivisor: 4, firstTapScale: 2, levels: 5, strengthScale: 6 / 5 });
+    // The smallest level is the same size as before: the glow reaches as far.
+    expect(p.firstDivisor * 2 ** (p.levels - 1)).toBe(2 * 2 ** 5);
+  });
+
+  it('reaches the down shader and postFx, which size the first level by it', () => {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const shader = fs.readFileSync(path.join(dir, '../../passes/bloomDown.wgsl'), 'utf8');
+    expect(shader).toContain('vec2<f32>(0.5, 0.5) * max(uBloom.tapScale, 1.0) / dims');
+    const post = fs.readFileSync(path.join(dir, '../postFx.ts'), 'utf8');
+    expect(post).toContain("const d = i === 0 ? pyramid.firstDivisor : 2;");
+    expect(post).toContain('b[3] = bright ? pyramid.firstTapScale : 1;');
+  });
+
+  it('keeps at least two levels', () => {
+    expect(bloomPyramid(2, true).levels).toBe(2);
   });
 });

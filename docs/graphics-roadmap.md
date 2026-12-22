@@ -1974,6 +1974,21 @@ Added later the same day: `glass-variety` (GPU unchanged, gv2) and
 `kit-launch-hull` (unchanged, fewer triangles than the box, lh2) join
 this group as they are.
 
+**2a. Added 2026-12-22: performance rungs and two water fixes.**
+
+| Flag | minTier | What it does | Cost |
+|---|---|---|---|
+| `lod-by-size` | basic | Small card shrubs take their light rung sooner | -0.11 ms phone start, pixel-identical |
+| `treeline-far` | basic | Treeline strips past 400 m draw as a row of crowns | -0.14 ms phone start, pixel-identical |
+| `building-far` | basic | Far OSM buildings draw as walls and a roof where the outline fits | -18 % phone low, -5 to -15 % desktop; A/B ab-33 |
+| `water-short-crests` | low | The river's parallel stripes of sky break into patches | +0.02 ms; A/B ab-32 |
+| `water-ssr-low` | basic | The low tiers' water mirrors the bank, not the sky alone | +0.14 ms phone low; A/B ab-34 |
+| `bloom-quarter` | basic | The bloom pyramid starts at a quarter of the frame | -0.035 to -0.046 ms, no visible change |
+
+The first two change no pixel and could go to group 1. `water-ssr-low`
+spends half of what `building-far` saves on the low tier, so the two are
+best decided together.
+
 **2b. `osm-terraces`: a look fix with a real cost, proposed from `high`.**
 It fixes the stretched OSM buildings (on the Charles demo the median
 building drew 1.9x as wide as the model against its height; with it
@@ -2647,6 +2662,17 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 237 chase survey): +0.000 / +0.005 / +0.035 / +0.008 ms at 25 / 55 / 75 /
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
+
+### Bloom from a quarter of the frame (`bloom-quarter`, 2026-12-22, pfx1-3, bq1)
+
+Post-FX was the phone's second-largest pass (0.28 ms of 1.29 on phone low).
+TAA is 0.07 of it; bloom 0.12-0.14 (with the pyramid skipped, pfx2), and
+most of that is the largest levels: six levels down to four saved 0.03 ms
+(pfx3). The flag starts the pyramid at a quarter of the frame, the first
+pass's four taps a texel out so they average a 4x4 box, with one level
+fewer and the strength scaled by 6/5 to keep the glow's energy and reach.
+Post-FX -0.034 to -0.046 ms on every shot (phone low -3 % GPU); the frames
+differ only by single dots along leaf and window edges.
 
 ### Reflections on the low tiers (`water-ssr-low`, 2026-12-22, ssrl1)
 
