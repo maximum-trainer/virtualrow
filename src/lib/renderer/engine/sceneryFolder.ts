@@ -75,7 +75,7 @@ export const sceneryAssetDirFor = (
   facades = false,
   ridges = false,
   treeline: boolean | 'cards' = false,
-  woodhill = false,
+  woodhill: boolean | 'cards' = false,
   bridgeDetail = false,
   launchHull = false,
 ): string => {
@@ -90,6 +90,8 @@ export const sceneryAssetDirFor = (
   // `treeline-cards`: leaf cards over solid cores (scripts/build-treeline-cards.mjs).
   if (treeline === 'cards' && TREELINE_IDS.has(id)) return 'backdrop/treeline-cards';
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
+  // `woodhill-cards`: leaf cards over solid cores (scripts/build-woodhill-cards.mjs).
+  if (woodhill === 'cards' && WOODHILL_IDS.has(id)) return 'backdrop/woodhill-cards';
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
   if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';

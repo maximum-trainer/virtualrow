@@ -100,6 +100,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'baked-ao',
   'embankment-scrub',
   'water-glint-crests',
+  'woodhill-cards',
   'relief-wooded',
   'water-open-edges',
   'wake-natural',
@@ -324,6 +325,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
+  },
+  'woodhill-cards': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Wooded hills read as a wood of leaves, not a pile of smooth green balls',
   },
   'water-glint-crests': {
     minTier: 'low',
@@ -569,6 +576,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'baked-ao': partial['baked-ao'] === true,
   'embankment-scrub': partial['embankment-scrub'] === true,
   'water-glint-crests': partial['water-glint-crests'] === true,
+  'woodhill-cards': partial['woodhill-cards'] === true,
   'water-open-edges': partial['water-open-edges'] === true,
   'relief-wooded': partial['relief-wooded'] === true,
   'wake-natural': partial['wake-natural'] === true,
