@@ -2338,6 +2338,15 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   (~95 ms) and the layout (~130 ms) sharing one task; splitting them means
   laying the course out one task after the mount, which leaves `route` null
   for that task. Open decision.
+- `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
+  hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
+  predates the atlas growing from three to eight species (#917, 28 Nov);
+  pools are one species × chunk. At that frame four chunks of the common
+  species are in view, plus single trees of five rare species near chunk 11;
+  three of the ten pools cull to zero trees and draw nothing. Merging
+  species into one pool per chunk would meet the budget (species is per
+  instance in the metadata) but loses the per-species drawn count #1184 FR6
+  reports. Open decision: the budget, or the merge.
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
   statistics, for a second opinion that is not hand-picked. **Tried (2026-12-21),
   not adopted:** `pyiqa` 0.1.17 on CPU torch 2.16 (CLIP-IQA no longer loads:
