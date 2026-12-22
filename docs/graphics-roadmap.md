@@ -2406,6 +2406,8 @@ desktop bridge shots, 137k triangles. The phones see no change: scrub draws
 to 250 m and the phone shots' bridge is beyond it. Still bare there: the
 low-tier phone's view of the far approaches.
 
+Frame pacing with it, 55 flags (pace26): 5/5.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
