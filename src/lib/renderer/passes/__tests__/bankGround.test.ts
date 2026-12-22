@@ -47,6 +47,7 @@ const makeCtx = () => {
     setBindGroup: vi.fn(),
     setVertexBuffer: vi.fn(),
     setIndexBuffer: vi.fn(),
+    setViewport: vi.fn((...v: number[]) => calls.push(`viewport:${v.join(',')}`)),
     drawIndexed: vi.fn((n: number) => calls.push(`draw:${n}`)),
     end: vi.fn(),
   };
@@ -54,6 +55,8 @@ const makeCtx = () => {
     encoder: { beginRenderPass: vi.fn(() => pass) },
     swapView: {},
     depthView: {},
+    width: 640,
+    height: 360,
   };
   return { ctx: ctx as never, calls };
 };
@@ -89,6 +92,29 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
     expect(ground).toBeGreaterThanOrEqual(0);
     expect(bank).toBeGreaterThan(ground);
     expect(calls.filter((c) => c.startsWith('draw:')).length).toBe(2);
+  });
+
+  it('groundLast: the ground draws from its own pass, only where the depth is still clear', async () => {
+    const { device, pipelines } = makeDevice();
+    const pass = await createBankPass({ ...opts(device), groundLast: true });
+    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
+    expect(ground.depthStencil).toMatchObject({ depthWriteEnabled: false, depthCompare: 'less-equal' });
+    const strips = makeCtx();
+    pass.encode(strips.ctx);
+    expect(strips.calls).not.toContain('pipeline:bank-ground');
+    const after = makeCtx();
+    pass.groundPass!.encode(after.ctx);
+    // The [1, 1] depth range is what stops it fighting the water 0.1 m below.
+    expect(after.calls).toEqual(['viewport:0,0,640,360,1,1', 'pipeline:bank-ground', 'draw:6']);
+    pass.dispose();
+    const gone = makeCtx();
+    pass.groundPass!.encode(gone.ctx);
+    expect(gone.calls).toEqual([]);
+  });
+
+  it('has no separate ground pass by default', async () => {
+    const { device } = makeDevice();
+    expect((await createBankPass(opts(device))).groundPass).toBeNull();
   });
 
   it('fades by alpha, so ground, bank and water all blend into the sky behind', async () => {
@@ -309,38 +335,21 @@ describe('vs_ground hides the land seen from below', () => {
 
 // `ground-late` — the land plane was shaded under the whole river, then the
 // water drew over it: 0.21 of 2.47 ms on the phone chase (reports/gfx/pt1).
-// Late, it sits on the far plane and fills only what nothing else drew.
+// The flag now turns on dev's late ground (`groundLast`, #1649) at every
+// tier; `rideScene` passes `leanPasses || ground-late`.
 describe('ground-late', () => {
-  const late = (device: GPUDevice) => ({ ...opts(device), graphics: { 'ground-late': true } as never });
-
   it('leaves the ground out of the bank pass and draws it in its own pass', async () => {
     const { device } = makeDevice();
-    const pass = await createBankPass(late(device));
+    const pass = await createBankPass({ ...opts(device), groundLast: true });
     const { ctx, calls } = makeCtx();
     pass.encode(ctx);
     expect(calls).not.toContain('pipeline:bank-ground');
     expect(calls).toContain('pipeline:bank');
     expect(pass.groundPass).not.toBeNull();
-    const after = makeCtx();
-    pass.groundPass!.encode(after.ctx);
-    expect(after.calls).toEqual(['pipeline:bank-ground', `draw:${6}`]);
   });
 
-  it('tests depth on the far plane, so only uncovered pixels shade, and writes none', async () => {
-    const { device, pipelines } = makeDevice();
-    await createBankPass(late(device));
-    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
-    expect(ground.vertex.entryPoint).toBe('vs_ground_late');
-    expect(ground.depthStencil.depthWriteEnabled).toBe(false);
-    expect(ground.depthStencil.depthCompare).toBe('less-equal');
-    const wgsl = read('bank.wgsl');
-    const vs = wgsl.slice(wgsl.indexOf('fn vs_ground_late'));
-    expect(vs.slice(0, vs.indexOf('\n}'))).toMatch(/out\.pos\.z = out\.pos\.w/);
-  });
-
-  it('has no ground pass without the flag', async () => {
-    const { device } = makeDevice();
-    expect((await createBankPass(opts(device))).groundPass).toBeNull();
+  it('is no longer a vertex entry point of its own', () => {
+    expect(read('bank.wgsl')).not.toContain('vs_ground_late');
   });
 });
 

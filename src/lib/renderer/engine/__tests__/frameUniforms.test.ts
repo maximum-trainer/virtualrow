@@ -76,12 +76,12 @@ describe('createFrameUniforms', () => {
     };
     // The conditions' bias is untouched; the lift rides as a shadow lift,
     // so the bright sky is not pushed into the tone curve's shoulder.
+    // Since #1649 every tier meters (`drawAutoExposure`), so the flag lifts
+    // nothing; `lowSunLiftEv` itself still lifts a tier that would not.
     expect(biasFor('low', false)).toEqual([golden.exposureBias, 0]);
-    const [bias, lift] = biasFor('low', true);
-    expect(bias).toBeCloseTo(golden.exposureBias, 9);
-    expect(lift).toBeCloseTo(lowSunLiftEv(golden.sunElevationDeg, false), 9);
-    expect(lift).toBeGreaterThan(0.3);
+    expect(biasFor('low', true)).toEqual([golden.exposureBias, 0]);
     expect(biasFor('high', true)).toEqual([golden.exposureBias, 0]);
+    expect(lowSunLiftEv(golden.sunElevationDeg, false)).toBeGreaterThan(0.3);
   });
 
   it('writes the frame block with the eye as its camera position', () => {
@@ -114,6 +114,28 @@ describe('createFrameUniforms', () => {
     expect(shadowStage.payload.cascades[0]!.refresh).toBe(true);
     uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 1);
     expect(shadowStage.payload.cascadeCount).toBe(Math.max(1, all - 1));
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('writes no cascades at a tier where nothing casts, once', () => {
+    const { uniforms, writes, telemetry } = build('low');
+    const shadowStage = stage();
+    uniforms.bind({
+      postFx: { setExposureBias: () => undefined },
+      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
+      shadowStage,
+    });
+    writes.mockClear();
+    const shoot = (): void => uniforms.writeShadows(vec3(0, 3, 6), vec3(0, 0, -10), vec3(0, 1, 0), 1, 800, 600, NO_INSETS, 0);
+    shoot();
+    shoot();
+    expect(shadowStage.payload.cascadeCount).toBe(0);
+    expect(telemetry.shadows.cascades).toBe(0);
+    const shadowWrites = writes.mock.calls.filter(([buffer]) => buffer === uniforms.shadowUniformsBuf);
+    expect(shadowWrites).toHaveLength(1);
+    // The water's canopy shade still starts at the shadow distance, not at the camera.
+    expect(new Float32Array(shadowWrites[0]![2] as unknown as ArrayLike<number>)[64]).toBe(400);
     uniforms.dispose();
     releaseTelemetry();
   });
