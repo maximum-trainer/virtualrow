@@ -2264,7 +2264,7 @@ The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
 specs were run on the laptop (Vulkan, system Chromium, no retries).
 13 failures were the machine: those specs launch Playwright's own headless
 shell, which is not installed here (`npx playwright install
-chromium-headless-shell`). Of the rest, four were stale or flaky specs,
+chromium-headless-shell`; installed, all 13 pass, one skips). Of the rest, four were stale or flaky specs,
 fixed on this branch: `webgpu-bridge-traverse` and `webgpu-water-shadow`
 expected the invented Charles arches the real crossings superseded
 (d3a0becc, 30315a95); `webgpu-ride-conditions` read the WebGPU canvas
