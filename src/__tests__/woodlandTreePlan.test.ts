@@ -16,6 +16,20 @@ const plan = (features: LandCoverFeature[], over: Partial<Parameters<typeof plan
   planWoodlandTrees({ features, course: COURSE, density: 0.5, regionTrees: ['e04-english-oak'], max: 10_000, ...over });
 
 describe('planWoodlandTrees (#764 FR5)', () => {
+  // #729 FR6 — a wood wholly past the reach plants nothing, so its lattice
+  // is not walked: an 18 x 18 km forest 2 km off was most of the layout's
+  // point-in-ring tests on a ride start.
+  it('skips a wood out of reach without walking its lattice', () => {
+    const far = wood(rect(2000, 20000, -9000, 9000));
+    const t0 = performance.now();
+    expect(plan([far])).toEqual([]);
+    expect(performance.now() - t0).toBeLessThan(50);
+    // One corner within reach still plants there, and only there.
+    const reaching = plan([wood(rect(WOODLAND_TREE_REACH_M - 50, 8000, -3000, 3000))]);
+    expect(reaching.length).toBeGreaterThan(0);
+    for (const t of reaching) expect(t.distance).toBeLessThanOrEqual(WOODLAND_TREE_REACH_M);
+  });
+
   // Parkland: a park or cemetery is open grass under scattered trees, not a wood.
   it('plants a park or cemetery with scattered trees, far sparser than a wood', () => {
     const area = rect(100, 300, -200, 200);
