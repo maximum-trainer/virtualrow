@@ -125,9 +125,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // `sky-sun-world` — the disc and halo where this pixel's world ray meets
     // the sun, as the model path draws them: the sun stays put as the camera
     // turns, round on any screen, and high at midday.
-    let ray = viewRay(in.ndc);
-    let disc = smoothstep(0.99996, 0.99999, dot(ray, sunDir)) * step(0.0, ray.y);
-    let halo = pow(max(dot(ray, sunDir), 0.0), 600.0) * 0.35;
+    let sunRay = viewRay(in.ndc);
+    let disc = smoothstep(0.99996, 0.99999, dot(sunRay, sunDir)) * step(0.0, sunRay.y);
+    let halo = pow(max(dot(sunRay, sunDir), 0.0), 600.0) * 0.35;
     col = col + lighting.sunDisc.rgb * (disc * 4.0 + halo) * lighting.ambient.w;
   } else {
     // Cheap sun disc as before: scale the sun's XY by a soft radius. A spot

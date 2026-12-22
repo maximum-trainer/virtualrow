@@ -12,7 +12,7 @@
   import { drawForceCurvePanel } from './forceCurvePanelDraw';
 
   interface Props {
-    /** The latest completed stroke's force curve (Newtons). Null before any stroke arrives. */
+    /** The latest completed stroke's force curve (Newtons or relative samples). Null before any stroke arrives. */
     curve: readonly number[] | null;
     /** Panel is hidden when false. */
     enabled?: boolean;

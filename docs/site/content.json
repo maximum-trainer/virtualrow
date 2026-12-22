@@ -1,8 +1,8 @@
 {
-  "$comment": "Source of truth for the marketing site (#1258 FR4, D1-b). The prerendered SvelteKit routes under src/routes/(site)/ render it at build time; the Pages deploy publishes them at /virtualrow/ (index.html, developers.html). docs/evolution/milestones.json drives evolution.html (#1257). Placeholders in {braces} are filled from the code: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}, and from src/lib/domain/race.ts {maxLanes}, {maxHeadEntries}, {headGapS}. A racing claim lists the code that backs it in `backedBy` (\"path#text the file must contain\"); the content test fails when that text is gone (#1444 FR7). Links are absolute (/virtualrow/...) because the pages are built under the app's base path and published at the site root.",
+  "$comment": "Source of truth for the marketing site (#1258 FR4, D1-b). The prerendered SvelteKit routes under src/routes/(site)/ render it at build time; the Pages deploy publishes them at /virtualrow/ (index.html, developers.html). docs/evolution/milestones.json drives evolution.html (#1257). Placeholders in {braces} are filled from the code: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}, and from src/lib/domain/race.ts {maxLanes}, {maxHeadEntries}, {headGapS}. A racing or rower-support claim lists the code that backs it in `backedBy` (\"path#text the file must contain\"); the content test fails when that text is gone (#1444 FR7). Links are absolute (/virtualrow/...) because the pages are built under the app's base path and published at the site root.",
   "site": {
     "title": "VirtualRow: row real water routes in 3D, in your browser",
-    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5 or an FTMS rower, follow your intervals.icu workout, race other rowers or your ghost, and upload the result. Free with an intervals.icu account.",
+    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5, a WaterRower SmartRow or an FTMS rower, follow your intervals.icu workout, race other rowers or your ghost, and upload the result. Free with an intervals.icu account.",
     "socialImage": "/virtualrow/screenshot-rower-3d-golden-canvas.png",
     "socialImageAlt": "A single scull at golden hour in VirtualRow, with the live rowing HUD",
     "canonical": "https://maximum-trainer.github.io/virtualrow/",
@@ -43,7 +43,7 @@
   "hero": {
     "badge": "Free · Open source · Runs in Chrome and Edge",
     "headline": "Row real water,<br/>from your living room",
-    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5 or any FTMS rower, follow today's intervals.icu workout, race other rowers side by side and keep every stroke. Start with the {demoRouteName} demo ({demoRouteKm} km).",
+    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5, a WaterRower SmartRow or any FTMS rower, follow today's intervals.icu workout, race other rowers side by side and keep every stroke. Start with the {demoRouteName} demo ({demoRouteKm} km).",
     "primary": {
       "href": "/virtualrow/app/",
       "label": "Row the Charles demo"
@@ -69,7 +69,7 @@
       {
         "icon": "bluetooth",
         "title": "Your own rower",
-        "body": "Pair a Concept2 PM5 or any FTMS rowing machine over Bluetooth in a couple of clicks. Your pace, rate, power and heart rate drive the boat."
+        "body": "Pair a Concept2 PM5, a WaterRower SmartRow or any FTMS rowing machine over Bluetooth in a couple of clicks. Your pace, rate, power and heart rate drive the boat."
       },
       {
         "icon": "map",
@@ -112,7 +112,7 @@
       },
       {
         "title": "Pair your rower",
-        "body": "Wake your PM5 or FTMS rower and connect it over Bluetooth. No rower? The demo rows with simulated data."
+        "body": "Wake your PM5, SmartRow or FTMS rower and connect it over Bluetooth. No rower? The demo rows with simulated data."
       },
       {
         "title": "Pick a route",
@@ -252,7 +252,11 @@
       },
       {
         "q": "Which rowers work?",
-        "a": "Concept2 RowErgs (Model D, E and Dynamic) with a PM5 monitor, and rowing machines that speak Bluetooth FTMS. A Bluetooth heart-rate strap is optional."
+        "a": "Concept2 RowErgs (Model D, E and Dynamic) with a PM5 monitor, WaterRowers fitted with a SmartRow pulley, and rowing machines that speak Bluetooth FTMS. A Bluetooth heart-rate strap is optional. VirtualRow talks to the SmartRow pulley directly, so close the SmartRow app first; those rows don't sync back to it, and its force graph shows the shape of each stroke rather than calibrated newtons.",
+        "backedBy": [
+          "src/lib/ui/DeviceSetup.svelte#{ type: 'smartrow', label: 'SmartRow' }",
+          "src/lib/ui/SmartRowDevice.svelte#Close the SmartRow app and pull the handle to wake the pulley."
+        ]
       },
       {
         "q": "Does it work on phones and tablets?",
@@ -297,7 +301,7 @@
         },
         {
           "title": "A Bluetooth rower",
-          "body": "A Concept2 PM5 or any FTMS rowing machine. A heart-rate strap is optional."
+          "body": "A Concept2 PM5, a WaterRower with a SmartRow pulley, or any FTMS rowing machine. A heart-rate strap is optional."
         }
       ]
     }

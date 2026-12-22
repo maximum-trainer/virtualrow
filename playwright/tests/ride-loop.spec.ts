@@ -15,6 +15,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import * as fs from 'fs';
+import { openDevices, closeDevices } from '../utils/devices';
 // Mirrors `RideLoopTargetKind` in src/lib/ui/rideLoop.ts without crossing the
 // Playwright tsconfig include boundary.
 type RideLoopTargetKind = 'route' | 'distance' | 'time' | 'free';
@@ -106,6 +107,7 @@ async function startRow(page: Page): Promise<void> {
   await page.addInitScript({ content: initScript });
   await page.goto('./');
 
+  await openDevices(page);
   await page.click('button:has-text("Connect PM5")');
   await waitForPM5Connected(page);
 
@@ -117,6 +119,7 @@ async function startRow(page: Page): Promise<void> {
     (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForHRConnected(page);
+  await closeDevices(page);
 
   // #955 moved the loop panel into the route-config dialog: open the dialog
   // via the route title briefly to verify the seeded state applied, then

@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #255 — the default route renders and runs correctly at low, auto and
@@ -120,6 +121,7 @@ async function waitForDeviceConnected(page: Page, deviceLabel: string) {
 
 /** Copied from route-performance-budgets.spec.ts, which is where it works. */
 async function connectHardwareAndStart(page: Page) {
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
@@ -130,6 +132,7 @@ async function connectHardwareAndStart(page: Page) {
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
 
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
   await page.evaluate(() => {

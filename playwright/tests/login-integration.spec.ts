@@ -116,6 +116,31 @@ test.describe('login integration: OAuth callback flow', () => {
   );
 
   test(
+    'after sign-in the rower lands on the Routes map, not an empty "Pick a route" page',
+    async ({ page }) => {
+      await setupCallbackNavigation(
+        page,
+        {
+          access_token: 'mock-access-token',
+          refresh_token: 'mock-refresh-token',
+          expires_in: 3600,
+          token_type: 'Bearer',
+          athlete_id: 'i12345',
+        },
+        { id: 'i12345', firstname: 'Integration', lastname: 'Tester', email: 'integration@example.com' },
+      );
+
+      await expect(page.locator('.auth-user-trigger')).toBeVisible({ timeout: 15_000 });
+      await expect(page).toHaveURL(/\/search\/?$/, { timeout: 15_000 });
+      await expect(page.getByTestId('route-pick-cta')).toHaveCount(0);
+
+      // The Row tab with no route chosen goes back to the map, too.
+      await page.goto('./');
+      await expect(page).toHaveURL(/\/search\/?$/, { timeout: 15_000 });
+    },
+  );
+
+  test(
     'happy path: numeric athlete_id in token (as returned by intervals.icu) → 404 on numeric path → 200 on i-prefixed path → authenticated',
     async ({ page }) => {
       // Reproduces the reported 405 bug: intervals.icu returns athlete_id as an integer.

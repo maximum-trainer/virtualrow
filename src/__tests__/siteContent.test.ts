@@ -17,6 +17,7 @@ import { loadSiteData, sized } from '../lib/site/siteData.server';
 import { FAVICON_HREF, ICONS, LEGACY_ANCHORS_JS, MODAL_JS } from '../lib/site/siteStatic';
 import { KNOWN_TIERS } from '../lib/renderer/engine/shadowConfig';
 import { HEAD_START_INTERVAL_S, MAX_HEAD_ENTRIES, MAX_LANES } from '../lib/domain/race';
+import type { RowerType } from '../lib/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -151,5 +152,31 @@ describe('racing claims are tied to the code they describe (#1444 FR7 / AC6)', (
     // No hand-typed copy of those numbers next to the words they count.
     const copy = JSON.stringify(raw);
     expect(copy).not.toMatch(new RegExp(`\\b${MAX_LANES} lanes|\\b${MAX_HEAD_ENTRIES} crews|\\b${HEAD_START_INTERVAL_S} s apart`));
+  });
+});
+
+describe('the rowers the site names are the rowers the app pairs', () => {
+  const raw = JSON.parse(readFileSync(join(process.cwd(), 'docs/site/content.json'), 'utf8')) as ReturnType<typeof loadSiteData>['content'];
+  /** A new RowerType fails to compile here until the site says how it is named. */
+  const SITE_NAME: Record<RowerType, RegExp> = { pm5: /\bPM5\b/, ftms: /\bFTMS\b/, smartrow: /\bSmartRow\b/ };
+  const faq = raw.faq.items.find((f) => f.q === 'Which rowers work?');
+  const requirement = raw.faq.requirements.items.find((r) => r.title === 'A Bluetooth rower');
+  const places = [
+    { where: 'site description', text: raw.site.description },
+    { where: 'hero', text: raw.hero.sub },
+    { where: 'card "Your own rower"', text: raw.features.cards.find((c) => c.title === 'Your own rower')?.body ?? '' },
+    { where: 'step "Pair your rower"', text: raw.how.steps.find((s) => s.title === 'Pair your rower')?.body ?? '' },
+    { where: 'FAQ "Which rowers work?"', text: faq?.a ?? '' },
+    { where: 'requirement "A Bluetooth rower"', text: requirement?.body ?? '' },
+  ];
+
+  it('every place that lists rowers names each rower type', () => {
+    for (const { where, text } of places) {
+      for (const [type, name] of Object.entries(SITE_NAME)) expect(text, `${where} names ${type}`).toMatch(name);
+    }
+  });
+
+  it('the rowers FAQ names the device setup that offers them', () => {
+    expect(faq?.backedBy?.some((a) => a.startsWith('src/lib/ui/DeviceSetup.svelte#'))).toBe(true);
   });
 });

@@ -4,6 +4,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import RowHud from '../lib/ui/RowHud.svelte';
 import type { FullscreenControl } from '../lib/ui/fullscreenControl';
 import { CameraViewStore, CAMERA_VIEW_STORAGE_KEY } from '../lib/ui/cameraView.svelte';
+import { StrokeLog } from '../lib/domain/strokeLog';
+import { ReadingNormaliser } from '../lib/domain/rowReading';
+import { STROKE_PANEL_KEY } from '../lib/adapters/strokePanelPreferenceStore';
 
 const fullscreen = (over: Partial<FullscreenControl> = {}): FullscreenControl => ({
   active: false,
@@ -42,19 +45,32 @@ describe('RowHud.svelte', () => {
     setViewport(1280);
   });
 
+  // #1631 FR1/AC1 — the bottom tile strip is gone; the numbers head the strokes overlay.
+  it('renders no bottom tile strip, only the Pause / End bar', () => {
+    const { container } = render(RowHud, props());
+    expect(container.querySelector('.activity-stats-grid')).toBeNull();
+    expect(container.querySelector('.activity-stat-card')).toBeNull();
+    expect(container.querySelector('.row-hud-strip .btn-end-workout')).not.toBeNull();
+  });
+
+  it('heads the strokes overlay with the numbers (#1631 FR2)', () => {
+    const { getByTestId } = render(RowHud, props());
+    expect(getByTestId('stroke-panel').contains(getByTestId('stroke-panel-headline'))).toBe(true);
+  });
+
   it('shows all six stat tiles on a wide stage', () => {
     setViewport(1280);
     const { container } = render(RowHud, props());
-    const labels = [...container.querySelectorAll('.activity-stat-label')].map((n) => n.textContent);
+    const labels = [...container.querySelectorAll('.stroke-headline-label')].map((n) => n.textContent);
     expect(labels).toEqual(['Split (/500m)', 'SPM', 'Power (W)', 'Heart Rate (bpm)', 'Meters', 'Time']);
   });
 
-  it('drops to four tiles on a phone-width stage', () => {
+  it('shows the phone four and the elapsed time on a phone-width stage', () => {
     setViewport(390);
     const { container } = render(RowHud, props());
-    const labels = [...container.querySelectorAll('.activity-stat-label')].map((n) => n.textContent);
-    // #1251 FR4 — short labels on a phone so none wraps inside a word.
-    expect(labels).toEqual(['Split (/500m)', 'SPM', 'HR (bpm)', 'Meters']);
+    const labels = [...container.querySelectorAll('.stroke-headline-label')].map((n) => n.textContent);
+    // #1251 FR4 — short labels on a phone so none wraps inside a word. #1631 FR2 — time always.
+    expect(labels).toEqual(['Time', 'Split (/500m)', 'SPM', 'HR (bpm)', 'Meters']);
   });
 
   // #1251 D1 — the rower picks the phone tiles, so the grid is told how many
@@ -62,12 +78,13 @@ describe('RowHud.svelte', () => {
   it('tells the grid how many tiles it holds', () => {
     setViewport(390);
     const { container } = render(RowHud, props({ layout: { wide: null, narrow: ['split', 'spm', 'hr'] } }));
-    expect(container.querySelector('.activity-stats-grid')?.getAttribute('data-count')).toBe('3');
+    // Time and distance join the picked three (#1631 FR2).
+    expect(container.querySelector('.stroke-headline')?.getAttribute('data-count')).toBe('5');
   });
 
   it('formats each live number for its tile', () => {
     const { container } = render(RowHud, props());
-    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
     // split 2:00, spm 28, power 187, hr 150, distance rounds 1234.6 -> 1235, time 1:05
     expect(values).toEqual(['2:00', '28', '187', '150', '1235', '1:05']);
   });
@@ -77,11 +94,52 @@ describe('RowHud.svelte', () => {
       RowHud,
       props({ paceSecondsPer500: null, strokeRate: null, power: null, heartRate: null }),
     );
-    const values = [...container.querySelectorAll('.activity-stat-value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
     expect(values[0]).toBe('--:--'); // split
     expect(values[1]).toBe('--'); // spm
     expect(values[2]).toBe('--'); // power
-    expect(values[3]).toBe('--'); // hr
+    // #1631 FR2 — no heart-rate tile until a heart rate arrives.
+    expect(container.querySelector('[data-metric="hr"]')).toBeNull();
+    expect(values.slice(3)).toEqual(['1235', '1:05']);
+  });
+
+  // #1631 FR2 / AC3 — goal numbers appear on a goal they apply to.
+  it('adds meters remaining and projected finish on a distance goal', () => {
+    const { container } = render(RowHud, { props: props({ target: { kind: 'distance', metres: 2000 } }) });
+    expect(container.querySelector('[data-metric="distanceRemaining"] .stroke-headline-value')?.textContent).toBe('765');
+    expect(container.querySelector('[data-metric="projectedFinish"] .stroke-headline-value')?.textContent).not.toBe('--');
+    expect(container.querySelector('[data-metric="timeRemaining"]')).toBeNull();
+  });
+
+  it('adds time remaining on a time goal', () => {
+    const { container } = render(RowHud, { props: props({ target: { kind: 'time', ms: 20 * 60_000 } }) });
+    expect(container.querySelector('[data-metric="timeRemaining"] .stroke-headline-value')?.textContent).toBe('18:55');
+    expect(container.querySelector('[data-metric="distanceRemaining"]')).toBeNull();
+  });
+
+  it('shows no goal numbers on a free row', () => {
+    const { container } = render(RowHud, props());
+    for (const m of ['distanceRemaining', 'timeRemaining', 'projectedFinish']) {
+      expect(container.querySelector(`[data-metric="${m}"]`)).toBeNull();
+    }
+  });
+
+  // #1610 FR2 — the heart-rate tile names its training zone and colours by it.
+  it('labels the heart-rate tile with its zone and colour band', () => {
+    const { container } = render(RowHud, props({ hrZone: { zone: 2, label: 'Z2', of: 5 } }));
+    expect(container.querySelector('[data-testid="hr-zone"]')?.textContent?.trim()).toBe('Z2');
+    expect(container.querySelector('[data-zone-band]')?.getAttribute('data-zone-band')).toBe('2');
+  });
+
+  it('puts the top zone in the top colour band whatever the zone count', () => {
+    const { container } = render(RowHud, props({ hrZone: { zone: 7, label: 'Z7', of: 7 } }));
+    expect(container.querySelector('[data-zone-band]')?.getAttribute('data-zone-band')).toBe('5');
+  });
+
+  it('shows no zone without zones', () => {
+    const { container } = render(RowHud, props({ hrZone: null }));
+    expect(container.querySelector('[data-testid="hr-zone"]')).toBeNull();
+    expect(container.querySelector('[data-zone-band]')).toBeNull();
   });
 
   it('swaps Pause for Resume when paused and reports each control', async () => {
@@ -96,8 +154,8 @@ describe('RowHud.svelte', () => {
     await fireEvent.click(control);
     expect(onPause).toHaveBeenCalledOnce();
 
-    await fireEvent.click(running.container.querySelector('.btn-activity-control--subtle') as HTMLButtonElement);
-    expect(onReset).toHaveBeenCalledOnce();
+    // #1608 FR2 — Reset left the live bar.
+    expect(running.queryByText(/Reset/)).toBeNull();
     await fireEvent.click(running.container.querySelector('.btn-end-workout') as HTMLButtonElement);
     expect(onEnd).toHaveBeenCalledOnce();
 
@@ -304,10 +362,10 @@ describe('RowHud.svelte in a race (#1513)', () => {
   it('shows To the line in place of Meters, and race time in the Time tile (FR2, FR3)', () => {
     const { container } = render(RowHud, props({ race: { toTheLineMetres: 312.4, raceElapsedMs: 42_000 } }));
     const tile = (label: string) =>
-      [...container.querySelectorAll('.activity-stat-card')].find((c) => c.querySelector('.activity-stat-label')?.textContent === label);
-    expect(tile('To the line')?.querySelector('.activity-stat-value')?.textContent).toBe('312');
+      [...container.querySelectorAll('.stroke-headline-item')].find((c) => c.querySelector('.stroke-headline-label')?.textContent === label);
+    expect(tile('To the line')?.querySelector('.stroke-headline-value')?.textContent).toBe('312');
     expect(tile('Meters')).toBeUndefined();
-    expect(tile('Time')?.querySelector('.activity-stat-value')?.textContent).toBe('0:42');
+    expect(tile('Time')?.querySelector('.stroke-headline-value')?.textContent).toBe('0:42');
   });
 
   it('hides Pause and Reset while the controls are locked (FR4)', () => {
@@ -348,5 +406,221 @@ describe('RowHud — leaving the row screen mid-row (#1514 UX-06 FR5)', () => {
     expect(onDiscard).toHaveBeenCalledOnce();
     await fireEvent.click(getByRole('button', { name: 'Keep rowing' }));
     expect(onStay).toHaveBeenCalledOnce();
+  });
+});
+
+describe('RowHud — the Immersive row view (#1605)', () => {
+  beforeEach(() => {
+    setViewport(1280);
+    vi.useFakeTimers();
+  });
+
+  it('Classic (immersive off) never fades and draws as before', async () => {
+    const { container } = render(RowHud, props());
+    const hud = container.querySelector('.row-hud')!;
+    expect(hud.classList.contains('row-hud--immersive')).toBe(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR4: fades the buttons after 4 s idle; any input or focus brings them back', async () => {
+    const { container } = render(RowHud, props({ immersive: true }));
+    const hud = container.querySelector('.row-hud')!;
+    expect(hud.classList.contains('row-hud--immersive')).toBe(true);
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    await fireEvent.pointerMove(window);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    await fireEvent.focusIn(container.querySelector('.btn-end-workout')!);
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR4: nothing fades while the leave confirm is open', async () => {
+    const leaveConfirm = { onSave: vi.fn(), onDiscard: vi.fn(), onStay: vi.fn() };
+    const { container } = render(RowHud, props({ immersive: true, leaveConfirm }));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(container.querySelector('.row-hud')!.classList.contains('row-hud--idle')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('FR5: the tiles stay DOM text', () => {
+    const { container } = render(RowHud, props({ immersive: true }));
+    const values = [...container.querySelectorAll('.stroke-headline-value')].map((n) => n.textContent);
+    expect(values).toContain('2:00');
+    vi.useRealTimers();
+  });
+});
+
+/** jsdom has no PointerEvent: a pointerdown that carries its pointer type. */
+const pointerDown = (el: Element, pointerType: string): void => {
+  const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  el.dispatchEvent(event);
+};
+
+describe('RowHud — a tap on a faded button (#1605 FR4)', () => {
+  beforeEach(() => {
+    setViewport(1280);
+    vi.useFakeTimers();
+  });
+
+  it('a finger on a faded button only wakes the controls; the next tap presses it', async () => {
+    const onPause = vi.fn();
+    const { container } = render(RowHud, props({ immersive: true, onPause }));
+    const hud = container.querySelector('.row-hud')!;
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(hud.classList.contains('row-hud--idle')).toBe(true);
+    const pause = container.querySelector<HTMLButtonElement>('.activity-controls .btn-activity-control')!;
+    pointerDown(pause, 'touch');
+    await fireEvent.click(pause);
+    expect(onPause).not.toHaveBeenCalled();
+    expect(hud.classList.contains('row-hud--idle')).toBe(false);
+    pointerDown(pause, 'touch');
+    await fireEvent.click(pause);
+    expect(onPause).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('a mouse click presses the button (the mouse woke the controls getting there)', async () => {
+    const onPause = vi.fn();
+    const { container } = render(RowHud, props({ immersive: true, onPause }));
+    await vi.advanceTimersByTimeAsync(4_100);
+    const pause = container.querySelector<HTMLButtonElement>('.activity-controls .btn-activity-control')!;
+    pointerDown(pause, 'mouse');
+    await fireEvent.click(pause);
+    expect(onPause).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+});
+
+describe('RowHud — the split tile\'s gap to the pace target (#1606)', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('shows the gap under the split, in words, with the full sentence for a screen reader', () => {
+    const { container } = render(RowHud, props({ paceGap: { kind: 'faster', seconds: 4, text: '4.0 s faster', label: '4.0 seconds faster than the target pace' } }));
+    const split = container.querySelector('[data-metric="split"]')!;
+    const gap = split.querySelector('[data-testid="split-target-gap"]')!;
+    expect(gap.getAttribute('data-gap')).toBe('faster');
+    expect(gap.textContent).toContain('4.0 s faster');
+    expect(gap.querySelector('.sr-only')!.textContent).toBe('4.0 seconds faster than the target pace');
+    // Only the split carries it.
+    expect(container.querySelectorAll('[data-testid="split-target-gap"]')).toHaveLength(1);
+  });
+
+  it('FR3: no target, no line', () => {
+    const { container } = render(RowHud, props());
+    expect(container.querySelector('[data-testid="split-target-gap"]')).toBeNull();
+  });
+});
+
+describe('RowHud stroke panel (#1607 FR4)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setViewport(1280);
+  });
+
+  const log = () => {
+    const l = new StrokeLog();
+    const n = new ReadingNormaliser();
+    n.next({ elapsedTime: 0, distance: 0, strokeCount: 0 });
+    l.push(n.next({ elapsedTime: 2, distance: 10, strokeCount: 1, pace: 120, power: 200 }));
+    return l;
+  };
+
+  // #1631 FR3 / AC2 — no Strokes button, no close: the overlay is up all row.
+  it('has no Strokes button, and the overlay is up from the start', () => {
+    const { queryByTestId, getByTestId } = render(RowHud, props({ strokeLog: new StrokeLog(), strokeVersion: 0 }));
+    expect(queryByTestId('stroke-panel-toggle')).toBeNull();
+    expect(getByTestId('stroke-panel')).toBeTruthy();
+    expect(getByTestId('stroke-panel').textContent).toContain('Row a stroke to fill the panel.');
+    expect(getByTestId('stroke-panel-headline')).toBeTruthy();
+  });
+
+  it('ignores a stored closed panel from before #1631', () => {
+    localStorage.setItem(STROKE_PANEL_KEY, JSON.stringify({ open: false }));
+    const { getByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1 }));
+    expect(getByTestId('stroke-panel')).toBeTruthy();
+  });
+
+  it('FR7: never shows the small force-curve panel beside the overlay', () => {
+    const { queryByTestId } = render(RowHud, props({ strokeLog: log(), strokeVersion: 1, forceCurve: [0, 100, 0] }));
+    expect(queryByTestId('force-curve-panel')).toBeNull();
+  });
+});
+
+describe('RowHud pause card (#1608)', () => {
+  const summary = {
+    distanceM: 1234.4,
+    durationS: 300,
+    averagePace: 121.5,
+    averagePower: 190,
+    averageSpm: 26,
+    strokes: 130,
+    averageHr: 141,
+  };
+
+  it('AC2: no single tap on the live HUD resets the row', async () => {
+    const onReset = vi.fn();
+    const { container } = render(RowHud, props({ onReset }));
+    for (const button of Array.from(container.querySelectorAll('button'))) await fireEvent.click(button);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it('FR1: pausing shows the card with the row so far', () => {
+    const { getByTestId } = render(RowHud, props({ paused: true, pauseSummary: summary }));
+    const card = getByTestId('pause-card');
+    expect(card.getAttribute('role')).toBe('dialog');
+    expect(getByTestId('pause-card-figures').textContent).toContain('1234 m');
+    expect(getByTestId('pause-card-figures').textContent).toContain('2:01.5');
+    expect(document.activeElement).toBe(getByTestId('pause-card-resume'));
+  });
+
+  it('shows no card while running, or where the race hides Pause (FR4)', () => {
+    expect(render(RowHud, props({ paused: false, pauseSummary: summary })).queryByTestId('pause-card')).toBeNull();
+    expect(render(RowHud, props({ paused: true, controlsLocked: true, pauseSummary: summary })).queryByTestId('pause-card')).toBeNull();
+  });
+
+  it('End workout on the card still asks first in a race (#1513)', async () => {
+    const onEnd = vi.fn();
+    const { getByTestId, queryByTestId } = render(RowHud, props({ paused: true, pauseSummary: summary, onEnd, endConfirm: 'Leave the race?' }));
+    await fireEvent.click(getByTestId('pause-card-end'));
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(getByTestId('row-hud-end-confirm')).toBeTruthy();
+    expect(queryByTestId('pause-card')).toBeNull();
+  });
+});
+
+describe('RowHud camera nudges (#1609 FR2)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('offers closer, further, orbit and, once nudged, reset beside the view chip', async () => {
+    setViewport(1280);
+    const camera = new CameraViewStore();
+    const { getByLabelText, queryByTestId } = render(RowHud, props({ camera }));
+    expect(queryByTestId('camera-nudge-reset')).toBeNull();
+    await fireEvent.click(getByLabelText('Camera closer (=)'));
+    await fireEvent.click(getByLabelText('Turn the camera left ([)'));
+    expect(camera.nudge).toEqual({ distance: 0.9, orbitDeg: 10 });
+    await fireEvent.click(queryByTestId('camera-nudge-reset')!);
+    expect(camera.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+  });
+
+  it('has no orbit on bow and no nudges in the cockpit (FR5)', () => {
+    setViewport(1280);
+    const bow = new CameraViewStore();
+    bow.set('bow');
+    const a = render(RowHud, props({ camera: bow }));
+    expect(a.container.querySelector('[aria-label="Turn the camera left ([)"]')).toBeNull();
+    expect(a.container.querySelector('[aria-label="Camera closer (=)"]')).not.toBeNull();
+    const cockpit = new CameraViewStore();
+    cockpit.set('cockpit');
+    const b = render(RowHud, props({ camera: cockpit }));
+    expect(b.container.querySelector('[data-testid="camera-nudges"]')).toBeNull();
   });
 });

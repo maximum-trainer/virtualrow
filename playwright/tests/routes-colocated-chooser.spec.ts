@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect, type Page } from '../fixtures/crash-watch';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const mockBluetoothPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../mock-bluetooth.js');
 
@@ -94,6 +95,7 @@ test.describe('route setup (#1517 UX-09)', () => {
   test('with a machine connected: "▶ Start row" starts the row', async ({ page }) => {
     await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
     await page.goto('/virtualrow/app/');
+    await openDevices(page);
     await page.click('button:has-text("Connect PM5")');
     await expect(page.locator('.device-panel-status.connected').first()).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => {
@@ -101,6 +103,8 @@ test.describe('route setup (#1517 UX-09)', () => {
       const hr = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
       (hr?.querySelector('button.btn-connect') as HTMLButtonElement | null)?.click();
     });
+    await expect(page.getByTestId('hr-status')).toHaveText('Connected', { timeout: 10_000 });
+    await closeDevices(page);
     await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
 
     // In-app navigation keeps the machine connected.

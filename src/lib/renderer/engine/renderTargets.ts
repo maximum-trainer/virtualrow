@@ -148,7 +148,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
           if (presentTextureView) pass.setSource(presentTextureView, pixelWidth, pixelHeight);
         })
       : Promise.resolve();
-    [msaaResolvePass] = await Promise.all([msaaTargets ? createMsaaResolvePass(device) : Promise.resolve(null), upscaleReady]);
+    [msaaResolvePass] = await Promise.all([msaaTargets ? createMsaaResolvePass(device, !surfaceCaps.leanPasses || surfaceCaps.drawSsao || surfaceCaps.drawDof) : Promise.resolve(null), upscaleReady]);
     msaaResolvePass?.setTargets({
       sceneView: sceneTexture.createView(),
       msaaDepthTexture: msaaTargets!.depth,

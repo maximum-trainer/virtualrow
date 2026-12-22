@@ -217,7 +217,7 @@ export interface WorkoutSession {
    * interval) or `rest`. Absent when no structured workout ran.
    */
   intervalBoundaries?: IntervalBoundary[];
-  rowerType?: 'pm5' | 'ftms' | undefined; // Which rower device was connected at session start
+  rowerType?: RowerType | undefined; // Which rower device was connected at session start
   hrConnectedAtStart?: boolean | undefined; // Whether HR monitor was connected when session started
   /**
    * #1127 FR1 — which device supplied the HR samples on this row. Set the
@@ -304,7 +304,7 @@ export interface WorkoutSummary {
   isActive: boolean;
   isGuest?: boolean;
   structuredWorkoutId?: string;
-  rowerType?: 'pm5' | 'ftms';
+  rowerType?: RowerType;
   hrConnectedAtStart?: boolean;
   uploadedActivityId?: string;
   dragFactor?: number;
@@ -350,7 +350,9 @@ export interface Split {
   timestamp: Date;
 }
 
-// PM5 device data
+export type RowerType = 'pm5' | 'ftms' | 'smartrow';
+
+/** Shared live readings from the selected rower. */
 export interface PM5Data {
   pace?: number | undefined; // seconds per 500m (optional, may not always be available)
   distance: number; // in meters
@@ -636,6 +638,12 @@ export interface WorkoutProgress {
    * jumped from a hidden tab or a BLE reconnect.
    */
   boundariesCrossed?: IntervalBoundaryEvent[];
+  /**
+   * #1606 FR1 — the rolling pace mean (s/500 m) the pace compliance was
+   * judged on, so the split tile's gap to the band reads the same number.
+   * Absent while there is no usable pace sample.
+   */
+  paceWindowMean?: number;
   deviations?: {
     pace?: number;
     power?: number;
@@ -704,7 +712,7 @@ declare global {
      * meant a renamed method broke the suite at runtime instead of at build.
      */
     __workoutService?: {
-      startSession(routeId: string, routeName: string, structuredWorkoutId?: string, rowerType?: 'pm5' | 'ftms', hrConnectedAtStart?: boolean, isGuest?: boolean): WorkoutSession;
+      startSession(routeId: string, routeName: string, structuredWorkoutId?: string, rowerType?: RowerType, hrConnectedAtStart?: boolean, isGuest?: boolean): WorkoutSession;
       getCurrentSession(): WorkoutSession | null;
       getAllSessions(): WorkoutSession[];
       endSession(): WorkoutSession | null;
@@ -852,13 +860,8 @@ declare global {
     /** Per-frame render cost, sampled before the effect composer runs (#232). */
     /** Publish render and frame telemetry without entering test mode (#342). */
     __VIRTUALROW_TELEMETRY?: boolean;
-    /**
-     * The result of the boot-time device-performance probe (#454 Phase 2),
-     * published when `isTelemetryPublished()` is true so specs and the debug
-     * telemetry panel can read the branch the probe took and the resolved
-     * tier. See `src/utils/devicePerformanceProbe.ts` for the full shape.
-     */
-    __VIRTUALROW_DEVICE_PROBE?: unknown;
+    /** #1629 — the Auto device check's measurements and pick, when telemetry is published. */
+    __VIRTUALROW_TIER_PROBE?: import('../domain/tierProbeSearch').TierProbeSnapshot;
     /** `false` leaves the billboard foliage out, so a spec can measure its cost (#333). */
     __VIRTUALROW_FOLIAGE?: boolean;
     /**

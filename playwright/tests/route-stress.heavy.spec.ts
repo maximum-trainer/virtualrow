@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { describeSceneHealth } from '../../src/lib/utils/sceneHealth';
 import { loadTestRoute } from './helpers/loadTestRoute';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #301 — find out whether the tab really does die on a heavy traverse.
@@ -100,6 +101,7 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
   const name = 'Heavy Stress Course';
   await loadTestRoute(page, name, serpentineCourse(POINTS, LENGTH_METERS, BENDS), 60_000);
 
+  await openDevices(page);
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
@@ -110,6 +112,7 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
   await page.evaluate(() =>
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click(),

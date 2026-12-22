@@ -9,7 +9,7 @@
  * by the crew uniforms (`uStrokeAmp`) is `intensityFactor` clamped to [0, 1].
  */
 
-import { vec3, type Vec3 } from '../math/vec3';
+import { vec3, vec3Set, type Vec3 } from '../math/vec3';
 import {
   mat4,
   mat4FromRotationX,
@@ -83,6 +83,12 @@ export interface PlacementState {
    */
   renderOffsetX: number;
   renderOffsetZ: number;
+  /**
+   * Unit XZ direction the boat travels: the route tangent, flipped on a
+   * reverse leg, round the buoy on a basin loop. No stroke yaw or rest
+   * swing. The camera frames along it (`cameraTravel.ts`).
+   */
+  travel: Vec3;
 }
 
 /**
@@ -124,6 +130,7 @@ export const createPlacement = (): PlacementState => ({
   direction: 1,
   renderOffsetX: 0,
   renderOffsetZ: 0,
+  travel: vec3(0, 0, -1),
 });
 
 // #736 — scratch for `placeBoat`, which runs for the player, the ghost and
@@ -176,6 +183,7 @@ export const placeBoat = (
     out.direction = 1;
     out.renderOffsetX = 0;
     out.renderOffsetZ = 0;
+    vec3Set(out.travel, 0, 0, -1);
     makeTranslation(out.modelMatrix, lateralOffsetX, BOAT_HEIGHT_Y, 0);
     out.world[0] = lateralOffsetX;
     out.world[1] = BOAT_HEIGHT_Y;
@@ -264,6 +272,8 @@ export const placeBoat = (
   let worldX = point.position[0];
   let worldZ = point.position[2];
   let basinYaw = 0;
+  let travelX = tx * direction;
+  let travelZ = tz * direction;
   if (onBasinArc && traversal) {
     // Outward from the terminus: along the tangent past the finish, against
     // it before the start.
@@ -276,6 +286,11 @@ export const placeBoat = (
     const dx = ox * pose.dirForward - oz * pose.dirLateral;
     const dz = oz * pose.dirForward + ox * pose.dirLateral;
     basinYaw = Math.atan2(dx, dz);
+    const dLen = Math.hypot(dx, dz);
+    if (dLen > 1e-9) {
+      travelX = dx / dLen;
+      travelZ = dz / dLen;
+    }
     // Lateral offset is suppressed on the loop — the ghost would otherwise
     // slide outside the basin disc.
     px = 0;
@@ -354,6 +369,7 @@ export const placeBoat = (
   out.world[2] = worldZ! + pz;
   out.renderOffsetX = surgeX;
   out.renderOffsetZ = surgeZ;
+  vec3Set(out.travel, travelX, 0, travelZ);
   return out;
 };
 

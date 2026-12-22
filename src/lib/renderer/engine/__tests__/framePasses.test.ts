@@ -48,6 +48,15 @@ describe('framePasses', () => {
     ]);
   });
 
+  it('runs dev\'s water-motion passes (#1602 ripples, #1601 shore field, #1600 panorama) after the SSR capture and right before the water, in either order', () => {
+    const motion = [pass('ripple'), pass('shoreField'), pass('panorama')];
+    for (const reflect of [false, true]) {
+      const list = names(framePasses(set({ waterMotionPasses: motion }), reflect));
+      const at = list.indexOf('water');
+      expect(list.slice(at - 4, at)).toEqual(['ssr', 'ripple', 'shoreField', 'panorama']);
+    }
+  });
+
   it('has nothing to reflect into without an SSR capture, so keeps the order', () => {
     expect(names(framePasses(set({ waterSsrCapture: null }), true))).toEqual(
       names(framePasses(set({ waterSsrCapture: null }), false)),
@@ -65,14 +74,15 @@ describe('framePasses', () => {
 });
 
 // `ground-late` — the land plane after every opaque draw but before the
-// translucent ones, which blend over it.
+// translucent ones, which blend over it. The sprite strips stand on it and
+// blend their fade, so they follow it (dev's lean order, #1649).
 describe('framePasses (ground-late)', () => {
-  it('draws the ground pass right after the boat, in either order', () => {
+  it('draws the ground pass right after the boat, then the sprites, in either order', () => {
     expect(names(framePasses(set({ groundPass: pass('ground') }), false))).toEqual([
-      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'ssr', 'water', 'boat', 'ground', 'sceneryMesh', 'rain', 'splash', 'resolve', 'postFx',
+      'shadow', 'sky', 'clouds', 'bank', 'ssr', 'water', 'boat', 'ground', 'scenery', 'sceneryMesh', 'rain', 'splash', 'resolve', 'postFx',
     ]);
     expect(names(framePasses(set({ groundPass: pass('ground') }), true))).toEqual([
-      'shadow', 'sky', 'clouds', 'bank', 'scenery', 'sceneryMesh', 'ssr', 'water', 'boat', 'ground', 'sceneryMesh-translucent', 'rain', 'splash', 'resolve', 'postFx',
+      'shadow', 'sky', 'clouds', 'bank', 'sceneryMesh', 'ssr', 'water', 'boat', 'ground', 'scenery', 'sceneryMesh-translucent', 'rain', 'splash', 'resolve', 'postFx',
     ]);
   });
 });

@@ -20,9 +20,9 @@ Passes under `src/lib/renderer/passes/` run in a fixed order each frame, compose
 
 1. **Shadow cascades** (`cascadedShadows.ts` + depth passes) — bind group 1 is reserved for shadow resources; see [agents.md §8](../agents.md#8-rendering-webgpu-on-the-linux-gpu-runner--the-three-traps).
 2. **Opaque geometry** — `bank.ts`, `boat.ts`, `sceneryMesh.ts` (every authored GLB instance), `scenery.ts` (geographic strips only — see below), `clouds.ts`.
-3. **Water** — `water.ts` (default) or `waterPolygon.ts` (OSM polygon water, [#641](https://github.com/maximum-trainer/virtualrow/issues/641)), with SSR capture at extra-high.
+3. **Water** — `water.ts` (default) or `waterPolygon.ts` (OSM polygon water, [#641](https://github.com/maximum-trainer/virtualrow/issues/641)), with SSR capture at high and extra-high. At basic, low and medium (`tierCaps.leanPasses`) the far ground is a pass of its own after the water, and fills only the pixels nothing else drew.
 4. **Translucents and particles** — `oarSplashParticles.ts`, `wakeParticles.ts`, `rainOverlay.ts`.
-5. **Post** — luminance → bloom (down/up) → DOF (extra-high only) → SSAO (extra-high only) → composite (ACES tone map, FXAA).
+5. **Post** — luminance → bloom (down/up) → DOF (extra-high only) → SSAO (high and extra-high) → composite (ACES tone map, FXAA).
 
 The WGSL `Frame` uniform is 272 bytes ([#657](https://github.com/maximum-trainer/virtualrow/issues/657)). Depth sampling uses `textureSampleLevel` with an integer mip (`0i`).
 
@@ -78,15 +78,18 @@ Test seams: `window.__ROWER3D_WATER_STATE` (the state in force) and, in test mod
 
 ## Performance tiers
 
-`src/lib/renderer/devicePerformanceProbe.ts` picks a tier at startup:
+With graphics on Auto, the ride page measures the engine itself (#1187 FR6, #1629): behind the loading screen it builds the bundled Charles demo scene at a candidate tier, times its warm-up frames on the GPU (`__ROWER3D_FRAME_STATS.gpuMs`), and judges the warm-up median (a few upload frames set the p95) against Auto's target: 30 fps as drawn at full resolution (Dan, 21 Dec), or the display's frame time when that is slower. No credit is given for drawing smaller: on an Intel gen-9 iGPU the cost barely falls with resolution. Every candidate is held to the same budget. Each tier's `RENDER_BUDGET.gpuMs` says what its scene costs against the others, so one measurement predicts the rest (`domain/tierProbeSearch.ts`): the check jumps to the highest tier predicted to fit, measures it, and stops without building a tier predicted over budget by more than 35%. The kept tier is then built on the rower's own route and stored for 30 days (`adapters/autoTierStore.ts`); "Check this device again" in Settings forgets it. A device that cannot hold basic keeps basic, and the render-scale governor (#1187 FR5) looks after its frames. In the row the governor still softens the picture to chase the display, but it only asks for a lower tier next row when the frame, at the scale it reached, still misses 30 fps. `window.__VIRTUALROW_TIER_PROBE` shows what the check measured whenever telemetry is published. The old WebGL micro-benchmark is gone.
+
 
 | Tier | Typical hardware | Post | Shadow cascades | GPU budget (ms/frame) |
 |---|---|---|---|---|
-| `basic` | Low-end integrated GPU, mobile | FXAA only | 1 | ≤ 6 |
-| `low` | Integrated GPU | FXAA + bloom | 2 | ≤ 8 |
-| `medium` | Discrete GPU, older | + luminance autoexposure | 3 | ≤ 12 |
-| `high` | Modern discrete, laptops | + HQ near scenery | 3 | ≤ 18 |
-| `extra-high` | Modern discrete, desktop | + SSAO + DOF + SSR water | 4 | ≤ 24 |
+| `basic` | Low-end integrated GPU, mobile | auto-exposure, bloom, FXAA | none | ≤ 6 |
+| `low` | Integrated GPU | as basic | none | ≤ 8 |
+| `medium` | Discrete GPU, older | MSAA in place of FXAA | 3 | ≤ 12 |
+| `high` | Modern discrete, laptops | + SSAO, SSR water, HQ near scenery | 3 | ≤ 18 |
+| `extra-high` | Modern discrete, desktop | + DOF, FXAA over MSAA | 4 | ≤ 24 |
+
+The same at every tier: the sky model, auto-exposure, and up to three ghosts. `engine/tierCaps.ts` is the authority for each switch.
 
 `RENDER_BUDGET[tier].p95Ms` is checked per-frame by `webgpu-frame-pacing.spec.ts` (needs a hardware GPU; declines elsewhere). Stalls over 100 ms and frames over 50 ms fail the gate.
 

@@ -64,7 +64,7 @@ export interface FrameUniformsDeps {
   device: GPUDevice;
   telemetry: TelemetryHandles;
   opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun' | 'graphicsFeatures'>;
-  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawAutoExposure'>;
+  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawAutoExposure' | 'drawShadows'>;
 }
 
 /** The passes the lighting and the cascades reach, bound once they are built. */
@@ -73,6 +73,9 @@ export interface FrameUniformTargets {
   sceneryMeshPass: Pick<SceneryMeshPass, 'setWindowGlow' | 'staticCasterVersion' | 'staticCasterAddsSince'>;
   shadowStage: Pick<ShadowStage, 'payload'>;
 }
+
+/** How far from the camera the shadow cascades reach, metres. */
+const SHADOW_FAR_M = 400;
 
 export type SceneFrameUniforms = ReturnType<typeof createFrameUniforms>;
 
@@ -254,6 +257,10 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
+    kelvin: Parameters<typeof packWaterFx>[8] = null,
+    ripple: Parameters<typeof packWaterFx>[9] = null,
+    shoreField: Parameters<typeof packWaterFx>[10] = null,
+    panorama: Parameters<typeof packWaterFx>[11] = null,
     /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz) unless `hullAt` says. */
     hullHeading?: number,
     /**
@@ -276,6 +283,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     0,
     packWaterFx(
       waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
+      tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama,
       hullHeading === undefined ? null : { x: hullAt?.x ?? wakeBx, z: hullAt?.z ?? wakeBz, heading: hullHeading },
     ) as BufferSource,
   );
@@ -295,6 +303,19 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
    * The shadow cascades for this camera: fitted to the drawn FOV, refreshed
    * on the far-cascade cadence, each from its static cache's footprint.
    */
+  let shadowsOffWritten = false;
+  /** A tier with no casters: no cascades, so every lit pass reads "in the sun" without a lookup. */
+  const writeNoShadows = (stage: Pick<ShadowStage, 'payload'>): void => {
+    stage.payload.cascadeCount = 0;
+    if (shadowsOffWritten) return;
+    shadowsOffWritten = true;
+    shadowCpu.cascadeCount = 0;
+    // The water's canopy shade starts where the last cascade would end.
+    shadowCpu.cascadeSplits[0] = SHADOW_FAR_M;
+    telemetry.shadows.cascades = 0;
+    packShadowUniforms(shadowCpu, shadowScratch);
+    device.queue.writeBuffer(shadowUniformsBuf, 0, shadowScratch as BufferSource);
+  };
   const writeShadows = (
     eye: Vec3,
     target: Vec3,
@@ -308,6 +329,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     const bound = targets;
     if (!bound) return;
     const { shadowStage, sceneryMeshPass } = bound;
+    if (!tierCaps.drawShadows) return writeNoShadows(shadowStage);
   camForward[0] = target[0]! - eye[0]!;
   camForward[1] = target[1]! - eye[1]!;
   camForward[2] = target[2]! - eye[2]!;
@@ -319,7 +341,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   const computed = computeCascades({
     cascades: activeCascades,
     near: 0.5,
-    far: 400,
+    far: SHADOW_FAR_M,
     // #733: cover the whole canvas, including what shows through the HUD.
     // #735 FR4: fitted with the FOV actually drawn.
     fovY: effectiveFovY(fovY, height, viewportInsets),
