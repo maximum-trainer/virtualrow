@@ -2648,6 +2648,15 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
 
+### Reflections on the low tiers (`water-ssr-low`, 2026-12-22, ssrl1)
+
+On basic and low the water reflected only the sky, and a reach read as a
+pale smear with nothing of the bank in it. The flag turns the tier's
+screen-space reflections on there (`withWaterSsr`): phone-chase-low shows
+the piers, the bank line and the buildings' bases in the water, for +0.14 ms
+GPU (1.30 -> 1.44; the capture 0.044 ms). The far water stays pale, which
+is the sky reflection itself, not the missing bank.
+
 ### Short-crested waves (`water-short-crests`, 2026-12-22, sc1-sc2)
 
 The twelve wave trains' crests ran on forever, and even warped and gusting
