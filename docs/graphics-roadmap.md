@@ -2486,6 +2486,17 @@ reads as the edge of a wood, not a heap of domes; a little lighter in tone.
 GPU +0.01 ms on the phone, +0.04 ms on the desktop, 28-56 k more triangles
 where a woodhill is in view. Frame pacing, 57 flags (pace28): 5/5.
 
+### Canal water, not a lawn (water-canal-olive, 2026-12-22)
+
+A phone survey of course 277 (a canal) showed the near water as an even,
+saturated green that reads as grass. The #1134 canal tint (1.1, 1.05,
+0.55) puts the body at (0.14, 0.37, 0.25). On `water-canal-olive` the
+canal takes (1.85, 0.92, 0.44): a dull olive-brown green near (0.24,
+0.32, 0.20), saturation 0.39 against 0.61, hue ~100° against ~148°, the
+same brightness within 5 %, and still 15° or more from the lake and the
+river. Lab co277 (phone, 15/55/85 %): it reads as muddy canal water. A
+uniform resolved once per scene: no GPU cost. Graduation candidate.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
