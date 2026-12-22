@@ -1913,7 +1913,7 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 `kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
 `embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
 `parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
-`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp`, `water-ssr-reach` and `foliage-cards` (`embankment-hedges` and
+`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp`, `water-ssr-reach`, `water-scatter-graze` and `foliage-cards` (`embankment-hedges` and
 `foliage-cards` are the dearest:
 +0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
 whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
@@ -2257,6 +2257,26 @@ medium 5.0 to 5.0 %. Side by side the sequences show why: the mirrored
 piers, trees and house hold their place and only their rippled edges move
 with the waves; no hit/miss sparkle. The extra change is a higher-contrast
 mirror moving, not flicker. A real phone in motion is still the last word.
+
+### A rocky floor under the phone's boat (`water-scatter-graze`, 2026-12-22)
+
+With the whole stack, the water right by the boat in the phone shots
+read as a lumpy pool floor. Not the caustics (nc1: off, the lumps stay).
+A leave-one-out over all 18 water flags, measuring the band-pass contrast
+of the near water (lo1): `water-scatter` carried the largest share (4.86
+to 3.05 without it), then `water-fine-ripples` (3.53) and `water-detail`
+(3.83). The scatter shades a wave by its slope along the view: light
+through a thin crest, which shows looking along the water. Looking
+steeply down, as the phone's high chase camera does by the boat, the
+path through a crest hardly changes, but the term embossed every wave.
+
+Built as `water-scatter-graze` (**experimental**, from `low`): the
+scatter fades out as the view steepens (view elevation sine 0.25 to 0.7,
+about 15 to 45 degrees). Lab gz2: the phone start and chase water reads
+deep with its sun glints (13-20 % of the frame moves); the desktop
+chase, bow and cockpit views keep the term (3 %, the TAA jitter); no GPU
+cost. This also answers part of the open question on `water-scatter`:
+along the water it does what it should, and now nothing where it did not.
 
 ### The GPU specs, run on the laptop (2026-12-22)
 
