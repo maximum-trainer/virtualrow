@@ -254,7 +254,7 @@ describe('ssrProbe (water-ssr-contact)', () => {
 
   it('the tight march from its first step misses a hull that low', () => {
     const { proj, viewProj } = side();
-    expect(ssrMarch(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrTightThickness, ssrFirstStep(12))).toBeNull();
+    expect(ssrMarchTight(water, mirrored(), viewProj, proj, hullScene(viewProj), ssrFirstStep(12))).toBeNull();
   });
 
   it('a probe finds it', () => {
