@@ -41,10 +41,17 @@ const WOODLAND_BLOCK_RE = /^e3[01]-woodland-block/;
 /** A crown this much wider in its lowest third than its top third is a cone. */
 export const CONE_RATIO = 1.6;
 
+/**
+ * `scrub-far` — the alder scrub is named scrub but stands 7 m across: past
+ * 250 m it dissolved into a screen door of dots with no rung to take over
+ * (reports/gfx/dot5). It gets a far rung like a tree.
+ */
+export const FAR_SCRUB_RE = /^e09-alder-scrub/;
+
 /** Whether kit `id` (a main-rung file's id) gets a far rung. */
 export const wantsFarRung = (id) =>
   /^e\d\d-/.test(id) &&
-  !/reed|grass|litter|scrub/.test(id) &&
+  (FAR_SCRUB_RE.test(id) || !/reed|grass|litter|scrub/.test(id)) &&
   !NON_TREE_IDS.includes(id) &&
   !WOODLAND_BLOCK_RE.test(id);
 

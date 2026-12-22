@@ -266,7 +266,7 @@ const ring = (sides) => Array.from({ length: sides }, (_, i) => (i / sides) * Ma
  * side count by radius. Returns `{ positions, normals, indices }`, with
  * `uvs` given a `tile` and `ao` (`barkAo`) given the crown `envelope`.
  */
-export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile, envelope, trunkMinRadius = 0 } = {}) => {
+export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity, tile, envelope, trunkMinRadius = 0, maxSides = Infinity } = {}) => {
   const positions = [];
   const ao = [];
   const normals = [];
@@ -291,7 +291,8 @@ export const barkMesh = (skeleton, { minRadius = 0.025, maxGeneration = Infinity
     if ((seg.generation > 0 && Math.max(seg.ra, thick) < minRadius) || seg.generation > maxGeneration) continue;
     const ra = Math.max(seg.ra, thick);
     const rb = Math.max(seg.rb, thick);
-    const sides = ra > 0.2 ? 9 : ra > 0.08 ? 6 : 4;
+    // `maxSides` — a far rung's stems are a few pixels wide: four sides do.
+    const sides = Math.min(maxSides, ra > 0.2 ? 9 : ra > 0.08 ? 6 : 4);
     const axis = norm(sub(seg.b, seg.a));
     const u = perpendicular(axis);
     const v = cross(axis, u);

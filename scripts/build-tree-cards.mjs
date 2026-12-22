@@ -89,7 +89,7 @@ export const RUNGS = {
  * ragged crown past the handover instead of turning into the CAD `.far`
  * lollipop. Written beside it as `<id>.far-cards.glb`; the CAD rung stays.
  */
-export const FAR_CARDS_RUNG = { cards: 56, minRadius: 0.2, maxCardOfRadius: 0.8, trunkMinRadius: 0.45 };
+export const FAR_CARDS_RUNG = { cards: 56, minRadius: 0.2, maxCardOfRadius: 0.8, trunkMinRadius: 0.45, maxSides: 4 };
 /** A crown over three times as tall as it is wide: its far rung stays the CAD column. */
 export const isColumnar = (cad) => cad.height > 3 * (2 * cad.crownRadius);
 
@@ -172,7 +172,7 @@ const buildRung = async (id, cad, habit, rung) => {
     mesh.addPrimitive(prim);
   };
   if (cad.bark) {
-    const bark = barkMesh(tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
+    const bark = barkMesh(tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, maxSides: rung.maxSides ?? Infinity, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
     const mat = doc.createMaterial(cad.bark.name).setBaseColorFactor(cad.bark.colour).setMetallicFactor(0).setRoughnessFactor(0.9);
     mat.setExtras({ leaf: false, atlas: true });
     addPrimitive(bark, mat);
@@ -197,7 +197,7 @@ const buildRung = async (id, cad, habit, rung) => {
   const glb = Buffer.from(await io.writeBinary(doc));
   // The atlas lives once beside the kit, not inside every GLB.
   const json = readJson(glb);
-  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) {
@@ -340,7 +340,7 @@ const buildReedRung = async (id, cad, reed, count) => {
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
   const glb = Buffer.from(await io.writeBinary(doc));
   const json = readJson(glb);
-  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };

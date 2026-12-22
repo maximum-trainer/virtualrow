@@ -179,6 +179,10 @@ fn rippleNoiseValue(p: vec2<f32>) -> f32 {
 }
 
 fn waterRippleNoise(p: vec2<f32>, t: f32, footprint: f32, scale: f32) -> vec2<f32> {
+  // Past the near fade (rippleNear) the ripples add nothing: skip the noise.
+  if (scale <= 0.0) {
+    return vec2<f32>(0.0, 0.0);
+  }
   var g = vec2<f32>(0.0, 0.0);
   var cell = ${f(RIPPLE_CELL_M)};
   var rot = mat2x2<f32>(1.0, 0.0, 0.0, 1.0);
@@ -187,6 +191,11 @@ fn waterRippleNoise(p: vec2<f32>, t: f32, footprint: f32, scale: f32) -> vec2<f3
     let drift = vec2<f32>(${f(RIPPLE_DRIFT[0])}, ${f(RIPPLE_DRIFT[1])}) * t * (1.0 + 0.4 * f32(i));
     let q = rot * (p - drift) / cell + vec2<f32>(f32(i) * 17.3, f32(i) * 5.1);
     let fade = 1.0 - smoothstep(cell / 4.0, cell / 1.5, footprint);
+    // Each octave is finer than the last, so once one is faded out under
+    // the pixel every later one is too (waterRipples.test.ts).
+    if (fade <= 0.0) {
+      break;
+    }
     var og = rippleNoiseGrad(q);
     // \`water-crest-ripples\` — ridged octaves: sharp crests, broad troughs.
     if (WATER_CREST_RIPPLES) {

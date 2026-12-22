@@ -2643,6 +2643,11 @@
         "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.lod0_hq.glb",
         "bytes": 314232,
         "triangles": 33128
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.far.glb",
+        "bytes": 2536,
+        "triangles": 26
       }
     },
     "e09-alder-scrub": {
@@ -2670,6 +2675,11 @@
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
         "bytes": 314432,
         "triangles": 33152
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e09-alder-scrub.far.glb",
+        "bytes": 2536,
+        "triangles": 26
       }
     },
     "e10-italian-cypress": {

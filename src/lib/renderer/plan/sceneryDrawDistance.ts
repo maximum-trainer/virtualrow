@@ -32,6 +32,15 @@ export const BACKDROP_DRAW_METRES = 1200;
  */
 export const WOODLAND_BLOCK_DRAW_METRES = 1700;
 
+/**
+ * `scrub-far` — the alder scrub is named scrub but stands 7 m across: drawn
+ * as detail it dissolved into a screen door of dots at 200-250 m with no
+ * rung to take over (reports/gfx/dot5). With the flag its mesh keeps the
+ * detail distance and the far rung `build-scenery-far.mjs` bakes for it
+ * takes over from where the mesh fades, as a tree's does.
+ */
+export const SCRUB_TREE_IDS: ReadonlySet<string> = new Set(['e09-alder-scrub', 'e09-alder-scrub-autumn']);
+
 /** Metres from the camera beyond which `id` is not drawn; 0 draws it at any distance. */
 export const sceneryDrawDistanceFor = (id: string): number => {
   // #725 FR9 — a distant silhouette is drawn wherever the camera can see.
@@ -132,6 +141,18 @@ export const treeDistancesFor = (
   const farMetres = farTreeMetres > 0 ? Math.max(farTreeMetres * scale, meshMetres) : 0;
   return { meshMetres, farMetres, farStartMetres: farMetres > 0 ? meshMetres * (1 - TREE_CROSSFADE_SHARE) : 0 };
 };
+
+/**
+ * `low-far-trees` — basic and low draw no far tree rung, so every tree is
+ * gone past 240 m and the far banks stand bare (reports/gfx/fcs1). The far
+ * rung is 26 triangles; with the flag those tiers draw it to this far
+ * (540 m at their View distance).
+ */
+export const LOW_FAR_TREE_METRES = 900;
+
+/** The tier's far-tree cap, or {@link LOW_FAR_TREE_METRES} where it has none and `lowFarTrees` is on. */
+export const farTreeCapFor = (capMetres: number, lowFarTrees: boolean): number =>
+  capMetres <= 0 && lowFarTrees ? LOW_FAR_TREE_METRES : capMetres;
 
 /** #1184 FR7 — `sceneryDrawDistanceFor`, with kit trees at the View distance's mesh distance. */
 export const sceneryDrawDistanceAt = (id: string, distanceTier?: string): number => {
