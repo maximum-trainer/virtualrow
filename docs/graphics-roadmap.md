@@ -2586,6 +2586,16 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   the Row page's mount and the `route` layout (~140 ms of it): the course
   index 28 ms, built form 25, land cover 16, then a dozen steps of 5-14 ms.
   No one step brings it under 150 ms; the split stays the decision.
+  **Split behind a flag (2026-12-22, `ride-start-split`, off):** the Row
+  page mounts and paints, then one task lays the course out (filling the
+  engine-route cache) and the next mounts the scene host
+  (`afterFirstPaint`). The click's task drops under 50 ms; the layout's own
+  task was 148-152 ms, then 132-138 ms once `planBuiltForm` stopped
+  measuring each building's course distance twice (db29160b, also
+  `claude/perf-built-form-distance` off `dev`). The spec passes twice
+  running with the flag. Turning it on by default is the decision left
+  (the scene appears a frame later); so is the spec's own default, which
+  still measures the unsplit start.
 - `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
   hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
   predates the atlas growing from three to eight species (#917, 28 Nov);
