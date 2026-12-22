@@ -1352,9 +1352,10 @@ toy-like near, but read as a wooded far shore at 1-2 km. Committed as
 `shore-treeline` (experimental, from low); wants `treeline-far` with it.
 Tried after: a per-strip height (0.8-1.3x by a hash of its position, st3-1)
 barely shows; the regular look is the even spacing of like crowns inside
-each strip's far rung, so the fix belongs in `build-scenery-far.mjs
---strips` (jittered crown spacing and size), not in the placement.
-Reverted.
+each strip, not in the placement. Reverted. Seeded uneven bins in
+`stripCrowns` (st4-1) did not change that frame either, so the even crowns
+there are not the far rung; reverted too. The next look is which rung
+draws those strips at that distance.
 
 ### A green ceiling over a sunken canal (2026-12-21, fixed)
 
