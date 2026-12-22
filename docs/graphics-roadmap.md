@@ -3347,6 +3347,11 @@ Build it on `dev`'s water pass (`waterProgram.ts`), not here: the
 overhaul branch still has the pre-split `water.ts`, and a new binding is
 where the two differ (the `water-ssr-sides` merge conflicted there). So
 it waits for the sync branch to reach `dev`.
+Also: `dev` now has its own water-motion compute work (#1600 horizon
+panorama, #1601 shore field, #1602 Kelvin wedge and blade-ripple field in
+`engine/waterMotion.ts`). A spectrum texture would sit beside those
+passes and bindings, so agree it with whoever owns #1600-#1602 first; it
+is an issue to open, not a branch to start alone.
 
 ## Risks
 
