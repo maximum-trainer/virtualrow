@@ -3179,8 +3179,11 @@ the engine or dropped. What is left, by what it needs:
 
 **Needs a decision.**
 - Graduation: which experimental flags join the Graphics quality setting
-  (table "2a" above, plus `bank-fringe`). Until then a user sees none of
-  this work.
+  (table "2a" above, plus `bank-fringe` and `bank-grass`). Until then a
+  user sees none of this work. Group 1 and the pixel-neutral rungs are
+  prepared as one commit on the local branch
+  `claude/graphics-graduate-group1` (15 flags, verify green, +0.02 to
+  +0.06 ms per shot, reports/gfx/grad1): merge it to graduate them.
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.
