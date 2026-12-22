@@ -2553,6 +2553,22 @@ the scene host.
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
 
+### The ride start on `dev` (2026-12-22)
+
+On the dev sync branch the ride-start check passes with the two start
+flags (56-62 ms), but shows a second task of 123-136 ms some 750 ms after
+the click, which it does not count. Profiled, it is the engine's `connect`
+baking the #1601 shore field: two exact distance transforms over 1024²
+(~28 ms each), the seed fills and the canopy splat, ~110 ms in all. Reading
+the columns through a blocked transpose gained nothing in V8 (47 against
+48 ms), nor did hoisting loads in the 1D pass, so the bake is as cheap as
+an exact one gets on the main thread. The ways out change behaviour and
+belong to #1601's owner: bake in a worker (the inputs are typed arrays), or
+after the first frames, the water drawing without the field until then.
+Along the way the enrichment's towpath and shore strips were made cheaper
+(`pointAlong` from running lengths, towpath rays on a grid; d04228ef,
+`claude/perf-towpath-index` off `dev`), exact by laws against the old code.
+
 ### The hull's reflection (`water-ssr-contact`, 2026-12-22)
 
 With every flag on, `side-bank-overcast` showed the rower and the oar in
