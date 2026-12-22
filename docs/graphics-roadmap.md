@@ -1342,6 +1342,15 @@ barely show. GPU +0.1 to +0.34 ms a frame on both courses, much of it
 where nothing new is seen. A far shore wants a lighter, softer form (a
 silhouette band, or the far-card trees) before it is worth that.
 
+**Revived (2026-12-22, st2-1, st2-237).** That cost was measured without
+`treeline-far`; with it the strips past 400 m draw as their row of
+crowns. Same points again, with the full set: +0 to 3k triangles, GPU
+within noise on both courses and tiers (it was +0.1 to +0.34 ms). Course
+1 at 95 % gets a line of crowns in the gap in its far shore, course 237
+at 75 % a row on the north shore. The rows are regular, so a little
+toy-like near, but read as a wooded far shore at 1-2 km. Committed as
+`shore-treeline` (experimental, from low); wants `treeline-far` with it.
+
 ### A green ceiling over a sunken canal (2026-12-21, fixed)
 
 A chase-and-side survey of the Heerenveen canal (course 277, the narrow

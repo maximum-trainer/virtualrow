@@ -470,6 +470,8 @@ export interface EngineRouteOptions {
   woodDrawnGround?: boolean;
   /** `bank-grass` — the grass margin (`f48`) along each bare run of the waterline margin (`scenery/waterlineMargin.ts`). */
   bankGrass?: boolean;
+  /** `shore-treeline` — treelines along a lake course's far shores. */
+  shoreTreeline?: boolean;
 }
 
 /**
@@ -888,6 +890,7 @@ export function* engineRouteSteps(
     curvePoints,
     tier,
     lakePolygons.map((lake) => lake.outer.map(({ x, z }) => [x, z] as [number, number])),
+    options.shoreTreeline === true,
   );
   if (fromLandscape && fromLandscape.treelines.length > 0) {
     const strips: SceneryInstance[] = fromLandscape.treelines.map((t) => ({
@@ -1187,6 +1190,7 @@ interface EngineRouteCacheEntry {
   osmTerraces: boolean;
   woodDrawnGround: boolean;
   bankGrass: boolean;
+  shoreTreeline: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1202,6 +1206,7 @@ interface EngineRouteKey {
   osmTerraces: boolean;
   woodDrawnGround: boolean;
   bankGrass: boolean;
+  shoreTreeline: boolean;
 }
 
 const engineRouteKey = (
@@ -1221,6 +1226,7 @@ const engineRouteKey = (
   osmTerraces: options.osmTerraces === true,
   woodDrawnGround: options.woodDrawnGround === true,
   bankGrass: options.bankGrass === true,
+  shoreTreeline: options.shoreTreeline === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1235,7 +1241,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.reliefWooded === key.reliefWooded &&
       e.osmTerraces === key.osmTerraces &&
       e.woodDrawnGround === key.woodDrawnGround &&
-      e.bankGrass === key.bankGrass,
+      e.bankGrass === key.bankGrass &&
+      e.shoreTreeline === key.shoreTreeline,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1243,6 +1250,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   osmTerraces: key.osmTerraces,
   woodDrawnGround: key.woodDrawnGround,
   bankGrass: key.bankGrass,
+  shoreTreeline: key.shoreTreeline,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
