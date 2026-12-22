@@ -3076,6 +3076,10 @@ instead of dots. With `far-cards` the scrub's card crown is 800
 triangles and the same flag costs up to +0.49 ms (sf2), so the two
 together want a lighter scrub card rung first.
 
+A survey of every lab shot for fading pixels with no far rung under them
+(dot6): the rest are the intended cross-fades, and on low (no far rungs)
+hedges a few pixels tall, with no dots visible in the frame.
+
 Found on the way: `db666fa0` had swapped the image line of the tree and
 reed card builders, so `bank-grass` shipped sampling the leaf atlas and
 the tree builder failed. Fixed in b543821b; the card test names the tuft.
