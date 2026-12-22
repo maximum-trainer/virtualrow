@@ -2201,6 +2201,22 @@ two noise lookups, inside the caustic range only. It belongs with
 `water-caustics` in the graduation proposal's group 2.
 Frame pacing with the stack at 51 flags (pace19): 5/5 tiers held.
 
+### Teal blotches at dusk (`water-diffuse-light`, 2026-12-22)
+
+Surveyed: the desktop chase view at dusk (surv-dusk, 10 frames). No seams
+or floating objects; but big teal blotches lay over the near water against
+the gold reflections, traced to the caustics (dk1). At 2° a sun's light
+glances off the surface, and almost none gets in to focus into caustics or
+light the slopes from below.
+
+`water-diffuse-light` now scales the caustics and the scatter by `inWater`:
+the direct share times `smoothstep(0.03, 0.3)` of the sine of the sun's
+elevation (dusk 0, dawn ~0.06, golden ~0.35, full from ~17°; overcast and
+midday unchanged). The body's greying stays on the direct share alone.
+Dusk and golden lose the blotches and read as dark water mirroring a gold
+sky; from the high camera at dawn the water goes flatter, as it should with
+no sun in it (el1/el2; water pass within noise).
+
 ### Phase 7: Measurement upgrades, when needed
 
 - Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
