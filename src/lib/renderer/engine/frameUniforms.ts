@@ -258,8 +258,14 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     ripple: Parameters<typeof packWaterFx>[9] = null,
     shoreField: Parameters<typeof packWaterFx>[10] = null,
     panorama: Parameters<typeof packWaterFx>[11] = null,
-    /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz). */
+    /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz) unless `hullAt` says. */
     hullHeading?: number,
+    /**
+     * `hull-contact` — where the hull is drawn: the wake's point is the mean
+     * path, without the stroke's surge, which put the shade up to a metre
+     * behind the stern mid-stroke.
+     */
+    hullAt?: { x: number; z: number },
   ): void => {
   // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
   if (tierCaps.drawWaterWake) {
@@ -275,7 +281,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     packWaterFx(
       waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
       tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama,
-      hullHeading === undefined ? null : { x: wakeBx, z: wakeBz, heading: hullHeading },
+      hullHeading === undefined ? null : { x: hullAt?.x ?? wakeBx, z: hullAt?.z ?? wakeBz, heading: hullHeading },
     ) as BufferSource,
   );
   };

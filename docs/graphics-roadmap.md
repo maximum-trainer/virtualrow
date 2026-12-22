@@ -2553,6 +2553,29 @@ the scene host.
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
 
+### The phone chase, looked over again (2026-12-22, sp1-sp5, sh1-sh7)
+
+- **Floating far trees (`far-cards`).** The card far rung shed bark under
+  0.3 m: the trunk where it tapered (all of it on multi-stem trees) and
+  every limb, so the crown floated metres above a stub, or above nothing.
+  The trunk now stays on every rung; the far rung thickens it to 0.45 m and
+  its limbs to half that, so they read at 300 m (c920f0ff, +1.0% GPU for
+  the flag instead of +0.7%). Other rungs rebuild byte for byte.
+- **A dark blob past the stern (`hull-contact`).** The shade's round cap at
+  the stern, unlifted by any hull reflection there and smeared by the
+  phone's upscale. It now fades with the beam toward bow and stern, and
+  follows the drawn hull (model matrix, with the stroke's surge) instead of
+  the wake's mean path (e1d17f4c).
+- **Speckled crown edges.** Single leaf cards a few pixels wide at the
+  crown's rim, magnified by medium's 1.5 → 2.6 upscale. Not `far-cards`
+  (same with it off) and not alpha-to-coverage (already sharpened to a
+  pixel ramp). Left as it is.
+- **Softness overall.** Measured with the new `GFX_DPR_CAP` lab knob: ratio
+  2.0 instead of medium's 1.5 is only a little sharper for +33% GPU. Not
+  worth it on a phone.
+- **White flecks behind the boat at the start.** The glint flags' sparkles
+  under a high sun, as designed.
+
 ### `bank-grass`, tried and shelved (2026-12-22)
 
 The canal's near bank (course 277) runs as a smooth painted slope straight

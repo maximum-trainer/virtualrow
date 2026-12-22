@@ -21,7 +21,7 @@ import {
 } from '../tree-cards/treeGen.mjs';
 import { ATLAS_COLUMNS, ATLAS_ROWS, BARK_TILES, LEAF_TILES, REED_PLUME_SHARE, REED_TILE, paintLeafAtlas, tileCoverage } from '../tree-cards/leafAtlas.mjs';
 import { quadMesh, reedClump } from '../tree-cards/reedGen.mjs';
-import { REEDS, RUNGS, SPECIES, isColumnar } from '../build-tree-cards.mjs';
+import { FAR_CARDS_RUNG, REEDS, RUNGS, SPECIES, isColumnar } from '../build-tree-cards.mjs';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,6 +143,42 @@ describe('treeGen', () => {
     const fine = barkMesh(skeleton, { minRadius: RUNGS['.lod0_hq'].minRadius });
     const coarse = barkMesh(skeleton, { minRadius: RUNGS['.lod1'].minRadius });
     expect(coarse.indices.length).toBeLessThan(fine.indices.length / 2);
+  });
+
+  // `far-cards` — its rung sheds bark under 0.3 m, and a 0.35 m trunk
+  // tapers to 0.25: the crown floated with no trunk under it (sp1).
+  it('keeps the whole trunk on every rung, however coarse', () => {
+    const skeleton = growSkeleton({ ...oak, stems: 3, stemSpread: 0.35 }, 4);
+    const trunk = skeleton.segments.filter((seg) => seg.generation === 0);
+    const onlyTrunk = barkMesh({ ...skeleton, segments: trunk }, { minRadius: 0.03 });
+    const far = barkMesh(skeleton, { minRadius: 0.3 });
+    expect(trunk.some((seg) => seg.ra < 0.3)).toBe(true);
+    expect(far.indices.length).toBeGreaterThanOrEqual(onlyTrunk.indices.length);
+  });
+
+  it('thickens the far rung trunk to a visible stem, and only the trunk', () => {
+    const skeleton = growSkeleton(oak, 4);
+    const width = (mesh) => {
+      let max = 0;
+      for (let i = 0; i < mesh.positions.length; i += 3) max = Math.max(max, Math.hypot(mesh.positions[i], mesh.positions[i + 2]));
+      return max;
+    };
+    const trunk = { ...skeleton, segments: skeleton.segments.filter((seg) => seg.generation === 0 && seg.a[1] < 1) };
+    expect(width(barkMesh(trunk, { trunkMinRadius: 0.9 }))).toBeGreaterThan(0.85);
+    const twigs = { ...skeleton, segments: skeleton.segments.filter((seg) => seg.generation > 1) };
+    expect(barkMesh(twigs, { trunkMinRadius: 5 }).positions).toEqual(barkMesh(twigs).positions);
+  });
+
+  it('keeps the limbs on the far rung, so the trunk reaches the crown', () => {
+    const skeleton = growSkeleton(oak, 4);
+    const top = (mesh) => {
+      let y = -Infinity;
+      for (let i = 1; i < mesh.positions.length; i += 3) y = Math.max(y, mesh.positions[i]);
+      return y;
+    };
+    const far = barkMesh(skeleton, { minRadius: FAR_CARDS_RUNG.minRadius, trunkMinRadius: FAR_CARDS_RUNG.trunkMinRadius });
+    const crownBottom = skeleton.envelope.centre[1] - skeleton.envelope.radii[1];
+    expect(top(far)).toBeGreaterThan(crownBottom + 1);
   });
 
   it('rng is uniform enough in [0, 1)', () => {
