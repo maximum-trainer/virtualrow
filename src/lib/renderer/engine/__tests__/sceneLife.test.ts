@@ -189,3 +189,41 @@ describe('the coach in the coach launch (#1324)', () => {
     expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toEqual([]);
   });
 });
+
+// `life-lod` — figures and birds take their LOD1 past LIFE_LOD1_METRES.
+describe('life-lod', () => {
+  const withLod: SceneLifeModel = { ...model, lod1: { ...model } };
+  const run = async (lifeLod: boolean) => {
+    const t = telemetry();
+    const life = createSceneLife({
+      routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'medium', telemetry: t, lifeLod,
+      towpathForProgress: (_p, side) => (side === 'right' ? { offsetMeters: 24, kind: 'foot' } : null),
+    });
+    const register = vi.fn();
+    const setInstances = vi.fn();
+    life.loadKits(async () => withLod, { register }, () => false);
+    await flush();
+    life.update({ time: 0, boatS: 0, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+    life.update({ time: 0.5, boatS: 2, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+    const ids = register.mock.calls.map((c) => (c[0] as { id: string }).id);
+    const drawn = (id: string): number => {
+      const calls = setInstances.mock.calls.filter((c) => c[0] === id);
+      return calls.length ? (calls[calls.length - 1]![1] as unknown[]).length : 0;
+    };
+    return { ids, drawn };
+  };
+
+  it('registers each part and bird LOD1 beside it, and draws the far figures from it', async () => {
+    const { ids, drawn } = await run(true);
+    expect(ids).toEqual(expect.arrayContaining([`${FIGURE_KIT_IDS.head}.lod1`, `${BIRD_KIT_IDS.duck}.lod1`]));
+    // Every figure is still drawn, the far ones from the LOD1.
+    expect(drawn(`${FIGURE_KIT_IDS.head}.lod1`)).toBeGreaterThan(0);
+    const off = await run(false);
+    expect(drawn(FIGURE_KIT_IDS.head) + drawn(`${FIGURE_KIT_IDS.head}.lod1`)).toBe(off.drawn(FIGURE_KIT_IDS.head));
+  });
+
+  it('changes nothing with the flag off', async () => {
+    const { ids } = await run(false);
+    expect(ids.filter((id) => id.endsWith('.lod1'))).toEqual([]);
+  });
+});
