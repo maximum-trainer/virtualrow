@@ -3114,6 +3114,11 @@ off and never weaker with it on). ss1: the bank reflections reach the
 edges on every shot with banks at the side (0.4-4.8 % of pixels), no hard
 cut where a ray does leave sideways, water pass within noise.
 
+Surveyed on the lake (course 237, ten phone points, sv237n) with and
+without the three (`scrub-far`, `low-far-trees`, `water-ssr-sides`): no
+page errors, 0-0.8 % of pixels change, -0.01 to +0.06 ms; at 0.35 the
+scrub fills the banks by the bridge where single trees stood.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
