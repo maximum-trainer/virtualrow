@@ -19,7 +19,7 @@ import type { RideSceneOpts } from './rideSceneTypes';
 import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, withDprCap, type ObservedCanvasSize } from './surface';
 import { createUpscalePass, type UpscalePass } from './upscale';
 import type { TelemetryHandles } from './telemetry';
-import { tierCapsFor } from './tierCaps';
+import { tierCapsFor, withWaterSsr } from './tierCaps';
 
 export interface RenderTargetsDeps {
   canvas: HTMLCanvasElement;
@@ -41,7 +41,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
   // backing store, CSS size x the tier-capped device pixel ratio, which the
   // render targets and the frame graph use.
   // FR8 — `__VIRTUALROW_DPR_CAP` replaces the tier's ratio cap, for tests.
-  const tierCaps = tierCapsFor(opts.tier);
+  const tierCaps = withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures);
   const surfaceCaps = withDprCap(
     { ...tierCaps, antialias: antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures)) },
     (globalThis as { __VIRTUALROW_DPR_CAP?: unknown }).__VIRTUALROW_DPR_CAP,

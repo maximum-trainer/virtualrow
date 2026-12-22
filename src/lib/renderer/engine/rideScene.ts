@@ -126,7 +126,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor, withWaterSsr } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import { createTaa, taaSharpen, withoutTaa } from './taa';
@@ -263,7 +263,7 @@ export const createRideScene = async (
     isLand: islandLand(isSceneryRoute(opts.route) ? opts.route.lakePolygons : undefined),
   });
   const stripEdgesForProgress = parallelLegs.edgesForProgress;
-  const tierCaps = tierCapsFor(opts.tier);
+  const tierCaps = withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures);
   const polygonLakesRaw =
     isSceneryRoute(opts.route) && opts.route.lakePolygons ? opts.route.lakePolygons : [];
   // #493 Phase 5 / FR9 / AC7 — decimate each outer ring to the tier's
