@@ -3390,10 +3390,11 @@ above Rome). rt-72 and rt-243: live oaks and a palm in Florida, olive and
 stone pine crowns on the Tiber, and cheaper there (-5k to -35k triangles,
 -0.01 to -0.04 ms). Experimental, from basic. Next: tropical broadleaves.
 
-Found on the way: on 243 the Tiber reads as open water to the horizon,
-with trees standing in it, with or without the flag. The water shape for
-that course is wrong somewhere (recorded water, or the polygon pass);
-its own item.
+On 243 the Tiber looks very wide, with trees low on the far water. Not
+the lab's flat 110 m elevation answer: serving the bundle's own water
+level (16-21 m) changed nothing (rt2-243), so the terrain follows the
+bundle. The near bank is a low grass bank with its trees reflected; whether
+the far side is right needs a look from above. Open, unconfirmed.
 
 ## Risks
 
