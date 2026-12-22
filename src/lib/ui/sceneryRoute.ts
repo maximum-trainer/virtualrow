@@ -54,6 +54,7 @@ import {
   RELIEF_BUDGET,
   heightAt,
   landformSurfaceAt,
+  nearestAlongCourse,
   planHorizonRelief,
   reliefClearanceMargin,
   type HorizonReliefInput,
@@ -461,6 +462,12 @@ export interface EngineRouteOptions {
   reliefWooded?: boolean;
   /** `osm-terraces` — a long OSM footprint takes a row of the kit building. */
   osmTerraces?: boolean;
+  /**
+   * `wood-drawn-ground` — woodland and park trees stand on the ground the
+   * scene draws (the kit landform, else the bank's relief at the nearest
+   * point of the course), not on the DEM, which nothing draws past the bank.
+   */
+  woodDrawnGround?: boolean;
 }
 
 export const toEngineRoute = (
@@ -941,11 +948,24 @@ export const toEngineRoute = (
     // grid, falling back to the landform surface (0 where none stands).
     const grid = landscape?.elevation.source !== 'unavailable' ? landscape?.elevation.data ?? null : null;
     const reliefPlacements = relief?.placements ?? [];
+    // wood-drawn-ground — the bank's relief at the nearest point of the
+    // course, the ground the scene draws where no landform stands.
+    const woodCourse = curvePoints.map(([x, , z]) => [x, z] as [number, number]);
+    let woodCourseM = 0;
+    for (let i = 1; i < woodCourse.length; i += 1) woodCourseM += Math.hypot(woodCourse[i]![0] - woodCourse[i - 1]![0], woodCourse[i]![1] - woodCourse[i - 1]![1]);
+    const woodTerrain = options.woodDrawnGround === true ? buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres) : null;
+    const drawnBankAt = (x: number, z: number): number =>
+      woodTerrain && woodTerrain.relief.length > 0 && woodCourseM > 0
+        ? Math.max(0, getTerrainReliefForProgress(woodTerrain, nearestAlongCourse(woodCourse, x, z).along / woodCourseM))
+        : 0;
+    const groundUnder = (x: number, z: number): number => {
+      const dem = grid ? heightAt(grid, x, z) : NaN;
+      const landform = landformSurfaceAt(reliefPlacements, x, z);
+      if (options.woodDrawnGround === true) return Math.max(drawnBankAt(x, z), landform);
+      return Math.max(Number.isFinite(dem) ? Math.max(0, dem) : 0, landform);
+    };
     for (const t of woodTrees) {
-      const dem = grid ? heightAt(grid, t.x, t.z) : NaN;
-      const landform = landformSurfaceAt(reliefPlacements, t.x, t.z);
-      const demOrZero = Number.isFinite(dem) ? Math.max(0, dem) : 0;
-      const y = Math.max(demOrZero, landform);
+      const y = groundUnder(t.x, t.z);
       addKit(t.id, { position: [t.x, y, t.z], rotationY: t.yaw, scale: t.scale * ASSET_SCALE });
     }
     woodlandTrees = woodTrees.length;
@@ -960,10 +980,7 @@ export const toEngineRoute = (
       trees: woodTrees,
     });
     const reachM = WOODLAND_BLOCK_M / 2;
-    const groundAt = (x: number, z: number): number => {
-      const dem = grid ? heightAt(grid, x, z) : NaN;
-      return Math.max(Number.isFinite(dem) ? Math.max(0, dem) : 0, landformSurfaceAt(reliefPlacements, x, z));
-    };
+    const groundAt = groundUnder;
     let stood = 0;
     for (const b of woodBlocks) {
       const ground = [
@@ -1142,6 +1159,7 @@ interface EngineRouteCacheEntry {
   landscape: Landscape | null;
   reliefWooded: boolean;
   osmTerraces: boolean;
+  woodDrawnGround: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1158,6 +1176,7 @@ export const toEngineRouteCached = (
   const land = landscape ?? null;
   const reliefWooded = options.reliefWooded === true;
   const osmTerraces = options.osmTerraces === true;
+  const woodDrawnGround = options.woodDrawnGround === true;
   const hit = engineRouteCache.find(
     (e) =>
       e.routeId === route.id &&
@@ -1167,10 +1186,11 @@ export const toEngineRouteCached = (
       e.tier === tier &&
       e.landscape === land &&
       e.reliefWooded === reliefWooded &&
-      e.osmTerraces === osmTerraces,
+      e.osmTerraces === osmTerraces &&
+      e.woodDrawnGround === woodDrawnGround,
   );
   if (hit) return hit.result;
-  const result = toEngineRoute(route, enr, tier, land, { reliefWooded, osmTerraces });
+  const result = toEngineRoute(route, enr, tier, land, { reliefWooded, osmTerraces, woodDrawnGround });
   engineRouteCache.unshift({
     routeId: route.id,
     distance: route.distance,
@@ -1180,6 +1200,7 @@ export const toEngineRouteCached = (
     landscape: land,
     reliefWooded,
     osmTerraces,
+    woodDrawnGround,
     result,
   });
   engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);
