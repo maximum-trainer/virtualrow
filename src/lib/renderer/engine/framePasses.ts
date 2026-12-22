@@ -23,6 +23,8 @@ export interface FramePassSet {
   waterPass: Pass;
   waterDebugPass: Pass | null;
   boatPass: Pass;
+  /** `ground-late` — the land plane after the opaque draws (`bank.ts`). */
+  groundPass?: Pass | null | undefined;
   sceneryMeshPass: Pass & { readonly translucentPass: Pass };
   rainPass: Pass | null;
   wakePass: Pass | null;
@@ -53,6 +55,7 @@ export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] 
     p.waterPass,
     p.waterDebugPass,
     p.boatPass,
+    p.groundPass ?? null,
     reflect ? p.sceneryMeshPass.translucentPass : p.sceneryMeshPass,
     p.rainPass,
     p.wakePass,
