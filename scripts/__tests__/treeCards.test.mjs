@@ -21,7 +21,7 @@ import {
 } from '../tree-cards/treeGen.mjs';
 import { ATLAS_COLUMNS, ATLAS_ROWS, BARK_TILES, LEAF_TILES, REED_PLUME_SHARE, REED_TILE, paintLeafAtlas, tileCoverage } from '../tree-cards/leafAtlas.mjs';
 import { quadMesh, reedClump } from '../tree-cards/reedGen.mjs';
-import { REEDS, RUNGS, SPECIES } from '../build-tree-cards.mjs';
+import { REEDS, RUNGS, SPECIES, isColumnar } from '../build-tree-cards.mjs';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +79,29 @@ describe('treeGen', () => {
       expect(Math.hypot(...c.normal)).toBeCloseTo(1, 5);
     }
     expect(outward / cards.length).toBeGreaterThan(0.9);
+  });
+
+  // `far-cards` — at a far rung's budget the cards outgrew a narrow crown
+  // and a Lombardy poplar's column read as a round tree (reports/gfx/fc1).
+  it('caps a card at a share of the crown\'s narrower radius when the shape asks', () => {
+    const poplar = { ...oak, height: 20, crownRadius: 1.6, spread: 0.2, tropism: 0.4 };
+    const skeleton = growSkeleton(poplar, 3);
+    const env = skeleton.envelope;
+    const narrow = Math.min(env.radii[0], env.radii[2]);
+    const free = placeCards(skeleton, { ...DEFAULT_SHAPE, ...poplar }, 3, 17);
+    const capped = placeCards(skeleton, { ...DEFAULT_SHAPE, ...poplar, maxCardOfRadius: 0.8 }, 3, 17);
+    expect(Math.max(...free.map((c) => c.size))).toBeGreaterThan(narrow * 0.8 * 1.25);
+    for (const c of capped) expect(c.size).toBeLessThanOrEqual(narrow * 0.8 * 1.25 + 1e-9);
+    // Smaller cards, more of them, so the column stays filled (up to 4× the budget).
+    expect(capped.length).toBeGreaterThan(free.length * 1.5);
+    expect(capped.length).toBeLessThanOrEqual(Math.ceil(17 * 4 * 1.05));
+    // Without the option nothing changes: the other rungs' builds stay as they are.
+    expect(placeCards(skeleton, { ...DEFAULT_SHAPE, ...poplar }, 3, 17)).toEqual(free);
+  });
+
+  it('keeps the CAD far rung for a column, cards for a spreading crown', () => {
+    expect(isColumnar({ height: 25.5, crownRadius: 3.2 })).toBe(true);
+    expect(isColumnar({ height: 22.1, crownRadius: 8.1 })).toBe(false);
   });
 
   it('builds a double-sided quad per card, its UVs inside the card tile', () => {
