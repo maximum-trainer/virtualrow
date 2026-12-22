@@ -2596,6 +2596,11 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   running with the flag. Turning it on by default is the decision left
   (the scene appears a frame later); so is the spec's own default, which
   still measures the unsplit start.
+  With all 61 flags on (pace30) the split start's layout task is 162-177
+  ms: the layout flags (`relief-wooded`, `osm-terraces`, `parkland`,
+  `flat-horizon`, `wood-drawn-ground`) add work of their own. Frame pacing
+  holds 5/5 with the deferred mount. Next: which of those layout flags
+  costs what, before any of them graduates.
 - `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
   hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
   predates the atlas growing from three to eight species (#917, 28 Nov);
