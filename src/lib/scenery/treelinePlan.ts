@@ -8,6 +8,7 @@
  * kept when the tier's budget (FR8) is smaller than the woods ask for.
  */
 import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
+import { visitNearSegments } from './courseIndex';
 
 export const TREELINE_MODEL_ID = 'f45-treeline-strip';
 /** The strip's authored length along its local X, metres. */
@@ -48,10 +49,16 @@ export const signedArea = (ring: ScenePoint[]): number => {
   return sum / 2;
 };
 
-export const nearestOnCourse = (course: ScenePoint[], x: number, z: number): { point: ScenePoint; distance: number } => {
+/**
+ * The course point nearest (x, z). Visits only the segments near it
+ * (`visitNearSegments`, #729 FR6); the first strict minimum, as a scan of
+ * every segment finds it.
+ */
+export const nearestOnCourse = (course: readonly ScenePoint[], x: number, z: number): { point: ScenePoint; distance: number } => {
   let best: ScenePoint = course[0]!;
   let bestD = Infinity;
-  for (let i = 0; i < course.length; i += 1) {
+  let bestI = -1;
+  visitNearSegments(course, x, z, (i) => {
     const a = course[i];
     const b = course[Math.min(i + 1, course.length - 1)];
     const dx = b![0] - a![0];
@@ -61,11 +68,13 @@ export const nearestOnCourse = (course: ScenePoint[], x: number, z: number): { p
     const px = a![0] + t * dx;
     const pz = a![1] + t * dz;
     const d = Math.hypot(x - px, z - pz);
-    if (d < bestD) {
+    if (d < bestD || (d === bestD && i < bestI)) {
       bestD = d;
+      bestI = i;
       best = [px, pz];
     }
-  }
+    return bestD;
+  });
   return { point: best, distance: bestD };
 };
 

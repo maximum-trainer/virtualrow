@@ -137,7 +137,7 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
         const x = (i + 0.2 + 0.6 * hash(i, j, 1)) * step;
         const z = (j + 0.2 + 0.6 * hash(i, j, 2)) * step;
         if (!insideRing(ring, x, z)) continue;
-        const distance = nearestOnCourse([...course], x, z).distance;
+        const distance = nearestOnCourse(course, x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;
         const id = models[Math.floor(hash(i, j, 3) * models.length) % models.length];
         const scaleEntry = scaleEntryFor(id!, warned);
