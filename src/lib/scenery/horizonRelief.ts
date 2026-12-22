@@ -11,6 +11,7 @@
  * the water; FR7 a resident budget per tier; FR8 nothing without data.
  */
 import type { ElevationGrid, ScenePoint } from '../adapters/landscapeService';
+import { visitNearSegments } from './courseIndex';
 import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import type { PerformanceMode } from './sceneryPlacement';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
@@ -176,27 +177,48 @@ export const ridgeRuns = (profile: readonly HorizonSample[]): HorizonSample[][] 
  * course, and which bank (x, z) is on. The left bank is where the bank
  * strip's perp (-tz, tx) is negative, as in `sceneryRoute.ts`.
  */
+/** Metres along `course` to the start of each segment, summed in course order. */
+const alongStarts = new WeakMap<readonly ScenePoint[], Float64Array>();
+const alongStartsOf = (course: readonly ScenePoint[]): Float64Array => {
+  const held = alongStarts.get(course);
+  if (held && held.length === course.length) return held;
+  const starts = new Float64Array(course.length);
+  let along = 0;
+  for (let k = 1; k < course.length; k += 1) {
+    starts[k - 1] = along;
+    along += Math.hypot(course[k]![0] - course[k - 1]![0], course[k]![1] - course[k - 1]![1]);
+  }
+  alongStarts.set(course, starts);
+  return starts;
+};
+
 const nearestOnCourse = (
   course: readonly ScenePoint[],
   x: number,
   z: number,
 ): { distance: number; along: number; side: 'left' | 'right' } => {
   let best = { distance: Infinity, along: 0, side: 'left' as 'left' | 'right' };
-  let along = 0;
-  for (let k = 1; k < course.length; k += 1) {
-    const [x0, z0] = course[k - 1]!;
-    const [x1, z1] = course[k]!;
+  let bestJ = -1;
+  const starts = alongStartsOf(course);
+  // Segment j runs from course[j] to course[j + 1]; the index's last
+  // (the end point alone) is no segment here. Only the near ones are
+  // visited (#729 FR6); the first strict minimum, as the scan found it.
+  visitNearSegments(course, x, z, (j) => {
+    if (j >= course.length - 1) return best.distance;
+    const [x0, z0] = course[j]!;
+    const [x1, z1] = course[j + 1]!;
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
     const t = len > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (len * len))) : 0;
     const distance = Math.hypot(x - x0 - t * dx, z - z0 - t * dz);
-    if (distance < best.distance) {
+    if (distance < best.distance || (distance === best.distance && j < bestJ)) {
       const s = len > 0 ? ((x - x0) * -dz + (z - z0) * dx) / len : 0;
-      best = { distance, along: along + t * len, side: s < 0 ? 'left' : 'right' };
+      best = { distance, along: starts[j]! + t * len, side: s < 0 ? 'left' : 'right' };
+      bestJ = j;
     }
-    along += len;
-  }
+    return best.distance;
+  });
   return best;
 };
 
