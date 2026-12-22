@@ -2277,6 +2277,7 @@ deep with its sun glints (13-20 % of the frame moves); the desktop
 chase, bow and cockpit views keep the term (3 %, the TAA jitter); no GPU
 cost. This also answers part of the open question on `water-scatter`:
 along the water it does what it should, and now nothing where it did not.
+Frame pacing with it, 53 flags (pace22): 5/5.
 
 ### The GPU specs, run on the laptop (2026-12-22)
 
