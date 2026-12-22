@@ -2670,6 +2670,21 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
 
+### Faint dark specks on the dawn water from above (2026-12-22, open, smg1-4)
+
+`high-water-dawn` shows two clusters of soft dark specks, and a scattered
+trail between them, at the bottom of the frame, about 15 levels darker
+than the water round them: faint at normal contrast. Ruled out, each
+leaving the clusters unchanged: skipping the shadow, kit, sprite, bank,
+ground, boat, wake, cloud, puddle, splash and reflection-capture passes;
+dropping `water-body`, `water-reflections`, `water-ssr-reach`,
+`water-ssr-contact`, both caustics flags, both scatter flags, `sky-world`,
+`water-clouds-coarse`, `sky-ibl`, `water-diffuse-light`, `hull-contact`
+and `water-shoreline`. With every flag off the pattern moves and turns into
+dark ovals, so it is the water shader's own surface or sky term, not an
+object. Not chased further: it does not show at the chase or phone
+cameras. A next step would be to bisect the shader's terms directly.
+
 ### Bloom from a quarter of the frame (`bloom-quarter`, 2026-12-22, pfx1-3, bq1)
 
 Post-FX was the phone's second-largest pass (0.28 ms of 1.29 on phone low).
