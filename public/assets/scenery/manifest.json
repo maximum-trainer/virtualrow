@@ -1093,6 +1093,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod0_hq.glb",
         "bytes": 257100,
         "triangles": 21600
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.far.glb",
+        "bytes": 2892,
+        "triangles": 18
       }
     },
     "d-osm-apartments-medium": {
@@ -1115,6 +1120,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.lod0_hq.glb",
         "bytes": 89988,
         "triangles": 6840
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.far.glb",
+        "bytes": 2384,
+        "triangles": 10
       }
     },
     "d-osm-apartments-small": {
@@ -1137,6 +1147,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.lod0_hq.glb",
         "bytes": 42332,
         "triangles": 2784
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.far.glb",
+        "bytes": 2576,
+        "triangles": 14
       }
     },
     "d-osm-church-large": {
@@ -1225,6 +1240,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.lod0_hq.glb",
         "bytes": 10844,
         "triangles": 300
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.far.glb",
+        "bytes": 2772,
+        "triangles": 18
       }
     },
     "d-osm-commercial-medium": {
@@ -1247,6 +1267,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.lod0_hq.glb",
         "bytes": 9856,
         "triangles": 228
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.far.glb",
+        "bytes": 2568,
+        "triangles": 14
       }
     },
     "d-osm-commercial-small": {
@@ -1269,6 +1294,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.lod0_hq.glb",
         "bytes": 36404,
         "triangles": 2268
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.far.glb",
+        "bytes": 2360,
+        "triangles": 10
       }
     },
     "d-osm-house-large": {
@@ -1291,6 +1321,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-house-large.lod0_hq.glb",
         "bytes": 114056,
         "triangles": 11176
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-large.far.glb",
+        "bytes": 5340,
+        "triangles": 36
       }
     },
     "d-osm-house-medium": {
@@ -1313,6 +1348,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-house-medium.lod0_hq.glb",
         "bytes": 37520,
         "triangles": 2224
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-medium.far.glb",
+        "bytes": 2756,
+        "triangles": 18
       }
     },
     "d-osm-house-small": {
@@ -1335,6 +1375,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-house-small.lod0_hq.glb",
         "bytes": 17544,
         "triangles": 692
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-small.far.glb",
+        "bytes": 2816,
+        "triangles": 18
       }
     },
     "d-osm-industrial-large": {
@@ -1357,6 +1402,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.lod0_hq.glb",
         "bytes": 206412,
         "triangles": 18880
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.far.glb",
+        "bytes": 2748,
+        "triangles": 18
       }
     },
     "d-osm-industrial-medium": {
@@ -1401,6 +1451,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.lod0_hq.glb",
         "bytes": 23464,
         "triangles": 1220
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.far.glb",
+        "bytes": 2544,
+        "triangles": 14
       }
     },
     "d-osm-residential-large": {
@@ -1423,6 +1478,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-residential-large.lod0_hq.glb",
         "bytes": 123488,
         "triangles": 9708
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-large.far.glb",
+        "bytes": 2384,
+        "triangles": 10
       }
     },
     "d-osm-residential-medium": {
@@ -1445,6 +1505,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.lod0_hq.glb",
         "bytes": 55432,
         "triangles": 3980
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.far.glb",
+        "bytes": 2868,
+        "triangles": 18
       }
     },
     "d-osm-residential-small": {
@@ -1467,6 +1532,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-residential-small.lod0_hq.glb",
         "bytes": 18608,
         "triangles": 776
+      },
+      "far": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-small.far.glb",
+        "bytes": 5148,
+        "triangles": 32
       }
     },
     "d-ce-01-baroque-church-onion": {

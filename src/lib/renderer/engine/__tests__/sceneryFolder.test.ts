@@ -59,7 +59,10 @@ describe('sceneryAssetDirFor (kit-facades)', () => {
 
   it('ships every rung of every OSM building in the facade build', () => {
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
-    const kit = readdirSync(join(assets, 'scenery/tier-d-osm')).filter((f) => f.endsWith('.glb'));
+    // `building-far`: a far rung is drawn only where it fits that build's
+    // silhouette, and the streamer asks only for the ones listed, so it is
+    // not a rung the facade build must mirror.
+    const kit = readdirSync(join(assets, 'scenery/tier-d-osm')).filter((f) => f.endsWith('.glb') && !f.endsWith('.far.glb'));
     const facades = new Set(readdirSync(join(assets, 'buildings/facades')));
     expect(kit.length).toBeGreaterThan(0);
     expect(kit.filter((f) => !facades.has(f))).toEqual([]);
