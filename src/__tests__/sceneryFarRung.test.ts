@@ -4,7 +4,7 @@ import path from 'node:path';
 import fc from 'fast-check';
 import { CROWN_LUMINANCE, crownColour } from '../lib/scenery/vegetationPalette';
 // @ts-expect-error — a build script, plain ESM with no types.
-import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, cone, farGeometry, fitCrown, icosahedron, meanColour, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
+import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
 
 /**
  * #1184 FR1 — every kit tree has a far rung beside it: a crown of at most 24
@@ -139,5 +139,30 @@ describe('far tree rung (#1184 FR1)', () => {
     expect(BAKE_CROWN_LUMINANCE).toBe(CROWN_LUMINANCE);
     const shown = (meanColour as (p: [string, number][], crown: boolean) => Rgb)([['0.1,0.4,0.1', 1], ['0.05,0.2,0.05', 1]], true);
     expect(crownColour(shown).map((v) => +v.toFixed(6))).toEqual(crownColour([0.1, 0.4, 0.1]).map((v) => +v.toFixed(6)));
+  });
+});
+
+// `treeline-far` — a 100 m treeline strip's LOD1 is ~10 k triangles, drawn to
+// 1.2 km. Its far rung is a row of crowns, one per bin along the strip.
+describe('stripCrowns', () => {
+  const strip = (lengthMm: number, n: number): number[][] =>
+    Array.from({ length: n }, (_, i) => [((i * 7919) % n) / n * lengthMm - lengthMm / 2, (i % 13) * 800, ((i * 31) % 17) * 300 - 2400]);
+
+  it('fits one crown to each bin along the strip, in order, spanning it', () => {
+    const crowns = stripCrowns(strip(100_000, 5000));
+    expect(crowns.length).toBe(Math.ceil(100_000 / STRIP_FAR_BIN_MM));
+    for (let i = 1; i < crowns.length; i += 1) expect(crowns[i]!.centre[0]).toBeGreaterThan(crowns[i - 1]!.centre[0]);
+    expect(crowns[0]!.centre[0] - crowns[0]!.half[0]).toBeCloseTo(-50_000, -2);
+    const last = crowns[crowns.length - 1]!;
+    expect(last.centre[0] + last.half[0]).toBeGreaterThan(49_000);
+    for (const c of crowns) {
+      expect(c.half[0]).toBeLessThanOrEqual(STRIP_FAR_BIN_MM / 2 + 1);
+      expect(c.shape).toBe('ellipsoid');
+    }
+  });
+
+  it('leaves out a bin with too few points to make a crown', () => {
+    const sparse = [...strip(16_000, 400), [40_000, 1000, 0], [40_100, 1200, 0]];
+    expect(stripCrowns(sparse).every((c: { centre: number[] }) => c.centre[0]! < 20_000)).toBe(true);
   });
 });

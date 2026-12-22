@@ -159,6 +159,7 @@ export const meanColour = (pairs, crown = false) => {
 /** Read a tree's leaf points, ground and colours from a gltf-transform document. */
 const readTree = (doc) => {
   const leafPoints = [];
+  const allPoints = [];
   const leafColours = [];
   const woodColours = [];
   let groundY = Infinity;
@@ -184,13 +185,21 @@ const readTree = (doc) => {
           ];
           groundY = Math.min(groundY, w[1]);
           if (leaf) leafPoints.push(w);
+          allPoints.push(w);
         }
         (leaf ? leafColours : woodColours).push([key, pos.getCount()]);
       }
     });
   }
   const parse = (k) => (k ? k.split(',').map(Number) : null);
-  return { leafPoints, groundY, leafColour: meanColour(leafColours, true), woodColour: parse(mostUsed(woodColours)) };
+  return {
+    leafPoints,
+    allPoints,
+    groundY,
+    leafColour: meanColour(leafColours, true),
+    woodColour: parse(mostUsed(woodColours)),
+    allColour: meanColour([...leafColours, ...woodColours]),
+  };
 };
 
 /** Build the far rung's geometry: positions, normals, indices for crown and trunk. Pure. */
@@ -260,6 +269,81 @@ export const buildFarDocument = (source, id = '') => {
   return doc;
 };
 
+// ---------------------------------------------------------------------------
+// `treeline-far` — the far rung of a treeline strip
+// ---------------------------------------------------------------------------
+
+/** A treeline strip's far rung: one crown per this much of its length (mm). */
+export const STRIP_FAR_BIN_MM = 8000;
+/** A bin with fewer points than this makes no crown. */
+const STRIP_FAR_MIN_POINTS = 8;
+/** The treeline strips, in every folder they ship in. */
+export const STRIP_FAR_FILES = [
+  'backdrop/treeline/f45-treeline-strip',
+  'backdrop/treeline-cards/f45-treeline-strip',
+  'scenery/tier-f/f45-treeline-strip',
+];
+
+/**
+ * A strip's crowns: its points cut into `STRIP_FAR_BIN_MM` bins along its
+ * length (local x), a round crown fitted to each (`fitCrown`), in order. Pure.
+ */
+export const stripCrowns = (points, binMm = STRIP_FAR_BIN_MM) => {
+  if (points.length === 0) return [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p[0]);
+    maxX = Math.max(maxX, p[0]);
+  }
+  const bins = Math.max(1, Math.ceil((maxX - minX) / binMm - 1e-9));
+  const groups = Array.from({ length: bins }, () => []);
+  for (const p of points) groups[Math.min(bins - 1, Math.floor((p[0] - minX) / binMm))].push(p);
+  return groups.filter((g) => g.length >= STRIP_FAR_MIN_POINTS).map((g) => fitCrown(g, false));
+};
+
+/**
+ * A treeline strip's far rung: a row of crowns, no trunks (a few pixels tall
+ * where it draws, the trunks are inside the row). The card strip's crowns keep
+ * the `leaf:` name, so the engine colours them as it colours its leaves; the
+ * plain strip's take its mean colour.
+ */
+export const buildStripFarDocument = (source) => {
+  const tree = readTree(source);
+  const leafy = tree.leafPoints.length > 0 && tree.leafColour;
+  const crowns = stripCrowns(leafy ? tree.leafPoints : tree.allPoints);
+  if (crowns.length === 0) return null;
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  for (const crown of crowns) {
+    const g = farGeometry(crown, tree.groundY).crown;
+    const base = positions.length / 3;
+    positions.push(...g.positions);
+    normals.push(...g.normals);
+    indices.push(...g.indices.map((i) => i + base));
+  }
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene();
+  const root = doc.createNode('far');
+  scene.addChild(root);
+  const mesh = doc.createMesh('far');
+  root.setMesh(mesh);
+  const colour = leafy ? tree.leafColour : (tree.allColour ?? [0.25, 0.35, 0.2]);
+  const material = doc.createMaterial(leafy ? 'leaf:far' : 'mat_far').setBaseColorFactor([...colour, 1]).setMetallicFactor(0).setRoughnessFactor(1).setExtras({ leaf: !!leafy });
+  mesh.addPrimitive(
+    doc
+      .createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(positions)).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(normals)).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(indices)).setBuffer(buffer))
+      .setMaterial(material),
+  );
+  bakeDocumentOcclusion(doc);
+  return doc;
+};
+
 const main = async () => {
   const dryRun = process.argv.includes('--dry-run');
   await MeshoptDecoder.ready;
@@ -285,6 +369,17 @@ const main = async () => {
     // EXT_meshopt_compression headers outweigh the saving (2.5 KB -> 3.9 KB),
     // so the short-row spec exempts `.far.glb` from its compression check.
     if (!dryRun) await io.write(path.join(TIER_E, `${id}${FAR_SUFFIX}`), far);
+  }
+  // `treeline-far` — the treeline strips, from their LOD1, in every folder.
+  if (process.argv.includes('--strips')) {
+    for (const base of STRIP_FAR_FILES) {
+      const source = await io.read(path.join(ROOT, 'public', 'assets', `${base}.lod1.glb`));
+      await source.transform(dequantize());
+      const far = buildStripFarDocument(source);
+      if (!far) continue;
+      written += 1;
+      if (!dryRun) await io.write(path.join(ROOT, 'public', 'assets', `${base}${FAR_SUFFIX}`), far);
+    }
   }
   console.log(`build-scenery-far: ${written} far rung(s) ${dryRun ? 'would be ' : ''}written; no leaves: ${skipped.join(', ') || 'none'}`);
 };
