@@ -520,7 +520,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-ssr-sides': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Reflections fade over the outer 2 % at the left and right edges, not 8 %: a mirror ray climbs its own column, so the trees at the sides keep theirs',
   },
   'water-ssr-reach': {
