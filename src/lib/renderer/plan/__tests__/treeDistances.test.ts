@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
+  treelineFarDistances,
+  TREELINE_MESH_METRES,
   TREE_CROSSFADE_SHARE,
+  BACKDROP_DRAW_METRES,
   TREE_DRAW_METRES,
   sceneryDrawDistanceAt,
   sceneryDrawDistanceFor,
@@ -61,5 +64,17 @@ describe('tree draw distances (#1184 FR1/FR7)', () => {
     for (const id of ['a01-buoy-racing', 'f46-hill-ridge-far', 'e13-mown-bank-grass', 'e30-woodland-block-broadleaved']) {
       expect(sceneryDrawDistanceAt(id, 'basic')).toBe(sceneryDrawDistanceFor(id));
     }
+  });
+});
+
+// `treeline-far` — a treeline strip draws its ~10 k-triangle mesh only near;
+// past TREELINE_MESH_METRES its row of crowns takes over, to the strip's 1.2 km.
+describe('treelineFarDistances', () => {
+  it('hands the strip to its far rung where the mesh fades, and draws it as far as before', () => {
+    const d = treelineFarDistances();
+    expect(d.meshMetres).toBe(TREELINE_MESH_METRES);
+    expect(d.farStartMetres).toBeLessThan(d.meshMetres);
+    expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE), 6);
+    expect(d.farMetres).toBe(BACKDROP_DRAW_METRES);
   });
 });

@@ -4363,6 +4363,11 @@
         "path": "assets/scenery/tier-f/f45-treeline-strip.lod0_hq.glb",
         "bytes": 184508,
         "triangles": 38612
+      },
+      "far": {
+        "path": "assets/scenery/tier-f/f45-treeline-strip.far.glb",
+        "bytes": 7012,
+        "triangles": 260
       }
     },
     "f46-hill-ridge-far": {

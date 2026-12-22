@@ -2632,6 +2632,22 @@ thin (wcost, leaving one water flag out at a time): `water-fine-ripples`
 22 m, no octave past the first faded one; wcost2) saved 0.008 ms and moved
 glint pixels by float reordering, so they were not kept.
 
+### Treeline strips with a far rung (`treeline-far`, 2026-12-22, tf1, stf-237)
+
+A treeline strip (f45, 100 m of trees) is about 10,000 triangles even at its
+LOD1, and the strips draw to 1.2 km. `build-scenery-far.mjs --strips` bakes
+each strip a far rung as a row of round crowns, one per 8 m (`stripCrowns`,
+`fitCrown` per bin, no trunks): 260 triangles, beside the strip in all three
+folders it ships in. With the flag the mesh draws to 400 m and the crowns
+dither in from 320 m out to 1.2 km (`treelineFarDistances`). tf1:
+phone-start-medium 2.131 -> 1.990 ms GPU (scenery mesh 0.591 -> 0.449),
+pixel-identical; chase-bank-golden -0.02 ms; the rest level.
+
+It also takes the cost out of the shelved shore treelines (stf-237, course
+237 chase survey): +0.000 / +0.005 / +0.035 / +0.008 ms at 25 / 55 / 75 /
+95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
+show at those distances, so they stay shelved; cost is no longer the reason.
+
 ### Photographed leaves (`leaf-photo`, 2026-12-22)
 
 Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
