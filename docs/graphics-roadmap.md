@@ -2339,6 +2339,8 @@ canal 2 %, bow 2 %, dawn and overcast 0 %; GPU time unchanged. Not checked
 on a frame that looks straight down into the shallows by a bank: the survey
 has none.
 
+Frame pacing with it, 54 flags (pace24): 5/5.
+
 The dark straight band seen from the high camera at 0.57 is the John F.
 Kennedy Street bridge's shadow, overhead: right, not a seam.
 
