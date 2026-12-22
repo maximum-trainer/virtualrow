@@ -3374,6 +3374,21 @@ panorama, #1601 shore field, #1602 Kelvin wedge and blade-ripple field in
 passes and bindings, so agree it with whoever owns #1600-#1602 first; it
 is an issue to open, not a branch to start alone.
 
+### Regional trees (`regional-trees`, added 2026-12-23)
+
+The owner allowed models that fit the region. The kit already held olive,
+stone pine, live oak, palm, beech, lime, horse chestnut, birch, American
+sycamore and red maple, and nothing chose them: every course planted the
+same English oak, London plane and eastern white pine. `scenery/treeClimate.ts`
+reads the course midpoint against coarse boxes (tropical, na-west, na-south,
+na-east, boreal, mediterranean, continental, oceanic, other) and swaps each
+generic tree for local ones, for the bank trees and the woods' trees.
+Lab (rt-1, rt-277): +0.01-0.04 ms, +6-23k triangles (the new species are a
+little heavier); the canal at 277 shows mixed crowns where it had a row of
+like oaks. No recorded Mediterranean or US-south course exists for the lab;
+unit tests cover those climates. Experimental, from basic. Next: a
+recorded course in Italy or Texas for the lab, and tropical broadleaves.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
