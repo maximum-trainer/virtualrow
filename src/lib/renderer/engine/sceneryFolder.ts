@@ -68,6 +68,14 @@ export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-
  */
 export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch']);
 
+/**
+ * `kit-pylon` — the lattice electricity pylon rebuilt as a transmission
+ * tower: a waist, X-bracing in every panel, truss cross-arms and an earth
+ * peak, in square bars (`SCENERY_PYLON=1 scripts/build_scenery.py`; the
+ * far rung `SCENERY_PYLON=lod1`), served from `backdrop/pylon/`.
+ */
+export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,
@@ -78,6 +86,7 @@ export const sceneryAssetDirFor = (
   woodhill: boolean | 'cards' = false,
   bridgeDetail = false,
   launchHull = false,
+  pylon = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `osm-terraces`: a row of a kit building; its id is only asked for with the flag on.
@@ -95,6 +104,7 @@ export const sceneryAssetDirFor = (
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
   if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';
+  if (pylon && PYLON_IDS.has(id)) return 'backdrop/pylon';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 

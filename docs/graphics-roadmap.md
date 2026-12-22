@@ -2511,10 +2511,24 @@ point of the course. Lab wd1: the trees stand on the far shore. Layout
 only, no GPU cost. Graduation candidate; it should graduate before or
 with `parkland`.
 
-Also seen there, not changed: the f40 electricity pylon reads as
-scaffolding at range (horizontal rings only, no X-braces despite the
-recipe's comment, thin cross-arms). A recipe rebuild changes the default
-look of every route with pylons, so it waits for a flagged kit variant.
+Also seen there: the f40 electricity pylon read as scaffolding at range
+(horizontal rings only, no X-braces despite the recipe's comment, thin
+cross-arms). Fixed as a flagged kit variant, below.
+
+### A transmission tower, not scaffolding (`kit-pylon`, 2026-12-22)
+
+With `SCENERY_PYLON=1` (`_f40_braced`) the pylon's legs pull in to a waist
+at 22 m and run on as a narrow body, every panel of every face carries an
+X-brace, three tiers of truss cross-arms (top and bottom chords meeting at
+the tip, the middle tier widest) hang insulator strings, and an earth-wire
+peak tops it. Square bars, as steel angle is, not round struts: LOD0 6,328
+→ 2,016 triangles, HQ 31,998 → 2,016, LOD1 1,998 → 1,944 (`SCENERY_PYLON=lod1`
+drops the arms' centre ties; the simplifier finds nothing to cut in square
+bars, so the far rung is built by hand). Served from
+`public/assets/backdrop/pylon/` behind `kit-pylon` (off). Lab py1 (course 1,
+phone, 25 %): tapered, braced towers with a peak; GPU p50 2.04 ms both.
+The build rewrites `assets-src/scenery/tier-f/f40-pylon-lattice.step`:
+restore it, the kit's own source is unchanged.
 
 ### The GPU specs, run on the laptop (2026-12-22)
 
