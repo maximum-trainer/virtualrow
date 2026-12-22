@@ -2530,6 +2530,24 @@ phone, 25 %): tapered, braced towers with a peak; GPU p50 2.04 ms both.
 The build rewrites `assets-src/scenery/tier-f/f40-pylon-lattice.step`:
 restore it, the kit's own source is unchanged.
 
+### The hull's reflection (`water-ssr-contact`, 2026-12-22)
+
+With every flag on, `side-bank-overcast` showed the rower and the oar in
+the water but not the white hull just above it. Leaving flags out (hr2,
+hr4) pinned it on `boat-waterline`: the hull then sits on the drawn water,
+its side only 0-16 cm high, and from the side the reflected ray passes it
+inside the tight march's first step (0.6 m + 2 cm per metre of distance:
+0.84 m from 12 m), whose first sample already lies above the hull. The old
+20 cm lift had put the hull where that sample landed. `water-ssr-contact`
+samples the ray at 0.2-0.8 of the first step before marching (`ssrProbe`,
+CPU twin tested against a hull with a deck), on water within 60 m.
+Debug-painting the hits (sc3) shows them filling the band under the hull.
+What they mirror is the hull's shaded lower side, a darker band that seats
+the shell in the water rather than a white stripe (sc2); chase views do not
+change. +1.0 % GPU p50. First guess was `hull-contact`'s shade over the
+mirror image: it was not the cause, but the shade now gives way over a
+mirror hit (`hullContactOverMirror`), since it stands for hidden sky.
+
 ### Ghost trees at 320-400 m (far-rung cells, 2026-12-22)
 
 `chase-bank-golden` showed a tree crown as a screen door of dots and a
