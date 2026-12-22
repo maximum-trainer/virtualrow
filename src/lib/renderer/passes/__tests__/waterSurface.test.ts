@@ -250,7 +250,7 @@ describe('light through the ripples (water-caustics)', () => {
     const at = water.indexOf('if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {');
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
-    expect(water).toContain('let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);');
+    expect(water).toContain('let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);');
     expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);');
   });
 
@@ -553,5 +553,40 @@ describe('water-diffuse-light', () => {
     const direct = 1;
     expect(direct * direct).toBe(1);
     expect(floor + (1 - floor) * direct).toBeCloseTo(1, 12);
+  });
+});
+
+// `water-caustics-warp` — the caustic is the Laplacian of the wave trains,
+// whose few strongest short trains interfere into a near-periodic lattice:
+// invisible at the chase camera's grazing angle, a grid of blobs from the
+// high camera (reports/gfx/hg1). Warping its sample point with a noise on
+// the lattice's own scale bends the cells into an irregular web (hg2).
+describe('water-caustics-warp', () => {
+  const water = read('water.wgsl');
+
+  it('compiles the flag, off when omitted', async () => {
+    const { waterFeatureWgsl } = await import('../water');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(waterFeatureWgsl(undefined)).toContain('const WATER_CAUSTICS_WARP: bool = false;\n');
+    expect(waterFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-caustics-warp').flags)).toContain(
+      'const WATER_CAUSTICS_WARP: bool = true;\n',
+    );
+  });
+
+  it('warps on the scale of the lattice (a few metres), by less than its cells', () => {
+    const scale = Number(/const CAUSTIC_WARP_SCALE_M = ([0-9.]+);/.exec(water)?.[1]);
+    const amp = Number(/const CAUSTIC_WARP_M = ([0-9.]+);/.exec(water)?.[1]);
+    expect(scale).toBeGreaterThanOrEqual(3);
+    expect(scale).toBeLessThanOrEqual(12);
+    expect(amp).toBeGreaterThan(0);
+    expect(amp).toBeLessThan(scale / 2);
+  });
+
+  it('samples the Laplacian at the warped point, the plain point with the flag off', () => {
+    expect(water).toContain('let cq = in.worldXZ / CAUSTIC_WARP_SCALE_M;');
+    expect(water).toContain(
+      'let cw = select(vec2<f32>(0.0), (vec2<f32>(waterNoise(cq + vec2<f32>(17.3, 4.1)), waterNoise(cq + vec2<f32>(2.9, 23.7))) - 0.5) * 2.0 * CAUSTIC_WARP_M, WATER_CAUSTICS_WARP);',
+    );
+    expect(water).toContain('let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);');
   });
 });

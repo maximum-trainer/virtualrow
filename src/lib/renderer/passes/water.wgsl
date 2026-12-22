@@ -100,6 +100,10 @@ const CAUSTIC_STRENGTH = 0.45;
 const CAUSTIC_DARK = 0.25;
 const CAUSTIC_NEAR_M = 15.0;
 const CAUSTIC_FAR_M = 40.0;
+// `water-caustics-warp` — the noise that bends the caustic lattice: about
+// its own cell size, moved by less than a cell (reports/gfx/hg2).
+const CAUSTIC_WARP_SCALE_M = 6.0;
+const CAUSTIC_WARP_M = 1.5;
 // `water-scatter` — how far the slope toward the camera shades the body.
 const SCATTER_GAIN = 4.0;
 const SCATTER_STRENGTH = 0.35;
@@ -322,7 +326,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // an even sky less of it gets in, and the river goes grey-green (dc1).
   body = mix(vec3<f32>(dot(body, vec3<f32>(0.2126, 0.7152, 0.0722))), body, mix(1.0 - DIFFUSE_BODY_DESAT, 1.0, direct));
   if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
-    let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);
+    // `water-caustics-warp` — the strongest trains interfere into a lattice
+    // that the high camera sees as a grid of blobs; a warp on the lattice's
+    // own scale bends it into an irregular web.
+    let cq = in.worldXZ / CAUSTIC_WARP_SCALE_M;
+    let cw = select(vec2<f32>(0.0), (vec2<f32>(waterNoise(cq + vec2<f32>(17.3, 4.1)), waterNoise(cq + vec2<f32>(2.9, 23.7))) - 0.5) * 2.0 * CAUSTIC_WARP_M, WATER_CAUSTICS_WARP);
+    let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);
     let f = -lap * CAUSTIC_GAIN;
     let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
     let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
