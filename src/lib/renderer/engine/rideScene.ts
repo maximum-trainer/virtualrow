@@ -815,7 +815,7 @@ export const createRideScene = async (
     routeCurve,
     totalDistanceMeters,
     routeKey: opts.routeId ?? 'route',
-    tier: resolvedTier(opts.tier),
+    tier: resolvedTier(opts.tier), lifeLod: opts.graphicsFeatures?.['life-lod'] === true,
     waterEdgesForProgress,
     reliefForProgress: routeRelief,
     towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,

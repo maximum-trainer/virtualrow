@@ -8412,6 +8412,11 @@
         "radius": 0.21,
         "centreX": 0.0001,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w03-figure-torso-walker.lod1.glb",
+        "bytes": 20096,
+        "triangles": 221
       }
     },
     "w04-figure-torso-rower": {
@@ -8429,6 +8434,11 @@
         "radius": 0.21,
         "centreX": 0.0001,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w04-figure-torso-rower.lod1.glb",
+        "bytes": 25304,
+        "triangles": 237
       }
     },
     "w05-figure-torso-cyclist": {
@@ -8446,6 +8456,11 @@
         "radius": 0.21,
         "centreX": 0.0001,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w05-figure-torso-cyclist.lod1.glb",
+        "bytes": 20096,
+        "triangles": 221
       }
     },
     "w06-figure-head": {
@@ -8485,6 +8500,11 @@
         "radius": 0.048,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w07-figure-arm.lod1.glb",
+        "bytes": 18204,
+        "triangles": 412
       }
     },
     "w08-figure-thigh": {
@@ -8502,6 +8522,11 @@
         "radius": 0.064,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w08-figure-thigh.lod1.glb",
+        "bytes": 6296,
+        "triangles": 196
       }
     },
     "w09-figure-shin": {
@@ -8519,6 +8544,11 @@
         "radius": 0.13,
         "centreX": 0.045,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w09-figure-shin.lod1.glb",
+        "bytes": 17716,
+        "triangles": 242
       }
     },
     "w10-bicycle": {
@@ -8575,6 +8605,11 @@
         "radius": 0.21,
         "centreX": 0.0001,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w12-figure-torso-coach.lod1.glb",
+        "bytes": 28124,
+        "triangles": 395
       }
     },
     "w13-megaphone": {
