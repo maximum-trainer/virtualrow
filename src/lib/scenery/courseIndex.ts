@@ -15,12 +15,13 @@
  * keeps the first strict minimum (lowest k on a tie) gets exactly what its
  * scan got (`courseIndex.test.ts`).
  */
-import type { ScenePoint } from '../adapters/landscapeService';
+/** A course point, [x, z] in scene metres; `ScenePoint` or a read-only one. */
+type CoursePoint = readonly [x: number, z: number];
 
 interface CourseIndex {
   n: number;
-  first: ScenePoint;
-  last: ScenePoint;
+  first: CoursePoint;
+  last: CoursePoint;
   /** Segments per run. */
   run: number;
   /** Per run: min x, min z, max x, max z. */
@@ -30,9 +31,9 @@ interface CourseIndex {
 /** Rounding allowance on the skipping bound, metres. */
 const BOUND_SLACK_M = 1e-6;
 
-const indexes = new WeakMap<readonly ScenePoint[], CourseIndex>();
+const indexes = new WeakMap<readonly CoursePoint[], CourseIndex>();
 
-const build = (course: readonly ScenePoint[]): CourseIndex => {
+const build = (course: readonly CoursePoint[]): CourseIndex => {
   const n = course.length;
   const run = Math.max(8, Math.ceil(Math.sqrt(n)));
   const runs = Math.ceil(n / run);
@@ -59,7 +60,7 @@ const build = (course: readonly ScenePoint[]): CourseIndex => {
   return { n, first: course[0]!, last: course[n - 1]!, run, boxes };
 };
 
-const indexFor = (course: readonly ScenePoint[]): CourseIndex => {
+const indexFor = (course: readonly CoursePoint[]): CourseIndex => {
   const held = indexes.get(course);
   // A course array edited in place since it was indexed is indexed again.
   if (held && held.n === course.length && held.first === course[0] && held.last === course[course.length - 1]) return held;
@@ -79,7 +80,7 @@ let bounds = new Float64Array(64);
  * lowest k among equal distances gets the scan's answer.
  */
 export const visitNearSegments = (
-  course: readonly ScenePoint[],
+  course: readonly CoursePoint[],
   x: number,
   z: number,
   visit: (k: number) => number,
