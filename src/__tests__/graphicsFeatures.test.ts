@@ -171,16 +171,32 @@ describe('resolveGraphicsFeatures', () => {
   });
 });
 
+describe('graduated defaults (group 1 of the proposal)', () => {
+  it('turns each ready flag on from its minTier and never below it', () => {
+    const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
+    expect(ready.length).toBe(15);
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
+      ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
+    );
+    for (const id of ready) {
+      expect(graphicsFeaturesForTier('extra-high')[id]).toBe(true);
+      expect(graphicsFeaturesForTier(GRAPHICS_FEATURES[id].minTier)[id]).toBe(true);
+    }
+  });
+});
+
 describe('browser access', () => {
   it('reads the ?gfx= switch and the stored pin', () => {
     const storage = memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'taa' });
     const host = { location: { search: '?review=1&gfx=scenery-pbr,-taa' }, localStorage: storage };
     expect(readUrlGraphicsFeatureSpec(host)).toBe('scenery-pbr,-taa');
     expect(readStoredGraphicsFeatureSpec(host)).toBe('taa');
-    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags)).toEqual([
-      'scenery-pbr',
-      'sky-ibl',
-    ]);
+    // On top of the tier's graduated defaults: the build adds sky-ibl and
+    // the URL scenery-pbr (and takes back the stored taa).
+    const tierDefaults = enabledGraphicsFeatures(graphicsFeaturesForTier('high'));
+    expect(new Set(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags))).toEqual(
+      new Set([...tierDefaults, 'scenery-pbr', 'sky-ibl']),
+    );
   });
 
   it('ignores the stored pin and URL in production', () => {
@@ -188,7 +204,10 @@ describe('browser access', () => {
       location: { search: '?gfx=all' },
       localStorage: memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'all' }),
     };
-    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'extra-high', false, undefined).flags)).toEqual([]);
+    // Production keeps the tier's graduated defaults and nothing else.
+    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'extra-high', false, undefined).flags)).toEqual(
+      enabledGraphicsFeatures(graphicsFeaturesForTier('extra-high')),
+    );
   });
 
   it('treats a throwing storage as no pin', () => {
