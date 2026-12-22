@@ -435,3 +435,11 @@ export const hasLowerTier = (tier: string | undefined): boolean => {
   const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
   return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
 };
+
+/**
+ * `water-ssr-low` — the tier's caps with the water's screen-space reflections
+ * on wherever the flag is: basic and low drew the water with the sky alone,
+ * no bank, bridge or building in it. The same caps object when it is off. Pure.
+ */
+export const withWaterSsr = <T extends { drawWaterSsr: boolean }>(caps: T, flags: Readonly<Partial<Record<string, boolean>>> | undefined): T =>
+  flags?.['water-ssr-low'] === true && !caps.drawWaterSsr ? { ...caps, drawWaterSsr: true } : caps;

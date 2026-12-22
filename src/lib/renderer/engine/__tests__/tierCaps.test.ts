@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor, withWaterSsr } from '../tierCaps';
+import { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } from '../../../scene/graphicsFeatures';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
 // place rather than drifting between the implementation and the test.
@@ -369,5 +373,32 @@ describe('cloudsDrawn (low-clouds)', () => {
     expect(cloudsDrawn('low', { 'low-clouds': true })).toBe(true);
     expect(cloudsDrawn('basic', { 'low-clouds': true })).toBe(false);
     expect(cloudsDrawn('medium', { 'low-clouds': true })).toBe(true);
+  });
+});
+
+// `water-ssr-low` — the low tiers' water reflects only the sky: the bank,
+// bridges and buildings leave no trace in it (reports/gfx/all1 phone-chase-low).
+describe('withWaterSsr', () => {
+  it('turns the screen-space reflections on for every tier while the flag is on', () => {
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-ssr-low').flags;
+    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
+      expect(withWaterSsr(tierCapsFor(tier), on).drawWaterSsr).toBe(true);
+    }
+  });
+
+  it('is applied alike in renderTargets and the scene, so the capture texture can be sampled', () => {
+    // renderTargets gives the SSR target TEXTURE_BINDING only when its caps draw
+    // SSR; a scene that drew SSR with targets that did not would fail validation.
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    for (const file of ['../renderTargets.ts', '../rideScene.ts']) {
+      expect(fs.readFileSync(path.join(dir, file), 'utf8')).toContain('withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures)');
+    }
+  });
+
+  it('leaves the tier as it is with the flag off', () => {
+    for (const tier of ['basic', 'low', 'medium']) {
+      expect(withWaterSsr(tierCapsFor(tier), DEFAULT_GRAPHICS_FEATURES)).toBe(tierCapsFor(tier));
+      expect(withWaterSsr(tierCapsFor(tier), undefined)).toBe(tierCapsFor(tier));
+    }
   });
 });

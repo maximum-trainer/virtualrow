@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 
+import { waterSlopeCrestedWgsl } from '../plan/waterWaves';
 import {
   HORIZON_BLEND,
   HORIZON_HAZE_WGSL,
@@ -40,6 +41,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
   `const WATER_HULL_CONTACT: bool = ${graphics?.['hull-contact'] === true};\n` +
   `const WATER_CAPILLARY: bool = ${graphics?.['water-capillary'] === true};\n` +
+  `const WATER_SHORT_CRESTS: bool = ${graphics?.['water-short-crests'] === true};\n` +
   `const WATER_SCATTER: bool = ${graphics?.['water-scatter'] === true};\n` +
   `const WATER_FINE_RIPPLES: bool = ${graphics?.['water-fine-ripples'] === true};\n` +
   `const WATER_CREST_RIPPLES: bool = ${graphics?.['water-crest-ripples'] === true};\n` +
@@ -62,6 +64,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
 
 /** The program's WGSL: the graphics flags' constants, the snippets, `water.wgsl`. */
 export const waterShaderCode = (graphics: GraphicsFeatureFlags | undefined): string =>
+  waterSlopeCrestedWgsl() +
   waterFeatureWgsl(graphics) +
   SHADOW_UNIFORMS_WGSL +
   SAMPLE_SHADOW_WGSL +

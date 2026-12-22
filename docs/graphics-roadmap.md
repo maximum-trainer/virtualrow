@@ -2648,6 +2648,26 @@ It also takes the cost out of the shelved shore treelines (stf-237, course
 95 %, against +0.115 / +0.287 / +0.195 / +0.087 before. They still barely
 show at those distances, so they stay shelved; cost is no longer the reason.
 
+### Reflections on the low tiers (`water-ssr-low`, 2026-12-22, ssrl1)
+
+On basic and low the water reflected only the sky, and a reach read as a
+pale smear with nothing of the bank in it. The flag turns the tier's
+screen-space reflections on there (`withWaterSsr`): phone-chase-low shows
+the piers, the bank line and the buildings' bases in the water, for +0.14 ms
+GPU (1.30 -> 1.44; the capture 0.044 ms). The far water stays pale, which
+is the sky reflection itself, not the missing bank.
+
+### Short-crested waves (`water-short-crests`, 2026-12-22, sc1-sc2)
+
+The twelve wave trains' crests ran on forever, and even warped and gusting
+(`water-detail`) a long reach read as parallel bands of sky, worst in low
+golden light. A wind sea is short-crested. Each train now takes the crest
+envelope the capillary trains have, over two of its wavelengths, with a gain
+of sqrt(8/3) that keeps the mean square slope, so the water is as bright and
+rough as before, only patchy (`waterSlopeCrested`). Three wavelengths (sc1)
+broke the bands less than two (sc2). +0.015-0.03 ms in the water pass; the
+boat waterline, swell and caustics keep the plain trains.
+
 ### Far buildings as walls and a roof (`building-far`, 2026-12-22, tri1, osmcap, bf1-bf4)
 
 Triangles per model (tri1, a lab-only probe, not committed) showed the OSM
