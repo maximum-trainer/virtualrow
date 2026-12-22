@@ -113,6 +113,10 @@ const SCATTER_FAR_M = 30.0;
 const DIFFUSE_SCATTER_FLOOR = 0.4;
 // `water-diffuse-light` — how much of the body's colour an overcast sky takes away.
 const DIFFUSE_BODY_DESAT = 0.5;
+// `water-diffuse-light` — how much of a low sun gets into the water, by the
+// sine of its elevation: none at dusk (2°), some at golden hour (8°), all
+// of it from about 17° up (reports/gfx/dk1).
+const SUN_IN_WATER = vec2<f32>(0.03, 0.3);
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -325,6 +329,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // The colour of the body is sunlight scattered up through the water; under
   // an even sky less of it gets in, and the river goes grey-green (dc1).
   body = mix(vec3<f32>(dot(body, vec3<f32>(0.2126, 0.7152, 0.0722))), body, mix(1.0 - DIFFUSE_BODY_DESAT, 1.0, direct));
+  // A low sun's light glances off the surface: what gets in to focus into
+  // caustics or to shade the slopes falls with its elevation.
+  let inWater = select(1.0, direct * smoothstep(SUN_IN_WATER.x, SUN_IN_WATER.y, normalize(frame.sunDir).y), WATER_DIFFUSE_LIGHT);
   if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
     // `water-caustics-warp` — the strongest trains interfere into a lattice
     // that the high camera sees as a grid of blobs; a warp on the lattice's
@@ -335,7 +342,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let f = -lap * CAUSTIC_GAIN;
     let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
     let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
-    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);
+    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);
   }
   // `water-scatter` — looking steeply down at the water near the camera,
   // Fresnel is near F0, the body is the whole pixel, and the body did not
@@ -347,7 +354,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let away = -toCam.xz / max(camDist, 0.001);
     let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);
     let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
-    body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));
+    body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));
   }
   // `water-far-calm` — a pixel of far water seen edge-on averages many
   // slopes: its mirrored sky and Fresnel are a calmer surface's, or the

@@ -251,7 +251,7 @@ describe('light through the ripples (water-caustics)', () => {
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
     expect(water).toContain('let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);');
-    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);');
   });
 
   it('keeps the trough darkening well under the crest brightening', () => {
@@ -281,7 +281,7 @@ describe('the ripples show in the near water (water-scatter)', () => {
     const at = water.indexOf('if (WATER_SCATTER && camDist < SCATTER_FAR_M) {');
     expect(at).toBeGreaterThan(water.indexOf('var body = bodyBase'));
     expect(at).toBeLessThan(water.indexOf('var col = mix(body, reflected, fresnel);'));
-    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));');
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
   });
 
   it('stays a modulation: never black, never more than half again as bright', () => {
@@ -529,14 +529,33 @@ describe('water-diffuse-light', () => {
   });
 
   it('scales the caustics by the square of the direct share', () => {
-    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * direct * direct);');
+    expect(water).toContain('body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater);');
   });
 
   it('keeps a floor of the scatter, so overcast water is not flat', () => {
     const floor = Number(/const DIFFUSE_SCATTER_FLOOR = ([0-9.]+);/.exec(water)?.[1]);
     expect(floor).toBeGreaterThan(0);
     expect(floor).toBeLessThan(1);
-    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, direct));');
+    expect(water).toContain('body = body * (1.0 + SCATTER_STRENGTH * facing * near * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));');
+  });
+
+  it('lets a low sun into the water by its elevation: none at dusk, all of it high up', () => {
+    const m = /const SUN_IN_WATER = vec2<f32>\(([0-9.]+), ([0-9.]+)\);/.exec(water);
+    const lo = Number(m?.[1]);
+    const hi = Number(m?.[2]);
+    const sinDeg = (d: number): number => Math.sin((d * Math.PI) / 180);
+    const share = (deg: number): number => {
+      const t = Math.min(1, Math.max(0, (sinDeg(deg) - lo) / (hi - lo)));
+      return t * t * (3 - 2 * t);
+    };
+    expect(share(2)).toBeLessThan(0.02); // dusk
+    expect(share(8)).toBeGreaterThan(0.1); // golden keeps some
+    expect(share(8)).toBeLessThan(0.6);
+    expect(share(40)).toBe(1); // overcast and midday: the sun is high
+    expect(share(55)).toBe(1);
+    expect(water).toContain(
+      'let inWater = select(1.0, direct * smoothstep(SUN_IN_WATER.x, SUN_IN_WATER.y, normalize(frame.sunDir).y), WATER_DIFFUSE_LIGHT);',
+    );
   });
 
   it('greys the body as the direct share falls: light from an even sky carries less of its colour', () => {
