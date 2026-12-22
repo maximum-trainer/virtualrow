@@ -228,22 +228,55 @@ class SegmentGrid<T> {
 export const routeLength = (points: Metres[]) =>
   points.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y), 0);
 
+/**
+ * Each route's running length at every point (`running[i]` is the length up
+ * to point i), summed in the same order as a walk would, so a lookup lands on
+ * the same segment with the same arithmetic. Cached per points array: the
+ * strips ask for thousands of points along one route (ride start on dev,
+ * 2026-12-22: ~60 ms of walks from the start).
+ */
+const runningLengths = new WeakMap<Metres[], Float64Array>();
+const runningLengthsOf = (points: Metres[]): Float64Array => {
+  let running = runningLengths.get(points);
+  if (running && running.length === points.length) return running;
+  running = new Float64Array(points.length);
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1]!;
+    const b = points[index]!;
+    running[index] = running[index - 1]! + Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  runningLengths.set(points, running);
+  return running;
+};
+
 /** Position and unit heading at a distance along the route. */
 export const pointAlong = (points: Metres[], distance: number): { position: Metres; heading: Metres } => {
-  let travelled = 0;
-  for (let index = 1; index < points.length; index++) {
-    const a = points[index - 1];
-    const b = points[index];
-    const length = Math.hypot(b!.x - a!.x, b!.y - a!.y);
-    if (length === 0) continue;
-    const heading = { x: (b!.x - a!.x) / length, y: (b!.y - a!.y) / length };
-    if (travelled + length >= distance || index === points.length - 1) {
-      const t = Math.min(1, Math.max(0, (distance - travelled) / length));
-      return { position: { x: a!.x + (b!.x - a!.x) * t, y: a!.y + (b!.y - a!.y) * t }, heading };
-    }
-    travelled += length;
+  const running = runningLengthsOf(points);
+  const last = points.length - 1;
+  // The first point whose running length reaches `distance` (as the walk's
+  // `travelled + length >= distance`), then past any zero-length legs.
+  let lo = 1;
+  let hi = last + 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (running[mid]! >= distance) hi = mid;
+    else lo = mid + 1;
   }
-  return { position: points[0]!, heading: { x: 0, y: 1 } };
+  const legLength = (i: number): number => Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+  let index = lo;
+  while (index <= last && legLength(index) === 0) index++;
+  // Past the end the walk used the last leg, unless that leg has no length.
+  if (index > last) {
+    index = last;
+    if (index < 1 || legLength(index) === 0) return { position: points[0]!, heading: { x: 0, y: 1 } };
+  }
+  const a = points[index - 1]!;
+  const b = points[index]!;
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const travelled = running[index - 1]!;
+  const heading = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+  const t = Math.min(1, Math.max(0, (distance - travelled) / length));
+  return { position: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, heading };
 };
 
 const sampleDistances = (length: number, spacing: number) => {

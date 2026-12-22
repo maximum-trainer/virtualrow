@@ -126,6 +126,40 @@ export const nearestAlongRay = (
   return best;
 };
 
+/**
+ * The segments bucketed in square cells of the rays' reach, so a ray from a
+ * point meets only those in the 3 × 3 cells round it (the brute force cast
+ * two rays per 25 m step against every segment: ~30 ms on the demo route at
+ * the ride start on dev, 2026-12-22). `near` lists them in their original
+ * order, so ties resolve as before.
+ */
+export const towpathGrid = (segments: readonly PathSegment[], cell = TOWPATH_MAX_OFFSET_METERS) => {
+  const cells = new Map<string, number[]>();
+  segments.forEach(({ a, b }, index) => {
+    const x0 = Math.floor(Math.min(a.x, b.x) / cell);
+    const x1 = Math.floor(Math.max(a.x, b.x) / cell);
+    const y0 = Math.floor(Math.min(a.y, b.y) / cell);
+    const y1 = Math.floor(Math.max(a.y, b.y) / cell);
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        const key = `${x},${y}`;
+        const list = cells.get(key);
+        if (list) list.push(index);
+        else cells.set(key, [index]);
+      }
+    }
+  });
+  return {
+    near: (p: Metres): PathSegment[] => {
+      const cx = Math.floor(p.x / cell);
+      const cy = Math.floor(p.y / cell);
+      const found = new Set<number>();
+      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (const i of cells.get(`${x},${y}`) ?? []) found.add(i);
+      return [...found].sort((i, j) => i - j).map((i) => segments[i]!);
+    },
+  };
+};
+
 /** The towpath strip along `route`, from the path ways in `elements`. */
 export const towpathsAlong = (
   route: readonly Coordinate[],
@@ -137,6 +171,7 @@ export const towpathsAlong = (
   if (route.length < 2 || !first) return { stepMeters: step, left: '', right: '' };
   const { toMetres } = localProjection(first);
   const segments = towpathSegments(elements, toMetres);
+  const grid = towpathGrid(segments);
   const points = route.map(toMetres);
   const length = routeLength(points);
   let left = '';
@@ -145,8 +180,9 @@ export const towpathsAlong = (
     const at = Math.min(length, d + step / 2);
     const { position, heading } = pointAlong(points, at);
     // Left is the heading turned a quarter anticlockwise (as `shoreBiomesAlong`).
-    left += encodeTowpath(segments.length ? nearestAlongRay(position, { x: -heading.y, y: heading.x }, heading, segments) : null);
-    right += encodeTowpath(segments.length ? nearestAlongRay(position, { x: heading.y, y: -heading.x }, heading, segments) : null);
+    const near = segments.length ? grid.near(position) : [];
+    left += encodeTowpath(near.length ? nearestAlongRay(position, { x: -heading.y, y: heading.x }, heading, near) : null);
+    right += encodeTowpath(near.length ? nearestAlongRay(position, { x: heading.y, y: -heading.x }, heading, near) : null);
   }
   return { stepMeters: step, offsetQuantumMeters: TOWPATH_OFFSET_QUANTUM_METERS, left, right };
 };
