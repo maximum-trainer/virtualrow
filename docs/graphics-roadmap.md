@@ -1976,6 +1976,27 @@ three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
 | `shore-foam-soft` | low | A dashed white line along a distant bank, the shore foam's cells aliasing | +0.01 ms |
 | `water-flat-strip` | basic | The swell folded the river along the strip's long triangles: straight lines across the water, a hard seam through the reflections at the bow in the side view (seam-bow), the stern dipping under the water in the stern view. Moved here from group 3: the swell's roll was only those folds, and with them gone the chase views match (ss1) | GPU unchanged (flat2) |
 
+**Prepared, not merged (2026-12-22, branch `claude/graphics-graduate-group1`,
+local; reports/gfx/grad1).** Group 1 without `taa`, plus the 2a rungs
+that change no pixel or none visibly (`lod-by-size`, `treeline-far`,
+`treeline-far-near`, `bloom-quarter`, `life-lod`): 15 flags set `ready`,
+so 14 turn on at low and 15 from medium up. `taa` stays out of this
+step: it replaces multisampling from medium up, which changes the
+pipeline (MSAA targets, canvas sizing) and deserves its own decision.
+The tests that pinned "every flag off by default" now pin "the tier's
+graduated flags". Shipped look against graduated, every default shot:
+GPU +0.02 to +0.06 ms (phone low 0.96 -> 1.02 ms, phone medium 1.68 ->
+1.72, desktop high +0.03 to +0.06). The low tiers lose the flat
+dark-blue sky band; the regular water stripes break up. Needs, before
+merging: a person's yes, and the visual baselines re-recorded.
+
+`taa` as a second step (branch `claude/graphics-graduate-taa`, on top of
+the first; reports/gfx/grad2): from medium up it replaces 4x MSAA. The
+MSAA test keeps the MSAA path with `taa` pinned off and a new test holds
+the single-sample default. Shipped look against both steps: high
+-0.06 to -0.10 ms, medium -0.006 to -0.019, low +0.04 (low has no
+`taa`). So with `taa` the graduation pays for itself from medium up.
+
 **2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
 `water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
 `water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
