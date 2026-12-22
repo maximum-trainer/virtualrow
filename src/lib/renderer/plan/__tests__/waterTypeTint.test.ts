@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 
 import {
+  CANAL_OLIVE_TINT,
   WATER_TYPE_LOOKS,
   applyTint,
   bodyColourForType,
@@ -73,5 +74,32 @@ describe('waterTypeTint (#1134 FR4)', () => {
     expect(hueDiffDeg(10, 350)).toBeCloseTo(20, 6);
     expect(hueDiffDeg(0, 180)).toBe(180);
     expect(hueDiffDeg(45, 45)).toBe(0);
+  });
+
+  // water-canal-olive — the #1134 canal tint lands on a saturated mid
+  // green (0.14, 0.37, 0.25) that reads as a lawn on course 277. The muted
+  // look keeps the canal apart from the lake and the river, but duller.
+  describe('the muted canal (water-canal-olive)', () => {
+    const sat = ([r, g, b]: readonly [number, number, number]) => (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b);
+    const olive = applyTint(WATER_BODY_COLOUR, CANAL_OLIVE_TINT);
+    it('is less saturated than today and turns toward yellow', () => {
+      expect(sat(olive)).toBeLessThan(sat(bodyColourForType('canal')) - 0.1);
+      expect(hueDeg(olive)).toBeLessThan(hueDeg(bodyColourForType('canal')));
+      expect(hueDeg(olive)).toBeGreaterThan(60);
+    });
+    it('still differs from the lake by 15° or more and from the river', () => {
+      expect(hueDiffDeg(hueDeg(olive), hueDeg(bodyColourForType('lake')))).toBeGreaterThanOrEqual(15);
+      expect(hueDiffDeg(hueDeg(olive), hueDeg(bodyColourForType('river')))).toBeGreaterThanOrEqual(15);
+    });
+    it('keeps roughly the body brightness', () => {
+      const lum = ([r, g, b]: readonly [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      expect(lum(olive) / lum(bodyColourForType('canal'))).toBeGreaterThan(0.7);
+      expect(lum(olive) / lum(bodyColourForType('canal'))).toBeLessThan(1.05);
+    });
+    it('is chosen only for a canal with the flag on', () => {
+      expect(waterTypeLook('canal', { canalOlive: true }).tint).toEqual(CANAL_OLIVE_TINT);
+      expect(waterTypeLook('canal').tint).toEqual(WATER_TYPE_LOOKS.canal.tint);
+      expect(waterTypeLook('river', { canalOlive: true })).toEqual(WATER_TYPE_LOOKS.river);
+    });
   });
 });
