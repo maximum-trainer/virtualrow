@@ -115,6 +115,13 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
   const spacing = WOODLAND_TREE_SPACING_M / Math.sqrt(effectiveDensity);
   const trees: WoodlandTree[] = [];
   const warned = new Set<string>();
+  const reachBox = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const [x, z] of course) {
+    reachBox.minX = Math.min(reachBox.minX, x - WOODLAND_TREE_REACH_M);
+    reachBox.maxX = Math.max(reachBox.maxX, x + WOODLAND_TREE_REACH_M);
+    reachBox.minZ = Math.min(reachBox.minZ, z - WOODLAND_TREE_REACH_M);
+    reachBox.maxZ = Math.max(reachBox.maxZ, z + WOODLAND_TREE_REACH_M);
+  }
   for (const wood of features) {
     if (wood.shape !== 'polygon' || !(WOODLAND.has(wood.kind) || PARKLAND.has(wood.kind))) continue;
     const step = PARKLAND.has(wood.kind) ? spacing * PARKLAND_SPACING_FACTOR : spacing;
@@ -129,6 +136,15 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
       minZ = Math.min(minZ, z);
       maxZ = Math.max(maxZ, z);
     }
+    // #729 FR6 — no point outside the course's box grown by the reach can
+    // be within reach: walk only the lattice inside it. The lattice is
+    // anchored to world multiples of the step, so the points kept are the
+    // same ones; a far wood's ring tests are simply not made.
+    minX = Math.max(minX, reachBox.minX);
+    maxX = Math.min(maxX, reachBox.maxX);
+    minZ = Math.max(minZ, reachBox.minZ);
+    maxZ = Math.min(maxZ, reachBox.maxZ);
+    if (minX > maxX || minZ > maxZ) continue;
     const models = wood.leafType ? LEAF_TYPE_MODELS[wood.leafType] : regionTrees.length > 0 ? regionTrees : DEFAULT_WOOD_MODELS;
     // A jittered lattice anchored to world multiples of the spacing, so the
     // same wood plants the same trees whatever else is on the map.
