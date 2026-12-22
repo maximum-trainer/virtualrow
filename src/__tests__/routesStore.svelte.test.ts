@@ -873,3 +873,83 @@ describe('RoutesStore — a guest on a catalogue course (#1574)', () => {
     );
   });
 });
+
+// #753 FR5 — late map data rebuilds the scene once. The store wrote the
+// fresh enrichment, then, when the route was enriched again (a re-select,
+// the line settling), the cache's copy of the same data: a new object, so
+// the engine route changed and the scene rebuilt a second time (laptop
+// GPU run of webgpu-route-rebuild, 2026-12-22: two rebuilds 13 ms apart).
+describe('RoutesStore keeps the enrichment it holds for the same line', () => {
+  it('does not swap in the cached copy of the enrichment it already has', async () => {
+    const r = route('42', { coordinates: [{ lat: 52, lng: 0 }, { lat: 52.01, lng: 0 }] } as Partial<WaterRoute>);
+    const services = stubServices([r]);
+    const fresh = { source: 'network', segmentProfiles: [] } as never;
+    let saved = false;
+    const enrichment = services.routeEnrichmentService as unknown as {
+      readCached: ReturnType<typeof vi.fn>;
+      enrichRoute: ReturnType<typeof vi.fn>;
+    };
+    enrichment.enrichRoute.mockImplementation(async () => {
+      saved = true;
+      return fresh;
+    });
+    // Once saved, the cache hands back a copy each time it is read.
+    enrichment.readCached.mockImplementation(() =>
+      saved ? { data: { source: 'cache', segmentProfiles: [] }, stale: false } : { data: null, stale: false },
+    );
+    const store = new RoutesStore(services);
+    store.setAthlete('user-1');
+    store.selectRoute(r);
+    // The store's $state wraps what it holds in a proxy: read which one by its source.
+    await vi.waitFor(() => expect(store.routeEnrichments['42']?.source).toBe('network'));
+    const held = store.routeEnrichments['42'];
+    store.selectRoute(r);
+    expect(store.routeEnrichments['42']?.source).toBe('network');
+    expect(store.routeEnrichments['42']).toBe(held);
+  });
+
+  it('still takes the cache for a route it holds nothing for', () => {
+    const r = route('43', { coordinates: [{ lat: 52, lng: 0 }, { lat: 52.01, lng: 0 }] } as Partial<WaterRoute>);
+    const services = stubServices([r]);
+    const cached = { source: 'cache', segmentProfiles: [] };
+    (services.routeEnrichmentService as unknown as { readCached: ReturnType<typeof vi.fn> }).readCached.mockImplementation(() => ({
+      data: cached,
+      stale: false,
+    }));
+    const store = new RoutesStore(services);
+    store.setAthlete('user-1');
+    store.selectRoute(r);
+    expect(store.routeEnrichments['43']?.source).toBe('cache');
+  });
+});
+
+// The same run showed why: the route's line is replaced in place (the gate
+// chain, then the traced waterway) while its first request is out. The
+// guard compared the route object's line with itself, so the gate chain's
+// answer landed as the traced line's, and the right one replaced it.
+describe('RoutesStore drops an answer for a line the route no longer has', () => {
+  it('when the line is replaced in place while the request is out', async () => {
+    const gates = [{ lat: 52, lng: 0 }, { lat: 52.01, lng: 0 }];
+    const traced = [{ lat: 52, lng: 0 }, { lat: 52.005, lng: 0.001 }, { lat: 52.01, lng: 0 }];
+    const r = route('44', { coordinates: gates } as Partial<WaterRoute>);
+    const services = stubServices([r]);
+    const answers: Array<(v: unknown) => void> = [];
+    (services.routeEnrichmentService as unknown as { enrichRoute: ReturnType<typeof vi.fn> }).enrichRoute.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const store = new RoutesStore(services);
+    store.setAthlete('user-1');
+    store.selectRoute(r);
+    expect(answers).toHaveLength(1);
+    // The walk settles: the same route object now carries the traced line.
+    r.coordinates = traced;
+    store.selectRoute(r);
+    expect(answers).toHaveLength(2);
+    answers[0]!({ source: 'gate-chain', segmentProfiles: [] });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.routeEnrichments['44']).toBeUndefined();
+    answers[1]!({ source: 'traced', segmentProfiles: [] });
+    await vi.waitFor(() => expect(store.routeEnrichments['44']?.source).toBe('traced'));
+  });
+});
