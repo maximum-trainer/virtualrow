@@ -15,8 +15,7 @@ import {
   waterLaplacian,
   waterLaplacianWgsl,
   trainWeight,
-  type WaterShadeInput,
-} from '../waterWaves';
+  type WaterShadeInput, crestedTrainSlope, waterSlopeCrested, waterSlopeCrestedWgsl } from '../waterWaves';
 
 const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 
@@ -292,5 +291,43 @@ describe('water-capillary: the short ripples near the camera', () => {
   it('generates a WGSL twin taking the pixel footprint', async () => {
     const { waterCapillaryWgsl } = await import('../waterWaves');
     expect(waterCapillaryWgsl()).toContain('fn waterCapillary(p: vec2<f32>, t: f32, dist: f32, footprint: f32, chop: f32) -> vec2<f32> {');
+  });
+});
+
+// `water-short-crests` — the twelve trains' crests run on forever and read as
+// parallel bands across a whole reach; each now dies away along its crest.
+describe('waterSlopeCrested', () => {
+  it('breaks a long train up along its crest', () => {
+    const w = WATER_WAVE_TRAINS[0]!;
+    // Walk along train 0's crest line: the plain slope is the same everywhere
+    // on it, the crested one comes and goes.
+    const along = (s: number): [number, number] => [-Math.sin(w.angle) * s, Math.cos(w.angle) * s];
+    const mags = Array.from({ length: 64 }, (_, i) => {
+      const [x, z] = along(i * 2);
+      const only = crestedTrainSlope(w, x, z, 0, 1);
+      return Math.hypot(only[0], only[1]);
+    });
+    expect(Math.min(...mags)).toBeLessThan(0.25 * Math.max(...mags));
+  });
+
+  it('keeps the surface as steep on average as the plain trains', () => {
+    let plain = 0;
+    let crested = 0;
+    for (let i = 0; i < 4000; i += 1) {
+      const x = ((i * 7919) % 4000) / 10 - 200;
+      const z = ((i * 104729) % 4000) / 10 - 200;
+      const a = waterSlope(x, z, 3);
+      const b = waterSlopeCrested(x, z, 3);
+      plain += a[0] ** 2 + a[1] ** 2;
+      crested += b[0] ** 2 + b[1] ** 2;
+    }
+    expect(crested / plain).toBeGreaterThan(0.85);
+    expect(crested / plain).toBeLessThan(1.15);
+  });
+
+  it('is written to WGSL from the same table', () => {
+    const wgsl = waterSlopeCrestedWgsl();
+    expect(wgsl).toContain('fn waterSlopeCrested(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32) -> vec2<f32>');
+    expect(wgsl.match(/cos\(/g)?.length).toBe(2 * WATER_WAVE_TRAINS.length + 1);
   });
 });
