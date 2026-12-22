@@ -2455,6 +2455,19 @@ it was not kept.
 
 `GFX_SURVEY_AT=0.55,0.57` sets survey points of one's own.
 
+### `crown-clumps`, tried and not kept (2026-12-22)
+
+Course 237's wooded hill (`kit-woodhill`, svp237 0.05) still reads as a
+pile of green balls on the phone. Tried: world-space value noise (integer
+hash) at 4 m and 1.6 m darkening the gaps on every solid leaf surface,
+each size fading out under 3 pixels. cc237: faint mottling, the domes
+still domes; at a kilometre the cells are under the pixel limit. cc1, 11
+catalogue shots: 0-2.1 % of pixels, nothing visible by eye (the near trees
+are leaf cards, which it skips), GPU +1.3 %. What makes the far hill read
+as balls is the domes' outline and smooth shade, not their surface: the
+lever is the woodhill's crown count and size in `SCENERY_WOODHILL`, not a
+shader.
+
 ### The GPU specs, run on the laptop (2026-12-22)
 
 The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
