@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TREELINE_STRIP_M, planTreelines, signedArea } from '../lib/scenery/treelinePlan';
+import { SHORE_TREELINE_MIN_M, SHORE_TREELINE_SETBACK_M, TREELINE_STRIP_M, planShoreTreelines, planTreelines, signedArea } from '../lib/scenery/treelinePlan';
 import type { LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
 
 const square = (cx: number, cz: number, half: number, clockwise = false): ScenePoint[] => {
@@ -78,5 +78,79 @@ describe('planTreelines (#764 FR4)', () => {
   it('measures signed area by winding', () => {
     expect(signedArea(square(0, 0, 1).slice(0, -1))).toBeCloseTo(4);
     expect(signedArea(square(0, 0, 1, true).slice(0, -1))).toBeCloseTo(-4);
+  });
+});
+
+// `shore-treeline` — a lake's far shore had no trees unless the map drew a
+// wood there (course 237, tiber1): strips along the shore that faces the
+// course, set back on the land side.
+describe('planShoreTreelines', () => {
+  /** A square lake turned a little, as no real shore runs exactly north. */
+  const lake = (cx: number, half: number, clockwise = false): ScenePoint[] => {
+    const turn = 0.15;
+    const ring = square(0, 0, half, clockwise).map(([x, z]) => [
+      cx + x * Math.cos(turn) - z * Math.sin(turn),
+      x * Math.sin(turn) + z * Math.cos(turn),
+    ] as ScenePoint);
+    return ring;
+  };
+  const inside = (ring: ScenePoint[], x: number, z: number) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 2; i < ring.length - 1; j = i++) {
+      const [xi, zi] = ring[i]!;
+      const [xj, zj] = ring[j]!;
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const toShore = (ring: ScenePoint[], x: number, z: number) => {
+    let best = Infinity;
+    for (let i = 0; i + 1 < ring.length; i += 1) {
+      const [ax, az] = ring[i]!;
+      const [bx, bz] = ring[i + 1]!;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+      best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
+    }
+    return best;
+  };
+
+  it('lines the shores across the water from the course, on the land side', () => {
+    for (const clockwise of [false, true]) {
+      const ring = lake(0, 600, clockwise);
+      const plan = planShoreTreelines([ring], COURSE, []);
+      expect(plan.length).toBeGreaterThan(0);
+      for (const s of plan) {
+        expect(inside(ring, s.x, s.z)).toBe(false);
+        expect(toShore(ring, s.x, s.z)).toBeCloseTo(SHORE_TREELINE_SETBACK_M, 6);
+        expect(s.distance).toBeGreaterThanOrEqual(SHORE_TREELINE_MIN_M);
+      }
+      expect(plan.some((s) => s.x > 500)).toBe(true);
+      expect(plan.some((s) => s.x < -500)).toBe(true);
+    }
+  });
+
+  it('leaves a shore near the course to the bank dressing', () => {
+    expect(planShoreTreelines([lake(0, 150)], COURSE, [])).toEqual([]);
+  });
+
+  it('plants nothing where the other side is water too, or a mapped wood', () => {
+    const west = lake(0, 600);
+    const east = lake(1150, 600);
+    const plan = planShoreTreelines([west, east], COURSE, []);
+    expect(plan.some((s) => inside(east, s.x, s.z) || inside(west, s.x, s.z))).toBe(false);
+    const alone = planShoreTreelines([west], COURSE, []);
+    const wooded = [wood(square(-650, 0, 120))];
+    const withWood = planShoreTreelines([west], COURSE, wooded);
+    expect(withWood.length).toBeLessThan(alone.length);
+    expect(withWood.some((s) => Math.abs(s.x + 650) < 120 && Math.abs(s.z) < 120)).toBe(false);
+  });
+
+  it('plants nothing along the edges a lake was clipped at', () => {
+    // A lake cut by the route's box at z = +-600: those edges run exactly
+    // east-west on the bounds of every lake together, and are open water.
+    const clipped: ScenePoint[] = [[-600, -600], [-400, 0], [-600, 600], [600, 600], [450, 0], [600, -600], [-600, -600]];
+    const plan = planShoreTreelines([clipped], COURSE, []);
+    expect(plan.some((s) => Math.abs(s.z) > 600)).toBe(false);
+    expect(plan.some((s) => s.x > 400)).toBe(true);
   });
 });

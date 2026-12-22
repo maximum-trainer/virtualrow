@@ -121,6 +121,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'scrub-far',
   'low-far-trees',
   'bank-fringe',
+  'shore-treeline',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -438,6 +439,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'shore-treeline': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A lake course\'s far shores, 250 m to 2 km off, get a treeline along the waterline where the map draws no wood, so the lake is not open sea to every side',
   },
   'lod-by-size': {
     minTier: 'basic',
@@ -758,6 +765,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'scrub-far': partial['scrub-far'] === true,
   'low-far-trees': partial['low-far-trees'] === true,
   'bank-fringe': partial['bank-fringe'] === true,
+  'shore-treeline': partial['shore-treeline'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
