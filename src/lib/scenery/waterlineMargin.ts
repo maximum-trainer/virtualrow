@@ -43,6 +43,15 @@ export const REED_PIECE_METRES = 7;
 export const REED_CLUMP_EVERY_METRES = 15;
 
 export const REED_MARGIN_ID = 'f03-bank-reed-margin';
+/**
+ * `bank-grass` — the uncut grass a towpath keeps at the water (a 4.2 m kit
+ * strip of blade cards, `f48`), laid end to end along bare and wooded runs.
+ */
+export const GRASS_MARGIN_ID = 'f48-grass-margin';
+/** One grass-margin piece covers about this much bank, metres. */
+export const GRASS_PIECE_METRES = 3.6;
+/** This share of the pieces is left out: mown or trodden stretches. */
+export const GRASS_GAP_SHARE = 0.2;
 export const REED_CLUMP_ID = 'e11-reed-bed-clump';
 
 /** What a run of `profile` bank becomes, from a uniform draw `u`. */
@@ -123,16 +132,27 @@ export interface MarginItem {
  * The pieces a planned margin puts on the bank: reed-margin pieces end to
  * end with clumps in front on `reed` runs, one leaning tree every 20–60 m on
  * `lean` runs (from the kit trees `treeIdsAt` names for that point, nothing
- * where it names none). Pure.
+ * where it names none); with `grassOnBare` (`bank-grass`), grass-margin
+ * pieces along `bare` and `lean` runs (long grass under the trees too). Pure.
  */
 export const marginItems = (
   runs: readonly MarginRun[],
   treeIdsAt: (alongMetres: number) => readonly string[],
   seed: number,
+  opts: { readonly grassOnBare?: boolean } = {},
 ): MarginItem[] => {
   const out: MarginItem[] = [];
   let s = seed;
+  // Its own seed, so the other runs' pieces are the same with the option.
+  let g = seed + 7919;
   for (const r of runs) {
+    if ((r.kind === 'bare' || r.kind === 'lean') && opts.grassOnBare === true) {
+      for (let a = r.startMetres + GRASS_PIECE_METRES / 2; a < r.endMetres; a += GRASS_PIECE_METRES) {
+        g += 5;
+        if (seededRandom(g) < GRASS_GAP_SHARE) continue;
+        out.push({ id: GRASS_MARGIN_ID, alongMetres: a, inset: 0, leanRad: 0, seed: g });
+      }
+    }
     if (r.kind === 'reed') {
       for (let a = r.startMetres + REED_PIECE_METRES / 2; a < r.endMetres; a += REED_PIECE_METRES) {
         s += 5;

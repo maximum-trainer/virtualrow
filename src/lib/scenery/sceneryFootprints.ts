@@ -64,6 +64,28 @@ export const footprintRadiusFor = (modelId: string, lookup: FootprintLookup | nu
   return Number.isFinite(r) && (r as number) > 0 ? (r as number) : fallbackRadiusFor(modelId);
 };
 
+/**
+ * `bank-grass` — how far a model reaches across its own Z axis: the farther
+ * of its footprint's Z edges. A strip laid along the bank (model X along the
+ * waterline) keeps clear of the water by this, not by its radius, which is
+ * half its length. Falls back to the radius rule with no footprint.
+ */
+export const footprintHalfDepthFor = (modelId: string, lookup: FootprintLookup | null | undefined): number => {
+  const fp = lookup?.(modelId) ?? null;
+  const depth = fp ? Math.max(Math.abs(fp.minZ), Math.abs(fp.maxZ)) : NaN;
+  return Number.isFinite(depth) && depth > 0 ? depth : footprintRadiusFor(modelId, lookup);
+};
+
+/** `bank-grass` — kit strips laid lengthwise along the waterline (model X along the bank). */
+export const ALONG_BANK_STRIP_IDS: ReadonlySet<string> = new Set(['f48-grass-margin']);
+
+/**
+ * How far a placed model reaches toward the water: its half-depth for a
+ * strip laid along the bank ({@link ALONG_BANK_STRIP_IDS}), else its radius.
+ */
+export const footprintReachFor = (modelId: string, lookup: FootprintLookup | null | undefined): number =>
+  ALONG_BANK_STRIP_IDS.has(modelId) ? footprintHalfDepthFor(modelId, lookup) : footprintRadiusFor(modelId, lookup);
+
 export const footprintLookupFromManifest = (
   manifest: SceneryManifest | null | undefined,
 ): FootprintLookup => {

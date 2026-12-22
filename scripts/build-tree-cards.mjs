@@ -27,6 +27,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
+import { GRASS_TUFT_URI, paintGrassTuft } from './tree-cards/grassTuft.mjs';
 import { quadMesh, reedClump } from './tree-cards/reedGen.mjs';
 import { BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from './tree-cards/leafAtlas.mjs';
 
@@ -196,7 +197,7 @@ const buildRung = async (id, cad, habit, rung) => {
   const glb = Buffer.from(await io.writeBinary(doc));
   // The atlas lives once beside the kit, not inside every GLB.
   const json = readJson(glb);
-  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) {
@@ -227,6 +228,16 @@ export const REEDS = {
   },
   // A reed stand: the e11 treatment for twelve 22 mm straw stems.
   'f20-reed-stand': { blade: '#5E7A46', plume: '#C8BC9A', shape: { radius: 0.45 }, rungs: { '': 8, '.lod0_hq': 14 } },
+  // `bank-grass` — the grass margin: a 4.2 m strip of blades, no plumes,
+  // taller toward the water, laid along the bank like the reed margin.
+  'f48-grass-margin': {
+    blade: '#5E8A46',
+    // Its own tuft texture, near solid at the base (`grassTuft.mjs`): the
+    // reed tile's thin blades averaged away at bank distance.
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 1.1 },
+    rungs: { '': 14, '.lod0_hq': 22 },
+  },
   // A grass tuft: blades only, in the kit's grass green.
   'f18-grass-tuft-clump': {
     blade: '#5E8A46',
@@ -306,7 +317,7 @@ const buildReedRung = async (id, cad, reed, count) => {
     ['leaf:reed-plume', plumes, reed.plume],
   ].filter(([, quads]) => quads.length > 0);
   for (const [name, quads, hex] of layers) {
-    const geom = quadMesh(quads);
+    const geom = quadMesh(quads, reed.texture ? { u0: 0, tw: 1 } : undefined);
     const mat = doc
       .createMaterial(name)
       .setBaseColorFactor([...srgbToLinear(hex), 1])
@@ -351,6 +362,10 @@ const main = async () => {
   await sharp(Buffer.from(atlas.data), { raw: { width: atlas.width, height: atlas.height, channels: 4 } })
     .png({ compressionLevel: 9, palette: false })
     .toFile(ATLAS);
+  const tuft = paintGrassTuft(256);
+  await sharp(Buffer.from(tuft.data), { raw: { width: tuft.width, height: tuft.height, channels: 4 } })
+    .png({ compressionLevel: 9, palette: false })
+    .toFile(path.join(OUT, GRASS_TUFT_URI));
   const coverage = [0, 1, 2, 3, 4, 5, 6, 7, 11].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
   console.log(`atlas  ${path.relative(ROOT, ATLAS)}  coverage per tile ${coverage}`);
 

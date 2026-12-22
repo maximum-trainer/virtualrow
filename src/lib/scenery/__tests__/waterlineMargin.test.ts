@@ -13,8 +13,7 @@ import {
   marginItems,
   marginKindFor,
   planMargin,
-  reedShare,
-} from '../waterlineMargin';
+  reedShare, GRASS_MARGIN_ID, GRASS_PIECE_METRES } from '../waterlineMargin';
 
 const PROFILES: readonly SceneryProfile[] = ['forest', 'wetland', 'beach', 'commercial', 'residential', 'fallback'] as SceneryProfile[];
 const bands = (ps: readonly SceneryProfile[], band: number) => (a: number): SceneryProfile =>
@@ -86,5 +85,44 @@ describe('marginItems', () => {
     expect(pieces).toHaveLength(20);
     expect(items.filter((i) => i.id === REED_CLUMP_ID).length).toBeGreaterThan(5);
     expect(items.every((i) => i.leanRad === 0 && i.alongMetres > 100 && i.alongMetres < 240)).toBe(true);
+  });
+});
+
+// `bank-grass` — the uncut grass a towpath keeps: on a bare run the margin
+// lays the grass-margin strip end to end, with mown gaps.
+describe('marginItems (bank-grass)', () => {
+  const runs = [
+    { kind: 'bare' as const, startMetres: 0, endMetres: 400 },
+    { kind: 'reed' as const, startMetres: 400, endMetres: 500 },
+    { kind: 'wall' as const, startMetres: 500, endMetres: 600 },
+  ];
+
+  it('puts nothing on a bare run without the option', () => {
+    expect(marginItems(runs, () => [], 3).filter((i) => i.alongMetres < 400)).toEqual([]);
+  });
+
+  it('lines a bare run with grass-margin pieces, most of its length, none on reed or wall runs', () => {
+    const items = marginItems(runs, () => [], 3, { grassOnBare: true });
+    // A wooded run takes it too, under its leaning trees.
+    const lean = marginItems([{ kind: 'lean', startMetres: 0, endMetres: 100 }], () => ['e04-english-oak'], 3, { grassOnBare: true });
+    expect(lean.some((i) => i.id === GRASS_MARGIN_ID)).toBe(true);
+    expect(lean.some((i) => i.id === 'e04-english-oak')).toBe(true);
+    const grass = items.filter((i) => i.id === GRASS_MARGIN_ID);
+    expect(grass.every((i) => i.alongMetres >= 0 && i.alongMetres < 400)).toBe(true);
+    const full = 400 / GRASS_PIECE_METRES;
+    expect(grass.length).toBeGreaterThan(full * 0.6);
+    expect(grass.length).toBeLessThan(full);
+    expect(grass.every((i) => i.inset === 0 && i.leanRad === 0)).toBe(true);
+    // The reed run is unchanged.
+    expect(items.filter((i) => i.id !== GRASS_MARGIN_ID)).toEqual(marginItems(runs, () => [], 3));
+  });
+});
+
+describe('route model slots (bank-grass)', () => {
+  it('gives the grass margin a slot per piece on both banks of a long course', async () => {
+    const { routeModelSlots } = await import('../../renderer/engine/assetStreaming');
+    // Both banks of a 12 km course, every run bare.
+    const pieces = marginItems([{ kind: 'bare', startMetres: 0, endMetres: 12_000 }], () => [], 1, { grassOnBare: true }).length * 2;
+    expect(routeModelSlots(pieces)).toBeGreaterThanOrEqual(pieces);
   });
 });

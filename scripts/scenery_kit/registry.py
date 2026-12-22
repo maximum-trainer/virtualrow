@@ -111,6 +111,7 @@ from .tier_f import (  # noqa: F401
     f45,
     f46,
     f47,
+    f48,
 )
 from .tier_d import (  # noqa: F401
     d_ce_01,
@@ -294,6 +295,7 @@ MODELS.update({
     "f43-mooring-bollard": f43, "f44-navigation-marker": f44,
     "f45-treeline-strip": f45, "f46-hill-ridge-far": f46,
     "f47-skyline-strip": f47,
+    "f48-grass-margin": f48,
 })
 
 MODELS.update({
