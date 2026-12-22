@@ -76,6 +76,14 @@ export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch'
  */
 export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
 
+/**
+ * `far-cards` — the far rung's file suffix: a card tree's own card far rung
+ * (`scripts/build-tree-cards.mjs`, `FAR_CARDS_RUNG`) on the flag, so it
+ * keeps its ragged crown past the handover, else the CAD `.far` lollipop.
+ */
+export const farRungSuffix = (dir: string, farCards: boolean): '.far' | '.far-cards' =>
+  farCards && dir === 'flora/tree-cards' ? '.far-cards' : '.far';
+
 export const sceneryAssetDirFor = (
   id: string,
   foliageCards: boolean,

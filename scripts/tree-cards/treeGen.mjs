@@ -222,10 +222,16 @@ export const placeCards = (skeleton, shape, seed, budget = (shape.cards ?? DEFAU
   const env = skeleton.envelope;
   const tips = skeleton.tips;
   if (tips.length === 0 || budget <= 0) return [];
-  const perTip = Math.max(1, Math.round(budget / tips.length));
   // Card size grows as the budget falls, so a light rung keeps its volume.
   const crownVolume = (4 / 3) * Math.PI * env.radii[0] * env.radii[1] * env.radii[2];
-  const size = Math.cbrt(crownVolume / budget) * s.cardEdge;
+  const natural = Math.cbrt(crownVolume / budget) * s.cardEdge;
+  // `far-cards` — a light rung's cards may not outgrow a narrow crown: a
+  // poplar's column read as a round tree (`maxCardOfRadius`, optional). Where
+  // the cap bites, more cards (up to 4× the budget) keep the crown filled.
+  const cap = s.maxCardOfRadius ? s.maxCardOfRadius * Math.min(env.radii[0], env.radii[2]) : Infinity;
+  const size = Math.min(cap, natural);
+  if (size < natural) budget = Math.min(budget * 4, Math.ceil(crownVolume / (size / s.cardEdge) ** 3));
+  const perTip = Math.max(1, Math.round(budget / tips.length));
   const cards = [];
   for (const tip of tips) {
     for (let k = 0; k < perTip && cards.length < budget * 1.05; k += 1) {
