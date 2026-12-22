@@ -8,7 +8,7 @@ import type { PerformanceMode } from './sceneryPlacement';
 import type { Landscape, ScenePoint } from '../adapters/landscapeService';
 import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import { buildLandCoverMask, seawardOfCoast, type LandCoverClassId, type LandCoverMask } from './landCoverMask';
-import { TREELINE_BUDGET_MEDIUM, TREELINE_MODEL_ID, planTreelines, type TreelineInstance } from './treelinePlan';
+import { SHORE_TREELINE_BUDGET_SHARE, TREELINE_BUDGET_MEDIUM, TREELINE_MODEL_ID, planShoreTreelines, planTreelines, type TreelineInstance } from './treelinePlan';
 
 /** FR8 — resident treeline strips per tier, `medium` being the issue's 300. */
 export const TREELINE_BUDGET: Record<PerformanceMode, number> = {
@@ -45,6 +45,8 @@ export const landscapeScenery = (
   curvePoints: ReadonlyArray<readonly [number, number, number]>,
   tier: PerformanceMode,
   water: ScenePoint[][] = [],
+  /** `shore-treeline` — line the lakes' far shores too (`planShoreTreelines`). */
+  shoreTreelines = false,
 ): LandscapeScenery | null => {
   const features = landscape?.landCover.source !== 'unavailable' ? landscape?.landCover.data : null;
   if (!features || curvePoints.length < 2) return null;
@@ -70,14 +72,17 @@ export const landscapeScenery = (
     water,
   });
   const plan = planTreelines(features, course, TREELINE_BUDGET[tier]);
+  const shore = shoreTreelines
+    ? planShoreTreelines(water, course, features, Math.round(TREELINE_BUDGET[tier] * SHORE_TREELINE_BUDGET_SHARE))
+    : [];
   return {
     landCover,
     treelineModelId: TREELINE_MODEL_ID,
-    treelines: plan.instances,
+    treelines: [...plan.instances, ...shore],
     summary: {
       classesPresent: landCover.classesPresent,
       woodlandPolygons: plan.woodlandPolygons,
-      treelineInstances: plan.instances.length,
+      treelineInstances: plan.instances.length + shore.length,
       hedgeMetres: Math.round(landCover.hedgeMetres),
       woodlandTrees: 0,
       maskBytes: landCover.data.byteLength,
