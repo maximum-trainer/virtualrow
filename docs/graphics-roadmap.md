@@ -2712,6 +2712,23 @@ water does that. (3) Course 153 (the Charles): the far tower blocks read
 as plain grey boxes, but they are the full kit models softened by the
 aerial haze; `building-far` leaves them unchanged (tow153).
 
+### The water's features by cost on the phone (2026-12-22, wloo, rip1)
+
+Leave-one-out of every water flag on phone medium (water pass 0.56 ms
+with all on): `water-fine-ripples` 0.066 ms, `water-caustics` 0.042,
+`water-detail` 0.040, `water-glint` 0.033, `water-ssr-contact` 0.027,
+`water-short-crests` and `water-caustics-warp` 0.025, `water-capillary`
+0.024; the rest under 0.015 each. `water-ssr-cull` (-0.042) and
+`water-clouds-coarse` (-0.021) save.
+
+The fine ripples' noise now stops where it adds nothing: past their near
+fade (22 m) it returns at once, and its octave loop breaks at the first
+octave faded out under the pixel (each octave is finer, so every later
+one is faded too; a property test holds that). Exact: phone medium is
+pixel-identical. Water pass -0.006 to -0.022 ms (golden -0.022, phone
+medium -0.008). Small: most of the ripples' cost is in the near water,
+where every octave counts.
+
 ### `bank-grass`, built (2026-12-22, bg7, bg8)
 
 The shelved experiment, rebuilt on today's branch with the two fixes its
