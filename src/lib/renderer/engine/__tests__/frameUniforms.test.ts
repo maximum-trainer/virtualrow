@@ -219,4 +219,24 @@ describe('createFrameUniforms', () => {
     expect(kelvinOn('medium')).toBe(1);
     expect(kelvinOn('low')).toBe(0);
   });
+
+  it('water-canal-olive: a canal route takes the muted tint only with the flag on', async () => {
+    const { CANAL_OLIVE_TINT, WATER_TYPE_LOOKS } = await import('../../plan/waterTypeTint');
+    const tintFor = (on: boolean): number[] => {
+      const device = makeMockDevice();
+      const writes = vi.spyOn(device.queue, 'writeBuffer');
+      const telemetry = createTelemetry(() => undefined);
+      const route = { pools: [], waterType: 'canal' };
+      const graphicsFeatures = on ? { 'water-canal-olive': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier: 'medium', route, graphicsFeatures } as never, tierCaps: tierCapsFor('medium') });
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null);
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = Array.from(call![2] as Float32Array).slice(4, 7);
+      uniforms.dispose();
+      releaseTelemetry();
+      return data;
+    };
+    expect(tintFor(false)).toEqual(WATER_TYPE_LOOKS.canal.tint.map((v) => Math.fround(v)));
+    expect(tintFor(true)).toEqual(CANAL_OLIVE_TINT.map((v) => Math.fround(v)));
+  });
 });
