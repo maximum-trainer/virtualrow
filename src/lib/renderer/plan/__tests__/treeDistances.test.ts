@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
+  buildingFarDistances,
+  BUILDING_FAR_METRES,
   treelineFarDistances,
   TREELINE_MESH_METRES,
   TREE_CROSSFADE_SHARE,
@@ -76,5 +78,24 @@ describe('treelineFarDistances', () => {
     expect(d.farStartMetres).toBeLessThan(d.meshMetres);
     expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE), 6);
     expect(d.farMetres).toBe(BACKDROP_DRAW_METRES);
+  });
+});
+
+// `building-far` — an OSM building draws its mesh until it is ~14 px wide on a
+// phone, then its far box, as far as a building was ever drawn.
+describe('buildingFarDistances', () => {
+  it('switches a building where it is as wide on screen as any other, within [600, 1500] m', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1, max: 60, noNaN: true }), (radius) => {
+        const d = buildingFarDistances(radius);
+        expect(d.meshMetres).toBeGreaterThanOrEqual(600);
+        expect(d.meshMetres).toBeLessThanOrEqual(1500);
+        expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE), 6);
+        expect(d.farMetres).toBe(BUILDING_FAR_METRES);
+      }),
+    );
+    expect(buildingFarDistances(7).meshMetres).toBe(1050);
+    expect(buildingFarDistances(4).meshMetres).toBe(600);
+    expect(buildingFarDistances(25).meshMetres).toBe(1500);
   });
 });
