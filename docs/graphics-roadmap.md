@@ -2553,6 +2553,32 @@ the scene host.
 Frames are unchanged (ls1). Both flags change no pixels, so they are the
 first candidates to turn on for every tier.
 
+### `bank-grass`, tried and shelved (2026-12-22)
+
+The canal's near bank (course 277) runs as a smooth painted slope straight
+into the water, where a real towpath keeps a ragged band of long grass.
+Two tries, both GLB-first:
+
+- Single kit tufts (`f18`, card build) every ~1.1 m of grassy waterline,
+  grown ×1.6–2.8 (bg1–bg3). They read as a hedge of saturated green blocks.
+- A new kit model, `f48-grass-margin` (a 4.2 m strip of 48 blades, CadQuery
+  2.8 in a scratch venv, leaf-card build), laid end to end on the bare and
+  wooded runs of the waterline margin, as the reed margin is (bg4). It
+  stands ~3 m up the slope, because the bank-edge band adds the strip's
+  2 m footprint radius, and at 20–60 m every blade card cuts out to a solid
+  rectangle: a row of dark green blocks, no ragged edge.
+
+Shelved in the stash "bank-grass experiment" (the model, its card build and
+the placement). What it would need: a margin band measured from the strip's
+half-depth, not its radius, and a blade tile that stays sparse when mipped,
+or a bank-shader fringe at the waterline instead of geometry.
+
+It found a real bug on the way: every route model had 1024 instance slots
+and drew only the first 1024 of a longer list. On a synthetic 20 km course
+the reed margin places 2868 pieces, so the reeds stopped ~7 km in.
+`routeModelSlots` gives each model a slot per instance (44fb9b40; on `dev`
+as `claude/fix-route-model-slots`).
+
 ### Per-pass cost on the phone (`ground-late`, `sprite-trees-off`, 2026-12-22)
 
 The lab's per-pass timing (`GFX_PASS_TIMING=1`, reports/gfx/pt1) on the
