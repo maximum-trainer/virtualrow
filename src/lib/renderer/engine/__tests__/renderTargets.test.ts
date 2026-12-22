@@ -6,9 +6,10 @@ import { applyGraphicsFeatureSpec, DEFAULT_GRAPHICS_FEATURES, type GraphicsFeatu
 import type { FrameContext } from '../frameGraph';
 import { makeMockCanvas, makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createRenderTargets } from '../renderTargets';
+import type { PerformanceTier } from '../shadowConfig';
 import { createTelemetry, releaseTelemetry } from '../telemetry';
 
-const build = (tier: 'basic' | 'medium' = 'medium', graphicsFeatures?: GraphicsFeatureFlags) => {
+const build = (tier: PerformanceTier = 'medium', graphicsFeatures?: GraphicsFeatureFlags) => {
   const device = makeMockDevice();
   const canvas = makeMockCanvas(device);
   const telemetry = createTelemetry(() => undefined);
@@ -113,5 +114,31 @@ describe('createRenderTargets', () => {
     expect(targets.width).toBe(640);
     targets.dispose();
     releaseTelemetry();
+  });
+});
+
+/** The passes one resolve draws at `tier`, or null where the tier has no resolve pass. */
+const resolvePassesAt = async (tier: PerformanceTier): Promise<readonly string[] | null> => {
+  const { device, targets } = build(tier);
+  const pass = await targets.createResolvePass();
+  pass?.encode({ encoder: device.createCommandEncoder() } as unknown as FrameContext);
+  targets.dispose();
+  releaseTelemetry();
+  return pass ? device.__log.encoderPasses : null;
+};
+
+describe('what the MSAA resolve copies', () => {
+  it('high and extra-high resolve colour and the depth that SSAO and DOF read', async () => {
+    for (const tier of ['high', 'extra-high'] as const) {
+      expect(await resolvePassesAt(tier), tier).toEqual(['msaa-colour-resolve', 'msaa-depth-resolve']);
+    }
+  });
+
+  it('medium resolves colour only: nothing there reads the depth', async () => {
+    expect(await resolvePassesAt('medium')).toEqual(['msaa-colour-resolve']);
+  });
+
+  it('basic and low draw single-sample, so there is nothing to resolve', async () => {
+    for (const tier of ['basic', 'low'] as const) expect(await resolvePassesAt(tier), tier).toBeNull();
   });
 });

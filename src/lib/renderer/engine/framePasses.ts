@@ -42,13 +42,15 @@ export const kitReflects = (flag: boolean, p: Pick<FramePassSet, 'waterSsrCaptur
 
 export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] => {
   const reflect = kitReflects(waterReflections, p);
+  // The sprite strips blend their fade: after a late ground, so they blend over it.
+  const late = (p.groundPass ?? null) !== null;
   const present = (...list: (Pass | null)[]): Pass[] => list.filter((x): x is Pass => x !== null);
   return present(
     p.shadowStage,
     p.skyPass,
     p.cloudsPass,
     p.bankPass,
-    p.sceneryPass,
+    late ? null : p.sceneryPass,
     reflect ? p.sceneryMeshPass : null,
     p.waterSsrCapture,
     ...(p.waterMotionPasses ?? []),
@@ -56,6 +58,7 @@ export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] 
     p.waterDebugPass,
     p.boatPass,
     p.groundPass ?? null,
+    late ? p.sceneryPass : null,
     reflect ? p.sceneryMeshPass.translucentPass : p.sceneryMeshPass,
     p.rainPass,
     p.wakePass,
