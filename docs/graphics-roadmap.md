@@ -4192,3 +4192,11 @@ sandstone rings and string course, an iron railing on a sandstone plinth,
 lamps over the piers. Its real identity is open (Rathenaubrücke 106 m,
 Metzgerbrücke 179 m from the anchor). Lab aa: placed at 1.67x, course 124
 now draws both its landmark bridges; GPU 2.9-3.2 ms in that dense frame.
+The Cam venue (v-171) carried two railway-bridge kits 690 m apart for the
+one railway crossing of the Cam there (OSM way 208455524, 52.22021,
+0.15642, unnamed): the Cam girder kit (r-171) stood 590 m upstream where
+only the Green Dragon footbridge crosses, and the Chesterton kit (r-174),
+120 m off the crossing, was dropped at 95 m from the line. The Chesterton
+anchor is moved onto the railway bridge (the name could not snap: OSM
+gives the way no name) and the phantom r-171 anchor is removed from the
+venue (the GLB stays in the kit). Lab ch: placed at 1x on course 171.
