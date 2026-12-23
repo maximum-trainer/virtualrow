@@ -3423,7 +3423,8 @@ and twelve arching fronds of three blades each, at 924 triangles and 16 KB
 Lab palm0/palm1: GPU level, the crown reads as a palm. The weeping willow
 (e02, its autumn variant, the bare e22) followed: two ellipsoids became a
 dome with a curtain of sixteen drapes hanging almost to the ground, at
-1,312 triangles with no LOD1 needed (was 1,672 plus a 546-triangle LOD1).
+1,000 triangles with no LOD1 needed (was 1,672 plus a 546-triangle LOD1;
+the trunk is a twelve-sided prism, the round cone alone was 650).
 Lab wilc0/wilc1, the spec without foliage-cards (which draws its own
 willow): GPU level, and the tree reads as a willow rather than a blob.
 
