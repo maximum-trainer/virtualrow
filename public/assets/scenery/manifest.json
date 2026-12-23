@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13639788,
+  "totalBytes": 13519984,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -2701,24 +2701,24 @@
     },
     "e11-reed-bed-clump": {
       "path": "assets/scenery/tier-e/e11-reed-bed-clump.glb",
-      "bytes": 134684,
-      "triangles": 396,
+      "bytes": 14880,
+      "triangles": 672,
       "compressed": true,
       "footprint": {
-        "minX": -0.4759,
-        "maxX": 0.3386,
-        "minZ": -0.381,
-        "maxZ": 0.4629,
-        "extentX": 0.8145,
-        "extentZ": 0.8439,
-        "radius": 0.4219,
-        "centreX": -0.0686,
-        "centreZ": 0.041
+        "minX": -1.2325,
+        "maxX": 1.0602,
+        "minZ": -0.9969,
+        "maxZ": 1.1469,
+        "extentX": 2.2927,
+        "extentZ": 2.1438,
+        "radius": 1.1464,
+        "centreX": -0.0862,
+        "centreZ": 0.075
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
-        "bytes": 137392,
-        "triangles": 520
+        "bytes": 15288,
+        "triangles": 764
       }
     },
     "e12-pollarded-willow": {

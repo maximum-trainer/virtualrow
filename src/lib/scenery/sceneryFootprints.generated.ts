@@ -109,7 +109,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e09-alder-scrub': { minX: -3.2883, maxX: 3.5586, minZ: -3.7642, maxZ: 2.8821, extentX: 6.8469, extentZ: 6.6463, radius: 3.4235, centreX: 0.1352, centreZ: -0.441 },
   'e09-alder-scrub-autumn': { minX: -3.2784, maxX: 3.6643, minZ: -3.5689, maxZ: 3.0721, extentX: 6.9427, extentZ: 6.641, radius: 3.4714, centreX: 0.1929, centreZ: -0.2484 },
   'e10-italian-cypress': { minX: -1.3296, maxX: 1.3749, minZ: -1.4081, maxZ: 1.4209, extentX: 2.7046, extentZ: 2.8291, radius: 1.4145, centreX: 0.0227, centreZ: 0.0064 },
-  'e11-reed-bed-clump': { minX: -0.4759, maxX: 0.3386, minZ: -0.381, maxZ: 0.4629, extentX: 0.8145, extentZ: 0.8439, radius: 0.4219, centreX: -0.0686, centreZ: 0.041 },
+  'e11-reed-bed-clump': { minX: -1.2325, maxX: 1.0602, minZ: -0.9969, maxZ: 1.1469, extentX: 2.2927, extentZ: 2.1438, radius: 1.1464, centreX: -0.0862, centreZ: 0.075 },
   'e12-pollarded-willow': { minX: -1.8154, maxX: 1.9121, minZ: -1.4822, maxZ: 1.7179, extentX: 3.7275, extentZ: 3.2001, radius: 1.8637, centreX: 0.0483, centreZ: 0.1179 },
   'e13-mown-bank-grass': { minX: -4, maxX: 4, minZ: -1.0002, maxZ: 1.0601, extentX: 8, extentZ: 2.0602, radius: 4, centreX: 0, centreZ: 0.03 },
   'e14-autumn-leaf-litter': { minX: -1.2944, maxX: 1.4954, minZ: -1.4833, maxZ: 1.421, extentX: 2.7899, extentZ: 2.9043, radius: 1.4521, centreX: 0.1005, centreZ: -0.0312 },
