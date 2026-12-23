@@ -10,7 +10,7 @@
  * `telemetry.route.spans`), which it writes exactly as the scene did.
  */
 
-import { BRIDGE_MATERIAL, packKitMaterial } from '../../scenery/buildingMaterials';
+import { kitModelMaterial, packKitMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { SceneryInstance } from '../passes/sceneryMesh';
@@ -114,6 +114,8 @@ export interface CoursePlacementInput {
    * bank-edge kit overhang the water).
    */
   treesOffWater?: boolean;
+  /** `kit-textured` — the authored kit buildings wear the material atlas (`KIT_MODEL_MATERIAL`). */
+  kitTextured?: boolean;
 }
 
 export interface CoursePlacement {
@@ -451,18 +453,17 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
    */
   const sceneryInstancesFor = (id: string): SceneryInstance[] => {
     const mats = sceneryInstanceMats.get(id) ?? [];
+    // #1194 FR5 — a masonry or concrete kit bridge wears its atlas tile;
+    // `kit-textured` clads the authored buildings the same way.
+    const look = kitModelMaterial(id, input.kitTextured === true);
+    const clad = look ? { paint: [0, 0, 0, packKitMaterial(look)] as const } : {};
     if (furnitureTints.size > 0 && mats.some((m) => furnitureTints.has(m))) {
       return mats.map((model) => {
         const tint = furnitureTints.get(model);
-        return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const } : model;
+        return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const, ...clad } : look ? { model, ...clad } : model;
       });
     }
-    // #1194 FR5 — a masonry or concrete kit bridge wears its atlas tile.
-    const bridgeMaterial = BRIDGE_MATERIAL[id];
-    if (bridgeMaterial) {
-      const code = packKitMaterial({ facade: bridgeMaterial, roof: null });
-      return mats.map((model) => ({ model, paint: [0, 0, 0, code] as const }));
-    }
+    if (look) return mats.map((model) => ({ model, ...clad }));
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
     // #942 — d-osm kit buildings carry a per-instance multiplicative tint so

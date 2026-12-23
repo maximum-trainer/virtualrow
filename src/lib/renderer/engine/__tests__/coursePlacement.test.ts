@@ -243,6 +243,18 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('clads an authored kit building in its material with kit-textured, not without', () => {
+    const glbs = [{ id: 'd-gb-01-terrace-brick', instances: [{ position: [10, 0, -50] as [number, number, number], rotationY: 0, scale: 1 }] }];
+    const plain = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));
+    const [p] = plain.sceneryInstancesFor('d-gb-01-terrace-brick') as unknown as { paint?: readonly number[] }[];
+    expect(p!.paint?.[3] ?? 0).toBe(0);
+    releaseTelemetry();
+    const clad = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' }, kitTextured: true }));
+    const [c] = clad.sceneryInstancesFor('d-gb-01-terrace-brick') as unknown as { paint: readonly number[] }[];
+    expect(Math.floor(c!.paint[3]! / 32)).toBeGreaterThan(0);
+    releaseTelemetry();
+  });
+
   it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
     const lean = 0.25;
     const course = placeCourse(

@@ -193,6 +193,52 @@ export const BRIDGE_MATERIAL: Readonly<Record<string, FacadeMaterial>> = {
 };
 
 /**
+ * `kit-textured` (docs/graphics-roadmap.md) — the authored kit buildings
+ * clad in the atlas like the OSM kit: each in the material its recipe paints
+ * it as (a brick terrace in brick under slate). Steel, glass towers, timber
+ * jetties and the liveried landmarks keep their flat colour.
+ */
+export const KIT_MODEL_MATERIAL: Readonly<Record<string, KitMaterialLook>> = {
+  'b01-boathouse-new-england': { facade: 'timber', roof: 'slate' },
+  'b02-boathouse-uk-victorian': { facade: 'brick', roof: 'slate' },
+  'b03-clubhouse-modern': { facade: 'render', roof: 'flat-membrane' },
+  'b05-quay-wall-stone': { facade: 'stone', roof: null },
+  'b06-wharf-warehouse': { facade: 'brick', roof: 'slate' },
+  'd-ce-01-baroque-church-onion': { facade: 'render', roof: 'metal-sheet' },
+  'd-ce-02-panelak-block': { facade: 'concrete', roof: 'flat-membrane' },
+  'd-ce-03-riverside-villa': { facade: 'render', roof: 'tile' },
+  'd-ce-04-hydro-weir-house': { facade: 'render', roof: 'tile' },
+  'd-gb-01-terrace-brick': { facade: 'brick', roof: 'slate' },
+  'd-gb-02-church-square-tower': { facade: 'stone', roof: 'slate' },
+  'd-gb-03-riverside-pub': { facade: 'brick', roof: 'tile' },
+  'd-gb-04-stone-cottage': { facade: 'stone', roof: 'slate' },
+  'd-gb-05-stone-barn': { facade: 'stone', roof: 'slate' },
+  'd-gb-07-small-shop': { facade: 'brick', roof: 'slate' },
+  'd-it-01-po-palazzo': { facade: 'render', roof: 'tile' },
+  'd-it-02-castello-valentino': { facade: 'brick', roof: 'slate' },
+  'd-it-03-arcaded-embankment': { facade: 'stone', roof: null },
+  'd-nl-01-gabled-canal-house': { facade: 'brick', roof: 'tile' },
+  'd-nl-02-polder-windmill': { facade: 'brick', roof: null },
+  'd-nl-04-canal-lock': { facade: 'brick', roof: null },
+  'd-us-01-clapboard-house': { facade: 'timber', roof: 'slate' },
+  'd-us-02-brick-mill': { facade: 'brick', roof: 'slate' },
+  'd-us-03-collegiate-dome': { facade: 'brick', roof: 'slate' },
+  'd-us-04-collegiate-tower': { facade: 'brick', roof: 'slate' },
+  'd-us-07-mid-rise-office': { facade: 'glass-office', roof: 'flat-membrane' },
+  'g06-dam-gravity-concrete': { facade: 'concrete', roof: null },
+  'g07-lighthouse-harbour': { facade: 'render', roof: null },
+  'g09-power-station-stack': { facade: 'brick', roof: null },
+  'g11-water-tower-masonry': { facade: 'brick', roof: null },
+};
+
+/** What a kit model is clad in: a masonry bridge always, an authored building with `kit-textured`. */
+export const kitModelMaterial = (id: string, kitTextured: boolean): KitMaterialLook | null => {
+  const bridge = BRIDGE_MATERIAL[id];
+  if (bridge) return { facade: bridge, roof: null };
+  return kitTextured ? KIT_MODEL_MATERIAL[id] ?? null : null;
+};
+
+/**
  * The instance's `paint.w` lane: 1 + facade tile + 32 × (1 + roof tile),
  * roof 0 for none (a bridge deck keeps its colour). 0 means no material.
  */
