@@ -3930,6 +3930,10 @@ outward, away from the route, until its footprint stands on land (2 m
 steps, up to 150 m) instead of dropping it; waterside and afloat pieces
 are left alone. Lab ba1: the Seekonk boathouse is placed, GPU level.
 Candidate for graduation with `venue-facing`.
+Regression check (ba2, ba3): on the Charles demo and course 1 the flag
+changes nothing (frames equal but for TAA noise, GPU level; one chase
+capture's 2,392 -> 2,020 instances was streaming timing, four repeat
+captures all draw 2,392).
 
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
