@@ -1633,10 +1633,14 @@ and `compress-scenery.mjs` joins a LOD0 only above 256 primitives
 (`LOD0_JOIN_PRIMITIVES`), so most kit files are mostly accessor
 overhead (the fern 55 KB for 96 triangles). The engine merges per node
 at load (#1187), so joining every LOD0 changes nothing drawn and would
-cut the kit's download, which the TWA budget wants. It needs the raw
-GLBs rebuilt (`compress-scenery` will not recompress a compressed file
-cleanly), so it is a whole-kit rebuild: one to plan with the download
-budget, not to slip in.
+cut the kit's download, which the TWA budget wants. Done the same day
+without rebuilding the raw GLBs: `join-scenery-primitives.mjs` (in
+`build:assets`, before the manifest) dequantises each shipped file, joins
+within each mesh, quantises and meshopt-encodes again, and re-externalises
+the tier-E bark. LOD0 12.87 -> 7.67 MB, LOD1 3.22 -> 1.84, HQ 35.39 ->
+34.08 (51.6 -> 43.7 MB). join0/join1: triangles identical on all eleven
+shots, frames within quantisation, GPU level.
+`sceneryJoinedPrimitives.test` keeps it.
 
 ### Terraces, not stretched houses (`osm-terraces`, 2026-12-21)
 
