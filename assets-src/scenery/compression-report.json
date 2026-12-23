@@ -1090,17 +1090,17 @@
     },
     "e12-pollarded-willow": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.glb",
-      "bytesBefore": 38452,
-      "bytesAfter": 95016,
-      "trianglesBefore": 928,
-      "trianglesAfter": 624,
+      "bytesBefore": 35408,
+      "bytesAfter": 86548,
+      "trianglesBefore": 1174,
+      "trianglesAfter": 1108,
       "bounds": [
-        -599.254150390625,
+        -1815.3277587890625,
         0,
-        -599.8135375976562,
-        600,
-        3737.203369140625,
-        599.8135375976562
+        -1482.2149658203125,
+        1911.9649658203125,
+        5211.1318359375,
+        1717.971435546875
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -5089,17 +5089,17 @@
     },
     "e12-pollarded-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
-      "bytesBefore": 194568,
-      "bytesAfter": 120844,
-      "trianglesBefore": 6464,
-      "trianglesAfter": 6464,
+      "bytesBefore": 315516,
+      "bytesAfter": 149420,
+      "trianglesBefore": 11128,
+      "trianglesAfter": 11128,
       "bounds": [
-        -600,
+        -1815.3277587890625,
         0,
-        -600,
-        600,
-        3737.203369140625,
-        600
+        -1482.2149658203125,
+        1911.9649658203125,
+        5211.1318359375,
+        1717.971435546875
       ],
       "simplified": false,
       "boundsDrift": 0

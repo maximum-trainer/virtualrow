@@ -63,10 +63,10 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   'e10-italian-cypress': { modelHeightM: 15, targetHeightM: 15, jitterPct: 0.08 },
   // Pollarded willow — Salix spp. pollarded. Hedgerow / riverside stump,
   // 3–5 m with a bushy crown. Source: Woodland Trust (management form).
-  'e12-pollarded-willow': { modelHeightM: 3.7, targetHeightM: 4, jitterPct: 0.2 },
+  'e12-pollarded-willow': { modelHeightM: 5.2, targetHeightM: 4, jitterPct: 0.2 },
   // Palm (date palm stand-in) — Phoenix dactylifera / canariensis, 10–20 m.
   // Source: RHS.
-  'e15-palm': { modelHeightM: 11.1, targetHeightM: 15, jitterPct: 0.18 },
+  'e15-palm': { modelHeightM: 12.8, targetHeightM: 15, jitterPct: 0.18 },
   // European beech — Fagus sylvatica. Native broadleaf, 25–35 m.
   // Source: Woodland Trust.
   'e16-european-beech': { modelHeightM: 20.5, targetHeightM: 28, jitterPct: 0.18 },

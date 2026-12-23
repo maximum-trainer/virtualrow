@@ -218,14 +218,25 @@ def e11():  # reed bed clump 2.5m
     return "e","H 2500mm (reed bed clump)",p
 
 def e12():  # pollarded willow 5m
-    p=[(cone(600,500,2500,(0,0,0)), POLL_TR)]                      # stumpy trunk
+    # A stout trunk, a swollen knuckle where it is cut back each year, and a
+    # broom of whips fanning up and out from it. The whips were 60 mm
+    # sticks standing straight up, lost from the bank (silhouette,
+    # 2026-12-23); now 22 tapered six-sided whips leaning out 8-38 degrees,
+    # fused into one part so they cost one mesh.
+    trunk=cq.Workplane("XY").polygon(10,2*560).extrude(2300,taper=math.degrees(math.atan(110/2300))).val()
+    p=[(trunk, POLL_TR)]                                                 # stumpy trunk
+    p.append((ellipsoid(780,780,480,(0,0,2380)), POLL_TR))               # knuckle head
     random.seed(8)
-    for i in range(14):
-        a=math.radians(i*26); r=random.uniform(200,500)
-        x=r*math.cos(a); y=r*math.sin(a)
-        whip=box(60,60,random.uniform(1800,2500),(x,y,2500))
-        whip=whip.rotate((x,y,2500),(1,0,0),random.uniform(-30,30))
-        p.append((whip, POLL_WH))
+    whips=[]
+    for i in range(22):
+        az=i*360.0/22+random.uniform(-6,6)
+        r=random.uniform(150,520)
+        tilt=8+30*(r-150)/370+random.uniform(-4,4)                      # outer whips lean further
+        length=random.uniform(2000,2700)
+        whip=cq.Workplane("XY").polygon(6,2*75).extrude(length,taper=math.degrees(math.atan(45/length))).val()
+        whip=whip.rotate((0,0,0),(0,1,0),tilt).translate((r,0,2550)).rotate((0,0,0),(0,0,1),az)
+        whips.append(whip)
+    p.append((cq.Compound.makeCompound(whips), POLL_WH))
     return "e","H 5000mm (pollarded willow)",p
 
 def e13():  # mown bank grass patch (tile 8m)
