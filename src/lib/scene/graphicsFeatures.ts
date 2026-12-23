@@ -127,6 +127,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bank-berm',
   'meter-horizon',
   'ground-photo',
+  'sky-offcentre-ray',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -444,6 +445,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'sky-offcentre-ray': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The sky and clouds meet the land at the true horizon: no hard band of horizon glow above it at dawn and dusk',
   },
   'ground-photo': {
     minTier: 'low',
@@ -806,6 +813,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bank-berm': partial['bank-berm'] === true,
   'meter-horizon': partial['meter-horizon'] === true,
   'ground-photo': partial['ground-photo'] === true,
+  'sky-offcentre-ray': partial['sky-offcentre-ray'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

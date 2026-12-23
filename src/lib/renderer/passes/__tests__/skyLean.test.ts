@@ -47,8 +47,8 @@ describe('the sky pass', () => {
     // the water whenever the HUD's insets shift the camera.
     const lean = leanSkyWgsl(sky);
     expect(lean).toContain('let ray = skyRay;');
-    expect(lean).not.toContain('let ray = viewRay(in.ndc);');
-    expect(() => leanSkyWgsl(sky.replace('let ray = viewRay(in.ndc);', ''))).toThrow(/viewRay/);
+    expect(lean).not.toContain('let ray = skyRayAt(in.ndc);');
+    expect(() => leanSkyWgsl(sky.replace('let ray = skyRayAt(in.ndc);', ''))).toThrow(/skyRayAt/);
   });
 
   it('lean: the cut is measured from the drawn horizon, HUD insets or not', () => {

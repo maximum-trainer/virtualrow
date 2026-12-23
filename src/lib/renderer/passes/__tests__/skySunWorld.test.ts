@@ -24,7 +24,7 @@ describe('sky-sun-world: the cheap sun disc sits where the sun is', () => {
 
   it('draws the sun along the pixel’s world ray when the flag is on', () => {
     const branch = sky.slice(sky.indexOf('} else if (SKY_SUN_WORLD) {'), sky.indexOf('} else {', sky.indexOf('} else if (SKY_SUN_WORLD) {')));
-    expect(branch).toContain('let sunRay = viewRay(in.ndc);');
+    expect(branch).toContain('let sunRay = skyRayAt(in.ndc);');
     expect(branch).toMatch(/dot\(sunRay, sunDir\)/);
     expect(branch).not.toMatch(/in\.ndc - /);
   });
