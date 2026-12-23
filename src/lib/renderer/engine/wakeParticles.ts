@@ -61,6 +61,13 @@ export const WAKE_SPAWN_INTERVAL_SEC_DEFAULT = 0.07;
 /** Lateral offset either side of the stern where particles emerge. */
 export const WAKE_HALF_WIDTH_METRES = 0.45;
 
+/** `wake-natural` — a single scull's stern is about 0.1 m wide, so its
+ *  wash is one narrow streak; at ±0.45 m the pair drew two pale lines. */
+export const WAKE_NATURAL_HALF_WIDTH_METRES = 0.08;
+
+export const wakeHalfWidthMetres = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-natural'] === true ? WAKE_NATURAL_HALF_WIDTH_METRES : WAKE_HALF_WIDTH_METRES;
+
 /** How far behind the boat origin the stern sits (hull is ~8 m long;
  *  origin is at the midship line in the loaded shell GLB). */
 export const WAKE_STERN_OFFSET_METRES = -3.4;
@@ -167,6 +174,8 @@ export interface WakeState {
   readonly size: number;
   readonly lifetimeSec: number;
   readonly spawnIntervalSec: number;
+  /** Lateral offset of the stern pair either side of the keel (m). */
+  readonly halfWidthMetres: number;
   /** Ring-buffer write cursor (0..size-1). */
   cursor: number;
   /** Emission-clock seconds remaining before the next spawn. The clock
@@ -183,11 +192,13 @@ export const createWakeState = (
   size = WAKE_POOL_SIZE_DEFAULT,
   lifetimeSec = WAKE_LIFETIME_SEC_DEFAULT,
   spawnIntervalSec = WAKE_SPAWN_INTERVAL_SEC_DEFAULT,
+  halfWidthMetres = WAKE_HALF_WIDTH_METRES,
 ): WakeState => ({
   pool: new Float32Array(size * WAKE_FLOATS_PER_PARTICLE),
   size,
   lifetimeSec,
   spawnIntervalSec,
+  halfWidthMetres,
   cursor: 0,
   // Prime the clock to the full interval so the first `updateWake` with
   // `dt = spawnIntervalSec` fires exactly one spawn (2 particles), not two.
@@ -294,8 +305,8 @@ export const updateWake = (
   const cosH = Math.cos(boatHeadingRadians);
   const sternDx = WAKE_STERN_OFFSET_METRES * sinH;
   const sternDz = WAKE_STERN_OFFSET_METRES * cosH;
-  const sideDx = WAKE_HALF_WIDTH_METRES * cosH;
-  const sideDz = -WAKE_HALF_WIDTH_METRES * sinH;
+  const sideDx = state.halfWidthMetres * cosH;
+  const sideDz = -state.halfWidthMetres * sinH;
   const bowDx = WAKE_BOW_OFFSET_METRES * sinH;
   const bowDz = WAKE_BOW_OFFSET_METRES * cosH;
   const bowSideDx = WAKE_BOW_HALF_WIDTH_METRES * cosH;
