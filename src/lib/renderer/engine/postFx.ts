@@ -26,7 +26,7 @@ import ssaoWgsl from '../passes/ssao.wgsl?raw';
 import dofWgsl from '../passes/dofBlur.wgsl?raw';
 import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
-import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY } from './postFxMath';
+import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY, EXPOSURE_METER_TOP, meterBand } from './postFxMath';
 import { CAMERA_FAR_M, CAMERA_NEAR_M, depthTunedUniforms, nearFromProjection } from './cameraRange';
 import { bloomPyramid, buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
@@ -76,6 +76,8 @@ export interface PostFxOptions {
   sharpen?: number;
   /** The auto-exposure key (`exposureKeyFor`); default `EXPOSURE_KEY`. */
   exposureKey?: number;
+  /** `meter-horizon`: meter the band of view angles round the horizon (`meterBand`), not the lower 60%. */
+  meterHorizon?: boolean;
 }
 
 /** The composite shader with its auto-exposure key set (`exposureKeyFor`). */
@@ -608,6 +610,11 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       meterScratch[0] = dt;
       meterScratch[1] = exposureReset ? 1 : 0;
       exposureReset = false;
+      const [meterTop, meterBottom] = opts.meterHorizon === true
+        ? meterBand(ctx.frame.viewProj, ctx.frame.view, ctx.frame.camPos)
+        : [EXPOSURE_METER_TOP, 1];
+      meterScratch[2] = meterTop;
+      meterScratch[3] = meterBottom;
       device.queue.writeBuffer(meterUniforms, 0, meterScratch as BufferSource);
       const bind = (luminanceBinds[sceneSlot * 2 + exposureIndex] ??= device.createBindGroup({
         layout: luminancePipeline.getBindGroupLayout(0),

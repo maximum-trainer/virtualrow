@@ -254,11 +254,56 @@ export const adaptLogLuminance = (previous: number, measured: number, dt: number
  * `EXPOSURE_METER_TOP` (sky), and centre-weighted across the rest.
  * Mirrors `luminance.wgsl`.
  */
-export const meteringWeight = (uv: readonly [number, number]): number => {
-  if (uv[1] < EXPOSURE_METER_TOP) return 0;
+export const meteringWeight = (uv: readonly [number, number], top = EXPOSURE_METER_TOP, bottom = 1): number => {
+  if (uv[1] < top || uv[1] > bottom) return 0;
   const dx = (uv[0] - 0.5) * 2;
-  const dy = ((uv[1] - EXPOSURE_METER_TOP) / (1 - EXPOSURE_METER_TOP) - 0.5) * 2;
+  const dy = ((uv[1] - top) / Math.max(bottom - top, 1e-6) - 0.5) * 2;
   return Math.max(0.1, 1 - 0.5 * (dx * dx + dy * dy));
+};
+
+/**
+ * `meter-horizon` — the metered band as view angles above the horizon,
+ * degrees: from just below it (the banks and the far water, no sky) to the
+ * water well short of the boat. A portrait frame puts the horizon a
+ * quarter of the way down, where the fixed band (`EXPOSURE_METER_TOP`
+ * down) meters only the water under the camera: with `water-body` the
+ * exposure rose to its clamp and the sky blew out (reports/gfx/sky3).
+ * Lab mh2: [3, -25] darkened the phone frames 0.6 EV; this keeps them
+ * nearer the old brightness with a blue sky.
+ */
+export const METER_BAND_DEG: readonly [number, number] = [-1, -35];
+
+/**
+ * `meter-horizon` — the band of the frame (uv.y, 0 at the top) between the
+ * {@link METER_BAND_DEG} angles, straight ahead of the camera, clamped to
+ * the frame. Only where the horizon sits high in the frame, so the band
+ * starts above the fixed one: a landscape frame keeps the fixed band its
+ * exposure was tuned on (lab mh2: the canal shot washed out otherwise).
+ * Falls back to the fixed band too where the band is under a tenth of the
+ * frame tall (a camera looking straight down or up).
+ */
+export const meterBand = (viewProj: Float32Array, view: Float32Array, camPos: Float32Array): [number, number] => {
+  const fallback: [number, number] = [EXPOSURE_METER_TOP, 1];
+  // The camera looks down view-space −Z: its world forward is −(row 2).
+  const fx = -view[2]!;
+  const fz = -view[10]!;
+  const fl = Math.hypot(fx, fz);
+  if (fl < 1e-6) return fallback;
+  const uvAt = (deg: number): number | null => {
+    const a = deg * (Math.PI / 180);
+    const px = camPos[0]! + (fx / fl) * Math.cos(a) * 100;
+    const py = camPos[1]! + Math.sin(a) * 100;
+    const pz = camPos[2]! + (fz / fl) * Math.cos(a) * 100;
+    const m = viewProj;
+    const y = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!;
+    const w = m[3]! * px + m[7]! * py + m[11]! * pz + m[15]!;
+    if (w <= 1e-6) return null;
+    return Math.min(1, Math.max(0, 0.5 - 0.5 * (y / w)));
+  };
+  const top = uvAt(METER_BAND_DEG[0]);
+  const bottom = uvAt(METER_BAND_DEG[1]);
+  if (top === null || bottom === null || bottom - top < 0.1 || top >= EXPOSURE_METER_TOP) return fallback;
+  return [top, bottom];
 };
 
 /** FR3 — SSAO may darken a pixel by at most this share. */

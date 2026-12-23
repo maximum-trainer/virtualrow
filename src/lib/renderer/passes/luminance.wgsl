@@ -19,8 +19,11 @@ struct MeterUniforms {
   dt: f32,
   // 1 on the first frame: take the measurement as-is.
   reset: f32,
-  _pad0: f32,
-  _pad1: f32,
+  // The metered band, uv.y (0 at the top): the lower 60% of the frame, or
+  // with `meter-horizon` the band of view angles round the horizon
+  // (`meterBand` in postFxMath.ts).
+  top: f32,
+  bottom: f32,
 };
 @group(0) @binding(3) var<uniform> m: MeterUniforms;
 
@@ -50,15 +53,14 @@ const LUMA_WEIGHTS: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
 const LUMA_MIN: f32 = 1e-4;
 const LUMA_MAX: f32 = 32.0;
 
-const METER_TOP: f32 = 0.4;
 const ADAPT_TAU_S: f32 = 0.6;
 
 fn meterWeight(uv: vec2<f32>) -> f32 {
-  if (uv.y < METER_TOP) {
+  if (uv.y < m.top || uv.y > m.bottom) {
     return 0.0;
   }
   let dx = (uv.x - 0.5) * 2.0;
-  let dy = ((uv.y - METER_TOP) / (1.0 - METER_TOP) - 0.5) * 2.0;
+  let dy = ((uv.y - m.top) / max(m.bottom - m.top, 1e-6) - 0.5) * 2.0;
   return max(0.1, 1.0 - 0.5 * (dx * dx + dy * dy));
 }
 
@@ -68,9 +70,9 @@ fn fs_main() -> @location(0) f32 {
   var weights = 0.0;
   for (var y: u32 = 0u; y < SAMPLE_GRID; y = y + 1u) {
     for (var x: u32 = 0u; x < SAMPLE_GRID; x = x + 1u) {
-      // Taps spread over the metered band (the lower 60% of the frame).
+      // Taps spread over the metered band.
       let cell = (vec2<f32>(f32(x), f32(y)) + 0.5) * INV_GRID;
-      let uv = vec2<f32>(cell.x, METER_TOP + cell.y * (1.0 - METER_TOP));
+      let uv = vec2<f32>(cell.x, m.top + cell.y * (m.bottom - m.top));
       let w = meterWeight(uv);
       let col = textureSampleLevel(scene, samp, uv, 0.0).rgb;
       let lum = clamp(dot(col, LUMA_WEIGHTS), LUMA_MIN, LUMA_MAX);
