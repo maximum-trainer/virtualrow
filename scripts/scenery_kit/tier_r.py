@@ -610,3 +610,16 @@ def thyro_boathouse_vlot_150():
 
 def sra_fish_creek_boathouse():
     return _club(168, "SRA Fish Creek boathouse", 25_200, -11_500, 7_500, 10_800, CLUB_CREAM)
+
+
+# The Harvard house towers of the other Charles courses (125, 166) were
+# 500-600-triangle blocks; the same Neo-Georgian house, sized to each old
+# envelope (the cupola adds 12.1 m over the tower's top).
+def harvard_house_bell_tower_125():
+    p = _harvard_house(19_750, 0, 26_900, "cupola")
+    return "r/125", "40000 x 14000 x 39000mm (Harvard house, bell tower over the roof)", p
+
+
+def harvard_house_tower_166():
+    p = _harvard_house(12_450, 0, 27_900, "cupola")
+    return "r/166", "25400 x 14000 x 40000mm (Harvard house, tower over the roof)", p

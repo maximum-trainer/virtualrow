@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8880728,
+  "totalBytes": 9076372,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6667,24 +6667,24 @@
     },
     "r-125-harvard-house-bell-tower": {
       "path": "assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.glb",
-      "bytes": 14208,
-      "triangles": 494,
+      "bytes": 130736,
+      "triangles": 11024,
       "compressed": true,
       "footprint": {
         "minX": -20,
         "maxX": 20,
-        "minZ": -7.1494,
-        "maxZ": 7.0003,
+        "minZ": -7.2494,
+        "maxZ": 7.2494,
         "extentX": 40,
-        "extentZ": 14.1497,
+        "extentZ": 14.4987,
         "radius": 20,
         "centreX": 0,
-        "centreZ": -0.0745
+        "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.lod0_hq.glb",
-        "bytes": 99368,
-        "triangles": 6122
+        "bytes": 131944,
+        "triangles": 11300
       }
     },
     "r-126-cape-cod-shingled-boathouse": {
@@ -7945,24 +7945,24 @@
     },
     "r-166-harvard-house-tower": {
       "path": "assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
-      "bytes": 14084,
-      "triangles": 580,
+      "bytes": 93200,
+      "triangles": 7376,
       "compressed": true,
       "footprint": {
-        "minX": -12.7,
-        "maxX": 12.7,
-        "minZ": -7.2998,
-        "maxZ": 7.2998,
-        "extentX": 25.4,
-        "extentZ": 14.5996,
-        "radius": 12.7,
+        "minX": -12.6989,
+        "maxX": 12.6989,
+        "minZ": -7.2497,
+        "maxZ": 7.2497,
+        "extentX": 25.3978,
+        "extentZ": 14.4995,
+        "radius": 12.6989,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/166/r-166-harvard-house-tower.lod0_hq.glb",
-        "bytes": 99488,
-        "triangles": 6172
+        "bytes": 94596,
+        "triangles": 7672
       }
     },
     "r-166-weeks-footbridge": {
