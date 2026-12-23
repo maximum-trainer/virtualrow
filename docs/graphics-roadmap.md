@@ -4178,3 +4178,9 @@ OSM maps a bridge twice, the road on it ("Krugkoppel") and its outline
 tied span candidates within `SAME_STRUCTURE_M` (120 m) are now one
 crossing, drawn from the outline. Live: Krugkoppel moved 62 m onto the
 bridge, now placed at 1.67x, the boat rows through its arch (lab kk).
+The Krugkoppel kit itself was a plain 328-triangle arch; rebuilt as the
+Krugkoppelbrücke (r-123, 2156 tris): a 30 m segmental arch over the Alster
+and an 8 m path arch at each end, clinker spandrels (#956256), sandstone
+rings, string course and coping (#E6E0D4), a clinker parapet with sandstone
+posts, corner pylons and lamps; same 60 m envelope, existing swatches.
+Lab kk2: placed at 1.54x, GPU 1.5-2.5 ms.
