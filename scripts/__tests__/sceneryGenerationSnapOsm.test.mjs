@@ -98,6 +98,23 @@ describe('matchAnchor rules', () => {
     expect(matchAnchor(anchor('r-146-thyro-boathouse', 'bank', 52.25, 6.85), features).skip).toMatch(/ambiguous/);
   });
 
+  it('takes the bridge outline when the road on it carries another name (one structure)', () => {
+    // Hamburg: the road "Krugkoppel" on the bridge, and "Krugkoppelbrücke" the bridge itself.
+    const features = [
+      { type: 'way', id: 40, center: { lat: 53.57965, lon: 9.99990 }, tags: { name: 'Krugkoppel', bridge: 'yes', highway: 'secondary' } },
+      { type: 'way', id: 41, center: { lat: 53.57958, lon: 9.99978 }, tags: { name: 'Krugkoppelbrücke', man_made: 'bridge' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-123-krugkoppel-bridge', 'span', 53.5796, 9.9998), features).feature.id).toBe(41);
+  });
+
+  it('still leaves a span alone between two named bridges apart from each other', () => {
+    const features = [
+      { type: 'way', id: 42, center: { lat: 53.6077, lon: 9.9957 }, tags: { name: 'Alsterdorfer Brücke', man_made: 'bridge' } },
+      { type: 'way', id: 43, center: { lat: 53.6120, lon: 9.9990 }, tags: { name: 'Alsterbrücke Ohlsdorf', man_made: 'bridge' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-124-alster-brick-arch-bridge', 'span', 53.6077, 9.9957), features).skip).toMatch(/ambiguous/);
+  });
+
   it('does not take "Vysehrad Monsters" for the Vysehrad basilica (a short word inside a longer one)', () => {
     const features = [node(7, 'Vyšehrad Monsters', 50.064, 14.418, { tourism: 'artwork' })].map(featureOf);
     expect(matchAnchor(anchor('r-171-vysehrad-basilica-on-rock', 'bank', 50.064, 14.419), features).feature).toBeUndefined();
