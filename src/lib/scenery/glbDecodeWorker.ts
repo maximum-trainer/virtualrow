@@ -12,7 +12,7 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { markLampGlass, markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
 import { regrassColours } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
@@ -143,6 +143,8 @@ export const decodeSceneryGlb = async (
   // `glass-variety` — a building's panes each get an id the shader can hash
   // (read only under the flag; vegetation and landscape have no glass).
   if (look === 'none') markWindowPanes(merged);
+  // `town-furniture` — the lamp post's lantern glass lights at dusk.
+  if (kitBaseId(id) === 'f38-lamp-post') markLampGlass(merged.colors, toned.uvs);
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,

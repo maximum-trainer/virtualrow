@@ -75,6 +75,9 @@ const WINDOW_MIN_B = 0.3;
 const WINDOW_B_OVER_G = 4.5;
 const WINDOW_B_OVER_R = 10.0;
 const GLASS_REFLECT_MIN = 0.3;
+// `town-furniture` — a lit lantern's colour and its strength against the dusk glow.
+const LAMP_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.82, 0.5);
+const LAMP_GLOW: f32 = 1.6;
 // The dusk glow by room: the cell size, metres, and the share lit.
 const ROOM_M = 3.0;
 const ROOMS_LIT = 0.4;
@@ -464,6 +467,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);
     }
     lit = lit + warm * dusk * 0.55 * room;
+  }
+  // `town-furniture` — a lamp post's lantern glass (the decoder codes it
+  // uv.z −1, `markLampGlass`) lights with the hour's window glow: dark at
+  // midday, a warm lamp at dusk. No other kit vertex carries a negative code.
+  if (in.uv.z < -0.5) {
+    lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;
   }
   // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
   // which turned the warm twig brown a blue-grey on the laptop.
