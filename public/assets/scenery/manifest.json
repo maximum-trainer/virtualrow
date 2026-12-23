@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9162424,
+  "totalBytes": 9162408,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6488,7 +6488,7 @@
     },
     "r-123-white-alster-villa": {
       "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-      "bytes": 41544,
+      "bytes": 41536,
       "triangles": 2716,
       "compressed": true,
       "footprint": {
@@ -6504,7 +6504,7 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.lod0_hq.glb",
-        "bytes": 41912,
+        "bytes": 41924,
         "triangles": 2788
       }
     },
@@ -6570,7 +6570,7 @@
     },
     "r-124-white-alster-villa": {
       "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-      "bytes": 41544,
+      "bytes": 41536,
       "triangles": 2716,
       "compressed": true,
       "footprint": {
@@ -6586,7 +6586,7 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.lod0_hq.glb",
-        "bytes": 41912,
+        "bytes": 41924,
         "triangles": 2788
       }
     },
