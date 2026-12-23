@@ -4143,3 +4143,11 @@ Bridge at its own length, 250 m: three 50 m spans under paired steel
 through-arches with hangers, 25 m approaches, rounded wall piers, 6 m
 under the deck. Lab r9b (course 1, 49-53.5 %): placed at scale 1, the
 boat rows under it; GPU 1.9-2.0 ms.
+
+Span survey over every recorded course (probes, not kept): no other venue
+span anchor is dropped where its course passes under it (course 61 drops
+the Charles arch 216 m off and 622 m past its end, rightly), and the only
+declined span is a generic crossing on course 237 with water 555 m to one
+side. Course 153 places the rebuilt Charles brick arch bridge (scale
+1.69); lab cb153 rows through its centre arch: brick barrel, granite
+ring and pier footings.
