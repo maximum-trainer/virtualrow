@@ -2960,17 +2960,17 @@
     },
     "r-123-white-alster-villa": {
       "path": "public/assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-      "bytesBefore": 7864,
-      "bytesAfter": 4508,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 751032,
+      "bytesAfter": 35532,
+      "trianglesBefore": 2732,
+      "trianglesAfter": 2716,
       "bounds": [
         -8400,
-        0,
-        -6600,
+        -1.354472090042691e-12,
+        -8199.999999999996,
         8400,
-        13500,
-        6600
+        13999.999999999996,
+        6400
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3011,17 +3011,17 @@
     },
     "r-124-white-alster-villa": {
       "path": "public/assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-      "bytesBefore": 7864,
-      "bytesAfter": 4508,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 751032,
+      "bytesAfter": 35532,
+      "trianglesBefore": 2732,
+      "trianglesAfter": 2716,
       "bounds": [
-        -8500,
-        0,
-        -6600,
-        8500,
-        13500,
-        6600
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13999.999999999996,
+        6400
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3198,17 +3198,17 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytesBefore": 5896,
-      "bytesAfter": 3560,
-      "trianglesBefore": 112,
-      "trianglesAfter": 112,
+      "bytesBefore": 123904,
+      "bytesAfter": 137348,
+      "trianglesBefore": 508,
+      "trianglesAfter": 508,
       "bounds": [
         -25000,
-        0,
-        -19000,
+        -2.886579864025407e-12,
+        -18999.999999999996,
         25000,
-        43000,
-        21000
+        42999.99999999999,
+        21900
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3249,17 +3249,17 @@
     },
     "r-140-aarlanderveen-polder-mill": {
       "path": "public/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
-      "bytesBefore": 7264,
-      "bytesAfter": 5164,
-      "trianglesBefore": 124,
-      "trianglesAfter": 124,
+      "bytesBefore": 240980,
+      "bytesAfter": 17312,
+      "trianglesBefore": 892,
+      "trianglesAfter": 892,
       "bounds": [
-        -12472.51953125,
-        0,
-        -5000,
-        12472.51953125,
-        32472.51953125,
-        5000
+        -12460,
+        -1.354472090042691e-12,
+        -6199.999999999996,
+        12460,
+        32459.999999999993,
+        6200
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3385,17 +3385,17 @@
     },
     "r-143-saratoga-monument": {
       "path": "public/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-      "bytesBefore": 6856,
-      "bytesAfter": 2852,
-      "trianglesBefore": 156,
-      "trianglesAfter": 144,
+      "bytesBefore": 123436,
+      "bytesAfter": 127352,
+      "trianglesBefore": 524,
+      "trianglesAfter": 516,
       "bounds": [
         -8000,
-        0,
-        -8000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
         8000,
-        46900,
-        8000
+        46899.99999999999,
+        7999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9110,17 +9110,17 @@
     },
     "r-143-saratoga-monument.lod0_hq": {
       "path": "public/assets/scenery/tier-r/143/r-143-saratoga-monument.lod0_hq.glb",
-      "bytesBefore": 100528,
-      "bytesAfter": 23416,
-      "trianglesBefore": 1322,
-      "trianglesAfter": 1322,
+      "bytesBefore": 124632,
+      "bytesAfter": 8864,
+      "trianglesBefore": 588,
+      "trianglesAfter": 588,
       "bounds": [
-        -8037.13427734375,
-        -3.637978807091713e-12,
-        -8037.3095703125,
-        8035.82470703125,
-        46906.07421875,
-        8037.18701171875
+        -8000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        8000,
+        46899.99999999999,
+        7999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9909,34 +9909,34 @@
     },
     "r-123-white-alster-villa.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-white-alster-villa.lod0_hq.glb",
-      "bytesBefore": 173456,
-      "bytesAfter": 42644,
-      "trianglesBefore": 2270,
-      "trianglesAfter": 2270,
+      "bytesBefore": 752080,
+      "bytesAfter": 35844,
+      "trianglesBefore": 2788,
+      "trianglesAfter": 2788,
       "bounds": [
-        -8422,
-        -2.2737367544323206e-13,
-        -6631.36669921875,
-        8422,
-        13531.4296875,
-        6631.36669921875
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13999.999999999996,
+        6400
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-124-white-alster-villa.lod0_hq": {
       "path": "public/assets/scenery/tier-r/124/r-124-white-alster-villa.lod0_hq.glb",
-      "bytesBefore": 173488,
-      "bytesAfter": 42632,
-      "trianglesBefore": 2270,
-      "trianglesAfter": 2270,
+      "bytesBefore": 752080,
+      "bytesAfter": 35844,
+      "trianglesBefore": 2788,
+      "trianglesAfter": 2788,
       "bounds": [
-        -8522,
-        -2.2737367544323206e-13,
-        -6631.0830078125,
-        8522,
-        13531.2373046875,
-        6631.0830078125
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13999.999999999996,
+        6400
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9977,17 +9977,17 @@
     },
     "r-140-aarlanderveen-polder-mill.lod0_hq": {
       "path": "public/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.lod0_hq.glb",
-      "bytesBefore": 33148,
-      "bytesAfter": 15256,
-      "trianglesBefore": 354,
-      "trianglesAfter": 354,
+      "bytesBefore": 241292,
+      "bytesAfter": 17408,
+      "trianglesBefore": 908,
+      "trianglesAfter": 908,
       "bounds": [
-        -12472.51953125,
-        -2.2737367544323206e-13,
-        -5064.671875,
-        12472.51953125,
-        32472.51953125,
-        5064.671875
+        -12460,
+        -1.354472090042691e-12,
+        -6199.999999999996,
+        12460,
+        32459.999999999993,
+        6200
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10079,17 +10079,17 @@
     },
     "r-14-vysehrad-basilica-on-rock.lod0_hq": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
-      "bytesBefore": 174580,
-      "bytesAfter": 51612,
-      "trianglesBefore": 2292,
-      "trianglesAfter": 2292,
+      "bytesBefore": 125120,
+      "bytesAfter": 11468,
+      "trianglesBefore": 572,
+      "trianglesAfter": 572,
       "bounds": [
-        -25353.724609375,
-        -278.4086608886719,
-        -19368.2421875,
-        25305.951171875,
-        43000.47265625,
-        21070
+        -25000,
+        -2.886579864025407e-12,
+        -18999.999999999996,
+        25000,
+        42999.99999999999,
+        21900
       ],
       "simplified": false,
       "boundsDrift": 0
