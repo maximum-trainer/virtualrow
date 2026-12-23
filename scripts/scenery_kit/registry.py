@@ -113,6 +113,7 @@ from .tier_f import (  # noqa: F401
     f47,
     f48,
     f49,
+    f50,
 )
 from .tier_d import (  # noqa: F401
     d_ce_01,
@@ -305,6 +306,7 @@ MODELS.update({
     "f47-skyline-strip": f47,
     "f48-grass-margin": f48,
     "f49-grassy-berm": f49,
+    "f50-townscape-strip": f50,
 })
 
 MODELS.update({

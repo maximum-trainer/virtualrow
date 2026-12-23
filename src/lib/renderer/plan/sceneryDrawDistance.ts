@@ -96,6 +96,7 @@ export const BACKDROP_STRIP_IDS: ReadonlySet<string> = new Set([
   'f45-treeline-strip',
   'f46-hill-ridge-far',
   'f47-skyline-strip',
+  'f50-townscape-strip',
 ]);
 
 /** Whether `id` casts a shadow; tiny ground detail (flower patches, boulder clusters) and backdrop strips do not. */

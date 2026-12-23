@@ -10674,6 +10674,40 @@
       "simplified": true,
       "boundsDrift": 0
     },
+    "f50-townscape-strip": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip.glb",
+      "bytesBefore": 259620,
+      "bytesAfter": 20848,
+      "trianglesBefore": 920,
+      "trianglesAfter": 920,
+      "bounds": [
+        -52590.296875,
+        -1.940682640630409e-12,
+        -14294.757812499995,
+        51390.96875,
+        12871.208007812498,
+        9171.95703125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip.lod0_hq.glb",
+      "bytesBefore": 267204,
+      "bytesAfter": 22272,
+      "trianglesBefore": 1320,
+      "trianglesAfter": 1320,
+      "bounds": [
+        -52590.296875,
+        -1.940682640630409e-12,
+        -14294.757812499995,
+        51390.96875,
+        12871.208007812498,
+        9171.95703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "e32-rain-tree": {
       "path": "public/assets/scenery/tier-e/e32-rain-tree.glb",
       "bytesBefore": 83680,
