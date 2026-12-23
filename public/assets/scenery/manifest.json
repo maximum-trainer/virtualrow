@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8387188,
+  "totalBytes": 8380768,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4477,24 +4477,24 @@
     },
     "f39-litter-bin": {
       "path": "assets/scenery/tier-f/f39-litter-bin.glb",
-      "bytes": 12000,
-      "triangles": 1148,
+      "bytes": 5580,
+      "triangles": 244,
       "compressed": true,
       "footprint": {
-        "minX": -0.22,
-        "maxX": 0.22,
-        "minZ": -0.2198,
-        "maxZ": 0.2198,
-        "extentX": 0.44,
-        "extentZ": 0.4397,
-        "radius": 0.22,
+        "minX": -0.242,
+        "maxX": 0.242,
+        "minZ": -0.242,
+        "maxZ": 0.242,
+        "extentX": 0.484,
+        "extentZ": 0.484,
+        "radius": 0.242,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f39-litter-bin.lod0_hq.glb",
-        "bytes": 65260,
-        "triangles": 13032
+        "bytes": 5688,
+        "triangles": 308
       }
     },
     "f40-pylon-lattice": {

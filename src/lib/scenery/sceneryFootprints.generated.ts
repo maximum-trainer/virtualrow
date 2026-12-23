@@ -177,7 +177,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'f36-towpath-section': { minX: -4, maxX: 4, minZ: -1.5001, maxZ: 1.5001, extentX: 8, extentZ: 3.0002, radius: 4, centreX: 0, centreZ: 0 },
   'f37-park-bench': { minX: -0.825, maxX: 0.825, minZ: -0.25, maxZ: 0.2625, extentX: 1.65, extentZ: 0.5125, radius: 0.825, centreX: 0, centreZ: 0.0062 },
   'f38-lamp-post': { minX: -0.2124, maxX: 0.2124, minZ: -0.2124, maxZ: 0.2124, extentX: 0.4247, extentZ: 0.4247, radius: 0.2124, centreX: 0, centreZ: 0 },
-  'f39-litter-bin': { minX: -0.22, maxX: 0.22, minZ: -0.2198, maxZ: 0.2198, extentX: 0.44, extentZ: 0.4397, radius: 0.22, centreX: 0, centreZ: 0 },
+  'f39-litter-bin': { minX: -0.242, maxX: 0.242, minZ: -0.242, maxZ: 0.242, extentX: 0.484, extentZ: 0.484, radius: 0.242, centreX: 0, centreZ: 0 },
   'f40-pylon-lattice': { minX: -7.08, maxX: 7.0799, minZ: -4.1986, maxZ: 4.1986, extentX: 14.1599, extentZ: 8.3972, radius: 7.0799, centreX: 0, centreZ: 0 },
   'f41-telegraph-pole': { minX: -1.2, maxX: 1.2, minZ: -0.15, maxZ: 0.15, extentX: 2.4, extentZ: 0.2999, radius: 1.2, centreX: 0, centreZ: 0 },
   'f42-culvert-outfall': { minX: -1, maxX: 1, minZ: -0.65, maxZ: 0.351, extentX: 2, extentZ: 1.0009, radius: 1, centreX: 0, centreZ: -0.1495 },

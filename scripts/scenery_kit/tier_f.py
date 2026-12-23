@@ -776,11 +776,23 @@ def f38():  # riverside lamp post 0.5x0.5x4.6
     glass=[square(110,165,3860,240)]                                          # the lantern's panes
     return "f","500 x 500 x 4600mm",[(cq.Compound.makeCompound(iron), LAMP_COL),(cq.Compound.makeCompound(glass), LANTERN)]
 
-def f39():  # litter bin dia0.4x1
-    p=[(cyl(200,800,(0,0,150)), BIN)]
-    p.append((ellipsoid(220,220,120,(0,0,950)), BIN))              # domed lid
-    p.append((cyl(60,180,(0,0,0)), BIN))                           # post
-    return "f","dia 400 x 1000mm",p
+def f39():  # litter bin dia0.5x1.05
+    # A cast-iron street bin: a slightly tapered octagonal body with two hoop
+    # bands and a rim, and a pointed lid raised on four short posts so the
+    # slot for litter shows beneath it. Was a cylinder under an ellipsoid on
+    # a post. Placed by town-furniture.
+    def octo(r, z0, h, r_top=None):
+        rt=r if r_top is None else r_top
+        ring=lambda q,z: cq.Wire.makePolygon([cq.Vector(q*math.cos(k*math.pi/4+math.pi/8), q*math.sin(k*math.pi/4+math.pi/8), z) for k in range(8)], close=True)
+        return cq.Solid.makeLoft([ring(r,z0), ring(rt,z0+h)], True)
+    parts=[octo(215,0,860,240), octo(235,140,45), octo(250,700,45), octo(258,860,40)]  # body, bands, rim
+    for k in range(4):
+        a=k*math.pi/2+math.pi/4
+        parts.append(cq.Solid.makeBox(30,30,90,cq.Vector(200*math.cos(a)-15, 200*math.sin(a)-15, 900)))
+    parts.append(octo(262,990,30))                     # lid's edge
+    parts.append(octo(262,1020,110,45))                # its pointed top
+    parts.append(octo(40,1130,30))                     # knob
+    return "f","dia 520 x 1160mm",[(cq.Compound.makeCompound(parts), BIN)]
 
 def f40():  # lattice electricity pylon 8x8x40
     p=[]; H=40000
