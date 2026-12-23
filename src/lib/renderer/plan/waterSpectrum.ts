@@ -269,6 +269,18 @@ export const combinedSpectrumSlope = (field: (x: number, z: number) => [number, 
   return [(ax + rx) * Math.SQRT1_2, (az + rz) * Math.SQRT1_2];
 };
 
+/**
+ * How much of a filtered slope to keep: |mean s|² / mean |s|², the share of
+ * the variance the mips still resolve. 1 on the top level (one texel); it
+ * falls where the short waves average away, so distant water calms toward a
+ * mirror instead of keeping the long waves' broad, oily swirls alone (lab
+ * spec3). The CPU twin of the gain in `spectrumSlope`.
+ */
+export const filteredSlopeGain = (sx: number, sz: number, meanSquare: number): number => {
+  if (meanSquare <= 1e-12) return 1;
+  return Math.min(1, (sx * sx + sz * sz) / meanSquare);
+};
+
 const f = (v: number): string => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
 /** The pass's sum: one texel per invocation, every wave, slope in rg and 1 in a (bound). */
@@ -295,7 +307,8 @@ fn cs_sum(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = waves[2u * i + 1u];
     g = g - b.xy * sin(a.x * p.x + a.y * p.y + a.w);
   }
-  textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(g, 0.0, 1.0));
+  // b: |s|², which the mips average apart from |mean s|² (filteredSlopeGain).
+  textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(g, dot(g, g), 1.0));
 }
 `;
 
@@ -328,11 +341,14 @@ const SPECTRUM_TILE_M: f32 = ${f(SPECTRUM_TILE_M)};
 const SPECTRUM_B_COS: f32 = ${f(Math.cos(SPECTRUM_SAMPLE_B.angle))};
 const SPECTRUM_B_SIN: f32 = ${f(Math.sin(SPECTRUM_SAMPLE_B.angle))};
 const SPECTRUM_B_SCALE: f32 = ${f(SPECTRUM_SAMPLE_B.scale)};
+fn spectrumGain(s: vec4<f32>) -> f32 {
+  return select(min(1.0, dot(s.xy, s.xy) / s.z), 1.0, s.z <= 1e-12);
+}
 fn spectrumSlope(p: vec2<f32>) -> vec3<f32> {
   let a = textureSample(spectrumTex, spectrumSampler, p / SPECTRUM_TILE_M);
   let q = vec2<f32>(SPECTRUM_B_COS * p.x - SPECTRUM_B_SIN * p.y, SPECTRUM_B_SIN * p.x + SPECTRUM_B_COS * p.y) * SPECTRUM_B_SCALE;
   let b = textureSample(spectrumTex, spectrumSampler, q / SPECTRUM_TILE_M + vec2<f32>(${f(SPECTRUM_SAMPLE_B.offset[0])}, ${f(SPECTRUM_SAMPLE_B.offset[1])}));
   let rb = vec2<f32>(SPECTRUM_B_COS * b.x + SPECTRUM_B_SIN * b.y, -SPECTRUM_B_SIN * b.x + SPECTRUM_B_COS * b.y);
-  return vec3<f32>((a.xy + rb) * 0.70710678, a.w);
+  return vec3<f32>((a.xy * spectrumGain(a) + rb * spectrumGain(b)) * 0.70710678, a.w);
 }
 `;

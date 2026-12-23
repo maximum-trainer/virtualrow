@@ -9,6 +9,7 @@ import {
   SPECTRUM_SUM_WGSL,
   WATER_SPECTRUM_SAMPLE_WGSL,
   combinedSpectrumSlope,
+  filteredSlopeGain,
   packSpectrumFrame,
   packedSlopeAt,
   scaleToSlopeVariance,
@@ -214,6 +215,25 @@ describe('the water\'s spectrum (the GPU side\'s inputs)', () => {
     }
     expect(sum / (n * n) / slopeVariance(waves)).toBeCloseTo(1, 0);
     expect(SPECTRUM_SAMPLE_B.scale).not.toBe(1);
+  });
+
+  it('calms a filtered slope by how much of its variance the filtering lost, and leaves an unfiltered one alone', () => {
+    // One texel: the mean of |s|² is |mean s|², nothing lost.
+    expect(filteredSlopeGain(0.03, 0.04, 0.03 * 0.03 + 0.04 * 0.04)).toBeCloseTo(1, 12);
+    // Four texels whose slopes cancel: nothing resolved is left, all calmed.
+    expect(filteredSlopeGain(0, 0, 0.01)).toBe(0);
+    // Half the variance averaged away: the slope kept at half.
+    expect(filteredSlopeGain(0.1, 0, 0.02)).toBeCloseTo(0.5, 12);
+    // Flat water stays flat, without a division by zero.
+    expect(filteredSlopeGain(0, 0, 0)).toBe(1);
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: 0, max: 4, noNaN: true }), (x, z, extra) => {
+        const g = filteredSlopeGain(x, z, x * x + z * z + extra);
+        expect(g).toBeGreaterThanOrEqual(0);
+        expect(g).toBeLessThanOrEqual(1 + 1e-12);
+      }),
+    );
+    expect(SPECTRUM_SUM_WGSL).toContain('dot(g, g)');
   });
 
   it('writes WGSL that parses: the sum, the mip step and the fragment\'s sample', () => {
