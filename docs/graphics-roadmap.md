@@ -3460,6 +3460,16 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Southern Africa's umbrella thorn (`regional-trees`, 2026-12-23)
+
+`southern-africa` (35-23.5 S, 15-33 E: Roodeplaat, Misverstand) plants
+`e36-umbrella-thorn` (10 m, one thin flat canopy 15 m across) with the
+river red gum for height, as South Africa's planted gums give it;
+willows and pines stay, and north of the tropic (Harare) stays tropical.
+Lab aca1 (Seattle's course with the box moved over it for the run): the
+low flat crowns replace the firs, GPU level, no errors. With it every
+major rowing region has trees of its own.
+
 ### East Asia's zelkova (`regional-trees`, 2026-12-23)
 
 `east-asia` (23.5-46 N, 100-146 E: Toda, the Huangpu, Chungju) plants
@@ -3468,8 +3478,8 @@ below and broad on top) for the European and American broadleaves; the
 plane stays beside it (Shanghai's avenues), with willows and pines. Lab
 zel1 (Seattle's course with the box moved over it for the run): the vase
 crowns stand where the firs did, GPU level, no errors. It has no autumn
-kit variant; the seasonal crown tint still turns it. Southern Africa is
-the region left without a tree of its own.
+kit variant; the seasonal crown tint still turns it. Southern Africa
+followed (above).
 
 ### Australia's gums (`regional-trees`, 2026-12-23)
 
