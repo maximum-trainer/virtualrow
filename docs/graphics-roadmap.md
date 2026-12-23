@@ -4243,3 +4243,21 @@ ring of grey towers along a wooded reservoir. Needs a re-bake. The ring
 also puts that high-rise skyline behind any residential or village shore
 (building probability >= 0.25) whenever the built layer is missing; a
 low townscape strip for those profiles is a candidate.
+
+### `ring-townscape`: a low town behind built-up shores (2026-12-23, ts/tf/tg)
+
+Where a course has no real built form, the far ring (#725 FR4) put the
+`f47-skyline-strip` (12-35 m grey blocks) behind every built-up shore. On
+Brno's Prygl reservoir (course 13) that was 41 strips, every one on a
+`commercial` shore: the shore samples meet the boat depot's
+`landuse=industrial` first, and the rest of the shore is holiday cabins, a
+marina and allotments (Overpass, 400 m either side). New kit model
+`f50-townscape-strip` (tier F, 920 triangles, 1320 at hq): two staggered
+rows of two-storey houses under red-brown gable roofs, a third of the
+ridges turned across the strip, tree crowns between and behind. Flag
+`ring-townscape` (experimental, from basic): only a `small-city` shore
+keeps the towers; residential, village, town and commercial shores get the
+low town, in the skyline's slots (the same count). Like f47 it casts no
+shadow and is dropped where real built form lands. Lab: course 13 focus on
+the same ring piece (progress 0.85, 266 m out) with the skyline and with
+the townscape; full-shot diffs under 1 % of pixels.

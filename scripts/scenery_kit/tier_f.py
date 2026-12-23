@@ -1149,3 +1149,46 @@ if PLANTS_NATURAL:
     f25 = _f25_natural
     f26 = _f26_natural
     f35 = _f35_natural
+
+
+def f50():  # distant townscape strip 100x20x14 (`ring-townscape`)
+    # A village or suburb seen across the water: two staggered rows of
+    # two-storey houses under red-brown gable roofs, tree crowns between and
+    # behind them. The far ring put the f47 high-rise skyline (12-35 m
+    # blocks) behind every residential or village shore; this is the low
+    # town for those. Light: the ring places one every 90 m on both banks.
+    from .core import _frustum, gable
+    from .tier_r import _compound
+    p = []
+    rng = random.Random(49)
+    walls = ["#d8d4cc", "#a89e8e", "#c8bc9a"]
+    roofs = ["#8a4a2e", "#6e5a42"]
+    crowns = ["#3e6b32", "#3a5238"]
+    wall_parts = {c: [] for c in walls}
+    roof_parts = {c: [] for c in roofs}
+    crown_parts = {c: [] for c in crowns}
+    for row, (y0, n) in enumerate(((-4000, 8), (5000, 6))):
+        xs = [-46000 + (92000 / (n - 1)) * i + rng.uniform(-1500, 1500) for i in range(n)]
+        for x in xs:
+            w, d = rng.uniform(7000, 10000), rng.uniform(7000, 9000)
+            wall_h = rng.uniform(5500, 7000) + row * 600
+            rise = rng.uniform(2800, 3800)
+            y = y0 + rng.uniform(-800, 800)
+            wall_parts[rng.choice(walls)].append(box(w, d, wall_h, (x, y, wall_h / 2)))
+            # Ridge along the strip or across it, as a street's houses turn.
+            roof = gable(w + 600, d + 600, wall_h, wall_h + rise, x, y, 0)
+            if rng.random() < 0.35:
+                roof = roof.rotate((x, y, 0), (x, y, 1), 90)
+            roof_parts[rng.choice(roofs)].append(roof)
+    for i in range(16):                                   # crowns between and behind the houses
+        x = -48000 + i * 6400 + rng.uniform(-1500, 1500)
+        y = rng.choice((1000, 9500)) + rng.uniform(-1000, 1000)
+        r, h = rng.uniform(3000, 4500), rng.uniform(9000, 13000)
+        c = rng.choice(crowns)
+        crown_parts[c].append(_frustum(r, r * 0.35, h * 0.45, (x, y, h * 0.55), n=6))
+        crown_parts[c].append(_frustum(r, r * 0.6, h * 0.3, (x, y, h * 0.55), direction=(0, 0, -1), n=6))
+    for group in (wall_parts, roof_parts, crown_parts):
+        for colour, solids in group.items():
+            if solids:
+                p.append((_compound(solids), colour))
+    return "f", "100000 x 20000 x 14000mm (backdrop, tiles)", p

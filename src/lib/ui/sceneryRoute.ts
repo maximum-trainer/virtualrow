@@ -101,6 +101,7 @@ import {
   keepsKitTrees,
   RING_RIDGE_ID,
   RING_SKYLINE_ID,
+  RING_TOWNSCAPE_ID,
   type PerformanceMode,
   type Placement,
 } from '../scenery/sceneryPlacement';
@@ -473,6 +474,8 @@ export interface EngineRouteOptions {
   bankGrass?: boolean;
   /** `town-furniture` — lamps, benches and bins along each town reach. */
   townFurniture?: boolean;
+  /** `ring-townscape` — the ring's low town behind residential and village shores. */
+  townscapeRing?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -702,8 +705,8 @@ export function* engineRouteSteps(
       return { trees, bankObjects };
     };
     const shoreStrip = layoutEnrichment?.shoreBiomes;
-    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true });
-    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true });
+    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true, townscapeRing: options.townscapeRing === true });
+    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true, townscapeRing: options.townscapeRing === true });
     const requests = routeStructures({
       side: 'left',
       hasCurve: true,
@@ -727,7 +730,10 @@ export function* engineRouteSteps(
       invented.add(RING_RIDGE_ID);
       for (const resolved of resolvedByProfile.values()) for (const id of resolved.landform) invented.add(id);
     }
-    if (realBuilt) invented.add(RING_SKYLINE_ID);
+    if (realBuilt) {
+      invented.add(RING_SKYLINE_ID);
+      invented.add(RING_TOWNSCAPE_ID);
+    }
     const bank = onShore(
       [...clearOfEveryLeg(left, everyLeg), ...clearOfEveryLeg(right, everyLeg)].filter((p) => !invented.has(p.id)),
       (p) => [p.position[0], p.position[2]],
@@ -1210,6 +1216,7 @@ interface EngineRouteCacheEntry {
   regionalTrees: boolean;
   bankBerm: boolean;
   townFurniture: boolean;
+  townscapeRing: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1229,6 +1236,7 @@ interface EngineRouteKey {
   regionalTrees: boolean;
   bankBerm: boolean;
   townFurniture: boolean;
+  townscapeRing: boolean;
 }
 
 const engineRouteKey = (
@@ -1252,6 +1260,7 @@ const engineRouteKey = (
   regionalTrees: options.regionalTrees === true,
   bankBerm: options.bankBerm === true,
   townFurniture: options.townFurniture === true,
+  townscapeRing: options.townscapeRing === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1270,7 +1279,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.shoreTreeline === key.shoreTreeline &&
       e.regionalTrees === key.regionalTrees &&
       e.bankBerm === key.bankBerm &&
-      e.townFurniture === key.townFurniture,
+      e.townFurniture === key.townFurniture &&
+      e.townscapeRing === key.townscapeRing,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1282,6 +1292,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   regionalTrees: key.regionalTrees,
   bankBerm: key.bankBerm,
   townFurniture: key.townFurniture,
+  townscapeRing: key.townscapeRing,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

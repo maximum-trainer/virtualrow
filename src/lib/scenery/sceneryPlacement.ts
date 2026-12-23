@@ -166,7 +166,19 @@ export const CATEGORY_EVERY_METRES = {
  */
 export const RING_RIDGE_ID: SceneryModelId = 'f46-hill-ridge-far';
 export const RING_SKYLINE_ID: SceneryModelId = 'f47-skyline-strip';
-export const RING_IDS: ReadonlySet<string> = new Set([RING_RIDGE_ID, RING_SKYLINE_ID]);
+/** `ring-townscape` — the low town (two-storey houses, gable roofs, trees) the ring puts behind a village or suburb. */
+export const RING_TOWNSCAPE_ID: SceneryModelId = 'f50-townscape-strip';
+export const RING_IDS: ReadonlySet<string> = new Set([RING_RIDGE_ID, RING_SKYLINE_ID, RING_TOWNSCAPE_ID]);
+/**
+ * The ring's built strip for a shore of `profile`: with `townscape` on,
+ * only a city front keeps the high-rise skyline (12-35 m blocks); a
+ * residential, village, town or commercial shore gets the low town. The
+ * ring draws either only where the course has no real built form, and
+ * `commercial` is any industrial yard or lone building the shore samples
+ * met first (the boat depot on Brno's Prygl reservoir, course 13).
+ */
+export const ringSkylineIdFor = (profile: SceneryProfile, townscape: boolean): SceneryModelId =>
+  townscape && profile !== 'small-city' ? RING_TOWNSCAPE_ID : RING_SKYLINE_ID;
 /** Metres along the bank between ridges (each about 260 m long, so they overlap). */
 export const RING_RIDGE_EVERY_METRES = 120;
 /** Metres along the bank between skyline strips (each about 94 m long). */
@@ -220,6 +232,8 @@ export interface PlacementInput {
   bankBerm?: boolean;
   /** `town-furniture` — lamps, benches and bins along each town reach. */
   townFurniture?: boolean;
+  /** `ring-townscape` — the ring's low town behind residential and village shores ({@link ringSkylineIdFor}). */
+  townscapeRing?: boolean;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -416,7 +430,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
           ring(RING_RIDGE_ID, dueEvery(sign, 'ring', RING_RIDGE_EVERY_METRES), RING_NEAR_METRES + RING_DEPTH_METRES * 0.5);
           // A second row behind, past a meander belt that thins the first.
           ring(RING_RIDGE_ID, dueEvery(sign, 'ring-far', RING_FAR_ROW_EVERY_METRES), RING_FAR_ROW_METRES);
-          if (recipe.buildingsEveryMetres <= 600) ring(RING_SKYLINE_ID, dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
+          if (recipe.buildingsEveryMetres <= 600) ring(ringSkylineIdFor(profile, input.townscapeRing === true), dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
         }
       }
     }

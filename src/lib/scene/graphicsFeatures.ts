@@ -93,6 +93,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bank-ashore',
   'grade-contrast',
   'canopy-depth',
+  'ring-townscape',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -689,6 +690,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'ring-townscape': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Where a course has no real building data, the far ring behind a built-up shore shows a low town (two-storey houses under red-brown gable roofs, trees between) instead of grey 12-35 m tower blocks; only a city front keeps the towers',
+  },
   'canopy-depth': {
     minTier: 'basic',
     phase: 2,
@@ -877,6 +884,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bank-ashore': partial['bank-ashore'] === true,
   'grade-contrast': partial['grade-contrast'] === true,
   'canopy-depth': partial['canopy-depth'] === true,
+  'ring-townscape': partial['ring-townscape'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

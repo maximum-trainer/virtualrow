@@ -7,7 +7,7 @@ import { RouteService } from '../../adapters/routeService';
 import { createFallbackRouteEnrichment } from '../../adapters/routeEnrichmentService';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
-import { ASSET_SCALE, RING_IDS, RING_NEAR_METRES, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
+import { ASSET_SCALE, RING_IDS, RING_NEAR_METRES, RING_RIDGE_ID, RING_SKYLINE_ID, RING_TOWNSCAPE_ID, ringSkylineIdFor } from '../sceneryPlacement';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
@@ -132,5 +132,31 @@ describe('far-backdrop ring (#725 FR4)', () => {
       }
     }
     expect(tooNear).toEqual([]);
+  });
+});
+
+// `ring-townscape` — the ring put the f47 high-rise skyline (12-35 m grey
+// blocks) behind every built-up shore, even the cabins and boat depot of a
+// wooded reservoir (Brno Prygl, course 13: 41 strips, all on a 'commercial'
+// shore). Only a city front keeps the towers.
+describe('ring-townscape', () => {
+  it('gives every built-up shore but a city front the low town', () => {
+    for (const profile of ['residential', 'village', 'town', 'commercial'] as const) {
+      expect(ringSkylineIdFor(profile, true)).toBe(RING_TOWNSCAPE_ID);
+    }
+    expect(ringSkylineIdFor('small-city', true)).toBe(RING_SKYLINE_ID);
+    expect(ringSkylineIdFor('residential', false)).toBe(RING_SKYLINE_ID);
+  });
+
+  it('takes the skyline\'s slots on the demo route, no more, and casts no shadow', () => {
+    const count = (r: ReturnType<typeof toEngineRoute>, id: string) =>
+      (r?.sceneryGlbs ?? []).filter((g) => g.id === id).reduce((n, g) => n + g.instances.length, 0);
+    const off = toEngineRoute(demoRoute, demoEnrichment, 'medium')!;
+    const on = toEngineRoute(demoRoute, demoEnrichment, 'medium', null, { townscapeRing: true })!;
+    expect(count(off, RING_TOWNSCAPE_ID)).toBe(0);
+    expect(count(on, RING_TOWNSCAPE_ID)).toBeGreaterThan(0);
+    expect(count(on, RING_TOWNSCAPE_ID) + count(on, RING_SKYLINE_ID)).toBe(count(off, RING_SKYLINE_ID));
+    expect(RING_IDS.has(RING_TOWNSCAPE_ID)).toBe(true);
+    expect(sceneryCastsShadowFor(RING_TOWNSCAPE_ID)).toBe(false);
   });
 });
