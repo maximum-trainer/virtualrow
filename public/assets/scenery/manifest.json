@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9348288,
+  "totalBytes": 9358472,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6592,16 +6592,16 @@
     },
     "r-125-charles-brick-arch-bridge": {
       "path": "assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
-      "bytes": 7712,
-      "triangles": 280,
+      "bytes": 17896,
+      "triangles": 1330,
       "compressed": true,
       "footprint": {
         "minX": -30.3,
         "maxX": 30.3,
-        "minZ": -6.2991,
-        "maxZ": 6.2991,
+        "minZ": -6.9723,
+        "maxZ": 6.9723,
         "extentX": 60.6,
-        "extentZ": 12.5983,
+        "extentZ": 13.9446,
         "radius": 30.3,
         "centreX": 0,
         "centreZ": 0
@@ -6612,35 +6612,35 @@
         "length": 60.6,
         "openings": [
           {
-            "centre": -19.05,
-            "width": 6.5,
-            "underside": 3.12
+            "centre": -17.05,
+            "width": 8.5,
+            "underside": 3.1
           },
           {
-            "centre": 0.2,
-            "width": 13,
-            "underside": 3.03
+            "centre": -0.3,
+            "width": 11,
+            "underside": 2.91
           },
           {
-            "centre": 18.95,
-            "width": 6.5,
-            "underside": 3.12
+            "centre": 16.7,
+            "width": 8,
+            "underside": 3.07
           },
           {
             "centre": 30.45,
             "width": 0.5,
-            "underside": 7
+            "underside": 6.8
           }
         ],
         "deck": [
-          7.3,
-          7.3
+          7.2,
+          7.2
         ]
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.lod0_hq.glb",
-        "bytes": 76716,
-        "triangles": 4904
+        "bytes": 43872,
+        "triangles": 6524
       }
     },
     "r-125-charles-granite-seawall": {
