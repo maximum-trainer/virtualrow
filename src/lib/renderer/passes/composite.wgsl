@@ -83,6 +83,22 @@ fn sampleLut(c: vec3<f32>) -> vec3<f32> {
   return mix(lo, hi, tz);
 }
 
+// `highlight-hue` — sampleLut clamps each channel to [0, 1]: a colour
+// brighter than 1 clipped toward white channel by channel and lost its
+// hue. Ease the brightest channel under 1 above the knee and scale the
+// others with it (CPU twin: postFxMath `highlightCompress`).
+const HIGHLIGHT_HUE: bool = false;
+const HIGHLIGHT_KNEE: f32 = 0.8;
+fn highlightCompress(c: vec3<f32>) -> vec3<f32> {
+  let m = max(max(c.r, c.g), c.b);
+  if (m <= HIGHLIGHT_KNEE) {
+    return c;
+  }
+  let room = 1.0 - HIGHLIGHT_KNEE;
+  let eased = HIGHLIGHT_KNEE + room * (1.0 - exp(-(m - HIGHLIGHT_KNEE) / room));
+  return c * (eased / m);
+}
+
 fn acesFilmic(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51;
   let b = 0.03;
@@ -194,7 +210,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (u.shadowLift != 0.0) {
     combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));
   }
-  let graded = sampleLut(combined);
+  let graded = sampleLut(select(combined, highlightCompress(combined), HIGHLIGHT_HUE));
   let v = vignetteStrength(in.uv);
   let dimmed = graded * v;
   let tm = acesFilmic(dimmed);

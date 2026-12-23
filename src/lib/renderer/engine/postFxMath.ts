@@ -125,6 +125,25 @@ export const vignette = (uv: readonly [number, number], strength = 0.4): number 
   return Math.max(0, falloff);
 };
 
+/** `highlight-hue` — where the brightest channel starts to be eased under 1. */
+export const HIGHLIGHT_KNEE = 0.8;
+
+/**
+ * `highlight-hue` — CPU twin of the composite shader's `highlightCompress`.
+ * The grading LUT clamps each channel to [0, 1], so a colour brighter than
+ * 1 clipped channel by channel toward white and lost its hue. Above the
+ * knee the brightest channel is eased toward 1 (never reaching it) and the
+ * others scaled with it, so the colour keeps its ratios.
+ */
+export const highlightCompress = (c: Vec3): Vec3 => {
+  const m = Math.max(c[0], c[1], c[2]);
+  if (m <= HIGHLIGHT_KNEE) return c;
+  const room = 1 - HIGHLIGHT_KNEE;
+  const eased = HIGHLIGHT_KNEE + room * (1 - Math.exp(-(m - HIGHLIGHT_KNEE) / room));
+  const k = eased / m;
+  return [c[0] * k, c[1] * k, c[2] * k];
+};
+
 /**
  * Full composite: scene colour + bloom (additive) → LUT → vignette → ACES.
  * Returns the final linear-after-tone-map RGB; the sRGB encode is the
@@ -135,12 +154,12 @@ export const composite = (
   bloom: Vec3,
   lut: Lut3D,
   uv: readonly [number, number],
-  opts: { bloomStrength?: number; vignetteStrength?: number } = {},
+  opts: { bloomStrength?: number; vignetteStrength?: number; highlightHue?: boolean } = {},
 ): Vec3 => {
   const bs = opts.bloomStrength ?? 0.08;
   const vs = opts.vignetteStrength ?? 0.4;
   const added: Vec3 = [scene[0] + bloom[0] * bs, scene[1] + bloom[1] * bs, scene[2] + bloom[2] * bs];
-  const graded = sampleLut(lut, added);
+  const graded = sampleLut(lut, opts.highlightHue === true ? highlightCompress(added) : added);
   const v = vignette(uv, vs);
   const dimmed: Vec3 = [graded[0] * v, graded[1] * v, graded[2] * v];
   return acesFilmic(dimmed);

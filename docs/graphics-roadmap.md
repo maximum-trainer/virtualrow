@@ -3484,6 +3484,23 @@ that half (mist2: a veil on the water, the low bank fading into it, no
 errors). Both commits are on their own branch off `dev` too, where two
 `loadTodaysWorkoutButton` tests already fail without them.
 
+### `highlight-hue` (2026-12-23, experimental, low)
+
+The real reason the skies read grey. The composite's grading LUT clamps
+each channel to [0, 1] before the ACES curve, so any colour brighter than
+1 (most skies) clipped channel by channel toward white and lost its hue;
+ACES and the vignette then bring that white down to about 187/255. A red
+debug paint of 4.0 came out as (187, 0, 0) (dbg-sc3). `highlightCompress`
+eases the brightest channel under 1 above a 0.8 knee and scales the
+others with it, so the colour keeps its ratios; everything under the knee
+is untouched. A CPU twin in `postFxMath` carries the laws (identity under
+the knee, at most 1, ratios kept, monotonic). Lab hh1: midday goes from a
+pale cyan-white to a deep blue with white clouds (sky top 163,189,190 to
+120,155,189), dusk gets its orange glow back, golden and dawn warm up a
+little, the low phone sky gains a little colour; GPU level on every shot,
+0 errors. The strongest single change in the series for its cost; a
+candidate to graduate early.
+
 ### `sky-chroma` (2026-12-23, experimental, low)
 
 At golden hour `sky-world`'s gradient ran from a peach horizon to a
@@ -3497,8 +3514,8 @@ clouds' haze, fog, water), so the switch rides in the lighting block's
 free `mist.w` lane rather than a constant in each pass. Lab sc1:
 chase-bank-golden goes from grey to a pale blue with its clouds standing
 out; midday and dusk unchanged; GPU +0.05-0.08 ms (noise). The low phone
-shot's grey top turned out to be a cloud (a red debug paint of the
-branch left it grey while the water reflected red), not the gradient.
+shot's sky stayed grey because of the LUT clamp below (`highlight-hue`),
+not the gradient.
 
 ### Any course as another climate (`GFX_CLIMATE`, 2026-12-23)
 
