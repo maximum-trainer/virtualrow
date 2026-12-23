@@ -595,6 +595,20 @@ describe('the map built form in the engine route (#765)', () => {
     expect(skylines).toBe(3);
   });
 
+  it('draws the town skyline as the low town where the map\'s buildings are low (skyline-heights)', () => {
+    const low = withBuilt('network') as { built: { data: { footprints: unknown[] } } };
+    const lowTown = {
+      ...low,
+      built: { ...low.built, data: { ...low.built.data, footprints: Array.from({ length: 30 }, (_, i) => ({ kind: 'house', heightM: 9, points: sq(40 + i * 15, -100, 5) })) } },
+    } as never;
+    const count = (r: ReturnType<typeof toEngineRoute>, id: string) => (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances.length ?? 0;
+    const off = toEngineRoute(makeRoute(), null, 'medium', lowTown)!;
+    const on = toEngineRoute(makeRoute(), null, 'medium', lowTown, { skylineHeights: true })!;
+    expect(count(off, 'f47-skyline-strip')).toBe(3);
+    expect(count(on, 'f47-skyline-strip')).toBe(0);
+    expect(count(on, 'f50-townscape-strip')).toBe(3);
+  });
+
   it('is unchanged without built-form data (FR9)', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', withBuilt('unavailable'))!;
     const plain = toEngineRoute(makeRoute(), null, 'medium')!;

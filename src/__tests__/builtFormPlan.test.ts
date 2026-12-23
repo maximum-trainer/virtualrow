@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILT_NEAR_M,
   LANDMARK_MODELS,
+  SKYLINE_MODEL_ID,
   SKYLINE_SCALE,
+  SKYLINE_TOWNSCAPE_ID,
+  skylineModelFor,
   footprintToSpec,
   planBuiltForm,
 } from '../lib/scenery/builtFormPlan';
@@ -168,5 +171,26 @@ describe('planBuiltForm (#765)', () => {
     expect(out.skylines).toEqual([]);
     expect(out.landmarks).toEqual([]);
     expect(BUILT_NEAR_M).toBe(600);
+  });
+});
+
+// `skyline-heights` — the settlement skylines were the f47 tower blocks at
+// up to 2.5 scale (30-87 m) behind every city, Prague's old centre too,
+// whose mapped buildings have a median of 12 m and a 90th percentile of
+// 18 m (course 14). Where the map's buildings are low, the low town.
+describe('skylineModelFor (skyline-heights)', () => {
+  const heights = (...hs: number[]) => form({ footprints: hs.map((h, i) => shed(i * 20, 0, 4, h)) });
+  const prague = heights(...Array.from({ length: 40 }, (_, i) => 6 + (i % 14)));
+  const towers = heights(...Array.from({ length: 40 }, (_, i) => (i < 30 ? 12 : 60 + i)));
+
+  it('takes the low town where nine in ten mapped buildings are under 30 m', () => {
+    expect(skylineModelFor(prague, true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(towers, true)).toBe(SKYLINE_MODEL_ID);
+  });
+
+  it('keeps the towers when too few buildings have a height, and with the flag off', () => {
+    expect(skylineModelFor(heights(8, 9, 10), true)).toBe(SKYLINE_MODEL_ID);
+    expect(skylineModelFor(form({ footprints: Array.from({ length: 40 }, (_, i) => shed(i * 20, 0)) }), true)).toBe(SKYLINE_MODEL_ID);
+    expect(skylineModelFor(prague, false)).toBe(SKYLINE_MODEL_ID);
   });
 });

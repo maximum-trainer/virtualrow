@@ -4272,3 +4272,18 @@ The "water right under the camera" candidate above (2026-12-21) is
 covered since by `water-fine-ripples`, `water-short-crests` and
 `water-crest-ripples` in the lab spec: the cockpit view on course 13
 (ts/b/cockpit-crews-midday) shows ripples to the bow.
+
+### `skyline-heights`: the settlement skylines from the map's heights (2026-12-23, sv14/sh14)
+
+With real built form, #765 FR3 lines the course-facing edge of each
+settlement beyond 600 m with the f47 tower strip, scaled 1.5 for a town
+and 2.5 for a city: 30-87 m grey blocks. Behind Prague's railway bridges
+(course 14) that read as a modern high-rise district; the bundle's 897
+footprints with a height have a median of 12 m and a 90th percentile of
+18 m. `skylineModelFor` (builtFormPlan.ts) takes the course's mapped
+heights: with 20 or more and nine in ten under 30 m, the skylines are the
+`f50` low town (from `ring-townscape`) at the same positions, scale and
+spacing, so a city's roofs stand about 25 m. Otherwise, and with the flag
+off, the towers stay. Flag `skyline-heights` (experimental, from basic).
+Lab sh14, four shots: GPU p50 within ±0.015 ms, +5-11k triangles of
+1.2-2.2 M.
