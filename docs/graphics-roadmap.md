@@ -3852,6 +3852,17 @@ looked: the lab JSON now records each venue placement (`scenery.composed`)
 and `GFX_ORBIT` swings the camera, so chase with `GFX_ORBIT=60` at 0.469
 frames it (dun8/dun9). GPU level (1.69 ms both).
 
+### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
+
+A venue model is snapped onto the OSM feature it depicts, and the OSM
+building there was drawn as well, from the generic `tier-d-osm` kit. On
+the Charles a long generic block stood on Newell Boat House's footprint
+at the waterline and hid the boathouse. Behind `landmark-clear`
+(experimental, from basic) an OSM kit building whose centre lies inside a
+placed tier-R bank model's footprint is not drawn (`landmarkClear.ts`).
+Lab lc1: the boathouse shows; one instance fewer, GPU level (2.84 ms).
+Newell's own model (a plain brick box under a beige roof) is next.
+
 ### The Charles venue's Harvard house (2026-12-23)
 
 `r-153-harvard-house-tower`, the venue's generic Harvard house (its name
