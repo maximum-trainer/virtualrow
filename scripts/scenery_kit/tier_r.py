@@ -1121,3 +1121,51 @@ def route_9_arch_bridge():
             steel.append(box(900, 250, 200, (x, s * 6_500, deck_top + 6_600)))
     return "r/1", "250000 x 16000 x 14000mm (Route 9 Burns bridge)", [
         (_compound(concrete), BANK_COPING), (_compound(steel), I290_STEEL)]
+
+
+KK_CLINKER = "#956256"
+KK_SANDSTONE = "#E6E0D4"
+
+
+def krugkoppel_bridge():
+    """The Krugkoppelbrücke (Hamburg, Schumacher, 1920s): one wide segmental
+    arch over the Alster and a small arch for the riverside path at each
+    end, red clinker spandrels, sandstone arch rings, string course and
+    coping, a clinker parapet with sandstone posts, clinker pylons at the
+    four corners and lamps. X across the river, Y the roadway, Z up; the
+    old 60 m envelope, so the span fit is unchanged."""
+    spring = 0
+    width = 18_000
+    deck = 7_200
+    arches = ((0, 30_000, 5_600), (-23_500, 8_000, 3_400), (23_500, 8_000, 3_400))
+    body = cq.Workplane("XY").box(60_000, width, deck + 600).translate((0, 0, (deck - 600) / 2))
+    stone = []
+    for x, span, rise in arches:
+        r, dz = _segmental(span, rise)
+        cyl = cq.Workplane("XZ").center(x, spring + dz).circle(r).extrude(width, both=True)
+        body = body.cut(cyl)
+        ring = (cq.Workplane("XZ").center(x, spring + dz).circle(r + 800).circle(r).extrude(150, both=True)
+                .intersect(cq.Workplane("XY").box(span + 2_000, 400, rise + 1_000).translate((x, 0, spring + (rise + 1_000) / 2))))
+        for s in (-1, 1):
+            stone.append(ring.val().translate((0, s * (width / 2 + 100), 0)))
+    for x in (-16_200, 16_200):                                                 # pier footings at the water
+        stone.append(box(3_000, width + 800, 1_200, (x, 0, 0)))
+    stone.append(box(60_400, width + 400, 350, (0, 0, deck - 300)))            # string course
+    brick = [body.val()]
+    lamps = []
+    for s in (-1, 1):
+        y = s * (width / 2 - 300)
+        brick.append(box(60_000, 500, 1_000, (0, y, deck + 500)))              # parapet
+        stone.append(box(60_200, 700, 250, (0, y, deck + 1_125)))              # coping
+        for x in range(-24_000, 24_001, 6_000):                                # sandstone posts in the parapet
+            stone.append(box(700, 700, 1_400, (x, y, deck + 700)))
+        for e in (-1, 1):                                                       # corner pylons
+            xc = e * 28_500
+            brick.append(box(3_000, 3_000, 4_200, (xc, y + s * 900, deck + 2_100)))
+            stone.append(box(3_400, 3_400, 400, (xc, y + s * 900, deck + 4_400)))
+            stone.append(_frustum(1_500, 200, 1_200, (xc, y + s * 900, deck + 4_600), n=4).rotate((xc, y + s * 900, 0), (xc, y + s * 900, 1), 45))
+        for x in (-12_000, 12_000):                                             # lamps over the main arch
+            lamps.append(_frustum(100, 70, 3_600, (x, y, deck + 1_250), n=6))
+            lamps.append(box(500, 500, 700, (x, y, deck + 5_100)))
+    return "r/123", "60400 x 21800 x 13000mm (Krugkoppelbrücke)", [
+        (_compound(brick), KK_CLINKER), (_compound(stone), KK_SANDSTONE), (_compound(lamps), NEWELL_SLATE)]

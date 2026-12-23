@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9419076,
+  "totalBytes": 9426264,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6485,40 +6485,50 @@
     },
     "r-123-krugkoppel-bridge": {
       "path": "assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-      "bytes": 11552,
-      "triangles": 328,
+      "bytes": 18740,
+      "triangles": 1384,
       "compressed": true,
       "footprint": {
-        "minX": -30,
-        "maxX": 30,
-        "minZ": -7.1487,
-        "maxZ": 7.1487,
-        "extentX": 60,
-        "extentZ": 14.2973,
-        "radius": 30,
+        "minX": -30.2,
+        "maxX": 30.2,
+        "minZ": -11.3005,
+        "maxZ": 11.3005,
+        "extentX": 60.4,
+        "extentZ": 22.6009,
+        "radius": 30.2,
         "centreX": 0,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -30,
-        "length": 60,
+        "start": -30.2,
+        "length": 60.4,
         "openings": [
           {
-            "centre": 0,
-            "width": 9,
-            "underside": 4.42
+            "centre": -23.7,
+            "width": 2,
+            "underside": 2.93
+          },
+          {
+            "centre": 0.05,
+            "width": 18.5,
+            "underside": 2.93
+          },
+          {
+            "centre": 23.55,
+            "width": 1.5,
+            "underside": 2.83
           }
         ],
         "deck": [
-          7.15,
-          7.15
+          7.2,
+          7.2
         ]
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/123/r-123-krugkoppel-bridge.lod0_hq.glb",
-        "bytes": 21180,
-        "triangles": 840
+        "bytes": 45812,
+        "triangles": 6728
       }
     },
     "r-123-white-alster-villa": {

@@ -2943,17 +2943,17 @@
     },
     "r-123-krugkoppel-bridge": {
       "path": "public/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-      "bytesBefore": 12680,
-      "bytesAfter": 5040,
-      "trianglesBefore": 328,
-      "trianglesAfter": 328,
+      "bytesBefore": 233204,
+      "bytesAfter": 16016,
+      "trianglesBefore": 2156,
+      "trianglesAfter": 1384,
       "bounds": [
-        -30000,
-        -2.9194779926910996e-10,
-        -7150,
-        30000,
-        8500,
-        7150
+        -30200,
+        -600.0000000000019,
+        -11299.999999999996,
+        30200,
+        12999.999999999998,
+        11300
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8787,17 +8787,17 @@
     },
     "r-123-krugkoppel-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.lod0_hq.glb",
-      "bytesBefore": 68112,
-      "bytesAfter": 17536,
-      "trianglesBefore": 840,
-      "trianglesAfter": 840,
+      "bytesBefore": 368084,
+      "bytesAfter": 40328,
+      "trianglesBefore": 6728,
+      "trianglesAfter": 6728,
       "bounds": [
-        -30070,
-        -608.3670043945312,
-        -7148.65576171875,
-        30070,
-        8500.7548828125,
-        7148.65576171875
+        -30200,
+        -600.0000000000019,
+        -11299.999999999996,
+        30200,
+        12999.999999999998,
+        11300
       ],
       "simplified": false,
       "boundsDrift": 0
