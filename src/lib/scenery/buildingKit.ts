@@ -35,7 +35,7 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
-import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace } from './osmTerraces';
+import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
 import { buildingIdFor, hashBuildingId, osmColourTint } from './buildingPalette';
 import { facadeFromOsm, kitMaterialFor, packKitMaterial } from './buildingMaterials';
 import { regionalLookFor, type BuildingStyle } from './regionalBuildings';
@@ -231,8 +231,15 @@ export const buildingSpecToKitInstances = (
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
   const single = row.count * row.rows === 1;
   // `regional-roofs` — a home, or a row of them under one roof, wears its region's roof form.
-  const form = options.roofs ? roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape) : 'gable';
-  const assetId = single ? roofVariantId(key.assetId, form) : built ? roofedTerraceId(key.assetId, row.count, row.rows, form) : key.assetId;
+  const form = options.roofs ? roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape) : null;
+  const assetId =
+    built && !single
+      ? form
+        ? roofedTerraceId(key.assetId, row.count, row.rows, form)
+        : terraceId(key.assetId, row.count, row.rows)
+      : form
+        ? roofVariantId(key.assetId, form)
+        : key.assetId;
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;

@@ -28,7 +28,7 @@ describe('osmBuildingKit <-> tier-d-osm/ (#890 FR3)', () => {
       .map((f) => f.replace(/\.glb$/, ''))
       .sort();
     // `regional-roofs` — and the roof-form variants of the commonest homes.
-    const variants = [...ROOF_VARIANT_BASES].flatMap((base) => ROOF_FORMS.map((f) => roofVariantId(base, f))).filter((id) => !OSM_BUILDING_KIT_IDS.includes(id));
+    const variants = [...new Set([...ROOF_VARIANT_BASES].flatMap((base) => ROOF_FORMS.map((f) => roofVariantId(base, f))))].filter((id) => !OSM_BUILDING_KIT_IDS.includes(id));
     expect(files).toEqual([...OSM_BUILDING_KIT_IDS, ...variants].sort());
   });
 

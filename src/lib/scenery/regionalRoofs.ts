@@ -17,8 +17,24 @@ import type { TreeClimate } from './treeClimate';
 export const ROOF_FORMS = ['gable', 'hip', 'low', 'steep', 'gambrel'] as const;
 export type RoofForm = (typeof ROOF_FORMS)[number];
 
-/** The kit homes that have roof variants (`<id>-<form>`; `gable` is the base model). */
-export const ROOF_VARIANT_BASES: ReadonlySet<string> = new Set(['d-osm-house-small', 'd-osm-residential-small']);
+const HOME_VARIANTS: Readonly<Partial<Record<RoofForm, string>>> = { hip: 'hip', low: 'low', steep: 'steep', gambrel: 'gambrel' };
+/**
+ * Each kit model with roof variants: the suffix of its variant for each
+ * form the region picks; a form it has no variant for is the base model.
+ * The three-storey block has its own: a flat roof terrace where homes are
+ * low, a mansard where they are steep or barn-roofed, a gable; its base is
+ * a hip.
+ */
+const VARIANTS: Readonly<Record<string, Readonly<Partial<Record<RoofForm, string>>>>> = {
+  'd-osm-house-small': HOME_VARIANTS,
+  'd-osm-residential-small': HOME_VARIANTS,
+  'd-osm-residential-medium': { gable: 'gable', low: 'flat', steep: 'mansard', gambrel: 'mansard' },
+};
+
+/** The kit models that have roof variants. */
+export const ROOF_VARIANT_BASES: ReadonlySet<string> = new Set(Object.keys(VARIANTS));
+/** The homes whose terrace rows have them too. */
+const ROW_VARIANT_BASES: ReadonlySet<string> = new Set(['d-osm-house-small', 'd-osm-residential-small']);
 
 type Weights = Readonly<Partial<Record<RoofForm, number>>>;
 
@@ -67,8 +83,10 @@ export const roofFormFor = (climate: TreeClimate, id: number, roofShape?: string
 };
 
 /** The kit model a home of `assetId` draws with under `form`. */
-export const roofVariantId = (assetId: string, form: RoofForm): string =>
-  ROOF_VARIANT_BASES.has(assetId) && form !== 'gable' ? `${assetId}-${form}` : assetId;
+export const roofVariantId = (assetId: string, form: RoofForm): string => {
+  const suffix = VARIANTS[assetId]?.[form];
+  return suffix ? `${assetId}-${suffix}` : assetId;
+};
 
 /**
  * The kit model for `count` of a home in a row, `rows` rows deep, under
@@ -78,5 +96,5 @@ export const roofVariantId = (assetId: string, form: RoofForm): string =>
 export const roofedTerraceId = (kit: string, count: number, rows: number, form: RoofForm): string => {
   if (count * rows === 1) return roofVariantId(kit, form);
   const row = terraceId(kit, count, rows);
-  return ROOF_VARIANT_BASES.has(kit) && form !== 'gable' ? `${row}-${form}` : row;
+  return ROW_VARIANT_BASES.has(kit) && form !== 'gable' ? `${row}-${form}` : row;
 };

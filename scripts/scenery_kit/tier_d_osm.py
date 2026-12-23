@@ -622,3 +622,72 @@ HOME_ROOF_VARIANTS = {
     "d-osm-residential-small-steep": d_osm_residential_small_steep,
     "d-osm-residential-small-gambrel": d_osm_residential_small_gambrel,
 }
+
+
+# --- regional roofs for the three-storey block (`regional-roofs`) ---
+# `d-osm-residential-medium` is the commonest block, and like the small homes
+# it stood under one roof everywhere: a hip. The region picks from these too
+# (src/lib/scenery/regionalRoofs.ts maps the homes' forms onto them: low →
+# flat, steep and gambrel → mansard).
+
+def _block_profile(points, length, cy=0):
+    return (cq.Workplane("YZ").polyline(points).close().extrude(length)
+            .val().translate((-length / 2, cy, 0)))
+
+def _residential_medium(form):
+    w, d, wall = 14000, 10000, 10000
+    p = [(box(w, d, wall, (0, 0, wall / 2)), OSM_RES_WALL)]
+    for z in (2200, 5400, 8600):
+        for xo in (-5000, -1700, 1700, 5000):
+            p.append((box(900, 80, 1400, (xo, 5020, z)), OSM_COM_GLAZE))
+    p.append((box(1800, 300, 2600, (0, 5100, 1300)), OSM_RES_TRIM))
+    p.append((box(1400, 200, 2300, (0, 5150, 1150)), OSM_HOUSE_DOOR))
+    if form == "gable":
+        # The ridge along the block, 4 m up, with 300 mm eaves at the ends.
+        p.append((_block_profile([(-d / 2 - 300, wall - 240), (0, wall + 4000), (d / 2 + 300, wall - 240)], w + 600), OSM_RES_ROOF))
+        for xo in (-4500, 4500):
+            p.append((box(800, 800, 4900, (xo, 0, wall + 2450)), CHIM))
+    elif form == "flat":
+        # A roof terrace behind a parapet, a stair head, and balconies on
+        # the upper floors: the Mediterranean and desert block.
+        for sy in (-1, 1):   # the parapet, a ring 300 mm thick and 700 high
+            p.append((box(w + 400, 300, 700, (0, sy * (d / 2 + 50), wall + 350)), OSM_RES_TRIM))
+        for sx in (-1, 1):
+            p.append((box(300, d - 200, 700, (sx * (w / 2 + 50), 0, wall + 350)), OSM_RES_TRIM))
+        p.append((box(w - 400, d - 400, 120, (0, 0, wall + 60)), OSM_RES_ROOF))
+        p.append((box(2600, 2400, 2400, (3600, -1800, wall + 1200)), OSM_RES_WALL))
+        p.append((box(2800, 2600, 200, (3600, -1800, wall + 2500)), OSM_RES_TRIM))
+        for z in (5400, 8600):
+            for xo in (-3350, 3350):
+                p.append((box(2600, 1200, 180, (xo, 5600, z - 900)), OSM_RES_TRIM))   # slab
+                p.append((box(2600, 60, 950, (xo, 6170, z - 330)), OSM_RES_TRIM))     # parapet rail
+            for xo in (-3350, 3350):
+                p.append((box(900, 120, 2200, (xo, 5040, z - 250)), OSM_COM_GLAZE))   # balcony door
+    else:  # mansard: a steep lower slope, a shallow top, lucarnes front and back
+        p.append((cq.Workplane("XY").rect(w + 200, d + 200).workplane(offset=2800).rect(w - 2000, d - 2000)
+                  .loft(ruled=True).val().translate((0, 0, wall)), OSM_RES_ROOF))
+        p.append((_hip(w - 2000, d - 2000, wall + 2800, 700), OSM_RES_ROOF))
+        for side in (-1, 1):
+            for xo in (-5000, -1700, 1700, 5000):
+                p.append((box(1300, 1300, 1900, (xo, side * (d / 2 - 550), wall + 1150)), OSM_RES_TRIM))
+                p.append((_hip(1500, 1500, wall + 2100, 500, xo, side * (d / 2 - 550)), OSM_RES_ROOF))
+                p.append((box(800, 80, 1100, (xo, side * (d / 2 + 120), wall + 1050)), OSM_COM_GLAZE))
+        for xo in (-5200, 5200):
+            p.append((box(800, 800, 4300, (xo, 0, wall + 2150)), CHIM))
+    return p
+
+def d_osm_residential_medium_gable():
+    return "d-osm","14600 x 10600 x 14900mm (OSM residential medium, gable roof)",_residential_medium("gable")
+
+def d_osm_residential_medium_flat():
+    return "d-osm","14400 x 11400 x 12600mm (OSM residential medium, flat roof)",_residential_medium("flat")
+
+def d_osm_residential_medium_mansard():
+    return "d-osm","14200 x 10450 x 14300mm (OSM residential medium, mansard roof)",_residential_medium("mansard")
+
+d_osm_residential_medium_gable = _with_facades(d_osm_residential_medium_gable,
+    facade_windows(14000, 10000, (2200, 5400, 8600), 900, 1400, 3300))
+d_osm_residential_medium_flat = _with_facades(d_osm_residential_medium_flat,
+    facade_windows(14000, 10000, (2200, 5400, 8600), 900, 1400, 3300))
+d_osm_residential_medium_mansard = _with_facades(d_osm_residential_medium_mansard,
+    facade_windows(14000, 10000, (2200, 5400, 8600), 900, 1400, 3300))
