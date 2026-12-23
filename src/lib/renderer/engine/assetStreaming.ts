@@ -688,13 +688,18 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   const entryById = new Map<string, SceneryStreamEntry>();
   for (const entry of sceneryPlan) entryById.set(entry.id, entry);
   // Where the boat passes closest to each model: the gfx lab frames one there.
-  const focus: Record<string, { progress: number; lateralM: number; x?: number; z?: number }> = {};
+  const focus: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }> = {};
   for (const entry of sceneryPlan) {
     const along = entry.nearestLateralAlongMeters;
     const lateral = entry.nearestLateralMeters;
     if (along === undefined || lateral === undefined || !Number.isFinite(along) || totalDistanceMeters <= 0) continue;
     const at = entry.nearestXZ;
-    focus[entry.id] = { progress: Math.min(1, along / totalDistanceMeters), lateralM: lateral, ...(at ? { x: at[0], z: at[1] } : {}) };
+    focus[entry.id] = {
+      progress: Math.min(1, along / totalDistanceMeters),
+      lateralM: lateral,
+      ...(at ? { x: at[0], z: at[1] } : {}),
+      count: entry.instanceDistances?.length ?? 0,
+    };
   }
   telemetry.scenery.focus = focus;
   // #870 FR4 — fetch a model's HQ rung only where the HQ ring can reach it.

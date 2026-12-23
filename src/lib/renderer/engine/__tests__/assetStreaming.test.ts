@@ -166,6 +166,8 @@ describe('HQ rung requests (#870 FR4)', () => {
     const focus = t.telemetry.scenery.focus?.['f25-bramble-scrub'];
     expect(focus?.progress).toBeCloseTo(0.5, 2);
     expect(focus?.lateralM).toBeCloseTo(15, 3);
+    // And how many there are: the lab's variety count.
+    expect(focus?.count).toBe(2);
   });
 });
 

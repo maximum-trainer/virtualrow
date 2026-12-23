@@ -363,3 +363,32 @@ describe('regional-buildings', () => {
     expect(block.regionPaint?.[0] ?? 0).toBe(0);
   });
 });
+
+// `building-variety` — neighbours of one kit model no longer stand as
+// clones: about half are turned end for end (the footprint is symmetric,
+// so only the chimney and door move), and an untagged height varies.
+describe('building-variety', () => {
+  const at = (i: number): BuildingSpec => ({ x: i * 13, z: -40, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', yaw: 0.3 });
+
+  it('turns about half end for end, in place, and varies untagged heights within ±12 %', () => {
+    const plain = Array.from({ length: 200 }, (_, i) => buildingSpecToKitInstance(at(i), KIT_LOOKUP).instance);
+    const varied = Array.from({ length: 200 }, (_, i) => buildingSpecToKitInstance(at(i), KIT_LOOKUP, { variety: true }).instance);
+    const turned = varied.filter((v, i) => Math.abs(v.rotationY - plain[i]!.rotationY - Math.PI) < 1e-9).length;
+    expect(turned).toBeGreaterThan(70);
+    expect(turned).toBeLessThan(130);
+    varied.forEach((v, i) => {
+      expect(v.position).toEqual(plain[i]!.position);
+      const d = (v.rotationY - plain[i]!.rotationY) % Math.PI;
+      expect(Math.min(Math.abs(d), Math.PI - Math.abs(d))).toBeLessThan(1e-9);
+      expect(v.scaleY / plain[i]!.scaleY).toBeGreaterThanOrEqual(0.88 - 1e-9);
+      expect(v.scaleY / plain[i]!.scaleY).toBeLessThanOrEqual(1.12 + 1e-9);
+    });
+    expect(new Set(varied.map((v) => v.scaleY.toFixed(3))).size).toBeGreaterThan(10);
+  });
+
+  it('keeps a mapped height, and is the same building every ride', () => {
+    const tagged = { ...at(3), heightTagged: true };
+    expect(buildingSpecToKitInstance(tagged, KIT_LOOKUP, { variety: true }).instance.scaleY).toBe(buildingSpecToKitInstance(tagged, KIT_LOOKUP).instance.scaleY);
+    expect(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true })).toEqual(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true }));
+  });
+});

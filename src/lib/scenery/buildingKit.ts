@@ -36,7 +36,7 @@ import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
 import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
-import { buildingIdFor, osmColourTint } from './buildingPalette';
+import { buildingIdFor, hashBuildingId, osmColourTint } from './buildingPalette';
 import { facadeFromOsm, kitMaterialFor, packKitMaterial } from './buildingMaterials';
 import { regionalLookFor, type BuildingStyle } from './regionalBuildings';
 import { visitNearSegments } from './courseIndex';
@@ -163,14 +163,24 @@ export interface BuildingKitOptions {
   terraces?: boolean;
   /** `regional-buildings` — the course's building style; null or absent keeps the kit's look. */
   style?: BuildingStyle | null;
+  /** `building-variety` — about half turned end for end, untagged heights ±{@link VARIETY_HEIGHT}. */
+  variety?: boolean;
 }
+
+/** `building-variety` — the share an untagged building's height varies either way. */
+export const VARIETY_HEIGHT = 0.12;
 
 export const buildingSpecToKitInstance = (
   spec: BuildingSpec,
   lookup: FootprintLookup,
   options: BuildingKitOptions = {},
 ): { assetId: string; instance: BuildingKitInstance } => {
-  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { terraces: options.terraces === true, style: options.style ?? null, repeat: false });
+  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, {
+    terraces: options.terraces === true,
+    style: options.style ?? null,
+    variety: options.variety === true,
+    repeat: false,
+  });
   return { assetId, instance: instances[0]! };
 };
 
@@ -188,11 +198,17 @@ export const buildingSpecToKitInstances = (
   const key = buildingKitKeyForSpec(spec);
   const fp = lookup(key.assetId);
   const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
-  const scaleY = clamp(
-    Math.max(0.1, spec.height) / authoredH,
-    HEIGHT_RATIO_MIN,
-    spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
-  );
+  // `building-variety` — a second hash of the building, apart from the
+  // palette's and the region's: one bit turns it end for end, eight bits
+  // set an untagged height.
+  const varietyHash = options.variety === true ? hashBuildingId(buildingIdFor(spec) ^ 0x2545f491) : null;
+  const heightJitter = varietyHash !== null && spec.heightTagged !== true ? 1 + VARIETY_HEIGHT * ((((varietyHash >>> 1) & 0xff) / 0xff) * 2 - 1) : 1;
+  const scaleY =
+    clamp(
+      Math.max(0.1, spec.height) / authoredH,
+      HEIGHT_RATIO_MIN,
+      spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
+    ) * heightJitter;
   // `osm-terraces` — how many of the model to stand in the footprint, and
   // whether the row runs along its depth (the model a quarter turned).
   const built = TERRACE_KIT_IDS.has(key.assetId);
@@ -234,7 +250,8 @@ export const buildingSpecToKitInstances = (
     }),
   );
   const regionPaint: [number, number] | null = regional && (regional.wall > 0 || regional.roofMul > 0) ? [regional.roofMul, regional.wall] : null;
-  const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0);
+  const endForEnd = varietyHash !== null && (varietyHash & 1) === 1;
+  const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0) + (endForEnd ? Math.PI : 0);
   // A built terrace is one model; a repeated kit building, one per cell.
   const along = built ? 1 : row.count;
   const deep = built ? 1 : row.rows;

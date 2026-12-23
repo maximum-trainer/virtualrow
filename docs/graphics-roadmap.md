@@ -4406,3 +4406,21 @@ walls and roofs take separate colours; the per-instance tint used to move
 both together. No geometry and no new texture: lab rb (courses 1, 13, 243)
 shows no GPU change (2.20 → 2.20, 2.32 → 2.32, 2.61 → 2.61 ms). Hamburg has
 no `residential-small` to aim at.
+
+### `building-variety` and the lab's variety count (2026-12-23, bv, vq2)
+
+Every untagged small house of one kit model stood at the band's one height
+and the same way round. `building-variety` turns about half end for end
+(the footprint is symmetric; the chimney and door move to the other side)
+and varies a height the map does not give by up to ±12 %, from a hash of
+the building apart from the palette's and the region's. Lab bv (courses 1
+and 13): the change is real but modest. The kit's gabled houses are
+nearly symmetric, so the turn shows mostly in where the chimneys sit. More
+would need model variants (hip roofs, dormers, porches), not placement.
+
+The shot JSON now has `scenery.models`: instances per kit model on the
+whole course (the focus telemetry's new `count`). For example, vq2: course
+277 places 12 tree species (1421 trees), and the demo route places 11 (2127).
+Per-tree crown colour already varies (`jitterCrown`, ±18 % value, ±14 %
+hue), and bank trees vary in scale (`bankTreeScale`), so trees were not
+where variety was missing.

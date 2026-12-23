@@ -485,6 +485,8 @@ export interface EngineRouteOptions {
   landmarkKit?: boolean;
   /** `regional-buildings` — OSM-kit houses in their region's walls and roofs (`scenery/regionalBuildings.ts`). */
   regionalBuildings?: boolean;
+  /** `building-variety` — OSM-kit buildings turned end for end and their untagged heights varied. */
+  buildingVariety?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1084,6 +1086,7 @@ export function* engineRouteSteps(
     const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP, {
       terraces: options.osmTerraces === true,
       style: options.regionalBuildings === true ? buildingStyleFor(routeClimate) : null,
+      variety: options.buildingVariety === true,
     });
     for (const group of kitGroups) {
       const instances = group.instances.map(kitInstanceInModelUnits);
@@ -1234,6 +1237,7 @@ interface EngineRouteCacheEntry {
   skylineHeights: boolean;
   landmarkKit: boolean;
   regionalBuildings: boolean;
+  buildingVariety: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1257,6 +1261,7 @@ interface EngineRouteKey {
   skylineHeights: boolean;
   landmarkKit: boolean;
   regionalBuildings: boolean;
+  buildingVariety: boolean;
 }
 
 const engineRouteKey = (
@@ -1284,6 +1289,7 @@ const engineRouteKey = (
   skylineHeights: options.skylineHeights === true,
   landmarkKit: options.landmarkKit === true,
   regionalBuildings: options.regionalBuildings === true,
+  buildingVariety: options.buildingVariety === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1306,7 +1312,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.townscapeRing === key.townscapeRing &&
       e.skylineHeights === key.skylineHeights &&
       e.landmarkKit === key.landmarkKit &&
-      e.regionalBuildings === key.regionalBuildings,
+      e.regionalBuildings === key.regionalBuildings &&
+      e.buildingVariety === key.buildingVariety,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1322,6 +1329,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   skylineHeights: key.skylineHeights,
   landmarkKit: key.landmarkKit,
   regionalBuildings: key.regionalBuildings,
+  buildingVariety: key.buildingVariety,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
