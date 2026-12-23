@@ -3430,7 +3430,11 @@ The pollarded willow (e12) was a tapered block with thin sticks standing
 straight up; now a stout trunk, a knuckle head and 22 whips fanning out
 (1,174 triangles, lab pol0/pol1 GPU level). `treeSpeciesModelHeight.test`
 now holds every `modelHeightM` to its shipped GLB within 10 %: it caught
-the pollard and the rebuilt palm, which had been planted 15 % too tall.
+the pollard and the rebuilt palm, which had been planted 15 % too tall. The
+reed-bed clump (e11), on every bank margin, was sixteen 20 mm upright
+sticks; now a fan of leaning stems with arching blades and nodding buff
+plumes, 672 triangles (was 396). Lab reed0/reed1: GPU level on all eleven
+shots, scene triangles +0.3-0.8 %.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water
