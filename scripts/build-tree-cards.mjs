@@ -70,13 +70,14 @@ export const SPECIES = {
   'e28-mediterranean-stone-pine': { limbs: 7, spread: 0.6, tropism: 0.35, trunkShare: 0.6, depth: 3, tiles: needle },
   // Rain tree: a short trunk forking low into many near-level limbs, a wide flat-topped dome.
   'e32-rain-tree': { limbs: 8, spread: 1.0, tropism: -0.08, trunkShare: 0.25, trunkRadius: 0.55, tiles: broad },
+  'e33-douglas-fir': { limbs: 14, spread: 0.3, tropism: -0.12, trunkShare: 0.2, excurrent: true, depth: 3, tiles: needle },
   'e29-olive': { limbs: 4, spread: 0.7, tropism: 0.1, trunkShare: 0.3, trunkRadius: 0.3, depth: 3, tiles: small },
 };
 
 const BARK_DIR = path.join(ROOT, 'public', 'assets', 'flora', 'bark');
 /** The kit's bark family per species (as `src/lib/scenery/barkMaterials.ts`). */
 const barkFamily = (id) =>
-  /^e(06|19)-/.test(id) ? 'birch' : /^e(07|08|10|28)-/.test(id) ? 'coniferous' : 'deciduous';
+  /^e(06|19)-/.test(id) ? 'birch' : /^e(07|08|10|28|33)-/.test(id) ? 'coniferous' : 'deciduous';
 
 /** Card budget and bark detail per rung. */
 export const RUNGS = {

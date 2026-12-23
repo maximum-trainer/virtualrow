@@ -23,6 +23,7 @@ export const TREE_CLIMATES = [
   'na-east',
   'na-south',
   'na-west',
+  'na-pacific',
   'tropical',
   'other',
 ] as const;
@@ -42,6 +43,8 @@ const BOXES: readonly Box[] = [
   { climate: 'tropical', lat: [-23.5, 23.5], lng: [-180, 180] },
   // California and the dry south-west: live oak, sycamore, palm.
   { climate: 'na-west', lat: [23.5, 42], lng: [-125, -114] },
+  // The Pacific Northwest, Oregon to British Columbia: Seattle's courses.
+  { climate: 'na-pacific', lat: [42, 60], lng: [-135, -116] },
   // The Gulf and the south-east: live oak, palm.
   { climate: 'na-south', lat: [23.5, 33.5], lng: [-114, -75] },
   { climate: 'na-east', lat: [33.5, 52], lng: [-114, -52] },
@@ -108,6 +111,17 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e04-english-oak': ['e27-live-oak'],
     'e01-london-plane': ['e24-american-sycamore', 'e15-palm'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
+  },
+  // Douglas fir (e33) lines Northwest rivers, with bigleaf maple, for
+  // which the field maple stands in (both turn yellow).
+  'na-pacific': {
+    'e04-english-oak': ['e33-douglas-fir', 'e20-field-maple'],
+    'e01-london-plane': ['e20-field-maple', 'e33-douglas-fir'],
+    'e16-european-beech': ['e33-douglas-fir'],
+    'e17-horse-chestnut': ['e20-field-maple', 'e33-douglas-fir'],
+    'e18-lime-linden': ['e20-field-maple'],
+    'e08-scots-pine': ['e33-douglas-fir'],
+    'e07-eastern-white-pine': ['e33-douglas-fir'],
   },
   // The rain tree (e32) is the broad shade tree of tropical riverbanks;
   // every temperate broadleaf becomes it, the palm or the live oak.

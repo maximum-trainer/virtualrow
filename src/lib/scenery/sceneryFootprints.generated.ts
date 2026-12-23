@@ -133,6 +133,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e30-woodland-block-broadleaved': { minX: -25.3019, maxX: 27.54, minZ: -26.4821, maxZ: 26.993, extentX: 52.8419, extentZ: 53.4751, radius: 26.7375, centreX: 1.1191, centreZ: 0.2555 },
   'e31-woodland-block-coniferous': { minX: -24.6166, maxX: 22.9659, minZ: -24.0707, maxZ: 22.7335, extentX: 47.5825, extentZ: 46.8042, radius: 23.7913, centreX: -0.8253, centreZ: -0.6686 },
   'e32-rain-tree': { minX: -12.973, maxX: 13.1707, minZ: -12.9729, maxZ: 12.9729, extentX: 26.1437, extentZ: 25.9459, radius: 13.0719, centreX: 0.0989, centreZ: 0 },
+  'e33-douglas-fir': { minX: -4.7253, maxX: 4.793, minZ: -4.4169, maxZ: 4.4135, extentX: 9.5184, extentZ: 8.8304, radius: 4.7592, centreX: 0.0338, centreZ: -0.0017 },
   'f01-bank-earth-cut': { minX: -4, maxX: 4, minZ: -1.5002, maxZ: 1.5002, extentX: 8, extentZ: 3.0003, radius: 4, centreX: 0, centreZ: 0 },
   'f02-bank-shingle-shelf': { minX: -4, maxX: 4, minZ: -2.9998, maxZ: 3.15, extentX: 8, extentZ: 6.1499, radius: 4, centreX: 0, centreZ: 0.0751 },
   'f03-bank-reed-margin': { minX: -4.2, maxX: 4.2, minZ: -2.5002, maxZ: 2.5002, extentX: 8.4, extentZ: 5.0005, radius: 4.2, centreX: 0, centreZ: 0 },

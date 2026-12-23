@@ -10707,6 +10707,41 @@
       ],
       "simplified": false,
       "boundsDrift": 0
+    },
+    "e33-douglas-fir": {
+      "path": "public/assets/scenery/tier-e/e33-douglas-fir.glb",
+      "bytesBefore": 150164,
+      "bytesAfter": 108988,
+      "trianglesBefore": 5326,
+      "trianglesAfter": 3500,
+      "bounds": [
+        -4724.72607421875,
+        0,
+        -4417.27734375,
+        4792.42529296875,
+        38600,
+        4413.8271484375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e33-douglas-fir.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e33-douglas-fir.lod0_hq.glb",
+      "bytesBefore": 1523372,
+      "bytesAfter": 254068,
+      "trianglesBefore": 57186,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -4797.43701171875,
+        -256.09423828125,
+        -4640.25244140625,
+        4754.47705078125,
+        38600,
+        4443.91748046875
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
     }
   }
 }

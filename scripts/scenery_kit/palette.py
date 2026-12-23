@@ -116,6 +116,9 @@ SYCA_BARK="#E2D6C0"; SYCA_FOL="#6A9040"
 LOAK_BARK="#3E2C1A"; LOAK_FOL="#4E7A32"
 # Rain tree (e32): glossy dark tropical canopy, grey-brown furrowed bark.
 RAIN_BARK="#5C5046"; RAIN_FOL="#3E6A2A"
+# Douglas fir (e33): the Pacific Northwest's riverbank conifer: dark
+# blue-green needles, thick red-brown furrowed bark.
+DGF_BARK="#6A4A38"; DGF_NDL="#2F4F2C"
 
 STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E3D"  # #1185 FR4
 
