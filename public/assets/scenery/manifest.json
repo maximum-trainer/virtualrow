@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13675672,
+  "totalBytes": 13666632,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -2804,33 +2804,28 @@
     },
     "e15-palm": {
       "path": "assets/scenery/tier-e/e15-palm.glb",
-      "bytes": 25036,
-      "triangles": 1600,
+      "bytes": 15996,
+      "triangles": 924,
       "compressed": true,
       "footprint": {
-        "minX": -4.2279,
-        "maxX": 4.4737,
-        "minZ": -4.4179,
-        "maxZ": 4.4179,
-        "extentX": 8.7016,
-        "extentZ": 8.8359,
-        "radius": 4.4179,
-        "centreX": 0.1229,
+        "minX": -4.2378,
+        "maxX": 5.5429,
+        "minZ": -4.9836,
+        "maxZ": 4.9836,
+        "extentX": 9.7807,
+        "extentZ": 9.9671,
+        "radius": 4.9836,
+        "centreX": 0.6525,
         "centreZ": 0
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-e/e15-palm.lod1.glb",
-        "bytes": 17092,
-        "triangles": 504
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-        "bytes": 229920,
-        "triangles": 26816
+        "bytes": 94452,
+        "triangles": 3278
       },
       "far": {
         "path": "assets/scenery/tier-e/e15-palm.far.glb",
-        "bytes": 2512,
+        "bytes": 2528,
         "triangles": 26
       }
     },

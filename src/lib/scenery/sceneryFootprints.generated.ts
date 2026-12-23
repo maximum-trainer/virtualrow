@@ -113,7 +113,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e12-pollarded-willow': { minX: -0.5992, maxX: 0.5999, minZ: -0.5998, maxZ: 0.5998, extentX: 1.199, extentZ: 1.1995, radius: 0.5998, centreX: 0.0004, centreZ: 0 },
   'e13-mown-bank-grass': { minX: -4, maxX: 4, minZ: -1.0002, maxZ: 1.0601, extentX: 8, extentZ: 2.0602, radius: 4, centreX: 0, centreZ: 0.03 },
   'e14-autumn-leaf-litter': { minX: -1.2944, maxX: 1.4954, minZ: -1.4833, maxZ: 1.421, extentX: 2.7899, extentZ: 2.9043, radius: 1.4521, centreX: 0.1005, centreZ: -0.0312 },
-  'e15-palm': { minX: -4.2279, maxX: 4.4737, minZ: -4.4179, maxZ: 4.4179, extentX: 8.7016, extentZ: 8.8359, radius: 4.4179, centreX: 0.1229, centreZ: 0 },
+  'e15-palm': { minX: -4.2378, maxX: 5.5429, minZ: -4.9836, maxZ: 4.9836, extentX: 9.7807, extentZ: 9.9671, radius: 4.9836, centreX: 0.6525, centreZ: 0 },
   'e16-european-beech': { minX: -7.7673, maxX: 7.8129, minZ: -7.1841, maxZ: 7.5732, extentX: 15.5802, extentZ: 14.7573, radius: 7.7901, centreX: 0.0228, centreZ: 0.1946 },
   'e16-european-beech-autumn': { minX: -7.7899, maxX: 8.1803, minZ: -8.0653, maxZ: 8.1387, extentX: 15.9702, extentZ: 16.2039, radius: 8.102, centreX: 0.1952, centreZ: 0.0367 },
   'e17-horse-chestnut': { minX: -8.3758, maxX: 8.6223, minZ: -8.3927, maxZ: 7.7977, extentX: 16.998, extentZ: 16.1904, radius: 8.499, centreX: 0.1233, centreZ: -0.2975 },
