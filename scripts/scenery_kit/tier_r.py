@@ -43,7 +43,7 @@ from .palette import (
     WEEKS_LIMESTONE,
     WEEKS_STAIN,
 )
-from .core import _ball, _frustum, box
+from .core import _ball, _frustum, box, gable
 
 # ---- Weeks Footbridge measurements (mm) -----------------------------------
 WEEKS_DECK_CROWN = 6300          # walking deck at mid-river
@@ -278,6 +278,13 @@ DUN_TOWER_FRONT = 8_250      # tower face, proud of the river front
 DUN_TOWER_TOP = 28_000
 
 
+def _face_river(parts):
+    """The engine turns a bank model so its CAD -Y side (glTF +Z) faces the
+    water (`placeFurniture`, `bankFacing`); these recipes draw the river
+    front on +Y, so they are turned half round about Z."""
+    return [(shape.rotate((0, 0, 0), (0, 0, 1), 180), colour) for shape, colour in parts]
+
+
 def _dun_window(glass, frame, w, h, x, y, z, axis):
     """A sash window on a wall facing +/-`axis`: glass, white frame, a sill and a
     meeting rail, standing off the brick at (x, y, z)."""
@@ -403,7 +410,7 @@ def _harvard_house(half, tower_centre, tower_top, cap):
 
 def dunster_house():
     p = _harvard_house(DUN_HALF, DUN_TOWER_FRONT - DUN_TOWER / 2, DUN_TOWER_TOP, "ogee")
-    return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", p
+    return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", _face_river(p)
 
 
 # The venue's generic "Harvard house tower" (course 153, not snapped to one
@@ -411,4 +418,75 @@ def dunster_house():
 # the roof with a blue cupola, so it does not read as a second Dunster.
 def harvard_house_153():
     p = _harvard_house(15_000, 0, 28_600, "cupola")
-    return "r/153", "30000 x 14000 x 41100mm (Harvard house, tower over the roof)", p
+    return "r/153", "30000 x 14000 x 41100mm (Harvard house, tower over the roof)", _face_river(p)
+
+
+# ---- Newell Boat House (Charles River, Harvard, 1900, Peabody & Stearns) ----
+# The generated model was a pale box under a beige roof. Red brick on a
+# stone base, a steep slate roof with two cross-gables toward the river,
+# wide boat-bay doors at water level, two tall chimneys, and the dock the
+# shells go out from. The kit's envelope is kept (36 x 16 m, ridge 15.6 m,
+# chimneys 16.5 m, the dock 5 m out). X along the river, +Y toward it, Z up.
+NEWELL_SLATE = "#696056"
+NEWELL_DOCK = "#C3B39C"
+
+
+def newell_boathouse():
+    p = []
+    glass, frame, stone, brick, dark, white, dock = [], [], [], [], [], [], []
+    H, D, EAVES = 18_000, 8_000, 7_000
+    brick.append(box(2 * H, 2 * D, EAVES, (0, 0, EAVES / 2)))
+    stone.append(box(2 * H + 200, 2 * D + 200, 700, (0, 0, 350)))
+    stone.append(box(2 * H + 100, 2 * D + 100, 200, (0, 0, 3_700)))          # band over the bays
+    white.append(box(2 * H + 400, 2 * D + 400, 300, (0, 0, EAVES + 150)))    # eaves board
+
+    roof = [(cq.Workplane("XY").workplane(offset=EAVES + 300).rect(2 * H + 600, 2 * D + 600)
+             .workplane(offset=8_300).rect(2 * H - 12_000, 400).loft().val())]
+    # Two cross-gables on the river front, brick faces with a wide window each.
+    for x in (-9_000, 9_000):
+        brick.append(gable(7_000, 3_600, EAVES, 12_600, x, D - 1_800 + 600, 0))
+        brick.append(box(7_000, 3_600, EAVES, (x, D - 1_200, EAVES / 2)))      # the bay under it, 0.6 m proud
+        roof.append(gable(7_800, 4_400, EAVES + 200, 13_200, x, D - 1_800 + 600 + 400, 0).cut(
+            gable(7_000, 4_600, EAVES, 12_600, x, D - 1_800 + 600 + 400, 0)))
+        _dun_window(glass, frame, 3_000, 2_200, x, D + 600, 9_300, "y")
+        white.append(box(3_600, 160, 250, (x, D + 680, 10_550)))
+    p.append((_compound(roof), NEWELL_SLATE))
+    # Boat bays at water level on the river front, white-framed.
+    for x in (-13_500, -4_500, 4_500, 13_500):
+        dark.append(box(3_600, 200, 3_000, (x, D + 50, 1_900)))
+        frame.extend([box(3_900, 160, 180, (x, D + 90, 3_490)), box(180, 160, 3_000, (x - 1_890, D + 90, 1_900)),
+                      box(180, 160, 3_000, (x + 1_890, D + 90, 1_900))])
+    # The upper storey: windows on every face between the gables.
+    for x in (-15_000, -3_000, 0, 3_000, 15_000):
+        _dun_window(glass, frame, 1_200, 1_800, x, D, 5_400, "y")
+    for x in range(-15_000, 15_001, 3_000):
+        _dun_window(glass, frame, 1_200, 1_800, x, -D, 5_400, "y")
+        _dun_window(glass, frame, 1_200, 1_800, x, -D, 2_100, "y")
+    for y in (-4_500, 0, 4_500):
+        for sx in (-1, 1):
+            _dun_window(glass, frame, 1_200, 1_800, sx * H, y, 5_400, "x")
+            _dun_window(glass, frame, 1_200, 1_800, sx * H, y, 2_100, "x")
+    # Dormers on the back slope.
+    for x in (-10_000, 0, 10_000):
+        white.append(box(1_700, 1_800, 1_800, (x, -5_000, 10_200)))
+        roof_cap = box(2_000, 2_100, 250, (x, -5_000, 11_200))
+        p.append((roof_cap, NEWELL_SLATE))
+        _dun_window(glass, frame, 1_000, 1_100, x, -5_900, 10_100, "y")
+    # Two tall chimneys.
+    for x in (-11_000, 11_000):
+        brick.append(box(1_200, 1_800, 6_500, (x, -2_500, 13_250)))
+        stone.append(box(1_500, 2_100, 300, (x, -2_500, 16_350)))
+    # The dock: a timber deck on posts, out over the water.
+    dock.append(box(32_000, 5_000, 300, (0, D + 2_500, 150)))
+    for x in range(-15_000, 15_001, 5_000):
+        for y in (D + 300, D + 4_700):
+            dock.append(box(300, 300, 1_100, (x, y, -400)))
+    p.append((_compound(dock), NEWELL_DOCK))
+
+    p.append((_compound(brick), DUN_BRICK))
+    p.append((_compound(stone), DUN_STONE))
+    p.append((_compound(white), DUN_WHITE))
+    p.append((_compound(frame), DUN_WHITE))
+    p.append((_compound(glass), DUN_GLASS))
+    p.append((_compound(dark), DUN_DARK))
+    return "r/153", "36000 x 21000 x 16500mm (Newell Boat House)", _face_river(p)
