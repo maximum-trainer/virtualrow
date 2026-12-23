@@ -3487,8 +3487,12 @@ broad swathes, lighter rifts and a shorter haze fade. Labs od1-od6, +0.03 ms:
 a uniformly darker deck is cancelled by auto-exposure, and the overcast
 sky the shots see is the low band within ~15 degrees of the horizon, where
 the haze and the deck's foreshortening leave one wisp of structure even at a
-0.3 core shade. Not worth a flag. What would show is a lower deck or a
-second, near layer of cloud bases, a larger change than a shading branch.
+0.3 core shade. A lower deck (450 m, od7) did not change that either. The
+reason is the tone curve: an overcast sky is 2-3 EV brighter than the land,
+so with the land exposed right it sits in the shoulder (170-200 grey), where
+a 2x change in the deck is a few levels. That is also what a camera does: a
+well-exposed overcast scene has a near-white, featureless sky. Not a defect;
+closed.
 
 ## Risks
 
