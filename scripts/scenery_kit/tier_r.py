@@ -483,3 +483,130 @@ def newell_boathouse():
     p.append((_compound(glass), DUN_GLASS))
     p.append((_compound(dark), DUN_DARK))
     return "r/153", "36000 x 21000 x 16500mm (Newell Boat House)", p
+
+
+# The club boathouses of the 2026-11 generated run were plain boxes under a
+# roof (120-1,200 triangles). `_club_boathouse` builds one from its old
+# envelope and colours: a body of one or two storeys, white-framed boat bays
+# toward the water (+Y), windows round it, a hipped roof, and the dock on
+# posts (finger piers where it runs long). X along the bank, Z up.
+CLUB_CREAM = "#E6E0D4"
+CLUB_PINK = "#C39383"
+CLUB_ROOF = "#93887E"
+CLUB_FLAG = "#E54776"
+
+
+def _club_boathouse(width, ymin, ymax, top, wall, flag=False):
+    span = ymax - ymin
+    body_d = min(span - 3_000, max(8_000, 0.6 * span), 16_000)
+    front = ymin + body_d
+    roof_top = top - 2_500 if flag else top
+    roof_h = min(0.42 * roof_top, 0.45 * body_d)
+    eaves = roof_top - roof_h
+    bw, cy = width - 800, ymin + 400 + (body_d - 800) / 2
+    bd = body_d - 800
+    two = eaves >= 6_000
+    walls, frame, glass, dark, roof, dock, base = [], [], [], [], [], [], []
+    walls.append(box(bw, bd, eaves, (0, cy, eaves / 2)))
+    base.append(box(bw + 160, bd + 160, 500, (0, cy, 250)))
+    frame.append(box(bw + 300, bd + 300, 250, (0, cy, eaves - 125)))
+    if two:
+        frame.append(box(bw + 100, bd + 100, 160, (0, cy, eaves / 2)))
+    roof.append(cq.Workplane("XY").workplane(offset=eaves).rect(width, body_d)
+                .workplane(offset=roof_h).rect(max(800, width - body_d), 400).loft().val())
+    yf, yb = cy + bd / 2, cy - bd / 2
+    # Boat bays on the water front.
+    door_h = min(3_200, (eaves / 2 if two else eaves) - 700)
+    bays = max(2, int(bw // 6_500))
+    pitch = bw / bays
+    for k in range(bays):
+        x = -bw / 2 + pitch * (k + 0.5)
+        dw = min(3_600, pitch - 1_400)
+        dark.append(box(dw, 200, door_h, (x, yf + 50, door_h / 2 + 100)))
+        frame.extend([box(dw + 300, 160, 180, (x, yf + 90, door_h + 190)),
+                      box(180, 160, door_h, (x - dw / 2 - 90, yf + 90, door_h / 2 + 100)),
+                      box(180, 160, door_h, (x + dw / 2 + 90, yf + 90, door_h / 2 + 100))])
+    # Windows: the upper storey all round, the ground floor behind and at the ends.
+    win_z = [eaves * 0.72] if two else []
+    low_z = eaves * 0.25 if two else eaves * 0.5
+    wn = max(2, int(bw // 2_800))
+    for z in win_z:
+        for k in range(wn):
+            x = -bw / 2 + bw / wn * (k + 0.5)
+            _dun_window(glass, frame, 1_100, 1_500, x, yf, z, "y")
+    for z in win_z + [low_z]:
+        for k in range(wn):
+            x = -bw / 2 + bw / wn * (k + 0.5)
+            _dun_window(glass, frame, 1_100, 1_500 if two else min(1_500, eaves * 0.45), x, yb, z, "y")
+        en = max(1, int(bd // 3_000))
+        for k in range(en):
+            y = yb + bd / en * (k + 0.5)
+            for sx in (-1, 1):
+                _dun_window(glass, frame, 1_100, 1_500 if two else min(1_500, eaves * 0.45), sx * bw / 2, y, z, "x")
+    # The dock: a deck along the front, finger piers out where it runs long.
+    reach = ymax - front
+    if reach > 1_000:
+        deck = min(reach, 4_000)
+        dock.append(box(width - 1_000, deck, 300, (0, front + deck / 2, 150)))
+        if reach > deck + 1_000:
+            for x in (-width / 3, 0, width / 3):
+                dock.append(box(1_800, reach - deck, 300, (x, front + deck + (reach - deck) / 2, 150)))
+                for y in range(int(front + deck + 2_000), int(ymax), 4_000):
+                    dock.append(box(250, 250, 900, (x, y, -300)))
+        for x in range(int(-width / 2 + 1_500), int(width / 2 - 1_000), 4_000):
+            dock.append(box(250, 250, 900, (x, front + deck - 200, -300)))
+    if flag:
+        frame.append(box(150, 150, top - roof_top + 600, (0, cy, roof_top + (top - roof_top) / 2 - 300)))
+    parts = [(_compound(walls), wall), (_compound(base), CLUB_ROOF), (_compound(roof), CLUB_ROOF),
+             (_compound(frame), DUN_WHITE), (_compound(glass), DUN_GLASS), (_compound(dark), NEWELL_SLATE)]
+    if dock:
+        parts.append((_compound(dock), NEWELL_DOCK))
+    if flag:
+        parts.append((box(1_400, 60, 900, (700, cy, top - 500)), CLUB_FLAG))
+    return parts
+
+
+def _club(course, name, width, zmin, zmax, top, wall, flag=False):
+    """A club boathouse from its old glTF envelope: glTF z runs against CAD y."""
+    p = _club_boathouse(width, -zmax, -zmin, top, wall, flag)
+    return f"r/{course}", f"{width:.0f} x {zmax - zmin:.0f} x {top:.0f}mm ({name})", p
+
+
+def fish_creek_rowing_boathouse():
+    return _club(102, "Fish Creek rowing boathouse", 31_000, -11_000, 7_600, 10_800, CLUB_CREAM)
+
+
+def seekonk_boat_club_boathouse():
+    return _club(104, "Seekonk Boat Club boathouse", 25_000, -11_000, 7_600, 16_000, CLUB_CREAM, flag=True)
+
+
+def narragansett_boat_club_106():
+    return _club(106, "Narragansett Boat Club", 25_000, -13_000, 7_800, 13_000, CLUB_CREAM)
+
+
+def narragansett_boat_club_109():
+    return _club(109, "Narragansett Boat Club", 31_000, -13_000, 7_800, 13_000, CLUB_CREAM)
+
+
+def donahue_rowing_center_115():
+    return _club(115, "Donahue Rowing Center", 41_000, -29_500, 9_800, 13_500, CLUB_PINK)
+
+
+def donahue_rowing_center_117():
+    return _club(117, "Donahue Rowing Center", 31_000, -8_800, 7_600, 11_500, CLUB_PINK)
+
+
+def thyro_boathouse_146():
+    return _club(146, "Thyro boathouse", 24_800, -11_000, 6_400, 7_400, CLUB_PINK)
+
+
+def thyro_boathouse_149():
+    return _club(149, "Thyro boathouse", 20_800, -9_100, 6_400, 6_900, CLUB_PINK)
+
+
+def thyro_boathouse_vlot_150():
+    return _club(150, "Thyro boathouse and vlot", 24_000, -11_600, 6_600, 9_200, CLUB_PINK)
+
+
+def sra_fish_creek_boathouse():
+    return _club(168, "SRA Fish Creek boathouse", 25_200, -11_500, 7_500, 10_800, CLUB_CREAM)

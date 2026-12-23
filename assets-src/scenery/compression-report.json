@@ -2382,17 +2382,17 @@
     },
     "r-102-fish-creek-rowing-boathouse": {
       "path": "public/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
-      "bytesBefore": 42816,
-      "bytesAfter": 8152,
-      "trianglesBefore": 1496,
-      "trianglesAfter": 992,
+      "bytesBefore": 1003808,
+      "bytesAfter": 41648,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        -600,
-        -11000,
+        -749.9999999999983,
+        -10999.999999999998,
         15500,
-        10800,
-        7600
+        10799.999999999998,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2416,17 +2416,17 @@
     },
     "r-104-seekonk-boat-club-boathouse": {
       "path": "public/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
-      "bytesBefore": 36788,
-      "bytesAfter": 9224,
-      "trianglesBefore": 1192,
-      "trianglesAfter": 808,
+      "bytesBefore": 869996,
+      "bytesAfter": 37872,
+      "trianglesBefore": 2980,
+      "trianglesAfter": 2976,
       "bounds": [
         -12500,
-        -300,
-        -11000,
+        -749.9999999999983,
+        -10999.999999999998,
         12500,
-        16000,
-        7600
+        15999.999999999996,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2484,17 +2484,17 @@
     },
     "r-106-narragansett-boat-club": {
       "path": "public/assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
-      "bytesBefore": 8528,
-      "bytesAfter": 5340,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 864188,
+      "bytesAfter": 36968,
+      "trianglesBefore": 2956,
+      "trianglesAfter": 2952,
       "bounds": [
         -12500,
-        0,
-        -13000,
+        -749.9999999999981,
+        -12999.999999999996,
         12500,
-        13000,
-        7800
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2569,17 +2569,17 @@
     },
     "r-109-narragansett-boat-club": {
       "path": "public/assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
-      "bytesBefore": 27340,
-      "bytesAfter": 7832,
-      "trianglesBefore": 748,
-      "trianglesAfter": 664,
+      "bytesBefore": 1006196,
+      "bytesAfter": 41400,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        0,
-        -13000,
+        -749.9999999999981,
+        -12999.999999999996,
         15500,
-        13000,
-        7800
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2722,17 +2722,17 @@
     },
     "r-115-donahue-rowing-center": {
       "path": "public/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-      "bytesBefore": 17680,
-      "bytesAfter": 7108,
-      "trianglesBefore": 388,
-      "trianglesAfter": 388,
+      "bytesBefore": 1529192,
+      "bytesAfter": 55000,
+      "trianglesBefore": 5164,
+      "trianglesAfter": 5160,
       "bounds": [
         -20500,
-        0,
-        -29500,
+        -749.9999999999977,
+        -29499.999999999993,
         20500,
-        13500,
-        9800
+        13499.999999999996,
+        9560
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2824,17 +2824,17 @@
     },
     "r-117-donahue-rowing-center": {
       "path": "public/assets/scenery/tier-r/117/r-117-donahue-rowing-center.glb",
-      "bytesBefore": 8556,
-      "bytesAfter": 5356,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 1002404,
+      "bytesAfter": 41844,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        0,
-        -8800,
+        -749.9999999999985,
+        -8799.999999999998,
         15500,
-        11500,
-        7600
+        11499.999999999998,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3402,17 +3402,17 @@
     },
     "r-146-thyro-boathouse": {
       "path": "public/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-      "bytesBefore": 8292,
-      "bytesAfter": 6128,
-      "trianglesBefore": 120,
-      "trianglesAfter": 120,
+      "bytesBefore": 385960,
+      "bytesAfter": 21664,
+      "trianglesBefore": 1360,
+      "trianglesAfter": 1356,
       "bounds": [
         -12400,
-        0,
-        -11000,
+        -749.9999999999982,
+        -10999.999999999998,
         12400,
-        7400,
-        6400
+        7399.999999999998,
+        6159.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3521,17 +3521,17 @@
     },
     "r-149-thyro-boathouse": {
       "path": "public/assets/scenery/tier-r/149/r-149-thyro-boathouse.glb",
-      "bytesBefore": 8368,
-      "bytesAfter": 5228,
-      "trianglesBefore": 144,
-      "trianglesAfter": 144,
+      "bytesBefore": 324132,
+      "bytesAfter": 19540,
+      "trianglesBefore": 1132,
+      "trianglesAfter": 1128,
       "bounds": [
         -10400,
-        0,
-        -9100,
+        -749.9999999999984,
+        -9099.999999999998,
         10400,
-        6900,
-        6400
+        6899.999999999998,
+        6159.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3606,17 +3606,17 @@
     },
     "r-150-thyro-boathouse-vlot": {
       "path": "public/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-      "bytesBefore": 14124,
-      "bytesAfter": 6716,
-      "trianglesBefore": 288,
-      "trianglesAfter": 288,
+      "bytesBefore": 386536,
+      "bytesAfter": 21528,
+      "trianglesBefore": 1360,
+      "trianglesAfter": 1356,
       "bounds": [
         -12000,
-        -400,
-        -11600,
+        -749.9999999999981,
+        -11599.999999999998,
         12000,
-        9200,
-        6600
+        9199.999999999998,
+        6359.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4456,17 +4456,17 @@
     },
     "r-168-sra-fish-creek-boathouse": {
       "path": "public/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
-      "bytesBefore": 49424,
-      "bytesAfter": 18340,
-      "trianglesBefore": 1224,
-      "trianglesAfter": 1224,
+      "bytesBefore": 858316,
+      "bytesAfter": 37348,
+      "trianglesBefore": 2956,
+      "trianglesAfter": 2952,
       "bounds": [
         -12600,
-        -700,
-        -11500,
+        -749.9999999999982,
+        -11499.999999999998,
         12600,
-        10800,
-        7500
+        10799.999999999998,
+        7259.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8362,17 +8362,17 @@
     },
     "r-102-fish-creek-rowing-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.lod0_hq.glb",
-      "bytesBefore": 676628,
-      "bytesAfter": 133588,
-      "trianglesBefore": 9132,
-      "trianglesAfter": 9132,
+      "bytesBefore": 1004432,
+      "bytesAfter": 41840,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        -599.9552001953125,
-        -11044.138671875,
-        15522,
-        10832.7236328125,
-        7624.43896484375
+        -15500,
+        -749.9999999999983,
+        -10999.999999999998,
+        15500,
+        10799.999999999998,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8396,17 +8396,17 @@
     },
     "r-104-seekonk-boat-club-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.lod0_hq.glb",
-      "bytesBefore": 466568,
-      "bytesAfter": 94996,
-      "trianglesBefore": 6228,
-      "trianglesAfter": 6228,
+      "bytesBefore": 870772,
+      "bytesAfter": 38096,
+      "trianglesBefore": 3020,
+      "trianglesAfter": 3020,
       "bounds": [
-        -12522,
-        -300.50128173828125,
-        -10999.5732421875,
-        12522,
-        16000.0029296875,
-        7622.880859375
+        -12500,
+        -749.9999999999983,
+        -10999.999999999998,
+        12500,
+        15999.999999999996,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8532,17 +8532,17 @@
     },
     "r-109-narragansett-boat-club.lod0_hq": {
       "path": "public/assets/scenery/tier-r/109/r-109-narragansett-boat-club.lod0_hq.glb",
-      "bytesBefore": 393052,
-      "bytesAfter": 78552,
-      "trianglesBefore": 5238,
-      "trianglesAfter": 5238,
+      "bytesBefore": 1006820,
+      "bytesAfter": 41576,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        -0.6787293553352356,
-        -12999.6337890625,
-        15522,
-        13000.0537109375,
-        7827.8603515625
+        -15500,
+        -749.9999999999981,
+        -12999.999999999996,
+        15500,
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9586,17 +9586,17 @@
     },
     "r-168-sra-fish-creek-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.lod0_hq.glb",
-      "bytesBefore": 645944,
-      "bytesAfter": 112684,
-      "trianglesBefore": 8718,
-      "trianglesAfter": 8718,
+      "bytesBefore": 859092,
+      "bytesAfter": 37576,
+      "trianglesBefore": 2996,
+      "trianglesAfter": 2996,
       "bounds": [
-        -12621.169921875,
-        -700.5715942382812,
-        -11499.2138671875,
-        12621.169921875,
-        10799.59375,
-        7522.705078125
+        -12600,
+        -749.9999999999982,
+        -11499.999999999998,
+        12600,
+        10799.999999999998,
+        7259.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9824,51 +9824,51 @@
     },
     "r-106-narragansett-boat-club.lod0_hq": {
       "path": "public/assets/scenery/tier-r/106/r-106-narragansett-boat-club.lod0_hq.glb",
-      "bytesBefore": 216596,
-      "bytesAfter": 50648,
-      "trianglesBefore": 2860,
-      "trianglesAfter": 2860,
+      "bytesBefore": 865120,
+      "bytesAfter": 37224,
+      "trianglesBefore": 3004,
+      "trianglesAfter": 3004,
       "bounds": [
-        -12522,
-        0.4884004592895508,
-        -13000.1826171875,
-        12522,
-        13031.458984375,
-        7829.4453125
+        -12500,
+        -749.9999999999981,
+        -12999.999999999996,
+        12500,
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-115-donahue-rowing-center.lod0_hq": {
       "path": "public/assets/scenery/tier-r/115/r-115-donahue-rowing-center.lod0_hq.glb",
-      "bytesBefore": 416500,
-      "bytesAfter": 82348,
-      "trianglesBefore": 5588,
-      "trianglesAfter": 5588,
+      "bytesBefore": 1529816,
+      "bytesAfter": 55184,
+      "trianglesBefore": 5196,
+      "trianglesAfter": 5196,
       "bounds": [
-        -20522,
-        0.4058271646499634,
-        -29500.740234375,
-        20522,
-        13533.865234375,
-        9825.48046875
+        -20500,
+        -749.9999999999977,
+        -29499.999999999993,
+        20500,
+        13499.999999999996,
+        9560
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-117-donahue-rowing-center.lod0_hq": {
       "path": "public/assets/scenery/tier-r/117/r-117-donahue-rowing-center.lod0_hq.glb",
-      "bytesBefore": 254220,
-      "bytesAfter": 56688,
-      "trianglesBefore": 3380,
-      "trianglesAfter": 3380,
+      "bytesBefore": 1003028,
+      "bytesAfter": 42024,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        0.38443803787231445,
-        -8799.0751953125,
-        15522,
-        11534.7509765625,
-        7622.3486328125
+        -15500,
+        -749.9999999999985,
+        -8799.999999999998,
+        15500,
+        11499.999999999998,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10011,17 +10011,17 @@
     },
     "r-146-thyro-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/146/r-146-thyro-boathouse.lod0_hq.glb",
-      "bytesBefore": 134792,
-      "bytesAfter": 35232,
-      "trianglesBefore": 1720,
-      "trianglesAfter": 1720,
+      "bytesBefore": 386564,
+      "bytesAfter": 21844,
+      "trianglesBefore": 1392,
+      "trianglesAfter": 1392,
       "bounds": [
         -12400,
-        0.03972053527832031,
-        -10999.099609375,
+        -749.9999999999982,
+        -10999.999999999998,
         12400,
-        7399.810546875,
-        6400.7568359375
+        7399.999999999998,
+        6159.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10062,17 +10062,17 @@
     },
     "r-149-thyro-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/149/r-149-thyro-boathouse.lod0_hq.glb",
-      "bytesBefore": 151852,
-      "bytesAfter": 35424,
-      "trianglesBefore": 1974,
-      "trianglesAfter": 1974,
+      "bytesBefore": 324736,
+      "bytesAfter": 19720,
+      "trianglesBefore": 1164,
+      "trianglesAfter": 1164,
       "bounds": [
         -10400,
-        0.08386373519897461,
-        -9099.6796875,
+        -749.9999999999984,
+        -9099.999999999998,
         10400,
-        6900.59228515625,
-        6400.537109375
+        6899.999999999998,
+        6159.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10096,17 +10096,17 @@
     },
     "r-150-thyro-boathouse-vlot.lod0_hq": {
       "path": "public/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.lod0_hq.glb",
-      "bytesBefore": 257480,
-      "bytesAfter": 57280,
-      "trianglesBefore": 3398,
-      "trianglesAfter": 3398,
+      "bytesBefore": 387292,
+      "bytesAfter": 21760,
+      "trianglesBefore": 1400,
+      "trianglesAfter": 1400,
       "bounds": [
         -12000,
-        -400.2166748046875,
-        -11599.658203125,
+        -749.9999999999981,
+        -11599.999999999998,
         12000,
-        9233.853515625,
-        6624.501953125
+        9199.999999999998,
+        6359.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
