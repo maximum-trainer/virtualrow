@@ -4261,3 +4261,14 @@ low town, in the skyline's slots (the same count). Like f47 it casts no
 shadow and is dropped where real built form lands. Lab: course 13 focus on
 the same ring piece (progress 0.85, 266 m out) with the skyline and with
 the townscape; full-shot diffs under 1 % of pixels.
+
+Cost (lab ts, course 13, 11 shots, flag off then on): GPU p50 within
+±0.02 ms on every shot, frame triangle counts identical (the backdrop
+strips sit outside the counted groups; f50 is 920 triangles against
+f47's 192, 41 instances at most). A graduation candidate from basic,
+with the other placement flags.
+
+The "water right under the camera" candidate above (2026-12-21) is
+covered since by `water-fine-ripples`, `water-short-crests` and
+`water-crest-ripples` in the lab spec: the cockpit view on course 13
+(ts/b/cockpit-crews-midday) shows ripples to the bow.
