@@ -1049,15 +1049,20 @@
         {
           "modelId": "r-123-krugkoppel-bridge",
           "assetPath": "/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-          "lat": 53.5795691,
-          "lng": 9.9998254,
+          "lat": 53.5799242,
+          "lng": 9.9991043,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "123",
           "sourceGates": 10,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 380884243,
+            "name": "Krugkoppelbrücke"
+          }
         },
         {
           "modelId": "r-124-alster-brick-arch-bridge",

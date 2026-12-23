@@ -209,10 +209,21 @@ export const matchAnchor = (anchor, features, chains = []) => {
   const leanest = Math.min(...candidates.filter((c) => c.score === top).map((c) => c.extra));
   const best = candidates.filter((c) => c.score === top && c.extra === leanest);
   const names = new Set(best.map((c) => normaliseName(c.f.name)));
+  if (names.size > 1 && anchor.kind === 'span' && oneStructure(best.map((c) => c.f))) {
+    // The road on a bridge and the bridge's outline ("Krugkoppel" and
+    // "Krugkoppelbrücke"): one structure, drawn from the outline.
+    best.sort((a, b) => Number(b.f.tags.man_made === 'bridge') - Number(a.f.tags.man_made === 'bridge') || a.d - b.d);
+    return { feature: best[0].f, distance: best[0].d };
+  }
   if (names.size > 1) return { skip: `ambiguous: ${[...names].slice(0, 3).join(' / ')}` };
   best.sort((a, b) => a.d - b.d);
   return { feature: best[0].f, distance: best[0].d };
 };
+
+/** Bridge features this close together are one crossing mapped twice (its road and its outline). */
+export const SAME_STRUCTURE_M = 120;
+const oneStructure = (features) =>
+  features.every((a) => features.every((b) => metresBetween(a, b) <= SAME_STRUCTURE_M));
 
 /**
  * A span known only by its road number: a bridge carrying that road within

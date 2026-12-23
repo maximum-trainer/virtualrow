@@ -4163,3 +4163,18 @@ declined span is a generic crossing on course 237 with water 555 m to one
 side. Course 153 places the rebuilt Charles brick arch bridge (scale
 1.69); lab cb153 rows through its centre arch: brick barrel, granite
 ring and pier footings.
+
+Landmark bridges on three more recorded courses (2026-12-23, bq/spy/kk).
+OSM recorded for courses 114 (Cuyahoga), 124 (Hamburg Alster) and 171
+(Cam) so the lab can row them. Placed: Cuyahoga lift bridge (1.5x), Cam
+railway girder (1.18x). Not placed: Chesterton railway bridge (anchor
+95 m off the line; OSM's only "Chesterton" bridge is the foot/cycle
+bridge, so the snap rightly finds nothing); the Alster brick arch (banks
+22 m and 51 m, needs 2.39x, swapped for a generic c02; its anchor is
+580 m from the Alsterdorfer Brücke, a beam bridge, so left ambiguous);
+Krugkoppel (anchor at the Aussenalster mouth, water 199 m to one side).
+OSM maps a bridge twice, the road on it ("Krugkoppel") and its outline
+("Krugkoppelbrücke"), which the snap read as two candidates and gave up;
+tied span candidates within `SAME_STRUCTURE_M` (120 m) are now one
+crossing, drawn from the outline. Live: Krugkoppel moved 62 m onto the
+bridge, now placed at 1.67x, the boat rows through its arch (lab kk).
