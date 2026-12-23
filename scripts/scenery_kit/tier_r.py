@@ -1211,3 +1211,61 @@ def alster_brick_arch_bridge():
             iron.append(box(450, 450, 650, (x, y, deck + 4_950)))
     return "r/124", "70400 x 16600 x 12000mm (Alster brick arch bridge)", [
         (_compound(brick), KK_CLINKER), (_compound(stone), KK_SANDSTONE), (_compound(iron), NEWELL_SLATE)]
+
+
+def _bar(p, q, y, w=300, h=300):
+    """A straight member from p to q (x, z) in the XZ plane at y."""
+    (ax, az), (bx, bz) = p, q
+    length = math.hypot(bx - ax, bz - az) + w
+    ang = math.degrees(math.atan2(bz - az, bx - ax))
+    c = ((ax + bx) / 2, y, (az + bz) / 2)
+    return box(length, w, h, c).rotate(c, (c[0], c[1] + 1, c[2]), -ang)
+
+
+VY_STONE = "#CCC7BE"
+
+
+def vysehrad_railway_bridge():
+    """The Vysehrad railway bridge (Prague, 1901) at the Vltava's width:
+    three 62 m steel bowstring trusses over the river, parabolic top chords
+    with verticals, diagonals and overhead bracing, on stone piers with
+    cutwaters; plate-girder approach spans to stone abutments. 230 m, so it
+    reaches banks 97 m and 95 m from the line; the 60 m kit was declined.
+    X across the river, Y along the track, Z up; old colours."""
+    span, rise, panels = 62_000, 9_000, 10
+    deck = 8_000                                   # rail level 9 m, girders below
+    half_w = 3_600
+    steel, stone = [], []
+    centres = (-span, 0, span)
+    piers = (-1.5 * span, -0.5 * span, 0.5 * span, 1.5 * span)
+    for cx in centres:
+        x0, x1 = cx - span / 2 + 1_500, cx + span / 2 - 1_500
+        for y in (-half_w, half_w):
+            rib, z_at = _rib(x0, x1, deck, rise, y, segments=panels, w=500, h=700)
+            steel += rib
+            steel.append(box(x1 - x0, 500, 900, ((x0 + x1) / 2, y, deck + 450)))        # bottom chord
+            for k in range(1, panels):
+                xk = x0 + (x1 - x0) * k / panels
+                steel.append(_bar((xk, deck + 900), (xk, z_at(xk)), y, 250, 250))     # vertical
+                xn = x0 + (x1 - x0) * (k + (1 if k < panels / 2 else -1)) / panels
+                steel.append(_bar((xk, z_at(xk)), (xn, deck + 900), y, 180, 180))     # diagonal
+        for k in range(2, panels - 1, 2):                                             # overhead bracing
+            xk = x0 + (x1 - x0) * k / panels
+            steel.append(box(300, 2 * half_w, 300, (xk, 0, z_at(xk) - 200)))
+        steel.append(box(x1 - x0, 2 * half_w, 500, ((x0 + x1) / 2, 0, deck + 250)))   # deck
+    for x in piers:
+        stone.append(box(5_000, 2 * half_w + 2_000, deck + 1_500, (x, 0, (deck - 1_500) / 2)))
+        for s in (-1, 1):                                                             # cutwaters
+            stone.append(_frustum(2_500, 2_500, deck - 2_500, (x, s * (half_w + 1_000), -1_500), n=12))
+            stone.append(_frustum(2_500, 300, 1_800, (x, s * (half_w + 1_000), deck - 4_000), n=12))
+        stone.append(box(5_600, 2 * half_w + 2_600, 400, (x, 0, deck + 200)))        # pier cap
+    for s in (-1, 1):                                                                 # approaches
+        xa = s * (1.5 * span + 12_000)
+        for y in (-half_w + 600, half_w - 600):
+            steel.append(box(19_000, 400, 1_600, (xa, y, deck)))
+        steel.append(box(19_000, 2 * half_w, 500, (xa, 0, deck + 250)))
+        stone.append(box(4_000, 2 * half_w + 2_000, deck + 2_000, (s * (1.5 * span + 23_500), 0, (deck - 2_000) / 2 + 500)))
+    for s in (-1, 1):                                                                 # railings
+        steel.append(box(2 * (1.5 * span + 21_500), 80, 80, (0, s * (half_w + 400), deck + 1_500)))
+    return "r/14", "230000 x 11200 x 17000mm (Vysehrad railway bridge)", [
+        (_compound(stone), VY_STONE), (_compound(steel), I290_STEEL)]

@@ -3215,17 +3215,17 @@
     },
     "r-14-vysehrad-railway-bridge": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
-      "bytesBefore": 43608,
-      "bytesAfter": 6696,
-      "trianglesBefore": 1442,
-      "trianglesAfter": 1032,
+      "bytesBefore": 869508,
+      "bytesAfter": 35972,
+      "trianglesBefore": 3380,
+      "trianglesAfter": 3188,
       "bounds": [
-        -30300,
-        0,
-        -2950,
-        30300,
-        6800,
-        2950
+        -118500,
+        -1500.0000000000014,
+        -7099.999999999998,
+        118500,
+        17351.177734374996,
+        7099.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9229,17 +9229,17 @@
     },
     "r-14-vysehrad-railway-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.lod0_hq.glb",
-      "bytesBefore": 564120,
-      "bytesAfter": 107860,
-      "trianglesBefore": 7628,
-      "trianglesAfter": 7628,
+      "bytesBefore": 879076,
+      "bytesAfter": 38264,
+      "trianglesBefore": 3892,
+      "trianglesAfter": 3892,
       "bounds": [
-        -30300,
-        0.3158681094646454,
-        -2947.978271484375,
-        30300,
-        6799.658203125,
-        2947.978271484375
+        -118500,
+        -1500.0000000000014,
+        -7099.999999999998,
+        118500,
+        17351.177734374996,
+        7099.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0

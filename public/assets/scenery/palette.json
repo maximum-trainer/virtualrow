@@ -2969,7 +2969,7 @@
     },
     "tier-r": {
       "swatchCount": 24,
-      "materialCount": 1277,
+      "materialCount": 1273,
       "swatches": [
         {
           "linear": [
@@ -2987,7 +2987,7 @@
             0.5176
           ],
           "srgbHex": "#ccc7be",
-          "uses": 133
+          "uses": 130
         },
         {
           "linear": [
@@ -3032,7 +3032,7 @@
             0.4471
           ],
           "srgbHex": "#bbb8b2",
-          "uses": 78
+          "uses": 77
         },
         {
           "linear": [

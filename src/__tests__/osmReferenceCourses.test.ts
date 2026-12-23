@@ -38,7 +38,7 @@ const byId = (id: number) => {
 describe('#493 OSM reference courses (FR21)', () => {
   it('has the recorded courses', () => {
     expect(fixtures.map((fixture) => fixture.courseId).sort((a, b) => a - b)).toEqual(
-      [1, 61, 72, 104, 114, 124, 153, 171, 175, 179, 237, 243, 257, 277],
+      [1, 14, 17, 61, 72, 104, 114, 124, 146, 153, 171, 175, 179, 237, 243, 257, 277],
     );
   });
 
