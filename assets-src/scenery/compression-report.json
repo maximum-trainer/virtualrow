@@ -10812,6 +10812,40 @@
       "simplified": false,
       "hqCapped": true,
       "boundsDrift": 0
+    },
+    "e36-umbrella-thorn": {
+      "path": "public/assets/scenery/tier-e/e36-umbrella-thorn.glb",
+      "bytesBefore": 92532,
+      "bytesAfter": 97960,
+      "trianglesBefore": 3276,
+      "trianglesAfter": 2524,
+      "bounds": [
+        -7432.76220703125,
+        0,
+        -7031.498046875,
+        7799.1015625,
+        9894.0625,
+        7031.498046875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e36-umbrella-thorn.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e36-umbrella-thorn.lod0_hq.glb",
+      "bytesBefore": 720904,
+      "bytesAfter": 224080,
+      "trianglesBefore": 26830,
+      "trianglesAfter": 26830,
+      "bounds": [
+        -7451.00927734375,
+        -101.3811264038086,
+        -7199.79052734375,
+        7762.97314453125,
+        9894.0625,
+        7199.79052734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     }
   }
 }

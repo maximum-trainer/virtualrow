@@ -34,6 +34,9 @@ describe('treeClimateFor', () => {
     ['Perth, the Swan', -31.97, 115.86, 'australia'],
     ['Karapiro, New Zealand', -37.93, 175.53, 'other'],
     ['Tokyo, the Toda course', 35.8, 139.67, 'east-asia'],
+    ['Pretoria, Roodeplaat Dam', -25.63, 28.35, 'southern-africa'],
+    ['Misverstand Dam', -32.79, 18.78, 'southern-africa'],
+    ['Harare, Lake Chivero (tropical)', -17.9, 30.8, 'tropical'],
     ['Shanghai, the Huangpu', 31.23, 121.47, 'east-asia'],
     ['Chungju, Tangeum Lake', 36.99, 127.93, 'east-asia'],
   ])('%s is %s', (_name, lat, lng, climate) => {
@@ -123,8 +126,8 @@ describe('australia', () => {
     for (const european of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e17-horse-chestnut']) expect(aus).not.toContain(european);
   });
 
-  it('is the only climate with the gum', () => {
-    for (const c of TREE_CLIMATES.filter((x) => x !== 'australia')) {
+  it('is the only climate with the gum, but for southern Africa, which planted it', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'australia' && x !== 'southern-africa')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e34-river-red-gum');
     }
   });
@@ -143,6 +146,24 @@ describe('east-asia', () => {
   it('is the only climate with the zelkova', () => {
     for (const c of TREE_CLIMATES.filter((x) => x !== 'east-asia')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e35-japanese-zelkova');
+    }
+  });
+});
+
+// South Africa's dams and rivers: the umbrella thorn (e36), flat-topped and
+// low, with the gums (e34) planted all over the country for height.
+describe('southern-africa', () => {
+  it('lines its banks with the umbrella thorn and the gum', () => {
+    const sa = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e02-weeping-willow'], 'southern-africa');
+    expect(sa[0]).toBe('e36-umbrella-thorn');
+    expect(sa).toContain('e34-river-red-gum');
+    expect(sa).toContain('e02-weeping-willow');
+    for (const european of ['e04-english-oak', 'e16-european-beech']) expect(sa).not.toContain(european);
+  });
+
+  it('is the only climate with the thorn', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'southern-africa')) {
+      expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e36-umbrella-thorn');
     }
   });
 });
