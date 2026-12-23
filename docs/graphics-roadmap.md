@@ -3845,11 +3845,13 @@ The venue's `r-142-dunster-house-tower` was a windowless brick box. It is
 rebuilt by hand in `tier_r.py` (sash windows on every face, slate roof
 with dormers, the clock tower with lantern and red dome; same envelope,
 tier R's own swatches, marked `upAxis` Y), on the local branch
-`claude/dunster-house`, not here. On the demo course `GFX_FOCUS` finds
-its instance (progress 0.469, 128 m off the line), but no side, chase,
-high or bank view draws it, with the old model or the new one. Why a
-placed 40 m tower never shows is the next thing to find; until then the
-rebuild would only add 108 KB to the download. (The red brick church in
+`claude/dunster-house`, not here. It is placed (the lab JSON now records
+every venue placement's world position, `scenery.composed`): on the right
+bank at progress 0.471, 57 m back from the water. No lab view frames it:
+`side` always looks at the left bank, chase, bow and stern look along the
+course, and from upstream the bank's trees cover it. Showing it needs a
+side view of the right bank; until then the rebuild would only add
+108 KB to the download unseen. (The red brick church in
 `bow-crew-midday` is another model.)
 
 ### Lamps lit at dusk (`town-furniture`, 2026-12-23)
