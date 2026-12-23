@@ -922,6 +922,19 @@ model, none under 90 % of its width. GPU unchanged.
 
 - A TWA with Bubblewrap and Digital Asset Links on the Pages origin; Play
   Store listing.
+  Readiness checked 2026-12-23, three gaps, none of them graphics:
+  1. No web app manifest: `src/app.html` links only `vite.svg`; Bubblewrap
+     needs a manifest (name, `start_url` `/virtualrow/app/`, `display:
+     standalone`, theme colour) and 192 px and 512 px icons, which need an
+     app icon the owner picks.
+  2. Digital Asset Links must be served at the origin root,
+     `https://maximum-trainer.github.io/.well-known/assetlinks.json`. A
+     project site (`/virtualrow/`) cannot serve it, so it needs the org's
+     `maximum-trainer.github.io` repository or a custom domain: the owner's
+     call.
+  3. The file names the release key's SHA-256 fingerprint, so the signing
+     key (or Play App Signing) comes first.
+  JDK is on the laptop; Bubblewrap and the Android SDK are not installed.
 - A reference phone (mid-range, Adreno 6xx/7xx class) and a budget phone. A
   phone tier budget in `RENDER_BUDGET`, measured over 10 minutes for thermals.
 - Download budget: KTX2 everywhere, streamed scenery, a cap per route.
