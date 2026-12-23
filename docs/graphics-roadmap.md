@@ -3818,6 +3818,21 @@ maple for bigleaf maple. Lab df1 on course 237 (Lake Washington): the far
 shore stands in spires as a Northwest shore does, GPU level, no errors.
 Every course with a position now has a climate.
 
+### Street furniture on a town reach (`town-furniture`, added 2026-12-23)
+
+The kit's lamp post, park bench and litter bin (f37-f39) were built for
+#216 and never placed. Behind `town-furniture` (experimental, medium up)
+each bank of a residential or commercial reach gets a lamp every 30 m, a
+bench facing the water every ~90 m and a bin beside every other bench,
+in the furniture band behind the bank edge's walls and steps
+(`scenery/townFurniture.ts`, placed by `computePlacements` outside the
+ceiling's thinning). 20 m along the course either side of a mapped
+bridge stays clear; the engine's ramp cull covers mapped approaches. Lab
+town1-3 on the demo course: lamps along the far bank and a bench by the
+bridge, GPU unchanged (2.43 / 3.11 ms). Open: a bridge that crosses at a
+slant puts its abutment off its crossing point along the course, so a
+lamp or bench can still stand in front of the embankment there.
+
 ### Spruce and bald cypress (`regional-trees`, added 2026-12-23)
 
 Two climates lacked their characteristic tree. `e37-norway-spruce` (30 m,
