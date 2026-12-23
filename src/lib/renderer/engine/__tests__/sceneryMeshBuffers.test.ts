@@ -367,3 +367,18 @@ describe('markWindowPanes', () => {
     expect(a.uvs[0]).toBe(b.uvs[12]);
   });
 });
+
+// `town-furniture` — the lamp post's lantern glass, coded for the dusk glow.
+describe('markLampGlass', () => {
+  it('codes the lantern-glass vertices -1 and leaves the iron and any textured vertex alone', async () => {
+    const { markLampGlass, LAMP_GLASS_CODE } = await import('../sceneryMeshBuffers');
+    const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    const glass = [0xd8, 0xd4, 0xcc].map(lin);
+    const iron = [0x3e, 0x43, 0x48].map(lin);
+    const colors = new Float32Array([...glass, 1, ...iron, 1, ...glass, 1]);
+    const uvs = new Float32Array([0, 0, 0, 0, 0, 0, 0.5, 0.5, 1]);
+    markLampGlass(colors, uvs);
+    expect(LAMP_GLASS_CODE).toBe(-1);
+    expect([uvs[2], uvs[5], uvs[8]]).toEqual([-1, 0, 1]);
+  });
+});

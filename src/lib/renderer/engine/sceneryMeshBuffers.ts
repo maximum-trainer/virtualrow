@@ -348,3 +348,24 @@ export const markWindowPanes = (mesh: Pick<MergedSceneryMesh, 'positions' | 'ind
     mesh.uvs[v * 3] = Math.min(0.999, Math.max(0.001, h - Math.floor(h)));
   }
 };
+
+/** `town-furniture` — the uv.z code of a lamp post's lantern glass (the dusk glow lights it). */
+export const LAMP_GLASS_CODE = -1;
+/** The kit's `LANTERN` (#D8D4CC), linear. */
+const LANTERN_LINEAR = [0.6867, 0.6584, 0.6038] as const;
+
+/**
+ * `town-furniture` — codes a lamp post's lantern glass (`LANTERN`, within 2 %
+ * a channel) `LAMP_GLASS_CODE` in uv.z, so the shader lights it at dusk with
+ * the hour's window glow. Flat vertices only (uv.z 0). In place. The decoder
+ * runs it on the lamp post alone: the colour is shared with other kit models.
+ */
+export const markLampGlass = (colors: Float32Array, uvs: Float32Array): void => {
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.02 * k;
+  for (let v = 0; v * 3 + 2 < uvs.length; v += 1) {
+    if (uvs[v * 3 + 2] !== 0) continue;
+    if (near(colors[v * 4]!, LANTERN_LINEAR[0]) && near(colors[v * 4 + 1]!, LANTERN_LINEAR[1]) && near(colors[v * 4 + 2]!, LANTERN_LINEAR[2])) {
+      uvs[v * 3 + 2] = LAMP_GLASS_CODE;
+    }
+  }
+};

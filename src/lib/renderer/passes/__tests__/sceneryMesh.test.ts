@@ -812,6 +812,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(sceneryMeshWgsl).toContain('frame.proj[2].xy');
   });
 
+  it('town-furniture: lights a lamp post lantern (uv.z -1) with the hour\'s dusk glow, and nothing else', () => {
+    expect(sceneryMeshWgsl).toContain('if (in.uv.z < -0.5) {');
+    expect(sceneryMeshWgsl).toContain('lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;');
+  });
+
   it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
     expect(sceneryMeshWgsl).toContain('if (SKY_IBL) {');
     expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && isWindow) {');
