@@ -3839,6 +3839,15 @@ edges, 44 triangles), and `ramp-turf` now regrasses only the algae-green
 vertices (`regrassColours`). Lab abut4: the bridge end reads as masonry,
 GPU level.
 
+### Lamps lit at dusk (`town-furniture`, 2026-12-23)
+
+The town lamp's lantern glass lights with the same hour glow as the
+windows: the decoder codes the lamp post's `LANTERN` vertices uv.z −1
+(`markLampGlass`) and the shader adds a warm light, dark at midday. At
+the lab's dusk preset the lantern reads warm, (201, 175, 152), not cream;
+GPU level. It lights no ground around it: there are no point lights, and
+a light pool would need them or a decal.
+
 ### A deck you can see from under it (`kit-bridge-detail`, 2026-12-23)
 
 Under the Eliot Bridge on the demo course (a mapped crossing that falls
