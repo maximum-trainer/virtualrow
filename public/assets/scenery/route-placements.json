@@ -32,15 +32,20 @@
         {
           "modelId": "r-1-route-9-arch-bridge",
           "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-          "lat": 42.2703,
-          "lng": -71.7545,
+          "lat": 42.274343,
+          "lng": -71.7557724,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "1",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 582299603,
+            "name": "Boston Worcester Turnpike"
+          }
         },
         {
           "modelId": "r-1-south-cove-gazebo",
@@ -102,15 +107,20 @@
         {
           "modelId": "r-116-i290-lake-bridge",
           "assetPath": "/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-          "lat": 42.2941495,
-          "lng": -71.7577279,
+          "lat": 42.2938696,
+          "lng": -71.7573598,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 90,
           "scale": 1,
           "sourceCourseId": "116",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 73657893,
+            "name": "I 290"
+          }
         },
         {
           "modelId": "r-116-regatta-point-finish-tower",

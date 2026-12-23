@@ -143,6 +143,62 @@ describe('matchAnchor rules', () => {
   });
 });
 
+describe('road-number spans', () => {
+  // Lake Quinsigamond: Route 9 (the Burns Bridge) and I-290 cross the lake on
+  // ways tagged by `ref`; their kits carry the number, not a name.
+  const way = (id, ref, lat, lon, tags = {}) => ({ type: 'way', id, center: { lat, lon }, tags: { ref, bridge: 'yes', highway: 'primary', ...tags } });
+  const lake = [[{ lat: 42.262, lng: -71.7545 }, { lat: 42.278, lng: -71.7545 }]];
+
+  it('reads a road number from the slug', () => {
+    expect(slugTerms('r-1-route-9-arch-bridge').refs).toEqual(['9']);
+    expect(slugTerms('r-116-i290-lake-bridge').refs).toEqual(['290']);
+    expect(slugTerms('r-142-weeks-footbridge').refs).toEqual([]);
+  });
+
+  it('names a feature that has only a ref by its ref', () => {
+    expect(featureOf(way(7, 'MA 9', 42.27, -71.75)).name).toBe('MA 9');
+  });
+
+  it('snaps a numbered span to the bridge carrying that road, nearest the course', () => {
+    const features = [
+      way(10, 'MA 9', 42.2703, -71.7700), // overpass on land, nearer the stale anchor
+      way(11, 'MA 9', 42.2703, -71.7541), // over the lake
+      way(12, 'I 290', 42.2703, -71.7545),
+      way(13, 'MA 90', 42.2703, -71.7545),
+    ].map(featureOf);
+    const a = anchor('r-1-route-9-arch-bridge', 'span', 42.2701, -71.7650);
+    expect(matchAnchor(a, features, lake).feature.id).toBe(11);
+    expect(matchAnchor(anchor('r-116-i290-lake-bridge', 'span', 42.2701, -71.7600), features, lake).feature.id).toBe(12);
+  });
+
+  it('matches the number whole, in a list of refs, and only on a bridge', () => {
+    const features = [
+      way(20, 'US 20;MA 9', 42.2703, -71.7545),
+      { type: 'way', id: 21, center: { lat: 42.2703, lon: -71.7545 }, tags: { ref: 'MA 9', highway: 'primary' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-1-route-9-arch-bridge', 'span', 42.27, -71.755), features, lake).feature.id).toBe(20);
+    expect(matchAnchor(anchor('r-1-route-9-arch-bridge', 'span', 42.27, -71.755), [features[1]], lake).skip).toBe('no OSM match');
+  });
+
+  it('asks Overpass for bridges by number inside the box, only when a kit has one', () => {
+    const q = overpassQuery('1,2,3,4', [], ['9', '290']);
+    expect(q).toContain('way["bridge"]["ref"](1,2,3,4)->.r;');
+    expect(q).toContain('way.r["ref"~"(^|[^0-9])(9|290)([^0-9]|$)"]');
+    expect(q).toContain('out center tags;');
+    expect(overpassQuery('1,2,3,4', ['newell'])).not.toContain('->.r');
+  });
+
+  it('queries a venue whose only nameable kit is a numbered bridge', async () => {
+    let asked = 0;
+    const { venues: next } = await snapVenues(
+      { v: { name: 'Quinsigamond', courses: ['1'], anchors: [anchor('r-1-route-9-arch-bridge', 'span', 42.2701, -71.7513)] } },
+      { featuresFor: async () => { asked++; return [featureOf(way(11, 'MA 9', 42.2703, -71.7541))]; }, chainsFor: async () => lake },
+    );
+    expect(asked).toBe(1);
+    expect(next.v.anchors[0]).toMatchObject({ lat: 42.2703, lng: -71.7541, osm: { id: 11, name: 'MA 9' } });
+  });
+});
+
 describe('snapVenues', () => {
   const course = { polygons: [{ order: 0, points: [{ lat: 42.36, lon: -71.13 }] }, { order: 1, points: [{ lat: 42.38, lon: -71.13 }] }] };
   const venues = {

@@ -4134,10 +4134,16 @@ Route 9 bridge on the same course never reached the span fit: its venue
 anchor (42.27008, -71.75133) stood on the east shore, 254 m from the
 course's water-following curve, past `SPAN_MAX_OFFSET_M` (80 m), so
 `resolveAnchorsOnRoute` dropped it (probe `__ANCHORS`, not kept). The
-OSM water there spans 126-434 m west of it; the anchor is moved by hand
-onto the channel (42.2703, -71.7545; the Burns Bridge is near 42.2703,
--71.7536). A regenerated `route-placements.json` would undo that: the
-generator should snap span anchors onto mapped water. Then declined like
+OSM snap (`snap-osm.mjs`) never moved it: it matches a kit by the name
+words of its slug, and `route-9` / `i290` are road numbers, which it
+skipped as "no name to match". It now reads a road number from a span's
+slug (`route-9` → 9, `i290` → 290) and matches a bridge whose `ref`
+carries it (`MA 9`, `US 20;MA 9`, not `MA 90`), the one nearest the
+course lines, so an overpass on the same road ashore loses; Overpass is
+asked for numbered bridges inside the box only when a kit has a number.
+Run live on venue v-1 (one query): Route 9 → way 582299603 (42.27434,
+-71.75577), I-290 → way 73657893, 43 m from where it was. Both written
+into the registry as the generator would; the next monthly run keeps them. Then declined like
 I-290 (banks 116 m and 103 m from the line), so the model is now the Burns
 Bridge at its own length, 250 m: three 50 m spans under paired steel
 through-arches with hangers, 25 m approaches, rounded wall piers, 6 m
