@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9265160,
+  "totalBytes": 9331932,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5859,24 +5859,24 @@
     },
     "r-107-kelly-drive-stone-wall": {
       "path": "assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
-      "bytes": 7852,
-      "triangles": 190,
+      "bytes": 21436,
+      "triangles": 1452,
       "compressed": true,
       "footprint": {
         "minX": -20,
         "maxX": 20,
-        "minZ": -0.25,
+        "minZ": -0.2789,
         "maxZ": 8.9991,
         "extentX": 40,
-        "extentZ": 9.2492,
+        "extentZ": 9.2781,
         "radius": 20,
         "centreX": 0,
-        "centreZ": 4.3746
+        "centreZ": 4.3601
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.lod0_hq.glb",
-        "bytes": 59904,
-        "triangles": 2208
+        "bytes": 21436,
+        "triangles": 1452
       }
     },
     "r-107-strawberry-mansion-bridge": {
@@ -5946,24 +5946,24 @@
     },
     "r-109-seekonk-riprap-bank": {
       "path": "assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
-      "bytes": 7516,
-      "triangles": 194,
+      "bytes": 22204,
+      "triangles": 1464,
       "compressed": true,
       "footprint": {
         "minX": -10,
         "maxX": 10,
-        "minZ": -2.4998,
+        "minZ": -2.6366,
         "maxZ": 5.9996,
         "extentX": 20,
-        "extentZ": 8.4994,
+        "extentZ": 8.6362,
         "radius": 10,
         "centreX": 0,
-        "centreZ": 1.7499
+        "centreZ": 1.6815
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.lod0_hq.glb",
-        "bytes": 89976,
-        "triangles": 3033
+        "bytes": 25672,
+        "triangles": 2328
       }
     },
     "r-109-swan-point-wooded-bluff": {
@@ -7440,24 +7440,24 @@
     },
     "r-15-canal-towpath-stone-wall": {
       "path": "assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
-      "bytes": 9088,
-      "triangles": 160,
+      "bytes": 27844,
+      "triangles": 1968,
       "compressed": true,
       "footprint": {
         "minX": -20,
         "maxX": 20,
-        "minZ": -1.1003,
+        "minZ": -1.1291,
         "maxZ": 7.7491,
         "extentX": 40,
-        "extentZ": 8.8494,
+        "extentZ": 8.8782,
         "radius": 20,
         "centreX": 0,
-        "centreZ": 3.3244
+        "centreZ": 3.31
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.lod0_hq.glb",
-        "bytes": 48588,
-        "triangles": 1497
+        "bytes": 27844,
+        "triangles": 1968
       }
     },
     "r-15-lambertville-riverfront-rowhouses": {
@@ -8188,24 +8188,24 @@
     },
     "r-170-basalt-riprap-canal-bank": {
       "path": "assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
-      "bytes": 6384,
-      "triangles": 216,
+      "bytes": 26128,
+      "triangles": 1780,
       "compressed": true,
       "footprint": {
         "minX": -10,
         "maxX": 10,
-        "minZ": -2.5006,
+        "minZ": -2.7949,
         "maxZ": 8.0004,
         "extentX": 20,
-        "extentZ": 10.501,
+        "extentZ": 10.7953,
         "radius": 10,
         "centreX": 0,
-        "centreZ": 2.7499
+        "centreZ": 2.6027
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.lod0_hq.glb",
-        "bytes": 88096,
-        "triangles": 2915
+        "bytes": 30404,
+        "triangles": 2834
       }
     },
     "r-170-twente-poplar-row": {

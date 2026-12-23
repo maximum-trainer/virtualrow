@@ -883,3 +883,46 @@ def canal_riprap_revetment():
     lawn = [box(40_000, 4_000, 900, (0, -4_100, 450))]
     return "r/149", "40000 x 8600 x 1900mm (canal rip-rap revetment)", [
         (_compound(rock), ROCK_GREY), (_compound(coping), BANK_COPING), (_compound(lawn), BANK_LAWN)]
+
+
+def _riprap(half, y_front, y_back, z_lo, z_top, rock_colour, lawn, seed, density=0.2):
+    """A rip-rap bank: a slope from the water's edge (y_front, z_lo) up to
+    (y_back, z_top), laid with boulders; the lawn behind."""
+    r = _rand(seed)
+    slope = [cq.Workplane("YZ").polyline([(y_front, z_lo), (y_front, z_lo + 300), (y_back, z_top), (y_back, z_lo)]).close()
+             .extrude(2 * half).val().translate((-half, 0, 0))]
+    n = int(2 * half / 1_000 * abs(y_front - y_back) / 1_000 * density * 4)
+    for k in range(n):
+        x = -half + 400 + (2 * half - 800) * r()
+        t = r()
+        y = y_front - 200 + (y_back - y_front + 400) * t
+        z = z_lo + 300 + (z_top - z_lo - 300) * t
+        rad = 250 + 350 * r()
+        slope.append(_frustum(rad, rad * (0.45 + 0.2 * r()), rad * 0.9, (x, y, z - rad * 0.35), n=5 + k % 3)
+                     .rotate((x, y, z), (x, y, z + 1), 360 * r()))
+    ly0, ly1, lz0, lz1 = lawn
+    return [(_compound(slope), rock_colour),
+            (box(2 * half, ly1 - ly0, lz1 - lz0, (0, (ly0 + ly1) / 2, (lz0 + lz1) / 2)), BANK_LAWN)]
+
+
+def seekonk_riprap_bank():
+    return "r/109", "20000 x 8500 x 1600mm (Seekonk rip-rap bank)", _riprap(
+        10_000, 2_500, -2_000, 0, 1_600, DUN_STONE, (-6_000, -2_000, 1_300, 1_600), 109)
+
+
+def basalt_riprap_canal_bank():
+    return "r/170", "20000 x 10500 x 2400mm (basalt rip-rap canal bank)", _riprap(
+        10_000, 2_500, -3_000, -900, 1_500, ROCK_GREY, (-8_000, -3_000, -200, 1_500), 170)
+
+
+def canal_towpath_stone_wall():
+    p = _bank_wall(20_000, 1_100, -750, 0, 2_500, (2_500, 2_750, -850, 850), (0, 2_700, -7_750, -4_750),
+                   DUN_STONE, 500, 1_500, 15)
+    p.append((box(40_000, 4_000, 2_400, (0, -2_750, 1_200)), DUN_STONE))      # the towpath behind
+    return "r/15", "40000 x 8850 x 2750mm (canal towpath stone wall)", p
+
+
+def kelly_drive_stone_wall():
+    p = _bank_wall(20_000, 250, -1_000, 0, 1_500, (1_500, 1_700, -1_100, 100), (0, 1_400, -9_000, -1_000),
+                   DUN_STONE, 500, 1_300, 107)
+    return "r/107", "40000 x 10100 x 1700mm (Kelly Drive stone wall)", p

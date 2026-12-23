@@ -2535,17 +2535,17 @@
     },
     "r-107-kelly-drive-stone-wall": {
       "path": "public/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
-      "bytesBefore": 8260,
-      "bytesAfter": 3744,
-      "trianglesBefore": 196,
-      "trianglesAfter": 190,
+      "bytesBefore": 433280,
+      "bytesAfter": 17588,
+      "trianglesBefore": 1452,
+      "trianglesAfter": 1452,
       "bounds": [
         -20000,
-        0,
-        -250,
+        -1.9984014443252818e-12,
+        -278.5436706542966,
         20000,
-        1700,
-        9000
+        1699.9999999999995,
+        8999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2586,17 +2586,17 @@
     },
     "r-109-seekonk-riprap-bank": {
       "path": "public/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
-      "bytesBefore": 7912,
-      "bytesAfter": 3040,
-      "trianglesBefore": 208,
-      "trianglesAfter": 194,
+      "bytesBefore": 381744,
+      "bytesAfter": 19000,
+      "trianglesBefore": 1464,
+      "trianglesAfter": 1464,
       "bounds": [
         -10000,
-        0,
-        -2500,
+        -4.440892098500626e-13,
+        -2637.1372070312495,
         10000,
-        1600,
-        6000
+        1794.6524658203118,
+        5999.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3555,17 +3555,17 @@
     },
     "r-15-canal-towpath-stone-wall": {
       "path": "public/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
-      "bytesBefore": 7896,
-      "bytesAfter": 4436,
-      "trianglesBefore": 160,
-      "trianglesAfter": 160,
+      "bytesBefore": 589760,
+      "bytesAfter": 23220,
+      "trianglesBefore": 1968,
+      "trianglesAfter": 1968,
       "bounds": [
         -20000,
-        0,
-        -1100,
+        -1.7208456881689926e-12,
+        -1129.1876220703118,
         20000,
-        2750,
-        7750
+        2749.9999999999995,
+        7749.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -5364,17 +5364,17 @@
     },
     "r-170-basalt-riprap-canal-bank": {
       "path": "public/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
-      "bytesBefore": 11504,
-      "bytesAfter": 5280,
-      "trianglesBefore": 216,
-      "trianglesAfter": 216,
+      "bytesBefore": 464860,
+      "bytesAfter": 22392,
+      "trianglesBefore": 1780,
+      "trianglesAfter": 1780,
       "bounds": [
         -10000,
-        -900,
-        -2500,
+        -900.0000000000005,
+        -2795.0266113281245,
         10000,
-        1500,
-        8000
+        1670.1971435546866,
+        7999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8498,17 +8498,17 @@
     },
     "r-107-kelly-drive-stone-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.lod0_hq.glb",
-      "bytesBefore": 168304,
-      "bytesAfter": 50396,
-      "trianglesBefore": 2208,
-      "trianglesAfter": 2208,
+      "bytesBefore": 433280,
+      "bytesAfter": 17588,
+      "trianglesBefore": 1452,
+      "trianglesAfter": 1452,
       "bounds": [
-        -20115.80859375,
-        -0.7049769163131714,
-        -250.01907348632812,
-        20022.619140625,
-        1949.1322021484375,
-        9189.8154296875
+        -20000,
+        -1.9984014443252818e-12,
+        -278.5436706542966,
+        20000,
+        1699.9999999999995,
+        8999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8549,17 +8549,17 @@
     },
     "r-109-seekonk-riprap-bank.lod0_hq": {
       "path": "public/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.lod0_hq.glb",
-      "bytesBefore": 231608,
-      "bytesAfter": 75472,
-      "trianglesBefore": 3033,
-      "trianglesAfter": 3033,
+      "bytesBefore": 398372,
+      "bytesAfter": 22140,
+      "trianglesBefore": 2328,
+      "trianglesAfter": 2328,
       "bounds": [
-        -10268.34765625,
-        -227.07733154296875,
-        -2638.3212890625,
-        10288.33203125,
-        2148.75,
-        6129.34423828125
+        -10000,
+        -4.440892098500626e-13,
+        -2637.1372070312495,
+        10000,
+        1794.6524658203118,
+        5999.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10147,17 +10147,17 @@
     },
     "r-15-canal-towpath-stone-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.lod0_hq.glb",
-      "bytesBefore": 118044,
-      "bytesAfter": 39560,
-      "trianglesBefore": 1497,
-      "trianglesAfter": 1497,
+      "bytesBefore": 589760,
+      "bytesAfter": 23220,
+      "trianglesBefore": 1968,
+      "trianglesAfter": 1968,
       "bounds": [
-        -20160.529296875,
-        -0.138932466506958,
-        -1100.3211669921875,
+        -20000,
+        -1.7208456881689926e-12,
+        -1129.1876220703118,
         20000,
-        3248.3935546875,
-        7901.091796875
+        2749.9999999999995,
+        7749.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10198,17 +10198,17 @@
     },
     "r-170-basalt-riprap-canal-bank.lod0_hq": {
       "path": "public/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.lod0_hq.glb",
-      "bytesBefore": 222376,
-      "bytesAfter": 73932,
-      "trianglesBefore": 2915,
-      "trianglesAfter": 2915,
+      "bytesBefore": 485168,
+      "bytesAfter": 26204,
+      "trianglesBefore": 2834,
+      "trianglesAfter": 2834,
       "bounds": [
-        -10293.529296875,
-        -1403.1790771484375,
-        -2864.412109375,
-        10333.8203125,
-        2047.631103515625,
-        8124.02978515625
+        -10000,
+        -900.0000000000005,
+        -2795.0266113281245,
+        10000,
+        1670.1971435546866,
+        7999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
