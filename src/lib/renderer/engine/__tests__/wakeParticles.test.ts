@@ -241,6 +241,26 @@ describe('wake-natural (graphics roadmap, phase 4)', () => {
     expect(WAKE_NATURAL_LIFETIME_SEC).toBeLessThan(WAKE_LIFETIME_SEC_DEFAULT);
   });
 
+  it('pulls the stern pair in to the hull with the flag on: one narrow streak, not two lines', async () => {
+    // A single scull's stern is about 0.1 m wide; at ±0.45 m the pair drew
+    // two pale lines 0.9 m apart behind it (reports/gfx/pd-*, phone-chase-medium).
+    const { wakeHalfWidthMetres, WAKE_HALF_WIDTH_METRES, WAKE_NATURAL_HALF_WIDTH_METRES } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags;
+    expect(wakeHalfWidthMetres(undefined)).toBe(WAKE_HALF_WIDTH_METRES);
+    expect(wakeHalfWidthMetres(on)).toBe(WAKE_NATURAL_HALF_WIDTH_METRES);
+    expect(WAKE_NATURAL_HALF_WIDTH_METRES).toBeLessThanOrEqual(0.1);
+    const s = createWakeState(undefined, 1, undefined, WAKE_NATURAL_HALF_WIDTH_METRES);
+    updateWake(s, 0, 0, 0, true, s.spawnIntervalSec);
+    const xs = live(s).map((p) => p.x).sort((a, b) => a - b);
+    expect(xs).toHaveLength(2);
+    expect(xs[1]! - xs[0]!).toBeCloseTo(2 * WAKE_NATURAL_HALF_WIDTH_METRES, 5);
+    const wide = createWakeState();
+    updateWake(wide, 0, 0, 0, true, wide.spawnIntervalSec);
+    const wx = live(wide).map((p) => p.x).sort((a, b) => a - b);
+    expect(wx[1]! - wx[0]!).toBeCloseTo(2 * WAKE_HALF_WIDTH_METRES, 5);
+  });
+
   it('compiles the flag into the wake shader, which thins each patch when it is on', async () => {
     const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
