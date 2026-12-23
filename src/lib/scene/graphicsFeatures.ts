@@ -90,6 +90,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'landmark-clear',
   'venue-facing',
   'lake-clear',
+  'bank-ashore',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -686,6 +687,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'bank-ashore': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'experimental',
+    summary: 'A bank landmark or course furniture that lands in the drawn water is moved out onto land instead of dropped: on wide, irregular rivers the venue and the finish tower stay',
+  },
   'lake-clear': {
     minTier: 'basic',
     phase: 3,
@@ -853,6 +860,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'landmark-clear': partial['landmark-clear'] === true,
   'venue-facing': partial['venue-facing'] === true,
   'lake-clear': partial['lake-clear'] === true,
+  'bank-ashore': partial['bank-ashore'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

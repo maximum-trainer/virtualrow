@@ -294,6 +294,34 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('bank-ashore: moves a bank item standing in the drawn water out onto land; off, it is dropped', () => {
+    // The measured shore says 30 m; the water drawn reaches 80 m either side.
+    const drawn = { contains: (x: number) => Math.abs(x) < 80 };
+    const boathouse = () => [{ id: 'r-153-newell-boathouse' as never, progress: 0.5, side: 'left' as const, kind: 'furniture' as const }];
+    const place = (bankAshore: boolean) => placeCourse(input({
+      extraFurniture: boathouse,
+      waterEdgesForProgress: () => ({ left: 30, right: 30 }),
+      rejectOnWater: drawn,
+      bankAshore,
+    }));
+    const off = place(false);
+    expect(off.sceneryInstanceMats.get('r-153-newell-boathouse') ?? []).toHaveLength(0);
+    const droppedOff = off.rejectedOnWater;
+    expect(droppedOff).toBeGreaterThan(0);
+    releaseTelemetry();
+    const on = place(true);
+    const [m] = on.sceneryInstanceMats.get('r-153-newell-boathouse') ?? [];
+    expect(m).toBeDefined();
+    expect(drawn.contains(m![12]!)).toBe(false);
+    expect(m![12]!).toBeLessThan(-80);
+    expect(m![14]!).toBeCloseTo(-1000, 0);
+    // The course's own bank furniture (posts, the finish tower) comes ashore
+    // too; only what is not placed on a bank (a waterside or afloat piece)
+    // is still dropped.
+    expect(on.rejectedOnWater).toBeLessThan(droppedOff - 1);
+    releaseTelemetry();
+  });
+
   it('clads an authored kit building in its material with kit-textured, not without', () => {
     const glbs = [{ id: 'd-gb-01-terrace-brick', instances: [{ position: [10, 0, -50] as [number, number, number], rotationY: 0, scale: 1 }] }];
     const plain = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));
