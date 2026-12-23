@@ -3475,7 +3475,14 @@ alias. What is left of the look at mid-distance is the reflection
 itself being sharp; softening it needs a blurred reflection there, which
 is a larger change to judge by eye. Calming the reflection normal harder at
 distance with the spectrum on (`water-far-calm` to 0.2 instead of 0.35,
-lab spec6) changed nothing visible, so it was not kept. Lakes get it too: the lake pass is the
+lab spec6) changed nothing visible, so it was not kept. Nor did calming the
+mirrored scenery's rays (SSR and panorama, spec7) or the spectrum's own
+slope past 12 m (spec8): about 1 grey level each. Looked at again, the
+swirls sit 5-15 m from the chase camera, around the boat, where nothing
+is filtered or calmed: they are the 4-7 m waves themselves mirroring a
+smooth sky. Whether that reads better or worse than the trains is a
+call to make by eye (gallery milestone 149, `reports/gfx/spec5/b/`
+against `reports/gfx/spec1/a/`), not a defect to fix. Lakes get it too: the lake pass is the
 `waterPass` that `waterMotion` connects (lab speclake, route 1: +0.08
 ms). Not yet agreed with the
 #1600-#1602 owners; raise it with them before it goes to `dev`.
