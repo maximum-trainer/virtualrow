@@ -113,8 +113,17 @@ describe('flat scenery cost along Charles (#727)', () => {
     const resident: { at: number; bytes: number }[] = [];
     for (distance = 0; distance <= total; distance += 250) {
       await settle();
+      // One whole cascade cycle, read frame by frame: a single frame now and
+      // then redraws an extra cascade (626076 against a steady 411692 at
+      // 3000 m), wherever in the cycle. The stop's cost is the cycle's median.
+      const cycleShadows: number[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        renderer._frameOnce();
+        await new Promise((r) => setTimeout(r, 0));
+        cycleShadows.push(renderer._telemetry.renderStats.shadowTriangles);
+      }
       const s = renderer._telemetry.renderStats;
-      shadows.push(s.shadowTriangles);
+      shadows.push(median(cycleShadows));
       drawn.push(s.triangles);
       resident.push({ at: distance, bytes: s.residentMeshBytes });
     }
