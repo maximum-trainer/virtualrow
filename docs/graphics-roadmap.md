@@ -3460,6 +3460,13 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### One streak behind the stern (`wake-natural`, 2026-12-23)
+
+Live phone captures still showed two pale lines behind the shell. Pass
+skips (pd-*) put them on the wake, not the puddles: the stern pair
+spawned at +/-0.45 m, a hull's width four times over. With the flag it
+spawns at +/-0.08 m, and the wash is one narrow streak (mo7).
+
 ### The sky's horizon, off centre (`sky-offcentre-ray`, 2026-12-23)
 
 A live capture of every shot (mo6) showed a hard band of saturated
