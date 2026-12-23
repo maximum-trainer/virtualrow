@@ -1636,6 +1636,12 @@ the largest, 364 triangles, 9.8 KB, shipped as every rung since flat
 facets gain nothing from a finer mesh. The demo course plants no
 boulders and route 1's nearest stands 170 m off the line, so its look is
 checked by silhouette only; GPU level there (1.40 ms).
+The lily-pad raft (`f27`), fused discs 80 mm thick with 0.4 m ellipsoid
+buds (6,936 triangles), became eighteen 15 mm leaves each with its V
+slit and two flat-star flowers, ~1,000 triangles, 16 KB. Its nearest
+instance on route 1 is 185 m out, so again judged from the build alone.
+A course with boulders or lilies near the line would let the lab show
+both; none of the recorded fixtures has one.
 
 The lab can now frame a named model (`GFX_FOCUS=<id>`, 2026-12-23): it
 parks the boat where the route passes closest to one of the model's
