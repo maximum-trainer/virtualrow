@@ -3825,8 +3825,9 @@ one stone box: from the water, a flat brown wall under the deck. Under
 `kit-bridge-detail` it is masonry, a pale plinth, dressed quoins, four
 projecting courses, a string course and a coping, in the same envelope;
 144 triangles. Lab abut1 at the Eliot Bridge: the quoins and plinth frame
-the wall; GPU level. Head-on the courses barely show; a paler course
-colour would, at the risk of stripes.
+the wall; GPU level. Head-on the courses first barely showed; in the
+pale dressed stone, thinner and 50 mm prouder (abut3), they read as
+faint course lines, not stripes.
 A stone toe along the embankment's batters (0.7 m kerb, 32 triangles)
 was tried the same day and dropped: at the bridge in abut2 it showed as
 a faint line at most, hidden by the bank's grass margin, and it would

@@ -127,7 +127,7 @@ def _c25_natural():
             p.append((box(700, 700, h, (sx * (L / 2 - 350), sy * (L / 2 - 350), top - h / 2)), COPING))  # quoins
     for k in range(1, 5):
         z = -UNIT_H + plinth + k * (h - plinth) / 5.6
-        p.append((box(L - 180, L - 180, 70, (0, 0, z)), ABUT_STONE))                  # projecting courses
+        p.append((box(L - 100, L - 100, 50, (0, 0, z)), COPING))                      # projecting courses, dressed
     p.append((box(L + 100, L + 100, 220, (0, 0, top - 520)), COPING))                 # string course
     p.append((box(L + 300, L + 300, 300, (0, 0, -150)), COPING))                      # coping
     return "c", "10000 x 10200 x 6000mm", p
