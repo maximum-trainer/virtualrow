@@ -860,7 +860,8 @@ const main = async () => {
       if (!far) continue;
       written += 1;
       if (!dryRun) await io.write(path.join(ROOT, 'public', 'assets', `${base}${FAR_SUFFIX}`), far);
-      const ridge = buildStripRidgeDocument(source);
+      // `treeline-ridge`: for the treeline builds only; the kit folder lists its rungs in the manifest.
+      const ridge = base.startsWith('backdrop/') ? buildStripRidgeDocument(source) : null;
       if (ridge && !dryRun) await io.write(path.join(ROOT, 'public', 'assets', `${base}${RIDGE_SUFFIX}`), ridge);
     }
   }

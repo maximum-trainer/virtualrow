@@ -108,10 +108,12 @@ export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
 /**
  * `treeline-ridge` — the treeline strip's own far rung: one wood edge whose
  * top follows its crowns (`stripRidge` in scripts/build-scenery-far.mjs),
- * not the row of equal crowns `treeline-far` draws.
+ * not the row of equal crowns `treeline-far` draws. Built for the treeline
+ * builds in `backdrop/` (`kit-treeline`, `treeline-cards`); the plain kit
+ * strip keeps its crowns.
  */
-export const ownFarSuffix = (id: string, ridge: boolean): '.far' | '.far-ridge' =>
-  ridge && id === 'f45-treeline-strip' ? '.far-ridge' : '.far';
+export const ownFarSuffix = (id: string, dir: string, ridge: boolean): '.far' | '.far-ridge' =>
+  ridge && id === 'f45-treeline-strip' && dir.startsWith('backdrop/') ? '.far-ridge' : '.far';
 
 export const farRungSuffix = (dir: string, farCards: boolean): '.far' | '.far-cards' =>
   farCards && dir === 'flora/tree-cards' ? '.far-cards' : '.far';
