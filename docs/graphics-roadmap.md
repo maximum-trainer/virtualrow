@@ -3859,7 +3859,7 @@ building there was drawn as well, from the generic `tier-d-osm` kit. On
 the Charles a long generic block stood on Newell Boat House's footprint
 at the waterline and hid the boathouse. Behind `landmark-clear`
 (experimental, from basic) an OSM kit building whose centre lies inside a
-placed tier-R bank model's footprint is not drawn (`landmarkClear.ts`).
+placed tier-R bank model's footprint rectangle (turned with it, not its circle, so a long treeline or riprap keeps the houses beside it) is not drawn (`landmarkClear.ts`).
 Lab lc1: the boathouse shows; one instance fewer, GPU level (2.84 ms).
 Newell's own model (a plain brick box under a beige roof) is next.
 
