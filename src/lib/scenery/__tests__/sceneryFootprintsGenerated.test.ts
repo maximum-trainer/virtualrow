@@ -70,3 +70,13 @@ describe('footprintReachFor (bank-grass)', () => {
     }
   });
 });
+
+describe('footprintReachFor (bank-berm)', () => {
+  it('is the water-side extent (maxZ) for a water-facing strip, its half-depth without a footprint', async () => {
+    const { footprintReachFor, footprintHalfDepthFor, WATER_FACING_STRIP_IDS, BUILT_IN_FOOTPRINT_LOOKUP } = await import('../sceneryFootprints');
+    expect([...WATER_FACING_STRIP_IDS]).toContain('f49-grassy-berm');
+    expect(footprintReachFor('f49-grassy-berm', BUILT_IN_FOOTPRINT_LOOKUP)).toBeCloseTo(1.5, 3);
+    expect(footprintHalfDepthFor('f49-grassy-berm', BUILT_IN_FOOTPRINT_LOOKUP)).toBeGreaterThan(2.5);
+    expect(footprintReachFor('f49-grassy-berm', () => null)).toBe(footprintHalfDepthFor('f49-grassy-berm', () => null));
+  });
+});

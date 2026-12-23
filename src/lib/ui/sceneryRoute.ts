@@ -857,7 +857,6 @@ export function* engineRouteSteps(
         rotationY: p.rotationY,
         scale: p.scale,
         ...(p.leanRad ? { leanRad: p.leanRad } : {}),
-        ...(p.scaleY !== undefined ? { scaleY: p.scaleY } : {}),
       });
       grouped.set(p.id, list);
     }

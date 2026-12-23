@@ -706,6 +706,25 @@ def f48():
     parts.append((blades, GRASS))
     return "f", "4200 x 1000 x 900mm (tiles)", parts
 
+def f49():
+    # grassy berm (`bank-berm`): the low grass bank a river keeps at its
+    # edge, so flat land does not meet the water flush. An 8 m tile laid end
+    # to end (7.6 m spacing overlaps the joints). The water side is -Y (the
+    # axis swap turns it to +Z, which placement faces at the water): a toe
+    # 0.25 m under the water, a wet-earth band to 0.15 m, a grass slope to a
+    # rounded 0.6 m crest and a long back slope sinking under the ground.
+    # Keep the profile in step with BERM_PROFILE_M in waterlineMargin.ts.
+    parts=[]
+    earth=[(-1500,-250),(-1100,150),(-1000,150),(-800,-250)]
+    grass=[(-1000,150),(-700,420),(-350,560),(0,600),(400,570),
+           (1100,380),(2000,120),(2600,-100),(2600,-250),(-800,-250)]
+    def strip(pts):
+        return (cq.Workplane("YZ").polyline(pts).close().extrude(8000)
+                .translate((-4000,0,0)))
+    parts.append((strip(earth), WETBAND))
+    parts.append((strip(grass), GRASSLIP))
+    return "f", "8000 x 4100 x 600mm (tiles)", parts
+
 def f47():  # distant town skyline 100x20x35
     p=[]; random.seed(62)
     for i in range(16):

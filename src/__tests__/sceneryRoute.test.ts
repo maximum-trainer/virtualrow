@@ -839,28 +839,42 @@ describe('toEngineRoute (regional-trees)', () => {
   });
 });
 
-// `bank-berm` — a low earth bank (f01 at 0.3 of its height) along the bare
-// and wooded runs, so the land does not meet the water flush.
+// `bank-berm` — a grassy berm (f49) along the bare and wooded runs, its
+// toe at the waterline, so the land does not meet the water flush.
 describe('toEngineRoute (bank-berm)', () => {
-  const berm = (r: ReturnType<typeof toEngineRoute>) =>
-    (r?.sceneryGlbs ?? []).find((g) => g.id === 'f01-bank-earth-cut')?.instances ?? [];
+  const ids = (r: ReturnType<typeof toEngineRoute>, id: string) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances ?? [];
+  // Along the x axis at the equator: the banks are at ±z.
   const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+  // A 40 m river: a narrower one's banks lie in the racing corridor, where nothing stands.
+  const wide = {
+    waterWidthMeters: 40, segmentProfiles: [], elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+  } as unknown as Parameters<typeof toEngineRoute>[1];
 
-  it('lays berm tiles along both banks, squashed to a low bank', () => {
-    const before = berm(toEngineRoute(long(), null, 'medium')).length;
-    const pieces = berm(toEngineRoute(long(), null, 'medium', null, { bankBerm: true }));
-    expect(pieces.length).toBeGreaterThan(before + 40);
-    const added = pieces.filter((i) => i.scaleY !== undefined);
-    expect(added.length).toBeGreaterThan(40);
-    for (const i of added) expect(i.scaleY!).toBeCloseTo(i.scale * 0.3, 9);
-    const zs = added.map((i) => i.position[2]);
-    expect(Math.min(...zs)).toBeLessThan(0);
-    expect(Math.max(...zs)).toBeGreaterThan(0);
+  it('lays berm tiles along both banks, their water edge just past the waterline', () => {
+    expect(ids(toEngineRoute(long(), wide, 'medium'), 'f49-grassy-berm')).toEqual([]);
+    const pieces = ids(toEngineRoute(long(), wide, 'medium', null, { bankBerm: true }), 'f49-grassy-berm');
+    expect(pieces.length).toBeGreaterThan(40);
+    const zs = pieces.map((i) => Math.abs(i.position[2]));
+    // Every tile at one distance from the centre line, on both sides: the
+    // waterline (20 m) plus its 1.5 m water-side reach less its 0.25 m toe.
+    for (const z of zs) expect(z).toBeCloseTo(21.25, 6);
+    expect(pieces.some((i) => i.position[2] < 0) && pieces.some((i) => i.position[2] > 0)).toBe(true);
+    // At the water level, plus what the bank's relief ramp gives 1.25 m in
+    // (the route's own relief, a few tenths of a metre here).
+    expect(Math.max(...pieces.map((i) => Math.abs(i.position[1])))).toBeLessThan(0.25);
   });
 
-  it('leaves everything else as it was', () => {
+  it('stands the grass margin on the crest', () => {
+    const plain = ids(toEngineRoute(long(), wide, 'medium', null, { bankGrass: true }), 'f48-grass-margin');
+    const both = ids(toEngineRoute(long(), wide, 'medium', null, { bankGrass: true, bankBerm: true }), 'f48-grass-margin');
+    expect(both.length).toBe(plain.length);
+    expect(both.every((i, k) => i.position[1] > plain[k]!.position[1] + 0.3)).toBe(true);
+  });
+
+  it('leaves every other model as it was', () => {
     const rest = (r: ReturnType<typeof toEngineRoute>) =>
-      JSON.stringify((r?.sceneryGlbs ?? []).map((g) => ({ id: g.id, instances: g.instances.filter((i) => i.scaleY === undefined || g.id !== 'f01-bank-earth-cut') })));
-    expect(rest(toEngineRoute(long(), null, 'medium', null, { bankBerm: true }))).toBe(rest(toEngineRoute(long(), null, 'medium')));
+      JSON.stringify((r?.sceneryGlbs ?? []).filter((g) => g.id !== 'f49-grassy-berm'));
+    expect(rest(toEngineRoute(long(), wide, 'medium', null, { bankBerm: true }))).toBe(rest(toEngineRoute(long(), wide, 'medium')));
   });
 });

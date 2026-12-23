@@ -447,7 +447,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     minTier: 'basic',
     phase: 2,
     status: 'experimental',
-    summary: 'A low earth bank along the bare and wooded waterline, so the land does not meet the water flush, as if the river were in flood',
+    summary: 'A low grassy berm along the bare and wooded waterline, so the land does not meet the water flush, as if the river were in flood',
   },
   'kit-weathering': {
     minTier: 'low',

@@ -10656,6 +10656,23 @@
       ],
       "simplified": false,
       "boundsDrift": 0
+    },
+    "f49-grassy-berm": {
+      "path": "public/assets/scenery/tier-f/f49-grassy-berm.glb",
+      "bytesBefore": 10036,
+      "bytesAfter": 17132,
+      "trianglesBefore": 48,
+      "trianglesAfter": 48,
+      "bounds": [
+        -4000,
+        -250.00000000000028,
+        -2599.9999999999995,
+        4000,
+        599.9999999999999,
+        1499.9999999999998
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

@@ -80,11 +80,26 @@ export const footprintHalfDepthFor = (modelId: string, lookup: FootprintLookup |
 export const ALONG_BANK_STRIP_IDS: ReadonlySet<string> = new Set(['f48-grass-margin']);
 
 /**
- * How far a placed model reaches toward the water: its half-depth for a
- * strip laid along the bank ({@link ALONG_BANK_STRIP_IDS}), else its radius.
+ * `bank-berm` — strips laid along the bank whose shape is not the same both
+ * sides: the grassy berm's long back slope runs inland. Placement faces a
+ * model's +Z at the water, so it reaches the water by its footprint's maxZ.
  */
-export const footprintReachFor = (modelId: string, lookup: FootprintLookup | null | undefined): number =>
-  ALONG_BANK_STRIP_IDS.has(modelId) ? footprintHalfDepthFor(modelId, lookup) : footprintRadiusFor(modelId, lookup);
+export const WATER_FACING_STRIP_IDS: ReadonlySet<string> = new Set(['f49-grassy-berm']);
+
+/**
+ * How far a placed model reaches toward the water: its water-side extent
+ * for a {@link WATER_FACING_STRIP_IDS} strip, its half-depth for a strip
+ * laid along the bank ({@link ALONG_BANK_STRIP_IDS}), else its radius.
+ */
+export const footprintReachFor = (modelId: string, lookup: FootprintLookup | null | undefined): number => {
+  if (WATER_FACING_STRIP_IDS.has(modelId)) {
+    const maxZ = lookup?.(modelId)?.maxZ ?? NaN;
+    if (Number.isFinite(maxZ) && maxZ > 0) return maxZ;
+  }
+  return ALONG_BANK_STRIP_IDS.has(modelId) || WATER_FACING_STRIP_IDS.has(modelId)
+    ? footprintHalfDepthFor(modelId, lookup)
+    : footprintRadiusFor(modelId, lookup);
+};
 
 export const footprintLookupFromManifest = (
   manifest: SceneryManifest | null | undefined,
