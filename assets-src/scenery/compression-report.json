@@ -2807,17 +2807,17 @@
     },
     "r-116-regatta-point-finish-tower": {
       "path": "public/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
-      "bytesBefore": 13804,
-      "bytesAfter": 7260,
-      "trianglesBefore": 308,
-      "trianglesAfter": 268,
+      "bytesBefore": 523276,
+      "bytesAfter": 26544,
+      "trianglesBefore": 1796,
+      "trianglesAfter": 1796,
       "bounds": [
         -3400,
-        0,
-        -3400,
+        -177.11940002441472,
+        -3399.9999999999964,
         4350,
-        17500,
-        3400
+        17499.999999999996,
+        3400.0000000000023
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8702,17 +8702,17 @@
     },
     "r-116-regatta-point-finish-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.lod0_hq.glb",
-      "bytesBefore": 80776,
-      "bytesAfter": 25028,
-      "trianglesBefore": 980,
-      "trianglesAfter": 980,
+      "bytesBefore": 523276,
+      "bytesAfter": 26544,
+      "trianglesBefore": 1796,
+      "trianglesAfter": 1796,
       "bounds": [
         -3400,
-        -2.7284841053187847e-12,
-        -3400,
+        -177.11940002441472,
+        -3399.9999999999964,
         4350,
-        17500,
-        3400
+        17499.999999999996,
+        3400.0000000000023
       ],
       "simplified": false,
       "boundsDrift": 0
