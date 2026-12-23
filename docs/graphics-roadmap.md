@@ -3852,6 +3852,16 @@ looked: the lab JSON now records each venue placement (`scenery.composed`)
 and `GFX_ORBIT` swings the camera, so chase with `GFX_ORBIT=60` at 0.469
 frames it (dun8/dun9). GPU level (1.69 ms both).
 
+### The Charles venue's Harvard house (2026-12-23)
+
+`r-153-harvard-house-tower`, the venue's generic Harvard house (its name
+too ambiguous for `snap-osm.mjs` to put on one building), was a windowless
+salmon box with a white cap, large on the left of `bow-crew-midday`.
+Dunster's recipe is now `_harvard_house` (width, tower position, cap):
+this one is 30 m long, its tower rising from the roof under a blue cupola
+as on Lowell House, so it does not read as a second Dunster. 9.1k tris,
+97 KB (was 13.8 KB); `bow-crew-midday` 4.03 to 4.05 ms (ch1/ch2).
+
 ### Lamps lit at dusk (`town-furniture`, 2026-12-23)
 
 The town lamp's lantern glass lights with the same hour glow as the
