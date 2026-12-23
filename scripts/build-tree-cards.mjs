@@ -28,6 +28,7 @@ import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
 import { GRASS_TUFT_URI, paintGrassTuft } from './tree-cards/grassTuft.mjs';
+import { PAPYRUS_URI, paintPapyrus } from './tree-cards/papyrus.mjs';
 import { quadMesh, reedClump } from './tree-cards/reedGen.mjs';
 import { BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from './tree-cards/leafAtlas.mjs';
 
@@ -234,6 +235,39 @@ export const REEDS = {
     shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 2.2] }, minShare: 0.48 },
     rungs: { '': 28, '.lod0_hq': 48 },
   },
+  // `regional-reeds`: the fringe by climate, each over the same CAD mat.
+  // Giant cane: tall, narrow, buff plumes.
+  'f03-bank-reed-margin-cane': {
+    blade: '#5E7A46',
+    plume: '#C8BC9A',
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 1.4] }, minShare: 0.55, widthShare: 0.18 },
+    rungs: { '': 30, '.lod0_hq': 50 },
+  },
+  // Cattails: broad blades, the dark brown heads in the plume's place.
+  'f03-bank-reed-margin-cattail': {
+    blade: '#5E7A46',
+    plume: '#6E5A42',
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-2.0, 1.8] }, minShare: 0.5, widthShare: 0.26 },
+    rungs: { '': 28, '.lod0_hq': 48 },
+  },
+  // Papyrus: bare stems under starburst umbels, its own texture (`papyrus.mjs`).
+  'f03-bank-reed-margin-papyrus': {
+    blade: '#5E7A46',
+    texture: PAPYRUS_URI,
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 1.5] }, minShare: 0.6, plumes: false, fullTexture: true, widthShare: 0.75 },
+    rungs: { '': 18, '.lod0_hq': 30 },
+  },
+  // Tussock sedge: low, dense, blades only, the grass margin's tuft texture.
+  'f03-bank-reed-margin-tussock': {
+    blade: '#8A9A5E',
+    texture: GRASS_TUFT_URI,
+    keepBelowMm: 160,
+    shape: { extent: { x: [-3.8, 3.8], z: [-1.9, 1.5] }, minShare: 0.55, plumes: false, fullTexture: true, widthShare: 0.9 },
+    rungs: { '': 26, '.lod0_hq': 40 },
+  },
   // A reed stand: the e11 treatment for twelve 22 mm straw stems.
   'f20-reed-stand': { blade: '#5E7A46', plume: '#C8BC9A', shape: { radius: 0.45 }, rungs: { '': 8, '.lod0_hq': 14 } },
   // `bank-grass` — the grass margin: a 4.2 m strip of blades, no plumes,
@@ -374,6 +408,10 @@ const main = async () => {
   await sharp(Buffer.from(tuft.data), { raw: { width: tuft.width, height: tuft.height, channels: 4 } })
     .png({ compressionLevel: 9, palette: false })
     .toFile(path.join(OUT, GRASS_TUFT_URI));
+  const papyrus = paintPapyrus(256);
+  await sharp(Buffer.from(papyrus.data), { raw: { width: papyrus.width, height: papyrus.height, channels: 4 } })
+    .png({ compressionLevel: 9, palette: false })
+    .toFile(path.join(OUT, PAPYRUS_URI));
   const coverage = [0, 1, 2, 3, 4, 5, 6, 7, 11].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
   console.log(`atlas  ${path.relative(ROOT, ATLAS)}  coverage per tile ${coverage}`);
 

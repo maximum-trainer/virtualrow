@@ -7629,6 +7629,142 @@
       "simplified": false,
       "boundsDrift": 0
     },
+    "f03-bank-reed-margin-cane": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cane.glb",
+      "bytesBefore": 316896,
+      "bytesAfter": 19168,
+      "trianglesBefore": 1044,
+      "trianglesAfter": 1044,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        4374.948730468749,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cane.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cane.lod0_hq.glb",
+      "bytesBefore": 318264,
+      "bytesAfter": 19424,
+      "trianglesBefore": 1116,
+      "trianglesAfter": 1116,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        4374.948730468749,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cattail": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cattail.glb",
+      "bytesBefore": 386576,
+      "bytesAfter": 20620,
+      "trianglesBefore": 1232,
+      "trianglesAfter": 1232,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2033.471557617187,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cattail.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cattail.lod0_hq.glb",
+      "bytesBefore": 386576,
+      "bytesAfter": 20620,
+      "trianglesBefore": 1232,
+      "trianglesAfter": 1232,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2033.471557617187,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-papyrus": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-papyrus.glb",
+      "bytesBefore": 257224,
+      "bytesAfter": 15780,
+      "trianglesBefore": 1108,
+      "trianglesAfter": 864,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2972.0666503906245,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-papyrus.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-papyrus.lod0_hq.glb",
+      "bytesBefore": 288956,
+      "bytesAfter": 22896,
+      "trianglesBefore": 2830,
+      "trianglesAfter": 2830,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2972.0666503906245,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-tussock": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-tussock.glb",
+      "bytesBefore": 282028,
+      "bytesAfter": 18700,
+      "trianglesBefore": 1092,
+      "trianglesAfter": 1092,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        1123.2774658203118,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-tussock.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-tussock.lod0_hq.glb",
+      "bytesBefore": 282028,
+      "bytesAfter": 18700,
+      "trianglesBefore": 1092,
+      "trianglesAfter": 1092,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        1123.2774658203118,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "f04-bank-masonry-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f04-bank-masonry-wall.lod0_hq.glb",
       "bytesBefore": 229980,

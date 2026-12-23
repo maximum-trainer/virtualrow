@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9684872,
+  "totalBytes": 9771212,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3942,6 +3942,94 @@
         "path": "assets/scenery/tier-f/f02-bank-shingle-shelf.lod0_hq.glb",
         "bytes": 4188,
         "triangles": 24
+      }
+    },
+    "f03-bank-reed-margin-cane": {
+      "path": "assets/scenery/tier-f/f03-bank-reed-margin-cane.glb",
+      "bytes": 22428,
+      "triangles": 1044,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.2,
+        "maxX": 4.2,
+        "minZ": -2.5002,
+        "maxZ": 2.5002,
+        "extentX": 8.4,
+        "extentZ": 5.0005,
+        "radius": 4.2,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f03-bank-reed-margin-cane.lod0_hq.glb",
+        "bytes": 22704,
+        "triangles": 1116
+      }
+    },
+    "f03-bank-reed-margin-cattail": {
+      "path": "assets/scenery/tier-f/f03-bank-reed-margin-cattail.glb",
+      "bytes": 24404,
+      "triangles": 1232,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.2,
+        "maxX": 4.2,
+        "minZ": -2.5002,
+        "maxZ": 2.5002,
+        "extentX": 8.4,
+        "extentZ": 5.0005,
+        "radius": 4.2,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f03-bank-reed-margin-cattail.lod0_hq.glb",
+        "bytes": 24404,
+        "triangles": 1232
+      }
+    },
+    "f03-bank-reed-margin-papyrus": {
+      "path": "assets/scenery/tier-f/f03-bank-reed-margin-papyrus.glb",
+      "bytes": 17936,
+      "triangles": 864,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.2,
+        "maxX": 4.2,
+        "minZ": -2.5002,
+        "maxZ": 2.5002,
+        "extentX": 8.4,
+        "extentZ": 5.0005,
+        "radius": 4.2,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f03-bank-reed-margin-papyrus.lod0_hq.glb",
+        "bytes": 26008,
+        "triangles": 2830
+      }
+    },
+    "f03-bank-reed-margin-tussock": {
+      "path": "assets/scenery/tier-f/f03-bank-reed-margin-tussock.glb",
+      "bytes": 21572,
+      "triangles": 1092,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.2,
+        "maxX": 4.2,
+        "minZ": -2.5002,
+        "maxZ": 2.5002,
+        "extentX": 8.4,
+        "extentZ": 5.0005,
+        "radius": 4.2,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f03-bank-reed-margin-tussock.lod0_hq.glb",
+        "bytes": 21572,
+        "triangles": 1092
       }
     },
     "f03-bank-reed-margin": {

@@ -630,6 +630,14 @@ describe('the map built form in the engine route (#765)', () => {
     expect(small(toEngineRoute(makeRoute(), null, 'medium', homes, { regionalRoofs: true })).sort()).toEqual([`${base}-hip`, `${base}-low`, `${base}-veranda`]);
   });
 
+  it('lines the water with its region\'s fringe (regional-reeds)', () => {
+    const ids = (r: ReturnType<typeof toEngineRoute>) => (r?.sceneryGlbs ?? []).map((g) => [g.id, g.instances.length] as const).filter(([id]) => id.startsWith('f03-'));
+    const plain = ids(toEngineRoute(makeRoute(), null, 'medium'));
+    expect(plain.map(([id]) => id)).toEqual(['f03-bank-reed-margin']);
+    // The test course is on the equator: papyrus, as many pieces.
+    expect(ids(toEngineRoute(makeRoute(), null, 'medium', undefined, { regionalReeds: true }))).toEqual([['f03-bank-reed-margin-papyrus', plain[0]![1]]]);
+  });
+
   it('turns and varies the mapped buildings (building-variety)', () => {
     const at = (r: ReturnType<typeof toEngineRoute>) =>
       (r?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-')).flatMap((g) => g.instances).find((i) => i.position[0] === 50 && i.position[2] === -100)!;
