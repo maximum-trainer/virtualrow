@@ -9,6 +9,7 @@
  */
 import type { FrameContext, Pass } from './frameGraph';
 import { computePipelineAsync } from './pipelineAsync';
+import { tierCapsFor } from './tierCaps';
 import {
   SPECTRUM_DOWNSAMPLE_WGSL,
   SPECTRUM_PACK_FLOATS,
@@ -31,8 +32,8 @@ export interface WaterSpectrum {
 const WORKGROUP = 8;
 const SMALLEST_MIP = 16;
 
-/** Texels a side: 256 (0.25 m) at high and up, 128 (0.5 m, still 3 texels to the shortest wave) below. */
-export const spectrumSizeFor = (tier: string | undefined): number => (tier === 'high' || tier === 'extra-high' ? 256 : 128);
+/** Texels a side of the tile, from `tierCaps` (#455 AC3: no inline tier strings). */
+export const spectrumSizeFor = (tier: string | undefined): number => tierCapsFor(tier ?? 'medium').waterSpectrumSize;
 
 export const createWaterSpectrum = (device: GPUDevice, tier: string | undefined): Promise<WaterSpectrum> => {
   const size = spectrumSizeFor(tier);
