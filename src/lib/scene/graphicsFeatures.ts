@@ -99,6 +99,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'regional-buildings',
   'building-variety',
   'regional-roofs',
+  'regional-reeds',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -695,6 +696,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'regional-reeds': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: "The waterline fringe grows the region's plants: giant cane in the Mediterranean, cattails in North America, papyrus in the tropics, tussock sedge in Australia",
+  },
   'regional-roofs': {
     minTier: 'basic',
     phase: 2,
@@ -925,6 +932,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'regional-buildings': partial['regional-buildings'] === true,
   'building-variety': partial['building-variety'] === true,
   'regional-roofs': partial['regional-roofs'] === true,
+  'regional-reeds': partial['regional-reeds'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

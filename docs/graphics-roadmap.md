@@ -4511,3 +4511,32 @@ form, keeps its own hip. Not seen in the app yet: of the lab's recorded
 courses only 72 (Sarasota) lies in such a climate, and it places no small
 homes. Checked with the generator's previews and the route test (an
 equatorial course now places hip, low and veranda homes).
+
+### `regional-reeds` — the waterline fringe by climate (2026-12-24, rd)
+
+After the grass margin, `f03-bank-reed-margin` is the most placed kit model
+(about 6,200 pieces across the lab's runs), and it was a northern
+Phragmites fringe on every course. The kit has four more on the same 8.4 m
+sedge mat (`f03_*` in `scenery_kit/tier_f.py`), each with a leaf-card
+build for `foliage-cards` (`REEDS` in `scripts/build-tree-cards.mjs`):
+
+| fringe | climates | cards |
+|---|---|---|
+| `-cane`, giant cane | Mediterranean, arid | 4.4 m, narrow blades, buff plumes |
+| `-cattail` | North America | 2 m, broad blades, brown heads |
+| `-papyrus` | tropical, southern Africa | 3 m, its own umbel texture (`tree-cards/papyrus.mjs`) |
+| `-tussock`, sedge | Australia, South America | 1.1 m, the grass tuft texture, no plumes |
+
+Other climates keep the Phragmites. Placement is untouched: the fringe's
+pieces are renamed when the course's scenery is grouped
+(`scenery/regionalReeds.ts`, behind `regional-reeds`). The draw distance and
+the evergreen list match the variants as they match the fringe.
+
+The first build drew the variants' CAD stems, which read as a palisade (the
+cane) and yellow stars (a tussock of solid fans); the fringe the rower sees
+is the card build, so the variants got theirs. With them, lab rd (aimed at
+a fringe piece; course 243 Rome, course 1 Boston, course 1 as Australia and
+as the tropics): a 4 m wall of cane on the Tiber, low tussock and papyrus
+umbels on the forced climates. Cattails differ least: the plume tile is
+coloured brown, but at rowing distance it reads as a reed. GPU p50 equal on
+all four shots (2.31, 3.10, 2.28, 2.36 ms).

@@ -566,3 +566,17 @@ MODELS.update({
     "d-osm-house-small-veranda": d_osm_house_small_veranda,
     "d-osm-residential-small-veranda": d_osm_residential_small_veranda,
 })
+
+# `regional-reeds` — the waterline fringe by climate (src/lib/scenery/regionalReeds.ts).
+from .tier_f import (  # noqa: E402
+    f03_cane,
+    f03_cattail,
+    f03_papyrus,
+    f03_tussock,
+)
+MODELS.update({
+    "f03-bank-reed-margin-cane": f03_cane,
+    "f03-bank-reed-margin-cattail": f03_cattail,
+    "f03-bank-reed-margin-papyrus": f03_papyrus,
+    "f03-bank-reed-margin-tussock": f03_tussock,
+})

@@ -1192,3 +1192,100 @@ def f50():  # distant townscape strip 100x20x14 (`ring-townscape`)
             if solids:
                 p.append((_compound(solids), colour))
     return "f", "100000 x 20000 x 14000mm (backdrop, tiles)", p
+
+
+# --- `regional-reeds`: the waterline fringe by climate ---------------------
+# f03 is a northern Phragmites fringe, and it lined every course in the world.
+# These keep its 8.4 m sedge mat, so pieces still overlap at every joint, and
+# change what stands in it: giant cane in the Mediterranean and the deserts,
+# cattails in North America, papyrus in the tropics, tussock sedge in
+# Australia (src/lib/scenery/regionalReeds.ts). Kit colours only.
+
+def _fringe_mat():
+    return (cq.Workplane("YZ").polyline([(-2500,0),(-1500,120),(1500,150),(2500,0)]).close()
+            .extrude(8400).translate((-4200,0,0)))
+
+def _stem(x, y, h, w, tilt, base=60):
+    r = cq.Workplane("XY").rect(w, w).extrude(h).translate((x, y, base))
+    return r.rotate((x, y, base), (1, 0, 0), tilt) if abs(tilt) > 4 else r
+
+def _join(a, b):
+    return b if a is None else a.union(b)
+
+def f03_cane():
+    """Giant cane (Arundo): tall sage stems in a dense wall, a strap leaf off
+    each, a buff plume on a few."""
+    from .palette import MARRAM
+    import random; random.seed(31)
+    parts = [(_fringe_mat(), MOSS)]
+    stems = leaves = plumes = None
+    for i in range(36):
+        x = random.uniform(-4000, 4000); y = random.uniform(-1800, 1400)
+        h = random.uniform(2400, 3800); tilt = random.uniform(-8, 8)
+        stems = _join(stems, _stem(x, y, h, 70, tilt))
+        z = 60 + h * random.uniform(0.45, 0.8); side = random.choice((-1, 1))
+        leaf = (cq.Workplane("XY").box(90, 700, 20).translate((x, y + side * 330, z))
+                .rotate((x, y, z), (1, 0, 0), side * 25))
+        leaves = _join(leaves, leaf)
+        if i % 4 == 0:
+            plumes = _join(plumes, cq.Workplane("XY").rect(160, 160).workplane(offset=600).rect(20, 20).loft()
+                           .translate((x, y, 60 + h)))
+    parts += [(stems, MARRAM), (leaves, GRASS), (plumes, REED_HEAD)]
+    return "f", "8400 x 5000 x 4400mm (tiles)", parts
+
+def f03_cattail():
+    """Cattails (Typha): flat green blades, and brown cigar heads on stalks."""
+    from .palette import MUDWET
+    import random; random.seed(37)
+    parts = [(_fringe_mat(), MOSS)]
+    blades = stalks = heads = None
+    for i in range(60):
+        x = random.uniform(-4000, 4000); y = random.uniform(-2200, 1800)
+        h = random.uniform(1000, 1900); tilt = random.uniform(-14, 14)
+        blades = _join(blades, (cq.Workplane("XY").rect(70, 18).extrude(h).translate((x, y, 60))
+                                .rotate((x, y, 60), (1, 0, 0), tilt)))
+        if i % 3 == 0:
+            sh = h + random.uniform(-100, 250)
+            stalks = _join(stalks, _stem(x + 60, y, sh, 30, 0))
+            heads = _join(heads, cq.Workplane("XY").box(90, 90, 300).translate((x + 60, y, 60 + sh - 260)))
+    parts += [(blades, GRASS), (stalks, REED), (heads, MUDWET)]
+    return "f", "8400 x 5000 x 2200mm (tiles)", parts
+
+def f03_papyrus():
+    """Papyrus: bare green stems, each crowned with a flat umbel."""
+    from .palette import HEDGE
+    import random; random.seed(41)
+    parts = [(_fringe_mat(), MOSS)]
+    stems = umbels = None
+    for i in range(32):
+        x = random.uniform(-4000, 4000); y = random.uniform(-1800, 1500)
+        h = random.uniform(1500, 2700); tilt = random.uniform(-10, 10)
+        stems = _join(stems, _stem(x, y, h, 45, tilt))
+        umbel = (cq.Workplane("XY").rect(60, 60).workplane(offset=260).rect(620, 620).loft()
+                 .translate((x, y, 60 + h - 40)))
+        if abs(tilt) > 4:
+            umbel = umbel.rotate((x, y, 60), (1, 0, 0), tilt)
+        umbels = _join(umbels, umbel)
+    parts += [(stems, GRASS), (umbels, HEDGE)]
+    return "f", "8400 x 5000 x 3000mm (tiles)", parts
+
+def f03_tussock():
+    """Tussock sedge (Lomandra, Carex): low fountains of fine leaves, sage
+    and straw, in clumps along the water. Each clump is three crossed fans
+    with a ragged, spiky top edge."""
+    from .palette import MARRAM
+    import math, random; random.seed(43)
+    parts = [(_fringe_mat(), MOSS)]
+    sage, straw = [], []
+    for i in range(18):
+        x = random.uniform(-3500, 3500); y = random.uniform(-1900, 1500)
+        h = random.uniform(600, 1100); w = random.uniform(450, 700)
+        spikes = [(0, 0), (-w, h * 0.75), (-w * 0.35, h * 0.8), (0, h), (w * 0.35, h * 0.8), (w, h * 0.75)]
+        turn = random.uniform(0, 60)
+        for k in range(3):
+            fan = (cq.Workplane("XZ").polyline(spikes).close().extrude(20).translate((0, 10, 0))
+                   .rotate((0, 0, 0), (0, 0, 1), turn + k * 60).translate((x, y, 40)).val())
+            (straw if i % 3 == 0 else sage).append(fan)
+    # A compound, not a union: crossed fans fused cut each other into slivers.
+    parts += [(cq.Compound.makeCompound(sage), MARRAM), (cq.Compound.makeCompound(straw), REED)]
+    return "f", "8400 x 5000 x 1200mm (tiles)", parts

@@ -30,6 +30,7 @@
  * `pools`, which is what it already does on the fallback route).
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
+import { regionalReedId } from '../scenery/regionalReeds';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
@@ -489,6 +490,8 @@ export interface EngineRouteOptions {
   buildingVariety?: boolean;
   /** `regional-roofs` — the commonest OSM-kit homes under their region's roof forms (`scenery/regionalRoofs.ts`). */
   regionalRoofs?: boolean;
+  /** `regional-reeds` — the waterline fringe by climate: cane, cattail, papyrus, tussock (`scenery/regionalReeds.ts`). */
+  regionalReeds?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -884,7 +887,11 @@ export function* engineRouteSteps(
       });
       grouped.set(p.id, list);
     }
-    sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
+    // `regional-reeds`: the fringe's pieces draw with the course's own.
+    sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({
+      id: options.regionalReeds === true ? regionalReedId(id, routeClimate) : id,
+      instances,
+    }));
   }
 
   // Pick the dominant biome profile the bank pass's grass-density chunk
@@ -1242,6 +1249,7 @@ interface EngineRouteCacheEntry {
   regionalBuildings: boolean;
   buildingVariety: boolean;
   regionalRoofs: boolean;
+  regionalReeds: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1267,6 +1275,7 @@ interface EngineRouteKey {
   regionalBuildings: boolean;
   buildingVariety: boolean;
   regionalRoofs: boolean;
+  regionalReeds: boolean;
 }
 
 const engineRouteKey = (
@@ -1296,6 +1305,7 @@ const engineRouteKey = (
   regionalBuildings: options.regionalBuildings === true,
   buildingVariety: options.buildingVariety === true,
   regionalRoofs: options.regionalRoofs === true,
+  regionalReeds: options.regionalReeds === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1320,7 +1330,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.landmarkKit === key.landmarkKit &&
       e.regionalBuildings === key.regionalBuildings &&
       e.buildingVariety === key.buildingVariety &&
-      e.regionalRoofs === key.regionalRoofs,
+      e.regionalRoofs === key.regionalRoofs &&
+      e.regionalReeds === key.regionalReeds,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1338,6 +1349,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   regionalBuildings: key.regionalBuildings,
   buildingVariety: key.buildingVariety,
   regionalRoofs: key.regionalRoofs,
+  regionalReeds: key.regionalReeds,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
