@@ -198,8 +198,9 @@ def a08():
     parts.append((trim, HULL_TRIM))
     for yo in (-350,350):
         parts.append((cq.Workplane("XY").box(900,300,120).translate((-400,yo,760)), TIMBER))
-    windscreen=cq.Workplane("XZ").box(1400,60,400).translate((1100,0,1050))
-    if not HQ: parts.append((windscreen, GLAZE))
+    # Upright across the beam: box(1400,60,400) on the XZ plane lay flat, a
+    # plank floating over the cockpit (silhouette, 2026-12-23).
+    if not HQ: parts.append((cq.Workplane("XY").box(40,1100,380).translate((1100,0,1090)), GLAZE))
     engine=cq.Workplane("XY").box(500,500,700).translate((-2300,0,700))
     parts.append((engine, ENGINE))
     flag=cq.Workplane("XY").circle(20).extrude(900).translate((-2500,0,850))
