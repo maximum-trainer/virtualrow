@@ -221,6 +221,9 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
     expect(sceneryAssetDirFor('c02-bridge-road-concrete', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
     expect(sceneryAssetDirFor('c02-bridge-road-concrete', false, none, false, false, false, false, false)).toBe('scenery/tier-c');
     expect(sceneryAssetDirFor('c03-bridge-truss-steel', false, none, false, false, false, false, true)).toBe('scenery/tier-c');
+    // The masonry abutment where a mapped span lands on the bank (#1323 ramps).
+    expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
+    expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, false)).toBe('scenery/tier-c');
   });
 
   it('ships every rung, at a bounded cost, as long as the kit\'s span and standing on the water', async () => {
@@ -229,7 +232,7 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
     const built = new Set(readdirSync(join(assets, 'backdrop/bridge')));
     for (const id of BRIDGE_DETAIL_IDS) {
-      const span = BRIDGE_SPANS[id]!;
+      const span = BRIDGE_SPANS[id];
       const rungs = readdirSync(join(assets, 'scenery/tier-c')).filter((f) => f.startsWith(`${id}.`));
       expect(rungs.length).toBeGreaterThan(0);
       expect(rungs.filter((f) => !built.has(f))).toEqual([]);
@@ -239,6 +242,15 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
         // A handful of bridges a course: at most twice the HQ kit rung.
         expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(2 * Math.max(glbTriangleCount(kit), 3968));
         const b = readGlbWorldBounds(bytes)!;
+        if (!span) {
+          // A ramp piece is stretched to fit: it keeps the kit piece's envelope.
+          const k = readGlbWorldBounds(kit)!;
+          for (const axis of [0, 1, 2] as const) {
+            expect(Math.abs(b.min[axis]! - k.min[axis]!), f).toBeLessThanOrEqual(200);
+            expect(Math.abs(b.max[axis]! - k.max[axis]!), f).toBeLessThanOrEqual(200);
+          }
+          continue;
+        }
         expect(b.x, f).toBeLessThanOrEqual(span.length * 1000 + 10);
         expect(b.min[1]!, f).toBeGreaterThanOrEqual(-10);
       }
