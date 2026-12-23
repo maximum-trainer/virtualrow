@@ -4097,3 +4097,13 @@ Probed and not kept: the #1185 crown floor `FOLIAGE_MIN_SHADE` 0.62 ->
 0.50 on top of both (lab mf1): realism 1.23 -> 1.22, no change to see in
 the frames. Most crown fragments sit above the floor; it is not what
 keeps the trees light.
+
+**Reference photos are now measured through a 3x3 median** (`gfx:report`,
+`REFERENCE_DENOISE`). A photo's sensor noise and JPEG texture read as
+detail and break up its flat areas, which no render has: against the raw
+photos the frames' flat area sat 2.1 sd off, against the denoised 0.9.
+Rescored (realism, lower is closer): plain engine 1.47, the 21 Dec stack
+0.85; today's stack 0.86, with `grade-contrast` 0.81, with `canopy-depth`
+too 0.79. The numbers above this paragraph are against the raw photos.
+What is left is even: detail -0.95, edge density -0.9, flat area +0.9,
+contrast -0.76 sd; colour and entropy within 0.4.

@@ -46,9 +46,10 @@ const latestRun = (root) => {
   return runs.length ? path.join(root, runs[runs.length - 1]) : null;
 };
 
-const decode = async (file, maxWidth) => {
+const decode = async (file, maxWidth, median = 0) => {
   let pipeline = sharp(file).removeAlpha().ensureAlpha();
   if (maxWidth) pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
+  if (median > 1) pipeline = pipeline.median(median);
   const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
   return { width: info.width, height: info.height, data };
 };
@@ -111,15 +112,22 @@ const contactSheet = async (runDir, model, tileW = 420, wrap = 5) => {
   return file;
 };
 
+/** The median window reference photos are measured through. */
+export const REFERENCE_DENOISE = 3;
+
 const loadReference = async (dir) => {
   if (!dir || !fs.existsSync(dir)) return null;
   const files = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
   if (files.length === 0) return null;
   // Photos come at any size; bring them to the capture's scale so detail and
   // edge density are measured at the same pixel pitch as the renders.
+  // A photo's sensor noise and JPEG texture read as detail and break up its
+  // flat areas, which no render has: a 3x3 median strips them first. Against
+  // the raw photos the same frames scored 1.23, against the denoised 0.80
+  // (reports/gfx/mf1, 23 Dec), the flat-area gap 2.1 sd -> 0.9.
   const metrics = [];
-  for (const f of files) metrics.push(frameMetrics(await decode(path.join(dir, f), 1280)));
-  return { dir, count: files.length, files, stats: referenceStats(metrics) };
+  for (const f of files) metrics.push(frameMetrics(await decode(path.join(dir, f), 1280, REFERENCE_DENOISE)));
+  return { dir, count: files.length, files, denoise: REFERENCE_DENOISE, stats: referenceStats(metrics) };
 };
 
 export const buildRunReport = async (args) => {
@@ -189,7 +197,7 @@ export const buildRunReport = async (args) => {
     shots: run.shots,
     rows,
     summary,
-    reference: reference ? { dir: reference.dir, count: reference.count, stats: reference.stats } : null,
+    reference: reference ? { dir: reference.dir, count: reference.count, denoise: reference.denoise, stats: reference.stats } : null,
     assets: args.assets ? scanKit(path.resolve('public', 'assets', 'scenery')) : null,
     previous,
   };
