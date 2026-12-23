@@ -13,7 +13,7 @@ import {
   marginItems,
   marginKindFor,
   planMargin,
-  reedShare, GRASS_MARGIN_ID, GRASS_PIECE_METRES } from '../waterlineMargin';
+  reedShare, GRASS_MARGIN_ID, GRASS_PIECE_METRES, BERM_ID, BERM_PIECE_METRES } from '../waterlineMargin';
 
 const PROFILES: readonly SceneryProfile[] = ['forest', 'wetland', 'beach', 'commercial', 'residential', 'fallback'] as SceneryProfile[];
 const bands = (ps: readonly SceneryProfile[], band: number) => (a: number): SceneryProfile =>
@@ -124,5 +124,44 @@ describe('route model slots (bank-grass)', () => {
     // Both banks of a 12 km course, every run bare.
     const pieces = marginItems([{ kind: 'bare', startMetres: 0, endMetres: 12_000 }], () => [], 1, { grassOnBare: true }).length * 2;
     expect(routeModelSlots(pieces)).toBeGreaterThanOrEqual(pieces);
+  });
+});
+
+// `bank-berm` — a flat bank sat 0.1 m above the water, so from a boat the
+// land met the water with no edge (reports/gfx/kw1, bow-crew-midday). The
+// berm lays a low earth bank (f01, scaled down) end to end along bare and
+// wooded runs.
+describe('marginItems (bank-berm)', () => {
+  const runs = [
+    { kind: 'bare' as const, startMetres: 0, endMetres: 400 },
+    { kind: 'lean' as const, startMetres: 400, endMetres: 500 },
+    { kind: 'reed' as const, startMetres: 500, endMetres: 600 },
+    { kind: 'wall' as const, startMetres: 600, endMetres: 700 },
+  ];
+
+  it('lines bare and wooded runs without a gap, none on reed or wall runs', () => {
+    const berm = marginItems(runs, () => ['e04-english-oak'], 3, { bermOnBare: true }).filter((i) => i.id === BERM_ID);
+    expect(berm.every((i) => i.alongMetres < 500 && i.inset === 0 && i.leanRad === 0)).toBe(true);
+    const along = berm.map((i) => i.alongMetres).sort((a, b) => a - b);
+    expect(along[0]!).toBeLessThanOrEqual(BERM_PIECE_METRES);
+    for (let k = 1; k < along.length; k += 1) {
+      const gap = along[k]! - along[k - 1]!;
+      // End to end within a run; the step between runs is the run edge.
+      if (along[k]! < 400 || along[k - 1]! >= 400) expect(gap).toBeCloseTo(BERM_PIECE_METRES, 6);
+    }
+    expect(along.at(-1)!).toBeGreaterThan(500 - BERM_PIECE_METRES);
+  });
+
+  it('leaves every other piece as it was', () => {
+    const plain = marginItems(runs, () => ['e04-english-oak'], 3, { grassOnBare: true });
+    const both = marginItems(runs, () => ['e04-english-oak'], 3, { grassOnBare: true, bermOnBare: true });
+    expect(both.filter((i) => i.id !== BERM_ID)).toEqual(plain);
+  });
+
+  it('fits a long course in the route model slots, with the grass', async () => {
+    const { routeModelSlots } = await import('../../renderer/engine/assetStreaming');
+    const all = marginItems([{ kind: 'bare', startMetres: 0, endMetres: 12_000 }], () => [], 1, { grassOnBare: true, bermOnBare: true });
+    const berm = all.filter((i) => i.id === BERM_ID).length * 2;
+    expect(routeModelSlots(berm)).toBeGreaterThanOrEqual(berm);
   });
 });

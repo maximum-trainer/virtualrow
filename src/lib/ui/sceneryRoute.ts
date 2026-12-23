@@ -475,6 +475,8 @@ export interface EngineRouteOptions {
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
   regionalTrees?: boolean;
+  /** `bank-berm` — a low earth bank along the bare waterline (`scenery/waterlineMargin.ts`). */
+  bankBerm?: boolean;
 }
 
 /**
@@ -695,8 +697,8 @@ export function* engineRouteSteps(
       return { trees, bankObjects };
     };
     const shoreStrip = layoutEnrichment?.shoreBiomes;
-    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true });
-    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true });
+    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true });
+    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true });
     const requests = routeStructures({
       side: 'left',
       hasCurve: true,
@@ -855,6 +857,7 @@ export function* engineRouteSteps(
         rotationY: p.rotationY,
         scale: p.scale,
         ...(p.leanRad ? { leanRad: p.leanRad } : {}),
+        ...(p.scaleY !== undefined ? { scaleY: p.scaleY } : {}),
       });
       grouped.set(p.id, list);
     }
@@ -1199,6 +1202,7 @@ interface EngineRouteCacheEntry {
   bankGrass: boolean;
   shoreTreeline: boolean;
   regionalTrees: boolean;
+  bankBerm: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1216,6 +1220,7 @@ interface EngineRouteKey {
   bankGrass: boolean;
   shoreTreeline: boolean;
   regionalTrees: boolean;
+  bankBerm: boolean;
 }
 
 const engineRouteKey = (
@@ -1237,6 +1242,7 @@ const engineRouteKey = (
   bankGrass: options.bankGrass === true,
   shoreTreeline: options.shoreTreeline === true,
   regionalTrees: options.regionalTrees === true,
+  bankBerm: options.bankBerm === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1253,7 +1259,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.woodDrawnGround === key.woodDrawnGround &&
       e.bankGrass === key.bankGrass &&
       e.shoreTreeline === key.shoreTreeline &&
-      e.regionalTrees === key.regionalTrees,
+      e.regionalTrees === key.regionalTrees &&
+      e.bankBerm === key.bankBerm,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1263,6 +1270,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   bankGrass: key.bankGrass,
   shoreTreeline: key.shoreTreeline,
   regionalTrees: key.regionalTrees,
+  bankBerm: key.bankBerm,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

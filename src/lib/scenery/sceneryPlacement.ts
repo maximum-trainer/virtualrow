@@ -26,7 +26,7 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
-import { GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
+import { BERM_HEIGHT_SCALE, BERM_ID, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
@@ -107,6 +107,8 @@ export interface Placement {
    * axis (its +Z faces the water, from `rotationY`); a leaning bank tree.
    */
   leanRad?: number;
+  /** `bank-berm` — a vertical scale of its own (model units), for a squashed bank tile. */
+  scaleY?: number;
 }
 
 export const MAX_INSTANCES_PER_SIDE = 900;
@@ -215,6 +217,8 @@ export interface PlacementInput {
   side: 'left' | 'right';
   /** `bank-grass` — the grass margin along each bare run of the waterline margin. */
   grassMargin?: boolean;
+  /** `bank-berm` — a low earth bank along each bare and wooded run of the waterline margin. */
+  bankBerm?: boolean;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -561,7 +565,7 @@ const marginPlacements = (
     kitTrees ? ((resolvedByProfile.get(profileAt(along)) ?? fallback)?.trees ?? []) : [];
   const out: Placement[] = [];
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-  for (const item of marginItems(runs, treeIdsAt, seed + 11, { grassOnBare: input.grassMargin === true })) {
+  for (const item of marginItems(runs, treeIdsAt, seed + 11, { grassOnBare: input.grassMargin === true, bermOnBare: input.bankBerm === true })) {
     // A run that strays across into a built reach stops at its wall.
     if (marginKindFor(profileAt(item.alongMetres), 0) === 'wall') continue;
     const t = tAt(item.alongMetres);
@@ -589,7 +593,8 @@ const marginPlacements = (
     // every 8 m fringe piece across the bank, pointing at the water. Fringe
     // pieces lie square at one size so neighbours overlap without a step at
     // each joint (laptop review, 12-12); clumps and trees keep their jitter.
-    const fringe = item.id === REED_MARGIN_ID || item.id === GRASS_MARGIN_ID;
+    const berm = item.id === BERM_ID;
+    const fringe = item.id === REED_MARGIN_ID || item.id === GRASS_MARGIN_ID || berm;
     const rotationY = tree
       ? towardWater
       : towardWater + (fringe ? 0 : (seededRandom(item.seed + 2) - 0.5) * 0.3);
@@ -601,8 +606,10 @@ const marginPlacements = (
       scale,
       progress: t,
       footing: 'bank',
-      category: tree ? 'trees' : 'bankEdge',
+      // The berm is ground, not a bank object: the density floor does not count it.
+      category: tree ? 'trees' : berm ? 'landform' : 'bankEdge',
       ...(tree ? { leanRad: item.leanRad } : {}),
+      ...(berm ? { scaleY: scale * BERM_HEIGHT_SCALE } : {}),
     });
   }
   return out;
