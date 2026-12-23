@@ -3871,6 +3871,16 @@ Course 1 (Lake Quinsigamond, vf2, GFX_ORBIT ±60): its tier-r models stand
 120–204 m off the line (the round finish tower, the granite riprap); the
 flag changes nothing visible there and nothing breaks, GPU level.
 
+### Buildings out of the drawn lake (`lake-clear`, 2026-12-23)
+
+Route models were rejected on water against the racing strip only; on a
+lake course the drawn water is the lake polygon, much wider, and a block
+of flats on Lake Quinsigamond stood with its front in the lake.
+`lake-clear` (off by default) also tests the drawn lake: a model whose
+centre is in it goes, and an OSM building any point of whose footprint
+rim reaches into it. Shore trees stay. Lab lk1: the block is gone, the
+shore trees behind it show, GPU level.
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
