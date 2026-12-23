@@ -1141,17 +1141,17 @@
     },
     "e15-palm": {
       "path": "public/assets/scenery/tier-e/e15-palm.glb",
-      "bytesBefore": 82316,
-      "bytesAfter": 90268,
-      "trianglesBefore": 2596,
-      "trianglesAfter": 1600,
+      "bytesBefore": 32616,
+      "bytesAfter": 81692,
+      "trianglesBefore": 994,
+      "trianglesAfter": 924,
       "bounds": [
-        -4227.5830078125,
-        0,
-        -4417.61572265625,
-        4473.421875,
-        11110.3681640625,
-        4417.61572265625
+        -4237.5595703125,
+        -19.887662887573242,
+        -4983.32568359375,
+        5542.57958984375,
+        12814.3486328125,
+        4983.32568359375
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -5106,17 +5106,17 @@
     },
     "e15-palm.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-      "bytesBefore": 762940,
-      "bytesAfter": 226568,
-      "trianglesBefore": 26816,
-      "trianglesAfter": 26816,
+      "bytesBefore": 90040,
+      "bytesAfter": 91396,
+      "trianglesBefore": 3278,
+      "trianglesAfter": 3278,
       "bounds": [
-        -4227.5830078125,
-        0,
-        -4417.61572265625,
-        4473.421875,
-        11110.3681640625,
-        4417.61572265625
+        -4237.5595703125,
+        -137.39125061035156,
+        -4983.32568359375,
+        5542.57958984375,
+        12814.3486328125,
+        4983.32568359375
       ],
       "simplified": false,
       "boundsDrift": 0
