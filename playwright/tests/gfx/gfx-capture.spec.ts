@@ -59,6 +59,8 @@ const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 const DPR_CAP = Number(process.env.GFX_DPR_CAP ?? 0);
 /** GFX_CLIMATE=australia: ride the course as another climate (`climateOverride`, treeClimate.ts). */
 const CLIMATE = process.env.GFX_CLIMATE?.trim() || null;
+/** GFX_ORBIT=-60: the view's camera nudge orbit in degrees (±60), e.g. a side view of the other bank. */
+const ORBIT = Number(process.env.GFX_ORBIT ?? 0) || 0;
 /**
  * GFX_APPEARANCE='{"top":"red","hat":"cap"}': the rower's appearance
  * preference, stored before the page loads (`virtualrow:appearance:v2`).
@@ -121,11 +123,13 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap, climate }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap, climate, orbit }) => {
       try {
         if (appearance) localStorage.setItem('virtualrow:appearance:v2', appearance);
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
+        // GFX_ORBIT: swing the camera round the boat (#1609 nudge), e.g. to face the other bank.
+        if (orbit !== 0) localStorage.setItem('virtualrow:camera-nudge', JSON.stringify({ [view]: { distance: 1, orbitDeg: orbit } }));
         // Pins the whole flag set the same way the 🐛 panel does; `none,...`
         // makes the variant independent of the tier's defaults.
         localStorage.setItem('virtualrow:gfx-features', spec);
@@ -154,6 +158,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       appearance: APPEARANCE,
       dprCap: DPR_CAP,
       climate: CLIMATE,
+      orbit: ORBIT,
     },
   );
 }
