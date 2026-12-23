@@ -3852,6 +3852,16 @@ looked: the lab JSON now records each venue placement (`scenery.composed`)
 and `GFX_ORBIT` swings the camera, so chase with `GFX_ORBIT=60` at 0.469
 frames it (dun8/dun9). GPU level (1.69 ms both).
 
+### Newell Boat House, and the venue houses facing the river (2026-12-23)
+
+Newell (r-153) was a pale box under a beige roof; it is built by hand
+now: red brick, a steep slate roof with two cross-gables toward the river,
+four boat-bay doors at water level, two chimneys, the dock. 3.8k tris,
+46 KB. The lab then showed its back to the water: `placeFurniture` turns
+a bank model so its glTF +Z (CAD -Y) faces the river, and the recipes
+drew their fronts on +Y, Dunster's tower too. `_face_river` turns all
+three. Any later hand-built bank landmark draws its river front on CAD -Y.
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
