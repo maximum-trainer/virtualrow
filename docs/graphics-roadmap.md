@@ -3460,6 +3460,22 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Where the plan stands (2026-12-23)
+
+The planned flags are spent: `aerial-perspective`, `terrain-heightmap`
+and `terrain-splat` are in the engine outside their flags (`applyFog`;
+bank relief and horizon landforms; `bank-detail`, the earthy shore band
+and `ground-photo`), `tonemap-agx` and per-leaf `foliage-wind` were
+measured and dropped, and `kit-textured` is built. What is left needs the
+owner or a phone: graduation (group 4, below), `dynamic-resolution` and
+a phone tier (a device run), TWA packaging, and `water-spectrum` (agree
+it with #1600-#1602 first).
+
+Group 4 is prepared on `claude/graphics-graduate-group4`, not merged:
+`meter-horizon` and `regional-trees` from basic, `wake-natural`,
+`kit-textured` and `kit-weathering` from low. Each measured +0.00 to
++0.04 ms (mh3, rain1/df1, mo3, kt1, kw1); verify green on the branch.
+
 ### The authored buildings in the photo atlas (`kit-textured`, 2026-12-23)
 
 The OSM kit buildings and the masonry bridges took the material atlas
