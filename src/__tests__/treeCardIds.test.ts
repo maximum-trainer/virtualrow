@@ -51,12 +51,19 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
       .map((c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0'))
       .join('');
 
+  /** The cards that sample a texture of their own rather than the leaf atlas. */
+  const OWN_TEXTURE: Readonly<Record<string, string>> = {
+    'f48-grass-margin': '../grass-tuft.png',
+    'f03-bank-reed-margin-tussock': '../grass-tuft.png',
+    'f03-bank-reed-margin-papyrus': '../papyrus.png',
+  };
   it('tags the leaves as cards on the shared atlas, in the CAD tree’s leaf colours', () => {
     for (const id of ids) {
       const cards = json(path.join(CARDS, `${id}.glb`));
       const cad = json(path.join(kitDir(id), `${id}.glb`));
-      // `bank-grass` — the grass margin's cards sample its own tuft, not the leaf atlas.
-      expect(cards.images?.map((i) => i.uri), id).toEqual([id === 'f48-grass-margin' ? '../grass-tuft.png' : '../leaf-cards.png']);
+      // `bank-grass` — the grass margin's cards sample its own tuft, not the leaf
+      // atlas; `regional-reeds` — so do the tussock fringe's, and papyrus its umbels.
+      expect(cards.images?.map((i) => i.uri), id).toEqual([OWN_TEXTURE[id] ?? '../leaf-cards.png']);
       const leaves = (cards.materials ?? []).filter((m) => m.extras?.leaf === true);
       expect(leaves.length, id).toBeGreaterThan(0);
       for (const m of leaves) expect(m.extras?.card, `${id} ${m.name}`).toBe(true);
@@ -70,6 +77,7 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
       }
     }
     expect(fs.existsSync(path.join(ROOT, 'public/assets/flora/leaf-cards.png'))).toBe(true);
+    for (const uri of new Set(Object.values(OWN_TEXTURE))) expect(fs.existsSync(path.join(CARDS, uri)), uri).toBe(true);
   });
 
   it('decodes a card tree with its card leaves flagged and its atlas UVs', async () => {
