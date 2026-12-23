@@ -46,6 +46,23 @@ export const RAMP_TURF_GAIN: readonly [number, number, number] = [
   KIT_GRASS[2]! / KIT_ALGAE[2]!,
 ];
 
+/**
+ * The turf gain, on the algae-green vertices alone (within 3 % a channel):
+ * under `kit-bridge-detail` the embankment's end is a stone wing wall,
+ * which keeps its authored colour.
+ */
+export const regrassColours = (colors: Float32Array): Float32Array => {
+  const out = new Float32Array(colors);
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.03 * k;
+  for (let i = 0; i + 3 < colors.length; i += 4) {
+    if (!near(colors[i]!, KIT_ALGAE[0]!) || !near(colors[i + 1]!, KIT_ALGAE[1]!) || !near(colors[i + 2]!, KIT_ALGAE[2]!)) continue;
+    out[i] = colors[i]! * RAMP_TURF_GAIN[0];
+    out[i + 1] = colors[i + 1]! * RAMP_TURF_GAIN[1];
+    out[i + 2] = colors[i + 2]! * RAMP_TURF_GAIN[2];
+  }
+  return out;
+};
+
 /** Design gradients (rise over run) by what the deck carries. */
 export const RAMP_GRADIENT: Readonly<Record<RampCarriage, number>> = {
   road: 0.06,
