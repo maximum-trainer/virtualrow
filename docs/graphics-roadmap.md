@@ -3895,6 +3895,13 @@ swatches unchanged, 1.1k-5.2k tris, 24-64 KB. Only course 1's Donahue
 `venue-facing`, a bay to the water; GPU level. The small Cape Cod shed
 (r-126) is left as it was.
 
+The Harvard house towers of courses 125 and 166 (500-600 triangles) take
+the r-153 recipe sized to their envelopes (40 x 14 x 39 m, 25.4 x 14.5 x
+40 m); no lab fixture for either course. Still crude from that run, for
+later: the Vysehrad basilica (r-14, 112 tris), the polder mill (r-140,
+124), the white Alster villas (r-123/124, 140), the Saratoga monument
+(r-143, 144).
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
