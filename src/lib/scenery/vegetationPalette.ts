@@ -86,6 +86,7 @@ export const EVERGREEN_KIT_IDS: readonly string[] = [
   'f48-grass-margin',
   'e27-live-oak',
   'e32-rain-tree',
+  'e33-douglas-fir',
   'e28-mediterranean-stone-pine',
   'e29-olive',
   'e31-woodland-block-coniferous',
@@ -98,6 +99,7 @@ export const CONIFER_KIT_IDS: readonly string[] = [
   'e10-italian-cypress',
   'e28-mediterranean-stone-pine',
   'e31-woodland-block-coniferous',
+  'e33-douglas-fir',
 ];
 /** #1185 FR4 — blue/green ratio of a conifer's needles: a natural green, not teal. */
 export const CONIFER_BG_RANGE: readonly [number, number] = [0.45, 0.7];

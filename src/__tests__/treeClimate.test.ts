@@ -25,6 +25,8 @@ describe('treeClimateFor', () => {
     ['Boston, the Charles', 42.36, -71.08, 'na-east'],
     ['Austin, Lady Bird Lake', 30.26, -97.75, 'na-south'],
     ['Sacramento, Lake Natoma', 38.64, -121.2, 'na-west'],
+    ['Seattle, Lake Washington', 47.65, -122.3, 'na-pacific'],
+    ['Vancouver, the Fraser', 49.2, -122.9, 'na-pacific'],
     ['Stockholm', 59.33, 18.07, 'boreal'],
     ['Singapore', 1.3, 103.8, 'tropical'],
     ['Sydney, Penrith', -33.75, 150.68, 'other'],
@@ -81,6 +83,24 @@ describe('regionalTreeIds', () => {
     // Nowhere else gets it.
     for (const c of TREE_CLIMATES.filter((x) => x !== 'tropical')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech'], c)).not.toContain('e32-rain-tree');
+    }
+  });
+});
+
+describe('the Pacific Northwest (na-pacific)', () => {
+  // Seattle's four rownative courses fell in no box and drew the generic
+  // English oak and London plane. A Northwest riverbank is Douglas fir with
+  // bigleaf maple (the field maple stands in, yellow in autumn too).
+  it('lines its banks with Douglas fir and maple', () => {
+    const pacific = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e08-scots-pine', 'e07-eastern-white-pine'], 'na-pacific');
+    expect(pacific[0]).toBe('e33-douglas-fir');
+    expect(pacific).toContain('e20-field-maple');
+    for (const european of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e08-scots-pine']) expect(pacific).not.toContain(european);
+  });
+
+  it('is the only climate with the fir', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'na-pacific')) {
+      expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e08-scots-pine', 'e07-eastern-white-pine'], c)).not.toContain('e33-douglas-fir');
     }
   });
 });

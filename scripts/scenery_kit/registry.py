@@ -182,6 +182,7 @@ from .tier_e import (  # noqa: F401
     e24_autumn,
     e27,
     e32,
+    e33,
     e28,
     e29,
     e30,
@@ -326,6 +327,7 @@ MODELS.update({
     "e24-american-sycamore": e24,
     "e27-live-oak": e27,
     "e32-rain-tree": e32,
+    "e33-douglas-fir": e33,
     "e28-mediterranean-stone-pine": e28,
     "e29-olive": e29,
 })

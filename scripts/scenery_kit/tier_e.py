@@ -40,6 +40,8 @@ from .palette import (  # noqa: F401
     LOAK_FOL,
     RAIN_BARK,
     RAIN_FOL,
+    DGF_BARK,
+    DGF_NDL,
     MAP_BARK,
     MAP_FOL,
     NL_REED,
@@ -289,6 +291,18 @@ def e32():  # rain tree 18m — tropical umbrella, far wider than tall (evergree
     p.append((ellipsoid(7000,7000,2600,(6200,2400,12000)), RAIN_FOL))
     p.append((ellipsoid(7000,7000,2600,(-6000,-2800,12300)), RAIN_FOL))
     return "e","H 18000mm (rain tree)",p
+
+def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
+    # A clear lower trunk, then a narrow cone of drooping tiers: each tier a
+    # cone whose skirt hangs below the next one's, so the outline is ragged
+    # rather than one smooth spike (as e07's whorls, but taller and slimmer).
+    p=[_trunk(30000,800,260,DGF_BARK)]
+    z=7000
+    for r in (4300,4000,3600,3200,2700,2200,1700,1200):
+        p.append((cone(r,0,5600,(0,0,z)), DGF_NDL))
+        z+=3500
+    p.append((cone(600,0,3600,(0,0,z)), DGF_NDL))  # the leader
+    return "e","H 36000mm (Douglas fir)",p
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
     p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
