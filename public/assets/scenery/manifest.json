@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8625240,
+  "totalBytes": 8880728,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5614,24 +5614,24 @@
     },
     "r-102-fish-creek-rowing-boathouse": {
       "path": "assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
-      "bytes": 23676,
-      "triangles": 992,
+      "bytes": 48864,
+      "triangles": 3456,
       "compressed": true,
       "footprint": {
         "minX": -15.5,
         "maxX": 15.5,
-        "minZ": -10.9996,
-        "maxZ": 7.5993,
+        "minZ": -10.999,
+        "maxZ": 7.36,
         "extentX": 31,
-        "extentZ": 18.5989,
+        "extentZ": 18.359,
         "radius": 15.5,
         "centreX": 0,
-        "centreZ": -1.7001
+        "centreZ": -1.8195
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.lod0_hq.glb",
-        "bytes": 156488,
-        "triangles": 9132
+        "bytes": 49048,
+        "triangles": 3492
       }
     },
     "r-102-saratoga-mixed-treeline": {
@@ -5658,24 +5658,24 @@
     },
     "r-104-seekonk-boat-club-boathouse": {
       "path": "assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
-      "bytes": 23340,
-      "triangles": 808,
+      "bytes": 44968,
+      "triangles": 2976,
       "compressed": true,
       "footprint": {
         "minX": -12.5,
         "maxX": 12.5,
-        "minZ": -10.9996,
-        "maxZ": 7.5999,
+        "minZ": -10.9997,
+        "maxZ": 7.3598,
         "extentX": 25,
-        "extentZ": 18.5994,
+        "extentZ": 18.3595,
         "radius": 12.5,
         "centreX": 0,
-        "centreZ": -1.6999
+        "centreZ": -1.8199
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.lod0_hq.glb",
-        "bytes": 112500,
-        "triangles": 6228
+        "bytes": 45188,
+        "triangles": 3020
       }
     },
     "r-104-seekonk-granite-seawall": {
@@ -5793,24 +5793,24 @@
     },
     "r-106-narragansett-boat-club": {
       "path": "assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
-      "bytes": 10848,
-      "triangles": 140,
+      "bytes": 43544,
+      "triangles": 2952,
       "compressed": true,
       "footprint": {
         "minX": -12.5,
         "maxX": 12.5,
-        "minZ": -13.0002,
-        "maxZ": 7.7998,
+        "minZ": -13.0006,
+        "maxZ": 7.5598,
         "extentX": 25,
-        "extentZ": 20.8,
+        "extentZ": 20.5605,
         "radius": 12.5,
         "centreX": 0,
-        "centreZ": -2.6002
+        "centreZ": -2.7204
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/106/r-106-narragansett-boat-club.lod0_hq.glb",
-        "bytes": 61292,
-        "triangles": 2860
+        "bytes": 43804,
+        "triangles": 3004
       }
     },
     "r-106-seekonk-granite-riprap": {
@@ -5924,24 +5924,24 @@
     },
     "r-109-narragansett-boat-club": {
       "path": "assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
-      "bytes": 18988,
-      "triangles": 664,
+      "bytes": 48560,
+      "triangles": 3456,
       "compressed": true,
       "footprint": {
         "minX": -15.5,
         "maxX": 15.5,
-        "minZ": -12.9996,
-        "maxZ": 7.8004,
+        "minZ": -13.0007,
+        "maxZ": 7.5594,
         "extentX": 31,
-        "extentZ": 20.8,
+        "extentZ": 20.5602,
         "radius": 15.5,
         "centreX": 0,
-        "centreZ": -2.5996
+        "centreZ": -2.7207
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/109/r-109-narragansett-boat-club.lod0_hq.glb",
-        "bytes": 93648,
-        "triangles": 5238
+        "bytes": 48744,
+        "triangles": 3492
       }
     },
     "r-109-seekonk-riprap-bank": {
@@ -6138,24 +6138,24 @@
     },
     "r-115-donahue-rowing-center": {
       "path": "assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-      "bytes": 15844,
-      "triangles": 388,
+      "bytes": 64424,
+      "triangles": 5160,
       "compressed": true,
       "footprint": {
         "minX": -20.5,
         "maxX": 20.5,
-        "minZ": -29.5007,
-        "maxZ": 9.8005,
+        "minZ": -29.4995,
+        "maxZ": 9.5591,
         "extentX": 41,
-        "extentZ": 39.3012,
+        "extentZ": 39.0586,
         "radius": 20.5,
         "centreX": 0,
-        "centreZ": -9.8501
+        "centreZ": -9.9702
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/115/r-115-donahue-rowing-center.lod0_hq.glb",
-        "bytes": 98112,
-        "triangles": 5588
+        "bytes": 64616,
+        "triangles": 5196
       }
     },
     "r-115-quinsigamond-granite-riprap": {
@@ -6296,24 +6296,24 @@
     },
     "r-117-donahue-rowing-center": {
       "path": "assets/scenery/tier-r/117/r-117-donahue-rowing-center.glb",
-      "bytes": 10972,
-      "triangles": 140,
+      "bytes": 49012,
+      "triangles": 3456,
       "compressed": true,
       "footprint": {
         "minX": -15.5,
         "maxX": 15.5,
-        "minZ": -8.7991,
-        "maxZ": 7.5993,
+        "minZ": -8.7995,
+        "maxZ": 7.3605,
         "extentX": 31,
-        "extentZ": 16.3984,
+        "extentZ": 16.1601,
         "radius": 15.5,
         "centreX": 0,
-        "centreZ": -0.5999
+        "centreZ": -0.7195
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/117/r-117-donahue-rowing-center.lod0_hq.glb",
-        "bytes": 68160,
-        "triangles": 3380
+        "bytes": 49200,
+        "triangles": 3492
       }
     },
     "r-117-drc-floating-docks": {
@@ -7226,24 +7226,24 @@
     },
     "r-146-thyro-boathouse": {
       "path": "assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-      "bytes": 11904,
-      "triangles": 120,
+      "bytes": 25924,
+      "triangles": 1356,
       "compressed": true,
       "footprint": {
         "minX": -12.4,
         "maxX": 12.4,
-        "minZ": -10.9991,
-        "maxZ": 6.4008,
+        "minZ": -10.9995,
+        "maxZ": 6.1601,
         "extentX": 24.8,
-        "extentZ": 17.3999,
+        "extentZ": 17.1596,
         "radius": 12.4,
         "centreX": 0,
-        "centreZ": -2.2992
+        "centreZ": -2.4197
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/146/r-146-thyro-boathouse.lod0_hq.glb",
-        "bytes": 42604,
-        "triangles": 1720
+        "bytes": 26132,
+        "triangles": 1392
       }
     },
     "r-146-twente-poplar-row": {
@@ -7396,24 +7396,24 @@
     },
     "r-149-thyro-boathouse": {
       "path": "assets/scenery/tier-r/149/r-149-thyro-boathouse.glb",
-      "bytes": 10484,
-      "triangles": 144,
+      "bytes": 23500,
+      "triangles": 1128,
       "compressed": true,
       "footprint": {
         "minX": -10.4,
         "maxX": 10.4,
-        "minZ": -9.0997,
-        "maxZ": 6.4005,
+        "minZ": -9.1002,
+        "maxZ": 6.1594,
         "extentX": 20.8,
-        "extentZ": 15.5002,
+        "extentZ": 15.2596,
         "radius": 10.4,
         "centreX": 0,
-        "centreZ": -1.3496
+        "centreZ": -1.4704
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/149/r-149-thyro-boathouse.lod0_hq.glb",
-        "bytes": 43120,
-        "triangles": 1974
+        "bytes": 23696,
+        "triangles": 1164
       }
     },
     "r-149-twente-poplar-row": {
@@ -7527,24 +7527,24 @@
     },
     "r-150-thyro-boathouse-vlot": {
       "path": "assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-      "bytes": 14636,
-      "triangles": 288,
+      "bytes": 25812,
+      "triangles": 1356,
       "compressed": true,
       "footprint": {
         "minX": -12,
         "maxX": 12,
-        "minZ": -11.5997,
-        "maxZ": 6.6005,
+        "minZ": -11.6005,
+        "maxZ": 6.3595,
         "extentX": 24,
-        "extentZ": 18.2002,
+        "extentZ": 17.96,
         "radius": 12,
         "centreX": 0,
-        "centreZ": -2.4996
+        "centreZ": -2.6205
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.lod0_hq.glb",
-        "bytes": 68768,
-        "triangles": 3398
+        "bytes": 26048,
+        "triangles": 1400
       }
     },
     "r-150-twente-poplar-row": {
@@ -8064,24 +8064,24 @@
     },
     "r-168-sra-fish-creek-boathouse": {
       "path": "assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
-      "bytes": 22372,
-      "triangles": 1224,
+      "bytes": 43944,
+      "triangles": 2952,
       "compressed": true,
       "footprint": {
         "minX": -12.6,
         "maxX": 12.6,
-        "minZ": -11.4992,
-        "maxZ": 7.5007,
+        "minZ": -11.4995,
+        "maxZ": 7.2604,
         "extentX": 25.2,
-        "extentZ": 18.9999,
+        "extentZ": 18.7598,
         "radius": 12.6,
         "centreX": 0,
-        "centreZ": -1.9993
+        "centreZ": -2.1195
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.lod0_hq.glb",
-        "bytes": 132600,
-        "triangles": 8718
+        "bytes": 44176,
+        "triangles": 2996
       }
     },
     "r-17-piestany-colonnade-bridge": {
