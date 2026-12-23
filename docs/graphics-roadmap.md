@@ -3839,20 +3839,18 @@ edges, 44 triangles), and `ramp-turf` now regrasses only the algae-green
 vertices (`regrassColours`). Lab abut4: the bridge end reads as masonry,
 GPU level.
 
-### Dunster House rebuilt, parked: the landmark never draws (2026-12-23)
+### Dunster House rebuilt to the real building (2026-12-23)
 
-The venue's `r-142-dunster-house-tower` was a windowless brick box. It is
-rebuilt by hand in `tier_r.py` (sash windows on every face, slate roof
-with dormers, the clock tower with lantern and red dome; same envelope,
-tier R's own swatches, marked `upAxis` Y), on the local branch
-`claude/dunster-house`, not here. It is placed (the lab JSON now records
-every venue placement's world position, `scenery.composed`): on the right
-bank at progress 0.471, 57 m back from the water. No lab view frames it:
-`side` always looks at the left bank, chase, bow and stern look along the
-course, and from upstream the bank's trees cover it. Showing it needs a
-side view of the right bank; until then the rebuild would only add
-108 KB to the download unseen. (The red brick church in
-`bow-crew-midday` is another model.)
+The venue's `r-142-dunster-house-tower` was a windowless brick box with a
+white cap. It is rebuilt by hand in `tier_r.py` under the same id: sash
+windows on every face, a hipped slate roof with dormers, a white cornice,
+and the river-front clock tower after Tom Tower with an octagonal lantern
+and a red ogee dome; same envelope, tier R's own swatches, marked
+`upAxis` Y so `scenery-upright.mjs` leaves it standing. 11k tris, 113 KB
+(was 21.5 KB). It stands on the right bank 57 m back, where no survey view
+looked: the lab JSON now records each venue placement (`scenery.composed`)
+and `GFX_ORBIT` swings the camera, so chase with `GFX_ORBIT=60` at 0.469
+frames it (dun8/dun9). GPU level (1.69 ms both).
 
 ### Lamps lit at dusk (`town-furniture`, 2026-12-23)
 
