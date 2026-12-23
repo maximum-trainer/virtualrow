@@ -53,6 +53,18 @@ export const GRASS_PIECE_METRES = 3.6;
 /** This share of the pieces is left out: mown or trodden stretches. */
 export const GRASS_GAP_SHARE = 0.2;
 export const REED_CLUMP_ID = 'e11-reed-bed-clump';
+/**
+ * `bank-berm` — a flat bank sits 0.1 m above the water (`BANK_LIFT_METRES`),
+ * so from a boat the land met the water with no edge at all. The kit's
+ * earth-cut bank (`f01`, an 8 m tile 2.5 m high), scaled down to
+ * {@link BERM_HEIGHT_SCALE}, laid end to end along bare and wooded runs,
+ * gives the waterline a low earth bank whose back slope meets the ground.
+ */
+export const BERM_ID = 'f01-bank-earth-cut';
+/** One berm tile covers this much bank, metres: its 8 m with a little overlap. */
+export const BERM_PIECE_METRES = 7.6;
+/** The berm's height as a share of the tile's 2.5 m: about 0.75 m of bank. */
+export const BERM_HEIGHT_SCALE = 0.3;
 
 /** What a run of `profile` bank becomes, from a uniform draw `u`. */
 export const marginKindFor = (profile: SceneryProfile, u: number): MarginKind => {
@@ -139,13 +151,18 @@ export const marginItems = (
   runs: readonly MarginRun[],
   treeIdsAt: (alongMetres: number) => readonly string[],
   seed: number,
-  opts: { readonly grassOnBare?: boolean } = {},
+  opts: { readonly grassOnBare?: boolean; readonly bermOnBare?: boolean } = {},
 ): MarginItem[] => {
   const out: MarginItem[] = [];
   let s = seed;
   // Its own seed, so the other runs' pieces are the same with the option.
   let g = seed + 7919;
   for (const r of runs) {
+    if ((r.kind === 'bare' || r.kind === 'lean') && opts.bermOnBare === true) {
+      for (let a = r.startMetres + BERM_PIECE_METRES / 2; a < r.endMetres; a += BERM_PIECE_METRES) {
+        out.push({ id: BERM_ID, alongMetres: a, inset: 0, leanRad: 0, seed: 0 });
+      }
+    }
     if ((r.kind === 'bare' || r.kind === 'lean') && opts.grassOnBare === true) {
       for (let a = r.startMetres + GRASS_PIECE_METRES / 2; a < r.endMetres; a += GRASS_PIECE_METRES) {
         g += 5;

@@ -838,3 +838,29 @@ describe('toEngineRoute (regional-trees)', () => {
     expect(json(toEngineRoute(at(-33.75, 150.68), null, 'medium', null, { regionalTrees: true }))).toBe(json(toEngineRoute(at(-33.75, 150.68), null, 'medium')));
   });
 });
+
+// `bank-berm` — a low earth bank (f01 at 0.3 of its height) along the bare
+// and wooded runs, so the land does not meet the water flush.
+describe('toEngineRoute (bank-berm)', () => {
+  const berm = (r: ReturnType<typeof toEngineRoute>) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === 'f01-bank-earth-cut')?.instances ?? [];
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+
+  it('lays berm tiles along both banks, squashed to a low bank', () => {
+    const before = berm(toEngineRoute(long(), null, 'medium')).length;
+    const pieces = berm(toEngineRoute(long(), null, 'medium', null, { bankBerm: true }));
+    expect(pieces.length).toBeGreaterThan(before + 40);
+    const added = pieces.filter((i) => i.scaleY !== undefined);
+    expect(added.length).toBeGreaterThan(40);
+    for (const i of added) expect(i.scaleY!).toBeCloseTo(i.scale * 0.3, 9);
+    const zs = added.map((i) => i.position[2]);
+    expect(Math.min(...zs)).toBeLessThan(0);
+    expect(Math.max(...zs)).toBeGreaterThan(0);
+  });
+
+  it('leaves everything else as it was', () => {
+    const rest = (r: ReturnType<typeof toEngineRoute>) =>
+      JSON.stringify((r?.sceneryGlbs ?? []).map((g) => ({ id: g.id, instances: g.instances.filter((i) => i.scaleY === undefined || g.id !== 'f01-bank-earth-cut') })));
+    expect(rest(toEngineRoute(long(), null, 'medium', null, { bankBerm: true }))).toBe(rest(toEngineRoute(long(), null, 'medium')));
+  });
+});

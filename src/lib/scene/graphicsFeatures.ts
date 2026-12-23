@@ -124,6 +124,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'shore-treeline',
   'regional-trees',
   'kit-weathering',
+  'bank-berm',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -441,6 +442,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'bank-berm': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A low earth bank along the bare and wooded waterline, so the land does not meet the water flush, as if the river were in flood',
   },
   'kit-weathering': {
     minTier: 'low',
@@ -782,6 +789,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'shore-treeline': partial['shore-treeline'] === true,
   'regional-trees': partial['regional-trees'] === true,
   'kit-weathering': partial['kit-weathering'] === true,
+  'bank-berm': partial['bank-berm'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
