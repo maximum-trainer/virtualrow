@@ -87,6 +87,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-bank-plants',
   'water-spectrum',
   'town-furniture',
+  'landmark-clear',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -683,6 +684,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'landmark-clear': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'experimental',
+    summary: 'No generic OSM block is drawn on the footprint of a venue landmark, so the stand-in no longer hides the real building (Newell Boat House on the Charles)',
+  },
   'town-furniture': {
     minTier: 'medium',
     phase: 2,
@@ -829,6 +836,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-bank-plants': partial['kit-bank-plants'] === true,
   'water-spectrum': partial['water-spectrum'] === true,
   'town-furniture': partial['town-furniture'] === true,
+  'landmark-clear': partial['landmark-clear'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
