@@ -3852,15 +3852,21 @@ looked: the lab JSON now records each venue placement (`scenery.composed`)
 and `GFX_ORBIT` swings the camera, so chase with `GFX_ORBIT=60` at 0.469
 frames it (dun8/dun9). GPU level (1.69 ms both).
 
-### Newell Boat House, and the venue houses facing the river (2026-12-23)
+### Newell Boat House, and venue landmarks facing the river (`venue-facing`, 2026-12-23)
 
 Newell (r-153) was a pale box under a beige roof; it is built by hand
 now: red brick, a steep slate roof with two cross-gables toward the river,
 four boat-bay doors at water level, two chimneys, the dock. 3.8k tris,
-46 KB. The lab then showed its back to the water: `placeFurniture` turns
-a bank model so its glTF +Z (CAD -Y) faces the river, and the recipes
-drew their fronts on +Y, Dunster's tower too. `_face_river` turns all
-three. Any later hand-built bank landmark draws its river front on CAD -Y.
+46 KB.
+
+The lab showed its back to the water, and the cause covers all of tier R:
+the generator draws a venue model's water side on glTF -Z (the granite
+seawall's stone at -Z, its grass at +Z), while `placeFurniture` turns a
+bank model's +Z to the river. `venue-facing` (off by default) adds half a
+turn to tier-r bank entries in `composeCourseExtras`; the hand-built
+Newell, Dunster and Harvard house keep the generator's convention. Lab
+vf1: Newell's gables and bays and Dunster's clock face the water, GPU
+unchanged. Candidate for graduation with `landmark-clear`.
 
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
