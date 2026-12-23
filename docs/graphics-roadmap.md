@@ -3837,6 +3837,9 @@ The lamp itself was then rebuilt in place (only this flag places it): a
 period embankment lamp with an octagonal plinth, tapered column, collar
 and a four-sided lantern under a cap and finial, 204 triangles and
 6.5 KB against the old cone-and-box's 1,955 and a 124 KB HQ rung.
+The bin followed: a cast-iron street bin (tapered octagonal body, hoop
+bands, a pointed lid raised on posts over the litter slot), 260
+triangles and 5.6 KB against a cylinder-and-egg of 12 KB (HQ 65 KB).
 
 ### Spruce and bald cypress (`regional-trees`, added 2026-12-23)
 
