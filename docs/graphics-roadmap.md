@@ -3460,6 +3460,17 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### The Pacific Northwest: Douglas fir (`regional-trees`, added 2026-12-23)
+
+Of rownative's 169 courses with a position, four (all Seattle) fell in no
+climate box and drew the generic oak and plane. `na-pacific` (42-60 N,
+135-116 W) swaps them for `e33-douglas-fir`, a new kit conifer built with
+`build_scenery.py` (36 m, a clear lower trunk, eight drooping tiers and a
+leader; cards from `build-tree-cards.mjs`, coniferous bark), and the field
+maple for bigleaf maple. Lab df1 on course 237 (Lake Washington): the far
+shore stands in spires as a Northwest shore does, GPU level, no errors.
+Every course with a position now has a climate.
+
 ### Photographed ground grain (`ground-photo`, added 2026-12-23)
 
 The first photo texture on the land. `scripts/build_ground_detail.py` turns
