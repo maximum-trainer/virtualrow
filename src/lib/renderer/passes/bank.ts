@@ -57,6 +57,7 @@ export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): str
   `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n` +
   `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n` +
   `const GROUND_PHOTO: bool = ${graphics?.['ground-photo'] === true};\n` +
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
   `const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};\n` +
   `const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};\n` +
   `const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};\n` +
@@ -110,6 +111,8 @@ export interface BankPassOptions {
   landCover?: LandCoverMask | null | undefined;
   /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
   season?: number;
+  /** `ground-climate` — the route's summer dryness (0 lush .. 1 straw), `groundDrynessFor`; 0 when absent. */
+  dryness?: number;
   /**
    * Draw the land beyond the strips from its own pass, {@link BankPass.groundPass},
    * after the water and only where nothing nearer was drawn. Drawn first, as
@@ -185,6 +188,7 @@ export const createBankPass = async ({
   lakeShoreOnWater,
   landCover,
   season = 1,
+  dryness = 0,
   groundLast = false,
   graphics,
   loadGroundDetail = loadGroundDetailTexture,
@@ -324,7 +328,7 @@ export const createBankPass = async ({
   device.queue.writeBuffer(
     grassUniforms,
     0,
-    new Float32Array([grassStrength, grassTileMetres, season, 0, grassMean[0], grassMean[1], grassMean[2], 0]),
+    new Float32Array([grassStrength, grassTileMetres, season, dryness, grassMean[0], grassMean[1], grassMean[2], 0]),
   );
   const bankAtlasTexture = device.createTexture({
     label: 'bank-atlas',

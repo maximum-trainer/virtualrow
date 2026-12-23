@@ -45,6 +45,8 @@ export interface SceneryRoute {
   pools: PoolInput[];
   /** #764 FR1 — the map's land-cover class mask; the ground samples it. Absent → biome bands only (FR9). */
   landCover?: LandCoverMask;
+  /** `ground-climate` — the route's summer dryness (`groundDrynessFor`), set only above 0. */
+  groundDryness?: number;
   /** #764 FR10 — what the land cover put in the scene, for `__ROWER3D_SCENERY.landCover`. */
   landCoverSummary?: Rower3DScenery['landCover'];
   /** #763 FR9 — what the terrain put on the horizon, for `__ROWER3D_SCENERY.relief`. */

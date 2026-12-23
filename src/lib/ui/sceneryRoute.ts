@@ -29,7 +29,7 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
-import { regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
+import { groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -498,6 +498,7 @@ export function* engineRouteSteps(
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
   // `regional-trees` — the climate whose trees the kit plants; none without the flag.
   const climate = options.regionalTrees === true ? treeClimateFor(route.coordinates ?? null) : undefined;
+  const groundDryness = groundDrynessFor(treeClimateFor(route.coordinates ?? null));
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 
@@ -1095,6 +1096,8 @@ export function* engineRouteSteps(
       ? { landCover: fromLandscape.landCover, landCoverSummary: { ...fromLandscape.summary, woodlandTrees, woodlandBlocks } }
       : {}),
     ...(relief ? { reliefSummary: relief.summary } : {}),
+    // `ground-climate` — the bank dries by it when the flag is on.
+    ...(groundDryness > 0 ? { groundDryness } : {}),
     horizonReliefM: reliefMeters,
     ringRidgesInvented: !realTerrain,
     // #885 FR6 — the budgets above, so a browser spec holds each layer to

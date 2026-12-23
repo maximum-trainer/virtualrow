@@ -839,6 +839,18 @@ describe('toEngineRoute (regional-trees)', () => {
   });
 });
 
+// `ground-climate` — the route carries its climate's summer dryness for the
+// bank to dry its grass by; a lush climate carries none.
+describe('toEngineRoute (ground-climate)', () => {
+  const at = (lat: number, lng: number) => makeRoute({ coordinates: [{ lat, lng }, { lat, lng: lng + 0.02 }] });
+  it('carries the dryness of a dry climate, and none in a lush one', () => {
+    const rome = toEngineRoute(at(41.92, 12.47), null, 'medium') as { groundDryness?: number } | null;
+    expect(rome?.groundDryness).toBeGreaterThan(0.3);
+    const london = toEngineRoute(at(51.48, -0.22), null, 'medium') as { groundDryness?: number } | null;
+    expect(london?.groundDryness).toBeUndefined();
+  });
+});
+
 // `bank-berm` — a grassy berm (f49) along the bare and wooded runs, its
 // toe at the waterline, so the land does not meet the water flush.
 describe('toEngineRoute (bank-berm)', () => {

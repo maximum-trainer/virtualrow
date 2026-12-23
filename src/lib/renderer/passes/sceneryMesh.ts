@@ -571,6 +571,8 @@ export interface CreateSceneryMeshPassOptions {
   receiveShadows?: boolean;
   /** #847 FR4 — the season index (`seasonIndex`): 0 spring, 1 summer (default), 2 autumn, 3 winter. */
   season?: number;
+  /** `ground-climate` — the route's summer dryness (0..1), packed into the season's fraction (× 0.4). */
+  dryness?: number;
   /**
    * Graphics-overhaul flags (docs/graphics-roadmap.md). `sky-ibl` and
    * `scenery-pbr` compile into the shader as constants; omitted = all off.
@@ -587,7 +589,8 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   // `taa` — the fade dither moves with the jitter (`ditherNoise`).
   `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n` +
   `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n` +
-  `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n`;
+  `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n` +
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its
@@ -666,6 +669,7 @@ export const createSceneryMeshPass = async ({
   lightingUniforms: liveLighting,
   receiveShadows = false,
   season = 1,
+  dryness = 0,
   graphics,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
@@ -676,7 +680,10 @@ export const createSceneryMeshPass = async ({
   // whose source GLB lacks a baked `_AO` reads 1.0 from the shared default
   // buffer, so this is a no-op until the kit rungs are re-baked.
   // #1146 FR1 — w: the wind strength; a pass starts in Flat's breeze.
-  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
+  // `ground-climate` — x = season + dryness × 0.4: readers round the
+  // season with u32(x + 0.5), so the fraction never moves it.
+  const dryFraction = Math.min(1, Math.max(0, Number.isFinite(dryness) ? dryness : 0)) * 0.4;
+  const vegetationUniform = new Float32Array([season + dryFraction, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
     size: 16,
@@ -1652,8 +1659,8 @@ export const createSceneryMeshPass = async ({
     writeColors,
     setAlbedo,
     setSeason(next: number) {
-      if (vegetationUniform[0] === next) return;
-      vegetationUniform[0] = next;
+      if (vegetationUniform[0] === next + dryFraction) return;
+      vegetationUniform[0] = next + dryFraction;
       device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
     },
     setWindStrength(wind: number) {

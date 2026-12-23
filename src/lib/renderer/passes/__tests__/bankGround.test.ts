@@ -296,7 +296,8 @@ describe('bank detail (bank-detail)', () => {
     const detail = bank.indexOf('if (BANK_DETAIL) {');
     expect(detail).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
     expect(detail).toBeLessThan(bank.indexOf('let shaded = col * shade;'));
-    expect(bank).toContain('col = mix(col, col * BANK_DRY_TINT, dry * BANK_DRY_SHARE);');
+    // `ground-climate` widens the share by the route's dryness; off, the fixed share.
+    expect(bank).toContain('col = mix(col, col * BANK_DRY_TINT, dry * select(BANK_DRY_SHARE, mix(BANK_DRY_SHARE, 0.9, grass.dryness), GROUND_CLIMATE));');
     expect(bank).toContain('col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);');
     // The clumps fade with the texture past the middle distance, so far
     // ground does not shimmer.
@@ -414,5 +415,36 @@ describe('ground photo (ground-photo)', () => {
     const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number; resource: unknown }[] }][] } }).mock.calls;
     const rebound = calls.filter(([d]) => d.entries.some((e) => e.binding === 6 && (e.resource as { tag?: string }).tag === 'detail'));
     expect(rebound.length).toBe(2);
+  });
+});
+
+// `ground-climate` — the grass dries toward straw in a dry climate (the
+// Mediterranean summer, California, Australia, the South African veld)
+// where every route used to carry the same lush lawn.
+describe('ground-climate', () => {
+  it('writes the route\'s dryness into the grass uniform\'s spare slot, 0 without one', async () => {
+    const grassWrite = (device: ReturnType<typeof makeDevice>['device']) =>
+      (device.queue.writeBuffer as unknown as ReturnType<typeof vi.fn>).mock.calls
+        .map((c) => c[2])
+        .find((d): d is Float32Array => d instanceof Float32Array && d.length === 8 && d[2] === 1)!;
+    const dry = makeDevice();
+    await createBankPass({ ...opts(dry.device), dryness: 0.6 });
+    expect(grassWrite(dry.device)[3]).toBeCloseTo(0.6, 5);
+    const lush = makeDevice();
+    await createBankPass(opts(lush.device));
+    expect(grassWrite(lush.device)[3]).toBe(0);
+  });
+
+  it('is a feature constant, off by default, and dries the grass after the season tint', async () => {
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(bankFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-climate').flags)).toContain('const GROUND_CLIMATE: bool = true;\n');
+    const bank = read('bank.wgsl');
+    const at = bank.indexOf('if (GROUND_CLIMATE) {');
+    expect(at).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
+    expect(bank).toContain('  dryness: f32,\n');
+    // The long fringe paints over the ground from the grass mean, so it dries too.
+    expect(bank).toContain('      long = climateDry(long, grass.dryness);');
   });
 });

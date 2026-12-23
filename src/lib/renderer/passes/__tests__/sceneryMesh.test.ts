@@ -768,11 +768,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -1336,6 +1336,22 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     p.setSeason(3);
     expect(count()).toBe(2);
     expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0.25]);
+  });
+
+  it('packs ground-climate\'s dryness into the season\'s fraction, which setSeason keeps', async () => {
+    // vegetation.x = season + dryness × 0.4: every reader rounds the season
+    // with u32(x + 0.5), so a fraction under 0.5 never moves it.
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1, dryness: 0.5 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const veg = writes.find((c) => (c[2] as Float32Array).length === 4 && Math.floor((c[2] as Float32Array)[0]!) === 1)![2] as Float32Array;
+    expect(veg[0]).toBeCloseTo(1.2, 5);
+    p.setSeason(3);
+    expect(veg[0]).toBeCloseTo(3.2, 5);
+    const wgsl = sceneryMeshWgsl;
+    expect(wgsl).toContain('let kitDryness = fract(vegetation.x) / 0.4;');
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
   });
 
   it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
