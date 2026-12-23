@@ -517,6 +517,70 @@ def f32():  # moored cabin cruiser 8x2.6x2.8
         p.append((ellipsoid(200,150,300,(x,1350,900)), CRUISER_TRIM))
     return "f","8000 x 2600 x 2800mm (on water)",p
 
+# `kit-moored-hulls`: the moored dinghy and cabin cruiser were boxes with
+# rounded corners sitting on the water, crates in the margin (silhouette,
+# 2026-12-23). With SCENERY_MOORED=1 they are lofted hulls, the coach
+# launch's stations (`kit-launch-hull`) scaled to each boat: a transom, a
+# V bottom, flared sides and a sheer rising to a raked stem, with some hull
+# below the waterline. Served from backdrop/moored/ behind the flag.
+MOORED_NATURAL = os.environ.get("SCENERY_MOORED") == "1"
+
+
+def _scaled_hull(sx, sy, sz, grow=0.0, lift=0.0):
+    from .tier_a import _LAUNCH_STATIONS
+    wp = None
+    prev = 0.0
+    for x, hb, shz, cb, cz, kz in _LAUNCH_STATIONS:
+        x, hb, cb = x * sx, hb * sy, cb * sy
+        shz, cz, kz = shz * sz, cz * sz, kz * sz
+        hb2 = hb + grow if hb > 100 else hb
+        pts = [(-hb2, shz + lift), (-(cb + grow * 0.6), cz), (0, kz), (cb + grow * 0.6, cz), (hb2, shz + lift)]
+        wp = (cq.Workplane("YZ").workplane(offset=x) if wp is None else wp.workplane(offset=x - prev))
+        wp = wp.polyline(pts).close()
+        prev = x
+    return wp.loft(ruled=False, combine=True)
+
+
+def _f31_natural():  # moored dinghy 3.6x1.4, an open boat
+    p=[]
+    S=(3600/5200, 1400/1740, 0.62)
+    open_top=cq.Workplane("XY").box(2500,1100,800).translate((-350,0,620))   # floor at 220, clear of the fine bow
+    p.append((_scaled_hull(*S).cut(open_top), HULL_WHITE))
+    gun=(_scaled_hull(*S, grow=25, lift=10)
+         .cut(_scaled_hull(*S, grow=25, lift=10).translate((0,0,-90)))
+         .cut(_scaled_hull(*S, grow=-70, lift=200)).cut(open_top))
+    p.append((gun, DINGHY_GUN))                                      # gunwale rubbing strake
+    p.append((box(2400,700,40,(-150,0,240)), DINGHY_INT))           # floorboards
+    p.append((box(220,1080,40,(300,0,430)), DINGHY_INT))            # thwart
+    p.append((box(220,1000,40,(-1300,0,430)), DINGHY_INT))          # stern sheets
+    p.append((strut((-1000,-200,470),(1400,250,560),45), DINGHY_INT)) # shipped oar
+    p.append((ellipsoid(200,200,180,(2400,0,150)), BUOY_YEL))        # mooring buoy
+    return "f","3600 x 1400 x 900mm (on water)",p
+
+
+def _f32_natural():  # moored cabin cruiser 8x2.6x2.8
+    p=[]
+    S=(8000/5200, 2600/1740, 1.35)
+    p.append((_scaled_hull(*S), HULL_WHITE))
+    strake=(_scaled_hull(*S, grow=35, lift=15)
+            .cut(_scaled_hull(*S, grow=35, lift=15).translate((0,0,-140)))
+            .cut(_scaled_hull(*S, grow=-120, lift=400)))
+    p.append((strake, CRUISER_TRIM))                                  # rubbing strake
+    cabin=cq.Workplane("XY").rect(4000,2000).workplane(offset=900).rect(3700,1700).loft().translate((-700,0,1200))
+    p.append((cabin, HULL_WHITE))                                     # cabin, tumbled-home sides
+    p.append((box(3000,1740,320,(-600,0,1650)), CRUISER_CAN))         # window band
+    p.append((box(3200,1500,120,(-1100,0,2160)), CRUISER_CAN))        # canopy roof
+    for x in (-2400,600):                                             # fenders
+        # An eight-sided cylinder: an ellipsoid tessellated to ~25k triangles on HQ.
+        p.append((cq.Workplane("XY").polygon(8,300).extrude(520).translate((x,1240,600)).val(), CRUISER_TRIM))
+    return "f","8000 x 2600 x 2800mm (on water)",p
+
+
+if MOORED_NATURAL:
+    f31 = _f31_natural
+    f32 = _f32_natural
+
+
 # --- Tier F5 universal infrastructure ---
 def f34():  # wire stock fence 3x0.05x1.1
     p=[]

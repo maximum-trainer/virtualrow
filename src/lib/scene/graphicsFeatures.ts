@@ -83,6 +83,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-bridge-detail',
   'glass-variety',
   'kit-launch-hull',
+  'kit-moored-hulls',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -667,6 +668,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The umpire and coach launch is a hull (transom, V bottom, flared sides, a sheer rising to a raked stem) instead of a rounded box, at fewer triangles',
   },
+  'kit-moored-hulls': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The moored dinghy and cabin cruiser are hulls (the launch hull scaled to each) instead of rounded boxes, at fewer triangles',
+  },
   'glass-variety': {
     minTier: 'low',
     phase: 1,
@@ -797,6 +804,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-bridge-detail': partial['kit-bridge-detail'] === true,
   'glass-variety': partial['glass-variety'] === true,
   'kit-launch-hull': partial['kit-launch-hull'] === true,
+  'kit-moored-hulls': partial['kit-moored-hulls'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
