@@ -115,6 +115,13 @@ def e01():  # london plane 22m
     p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_FOL))
     return "e","H 22000mm (London plane)",p
 
+def _willow_trunk(bark):
+    # A twelve-sided tapered prism: the round cone tessellated to 650-950
+    # triangles, more than the whole crown, and kept the bare e22 over the
+    # LOD1 threshold with no LOD1 the builder could accept.
+    taper=math.degrees(math.atan((600-450)/4200))
+    return (cq.Workplane("XY").polygon(12,2*600).extrude(4200,taper=taper).val(), bark)
+
 def _willow_crown(colour):
     # A weeping willow is a dome with a curtain hanging from its rim almost
     # to the water; the two ellipsoids it was read as a round blob
@@ -138,7 +145,7 @@ def _willow_crown(colour):
     return [(ellipsoid(5600,5600,3000,(0,0,8400)), colour), (cq.Compound.makeCompound(parts), colour)]
 
 def e02():  # weeping willow 14m
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: trunk top meets crown bottom
+    p=[_willow_trunk(WIL_BARK)]  # #1036: trunk top meets crown bottom
     p.extend(_willow_crown(WIL_FOL))
     return "e","H 14000mm (weeping willow)",p
 
@@ -386,7 +393,7 @@ def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
     return "e","H 36000mm (Douglas fir)",p
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
+    p=[_willow_trunk(WIL_BARK)]  # #1036: match e02
     p.extend(_willow_crown(WIL_TWIG))
     return "e","H 14000mm (weeping willow, bare winter)",p
 
@@ -398,7 +405,7 @@ def e01_autumn():  # London plane 22m (autumn)
     return "e","H 22000mm (London plane, autumn)",p
 
 def e02_autumn():  # Weeping willow 14m (autumn)
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
+    p=[_willow_trunk(WIL_BARK)]  # #1036: match e02
     p.extend(_willow_crown(WIL_AUT))
     return "e","H 14000mm (weeping willow, autumn)",p
 
