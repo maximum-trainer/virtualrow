@@ -264,12 +264,39 @@ describe('wake-natural (graphics roadmap, phase 4)', () => {
   it('compiles the flag into the wake shader, which thins each patch when it is on', async () => {
     const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(wakeFeatureWgsl(undefined)).toBe('const WAKE_NATURAL: bool = false;\n');
-    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags)).toBe('const WAKE_NATURAL: bool = true;\n');
+    expect(wakeFeatureWgsl(undefined)).toBe('const WAKE_NATURAL: bool = false;\nconst WAKE_WORLD_NOISE: bool = false;\n');
+    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags)).toBe('const WAKE_NATURAL: bool = true;\nconst WAKE_WORLD_NOISE: bool = false;\n');
     const thin = wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_ALPHA');
     expect(thin).toBeGreaterThan(0);
     expect(thin).toBeLessThan(1);
     expect(wgslSource('wakeParticles.wgsl')).toContain('* select(1.0, WAKE_NATURAL_ALPHA, WAKE_NATURAL)');
+  });
+
+  // `wake-world-noise` — each patch drew its own rotated noise layout, so a
+  // moving wake read as a string of round blobs (reports/gfx/pm1). With the
+  // flag the break-up comes from one field fixed on the water, so the
+  // overlapping patches show one continuous streak.
+  it('wake-world-noise: the foam break-up is sampled on the water, not per patch', async () => {
+    const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-world-noise').flags)).toContain('const WAKE_WORLD_NOISE: bool = true;');
+    const src = wgslSource('wakeParticles.wgsl');
+    expect(src).toContain('let p = select(local, in.world.xz * WAKE_WORLD_NOISE_PER_M, WAKE_WORLD_NOISE);');
+    expect(wgslConst('wakeParticles.wgsl', 'WAKE_WORLD_NOISE_PER_M')).toBeGreaterThan(2);
+  });
+
+  // The blobs were also spacing: at 4.5 m/s a pair every 0.07 s is 0.32 m
+  // apart, and a young natural patch's soft core is about 0.1 m across.
+  it('wake-world-noise: spawns twice as often, so the young patches overlap, within the pool', async () => {
+    const { wakeSpawnIntervalSec, WAKE_SPAWN_INTERVAL_SEC_DEFAULT, WAKE_POOL_SIZE_DEFAULT, WAKE_NATURAL_LIFETIME_SEC } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeSpawnIntervalSec(undefined)).toBe(WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
+    const dense = wakeSpawnIntervalSec(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural,wake-world-noise').flags);
+    expect(dense).toBeCloseTo(WAKE_SPAWN_INTERVAL_SEC_DEFAULT / 2, 6);
+    // Stern and bow pairs, each living the natural lifetime, fit the pool.
+    expect((4 * WAKE_NATURAL_LIFETIME_SEC) / dense).toBeLessThan(WAKE_POOL_SIZE_DEFAULT);
+    // Only with the natural wake's short life: the launch trail would overflow.
+    expect(wakeSpawnIntervalSec(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-world-noise').flags)).toBe(WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
   });
 
   // Lab mo1 (GFX_MOTION): with only the alpha thinned, the launch-sized

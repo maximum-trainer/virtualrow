@@ -58,6 +58,15 @@ export const wakeLifetimeSec = (graphics: GraphicsFeatureFlags | undefined): num
  *  spawn rate is 2 / spawnInterval. */
 export const WAKE_SPAWN_INTERVAL_SEC_DEFAULT = 0.07;
 
+/**
+ * `wake-world-noise` (with `wake-natural`) — twice as often, so a young
+ * natural patch (~0.1 m soft core) overlaps the next at racing speed
+ * instead of leaving a string of blobs. The short natural life keeps the
+ * live count (~115) inside the pool; the 3 s launch trail would not fit.
+ */
+export const wakeSpawnIntervalSec = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-world-noise'] === true && graphics['wake-natural'] === true ? WAKE_SPAWN_INTERVAL_SEC_DEFAULT / 2 : WAKE_SPAWN_INTERVAL_SEC_DEFAULT;
+
 /** Lateral offset either side of the stern where particles emerge. */
 export const WAKE_HALF_WIDTH_METRES = 0.45;
 

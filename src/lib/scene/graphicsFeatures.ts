@@ -131,6 +131,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'ground-climate',
   'sky-chroma',
   'highlight-hue',
+  'wake-world-noise',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -448,6 +449,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'wake-world-noise': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The stern wake reads as one streak: its foam texture lies on the water instead of each patch carrying its own, and (with wake-natural) patches spawn close enough to overlap; it showed a string of round blobs',
   },
   'highlight-hue': {
     minTier: 'low',
@@ -838,6 +845,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'ground-climate': partial['ground-climate'] === true,
   'sky-chroma': partial['sky-chroma'] === true,
   'highlight-hue': partial['highlight-hue'] === true,
+  'wake-world-noise': partial['wake-world-noise'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
