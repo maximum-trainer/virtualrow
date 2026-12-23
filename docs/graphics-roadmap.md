@@ -4287,3 +4287,16 @@ spacing, so a city's roofs stand about 25 m. Otherwise, and with the flag
 off, the towers stay. Flag `skyline-heights` (experimental, from basic).
 Lab sh14, four shots: GPU p50 within ±0.015 ms, +5-11k triangles of
 1.2-2.2 M.
+
+### Defect survey, courses 146, 14, 17 (2026-12-23, sv146/sv14/sv17)
+
+Every catalogue shot with every built flag on (spec + the placement flags
++ `ring-townscape` + `skyline-heights`). Course 14 (Prague): the twin-spired
+church, the truss bridges and the river frontage read right; the city
+skyline's grey towers led to `skyline-heights`. Course 146 (Twentekanaal):
+canal and woods read right; at 0.65 the water opens out at the mouth of
+the Industriehaven (a real 100-150 m harbour basin, OSM ways 52936653 and
+176357226) with a building and poplars on its quay; not a defect as far
+as the side and overhead views show. Course 17 (Piešťany): the terrain
+layer placed 11 hills (up to 7°) but beside the river, so the along-river
+shots show a flat horizon; no defect found.
