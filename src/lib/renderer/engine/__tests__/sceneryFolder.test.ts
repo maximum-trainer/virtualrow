@@ -389,8 +389,10 @@ describe('sceneryAssetDirFor (kit-moored-hulls)', () => {
 // `kit-bank-plants`: the fern clump was eight straight slabs in an X and the
 // hedgerow a smooth filleted box. Their builds ship every rung the kit has,
 // no larger on disk than the kit's, within each model's authored size (the
-// fern 0.9 m across; the hedge a 6 m tile, so tiles still meet) and under a
-// small triangle budget: the fern's fronds cost more than eight slabs did.
+// fern 0.9 m across; the hedge a 6 m tile, so tiles still meet), under a
+// small triangle budget (the fern's fronds cost more than eight slabs did)
+// and 16 KB a file (the kit's own were 55 and 23 KB before its primitives
+// were joined).
 describe('sceneryAssetDirFor (kit-bank-plants)', () => {
   const none = new Set<string>();
 
@@ -402,7 +404,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
     expect(sceneryAssetDirFor('f25-bramble-scrub', false, none, false, false, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
   });
 
-  it('ships every rung, in its authored size, under budget and no larger than the kit', async () => {
+  it('ships every rung, in its authored size, under budget and small on disk', async () => {
     const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
     const built = new Set(readdirSync(join(assets, 'backdrop/plants')));
@@ -417,9 +419,8 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
       expect(rungs.length).toBeGreaterThan(0);
       expect(rungs.filter((f) => !built.has(f))).toEqual([]);
       for (const f of rungs) {
-        const kit = readFileSync(join(assets, 'scenery/tier-f', f));
         const bytes = readFileSync(join(assets, 'backdrop/plants', f));
-        expect(bytes.byteLength, f).toBeLessThanOrEqual(kit.byteLength);
+        expect(bytes.byteLength, f).toBeLessThanOrEqual(16 * 1024);
         expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(limit.triangles);
         const b = readGlbWorldBounds(bytes)!;
         expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(limit.across + 10);
