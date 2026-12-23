@@ -19,7 +19,7 @@ import { RENDER_BUDGET } from '../../renderBudget';
 type Harness = {
   _frameOnce: () => void;
   _telemetry: {
-    scenery: { unloaded: number };
+    scenery: { unloaded: number; registered: number };
     renderStats: { shadowTriangles: number; triangles: number; residentMeshes: number; residentMeshBytes: number };
   };
   dispose(): void;
@@ -89,10 +89,23 @@ describe('flat scenery cost along Charles (#727)', () => {
     // 4-frame cycle (#727 FR2),
     // so every stop is read at the same point in it: the shadow cost of one
     // frame swings with which cascades it redraws.
+    // Then on, in whole cycles, until no model registers or unloads for two
+    // cycles running: under a loaded full suite sixteen frames sometimes
+    // left a stop's loads unsettled, and the peak stop moved run to run.
+    const counts = () => `${renderer._telemetry.scenery.registered}/${renderer._telemetry.scenery.unloaded}`;
     const settle = async () => {
-      for (let i = 0; i < 16; i += 1) {
-        renderer._frameOnce();
-        await new Promise((r) => setTimeout(r, 0));
+      const cycle = async () => {
+        for (let i = 0; i < 4; i += 1) {
+          renderer._frameOnce();
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      };
+      for (let i = 0; i < 4; i += 1) await cycle();
+      let stable = 0;
+      for (let guard = 0; stable < 2 && guard < 40; guard += 1) {
+        const before = counts();
+        await cycle();
+        stable = counts() === before ? stable + 1 : 0;
       }
     };
     const shadows: number[] = [];
