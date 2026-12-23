@@ -43,7 +43,7 @@ from .palette import (
     WEEKS_LIMESTONE,
     WEEKS_STAIN,
 )
-from .core import _ball, _frustum, box, gable
+from .core import _ball, _frustum, box, gable, pyramid
 
 # ---- Weeks Footbridge measurements (mm) -----------------------------------
 WEEKS_DECK_CROWN = 6300          # walking deck at mid-river
@@ -623,3 +623,162 @@ def harvard_house_bell_tower_125():
 def harvard_house_tower_166():
     p = _harvard_house(12_450, 0, 27_900, "cupola")
     return "r/166", "25400 x 14000 x 40000mm (Harvard house, tower over the roof)", p
+
+
+# ---- Landmarks of the 2026-11 generated run that were a few boxes each ----
+# Each keeps its old envelope and colours. X along the bank, +Y toward the
+# water (glTF -Z), Z up.
+MILL_BRICK = "#C39383"
+MILL_THATCH = "#D4CCAF"
+MILL_CAP = "#93887E"
+MILL_SAIL = "#C3B39C"
+ROCK_GREY = "#BBB8B2"
+
+
+def _sail(hub, angle):
+    """One windmill sail: the stock and a lattice frame on its trailing side."""
+    hx, hy, hz = hub
+    parts = [box(450, 300, 12_400, (hx, hy, hz + 6_200))]                 # the stock
+    x0 = hx + 1_150
+    parts.append(box(120, 150, 9_800, (x0 + 900, hy, hz + 7_500)))            # outer rail
+    for k in range(9):
+        parts.append(box(1_900, 150, 120, (x0, hy, hz + 2_800 + k * 1_200)))  # cross bars
+    return [s.rotate((hx, hy, hz), (hx, hy + 1, hz), angle) for s in parts]
+
+
+def aarlanderveen_polder_mill():
+    p = []
+    base = [_frustum(5_000, 4_800, 3_000, (0, 0, 0), n=8)]
+    body = [_frustum(4_500, 2_700, 16_000, (0, 0, 3_000), n=8)]
+    dark = [box(1_200, 300, 2_200, (0, 4_750, 1_100)), box(1_100, 300, 1_900, (0, -4_750, 1_000))]
+    glass, frame = [], []
+    for z, r in ((8_000, 3_950), (13_000, 3_350)):
+        for a in (90, 210, 330):
+            w = box(700, 300, 900, (0, r, z)).rotate((0, 0, 0), (0, 0, 1), a - 90)
+            glass.append(w)
+    # The reefing stage round the body, on posts.
+    stage = [_frustum(6_200, 6_200, 200, (0, 0, 6_800), n=8).cut(_frustum(4_000, 4_000, 400, (0, 0, 6_700), n=8))]
+    for k in range(8):
+        stage.append(box(200, 200, 6_800, (0, 6_000, 3_400)).rotate((0, 0, 0), (0, 0, 1), k * 45))
+    # The cap: a boat-shaped hood turned to the wind, the axle out toward +Y.
+    cap = [box(4_600, 5_600, 900, (0, 200, 19_350)),
+           cq.Workplane("YZ").polyline([(-2_600, 19_800), (3_000, 19_800), (2_400, 21_500), (-2_000, 21_500)]).close()
+           .extrude(4_000).val().translate((-2_000, 0, 0))]
+    axle = [_frustum(350, 300, 1_600, (0, 2_800, 20_000), (0, 1, 0), n=8)]
+    hub = (0, 4_300, 20_000)
+    sails = []
+    for a in (0, 90, 180, 270):
+        sails.extend(_sail(hub, a))
+    p.append((_compound(base), MILL_BRICK))
+    p.append((_compound(body), MILL_THATCH))
+    p.append((_compound(cap), MILL_CAP))
+    p.append((_compound(axle + sails + stage), MILL_SAIL))
+    p.append((_compound(dark), NEWELL_SLATE))
+    p.append((_compound(glass), DUN_GLASS))
+    return "r/140", "25000 x 10000 x 32500mm (Aarlanderveen polder mill)", p
+
+
+def _alster_villa(course):
+    p = []
+    W, D, EAVES = 8_000, 6_000, 9_000
+    walls = [box(2 * W, 2 * D, EAVES, (0, 0, EAVES / 2))]
+    stone = [box(2 * W + 200, 2 * D + 200, 900, (0, 0, 450)),
+             box(2 * W + 100, 2 * D + 100, 180, (0, 0, 4_600))]               # band between the storeys
+    roof = [cq.Workplane("XY").workplane(offset=EAVES).rect(2 * W + 800, 2 * D + 800)
+            .workplane(offset=4_500).rect(2 * W - 7_000, 600).loft().val()]
+    glass, frame, dark, brick = [], [], [], []
+    for z in (2_300, 6_400):
+        for x in (-5_700, -2_900, 2_900, 5_700):
+            _dun_window(glass, frame, 1_100, 1_900, x, D, z, "y")
+        for x in (-5_700, -2_900, 0, 2_900, 5_700):
+            _dun_window(glass, frame, 1_100, 1_900, x, -D, z, "y")
+        for y in (-3_000, 0, 3_000):
+            for sx in (-1, 1):
+                _dun_window(glass, frame, 1_100, 1_900, sx * W, y, z, "x")
+    _dun_window(glass, frame, 1_100, 1_900, 0, D, 6_400, "y")
+    # The portico on the water front: four columns, an entablature, a pediment.
+    for x in (-2_100, -700, 700, 2_100):
+        stone.append(_frustum(220, 220, 3_800, (x, D + 1_600, 900), n=12))
+    stone.append(box(5_000, 2_000, 500, (0, D + 1_000, 4_950)))
+    stone.append(box(5_000, 2_200, 400, (0, D + 1_000, 700)))
+    roof.append(cq.Workplane("XZ").polyline([(-2_700, 5_200), (2_700, 5_200), (0, 6_400)]).close()
+                .extrude(-2_200).val().translate((0, D, 0)))
+    dark.append(box(1_400, 200, 2_600, (0, D + 50, 2_200)))
+    # Dormers and two chimneys.
+    for x in (-3_500, 3_500):
+        walls.append(box(1_500, 1_400, 1_500, (x, 3_000, EAVES + 1_200)))
+        roof.append(box(1_800, 1_700, 250, (x, 3_000, EAVES + 2_050)))
+        _dun_window(glass, frame, 800, 900, x, 3_700, EAVES + 1_100, "y")
+    for x in (-5_200, 5_200):
+        brick.append(box(900, 1_200, 4_600, (x, -1_000, EAVES + 2_700)))
+    p.append((_compound(walls), DUN_WHITE))
+    p.append((_compound(stone), DUN_STONE))
+    p.append((_compound(roof), MILL_CAP))
+    p.append((_compound(brick), MILL_BRICK))
+    p.append((_compound(frame), DUN_STONE))
+    p.append((_compound(glass), DUN_GLASS))
+    p.append((_compound(dark), NEWELL_SLATE))
+    return f"r/{course}", "17000 x 13200 x 13500mm (white Alster villa)", p
+
+
+def white_alster_villa_123():
+    return _alster_villa(123)
+
+
+def white_alster_villa_124():
+    return _alster_villa(124)
+
+
+def saratoga_monument():
+    p = []
+    stone = [box(16_000, 16_000, 1_200, (0, 0, 600)), box(14_400, 14_400, 1_300, (0, 0, 1_850))]
+    stone.append(box(12_000, 12_000, 14_000, (0, 0, 9_500)))
+    stone.append(box(12_600, 12_600, 600, (0, 0, 16_800)))
+    stone.append(cq.Workplane("XY").workplane(offset=17_100).rect(9_400, 9_400)
+                 .workplane(offset=24_400).rect(6_200, 6_200).loft().val())
+    stone.append(box(7_000, 7_000, 700, (0, 0, 41_850)))
+    stone.append(pyramid(6_600, 6_600, 42_200, 4_700))
+    dark = []
+    # An arched niche on each face of the base, the statues' places, and slit
+    # windows up the shaft.
+    for a in (0, 90, 180, 270):
+        n = [box(3_600, 600, 7_000, (0, 6_000, 7_000)), _frustum(1_800, 1_800, 600, (0, 5_700, 10_500), (0, 1, 0), n=16)]
+        for k, z in enumerate((21_000, 27_000, 33_000)):
+            n.append(box(700, 400, 2_600, (0, 4_550 - k * 380, z)))
+        dark.extend(s.rotate((0, 0, 0), (0, 0, 1), a) for s in n)
+    p.append((_compound(stone), DUN_STONE))
+    p.append((_compound(dark), DUN_GLASS))
+    return "r/143", "16000 x 16000 x 46900mm (Saratoga monument)", p
+
+
+def vysehrad_basilica_on_rock():
+    p = []
+    # The rock falls to the water (+Y), the church stands back on it.
+    rock = [box(50_000, 32_000, 7_000, (0, 3_000, 3_500)), box(44_000, 26_000, 3_000, (-1_000, 2_000, 8_500)),
+            box(36_000, 30_000, 2_000, (1_500, -1_000, 11_000)), box(20_000, 10_000, 4_000, (-14_000, 14_000, 2_000)),
+            box(16_000, 8_000, 9_000, (15_000, 13_000, 4_500))]
+    G = 12_000
+    walls = [box(13_000, 22_000, 11_000, (0, -4_000, G + 5_500)),                  # nave
+             _frustum(6_500, 6_500, 9_000, (0, -15_000, G), n=16)]                 # apse
+    roof = [cq.Workplane("XZ").polyline([(-7_000, G + 11_000), (7_000, G + 11_000), (0, G + 17_500)]).close()
+            .extrude(22_000).val().translate((0, 7_000, 0)),
+            _frustum(6_900, 600, 5_000, (0, -15_000, G + 9_000), n=16)]
+    glass, frame = [], []
+    for y in (-12_000, -7_000, -2_000, 3_000):
+        for sx in (-1, 1):
+            glass.append(box(300, 1_400, 4_500, (sx * 6_550, y, G + 6_000)))
+    # The twin towers on the front, their spires.
+    for x in (-4_500, 4_500):
+        walls.append(box(4_000, 4_000, 20_000, (x, 8_500, G + 10_000)))
+        roof.append(cq.Workplane("XY").workplane(offset=G + 20_000).polygon(8, 4_600)
+                    .workplane(offset=11_000).polygon(8, 300).loft(ruled=True).val().translate((x, 8_500, 0)))
+        for z in (G + 9_000, G + 15_500):
+            glass.append(box(1_100, 300, 2_600, (x, 10_550, z)))
+    walls.append(box(5_000, 2_000, 13_000, (0, 9_500, G + 6_500)))                     # the gable front between them
+    glass.append(_frustum(1_500, 1_500, 300, (0, 10_520, G + 9_000), (0, 1, 0), n=16))  # rose window
+    glass.append(box(2_000, 300, 4_000, (0, 10_520, G + 2_000)))                        # portal
+    p.append((_compound(rock), ROCK_GREY))
+    p.append((_compound(walls), DUN_STONE))
+    p.append((_compound(roof), MILL_CAP))
+    p.append((_compound(glass), DUN_GLASS))
+    return "r/14", "50000 x 40000 x 43000mm (Vysehrad basilica on its rock)", p

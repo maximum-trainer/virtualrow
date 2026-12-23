@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9076372,
+  "totalBytes": 9162424,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6488,24 +6488,24 @@
     },
     "r-123-white-alster-villa": {
       "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-      "bytes": 9176,
-      "triangles": 140,
+      "bytes": 41544,
+      "triangles": 2716,
       "compressed": true,
       "footprint": {
         "minX": -8.4,
         "maxX": 8.4,
-        "minZ": -6.6004,
-        "maxZ": 6.6004,
+        "minZ": -8.1997,
+        "maxZ": 6.3997,
         "extentX": 16.8,
-        "extentZ": 13.2008,
+        "extentZ": 14.5994,
         "radius": 8.4,
         "centreX": 0,
-        "centreZ": 0
+        "centreZ": -0.9
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.lod0_hq.glb",
-        "bytes": 51808,
-        "triangles": 2270
+        "bytes": 41912,
+        "triangles": 2788
       }
     },
     "r-124-alster-brick-arch-bridge": {
@@ -6570,24 +6570,24 @@
     },
     "r-124-white-alster-villa": {
       "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-      "bytes": 9172,
-      "triangles": 140,
+      "bytes": 41544,
+      "triangles": 2716,
       "compressed": true,
       "footprint": {
-        "minX": -8.5,
-        "maxX": 8.5,
-        "minZ": -6.6001,
-        "maxZ": 6.6001,
-        "extentX": 17,
-        "extentZ": 13.2002,
-        "radius": 8.5,
+        "minX": -8.4,
+        "maxX": 8.4,
+        "minZ": -8.1997,
+        "maxZ": 6.3997,
+        "extentX": 16.8,
+        "extentZ": 14.5994,
+        "radius": 8.4,
         "centreX": 0,
-        "centreZ": 0
+        "centreZ": -0.9
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.lod0_hq.glb",
-        "bytes": 51752,
-        "triangles": 2270
+        "bytes": 41912,
+        "triangles": 2788
       }
     },
     "r-125-charles-brick-arch-bridge": {
@@ -6843,24 +6843,24 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytes": 7188,
-      "triangles": 112,
+      "bytes": 13976,
+      "triangles": 508,
       "compressed": true,
       "footprint": {
         "minX": -25,
         "maxX": 25,
-        "minZ": -18.9993,
-        "maxZ": 21,
+        "minZ": -19.0008,
+        "maxZ": 21.9,
         "extentX": 50,
-        "extentZ": 39.9993,
+        "extentZ": 40.9008,
         "radius": 25,
         "centreX": 0,
-        "centreZ": 1.0003
+        "centreZ": 1.4496
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
-        "bytes": 62060,
-        "triangles": 2292
+        "bytes": 13652,
+        "triangles": 572
       }
     },
     "r-14-vysehrad-railway-bridge": {
@@ -6966,24 +6966,24 @@
     },
     "r-140-aarlanderveen-polder-mill": {
       "path": "assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
-      "bytes": 10204,
-      "triangles": 124,
+      "bytes": 20564,
+      "triangles": 892,
       "compressed": true,
       "footprint": {
-        "minX": -12.4725,
-        "maxX": 12.4725,
-        "minZ": -5,
-        "maxZ": 5,
-        "extentX": 24.945,
-        "extentZ": 10,
-        "radius": 12.4725,
+        "minX": -12.4597,
+        "maxX": 12.4597,
+        "minZ": -6.1999,
+        "maxZ": 6.1999,
+        "extentX": 24.9193,
+        "extentZ": 12.3997,
+        "radius": 12.4597,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.lod0_hq.glb",
-        "bytes": 19484,
-        "triangles": 354
+        "bytes": 20664,
+        "triangles": 908
       }
     },
     "r-140-timber-beschoeiing-bank": {
@@ -7204,8 +7204,8 @@
     },
     "r-143-saratoga-monument": {
       "path": "assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-      "bytes": 6164,
-      "triangles": 144,
+      "bytes": 10328,
+      "triangles": 516,
       "compressed": true,
       "footprint": {
         "minX": -7.9989,
@@ -7220,8 +7220,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/143/r-143-saratoga-monument.lod0_hq.glb",
-        "bytes": 28268,
-        "triangles": 1322
+        "bytes": 10256,
+        "triangles": 588
       }
     },
     "r-146-thyro-boathouse": {
