@@ -392,3 +392,28 @@ describe('building-variety', () => {
     expect(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true })).toEqual(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true }));
   });
 });
+
+// `regional-roofs` — a single small home takes its region's roof form.
+describe('regional-roofs', () => {
+  const at = (i: number): BuildingSpec => ({ x: i * 13, z: -40, halfWidth: 3.5, halfDepth: 3, height: 5, tagKind: 'house' });
+
+  it('draws a Mediterranean home under a low or hipped roof, at the base model\'s footprint scale', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 60; i += 1) {
+      const plain = buildingSpecToKitInstance(at(i), KIT_LOOKUP);
+      const roofed = buildingSpecToKitInstance(at(i), KIT_LOOKUP, { roofs: 'mediterranean' });
+      expect(plain.assetId).toBe('d-osm-house-small');
+      ids.add(roofed.assetId);
+      expect(roofed.instance.scaleXZ).toEqual(plain.instance.scaleXZ);
+    }
+    expect([...ids].sort()).toEqual(['d-osm-house-small-hip', 'd-osm-house-small-low']);
+  });
+
+  it('keeps a terrace row on the base model, and leaves other profiles alone', () => {
+    const row: BuildingSpec = { ...at(0), halfWidth: 12 };
+    const terrace = buildingSpecToKitInstances(row, KIT_LOOKUP, { terraces: true, roofs: 'mediterranean' });
+    if (terrace.assetId !== 'd-osm-house-small') expect(terrace.assetId).not.toMatch(/-(hip|low|steep|gambrel)$/);
+    const shop = buildingSpecToKitInstance({ ...at(0), tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 }, KIT_LOOKUP, { roofs: 'mediterranean' });
+    expect(shop.assetId).toBe('d-osm-commercial-medium');
+  });
+});

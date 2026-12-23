@@ -98,6 +98,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'landmark-kit',
   'regional-buildings',
   'building-variety',
+  'regional-roofs',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -694,6 +695,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'regional-roofs': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: "The commonest mapped homes stand under their region's roof forms (hip, low wide-eaved, steep with dormers, gambrel, gable) instead of one gable everywhere",
+  },
   'building-variety': {
     minTier: 'basic',
     phase: 2,
@@ -917,6 +924,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'landmark-kit': partial['landmark-kit'] === true,
   'regional-buildings': partial['regional-buildings'] === true,
   'building-variety': partial['building-variety'] === true,
+  'regional-roofs': partial['regional-roofs'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

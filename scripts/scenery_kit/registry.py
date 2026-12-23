@@ -521,3 +521,26 @@ LOD1_MODELS.update({
 # with SCENERY_TERRACE=1 (scripts/scenery_kit/tier_d_osm.py).
 from .tier_d_osm import TERRACE_MODELS  # noqa: E402
 MODELS.update(TERRACE_MODELS)
+
+# `regional-roofs` — the roof-form variants of the two commonest homes
+# (scripts/scenery_kit/tier_d_osm.py, src/lib/scenery/regionalRoofs.ts).
+from .tier_d_osm import (  # noqa: E402
+    d_osm_house_small_hip,
+    d_osm_house_small_low,
+    d_osm_house_small_steep,
+    d_osm_house_small_gambrel,
+    d_osm_residential_small_hip,
+    d_osm_residential_small_low,
+    d_osm_residential_small_steep,
+    d_osm_residential_small_gambrel,
+)
+MODELS.update({
+    "d-osm-house-small-hip": d_osm_house_small_hip,
+    "d-osm-house-small-low": d_osm_house_small_low,
+    "d-osm-house-small-steep": d_osm_house_small_steep,
+    "d-osm-house-small-gambrel": d_osm_house_small_gambrel,
+    "d-osm-residential-small-hip": d_osm_residential_small_hip,
+    "d-osm-residential-small-low": d_osm_residential_small_low,
+    "d-osm-residential-small-steep": d_osm_residential_small_steep,
+    "d-osm-residential-small-gambrel": d_osm_residential_small_gambrel,
+})

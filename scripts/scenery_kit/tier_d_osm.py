@@ -50,7 +50,7 @@ def d_osm_residential_small():  # 8 x 7 x 6
     p.append((box(900,200,2000,(0,3550,1000)), OSM_HOUSE_DOOR))        # front door
     for xo in (-2600, 2600):
         p.append((box(900,80,1200,(xo,3580,2000)), OSM_COM_GLAZE))     # window
-    p.append((box(600,600,1200,(-3000,0,6400)), CHIM))
+    p.append((box(600,600,3800,(-3000,0,5100)), CHIM))                # chimney, from the wall top (it floated)
     return "d-osm","8000 x 7000 x 6000mm (OSM residential small)",p
 
 def d_osm_residential_medium():  # 14 x 10 x 13
@@ -169,7 +169,7 @@ def d_osm_house_small():  # 7 x 6 x 5
     p.append((box(900,200,2000,(0,3050,1000)), OSM_HOUSE_DOOR))
     for xo in (-2200, 2200):
         p.append((box(900,80,1100,(xo,3080,2000)), OSM_COM_GLAZE))
-    p.append((box(600,600,1400,(-2600,0,5200)), CHIM))
+    p.append((box(600,600,3100,(-2600,0,4350)), CHIM))                # chimney, from the wall top (it floated)
     return "d-osm","7000 x 6000 x 5000mm (OSM house small)",p
 
 def d_osm_house_medium():  # 12 x 9 x 10
@@ -181,7 +181,7 @@ def d_osm_house_medium():  # 12 x 9 x 10
     p.append((box(1000,200,2200,(0,4550,1100)), OSM_HOUSE_DOOR))
     for xo in (-3800, 3800):
         p.append((box(1200,80,1400,(xo,4580,3000)), OSM_COM_GLAZE))
-    p.append((box(800,800,1800,(-4500,0,9400)), CHIM))
+    p.append((box(800,800,4800,(-4500,0,7900)), CHIM))                # chimney, from the wall top (it floated)
     return "d-osm","12000 x 9000 x 10000mm (OSM house medium)",p
 
 def d_osm_house_large():  # 16 x 12 x 23 (manor / big detached villa)
@@ -466,3 +466,107 @@ TERRACE_MODELS = {
     for kit, (fn, w, d, roof) in TERRACE_KITS.items()
     for rows in (1, 2) for n in (1, 2, 3) if n * rows > 1
 } if TERRACE else {}
+
+
+# --- roof-form variants of the two commonest homes (`regional-roofs`) ---
+# The OSM kit had one shape per size: every small home in the world stood
+# under the same 45-degree gable. These keep each model's footprint, walls,
+# door and windows, and change the roof: a hip, a low-pitched hip with wide
+# eaves (Mediterranean, the tropics, the American west), a steep gable with
+# dormers (central Europe, Scandinavia) and a gambrel (the Low Countries,
+# New England). `src/lib/scenery/regionalRoofs.ts` picks one by region.
+def _hip(w, d, base_z, rise, cx=0, cy=0):
+    """A hipped roof: the eaves rectangle lofted to a ridge along the long side."""
+    ridge_w, ridge_d = (max(w - d, 200), 200) if w >= d else (200, max(d - w, 200))
+    return (cq.Workplane("XY").rect(w, d).workplane(offset=rise).rect(ridge_w, ridge_d)
+            .loft(ruled=True).val().translate((cx, cy, base_z)))
+
+
+def _gambrel(w, d, wall_h, rise):
+    """A barn roof: a steep lower slope to a knee, a shallow upper one to the ridge."""
+    knee_x, knee_z = w / 2 * 0.72, wall_h + rise * 0.72
+    prof = (cq.Workplane("XZ").polyline([(-w / 2, wall_h), (-knee_x, knee_z), (0, wall_h + rise * 1.05),
+                                         (knee_x, knee_z), (w / 2, wall_h)]).close().extrude(d))
+    return prof.val().translate((0, d / 2, 0))
+
+
+def _home_variant(w, d, wall_h, ridge_h, wall, roof, form, door_w, win_x, chimney_x):
+    rise = ridge_h - wall_h
+    p = []
+    if form == "low":
+        wall_h += 400
+        rise *= 0.42
+    p.append((box(w, d, wall_h, (0, 0, wall_h / 2)), wall))
+    if form == "hip":
+        p.append((_hip(w + 300, d + 300, wall_h, rise * 0.85), roof))
+    elif form == "low":
+        p.append((_hip(w + 1200, d + 1200, wall_h, rise), roof))
+    elif form == "steep":
+        steep = rise * 1.55
+        p.append((gable(w, d, wall_h, wall_h + steep, 0, 0, 0), roof))
+        dx = w / 2 - 900
+        roof_z = wall_h + steep * (900 / (w / 2))           # the slope's height above the dormer's face
+        for yo in (-d / 4, d / 4):
+            # A hipped dormer near the eaves, standing a metre out of the slope.
+            p.append((box(1100, 1300, 1300, (dx, yo, roof_z + 250)), wall))
+            p.append((_hip(1300, 1500, roof_z + 900, 450, dx, yo), roof))
+            p.append((box(80, 800, 650, (dx + 560, yo, roof_z + 350)), OSM_COM_GLAZE))
+    elif form == "gambrel":
+        p.append((_gambrel(w, d, wall_h, rise), roof))
+    p.append((box(door_w, 200, 2000, (0, d / 2 + 50, 1000)), OSM_HOUSE_DOOR))
+    for xo in (-win_x, win_x):
+        p.append((box(900, 80, 1100, (xo, d / 2 + 80, min(2000, wall_h - 800))), OSM_COM_GLAZE))
+    if form != "low":
+        # On the ridge (it runs along y), standing 900 mm above it, and from
+        # the wall top up through the roof so it never floats. Out at
+        # `chimney_x`, as on the base gable, a steep slope sits so far below
+        # the ridge that a ridge-high stack stood 3.5 m out of it.
+        top = wall_h + rise * {"steep": 1.55, "hip": 0.85}.get(form, 1.0) + 900
+        p.append((box(600, 600, top - wall_h, (0, 0 if form == "hip" else -d / 4, (top + wall_h) / 2)), CHIM))
+    return p
+
+
+def d_osm_house_small_hip():
+    return "d-osm","7300 x 6300 x 5900mm (OSM house small, hip roof)",_home_variant(7000, 6000, 2800, 5000, OSM_HOUSE_WALL, OSM_HOUSE_ROOF, "hip", 900, 2200, -2600)
+
+def d_osm_house_small_low():
+    return "d-osm","8200 x 7200 x 4100mm (OSM house small, low roof)",_home_variant(7000, 6000, 2800, 5000, OSM_HOUSE_WALL, OSM_HOUSE_ROOF, "low", 900, 2200, -2600)
+
+def d_osm_house_small_steep():
+    return "d-osm","7000 x 6150 x 7100mm (OSM house small, steep roof)",_home_variant(7000, 6000, 2800, 5000, OSM_HOUSE_WALL, OSM_HOUSE_ROOF, "steep", 900, 2200, -2600)
+
+def d_osm_house_small_gambrel():
+    return "d-osm","7000 x 6150 x 5900mm (OSM house small, gambrel roof)",_home_variant(7000, 6000, 2800, 5000, OSM_HOUSE_WALL, OSM_HOUSE_ROOF, "gambrel", 900, 2200, -2600)
+
+def d_osm_residential_small_hip():
+    return "d-osm","8300 x 7300 x 6900mm (OSM residential small, hip roof)",_home_variant(8000, 7000, 3200, 6000, OSM_RES_WALL, OSM_RES_ROOF, "hip", 900, 2600, -3000)
+
+def d_osm_residential_small_low():
+    return "d-osm","9200 x 8200 x 4800mm (OSM residential small, low roof)",_home_variant(8000, 7000, 3200, 6000, OSM_RES_WALL, OSM_RES_ROOF, "low", 900, 2600, -3000)
+
+def d_osm_residential_small_steep():
+    return "d-osm","8000 x 7150 x 8400mm (OSM residential small, steep roof)",_home_variant(8000, 7000, 3200, 6000, OSM_RES_WALL, OSM_RES_ROOF, "steep", 900, 2600, -3000)
+
+def d_osm_residential_small_gambrel():
+    return "d-osm","8000 x 7150 x 6900mm (OSM residential small, gambrel roof)",_home_variant(8000, 7000, 3200, 6000, OSM_RES_WALL, OSM_RES_ROOF, "gambrel", 900, 2600, -3000)
+
+# The facade build glazes their back and sides like the base model's.
+d_osm_house_small_hip = _with_facades(d_osm_house_small_hip, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+d_osm_residential_small_hip = _with_facades(d_osm_residential_small_hip, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+d_osm_house_small_low = _with_facades(d_osm_house_small_low, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+d_osm_residential_small_low = _with_facades(d_osm_residential_small_low, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+d_osm_house_small_steep = _with_facades(d_osm_house_small_steep, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+d_osm_residential_small_steep = _with_facades(d_osm_residential_small_steep, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+d_osm_house_small_gambrel = _with_facades(d_osm_house_small_gambrel, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+d_osm_residential_small_gambrel = _with_facades(d_osm_residential_small_gambrel, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+
+HOME_ROOF_VARIANTS = {
+    "d-osm-house-small-hip": d_osm_house_small_hip,
+    "d-osm-house-small-low": d_osm_house_small_low,
+    "d-osm-house-small-steep": d_osm_house_small_steep,
+    "d-osm-house-small-gambrel": d_osm_house_small_gambrel,
+    "d-osm-residential-small-hip": d_osm_residential_small_hip,
+    "d-osm-residential-small-low": d_osm_residential_small_low,
+    "d-osm-residential-small-steep": d_osm_residential_small_steep,
+    "d-osm-residential-small-gambrel": d_osm_residential_small_gambrel,
+}

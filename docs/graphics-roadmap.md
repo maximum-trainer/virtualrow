@@ -4424,3 +4424,40 @@ whole course (the focus telemetry's new `count`). For example, vq2: course
 Per-tree crown colour already varies (`jitterCrown`, ±18 % value, ±14 %
 hue), and bank trees vary in scale (`bankTreeScale`), so trees were not
 where variety was missing.
+
+### `regional-roofs` — roof forms for the commonest homes (2026-12-23, rr)
+
+`building-variety` showed that placement alone could not make a street of
+kit houses look different: every `d-osm-house-small` and
+`d-osm-residential-small` in the world stood under the same 45° gable. The
+generator now builds four more roofs on the same walls, door and windows
+(`HOME_ROOF_VARIANTS` in `scenery_kit/tier_d_osm.py`, ids `<base>-<form>`):
+
+| form | roof | triangles (base gable: 68) |
+|---|---|---|
+| `hip` | hipped, short ridge | 80 |
+| `low` | low hip with 600 mm eaves, taller walls, no chimney | 68 |
+| `steep` | gable half as steep again, two hipped dormers on one slope | 156 |
+| `gambrel` | barn roof, steep lower and shallow upper slope | 76 |
+
+Each has kit, HQ and (where the simplifier accepts one) far rungs, and a
+copy in `buildings/facades/` with windows on every wall for `kit-facades`.
+Terrace rows keep the base gable, so the copies in a row still line up.
+
+`scenery/regionalRoofs.ts` weights the forms per climate. Oceanic is
+mostly gable, with some hip, steep and gambrel. Continental Europe favours
+steep roofs. The Mediterranean, arid and South American climates are
+mostly low. New England mixes gable, gambrel and hip; Australia is mostly
+hip. Each building picks by a hash of its id. An OSM `roof:shape` of
+gabled, hipped, half-hipped, pyramidal, gambrel or mansard wins. Lab rr
+(aimed at a `d-osm-residential-small`, courses 1, 13, 243): a New England
+steep gable and a Rome low hip where both had the same gable. GPU p50
+2.24 → 2.26, 2.35 → 2.34, 2.44 → 2.44 ms. On course 243, 98 single homes
+split 77 low and 21 hip.
+
+Also fixed in the kit itself, for every build: the chimneys of
+`d-osm-residential-small`, `-house-small` and `-house-medium` floated above
+the roof (their boxes started at the eaves line plus a margin). They now
+run from the wall top through the roof. A variant's chimney stands on the
+ridge: out at the base model's position, a steep slope sits so low that a
+ridge-high stack stood 3.5 m clear of it.
