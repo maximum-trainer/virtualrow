@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9162408,
+  "totalBytes": 9164488,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6843,24 +6843,24 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytes": 13976,
-      "triangles": 508,
+      "bytes": 16056,
+      "triangles": 720,
       "compressed": true,
       "footprint": {
         "minX": -25,
         "maxX": 25,
-        "minZ": -19.0008,
+        "minZ": -18.7752,
         "maxZ": 21.9,
         "extentX": 50,
-        "extentZ": 40.9008,
+        "extentZ": 40.6752,
         "radius": 25,
         "centreX": 0,
-        "centreZ": 1.4496
+        "centreZ": 1.5624
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
-        "bytes": 13652,
-        "triangles": 572
+        "bytes": 16872,
+        "triangles": 912
       }
     },
     "r-14-vysehrad-railway-bridge": {
