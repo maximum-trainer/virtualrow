@@ -1,6 +1,7 @@
 // #1141 FR1 — the course placement that moved out of `rideScene.ts`:
 // furniture, buoys and route GLB groups turned into instance matrices once
 // per scene, with the bridge ceilings and per-instance styles the passes read.
+import { SCENERY_FOOTPRINTS } from '../../../scenery/sceneryFootprints.generated';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RouteCurve } from '../../math/curve';
@@ -263,6 +264,33 @@ describe('placeCourse', () => {
     const cleared = place(true);
     expect(cleared.sceneryInstanceMats.get('d-osm-commercial-medium')).toHaveLength(1);
     expect(cleared.sceneryInstanceMats.get('r-153-newell-boathouse')).toHaveLength(1);
+    releaseTelemetry();
+  });
+
+  it('lake-clear: drops a route model standing in the drawn lake, and an OSM building that reaches into it; off, all stay', () => {
+    // The drawn lake: everything west of x = -1000, far from the racing strip.
+    const drawnLake = (x: number) => x < -1000;
+    const r = SCENERY_FOOTPRINTS['d-osm-commercial-medium']!.radius;
+    const glbs = [
+      { id: 'd-osm-commercial-medium', instances: [
+        { position: [-1100, 0, -50] as [number, number, number], rotationY: 0, scale: 0.001 },        // centre in the lake
+        { position: [-1000 + r / 2, 0, -50] as [number, number, number], rotationY: 0, scale: 0.001 }, // front in the lake
+        { position: [-1000 + r * 3, 0, -50] as [number, number, number], rotationY: 0, scale: 0.001 }, // clear of it
+      ] },
+      { id: 'e04-english-oak', instances: [
+        { position: [-1000 + 1, 0, -50] as [number, number, number], rotationY: 0, scale: 0.001 },     // a shore tree stays
+      ] },
+    ];
+    const place = (on: boolean) =>
+      placeCourse(input({ ...(on ? { drawnLake } : {}), opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));
+    expect(place(false).sceneryInstanceMats.get('d-osm-commercial-medium')).toHaveLength(3);
+    releaseTelemetry();
+    const cleared = place(true);
+    const kept = cleared.sceneryInstanceMats.get('d-osm-commercial-medium') ?? [];
+    expect(kept).toHaveLength(1);
+    expect(kept[0]![12]!).toBeCloseTo(-1000 + r * 3, 3);
+    expect(cleared.sceneryInstanceMats.get('e04-english-oak')).toHaveLength(1);
+    expect(cleared.rejectedOnWater).toBe(2);
     releaseTelemetry();
   });
 
