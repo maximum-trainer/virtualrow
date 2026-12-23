@@ -352,9 +352,11 @@ for (const variant of VARIANTS) {
           // The landforms placed from the elevation grid, and how the
           // scenery sits on the ground (#763 FR9, #886 FR5).
           scenery: (() => {
-            const sc = w['__ROWER3D_SCENERY'] as { relief?: unknown; grounding?: unknown; composed?: unknown[] } | undefined;
+            const sc = w['__ROWER3D_SCENERY'] as { relief?: unknown; grounding?: unknown; composed?: unknown[]; focus?: Record<string, { count?: number }> } | undefined;
             const route = w['__ROWER3D_ROUTE'] as { spans?: unknown[]; ramps?: unknown[] } | undefined;
-            return sc ? { relief: sc.relief ?? null, grounding: sc.grounding ?? null, spans: route?.spans ?? null, ramps: route?.ramps ?? null, composed: sc.composed ?? null } : null;
+            // Instances per kit model on the whole course: the variety count.
+            const models = sc?.focus ? Object.fromEntries(Object.entries(sc.focus).map(([id, f]) => [id, f.count ?? null])) : null;
+            return sc ? { relief: sc.relief ?? null, grounding: sc.grounding ?? null, spans: route?.spans ?? null, ramps: route?.ramps ?? null, composed: sc.composed ?? null, models } : null;
           })(),
         };
       });

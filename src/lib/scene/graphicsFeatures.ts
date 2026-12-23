@@ -97,6 +97,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'skyline-heights',
   'landmark-kit',
   'regional-buildings',
+  'building-variety',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -693,6 +694,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'building-variety': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Neighbouring mapped buildings of one kit model are no longer clones: about half stand end for end (chimney and door on the other side) and a height the map does not give varies by up to 12 %',
+  },
   'regional-buildings': {
     minTier: 'basic',
     phase: 2,
@@ -909,6 +916,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'skyline-heights': partial['skyline-heights'] === true,
   'landmark-kit': partial['landmark-kit'] === true,
   'regional-buildings': partial['regional-buildings'] === true,
+  'building-variety': partial['building-variety'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
