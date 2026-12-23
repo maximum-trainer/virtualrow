@@ -180,6 +180,21 @@ describe('road-number spans', () => {
     expect(matchAnchor(anchor('r-1-route-9-arch-bridge', 'span', 42.27, -71.755), [features[1]], lake).skip).toBe('no OSM match');
   });
 
+  it('falls back to the road number when a numbered span\'s place word names no bridge', () => {
+    const features = [way(30, 'NY 29', 43.1110, -73.5790)].map(featureOf);
+    const a = anchor('r-143-route-29-schuylerville-bridge', 'span', 43.1100, -73.5800);
+    expect(slugTerms(a.modelId)).toMatchObject({ distinctive: ['schuylerville'], refs: ['29'] });
+    expect(matchAnchor(a, features).feature.id).toBe(30);
+  });
+
+  it('keeps the named bridge over a numbered one when the name matches', () => {
+    const features = [
+      way(31, 'NY 29', 43.1110, -73.5790),
+      { type: 'way', id: 32, center: { lat: 43.1105, lon: -73.5795 }, tags: { name: 'Schuylerville Bridge', bridge: 'yes', highway: 'primary' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-143-route-29-schuylerville-bridge', 'span', 43.11, -73.58), features).feature.id).toBe(32);
+  });
+
   it('asks Overpass for bridges by number inside the box, only when a kit has one', () => {
     const q = overpassQuery('1,2,3,4', [], ['9', '290']);
     expect(q).toContain('way["bridge"]["ref"](1,2,3,4)->.r;');

@@ -4143,7 +4143,13 @@ course lines, so an overpass on the same road ashore loses; Overpass is
 asked for numbered bridges inside the box only when a kit has a number.
 Run live on venue v-1 (one query): Route 9 → way 582299603 (42.27434,
 -71.75577), I-290 → way 73657893, 43 m from where it was. Both written
-into the registry as the generator would; the next monthly run keeps them. Then declined like
+into the registry as the generator would; the next monthly run keeps them. A
+numbered span whose place word names no bridge falls back to its number
+(`route-29-schuylerville` is mapped as "State Highway 29 [NY 29]"; live,
+22 m from its anchor, registry left as is). Ten other venue spans carry no
+`osm` match yet (Vysehrad, Piestany, Charles arch, Cuyahoga, Krugkoppel,
+Alster, Aarkanaal, Twentekanaal x2, Cam, Chesterton); the monthly run
+will say why for each. Then declined like
 I-290 (banks 116 m and 103 m from the line), so the model is now the Burns
 Bridge at its own length, 250 m: three 50 m spans under paired steel
 through-arches with hangers, 25 m approaches, rounded wall piers, 6 m
