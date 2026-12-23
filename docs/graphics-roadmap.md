@@ -3460,6 +3460,18 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Australia's gums (`regional-trees`, 2026-12-23)
+
+Australian courses (Penrith, the Yarra, the Swan) had no climate and drew
+the English oak. `australia` (44-23.5 S, 112-154 E) plants
+`e34-river-red-gum`, a new kit eucalypt (24 m, a pale trunk under an open
+crown of separate grey-green clumps), for every European and American
+broadleaf; willows and pines stay, New Zealand keeps the generic set. No
+Australian course is recorded, so gum2 rode Seattle's with the box moved
+over it for that run: the gum replaces the firs, no errors, GPU level.
+Next regions worth a tree: East Asia (Japanese cherry / zelkova) and
+southern Africa.
+
 ### One streak behind the stern (`wake-natural`, 2026-12-23)
 
 Live phone captures still showed two pale lines behind the shell. Pass
