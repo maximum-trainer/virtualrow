@@ -581,6 +581,57 @@ if MOORED_NATURAL:
     f32 = _f32_natural
 
 
+# `kit-bank-plants`: the fern clump was eight straight slabs in an X and
+# the hedgerow a smooth filleted box (silhouette, 2026-12-23). With
+# SCENERY_PLANTS=1 the fern is a crown of arching fronds and the hedge a
+# block with a lumpy, uneven top. Faceted lofts, not ellipsoids, which
+# tessellate to tens of thousands of triangles on HQ. Served from
+# backdrop/plants/ behind the flag.
+PLANTS_NATURAL = os.environ.get("SCENERY_PLANTS") == "1"
+
+
+def _f26_natural():  # fern clump 0.9x0.9x0.7
+    # Each frond one ruled loft through four sections along an arching path
+    # (broad in the middle, tapering to the tip): flat facets, ~30 triangles
+    # a frond (a smooth loft tessellated to ~220).
+    random.seed(26)
+    fronds=[]
+    for i in range(11):
+        az=i*360.0/11+random.uniform(-10,10)
+        rise=random.uniform(62,74); k=random.uniform(0.85,1.1)
+        pts=[(30.0,0.0)]; dirs=[]
+        for L,elev in ((240*k,rise),(230*k,rise-35),(200*k,rise-80)):
+            x,z=pts[-1]; dirs.append(elev)
+            pts.append((x+L*math.cos(math.radians(elev)), z+L*math.sin(math.radians(elev))))
+        elevs=[dirs[0], (dirs[0]+dirs[1])/2, (dirs[1]+dirs[2])/2, dirs[2]]
+        wires=[]
+        for (x,z),e,w,t in zip(pts,elevs,(45,110,95,22),(10,10,9,6)):
+            nx,nz=-math.sin(math.radians(e)),math.cos(math.radians(e))
+            corners=[(x+sy*0+sn*nx*t/2, sy*w/2, z+sn*nz*t/2) for sy,sn in ((-1,-1),(1,-1),(1,1),(-1,1))]
+            wires.append(cq.Wire.makePolygon([cq.Vector(*c) for c in corners], close=True))
+        frond=cq.Solid.makeLoft(wires, True)
+        fronds.append(frond.rotate(cq.Vector(0,0,0),cq.Vector(0,0,1),az))
+    p=[(cq.Compound.makeCompound(fronds), FERN)]
+    return "f","900 x 900 x 700mm",p
+
+
+def _f35_natural():  # hedgerow section 6x1.2x1.8
+    random.seed(35)
+    body=cq.Workplane("XY").box(6000,1150,1450).edges("|X").chamfer(200).translate((0,0,725))
+    lumps=[]
+    for k in range(10):
+        x=-2700+k*600+random.uniform(-80,80)
+        if 1600 < x < 2800: continue                                  # the stile gap
+        w=min(random.uniform(900,1150), 2*(2980-abs(x)))               # inside the 6 m tile, so tiles meet cleanly
+        h=random.uniform(280,480)
+        lump=(cq.Workplane("XY").polygon(7,w).workplane(offset=h*0.55).polygon(7,w*0.82)
+              .workplane(offset=h*0.45).polygon(7,w*0.35).loft(ruled=True).val())  # a rounded crown
+        lumps.append(lump.rotate((0,0,0),(0,0,1),random.uniform(0,50)).translate((x,random.uniform(-60,60),1380)))
+    body=body.union(cq.Workplane("XY").add(cq.Compound.makeCompound(lumps)))
+    body=body.cut(cq.Workplane("XY").box(1000,1400,2400).translate((2200,0,1000)))  # stile gap
+    return "f","6000 x 1200 x 1800mm (tiles)",[(body, HEDGEROW)]
+
+
 # --- Tier F5 universal infrastructure ---
 def f34():  # wire stock fence 3x0.05x1.1
     p=[]
@@ -963,3 +1014,9 @@ def _f11_natural():  # wooded hillside 89x53x17, a hill under a wood
 
 if WOODHILL_NATURAL:
     f11 = _f11_natural
+
+
+# After every recipe it replaces: f35 is defined below the plant recipes.
+if PLANTS_NATURAL:
+    f26 = _f26_natural
+    f35 = _f35_natural

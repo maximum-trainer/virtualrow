@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BANK_PLANT_IDS, BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -381,6 +381,50 @@ describe('sceneryAssetDirFor (kit-moored-hulls)', () => {
         expect(Math.min(b.x, b.z), f).toBeLessThanOrEqual(Math.min(k.x, k.z) + 60);
         expect(b.min[1]!, f).toBeGreaterThanOrEqual(-400);
         expect(b.max[1]!, f).toBeLessThanOrEqual(k.max[1]! + 10);
+      }
+    }
+  });
+});
+
+// `kit-bank-plants`: the fern clump was eight straight slabs in an X and the
+// hedgerow a smooth filleted box. Their builds ship every rung the kit has,
+// no larger on disk than the kit's, within each model's authored size (the
+// fern 0.9 m across; the hedge a 6 m tile, so tiles still meet) and under a
+// small triangle budget: the fern's fronds cost more than eight slabs did.
+describe('sceneryAssetDirFor (kit-bank-plants)', () => {
+  const none = new Set<string>();
+
+  it('loads the fern and hedgerow from their builds while the flag is on, and only them', () => {
+    for (const id of ['f26-fern-clump', 'f35-hedgerow-section']) {
+      expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, true)).toBe('backdrop/plants');
+      expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
+    }
+    expect(sceneryAssetDirFor('f25-bramble-scrub', false, none, false, false, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
+  });
+
+  it('ships every rung, in its authored size, under budget and no larger than the kit', async () => {
+    const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/plants')));
+    const limits: Record<string, { across: number; tall: number; triangles: number }> = {
+      'f26-fern-clump': { across: 1000, tall: 700, triangles: 500 },
+      'f35-hedgerow-section': { across: 6000, tall: 1900, triangles: 1000 },
+    };
+    expect([...BANK_PLANT_IDS].sort()).toEqual(Object.keys(limits));
+    for (const id of BANK_PLANT_IDS) {
+      const limit = limits[id]!;
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = readFileSync(join(assets, 'scenery/tier-f', f));
+        const bytes = readFileSync(join(assets, 'backdrop/plants', f));
+        expect(bytes.byteLength, f).toBeLessThanOrEqual(kit.byteLength);
+        expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(limit.triangles);
+        const b = readGlbWorldBounds(bytes)!;
+        expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(limit.across + 10);
+        expect(b.max[1]!, f).toBeLessThanOrEqual(limit.tall);
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(-10);
       }
     }
   });

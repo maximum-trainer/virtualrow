@@ -84,6 +84,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'glass-variety',
   'kit-launch-hull',
   'kit-moored-hulls',
+  'kit-bank-plants',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -674,6 +675,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The moored dinghy and cabin cruiser are hulls (the launch hull scaled to each) instead of rounded boxes, at fewer triangles',
   },
+  'kit-bank-plants': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The fern clump is a crown of arching fronds and the hedgerow has a lumpy top, instead of an X of slabs and a smooth box',
+  },
   'glass-variety': {
     minTier: 'low',
     phase: 1,
@@ -805,6 +812,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'glass-variety': partial['glass-variety'] === true,
   'kit-launch-hull': partial['kit-launch-hull'] === true,
   'kit-moored-hulls': partial['kit-moored-hulls'] === true,
+  'kit-bank-plants': partial['kit-bank-plants'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
