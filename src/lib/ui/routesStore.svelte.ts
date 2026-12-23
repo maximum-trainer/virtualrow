@@ -21,7 +21,7 @@
 import type { Services } from '../ports';
 import type { WaterRoute } from '../types/index';
 import type { EnrichmentPhase, RouteEnrichmentData } from '../adapters/routeEnrichmentService';
-import { keepLandedLandscape, type Landscape } from '../adapters/landscapeService';
+import { keepLandedLandscape, publishLandscapeTelemetry, type Landscape } from '../adapters/landscapeService';
 import type { RownativeGeometryEvent } from '../adapters/rownativeService';
 import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
 import { defaultServices } from './services';
@@ -361,7 +361,10 @@ export class RoutesStore {
     // A reload for a new line (the waterway walk) that gets nothing keeps the
     // landscape that landed, moved to the new line (keepLandedLandscape).
     void loading.then((landscape) => {
-      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: keepLandedLandscape(this.routeLandscapes[route.id], landscape) };
+      const kept = keepLandedLandscape(this.routeLandscapes[route.id], landscape);
+      // The service reported the empty answer; report what is kept and drawn.
+      if (kept !== landscape) publishLandscapeTelemetry(kept);
+      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: kept };
     });
   }
 

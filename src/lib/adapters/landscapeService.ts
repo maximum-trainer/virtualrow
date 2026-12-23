@@ -245,6 +245,21 @@ const hasLayer = (landscape: Landscape): boolean =>
 export const keepLandedLandscape = (previous: Landscape | undefined, next: Landscape): Landscape =>
   previous && !hasLayer(next) && hasLayer(previous) && next.origin ? reoriginLandscape(previous, next.origin) : next;
 
+/**
+ * Publish `window.__ROWER3D_LANDSCAPE` for `landscape`. The service reports
+ * every load it answers; where the store keeps a landed landscape over a
+ * later empty answer, it reports the one kept, so the report is what draws.
+ */
+export const publishLandscapeTelemetry = (landscape: Landscape): void => {
+  if (typeof window === 'undefined') return;
+  const pick = ({ source, ms, count }: LandscapeLayer<unknown>) => ({ source, ms, count });
+  (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = {
+    elevation: pick(landscape.elevation),
+    landCover: pick(landscape.landCover),
+    built: pick(landscape.built),
+  };
+};
+
 const unavailable = <T>(ms = 0): LandscapeLayer<T> => ({ source: 'unavailable', ms, count: 0, data: null });
 
 /** FNV-1a over the simplified course, to 5 decimals (about a metre). */

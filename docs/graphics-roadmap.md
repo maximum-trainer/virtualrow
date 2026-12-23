@@ -4222,3 +4222,24 @@ Twentekanaal girder kit (r-170, dropped on 146 at 110 m, not drawn); the
 Piestany colonnade kit is 2 km south of the Kolonadovy most (48.5877,
 17.8411), off course 17's water, and declined, so nothing wrong is drawn;
 both left as they are.
+
+### The lab's landscape report followed the last load, not what draws (2026-12-23, bk/ld)
+
+The lab read every landscape layer "unavailable" on courses 1, 13, 61, 171
+and 179 although their published bundles are fetched. Probes (not kept):
+the bundle lands for the imported line (course 1: 108 points), the
+waterway walk then traces a new line (191 points) whose key no longer
+matches the bundle, so the landscape is asked for again and that answer is
+empty; `keepLandedLandscape` keeps the bundle's (it is what draws), but the
+service had already reported the empty answer on `__ROWER3D_LANDSCAPE`.
+The store now reports the landscape it keeps (`publishLandscapeTelemetry`);
+course 1 reads bundle/bundle/bundle (3170 buildings). Lab runs on those
+courses before today read their landscape wrongly; their frames were right.
+
+Course 13 (Brno Prygl, now recorded) is different: its bundle (baked
+14 Dec) carries elevation only, no land cover or built form, so a guest
+(offline, bundle only) gets the invented backdrop: the `f47-skyline-strip`
+ring of grey towers along a wooded reservoir. Needs a re-bake. The ring
+also puts that high-rise skyline behind any residential or village shore
+(building probability >= 0.25) whenever the built layer is missing; a
+low townscape strip for those profiles is a candidate.
