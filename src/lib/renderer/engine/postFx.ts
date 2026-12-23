@@ -74,6 +74,8 @@ export interface PostFxOptions {
   vignetteStrength?: number;
   /** `taa-sharpen`: the composite's clamped sharpen strength; 0 (default) is off. */
   sharpen?: number;
+  /** `grade-contrast`: the composite's luminance curve exponent; 0 (default) is off. */
+  contrast?: number;
   /** The auto-exposure key (`exposureKeyFor`); default `EXPOSURE_KEY`. */
   exposureKey?: number;
   /** `meter-horizon`: meter the band of view angles round the horizon (`meterBand`), not the lower 60%. */
@@ -210,6 +212,8 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   compositeScratch[6] = 0; // exposureBias (#730), see setExposureBias
   // `taa-sharpen`: clamped sharpen after the TAA resolve; 0 leaves it off.
   compositeScratch[7] = Number.isFinite(opts.sharpen) && (opts.sharpen ?? 0) > 0 ? (opts.sharpen ?? 0) : 0;
+  // `grade-contrast`: the luminance curve about middle grey; 0 leaves it off.
+  compositeScratch[9] = Number.isFinite(opts.contrast) ? (opts.contrast ?? 0) : 0;
   device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   const setExposureBias = (stops: number, shadowLift = 0): void => {
     const next = Number.isFinite(stops) ? stops : 0;

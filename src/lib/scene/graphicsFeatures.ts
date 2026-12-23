@@ -91,6 +91,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'venue-facing',
   'lake-clear',
   'bank-ashore',
+  'grade-contrast',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -687,6 +688,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'grade-contrast': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'A contrast curve on luminance about middle grey before the tone curve: the frames measured flatter than real photos of rowing water, with their colour already on the photos\'',
+  },
   'bank-ashore': {
     minTier: 'basic',
     phase: 3,
@@ -861,6 +868,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'venue-facing': partial['venue-facing'] === true,
   'lake-clear': partial['lake-clear'] === true,
   'bank-ashore': partial['bank-ashore'] === true,
+  'grade-contrast': partial['grade-contrast'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

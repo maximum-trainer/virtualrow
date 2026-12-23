@@ -244,3 +244,43 @@ describe('composite shadow lift (low-sun-lift)', () => {
   });
 });
 
+
+describe('composite contrast (grade-contrast)', () => {
+  const compositeWrites = async (contrast?: number) => {
+    const device = makeMockDevice();
+    const writes: Float32Array[] = [];
+    (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (
+      _b,
+      _o,
+      d,
+    ) => {
+      writes.push(new Float32Array(d));
+    };
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+      ...(contrast === undefined ? {} : { contrast }),
+    });
+    const last = writes.filter((w) => w.length === 12).at(-1);
+    handle.dispose();
+    return last;
+  };
+
+  it('is off by default (slot 9 is 0) and writes the strength when given', async () => {
+    expect((await compositeWrites())?.[9]).toBe(0);
+    expect((await compositeWrites(0.15))?.[9]).toBeCloseTo(0.15, 6);
+    expect((await compositeWrites(Number.NaN))?.[9]).toBe(0);
+  });
+
+  it('curves luminance about the CPU twin\'s pivot, before the LUT', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { GRADE_PIVOT } = await import('../postFxMath');
+    const wgsl = readFileSync(join(__dirname, '..', '..', 'passes', 'composite.wgsl'), 'utf8');
+    expect(wgsl).toContain('contrast: f32,');
+    expect(wgsl).toContain(`const GRADE_PIVOT: f32 = ${GRADE_PIVOT};`);
+    expect(wgsl.indexOf('u.contrast')).toBeLessThan(wgsl.indexOf('let graded = sampleLut('));
+  });
+});
