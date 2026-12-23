@@ -3317,17 +3317,17 @@
     },
     "r-142-dunster-house-tower": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytesBefore": 3066952,
-      "bytesAfter": 113744,
+      "bytesBefore": 3066692,
+      "bytesAfter": 113212,
       "trianglesBefore": 11060,
       "trianglesAfter": 11040,
       "bounds": [
         -20250,
-        -1.8696155734687636e-12,
-        -7249.9999999999945,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
         20250,
         40499.99999999999,
-        8500.000000000005
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3674,8 +3674,8 @@
     },
     "r-153-harvard-house-tower": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytesBefore": 2498532,
-      "bytesAfter": 97760,
+      "bytesBefore": 2497756,
+      "bytesAfter": 97292,
       "trianglesBefore": 9124,
       "trianglesAfter": 9104,
       "bounds": [
@@ -3691,17 +3691,17 @@
     },
     "r-153-newell-boathouse": {
       "path": "public/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-      "bytesBefore": 1081036,
-      "bytesAfter": 46052,
+      "bytesBefore": 1081980,
+      "bytesAfter": 45868,
       "trianglesBefore": 3828,
       "trianglesAfter": 3824,
       "bounds": [
         -18300,
-        -950.0000000000026,
-        -8299.999999999996,
+        -949.999999999998,
+        -12999.999999999996,
         18300,
         16499.999999999996,
-        12999.999999999996
+        8300
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9042,17 +9042,17 @@
     },
     "r-142-dunster-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-      "bytesBefore": 3071604,
-      "bytesAfter": 114824,
+      "bytesBefore": 3071344,
+      "bytesAfter": 114296,
       "trianglesBefore": 11300,
       "trianglesAfter": 11300,
       "bounds": [
         -20250,
-        -1.8696155734687636e-12,
-        -7249.9999999999945,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
         20250,
         40499.99999999999,
-        8500.000000000005
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9280,8 +9280,8 @@
     },
     "r-153-harvard-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-      "bytesBefore": 2503488,
-      "bytesAfter": 98880,
+      "bytesBefore": 2502712,
+      "bytesAfter": 98404,
       "trianglesBefore": 9380,
       "trianglesAfter": 9380,
       "bounds": [
@@ -10130,17 +10130,17 @@
     },
     "r-153-newell-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/153/r-153-newell-boathouse.lod0_hq.glb",
-      "bytesBefore": 1081672,
-      "bytesAfter": 46216,
+      "bytesBefore": 1082616,
+      "bytesAfter": 46036,
       "trianglesBefore": 3860,
       "trianglesAfter": 3860,
       "bounds": [
         -18300,
-        -950.0000000000026,
-        -8299.999999999996,
+        -949.999999999998,
+        -12999.999999999996,
         18300,
         16499.999999999996,
-        12999.999999999996
+        8300
       ],
       "simplified": false,
       "boundsDrift": 0

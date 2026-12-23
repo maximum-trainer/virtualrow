@@ -278,13 +278,6 @@ DUN_TOWER_FRONT = 8_250      # tower face, proud of the river front
 DUN_TOWER_TOP = 28_000
 
 
-def _face_river(parts):
-    """The engine turns a bank model so its CAD -Y side (glTF +Z) faces the
-    water (`placeFurniture`, `bankFacing`); these recipes draw the river
-    front on +Y, so they are turned half round about Z."""
-    return [(shape.rotate((0, 0, 0), (0, 0, 1), 180), colour) for shape, colour in parts]
-
-
 def _dun_window(glass, frame, w, h, x, y, z, axis):
     """A sash window on a wall facing +/-`axis`: glass, white frame, a sill and a
     meeting rail, standing off the brick at (x, y, z)."""
@@ -410,7 +403,7 @@ def _harvard_house(half, tower_centre, tower_top, cap):
 
 def dunster_house():
     p = _harvard_house(DUN_HALF, DUN_TOWER_FRONT - DUN_TOWER / 2, DUN_TOWER_TOP, "ogee")
-    return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", _face_river(p)
+    return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", p
 
 
 # The venue's generic "Harvard house tower" (course 153, not snapped to one
@@ -418,7 +411,7 @@ def dunster_house():
 # the roof with a blue cupola, so it does not read as a second Dunster.
 def harvard_house_153():
     p = _harvard_house(15_000, 0, 28_600, "cupola")
-    return "r/153", "30000 x 14000 x 41100mm (Harvard house, tower over the roof)", _face_river(p)
+    return "r/153", "30000 x 14000 x 41100mm (Harvard house, tower over the roof)", p
 
 
 # ---- Newell Boat House (Charles River, Harvard, 1900, Peabody & Stearns) ----
@@ -489,4 +482,4 @@ def newell_boathouse():
     p.append((_compound(frame), DUN_WHITE))
     p.append((_compound(glass), DUN_GLASS))
     p.append((_compound(dark), DUN_DARK))
-    return "r/153", "36000 x 21000 x 16500mm (Newell Boat House)", _face_river(p)
+    return "r/153", "36000 x 21000 x 16500mm (Newell Boat House)", p

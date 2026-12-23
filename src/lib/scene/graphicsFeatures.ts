@@ -88,6 +88,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-spectrum',
   'town-furniture',
   'landmark-clear',
+  'venue-facing',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -684,6 +685,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'venue-facing': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'experimental',
+    summary: 'The venue landmarks on the bank face the river: seawalls show their stone, boathouses their bays and docks, instead of their backs',
+  },
   'landmark-clear': {
     minTier: 'basic',
     phase: 3,
@@ -837,6 +844,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-spectrum': partial['water-spectrum'] === true,
   'town-furniture': partial['town-furniture'] === true,
   'landmark-clear': partial['landmark-clear'] === true,
+  'venue-facing': partial['venue-facing'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
