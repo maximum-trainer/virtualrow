@@ -3915,19 +3915,21 @@ record 104 again (Overpass answered 502 three times on the retry) and
 capture it without `GFX_FOCUS`, then read `scenery.composed` and
 `route.rejectedOnWater`.
 
-Found (reports/gfx/r104c, a temporary probe not committed): all nine are
+Found (reports/gfx/r104c-e, temporary probes not committed): all nine are
 composed, then `placeCourse` takes every one out on water, with the
 course's own finish towers, gantry legs, flagpoles and distance posts: 26
-items. Each stands 2 m past its own measured waterline (`waterEdgesForProgress`),
-yet 5-309 m inside the water footprint (`shoreDistance`); the finish
-items on one side fall in the turning-basin disc. The footprint is built
-from the strip edges `bridgeParallelLegs` widens to close the gap between
-the out-and-back legs (#742 VP-22 FR2), the placement from the measured
-shores, and the disc from the widened edges too. On the Seekonk, about 400 m wide
-here, one of the two is wrong: either the bridged strip floods the real
-bank, or the measured shores are too narrow and the items would stand in
-the river. Not a graphics fix (`rideScene.ts` / `coursePlacement.ts`
-placement, every out-and-back course): its own branch off `dev`.
+items. Each stands 2 m past its own station's measured shore, yet 5-309 m
+inside the water footprint. The measured widths are right (the Seekonk is
+360-610 m wide there by OSM's coastline; the generated boathouse anchor
+itself lies in the river, 117 m from the west shore), but the shore jumps
+from station to station on that irregular river (306 m, then 476 m a
+percent later), and a neighbour's wider water covers the item.
+
+`bank-ashore` (off by default, `pushAshore.ts`) moves such a bank item
+outward, away from the route, until its footprint stands on land (2 m
+steps, up to 150 m) instead of dropping it; waterside and afloat pieces
+are left alone. Lab ba1: the Seekonk boathouse is placed, GPU level.
+Candidate for graduation with `venue-facing`.
 
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
