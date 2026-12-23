@@ -3489,6 +3489,28 @@ that half (mist2: a veil on the water, the low bank fading into it, no
 errors). Both commits are on their own branch off `dev` too, where two
 `loadTodaysWorkoutButton` tests already fail without them.
 
+### Where the full spec's cost sits (2026-12-23, abl1/perf1)
+
+The full 93-flag spec against no flags, laptop GPU p50: phone-chase-low
+0.99 to 1.68 ms, phone-chase-medium 1.47 to 2.43, phone-start-medium 1.31
+to 2.49, chase-bridge-midday 2.71 to 4.21. Leaving one group out at a time
+(phone-chase-low / -medium, ms saved):
+
+| Group left out | low | medium |
+|---|---|---|
+| water (all `water-*` but SSR) | 0.19 | 0.28 |
+| SSR (`water-ssr-*`, `water-reflections`) | 0.16 | 0.22 |
+| sky (`sky-*`, `low-clouds`) | 0.14 | 0.16 |
+| trees and cards | 0.04 | 0.14 |
+| kit models | 0.07 | 0.10 |
+| bank | 0.02 | 0.04 |
+| post (`highlight-hue`, `meter-horizon`, ...) | -0.05 | -0.06 |
+| TAA | 0.31 (lab forces it; its tier starts at medium) | -0.02 |
+
+No single group dominates; the water and its reflections are about half
+the added cost. A phone tier's budget should be cut there first (fewer
+`water-*` layers below medium), measured on the device.
+
 ### `wake-world-noise` (2026-12-23, experimental, basic)
 
 Seen in a live phone row (pm1): the stern wake was a string of round soft
