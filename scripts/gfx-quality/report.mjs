@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { compareFrames, diffHeatmap, frameMetrics, imageMetrics, referenceDistance, referenceStats } from './imageMetrics.mjs';
+import { compareFrames, diffHeatmap, frameMetrics, imageMetrics, realismMetrics, referenceDistance, referenceStats } from './imageMetrics.mjs';
 import { scanKit } from './assetStats.mjs';
 import { compareRuns, renderHtml, renderMarkdown, summariseVariants } from './reportModel.mjs';
 
@@ -172,7 +172,7 @@ export const buildRunReport = async (args) => {
         diff,
         metrics,
         vsBaseline,
-        realism: reference ? referenceDistance(metrics.frame, reference.stats) : null,
+        realism: reference ? referenceDistance(realismMetrics(img), reference.stats) : null,
         cost: json.cost ?? null,
         renderStats: json.renderStats ?? null,
         features: json.features ?? null,

@@ -309,6 +309,14 @@ export const diffHeatmap = (a, b, gain = 4) => {
   return { width: a.width, height: a.height, data: out };
 };
 
+/**
+ * The metrics realism is scored on. A portrait (phone) frame's bottom third
+ * is near water seen steeply down, a view no landscape reference photo has:
+ * it is scored on its upper two thirds (reports/gfx/mf1, 23 Dec).
+ */
+export const realismMetrics = (img) =>
+  img.height > img.width ? frameMetrics(cropRows(img, 0, Math.round((img.height * 2) / 3))) : frameMetrics(img);
+
 /** The metrics `referenceDistance` scores: the ones a photograph pins down. */
 export const REALISM_KEYS = ['detail', 'edgeDensity', 'flatFraction', 'colourfulness', 'paletteRichness', 'contrastRms', 'entropy'];
 
