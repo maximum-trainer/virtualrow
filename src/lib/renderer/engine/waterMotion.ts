@@ -11,6 +11,7 @@ import type { FrameContext, Pass } from './frameGraph';
 import { computePipelineAsync } from './pipelineAsync';
 import { tierCapsFor } from './tierCaps';
 import { createHorizonPanorama, type PanoramaReceiver, type PanoramaSources } from './horizonPanorama';
+import { createWaterSpectrum, type SpectrumReceiver } from './waterSpectrum';
 import type { PanoramaFx } from '../plan/horizonPanorama';
 import type { PuddleDecalState } from './puddleDecals';
 import { kelvinFxFor, type KelvinFx } from '../plan/kelvinWake';
@@ -70,7 +71,7 @@ export interface WaterMotion {
   /** Every pass, in order (#1600 panorama bake, then the ripples); they go before the water. */
   readonly passes: readonly Pass[];
   /** Hand the ripple patch and the panorama to the water pass, and bake its shoreline field (#1601). */
-  connect(water: Partial<RippleReceiver & PanoramaReceiver>): void;
+  connect(water: Partial<RippleReceiver & PanoramaReceiver & SpectrumReceiver>): void;
   /** This frame's wedge, patch, field and panorama, for `writeWaterFx`. */
   update(frame: WaterMotionFrame): { kelvin: KelvinFx | null; ripple: RippleFx | null; shore: ShoreFieldFx | null; panorama: PanoramaFx | null };
   dispose(): void;
@@ -125,21 +126,26 @@ export const createWaterMotion = (
   puddles: PuddleDecalState,
   canopySource: CanopySource = () => [[], []],
   panorama: PanoramaSources | null = null,
+  /** `water-spectrum` — sum the wave set into the tiling slope texture the water samples. */
+  spectrum = false,
 ): Promise<WaterMotion> =>
   Promise.all([
     createShoreMotion(device, tier, puddles, canopySource),
     panorama ? createHorizonPanorama(device, tier, panorama) : Promise.resolve(null),
-  ]).then(([motion, pano]) => ({
+    spectrum ? createWaterSpectrum(device, tier) : Promise.resolve(null),
+  ]).then(([motion, pano, spec]) => ({
     pass: motion.pass,
-    passes: [...(pano ? [pano.pass] : []), ...(motion.pass ? [motion.pass] : [])],
+    passes: [...(pano ? [pano.pass] : []), ...(spec ? [spec.pass] : []), ...(motion.pass ? [motion.pass] : [])],
     connect(water) {
       motion.connect(water);
       pano?.connect(water);
+      spec?.connect(water);
     },
     update: (f) => ({ ...motion.update(f), panorama: pano ? pano.update({ boatX: f.boatX, boatZ: f.boatZ, dt: f.dt }) : null }),
     dispose() {
       motion.dispose();
       pano?.pass.dispose();
+      spec?.pass.dispose();
     },
   }));
 

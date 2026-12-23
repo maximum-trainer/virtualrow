@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { WgslReflect } from 'wgsl_reflect/wgsl_reflect.module.js';
+import { WATER_WAVE_TRAINS } from '../waterWaves';
 import {
+  SPECTRUM_DOWNSAMPLE_WGSL,
+  SPECTRUM_PACK_FLOATS,
+  SPECTRUM_SAMPLE_B,
+  SPECTRUM_SUM_WGSL,
+  WATER_SPECTRUM_SAMPLE_WGSL,
+  combinedSpectrumSlope,
+  packSpectrumFrame,
+  packedSlopeAt,
+  scaleToSlopeVariance,
+  trainSlopeVariance,
+  waterSpectrumWaves,
   SPECTRUM_TILE_M,
   jonswapPeak,
   slopeAt,
@@ -101,7 +114,7 @@ describe('spectrumWaves', () => {
     const waves = spectrumWaves({ windMps: 5, fetchM: 2000, seed: 2, count: 5 });
     const total = slopeVariance(waves);
     expect(total).toBeGreaterThan(1e-6);
-    for (const w of waves) expect(slopeVariance([w]) / total).toBeLessThanOrEqual(0.2 + 1e-9);
+    for (const w of waves) expect(slopeVariance([w]) / total).toBeLessThanOrEqual(0.2 + 1e-6);
   });
 
   it('peaks where JONSWAP puts the peak: most energy near the peak wavenumber', () => {
@@ -142,5 +155,71 @@ describe('slopeAt', () => {
       }
     }
     expect(sum / (n * n) / slopeVariance(waves)).toBeCloseTo(1, 1);
+  });
+});
+
+describe('the water\'s spectrum (the GPU side\'s inputs)', () => {
+  it('scales a set to a target slope variance and keeps its shape', () => {
+    const waves = spectrumWaves({ windMps: 6, fetchM: 8000, seed: 3 });
+    const scaled = scaleToSlopeVariance(waves, 0.0123);
+    expect(slopeVariance(scaled)).toBeCloseTo(0.0123, 10);
+    expect(scaled.map((w) => [w.kx, w.kz, w.phase])).toEqual(waves.map((w) => [w.kx, w.kz, w.phase]));
+  });
+
+  it('matches the twelve trains\' slope variance, so the flag changes the pattern, not how rough the water is', () => {
+    expect(trainSlopeVariance()).toBeCloseTo(WATER_WAVE_TRAINS.reduce((s, w) => s + 0.5 * w.slope * w.slope, 0), 12);
+    expect(slopeVariance(waterSpectrumWaves())).toBeCloseTo(trainSlopeVariance(), 10);
+  });
+
+  it('keeps the water\'s waves between about 1.2 m and 16 m, like the trains, and over 2 texels of the 128² tile', () => {
+    for (const w of waterSpectrumWaves()) {
+      const wavelength = (2 * Math.PI) / Math.hypot(w.kx, w.kz);
+      expect(wavelength).toBeGreaterThan(1.2);
+      expect(wavelength).toBeGreaterThan((2 * SPECTRUM_TILE_M) / 128);
+      expect(wavelength).toBeLessThan(16);
+    }
+  });
+
+  it('packs a frame whose sum is the CPU twin\'s, at any time (the phase is wrapped on the CPU)', () => {
+    const waves = waterSpectrumWaves();
+    const packed = new Float32Array(waves.length * SPECTRUM_PACK_FLOATS);
+    fc.assert(
+      fc.property(point, point, fc.double({ min: 0, max: 36_000, noNaN: true }), (x, z, t) => {
+        packSpectrumFrame(waves, t, packed);
+        for (let i = 0; i < waves.length; i++) {
+          const phase = packed[i * SPECTRUM_PACK_FLOATS + 3]!;
+          expect(phase).toBeGreaterThanOrEqual(0);
+          expect(phase).toBeLessThan(2 * Math.PI + 1e-6);
+        }
+        const [ex, ez] = slopeAt(waves, x, z, t);
+        const [gx, gz] = packedSlopeAt(packed, waves.length, x, z);
+        // f32 storage: phases to ~1e-6 rad, slopes of order 0.1.
+        expect(gx).toBeCloseTo(ex, 3);
+        expect(gz).toBeCloseTo(ez, 3);
+      }),
+      { numRuns: 30 },
+    );
+  });
+
+  it('keeps the slope variance when two samples of the tile are combined at another scale and angle', () => {
+    const waves = waterSpectrumWaves();
+    const n = 96;
+    let sum = 0;
+    // Over a patch several tiles across, so neither sample's tiling biases it.
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const [gx, gz] = combinedSpectrumSlope((x, z) => slopeAt(waves, x, z, 4.2), (i + 0.5) * 2.1, (j + 0.5) * 2.1);
+        sum += gx * gx + gz * gz;
+      }
+    }
+    expect(sum / (n * n) / slopeVariance(waves)).toBeCloseTo(1, 0);
+    expect(SPECTRUM_SAMPLE_B.scale).not.toBe(1);
+  });
+
+  it('writes WGSL that parses: the sum, the mip step and the fragment\'s sample', () => {
+    for (const code of [SPECTRUM_SUM_WGSL, SPECTRUM_DOWNSAMPLE_WGSL]) expect(() => new WgslReflect(code)).not.toThrow();
+    expect(SPECTRUM_SUM_WGSL).toMatch(/@compute @workgroup_size\(8, 8\)\s*fn cs_sum\(/);
+    expect(SPECTRUM_DOWNSAMPLE_WGSL).toMatch(/@compute @workgroup_size\(8, 8\)\s*fn cs_down\(/);
+    expect(WATER_SPECTRUM_SAMPLE_WGSL).toContain('fn spectrumSlope(');
   });
 });

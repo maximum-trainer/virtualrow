@@ -85,6 +85,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-launch-hull',
   'kit-moored-hulls',
   'kit-bank-plants',
+  'water-spectrum',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -675,6 +676,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The moored dinghy and cabin cruiser are hulls (the launch hull scaled to each) instead of rounded boxes, at fewer triangles',
   },
+  'water-spectrum': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
+  },
   'kit-bank-plants': {
     minTier: 'low',
     phase: 2,
@@ -813,6 +820,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-launch-hull': partial['kit-launch-hull'] === true,
   'kit-moored-hulls': partial['kit-moored-hulls'] === true,
   'kit-bank-plants': partial['kit-bank-plants'] === true,
+  'water-spectrum': partial['water-spectrum'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

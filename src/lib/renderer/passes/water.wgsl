@@ -169,6 +169,10 @@ const SHORE_FIELD_RANGE_M: f32 = 32.0;
 // round the horizon, as PANORAMA_SLICES perspective slices side by side,
 // alpha 0 where there is none; a clear 1×1 stand-in below medium.
 @group(2) @binding(6) var panoTex: texture_2d<f32>;
+// `water-spectrum` — the wave set summed into a tiling 64 m slope tile with
+// mips (`engine/waterSpectrum.ts`); a 1×1 stand-in (alpha 0) until bound.
+@group(2) @binding(7) var spectrumTex: texture_2d<f32>;
+@group(2) @binding(8) var spectrumSampler: sampler;
 
 // #1600 FR3 — what the panorama holds along the reflected ray `r` leaving
 // the water at `p`, parallax-corrected against the proxy cylinder round
@@ -414,8 +418,18 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   }
   // `water-short-crests` — each train's crest dies away over a few of its
   // wavelengths (`plan/waterWaves.ts`), so a reach is not parallel bands.
+  // `water-spectrum` — the slope from a continuous spectrum (two samples of
+  // the tile, `plan/waterSpectrum.ts`) instead of the twelve trains, whose
+  // crests read as streaks edge-on. As rough as the trains; the gusts scale
+  // it the same way (chop on half, as the trains put it on the short half).
+  var spec = vec3<f32>(0.0, 0.0, 0.0);
+  if (WATER_SPECTRUM) {
+    spec = spectrumSlope(waveAt);
+  }
   var g = vec2<f32>(0.0, 0.0);
-  if (WATER_SHORT_CRESTS) {
+  if (spec.z > 0.5) {
+    g = spec.xy * waveScale * mix(1.0, chopScale, 0.5);
+  } else if (WATER_SHORT_CRESTS) {
     g = waterSlopeCrested(waveAt, frame.time, camDist, waveScale, chopScale);
   } else {
     g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);

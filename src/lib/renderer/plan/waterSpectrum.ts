@@ -18,6 +18,8 @@
  * Pure. Framework-free.
  */
 
+import { WATER_WAVE_TRAINS } from './waterWaves';
+
 const GRAVITY = 9.81;
 
 /** Metres a side of the tile the texture covers; every wave fits it whole. */
@@ -52,8 +54,10 @@ export interface SpectrumOptions {
   readonly seed: number;
   /** Direction the wind blows towards, radians from +x. Default 0. */
   readonly windDirRad?: number | undefined;
-  /** Waves in the set. Default `SPECTRUM_WAVE_COUNT`. */
+  /** Waves in a set. Default `SPECTRUM_WAVE_COUNT`. */
   readonly count?: number | undefined;
+  /** The band sampled, in multiples of the peak wavenumber. Default [0.5, 3]. */
+  readonly bandKp?: readonly [number, number] | undefined;
 }
 
 /** JONSWAP's fetch-limited peak frequency (rad/s) and Phillips constant. */
@@ -89,7 +93,7 @@ const seededRandom = (seed: number): (() => number) => {
 /**
  * The wave set. Candidates are sampled in polar bins over the downwind half
  * of an annulus about the peak (0.5-3 k_p), each snapped to the nearest
- * lattice point; the strongest `count` are kept, and any one wave's share
+ * lattice point; the `count` with the most slope are kept, and any one wave's share
  * of the slope variance is clamped to `SPECTRUM_PEAK_SHARE`.
  */
 export const spectrumWaves = (options: SpectrumOptions): SpectrumWave[] => {
@@ -103,10 +107,11 @@ export const spectrumWaves = (options: SpectrumOptions): SpectrumWave[] => {
 
   const seen = new Set<string>();
   const candidates: { kx: number; kz: number; amplitude: number }[] = [];
+  const [lo, hi] = options.bandKp ?? [0.5, 3];
   const radial = 28;
   const angular = 14;
   for (let i = 0; i < radial; i++) {
-    const k = kp * 0.5 * Math.pow(6, (i + 0.5) / radial);
+    const k = kp * lo * Math.pow(hi / lo, (i + 0.5) / radial);
     for (let j = 0; j < angular; j++) {
       const theta = -Math.PI / 2 + (Math.PI * (j + 0.5)) / angular;
       const m = Math.round((k * Math.cos(dir + theta)) / step);
@@ -125,7 +130,10 @@ export const spectrumWaves = (options: SpectrumOptions): SpectrumWave[] => {
       candidates.push({ kx, kz, amplitude: Math.sqrt(2 * density * step * step) });
     }
   }
-  candidates.sort((a, b) => b.amplitude - a.amplitude);
+  // Kept by slope (a k), not height: the normal is what the water shows, and
+  // ranked by height the long waves crowd out the short ones (lab spec2:
+  // smooth swells by the boat).
+  candidates.sort((a, b) => b.amplitude * Math.hypot(b.kx, b.kz) - a.amplitude * Math.hypot(a.kx, a.kz));
   const kept = candidates.slice(0, count);
 
   // Clamp any one wave to its share of the variance; clamping lowers the
@@ -173,3 +181,158 @@ export const slopeAt = (waves: readonly SpectrumWave[], x: number, z: number, t:
   }
   return [sx, sz];
 };
+
+// ---------------------------------------------------------------------------
+// The GPU side's inputs (`water-spectrum`): the water's own set, its packing
+// for the compute pass, the pass's WGSL and the fragment's sample.
+// ---------------------------------------------------------------------------
+
+/** A set with every amplitude scaled so its slope variance is `target`. */
+export const scaleToSlopeVariance = (waves: readonly SpectrumWave[], target: number): SpectrumWave[] => {
+  const now = slopeVariance(waves);
+  const gain = now > 0 ? Math.sqrt(target / now) : 0;
+  return waves.map((w) => ({ ...w, amplitude: w.amplitude * gain }));
+};
+
+/** The mean squared slope of the twelve analytic trains (`waterWaves.ts`): Σ ½ s². */
+export const trainSlopeVariance = (): number => WATER_WAVE_TRAINS.reduce((s, w) => s + 0.5 * w.slope * w.slope, 0);
+
+/**
+ * The wind the water's set is built at: a 5 m/s breeze over 4.7 km puts
+ * the peak at a 5 m wavelength, and the band 0.4-4 times its wavenumber
+ * spans 1.25-12.5 m. The trains spread their slope evenly over 1.6-16 m;
+ * a set peaked at 8 m (lab spec1) read as smooth swells with no texture
+ * near the boat. The gusts (`waveScale`, `chopScale`) scale it per frame, as they
+ * scale the trains; the direction is fixed in the world.
+ */
+export const WATER_SPECTRUM_WIND = { windMps: 5, fetchM: 4700, seed: 1734, windDirRad: 0.6, bandKp: [0.4, 4] } as const;
+
+/** The water's set: at `WATER_SPECTRUM_WIND`, as rough as the trains it replaces. */
+export const waterSpectrumWaves = (): SpectrumWave[] =>
+  scaleToSlopeVariance(spectrumWaves(WATER_SPECTRUM_WIND), trainSlopeVariance());
+
+/** Floats per wave in the pass's storage buffer: (kx, kz, 0, phase now), (a kx, a kz, 0, 0). */
+export const SPECTRUM_PACK_FLOATS = 8;
+
+/**
+ * This frame's waves for the pass. The phase is advanced and wrapped here in
+ * f64, so the shader's f32 never sees ω t grow with the session.
+ */
+export const packSpectrumFrame = (waves: readonly SpectrumWave[], t: number, out: Float32Array): Float32Array => {
+  const twoPi = 2 * Math.PI;
+  waves.forEach((w, i) => {
+    const o = i * SPECTRUM_PACK_FLOATS;
+    let phase = (w.phase - w.omega * t) % twoPi;
+    if (phase < 0) phase += twoPi;
+    out[o] = w.kx;
+    out[o + 1] = w.kz;
+    out[o + 2] = 0;
+    out[o + 3] = phase;
+    out[o + 4] = w.amplitude * w.kx;
+    out[o + 5] = w.amplitude * w.kz;
+    out[o + 6] = 0;
+    out[o + 7] = 0;
+  });
+  return out;
+};
+
+/** The CPU twin of `cs_sum`: the slope a packed frame gives at (x, z). */
+export const packedSlopeAt = (packed: Float32Array, count: number, x: number, z: number): [number, number] => {
+  let sx = 0;
+  let sz = 0;
+  for (let i = 0; i < count; i++) {
+    const o = i * SPECTRUM_PACK_FLOATS;
+    const s = Math.sin(packed[o]! * x + packed[o + 1]! * z + packed[o + 3]!);
+    sx -= packed[o + 4]! * s;
+    sz -= packed[o + 5]! * s;
+  }
+  return [sx, sz];
+};
+
+/**
+ * The fragment samples the tile twice: as it is, and turned by `angle`,
+ * shrunk by `scale` and offset, so the 64 m repeat does not show. Two
+ * independent fields summed and divided by √2 keep the slope variance.
+ */
+export const SPECTRUM_SAMPLE_B = { angle: 1.13, scale: 1.37, offset: [0.37, 0.71] } as const;
+
+/** The CPU twin of `spectrumSlope`'s combination, over any slope field. */
+export const combinedSpectrumSlope = (field: (x: number, z: number) => [number, number], x: number, z: number): [number, number] => {
+  const [ax, az] = field(x, z);
+  const c = Math.cos(SPECTRUM_SAMPLE_B.angle);
+  const s = Math.sin(SPECTRUM_SAMPLE_B.angle);
+  const k = SPECTRUM_SAMPLE_B.scale;
+  // h_B(p) = h(k R p) / k, so ∇h_B(p) = Rᵀ ∇h(k R p): the same slopes, turned.
+  const [bx, bz] = field(k * (c * x - s * z) + SPECTRUM_SAMPLE_B.offset[0] * SPECTRUM_TILE_M, k * (s * x + c * z) + SPECTRUM_SAMPLE_B.offset[1] * SPECTRUM_TILE_M);
+  const rx = c * bx + s * bz;
+  const rz = -s * bx + c * bz;
+  return [(ax + rx) * Math.SQRT1_2, (az + rz) * Math.SQRT1_2];
+};
+
+const f = (v: number): string => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+
+/** The pass's sum: one texel per invocation, every wave, slope in rg and 1 in a (bound). */
+export const SPECTRUM_SUM_WGSL = `
+struct SpectrumParams {
+  size: u32,
+  count: u32,
+  cell: f32,
+  _pad: f32,
+};
+@group(0) @binding(0) var<uniform> params: SpectrumParams;
+@group(0) @binding(1) var<storage, read> waves: array<vec4<f32>>;
+@group(0) @binding(2) var outTex: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn cs_sum(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= params.size || id.y >= params.size) {
+    return;
+  }
+  let p = (vec2<f32>(id.xy) + vec2<f32>(0.5, 0.5)) * params.cell;
+  var g = vec2<f32>(0.0, 0.0);
+  for (var i = 0u; i < params.count; i = i + 1u) {
+    let a = waves[2u * i];
+    let b = waves[2u * i + 1u];
+    g = g - b.xy * sin(a.x * p.x + a.y * p.y + a.w);
+  }
+  textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(g, 0.0, 1.0));
+}
+`;
+
+/** One mip step: a 2×2 box of the level above (the tile's size is a power of two, so it still tiles). */
+export const SPECTRUM_DOWNSAMPLE_WGSL = `
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn cs_down(@builtin(global_invocation_id) id: vec3<u32>) {
+  let d = textureDimensions(dst);
+  if (id.x >= d.x || id.y >= d.y) {
+    return;
+  }
+  let s = vec2<i32>(id.xy) * 2;
+  let v = textureLoad(src, s, 0) + textureLoad(src, s + vec2<i32>(1, 0), 0) + textureLoad(src, s + vec2<i32>(0, 1), 0) + textureLoad(src, s + vec2<i32>(1, 1), 0);
+  textureStore(dst, vec2<i32>(id.xy), v * 0.25);
+}
+`;
+
+/**
+ * The fragment's sample: \`spectrumSlope(p)\` gives the slope in xy and, in
+ * z, 1 where the pass has bound the tile and 0 on the 1×1 stand-in (a lake
+ * pass the spectrum is not connected to keeps its trains). Needs the
+ * \`spectrumTex\` / \`spectrumSampler\` bindings and uniform control flow
+ * (implicit derivatives pick the mip, so far water does not shimmer).
+ */
+export const WATER_SPECTRUM_SAMPLE_WGSL = `
+const SPECTRUM_TILE_M: f32 = ${f(SPECTRUM_TILE_M)};
+const SPECTRUM_B_COS: f32 = ${f(Math.cos(SPECTRUM_SAMPLE_B.angle))};
+const SPECTRUM_B_SIN: f32 = ${f(Math.sin(SPECTRUM_SAMPLE_B.angle))};
+const SPECTRUM_B_SCALE: f32 = ${f(SPECTRUM_SAMPLE_B.scale)};
+fn spectrumSlope(p: vec2<f32>) -> vec3<f32> {
+  let a = textureSample(spectrumTex, spectrumSampler, p / SPECTRUM_TILE_M);
+  let q = vec2<f32>(SPECTRUM_B_COS * p.x - SPECTRUM_B_SIN * p.y, SPECTRUM_B_SIN * p.x + SPECTRUM_B_COS * p.y) * SPECTRUM_B_SCALE;
+  let b = textureSample(spectrumTex, spectrumSampler, q / SPECTRUM_TILE_M + vec2<f32>(${f(SPECTRUM_SAMPLE_B.offset[0])}, ${f(SPECTRUM_SAMPLE_B.offset[1])}));
+  let rb = vec2<f32>(SPECTRUM_B_COS * b.x + SPECTRUM_B_SIN * b.y, -SPECTRUM_B_SIN * b.x + SPECTRUM_B_COS * b.y);
+  return vec3<f32>((a.xy + rb) * 0.70710678, a.w);
+}
+`;
