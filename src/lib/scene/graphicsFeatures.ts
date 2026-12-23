@@ -123,6 +123,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bank-fringe',
   'shore-treeline',
   'regional-trees',
+  'kit-weathering',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -440,6 +441,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'kit-weathering': {
+    minTier: 'low',
+    phase: 3,
+    status: 'experimental',
+    summary: 'Kit walls and masonry or concrete bridges show the wear a rower sees from the water: rain streaks, patchy render and a deck\'s formwork joints, where the material grain is below a pixel',
   },
   'regional-trees': {
     minTier: 'basic',
@@ -774,6 +781,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bank-fringe': partial['bank-fringe'] === true,
   'shore-treeline': partial['shore-treeline'] === true,
   'regional-trees': partial['regional-trees'] === true,
+  'kit-weathering': partial['kit-weathering'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

@@ -285,6 +285,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       ddy.y = -ddy.y;
       let detail = textureSampleGrad(albedoTex, albedoSampler, kitAtlasUv(tile, uv), ddx / KIT_MATERIAL_GRID, ddy / KIT_MATERIAL_GRID).rgb;
       albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
+      // `kit-weathering` — the wear a wall shows past the atlas grain: rain
+      // streaks, patchy render, and a deck's formwork joints (no roof code).
+      if (KIT_WEATHERING && !up) {
+        albedo = albedo * kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u);
+      }
     }
   }
   // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
