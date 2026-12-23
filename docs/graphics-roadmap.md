@@ -3813,8 +3813,11 @@ boreal (with birch and Scots pine) and continental (beside the pine);
 `e38-bald-cypress` (25 m, a buttressed foot under a flat crown of
 feathery layers) to na-south, with the live oak, in place of the
 Lombardy poplar. Lab clim-boreal / clim-na-south and `GFX_FOCUS` on
-each: GPU level (3.05-3.31 ms), no errors. Like e32-e36 they have no
-authored autumn rung; the cypress, a deciduous conifer, would turn rust.
+each: GPU level (3.05-3.31 ms), no errors. Neither needs an authored
+autumn rung: the decode worker tints and thins every crown not on
+`EVERGREEN_KIT_IDS` by season, so the cypress (a deciduous conifer, left
+off it) turns in autumn and goes bare in winter, and the spruce (on it)
+stays green.
 
 ### Photographed ground grain (`ground-photo`, added 2026-12-23)
 
