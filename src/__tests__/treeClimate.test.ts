@@ -29,7 +29,10 @@ describe('treeClimateFor', () => {
     ['Vancouver, the Fraser', 49.2, -122.9, 'na-pacific'],
     ['Stockholm', 59.33, 18.07, 'boreal'],
     ['Singapore', 1.3, 103.8, 'tropical'],
-    ['Sydney, Penrith', -33.75, 150.68, 'other'],
+    ['Sydney, Penrith', -33.75, 150.68, 'australia'],
+    ['Melbourne, the Yarra', -37.82, 144.98, 'australia'],
+    ['Perth, the Swan', -31.97, 115.86, 'australia'],
+    ['Karapiro, New Zealand', -37.93, 175.53, 'other'],
   ])('%s is %s', (_name, lat, lng, climate) => {
     expect(at(lat, lng)).toBe(climate);
   });
@@ -101,6 +104,25 @@ describe('the Pacific Northwest (na-pacific)', () => {
   it('is the only climate with the fir', () => {
     for (const c of TREE_CLIMATES.filter((x) => x !== 'na-pacific')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e08-scots-pine', 'e07-eastern-white-pine'], c)).not.toContain('e33-douglas-fir');
+    }
+  });
+});
+
+// Australia's rivers are lined with eucalypts: the river red gum (e34),
+// a pale trunk under an open grey-green crown, where every course drew the
+// English oak and the London plane. The willows stay (they line the
+// Yarra and the Nepean too), and so do the pines (radiata plantations).
+describe('australia', () => {
+  it('lines its banks with the river red gum', () => {
+    const aus = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e17-horse-chestnut', 'e02-weeping-willow'], 'australia');
+    expect(aus[0]).toBe('e34-river-red-gum');
+    expect(aus).toContain('e02-weeping-willow');
+    for (const european of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e17-horse-chestnut']) expect(aus).not.toContain(european);
+  });
+
+  it('is the only climate with the gum', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'australia')) {
+      expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e34-river-red-gum');
     }
   });
 });

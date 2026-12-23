@@ -833,9 +833,9 @@ describe('toEngineRoute (regional-trees)', () => {
     expect(['e27-live-oak', 'e15-palm'].some((id) => texas.has(id))).toBe(true);
   });
 
-  it('changes nothing where it knows no climate', () => {
+  it('changes nothing where it knows no climate (Karapiro, New Zealand)', () => {
     const json = (r: ReturnType<typeof toEngineRoute>) => JSON.stringify(r?.sceneryGlbs ?? []);
-    expect(json(toEngineRoute(at(-33.75, 150.68), null, 'medium', null, { regionalTrees: true }))).toBe(json(toEngineRoute(at(-33.75, 150.68), null, 'medium')));
+    expect(json(toEngineRoute(at(-37.93, 175.53), null, 'medium', null, { regionalTrees: true }))).toBe(json(toEngineRoute(at(-37.93, 175.53), null, 'medium')));
   });
 });
 

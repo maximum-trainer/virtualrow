@@ -25,6 +25,7 @@ export const TREE_CLIMATES = [
   'na-west',
   'na-pacific',
   'tropical',
+  'australia',
   'other',
 ] as const;
 export type TreeClimate = (typeof TREE_CLIMATES)[number];
@@ -41,6 +42,8 @@ interface Box {
  */
 const BOXES: readonly Box[] = [
   { climate: 'tropical', lat: [-23.5, 23.5], lng: [-180, 180] },
+  // Temperate Australia, south of the tropic: Penrith, the Yarra, the Swan.
+  { climate: 'australia', lat: [-44, -23.5], lng: [112, 154] },
   // California and the dry south-west: live oak, sycamore, palm.
   { climate: 'na-west', lat: [23.5, 42], lng: [-125, -114] },
   // The Pacific Northwest, Oregon to British Columbia: Seattle's courses.
@@ -140,6 +143,19 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e10-italian-cypress': ['e15-palm'],
     'e08-scots-pine': ['e15-palm'],
     'e07-eastern-white-pine': ['e15-palm'],
+  },
+  // The river red gum (e34) lines Australia's rivers; every European
+  // broadleaf becomes it. Willows (the Yarra's, the Nepean's) and pines
+  // (radiata plantations) stay.
+  australia: {
+    'e04-english-oak': ['e34-river-red-gum'],
+    'e01-london-plane': ['e34-river-red-gum'],
+    'e16-european-beech': ['e34-river-red-gum'],
+    'e17-horse-chestnut': ['e34-river-red-gum'],
+    'e18-lime-linden': ['e34-river-red-gum'],
+    'e20-field-maple': ['e34-river-red-gum'],
+    'e05-red-maple': ['e34-river-red-gum'],
+    'e24-american-sycamore': ['e34-river-red-gum'],
   },
   other: {},
 };

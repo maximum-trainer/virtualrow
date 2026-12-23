@@ -40,6 +40,8 @@ from .palette import (  # noqa: F401
     LOAK_FOL,
     RAIN_BARK,
     RAIN_FOL,
+    GUM_BARK,
+    GUM_FOL,
     DGF_BARK,
     DGF_NDL,
     MAP_BARK,
@@ -291,6 +293,16 @@ def e32():  # rain tree 18m — tropical umbrella, far wider than tall (evergree
     p.append((ellipsoid(7000,7000,2600,(6200,2400,12000)), RAIN_FOL))
     p.append((ellipsoid(7000,7000,2600,(-6000,-2800,12300)), RAIN_FOL))
     return "e","H 18000mm (rain tree)",p
+
+def e34():  # river red gum 24m — Australian riverbank eucalypt (evergreen)
+    # Eucalyptus camaldulensis: a thick pale trunk that forks into a few
+    # heavy limbs, and an open crown of separate leaf clumps with sky
+    # between them, unlike the dense domes of the European broadleaves.
+    p=[_trunk(15000,800,360,GUM_BARK)]
+    for x,y,z,rx,rz in [(0,0,20500,3600,2000),(4300,1600,17500,3000,1700),(-3900,-1900,18200,3200,1800),
+                        (1200,-4300,15800,2600,1500),(-2000,3800,21500,2400,1400)]:
+        p.append((ellipsoid(rx,rx*0.85,rz,(x,y,z)), GUM_FOL))
+    return "e","H 24000mm (river red gum)",p
 
 def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
     # A clear lower trunk, then a narrow cone of drooping tiers: each tier a

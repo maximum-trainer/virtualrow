@@ -60,6 +60,7 @@ const KIT_TREE_BARK = {
   'e22-weeping-willow-bare-winter': 'deciduous',
   'e27-live-oak': 'deciduous',
   'e32-rain-tree': 'deciduous',
+  'e34-river-red-gum': 'deciduous',
   'e33-douglas-fir': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',

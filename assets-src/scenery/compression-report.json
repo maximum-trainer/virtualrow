@@ -10742,6 +10742,41 @@
       "simplified": false,
       "hqCapped": true,
       "boundsDrift": 0
+    },
+    "e34-river-red-gum": {
+      "path": "public/assets/scenery/tier-e/e34-river-red-gum.glb",
+      "bytesBefore": 113276,
+      "bytesAfter": 103044,
+      "trianglesBefore": 4010,
+      "trianglesAfter": 3080,
+      "bounds": [
+        -7790.2607421875,
+        0,
+        -6419.89697265625,
+        7733.97998046875,
+        23305.576171875,
+        6814.60693359375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e34-river-red-gum.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e34-river-red-gum.lod0_hq.glb",
+      "bytesBefore": 867268,
+      "bytesAfter": 252552,
+      "trianglesBefore": 32280,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -7905.42822265625,
+        -256.75238037109375,
+        -6451.416015625,
+        7818.9990234375,
+        23305.576171875,
+        6873.42041015625
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
     }
   }
 }
