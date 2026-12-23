@@ -224,6 +224,8 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
     // The masonry abutment where a mapped span lands on the bank (#1323 ramps).
     expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
     expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, false)).toBe('scenery/tier-c');
+    // And the approach embankment, its end held by stone wing walls.
+    expect(sceneryAssetDirFor('c26-ramp-embankment', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
   });
 
   it('ships every rung, at a bounded cost, as long as the kit\'s span and standing on the water', async () => {
@@ -243,11 +245,12 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
         expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(2 * Math.max(glbTriangleCount(kit), 3968));
         const b = readGlbWorldBounds(bytes)!;
         if (!span) {
-          // A ramp piece is stretched to fit: it keeps the kit piece's envelope.
+          // A ramp piece is stretched to fit: it keeps the kit piece's envelope,
+          // give or take a wing wall's coping standing 0.2 m proud of its end.
           const k = readGlbWorldBounds(kit)!;
           for (const axis of [0, 1, 2] as const) {
-            expect(Math.abs(b.min[axis]! - k.min[axis]!), f).toBeLessThanOrEqual(200);
-            expect(Math.abs(b.max[axis]! - k.max[axis]!), f).toBeLessThanOrEqual(200);
+            expect(Math.abs(b.min[axis]! - k.min[axis]!), f).toBeLessThanOrEqual(250);
+            expect(Math.abs(b.max[axis]! - k.max[axis]!), f).toBeLessThanOrEqual(250);
           }
           continue;
         }

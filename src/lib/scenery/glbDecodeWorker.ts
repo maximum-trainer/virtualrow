@@ -12,8 +12,8 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { markWindowPanes, mergeSceneryPrimitives, scaleMeshChannels, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
-import { RAMP_TURF_GAIN } from './bridgeRamps';
+import { markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { regrassColours } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
 
@@ -136,7 +136,7 @@ export const decodeSceneryGlb = async (
     look === 'vegetation' || look === 'vegetation-bark'
       ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
       : look === 'turf'
-        ? { colors: scaleMeshChannels(merged.colors, RAMP_TURF_GAIN), uvs: merged.uvs }
+        ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
         : look === 'tier-f'
         ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
         : { colors: merged.colors, uvs: merged.uvs };

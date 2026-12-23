@@ -418,6 +418,19 @@ describe('RAMP_TURF_GAIN (ramp-turf)', () => {
   });
 });
 
+describe('regrassColours (ramp-turf)', () => {
+  it('regrasses the algae-green turf and leaves any other material, such as a stone wing wall, as authored', async () => {
+    const { regrassColours, RAMP_TURF_GAIN } = await import('../bridgeRamps');
+    const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    const algae = [0x4a, 0x5e, 0x3e].map(lin);
+    const stone = [0.3, 0.25, 0.2];
+    const out = regrassColours(new Float32Array([...algae, 1, ...stone, 1]));
+    for (let c = 0; c < 3; c += 1) expect(out[c]!).toBeCloseTo(algae[c]! * RAMP_TURF_GAIN[c]!, 6);
+    expect([...out.slice(4, 8)].map((v) => +v.toFixed(6))).toEqual([...stone, 1].map((v) => +v.toFixed(6)));
+    expect(out[3]).toBe(1);
+  });
+});
+
 describe('embankment-scrub: scrub over the tall upper slope by the bridge', () => {
   const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
   const onWater = (x: number) => Math.abs(x) < 20;
