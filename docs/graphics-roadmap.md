@@ -3433,6 +3433,17 @@ panorama, #1601 shore field, #1602 Kelvin wedge and blade-ripple field in
 passes and bindings, so agree it with whoever owns #1600-#1602 first; it
 is an issue to open, not a branch to start alone.
 
+The pure layer is built (2026-12-23): `plan/waterSpectrum.ts`.
+`spectrumWaves` gives ~128 waves on the 64 m tile's lattice (so the sum
+tiles), JONSWAP amplitudes at the wind and fetch with a cos² spread and
+nothing upwind, deep-water dispersion, seeded phases, any one wave held
+to 7.5 % of the slope variance (#734; unclamped the sets stay under
+6.5 %). `slopeAt` is the CPU twin of the sum, `slopeVariance` its
+analytic variance; property tests cover tiling, dispersion, the cap, the
+peak and the sampled variance. It touches no pass or binding, so it
+ports to `dev` as it is; the compute pass and the water fragment's two
+samples wait for the agreement above.
+
 ### Regional trees (`regional-trees`, added 2026-12-23)
 
 The owner allowed models that fit the region. The kit already held olive,
