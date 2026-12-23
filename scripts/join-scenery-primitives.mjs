@@ -7,7 +7,8 @@
  * the kit's LOD0 rung was 12.9 MB, 40 % of it this overhead.
  * `compress-scenery.mjs` joins a LOD0 only above 256 primitives. The engine
  * merges per node at load (#1187), so joined primitives draw exactly as the
- * separate ones did; this runs over the shipped files (every rung) after
+ * separate ones did; this runs over the shipped files (every rung; the kit,
+ * `backdrop/` and `buildings/`) after
  * the rest of `build:assets` and joins within each mesh, keeping named
  * meshes and nodes (`keepMeshes`, `keepNamed`) as the boat kit does.
  * Quantisation can give two primitives of one mesh different component
@@ -30,7 +31,8 @@ import { fileURLToPath } from 'node:url';
 import { externaliseTierEBark } from './externalize-bark-textures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCENERY = path.join(ROOT, 'public', 'assets', 'scenery');
+/** The kit, the flagged rebuilds served beside it, and the OSM-building builds. */
+export const JOIN_ROOTS = ['scenery', 'backdrop', 'buildings'].map((dir) => path.join(ROOT, 'public', 'assets', dir));
 
 const glbsUnder = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -65,7 +67,7 @@ async function main() {
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   let joined = 0;
-  for (const file of glbsUnder(SCENERY)) {
+  for (const file of JOIN_ROOTS.flatMap(glbsUnder)) {
     const size = fs.statSync(file).size;
     const document = await io.read(file);
     if (!hasJoinable(document)) continue;
@@ -74,7 +76,7 @@ async function main() {
     const bytes = await io.writeBinary(document);
     if (!dryRun) fs.writeFileSync(file, bytes);
     joined += 1;
-    console.log(`${path.relative(SCENERY, file).padEnd(52)} ${String(primitives).padStart(5)} -> ${String(primitivesIn(document)).padStart(4)} prims  ${size} -> ${bytes.byteLength} B`);
+    console.log(`${path.relative(path.join(ROOT, 'public', 'assets'), file).padEnd(52)} ${String(primitives).padStart(5)} -> ${String(primitivesIn(document)).padStart(4)} prims  ${size} -> ${bytes.byteLength} B`);
   }
   // Writing a GLB embeds the tier-E bark textures it references; move them
   // back out to the shared files, as compress-scenery does.
