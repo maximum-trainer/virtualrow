@@ -26,6 +26,7 @@ export const TREE_CLIMATES = [
   'na-pacific',
   'tropical',
   'australia',
+  'east-asia',
   'other',
 ] as const;
 export type TreeClimate = (typeof TREE_CLIMATES)[number];
@@ -44,6 +45,8 @@ const BOXES: readonly Box[] = [
   { climate: 'tropical', lat: [-23.5, 23.5], lng: [-180, 180] },
   // Temperate Australia, south of the tropic: Penrith, the Yarra, the Swan.
   { climate: 'australia', lat: [-44, -23.5], lng: [112, 154] },
+  // Japan, Korea and eastern China north of the tropic: Toda, the Huangpu.
+  { climate: 'east-asia', lat: [23.5, 46], lng: [100, 146] },
   // California and the dry south-west: live oak, sycamore, palm.
   { climate: 'na-west', lat: [23.5, 42], lng: [-125, -114] },
   // The Pacific Northwest, Oregon to British Columbia: Seattle's courses.
@@ -156,6 +159,18 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e20-field-maple': ['e34-river-red-gum'],
     'e05-red-maple': ['e34-river-red-gum'],
     'e24-american-sycamore': ['e34-river-red-gum'],
+  },
+  // Zelkova (e35, keyaki) lines East Asian rivers and avenues. The plane
+  // stays beside it (Shanghai's avenues are planes), and so do willows
+  // and pines.
+  'east-asia': {
+    'e04-english-oak': ['e35-japanese-zelkova'],
+    'e01-london-plane': ['e35-japanese-zelkova', 'e01-london-plane'],
+    'e16-european-beech': ['e35-japanese-zelkova'],
+    'e17-horse-chestnut': ['e35-japanese-zelkova'],
+    'e18-lime-linden': ['e35-japanese-zelkova'],
+    'e20-field-maple': ['e35-japanese-zelkova', 'e05-red-maple'],
+    'e24-american-sycamore': ['e35-japanese-zelkova'],
   },
   other: {},
 };

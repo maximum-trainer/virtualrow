@@ -10777,6 +10777,41 @@
       "simplified": false,
       "hqCapped": true,
       "boundsDrift": 0
+    },
+    "e35-japanese-zelkova": {
+      "path": "public/assets/scenery/tier-e/e35-japanese-zelkova.glb",
+      "bytesBefore": 144156,
+      "bytesAfter": 111044,
+      "trianglesBefore": 5222,
+      "trianglesAfter": 4088,
+      "bounds": [
+        -6600.140625,
+        0,
+        -6891.1123046875,
+        6381.3515625,
+        20212.052734375,
+        7048.294921875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e35-japanese-zelkova.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e35-japanese-zelkova.lod0_hq.glb",
+      "bytesBefore": 952696,
+      "bytesAfter": 249784,
+      "trianglesBefore": 36154,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -6575.48583984375,
+        -156.21124267578125,
+        -6875.66552734375,
+        6921.53076171875,
+        20212.052734375,
+        7085.78955078125
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
     }
   }
 }

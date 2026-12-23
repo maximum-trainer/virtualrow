@@ -119,6 +119,9 @@ RAIN_BARK="#5C5046"; RAIN_FOL="#3E6A2A"
 # River red gum (e34): Australia's riverbank eucalypt: smooth pale cream-grey
 # bark, sparse grey-green (glaucous) leaves.
 GUM_BARK="#C2B8A6"; GUM_FOL="#62704E"
+# Japanese zelkova (e35): East Asia's riverside and avenue tree: smooth grey
+# bark, fresh mid-green leaves on a vase of upswept limbs.
+ZEL_BARK="#8A8478"; ZEL_FOL="#4F7A34"
 # Douglas fir (e33): the Pacific Northwest's riverbank conifer: dark
 # blue-green needles, thick red-brown furrowed bark.
 DGF_BARK="#6A4A38"; DGF_NDL="#2F4F2C"

@@ -61,6 +61,7 @@ const KIT_TREE_BARK = {
   'e27-live-oak': 'deciduous',
   'e32-rain-tree': 'deciduous',
   'e34-river-red-gum': 'deciduous',
+  'e35-japanese-zelkova': 'deciduous',
   'e33-douglas-fir': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
