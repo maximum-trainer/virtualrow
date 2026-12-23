@@ -3881,6 +3881,20 @@ centre is in it goes, and an OSM building any point of whose footprint
 rim reaches into it. Shore trees stay. Lab lk1: the block is gone, the
 shore trees behind it show, GPU level.
 
+### Ten club boathouses from one recipe (2026-12-23)
+
+The club boathouses of the 2026-11 generated run (courses 102, 104, 106,
+109, 115, 117, 146, 149, 150, 168) were plain boxes under a roof, 120 to
+1,224 triangles. `_club_boathouse` in `tier_r.py` rebuilds each from its
+old envelope and colours: one or two storeys by height, white-framed boat
+bays on the water side (glTF -Z, the convention `venue-facing` turns to
+the river), windows round it, a hipped roof, the dock on posts with
+finger piers where it runs long. Footprints within 0.24 m, tier R's
+swatches unchanged, 1.1k-5.2k tris, 24-64 KB. Only course 1's Donahue
+(179 m off the line) has a lab fixture; it shows its windows and, with
+`venue-facing`, a bay to the water; GPU level. The small Cape Cod shed
+(r-126) is left as it was.
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
