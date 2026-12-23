@@ -424,6 +424,27 @@ export const shadowLiftScale = (luminance: number, stops: number): number => {
   return w === 0 ? 1 : 2 ** (stops * w);
 };
 
+/**
+ * `grade-contrast` — a power curve on luminance about middle grey, before
+ * the LUT and the tone curve: L' = PIVOT * (L / PIVOT)^(1 + k). The frames
+ * measured 1.1 sd under real photographs' RMS contrast (reports/gfx-reference,
+ * fl1), with colourfulness already on theirs, so the curve scales the three
+ * channels together and leaves the hue and saturation alone. The CPU twin of
+ * the composite shader's curve.
+ */
+export const GRADE_PIVOT = 0.18;
+
+export const gradeContrastScale = (luminance: number, strength: number): number => {
+  if (strength === 0 || !(luminance > 0)) return 1;
+  return (luminance / GRADE_PIVOT) ** strength;
+};
+
+/** `grade-contrast` — the curve's strength: 0.12 and 0.25 measured (lab gc1), 0.25 kept. */
+export const GRADE_CONTRAST = 0.25;
+
+export const gradeContrastFor = (graphics: { readonly 'grade-contrast'?: boolean } | undefined): number =>
+  graphics?.['grade-contrast'] === true ? GRADE_CONTRAST : 0;
+
 export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number => {
   if (metered) return 0;
   const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);

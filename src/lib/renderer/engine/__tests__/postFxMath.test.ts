@@ -213,3 +213,36 @@ describe('bloomPyramid', () => {
     expect(bloomPyramid(2, true).levels).toBe(2);
   });
 });
+
+describe('gradeContrastScale (grade-contrast)', () => {
+  it('leaves middle grey, black and every pixel at strength 0 alone', async () => {
+    const { gradeContrastScale, GRADE_PIVOT } = await import('../postFxMath');
+    expect(gradeContrastScale(GRADE_PIVOT, 0.15)).toBeCloseTo(1, 9);
+    expect(gradeContrastScale(0.05, 0)).toBe(1);
+    expect(gradeContrastScale(0, 0.15)).toBe(1);
+  });
+
+  it('darkens below middle grey and brightens above it, keeping the order of luminances', async () => {
+    const fc = (await import('fast-check')).default;
+    const { gradeContrastScale, GRADE_PIVOT } = await import('../postFxMath');
+    fc.assert(
+      fc.property(fc.double({ min: 1e-3, max: 8, noNaN: true }), fc.double({ min: 1e-3, max: 8, noNaN: true }), fc.double({ min: 0.01, max: 0.4, noNaN: true }), (a, b, k) => {
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        if (lo < GRADE_PIVOT) expect(gradeContrastScale(lo, k)).toBeLessThanOrEqual(1);
+        if (lo > GRADE_PIVOT) expect(gradeContrastScale(lo, k)).toBeGreaterThanOrEqual(1);
+        expect(lo * gradeContrastScale(lo, k)).toBeLessThanOrEqual(hi * gradeContrastScale(hi, k) + 1e-12);
+      }),
+    );
+  });
+});
+
+describe('gradeContrastFor (grade-contrast)', () => {
+  it('gives the strength only with the flag on', async () => {
+    const { gradeContrastFor, GRADE_CONTRAST } = await import('../postFxMath');
+    expect(gradeContrastFor(undefined)).toBe(0);
+    expect(gradeContrastFor({ 'grade-contrast': false })).toBe(0);
+    expect(gradeContrastFor({ 'grade-contrast': true })).toBe(GRADE_CONTRAST);
+    expect(GRADE_CONTRAST).toBeGreaterThan(0);
+  });
+});

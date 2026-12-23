@@ -107,9 +107,14 @@ with the others.
       detail +64 %, flat area −38 %, colourfulness −43 % (the saturated
       cartoon tones taken down to natural ones). Measure a change with
       `npm run gfx:measure -- --against reports/gfx/baseline-2026-12-21`.
-- [ ] Gather 20–40 **reference photos** of real rowing venues (own photos,
+- [x] Gather 20–40 **reference photos** of real rowing venues (own photos,
       or CC0) in `reports/gfx-reference/`. Same framing as the shots: chase
       height, river with banks, a mix of light conditions.
+      Done 2026-12-23: 24 water-level views from Wikimedia Commons (Thames,
+      Schuylkill, Lake Carnegie, Vltava, Neckar, Mosoni-Duna, ...), licence
+      and author per file in `reports/gfx-reference/SOURCES.md`. Most are
+      CC BY / BY-SA: local reference only, never shipped. See "Realism
+      against photographs" below.
 - [ ] **Android capture**: run the lab against Chrome on a phone over
       `adb` (Playwright `_android` or CDP), so cost numbers come from the target.
 
@@ -4058,3 +4063,25 @@ closed.
   fixed. Graduate features biome by biome, not one object at a time.
 - **Metric gaming.** More edges is not more realism. The contact sheet and a
   person's eye decide. The numbers catch regressions and confirm direction.
+
+### Realism against photographs, and `grade-contrast` (2026-12-23)
+
+With the 24 reference photos in place, `gfx:report` scores every frame's
+realism (RMS z-score over seven image metrics against the photos; 0 is
+"statistically like them"). The plain engine against the stack of
+2026-12-21 (reports/gfx/baseline-2026-12-21): **1.77 -> 1.00**. Today's
+stack over the catalogue (fl1), per metric: colourfulness -0.09 (on the
+photos), entropy -0.4, palette -0.5, contrast -1.1, detail -1.4, edge
+density -1.5, flat area +2.2. The last three are partly the photos'
+sensor noise and JPEG texture, which no render has; contrast is not.
+
+`grade-contrast` (experimental, basic): a power curve on luminance about
+middle grey before the LUT and the tone curve, the three channels scaled
+together so hue and saturation stay. Lab gc1 (catalogue, against the
+current stack): strength 0.12 moves realism 1.29 -> 1.26, 0.25 to 1.24;
+contrast 0.188 -> 0.194, detail +8 %, flat area -4 %, colour unchanged,
+GPU +0.01 ms. By eye the tree masses gain shade and the frames depth;
+the sky is unchanged. Kept at 0.25. The tone curve compresses most of a
+pre-tonemap curve and the frames' spread is mostly sky against water, so
+this closes only a little of the gap: what the photos have and the frames
+lack is deep shade inside tree masses and under banks.
