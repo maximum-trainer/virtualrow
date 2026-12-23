@@ -4321,3 +4321,18 @@ triangles against the spec alone (1.410 ms / 121k phone-low, 2.377 ms /
 All within noise (under 0.01 ms); none adds triangles to these frames.
 Performance does not stand in the way of any of them; graduating them is
 the owner's call.
+
+### Defect survey, course 124, and buildings lost to the old packer (2026-12-23, sv124)
+
+Hamburg's Alster: the bridges and banks read right, but grey tower strips
+stood on the horizon with `skyline-heights` on, and no ordinary building
+lined the water. The published bundle (baked 15 Dec) has no footprint at
+all: the packer then dropped only buildings to meet the 400 kB budget,
+so it took all 10,769 and kept 13,670 far tree nodes (265 kB). With no
+mapped heights `skyline-heights` keeps the towers. The packer was fixed
+on `dev` on 21 Dec (6f85ff23, far land use and trees go first), but the
+daily refresh leaves an unchanged course for 150 days; branch
+`claude/landscape-partial-rebake` now re-bakes any bundle with
+`trimmed.buildings` and no `trimmed.scenery` (the old packer's mark).
+Seven of the eighteen lab courses qualify: 61, 124, 140, 146, 153, 179
+and 237. Their frames in the lab are short of buildings until then.
