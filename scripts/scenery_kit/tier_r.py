@@ -753,10 +753,24 @@ def saratoga_monument():
 
 def vysehrad_basilica_on_rock():
     p = []
-    # The rock falls to the water (+Y), the church stands back on it.
-    rock = [box(50_000, 32_000, 7_000, (0, 3_000, 3_500)), box(44_000, 26_000, 3_000, (-1_000, 2_000, 8_500)),
-            box(36_000, 30_000, 2_000, (1_500, -1_000, 11_000)), box(20_000, 10_000, 4_000, (-14_000, 14_000, 2_000)),
-            box(16_000, 8_000, 9_000, (15_000, 13_000, 4_500))]
+    # The rock falls to the water (+Y), the church stands back on it: an
+    # irregular crag lofted through three outlines that narrow as they rise,
+    # cliff buttresses on the water side and boulders at its foot.
+    def outline(scale, dy):
+        pts = [(-25_000, -19_000), (-9_000, -19_500), (12_000, -18_500), (25_000, -15_000), (24_000, 4_000),
+               (19_000, 13_000), (6_000, 15_500), (-8_000, 13_500), (-20_000, 9_000), (-25_000, -2_000)]
+        return [(x * scale, (y + dy) * scale) for x, y in pts]
+    crag = (cq.Workplane("XY").polyline(outline(1.0, 0)).close()
+            .workplane(offset=6_000).polyline(outline(0.88, -1_500)).close()
+            .workplane(offset=6_000).polyline(outline(0.7, -3_500)).close().loft(ruled=True).val())
+    rock = [crag]
+    for x, y, w, h in ((-16_000, 12_000, 7_000, 9_500), (-3_000, 14_000, 6_000, 8_000), (9_000, 13_500, 8_000, 10_500),
+                       (19_000, 10_000, 6_000, 7_500)):
+        rock.append(cq.Workplane("XY").rect(w, 4_000).workplane(offset=h).rect(w * 0.6, 1_500).loft(ruled=True).val()
+                    .translate((x, y, 0)))
+    for k, (x, y, r) in enumerate(((-21_000, 15_500, 1_800), (-11_000, 16_800, 1_300), (2_500, 17_200, 1_600),
+                                   (14_000, 16_500, 1_200), (22_500, 13_500, 1_700), (-6_500, 17_500, 900))):
+        rock.append(_frustum(r, r * 0.55, r * 1.1, (x, y, 0), n=7 + k % 3))
     G = 12_000
     walls = [box(13_000, 22_000, 11_000, (0, -4_000, G + 5_500)),                  # nave
              _frustum(6_500, 6_500, 9_000, (0, -15_000, G), n=16)]                 # apse

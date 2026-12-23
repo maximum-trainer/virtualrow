@@ -264,7 +264,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'r-13-prygl-passenger-pier': { minX: -13, maxX: 15, minZ: -8.05, maxZ: 2.5004, extentX: 28, extentZ: 10.5504, radius: 14, centreX: 1, centreZ: -2.7748 },
   'r-13-prygl-wooded-ridge': { minX: -28, maxX: 28, minZ: -5.9987, maxZ: 5.9987, extentX: 56, extentZ: 11.9974, radius: 28, centreX: 0, centreZ: 0 },
   'r-14-vltava-granite-quay': { minX: -20, maxX: 20, minZ: -2.9986, maxZ: 1.4993, extentX: 40, extentZ: 4.4979, radius: 20, centreX: 0, centreZ: -0.7497 },
-  'r-14-vysehrad-basilica-on-rock': { minX: -25, maxX: 25, minZ: -19.0008, maxZ: 21.9, extentX: 50, extentZ: 40.9008, radius: 25, centreX: 0, centreZ: 1.4496 },
+  'r-14-vysehrad-basilica-on-rock': { minX: -25, maxX: 25, minZ: -18.7752, maxZ: 21.9, extentX: 50, extentZ: 40.6752, radius: 25, centreX: 0, centreZ: 1.5624 },
   'r-14-vysehrad-railway-bridge': { minX: -30.3, maxX: 30.3, minZ: -2.948, maxZ: 2.948, extentX: 60.6, extentZ: 5.896, radius: 30.3, centreX: 0, centreZ: 0 },
   'r-140-aarkanaal-lift-bridge': { minX: -22, maxX: 22, minZ: -5.8003, maxZ: 5.8003, extentX: 44, extentZ: 11.6006, radius: 22, centreX: 0, centreZ: 0 },
   'r-140-aarlanderveen-polder-mill': { minX: -12.4597, maxX: 12.4597, minZ: -6.1999, maxZ: 6.1999, extentX: 24.9193, extentZ: 12.3997, radius: 12.4597, centreX: 0, centreZ: 0 },

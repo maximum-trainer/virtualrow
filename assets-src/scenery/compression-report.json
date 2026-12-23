@@ -3198,14 +3198,14 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytesBefore": 123904,
-      "bytesAfter": 137348,
-      "trianglesBefore": 508,
-      "trianglesAfter": 508,
+      "bytesBefore": 169760,
+      "bytesAfter": 13628,
+      "trianglesBefore": 720,
+      "trianglesAfter": 720,
       "bounds": [
         -25000,
-        -2.886579864025407e-12,
-        -18999.999999999996,
+        -4.3298697960381105e-12,
+        -18775.693359374996,
         25000,
         42999.99999999999,
         21900
@@ -10079,14 +10079,14 @@
     },
     "r-14-vysehrad-basilica-on-rock.lod0_hq": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
-      "bytesBefore": 125120,
-      "bytesAfter": 11468,
-      "trianglesBefore": 572,
-      "trianglesAfter": 572,
+      "bytesBefore": 173436,
+      "bytesAfter": 14404,
+      "trianglesBefore": 912,
+      "trianglesAfter": 912,
       "bounds": [
         -25000,
-        -2.886579864025407e-12,
-        -18999.999999999996,
+        -4.3298697960381105e-12,
+        -18775.693359374996,
         25000,
         42999.99999999999,
         21900
