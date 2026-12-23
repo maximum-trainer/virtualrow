@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13519984,
+  "totalBytes": 13520720,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -157,7 +157,7 @@
     },
     "a08-umpire-launch": {
       "path": "assets/scenery/tier-a/a08-umpire-launch.glb",
-      "bytes": 72632,
+      "bytes": 73368,
       "triangles": 2741,
       "compressed": true,
       "footprint": {
@@ -173,8 +173,8 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod1.glb",
-        "bytes": 65084,
-        "triangles": 945
+        "bytes": 66144,
+        "triangles": 942
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod0_hq.glb",

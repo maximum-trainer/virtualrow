@@ -121,10 +121,10 @@
     },
     "a08-umpire-launch": {
       "path": "public/assets/scenery/tier-a/a08-umpire-launch.glb",
-      "bytesBefore": 239920,
-      "bytesAfter": 70544,
-      "trianglesBefore": 10080,
-      "trianglesAfter": 6277,
+      "bytesBefore": 99480,
+      "bytesAfter": 56400,
+      "trianglesBefore": 3044,
+      "trianglesAfter": 2741,
       "bounds": [
         -2600,
         -1.9984014443252818e-13,
