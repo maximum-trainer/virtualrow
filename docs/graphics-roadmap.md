@@ -4212,3 +4212,13 @@ was declined: the Vltava runs 97 m and 95 m from the line and the kit was
 with parabolic top chords, verticals, diagonals and overhead bracing, on
 stone piers with cutwaters, girder approaches to stone abutments. Lab vy:
 placed at 1x on course 14, GPU 2.0-2.9 ms.
+Checked against OSM (bridges within 80 m of each course's gate line):
+course 146 passes the Twekkelerbrug (suspension footbridge, gate 2) and the
+Lonnekerbrug (tied arch, road). The Twentekanaal bowstring kit stood 500 m
+upstream of the Lonnekerbrug where no bridge crosses (its name could not
+snap: "Lonnekerbrug" has no "twentekanaal"); moved onto it (way
+371652988), placed at 1x (lab lo). Nothing crosses within 300 m of the
+Twentekanaal girder kit (r-170, dropped on 146 at 110 m, not drawn); the
+Piestany colonnade kit is 2 km south of the Kolonadovy most (48.5877,
+17.8411), off course 17's water, and declined, so nothing wrong is drawn;
+both left as they are.
