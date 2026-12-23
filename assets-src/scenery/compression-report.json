@@ -920,17 +920,17 @@
     },
     "e02-weeping-willow": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytesBefore": 62952,
-      "bytesAfter": 92764,
-      "trianglesBefore": 2182,
-      "trianglesAfter": 1672,
+      "bytesBefore": 54040,
+      "bytesAfter": 91020,
+      "trianglesBefore": 1816,
+      "trianglesAfter": 1312,
       "bounds": [
-        -7308.4091796875,
+        -6476.52587890625,
         0,
-        -7026.85107421875,
-        6826.1279296875,
-        12583.2666015625,
-        7194.19775390625
+        -6323.4091796875,
+        6683.75244140625,
+        12413.1044921875,
+        6476.080078125
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4694,17 +4694,17 @@
     },
     "e02-weeping-willow-autumn": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytesBefore": 63236,
-      "bytesAfter": 92940,
-      "trianglesBefore": 2174,
-      "trianglesAfter": 1672,
+      "bytesBefore": 53864,
+      "bytesAfter": 90976,
+      "trianglesBefore": 1810,
+      "trianglesAfter": 1312,
       "bounds": [
-        -6996.30908203125,
+        -6486.15087890625,
         0,
-        -6891.83837890625,
-        7185.13720703125,
-        12311.9091796875,
-        6751.65673828125
+        -6273.4013671875,
+        6628.76123046875,
+        12198.8759765625,
+        6248.677734375
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4898,20 +4898,20 @@
     },
     "e22-weeping-willow-bare-winter": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytesBefore": 65408,
-      "bytesAfter": 90372,
-      "trianglesBefore": 2406,
-      "trianglesAfter": 1900,
+      "bytesBefore": 59096,
+      "bytesAfter": 89512,
+      "trianglesBefore": 2108,
+      "trianglesAfter": 1680,
       "bounds": [
-        -6800,
+        -5996.83349609375,
         0,
-        -6794.96875,
-        6799.9970703125,
-        11300,
-        6794.96875
+        -5996.83349609375,
+        5996.83349609375,
+        11400,
+        5996.83349609375
       ],
       "simplified": true,
-      "boundsDrift": 0.00038
+      "boundsDrift": 0
     },
     "e01-london-plane.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
@@ -4933,17 +4933,17 @@
     },
     "e02-weeping-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-      "bytesBefore": 454492,
-      "bytesAfter": 176100,
-      "trianglesBefore": 16920,
-      "trianglesAfter": 16920,
+      "bytesBefore": 432996,
+      "bytesAfter": 172036,
+      "trianglesBefore": 16050,
+      "trianglesAfter": 16050,
       "bounds": [
-        -7275.3359375,
+        -6517.6357421875,
         -273.6004333496094,
-        -7060.7001953125,
-        6854.94921875,
-        12583.2666015625,
-        7307.6953125
+        -6372.798828125,
+        6634.8017578125,
+        12413.1044921875,
+        6508.78759765625
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5210,17 +5210,17 @@
     },
     "e22-weeping-willow-bare-winter.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-      "bytesBefore": 760212,
-      "bytesAfter": 218172,
-      "trianglesBefore": 30072,
-      "trianglesAfter": 30072,
+      "bytesBefore": 530292,
+      "bytesAfter": 180516,
+      "trianglesBefore": 20392,
+      "trianglesAfter": 20392,
       "bounds": [
-        -6800,
+        -5996.83349609375,
         0,
-        -6799.498046875,
-        6799.98291015625,
-        11300,
-        6799.498046875
+        -5996.83349609375,
+        5996.83349609375,
+        11400,
+        5996.83349609375
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -6896,17 +6896,17 @@
     },
     "e02-weeping-willow-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-      "bytesBefore": 453616,
-      "bytesAfter": 176108,
-      "trianglesBefore": 16854,
-      "trianglesAfter": 16854,
+      "bytesBefore": 431180,
+      "bytesAfter": 171712,
+      "trianglesBefore": 15976,
+      "trianglesAfter": 15976,
       "bounds": [
-        -7143.77685546875,
+        -6559.00439453125,
         -273.53692626953125,
-        -6877.96533203125,
-        7185.13720703125,
-        12311.9091796875,
-        6915.05859375
+        -6370.24462890625,
+        6631.4306640625,
+        12198.8759765625,
+        6452.3203125
       ],
       "simplified": false,
       "boundsDrift": 0
