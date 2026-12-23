@@ -58,6 +58,8 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e35-japanese-zelkova': 'deciduous',
   'e36-umbrella-thorn': 'deciduous',
   'e33-douglas-fir': 'coniferous',
+  'e37-norway-spruce': 'coniferous',
+  'e38-bald-cypress': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
   // The woodland blocks: flat-coloured trunks, so their far form is drawn (a

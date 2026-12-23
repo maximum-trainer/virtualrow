@@ -10846,6 +10846,76 @@
       ],
       "simplified": false,
       "boundsDrift": 0
+    },
+    "e37-norway-spruce": {
+      "path": "public/assets/scenery/tier-e/e37-norway-spruce.glb",
+      "bytesBefore": 223708,
+      "bytesAfter": 123612,
+      "trianglesBefore": 8093,
+      "trianglesAfter": 5358,
+      "bounds": [
+        -3655.39697265625,
+        0,
+        -3454.637939453125,
+        3431.318359375,
+        29700,
+        3635.56884765625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e37-norway-spruce.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e37-norway-spruce.lod0_hq.glb",
+      "bytesBefore": 2180336,
+      "bytesAfter": 252260,
+      "trianglesBefore": 83121,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -3686.708984375,
+        -100.31851959228516,
+        -3633.5380859375,
+        3431.318359375,
+        29700,
+        3602.147216796875
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "e38-bald-cypress": {
+      "path": "public/assets/scenery/tier-e/e38-bald-cypress.glb",
+      "bytesBefore": 174724,
+      "bytesAfter": 115576,
+      "trianglesBefore": 6242,
+      "trianglesAfter": 4684,
+      "bounds": [
+        -6465.97900390625,
+        0,
+        -5121.041015625,
+        6122.29248046875,
+        23284.6171875,
+        5351.05908203125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e38-bald-cypress.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e38-bald-cypress.lod0_hq.glb",
+      "bytesBefore": 1649468,
+      "bytesAfter": 268848,
+      "trianglesBefore": 60682,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -6484.5634765625,
+        -1002.5651245117188,
+        -5116.162109375,
+        6408.28125,
+        23284.6171875,
+        5363.8779296875
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
     }
   }
 }

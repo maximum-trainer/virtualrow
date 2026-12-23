@@ -186,6 +186,8 @@ from .tier_e import (  # noqa: F401
     e35,
     e36,
     e33,
+    e37,
+    e38,
     e28,
     e29,
     e30,
@@ -334,6 +336,8 @@ MODELS.update({
     "e35-japanese-zelkova": e35,
     "e36-umbrella-thorn": e36,
     "e33-douglas-fir": e33,
+    "e37-norway-spruce": e37,
+    "e38-bald-cypress": e38,
     "e28-mediterranean-stone-pine": e28,
     "e29-olive": e29,
 })

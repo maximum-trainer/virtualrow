@@ -88,6 +88,8 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   'e27-live-oak': { modelHeightM: 12.1, targetHeightM: 18, jitterPct: 0.18 },
   'e32-rain-tree': { modelHeightM: 18.4, targetHeightM: 18, jitterPct: 0.2 },
   'e33-douglas-fir': { modelHeightM: 38.6, targetHeightM: 34, jitterPct: 0.2 },
+  'e37-norway-spruce': { modelHeightM: 29.7, targetHeightM: 27, jitterPct: 0.2 },
+  'e38-bald-cypress': { modelHeightM: 23.3, targetHeightM: 22, jitterPct: 0.2 },
   'e34-river-red-gum': { modelHeightM: 23.3, targetHeightM: 24, jitterPct: 0.2 },
   'e35-japanese-zelkova': { modelHeightM: 20.2, targetHeightM: 20, jitterPct: 0.18 },
   'e36-umbrella-thorn': { modelHeightM: 9.9, targetHeightM: 10, jitterPct: 0.2 },

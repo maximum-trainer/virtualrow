@@ -137,6 +137,8 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e34-river-red-gum': { minX: -7.79, maxX: 7.7337, minZ: -6.4194, maxZ: 6.8141, extentX: 15.5238, extentZ: 13.2335, radius: 7.7619, centreX: -0.0281, centreZ: 0.1974 },
   'e35-japanese-zelkova': { minX: -6.6004, maxX: 6.3816, minZ: -6.8911, maxZ: 7.0483, extentX: 12.9821, extentZ: 13.9394, radius: 6.9697, centreX: -0.1094, centreZ: 0.0786 },
   'e36-umbrella-thorn': { minX: -7.4328, maxX: 7.7991, minZ: -7.0311, maxZ: 7.0311, extentX: 15.2319, extentZ: 14.0623, radius: 7.6159, centreX: 0.1832, centreZ: 0 },
+  'e37-norway-spruce': { minX: -3.6542, maxX: 3.4302, minZ: -3.4536, maxZ: 3.6345, extentX: 7.0844, extentZ: 7.088, radius: 3.544, centreX: -0.112, centreZ: 0.0905 },
+  'e38-bald-cypress': { minX: -6.4657, maxX: 6.122, minZ: -5.1211, maxZ: 5.3512, extentX: 12.5878, extentZ: 10.4723, radius: 6.2939, centreX: -0.1718, centreZ: 0.115 },
   'f01-bank-earth-cut': { minX: -4, maxX: 4, minZ: -1.5002, maxZ: 1.5002, extentX: 8, extentZ: 3.0003, radius: 4, centreX: 0, centreZ: 0 },
   'f02-bank-shingle-shelf': { minX: -4, maxX: 4, minZ: -2.9998, maxZ: 3.15, extentX: 8, extentZ: 6.1499, radius: 4, centreX: 0, centreZ: 0.0751 },
   'f03-bank-reed-margin': { minX: -4.2, maxX: 4.2, minZ: -2.5002, maxZ: 2.5002, extentX: 8.4, extentZ: 5.0005, radius: 4.2, centreX: 0, centreZ: 0 },

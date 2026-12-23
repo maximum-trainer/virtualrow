@@ -64,6 +64,8 @@ const KIT_TREE_BARK = {
   'e35-japanese-zelkova': 'deciduous',
   'e36-umbrella-thorn': 'deciduous',
   'e33-douglas-fir': 'coniferous',
+  'e37-norway-spruce': 'coniferous',
+  'e38-bald-cypress': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
 };

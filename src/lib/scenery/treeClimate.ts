@@ -104,16 +104,21 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e01-london-plane': ['e01-london-plane', 'e18-lime-linden', 'e17-horse-chestnut'],
     'e07-eastern-white-pine': ['e08-scots-pine'],
   },
+  // Norway spruce (e37) stands with the Scots pine on central Europe's
+  // hill rivers and lakes.
   continental: {
     'e04-english-oak': ['e04-english-oak', 'e16-european-beech', 'e20-field-maple'],
     'e01-london-plane': ['e18-lime-linden', 'e17-horse-chestnut', 'e01-london-plane'],
-    'e07-eastern-white-pine': ['e08-scots-pine'],
+    'e08-scots-pine': ['e08-scots-pine', 'e37-norway-spruce'],
+    'e07-eastern-white-pine': ['e37-norway-spruce', 'e08-scots-pine'],
   },
+  // A Nordic shore is birch, Norway spruce (e37) and Scots pine.
   boreal: {
-    'e04-english-oak': ['e19-silver-birch', 'e04-english-oak'],
+    'e04-english-oak': ['e19-silver-birch', 'e37-norway-spruce'],
     'e01-london-plane': ['e19-silver-birch', 'e18-lime-linden'],
     'e03-lombardy-poplar': ['e19-silver-birch'],
-    'e07-eastern-white-pine': ['e08-scots-pine'],
+    'e08-scots-pine': ['e08-scots-pine', 'e37-norway-spruce'],
+    'e07-eastern-white-pine': ['e37-norway-spruce', 'e08-scots-pine'],
   },
   mediterranean: {
     'e04-english-oak': ['e29-olive', 'e28-mediterranean-stone-pine', 'e04-english-oak'],
@@ -126,9 +131,11 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e01-london-plane': ['e24-american-sycamore', 'e05-red-maple'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
   },
+  // Bald cypress (e38) is the tree of the South's rivers and bayous.
   'na-south': {
-    'e04-english-oak': ['e27-live-oak', 'e24-american-sycamore'],
+    'e04-english-oak': ['e27-live-oak', 'e38-bald-cypress', 'e24-american-sycamore'],
     'e01-london-plane': ['e27-live-oak', 'e15-palm'],
+    'e03-lombardy-poplar': ['e38-bald-cypress'],
     'e10-italian-cypress': ['e15-palm'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
   },

@@ -48,6 +48,10 @@ from .palette import (  # noqa: F401
     ACA_FOL,
     DGF_BARK,
     DGF_NDL,
+    SPR_BARK,
+    SPR_NDL,
+    BCY_BARK,
+    BCY_FOL,
     MAP_BARK,
     MAP_FOL,
     NL_REED,
@@ -416,6 +420,31 @@ def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
         z+=3500
     p.append((cone(600,0,3600,(0,0,z)), DGF_NDL))  # the leader
     return "e","H 36000mm (Douglas fir)",p
+
+def e37():  # norway spruce 30m — Scandinavian / central European conifer
+    # Branches from near the ground: thirteen drooping tiers, each skirt
+    # hanging over the next, narrowing to a slim spire. Lower and denser
+    # than the Douglas fir (e33), whose trunk is clear for 7 m.
+    p=[_trunk(26000,550,180,SPR_BARK)]
+    z=1800
+    r=3300
+    for k in range(13):
+        p.append((cone(r,0,3800,(0,0,z)), SPR_NDL))
+        z+=1900; r*=0.875
+    p.append((cone(450,0,3200,(0,0,z)), SPR_NDL))  # the leader
+    return "e","H 30000mm (Norway spruce)",p
+
+def e38():  # bald cypress 25m — US South river and bayou tree
+    # A buttressed, flaring foot and a straight trunk under a flat-topped,
+    # irregular crown of feathery layers spread to one side and the other.
+    # The trunk first: the build hangs the crown's limbs off the first part.
+    p=[_trunk(20000,420,220,BCY_BARK)]
+    p.append((cone(1700,420,2600,(0,0,0)), BCY_BARK))  # the flared buttress
+    random.seed(38)
+    for (x,y,z,rx,rz) in ((0,0,21500,5200,1500),(2600,-1400,18800,3600,1300),(-2900,1200,17600,3700,1300),(1000,2600,15600,3000,1100),(-1500,-2600,14600,2800,1000),(3400,1600,13200,2200,900)):
+        ry=rx*random.uniform(0.75,0.95)
+        p.append((ellipsoid(rx,ry,rz,(x,y,z)), BCY_FOL))
+    return "e","H 25000mm (bald cypress)",p
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
     p=[_willow_trunk(WIL_BARK)]  # #1036: match e02
