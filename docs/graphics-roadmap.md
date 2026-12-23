@@ -3839,6 +3839,18 @@ edges, 44 triangles), and `ramp-turf` now regrasses only the algae-green
 vertices (`regrassColours`). Lab abut4: the bridge end reads as masonry,
 GPU level.
 
+### A deck you can see from under it (`kit-bridge-detail`, 2026-12-23)
+
+Under the Eliot Bridge on the demo course (a mapped crossing that falls
+back to the steel cantilever, `c08`) the deck overhead drew at RGB
+(9, 11, 14). The model is all near-black painted steel (`CANT_STEEL`),
+and a face turned down has only the ground ambient. A bounce term for
+down-facing faces (`soffit-bounce`, tried) lifted it only to (15, 20,
+26), since it scales by that colour. Under `kit-bridge-detail` the deck
+is a concrete slab on four steel girders instead: a light soffit between
+dark strips, (60, 54, 47); GPU level. Other near-black kit spans (the
+cable colour on c09/c10 is only cables) are worth the same look.
+
 ### Street furniture on a town reach (`town-furniture`, added 2026-12-23)
 
 The kit's lamp post, park bench and litter bin (f37-f39) were built for
