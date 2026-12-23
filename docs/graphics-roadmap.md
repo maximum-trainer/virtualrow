@@ -3904,6 +3904,17 @@ polder mill (r-140, lattice sails to the water), the white Alster villas
 Vysehrad basilica on its rock (r-14); 0.5-2.7k tris, 10-36 KB. No lab
 fixture for those courses either: checked as models, not in a frame.
 
+Open (2026-12-23): on the Seekonk courses the lab drew none of venue
+v-90's landmarks. With course 104's OSM recorded (`record-osm-fixtures.ts
+104`, kept untracked), `GFX_FOCUS=r-104-seekonk-boat-club-boathouse`
+found no instance, nor r-109-narragansett-boat-club on 109. Yet
+`resolveAnchorsOnRoute` on a curve through 104's gate centres places all
+nine v-90 anchors (the boathouse left, 30 m, 2.4 km along). So the drop is
+later, in the import or placement, not in the anchors. To find it:
+record 104 again (Overpass answered 502 three times on the retry) and
+capture it without `GFX_FOCUS`, then read `scenery.composed` and
+`route.rejectedOnWater`.
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
