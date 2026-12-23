@@ -4092,3 +4092,8 @@ its inside goes into shade; still under the #1185 floor's mix, so a crown
 is never black. Lab cd1 (catalogue, on top of `grade-contrast`): realism
 1.23 -> 1.22, contrast z -0.96 -> -0.91, GPU 3.20 -> 3.20 ms. Most visible
 side-on (side-bank-overcast), where the near crowns gain depth.
+
+Probed and not kept: the #1185 crown floor `FOLIAGE_MIN_SHADE` 0.62 ->
+0.50 on top of both (lab mf1): realism 1.23 -> 1.22, no change to see in
+the frames. Most crown fragments sit above the floor; it is not what
+keeps the trees light.
