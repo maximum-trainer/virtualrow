@@ -4107,3 +4107,12 @@ Rescored (realism, lower is closer): plain engine 1.47, the 21 Dec stack
 too 0.79. The numbers above this paragraph are against the raw photos.
 What is left is even: detail -0.95, edge density -0.9, flat area +0.9,
 contrast -0.76 sd; colour and entropy within 0.4.
+
+Per shot (mf1, denoised photos): the landscape shots score 0.37-0.93, the
+phone shots 1.08-1.29, almost all of it the bottom third, near water seen
+steeply down (95 % flat). Not a target for tuning: none of the reference
+photos looks steeply down at water, while a third of every portrait frame
+does, and `water-scatter` / `water-glint-smooth` already balance that view
+by eye (stronger ripple shading made grey lumps there). Score the phone
+shots against portrait or steep-down photos, or crop them to their upper
+two thirds, before reading anything into the gap.
