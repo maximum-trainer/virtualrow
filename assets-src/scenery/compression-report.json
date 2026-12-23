@@ -1787,17 +1787,17 @@
     },
     "f38-lamp-post": {
       "path": "public/assets/scenery/tier-f/f38-lamp-post.glb",
-      "bytesBefore": 188164,
-      "bytesAfter": 36820,
-      "trianglesBefore": 9328,
-      "trianglesAfter": 5599,
+      "bytesBefore": 43352,
+      "bytesAfter": 60104,
+      "trianglesBefore": 220,
+      "trianglesAfter": 204,
       "bounds": [
-        -200,
-        -3.1076581737642106e-14,
-        -849.9999999999985,
-        200,
-        5669.459472656249,
-        139.95648193359372
+        -212.49229431152344,
+        -4.71827675400157e-14,
+        -212.49229431152338,
+        212.49229431152344,
+        4559.999999999999,
+        212.49229431152338
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -7767,17 +7767,17 @@
     },
     "f38-lamp-post.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f38-lamp-post.lod0_hq.glb",
-      "bytesBefore": 600568,
-      "bytesAfter": 129864,
-      "trianglesBefore": 31504,
-      "trianglesAfter": 31504,
+      "bytesBefore": 45248,
+      "bytesAfter": 5840,
+      "trianglesBefore": 324,
+      "trianglesAfter": 324,
       "bounds": [
-        -200,
-        -3.108624468950438e-14,
-        -849.9999999999985,
-        200,
-        5669.459472656249,
-        139.99999999999997
+        -212.49229431152344,
+        -4.71827675400157e-14,
+        -212.49229431152338,
+        212.49229431152344,
+        4559.999999999999,
+        212.49229431152338
       ],
       "simplified": false,
       "boundsDrift": 0
