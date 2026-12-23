@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9445376,
+  "totalBytes": 9464896,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6920,55 +6920,60 @@
     },
     "r-14-vysehrad-railway-bridge": {
       "path": "assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
-      "bytes": 21192,
-      "triangles": 1032,
+      "bytes": 40712,
+      "triangles": 3188,
       "compressed": true,
       "footprint": {
-        "minX": -30.3,
-        "maxX": 30.3,
-        "minZ": -2.948,
-        "maxZ": 2.948,
-        "extentX": 60.6,
-        "extentZ": 5.896,
-        "radius": 30.3,
+        "minX": -118.5,
+        "maxX": 118.5,
+        "minZ": -7.1027,
+        "maxZ": 7.1027,
+        "extentX": 237,
+        "extentZ": 14.2054,
+        "radius": 118.5,
         "centreX": 0,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -30.3,
-        "length": 60.6,
+        "start": -118.5,
+        "length": 237,
         "openings": [
           {
-            "centre": -19.05,
-            "width": 16.5,
-            "underside": 3
+            "centre": -105,
+            "width": 19,
+            "underside": 7.2
           },
           {
-            "centre": 0.2,
-            "width": 17,
-            "underside": 3
+            "centre": -62.25,
+            "width": 56.5,
+            "underside": 7.68
           },
           {
-            "centre": 19.2,
-            "width": 17,
-            "underside": 3
+            "centre": 0,
+            "width": 56,
+            "underside": 7.68
           },
           {
-            "centre": 30.45,
-            "width": 0.5,
-            "underside": 3
+            "centre": 62.25,
+            "width": 56.5,
+            "underside": 7.68
+          },
+          {
+            "centre": 105,
+            "width": 19,
+            "underside": 7.2
           }
         ],
         "deck": [
-          3.3,
-          3.3
+          8.51,
+          8.51
         ]
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.lod0_hq.glb",
-        "bytes": 126340,
-        "triangles": 7628
+        "bytes": 43300,
+        "triangles": 3892
       }
     },
     "r-140-aarkanaal-lift-bridge": {

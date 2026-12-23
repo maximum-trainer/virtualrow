@@ -4200,3 +4200,15 @@ only the Green Dragon footbridge crosses, and the Chesterton kit (r-174),
 anchor is moved onto the railway bridge (the name could not snap: OSM
 gives the way no name) and the phantom r-171 anchor is removed from the
 venue (the GLB stays in the kit). Lab ch: placed at 1x on course 171.
+
+Prague, Piestany and Twente recorded (2026-12-23, spw/vy). OSM and the
+rownative course files for courses 14, 17 and 146 (140 placed its
+Aarkanaal lift bridge fine and its 1.6 MB OSM answer is not kept).
+Twentekanaal bowstring placed (1.1x); the Twentekanaal girder (r-170) is
+dropped 110 m off the line; the Piestany colonnade bridge is declined
+(water 172 m and 102 m from the line; open). The Vysehrad railway bridge
+was declined: the Vltava runs 97 m and 95 m from the line and the kit was
+60 m. Rebuilt at 237 m (3380 tris): three 62 m steel bowstring trusses
+with parabolic top chords, verticals, diagonals and overhead bracing, on
+stone piers with cutwaters, girder approaches to stone abutments. Lab vy:
+placed at 1x on course 14, GPU 2.0-2.9 ms.
