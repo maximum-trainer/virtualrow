@@ -3674,17 +3674,17 @@
     },
     "r-153-harvard-house-tower": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytesBefore": 20588,
-      "bytesAfter": 5784,
-      "trianglesBefore": 540,
-      "trianglesAfter": 496,
+      "bytesBefore": 2497756,
+      "bytesAfter": 97292,
+      "trianglesBefore": 9124,
+      "trianglesAfter": 9104,
       "bounds": [
-        -15300,
-        0,
-        -7300,
-        15300,
-        41100,
-        7300
+        -15250,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        15250,
+        40699.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9280,17 +9280,17 @@
     },
     "r-153-harvard-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-      "bytesBefore": 432992,
-      "bytesAfter": 80112,
-      "trianglesBefore": 5856,
-      "trianglesAfter": 5856,
+      "bytesBefore": 2502712,
+      "bytesAfter": 98404,
+      "trianglesBefore": 9380,
+      "trianglesAfter": 9380,
       "bounds": [
-        -15322,
-        -5.4569682106375694e-12,
-        -7330.6396484375,
-        15322,
-        41100.015625,
-        7330.6396484375
+        -15250,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        15250,
+        40699.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0

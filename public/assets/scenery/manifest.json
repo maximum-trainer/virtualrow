@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8489328,
+  "totalBytes": 8587644,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -7615,24 +7615,24 @@
     },
     "r-153-harvard-house-tower": {
       "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytes": 13820,
-      "triangles": 496,
+      "bytes": 112136,
+      "triangles": 9104,
       "compressed": true,
       "footprint": {
-        "minX": -15.3,
-        "maxX": 15.3,
-        "minZ": -7.2996,
-        "maxZ": 7.2996,
-        "extentX": 30.6,
-        "extentZ": 14.5991,
-        "radius": 15.3,
+        "minX": -15.2509,
+        "maxX": 15.2509,
+        "minZ": -7.2495,
+        "maxZ": 7.2495,
+        "extentX": 30.5018,
+        "extentZ": 14.499,
+        "radius": 15.2509,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-        "bytes": 94024,
-        "triangles": 5856
+        "bytes": 113316,
+        "triangles": 9380
       }
     },
     "r-153-newell-boathouse": {
