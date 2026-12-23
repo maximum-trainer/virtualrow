@@ -642,6 +642,39 @@ def _f25_natural():  # bramble scrub mound 2x2x1.4
     return "f","2000 x 2000 x 1400mm",p
 
 
+def _rock(cx, cy, w, h, seed, sink=60, z0=0):
+    """An irregular faceted stone: a ruled loft through four jittered
+    polygons, sunk `sink` below `z0`, widest a third of the way up and
+    narrowing to a small crown."""
+    rnd=random.Random(seed)
+    n=rnd.choice((7,8,9))
+    base=[rnd.uniform(0.8,1.1) for _ in range(n)]
+    spin=rnd.uniform(0,math.pi)
+    def ring(scale, z, jitter, dx=0, dy=0):
+        pts=[]
+        for i in range(n):
+            a=spin+i*2*math.pi/n
+            r=w*0.5*scale*base[i]*rnd.uniform(1-jitter,1+jitter)
+            pts.append(cq.Vector(cx+dx+r*math.cos(a), cy+dy+r*math.sin(a)*0.8, z))
+        return cq.Wire.makePolygon(pts, close=True)
+    wires=[ring(0.9,z0-sink,0.05), ring(1.0,z0+h*0.35,0.08,w*0.04,0), ring(0.78,z0+h*0.72,0.1,w*0.06,w*0.03), ring(0.3,z0+h,0.15,w*0.08,w*0.04)]
+    return cq.Solid.makeLoft(wires, True)
+
+
+def _f21_natural():  # boulder cluster 1.8x1.4x0.9
+    # Five faceted stones of uneven size, settled into the ground, with a
+    # patch of moss on the largest. Were three filleted boxes, which read as
+    # crates.
+    # Flat facets gain nothing from a finer mesh: the build's .glb ships as
+    # the lod1 and lod0_hq rungs too (backdrop/plants).
+    stones=[_rock(-300,-200,880,560,211),_rock(420,120,640,420,212),_rock(0,430,440,320,213),
+            _rock(-720,260,300,200,214),_rock(650,-380,260,170,215)]
+    # A low cap on the big stone's crown, a little wider than the stone at
+    # that height so it shows as a lid of moss.
+    moss=_rock(-270,-200,560,140,211,sink=0,z0=450)
+    return "f","1800 x 1400 x 900mm",[(cq.Compound.makeCompound(stones), ROCK),(moss, MOSS)]
+
+
 def _f35_natural():  # hedgerow section 6x1.2x1.8
     random.seed(35)
     body=cq.Workplane("XY").box(6000,1150,1450).edges("|X").chamfer(200).translate((0,0,725))
@@ -1045,6 +1078,7 @@ if WOODHILL_NATURAL:
 
 # After every recipe it replaces: f35 is defined below the plant recipes.
 if PLANTS_NATURAL:
+    f21 = _f21_natural
     f25 = _f25_natural
     f26 = _f26_natural
     f35 = _f35_natural
