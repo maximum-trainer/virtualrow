@@ -251,4 +251,16 @@ describe('wake-natural (graphics roadmap, phase 4)', () => {
     expect(thin).toBeLessThan(1);
     expect(wgslSource('wakeParticles.wgsl')).toContain('* select(1.0, WAKE_NATURAL_ALPHA, WAKE_NATURAL)');
   });
+
+  // Lab mo1 (GFX_MOTION): with only the alpha thinned, the launch-sized
+  // patches (to 0.85 m radius either side of the stern) still laid a 2.6 m
+  // band of white blots behind a single. A shell's wake is a narrow line.
+  it('narrows each patch to a shell\'s width and thins it to a trace', () => {
+    const spread = wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_SPREAD');
+    expect(spread).toBeGreaterThan(0);
+    // The widest patch stays under 0.4 m in radius.
+    expect(spread * wgslConst('wakeParticles.wgsl', 'END_RADIUS')).toBeLessThan(0.4);
+    expect(wgslSource('wakeParticles.wgsl')).toContain('let liveRadius = size * mix(START_RADIUS, END_RADIUS, lifeFrac) * select(1.0, WAKE_NATURAL_SPREAD, WAKE_NATURAL);');
+    expect(wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_ALPHA')).toBeLessThanOrEqual(0.3);
+  });
 });
