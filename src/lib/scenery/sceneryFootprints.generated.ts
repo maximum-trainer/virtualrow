@@ -292,7 +292,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'r-150-twente-poplar-row': { minX: -27.2, maxX: 27.2, minZ: -4.1843, maxZ: 2.1843, extentX: 54.4, extentZ: 6.3686, radius: 27.2, centreX: 0, centreZ: -1 },
   'r-150-twentekanaal-riprap-bank': { minX: -20, maxX: 20, minZ: -2.9986, maxZ: 9.0001, extentX: 40, extentZ: 11.9987, radius: 20, centreX: 0, centreZ: 3.0007 },
   'r-153-charles-granite-seawall': { minX: -10, maxX: 10, minZ: -0.9997, maxZ: 6.7497, extentX: 20, extentZ: 7.7493, radius: 10, centreX: 0, centreZ: 2.875 },
-  'r-153-harvard-house-tower': { minX: -15.3, maxX: 15.3, minZ: -7.2996, maxZ: 7.2996, extentX: 30.6, extentZ: 14.5991, radius: 15.3, centreX: 0, centreZ: 0 },
+  'r-153-harvard-house-tower': { minX: -15.2509, maxX: 15.2509, minZ: -7.2495, maxZ: 7.2495, extentX: 30.5018, extentZ: 14.499, radius: 15.2509, centreX: 0, centreZ: 0 },
   'r-153-newell-boathouse': { minX: -18.6, maxX: 18.6, minZ: -13.0001, maxZ: 9.0556, extentX: 37.2, extentZ: 22.0557, radius: 18.6, centreX: 0, centreZ: -1.9722 },
   'r-154-bay-riprap-marsh-levee': { minX: -15, maxX: 15.1936, minZ: -3.9992, maxZ: 8.0005, extentX: 30.1936, extentZ: 11.9997, radius: 15.0968, centreX: 0.0968, centreZ: 2.0007 },
   'r-154-cargill-salt-piles': { minX: -27.9961, maxX: 28, minZ: -13.969, maxZ: 13.9086, extentX: 55.9961, extentZ: 27.8776, radius: 27.998, centreX: 0.002, centreZ: -0.0302 },

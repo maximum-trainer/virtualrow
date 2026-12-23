@@ -428,12 +428,14 @@ MODELS.update({
 # Hand-measured real-world landmarks that replace a generated tier-r model.
 from .tier_r import (  # noqa: E402
     dunster_house,
+    harvard_house_153,
     weeks_footbridge,
     weeks_footbridge_166,
 )
 
 MODELS.update({
     "r-142-dunster-house-tower": dunster_house,
+    "r-153-harvard-house-tower": harvard_house_153,
     "r-142-weeks-footbridge": weeks_footbridge,
     "r-166-weeks-footbridge": weeks_footbridge_166,
 })

@@ -298,10 +298,16 @@ def _dun_window(glass, frame, w, h, x, y, z, axis):
     ])
 
 
-def dunster_house():
+def _harvard_house(half, tower_centre, tower_top, cap):
+    """A Neo-Georgian Harvard house: brick block with sash windows on every
+    face, hipped slate roof with dormers, and a clock tower whose centre is
+    `tower_centre` across (proud of the river front, or rising from the roof)."""
     p = []
     glass, frame, stone, brick, dark, white = [], [], [], [], [], []
-    H, D = DUN_HALF, DUN_DEPTH / 2
+    H, D = half, DUN_DEPTH / 2
+    tc = tower_centre
+    tower_front = tc + DUN_TOWER / 2
+    proud = tower_front > D
 
     brick.append(box(2 * H, 2 * D, DUN_EAVES, (0, 0, DUN_EAVES / 2)))
     stone.append(box(2 * H + 200, 2 * D + 200, 1_200, (0, 0, 600)))         # base
@@ -313,7 +319,7 @@ def dunster_house():
             .workplane(offset=5_000).rect(2 * H - 13_000, 400).loft().val())
     p.append((roof, DUN_SLATE))
     slate = []
-    for x in range(-15_000, 15_001, 5_000):
+    for x in range(-(H - 5_000), H - 5_000 + 1, 5_000):
         if abs(x) < 4_000:
             continue
         for sy in (-1, 1):
@@ -322,45 +328,47 @@ def dunster_house():
             _dun_window(glass, frame, 1_000, 1_200, x, sy * 6_200, 17_200, "y")
     p.append((_compound(slate), DUN_SLATE))
 
-    # Sash windows: four storeys, a bay every 3 m; the tower stands in the middle of the river front.
+    # Sash windows: four storeys, a bay every 3 m; a proud tower stands in the middle of the river front.
     rows = ((2_850, 2_200), (6_550, 2_100), (10_150, 2_100), (13_550, 1_700))
+    bays = int((2 * H - 4_000) / 3_000) + 1
     for z, h in rows:
-        for i in range(13):
-            x = -18_000 + 3_000 * i
+        for i in range(bays):
+            x = -(bays - 1) * 1_500 + 3_000 * i
             _dun_window(glass, frame, 1_250, h, x, -D, z, "y")
-            if abs(x) > 4_600:
+            if not proud or abs(x) > 4_600:
                 _dun_window(glass, frame, 1_250, h, x, D, z, "y")
         for y in (-4_000, 0, 4_000):
             for sx in (-1, 1):
                 _dun_window(glass, frame, 1_250, h, sx * H, y, z, "x")
 
-    # The tower over the gate: brick shaft, stone quoins and bands.
-    tc = DUN_TOWER_FRONT - DUN_TOWER / 2
-    brick.append(box(DUN_TOWER, DUN_TOWER, DUN_TOWER_TOP, (0, tc, DUN_TOWER_TOP / 2)))
+    # The tower: brick shaft, stone quoins and bands.
+    brick.append(box(DUN_TOWER, DUN_TOWER, tower_top, (0, tc, tower_top / 2)))
     for sx in (-1, 1):
-        for y in (DUN_TOWER_FRONT - 250, tc - DUN_TOWER / 2 + 250):
-            stone.append(box(560, 560, DUN_TOWER_TOP - 1_200, (sx * (DUN_TOWER / 2 - 250), y, (DUN_TOWER_TOP + 1_200) / 2)))
-    for z in (DUN_EAVES + 250, 20_600, DUN_TOWER_TOP - 300):
+        for y in (tower_front - 250, tc - DUN_TOWER / 2 + 250):
+            stone.append(box(560, 560, tower_top - 1_200, (sx * (DUN_TOWER / 2 - 250), y, (tower_top + 1_200) / 2)))
+    for z in (DUN_EAVES + 250, 20_600, tower_top - 300):
         stone.append(box(DUN_TOWER + 300, DUN_TOWER + 300, 400, (0, tc, z)))
-    # Gate: a dark opening in a stone surround; one window to each storey above.
-    stone.append(box(4_300, 160, 5_500, (0, DUN_TOWER_FRONT + 40, 2_750)))
-    dark.append(box(3_100, 200, 4_600, (0, DUN_TOWER_FRONT + 70, 2_300)))
-    for z, h in rows[1:]:
-        _dun_window(glass, frame, 1_400, h, 0, DUN_TOWER_FRONT, z, "y")
-    _dun_window(glass, frame, 1_400, 2_800, 0, DUN_TOWER_FRONT, 18_200, "y")
+    if proud:
+        # Gate: a dark opening in a stone surround; one window to each storey above.
+        stone.append(box(4_300, 160, 5_500, (0, tower_front + 40, 2_750)))
+        dark.append(box(3_100, 200, 4_600, (0, tower_front + 70, 2_300)))
+        for z, h in rows[1:]:
+            _dun_window(glass, frame, 1_400, h, 0, tower_front, z, "y")
+    _dun_window(glass, frame, 1_400, 2_800, 0, tower_front, 18_200 + (tower_top - DUN_TOWER_TOP) / 2, "y")
     # Clock faces on the three sides seen from the water.
-    for axis, x, y in (("y", 0, DUN_TOWER_FRONT), ("x", -DUN_TOWER / 2, tc), ("x", DUN_TOWER / 2, tc)):
+    clock_z = tower_top - 3_800
+    for axis, x, y in (("y", 0, tower_front), ("x", -DUN_TOWER / 2, tc), ("x", DUN_TOWER / 2, tc)):
         d = (0, 1, 0) if axis == "y" else ((1, 0, 0) if x > 0 else (-1, 0, 0))
-        white.append(_frustum(1_500, 1_500, 120, (x, y, 24_200), d, n=24))
+        white.append(_frustum(1_500, 1_500, 120, (x, y, clock_z), d, n=24))
         cx, cy = x + d[0] * 140, y + d[1] * 140
         if axis == "y":
-            dark.extend([box(130, 60, 1_100, (cx, cy, 24_600)), box(800, 60, 130, (cx + 350, cy, 24_200))])
+            dark.extend([box(130, 60, 1_100, (cx, cy, clock_z + 400)), box(800, 60, 130, (cx + 350, cy, clock_z))])
         else:
-            dark.extend([box(60, 130, 1_100, (cx, cy, 24_600)), box(60, 800, 130, (cx, cy + 350, 24_200))])
-    white.append(box(DUN_TOWER + 500, DUN_TOWER + 500, 700, (0, tc, DUN_TOWER_TOP + 350)))   # balustrade
+            dark.extend([box(60, 130, 1_100, (cx, cy, clock_z + 400)), box(60, 800, 130, (cx, cy + 350, clock_z))])
+    white.append(box(DUN_TOWER + 500, DUN_TOWER + 500, 700, (0, tc, tower_top + 350)))   # balustrade
 
-    # Octagonal lantern with dark openings, a cornice, the red ogee dome, a cupola and the vane.
-    z = DUN_TOWER_TOP + 700
+    # Octagonal lantern with dark openings and a cornice, then the cap.
+    z = tower_top + 700
     white.append(_frustum(3_000, 3_000, 4_800, (0, tc, z), n=8))
     for k in range(8):
         a = math.pi / 8 + k * math.pi / 4
@@ -371,10 +379,14 @@ def dunster_house():
     white.append(_frustum(3_350, 3_350, 350, (0, tc, z), n=8))
     z += 350
     dome = []
-    for r0, r1, h in ((3_150, 2_950, 700), (2_950, 2_200, 1_100), (2_200, 1_050, 1_200), (1_050, 420, 900)):
-        dome.append(_frustum(r0, r1, h, (0, tc, z), n=8))
+    if cap == "ogee":   # Dunster: a red ogee dome after Tom Tower
+        steps, dome_colour, sides = ((3_150, 2_950, 700), (2_950, 2_200, 1_100), (2_200, 1_050, 1_200), (1_050, 420, 900)), DUN_BRICK, 8
+    else:               # a blue cupola, as on Lowell House: a round dome on a drum
+        steps, dome_colour, sides = ((2_600, 2_600, 900), (2_600, 2_250, 900), (2_250, 1_300, 1_000), (1_300, 420, 700)), DUN_GLASS, 16
+    for r0, r1, h in steps:
+        dome.append(_frustum(r0, r1, h, (0, tc, z), n=sides))
         z += h
-    p.append((_compound(dome), DUN_BRICK))
+    p.append((_compound(dome), dome_colour))
     white.append(_frustum(450, 450, 1_000, (0, tc, z), n=8))
     z += 1_000
     gold = [_frustum(520, 80, 700, (0, tc, z), n=8), _ball(260, 0, tc, z + 950), _frustum(45, 45, 650, (0, tc, z + 1_100), n=6)]
@@ -386,4 +398,17 @@ def dunster_house():
     p.append((_compound(frame), DUN_WHITE))
     p.append((_compound(glass), DUN_GLASS))
     p.append((_compound(dark), DUN_DARK))
+    return p
+
+
+def dunster_house():
+    p = _harvard_house(DUN_HALF, DUN_TOWER_FRONT - DUN_TOWER / 2, DUN_TOWER_TOP, "ogee")
     return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", p
+
+
+# The venue's generic "Harvard house tower" (course 153, not snapped to one
+# building): the same Neo-Georgian house, 30 m long, its tower rising from
+# the roof with a blue cupola, so it does not read as a second Dunster.
+def harvard_house_153():
+    p = _harvard_house(15_000, 0, 28_600, "cupola")
+    return "r/153", "30000 x 14000 x 41100mm (Harvard house, tower over the roof)", p
