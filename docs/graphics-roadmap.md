@@ -4300,3 +4300,24 @@ the Industriehaven (a real 100-150 m harbour basin, OSM ways 52936653 and
 as the side and overhead views show. Course 17 (Piešťany): the terrain
 layer placed 11 hills (up to 7°) but beside the river, so the along-river
 shots show a flat horizon; no defect found.
+
+### Graduation evidence: the eight waiting flags, one at a time (2026-12-23, grad1)
+
+Course 1, each flag alone on top of the lab spec, GPU p50 and frame
+triangles against the spec alone (1.410 ms / 121k phone-low, 2.377 ms /
+820k phone-medium, 2.785 ms / 1.38 M chase-bank-golden high):
+
+| flag | phone-chase-low | phone-chase-medium | chase-bank-golden |
+|---|---|---|---|
+| bank-ashore | +0.004 ms | -0.003 ms | +0.001 ms |
+| venue-facing | +0.001 ms | +0.004 ms | +0.001 ms |
+| lake-clear | +0.005 ms, -1.2k tris | +0.007 ms | -0.008 ms, -14.9k tris |
+| landmark-clear | +0.001 ms | +0.007 ms, -36 tris | +0.002 ms, -36 tris |
+| grade-contrast | +0.002 ms | +0.000 ms | +0.003 ms |
+| canopy-depth | +0.001 ms | -0.001 ms | +0.004 ms |
+| ring-townscape | +0.001 ms | -0.005 ms | +0.004 ms |
+| skyline-heights | -0.003 ms | +0.003 ms | +0.002 ms |
+
+All within noise (under 0.01 ms); none adds triangles to these frames.
+Performance does not stand in the way of any of them; graduating them is
+the owner's call.
