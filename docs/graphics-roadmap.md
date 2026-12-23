@@ -3473,6 +3473,26 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### The dawn mist reaches the GPU (2026-12-23, also `claude/fix-dawn-mist-upload` off dev)
+
+Not a flag: two fixes to shipped code. `applyLighting` packed the
+36-float lighting block into a 32-float scratch, so the mist lane
+(#1133 FR3) never left the CPU and dawn never had its mist. Uploaded,
+the mist hid the whole scene (mist1): `DAWN_MIST_DENSITY` 0.02/m is 86 %
+at 100 m against its documented "about half-opaque by 100 m"; 0.007 is
+that half (mist2: a veil on the water, the low bank fading into it, no
+errors). Both commits are on their own branch off `dev` too, where two
+`loadTodaysWorkoutButton` tests already fail without them.
+
+### Phone golden-hour sky (found, not fixed yet)
+
+On the phone shots at golden hour the sky is flat grey and the clouds do
+not show: `sky-world` mixes the cream horizon and a zenith still 86 %
+night navy linearly, which is grey, and a portrait frame's top is only
+about 20 degrees up. Off, the sky is blue with clouds (pg1). A fix keeps
+the blue's chroma through the gradient (all nine `SKY_COLOUR_WGSL` users
+share it; `mist.w` in the lighting block is a free lane for its switch).
+
 ### Any course as another climate (`GFX_CLIMATE`, 2026-12-23)
 
 No recorded course lies in Australia, East Asia or southern Africa, so
