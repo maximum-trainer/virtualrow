@@ -3460,6 +3460,23 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Photographed ground grain (`ground-photo`, added 2026-12-23)
+
+The first photo texture on the land. `scripts/build_ground_detail.py` turns
+Poly Haven's CC0 `leafy_grass` and `brown_mud_02` into a 512 px grey detail
+map (luminance high-passed, centred on 0.5: R grass, G earth) that
+multiplies the bank and ground colour at 2.4 m and, turned 0.83 rad, 8.9 m,
+grass inland and wet earth at the water, so the biome palette keeps the
+hue and the 24-colour rule holds. Mipmapped, bound with the bank atlas
+standing in until it loads (`groundDetailLoader`). Lab gp1: GPU unchanged,
+and next to no visible change: the land the chase and phone cameras see
+is 20 m and more away, where the mips average the grain to 0.5 (gain x6,
+gpdbg, proves it loads and lands). Left experimental and out of the lab
+set; it is the base for close views (cockpit, a landing stage) and for
+`terrain-splat`. The bank's diagonal bands in those shots are the mower
+stripes and crop rows, not aliasing: a mipmapped bank atlas (tried, am1)
+changed nothing and was dropped.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
