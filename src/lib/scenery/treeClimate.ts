@@ -30,6 +30,7 @@ export const TREE_CLIMATES = [
   'east-asia',
   'southern-africa',
   'arid',
+  'south-america',
   'other',
 ] as const;
 export type TreeClimate = (typeof TREE_CLIMATES)[number];
@@ -73,6 +74,13 @@ const BOXES: readonly Box[] = [
   // Mediterranean box's edge and keeps its olives and stone pines.
   { climate: 'arid', lat: [23.5, 37], lng: [37, 75] },
   { climate: 'arid', lat: [23.5, 30], lng: [-18, 37] },
+  // The Indo-Gangetic plain north of the tropic (Delhi, Lucknow, Patna):
+  // monsoon country, neem and rain tree, so the tropical set.
+  { climate: 'tropical', lat: [23.5, 31], lng: [75, 92] },
+  // Temperate South America: the Rio de la Plata (Tigre, Montevideo),
+  // southern Brazil and central Chile, where eucalyptus, planes and
+  // poplars line the water.
+  { climate: 'south-america', lat: [-56, -23.5], lng: [-76, -34] },
 ];
 
 const usable = (c: Coordinate | undefined): c is Coordinate => !!c && Number.isFinite(c.lat) && Number.isFinite(c.lng);
@@ -209,6 +217,17 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e08-scots-pine': ['e28-mediterranean-stone-pine'],
     'e07-eastern-white-pine': ['e28-mediterranean-stone-pine'],
   },
+  // Planted eucalyptus, planes and Lombardy poplars along the Lujan and
+  // the Plata; the willows stay.
+  'south-america': {
+    'e04-english-oak': ['e34-river-red-gum', 'e01-london-plane', 'e03-lombardy-poplar'],
+    'e01-london-plane': ['e01-london-plane', 'e34-river-red-gum'],
+    'e16-european-beech': ['e34-river-red-gum'],
+    'e17-horse-chestnut': ['e01-london-plane'],
+    'e18-lime-linden': ['e34-river-red-gum', 'e03-lombardy-poplar'],
+    'e20-field-maple': ['e34-river-red-gum'],
+    'e05-red-maple': ['e34-river-red-gum'],
+  },
   other: {},
 };
 
@@ -238,6 +257,7 @@ const GROUND_DRYNESS: Readonly<Record<TreeClimate, number>> = {
   'east-asia': 0,
   'southern-africa': 0.65,
   arid: 0.8,
+  'south-america': 0.1,
   other: 0,
 };
 

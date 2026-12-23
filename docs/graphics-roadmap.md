@@ -3406,7 +3406,11 @@ with `e32-rain-tree`. The dry belt (`arid`, 2026-12-23): the Middle East,
 Iran and Pakistan, and North Africa south of 30 degrees N (Aswan; Cairo
 stays Mediterranean) plant palm, olive and umbrella thorn, no new model,
 and its summer grass is the driest (0.8). Lab arid0/arid1 (277 as `arid`):
-straw banks, olive and thorn crowns, GPU level.
+straw banks, olive and thorn crowns, GPU level. Then (same day) temperate South America
+(`south-america`: the Rio de la Plata, southern Brazil, central Chile)
+plants gums, planes and Lombardy poplars (sam1, GPU level), and the
+Indo-Gangetic plain north of the tropic (Delhi, Lucknow) joins the
+tropical set (rain tree, palm) instead of oaks.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water
