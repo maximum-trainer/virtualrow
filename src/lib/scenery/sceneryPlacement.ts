@@ -28,6 +28,7 @@ import {
 import { seededRandom } from './seededRandom';
 import { BERM_ID, BERM_TOE_M, BERM_WATER_REACH_M, bermHeightAt, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
+import { townFurnitureItems } from './townFurniture';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
 import {
@@ -217,6 +218,8 @@ export interface PlacementInput {
   grassMargin?: boolean;
   /** `bank-berm` — a low earth bank along each bare and wooded run of the waterline margin. */
   bankBerm?: boolean;
+  /** `town-furniture` — lamps, benches and bins along each town reach. */
+  townFurniture?: boolean;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -444,6 +447,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     // #1184 FR3 — the waterline margin, kept out of the ceiling's thinning
     // so the reed fringe stays continuous.
     margin.push(...marginPlacements(input, terrain, fallback));
+    if (input.townFurniture === true) margin.push(...townFurniturePlacements(input, terrain));
   } else if (fallback) {
     const sign = side === 'left' ? -1 : 1;
     let seed = side === 'left' ? 1000 : 5000;
@@ -613,6 +617,63 @@ const marginPlacements = (
       // The berm is ground, not a bank object: the density floor does not count it.
       category: tree ? 'trees' : berm ? 'landform' : 'bankEdge',
       ...(tree ? { leanRad: item.leanRad } : {}),
+    });
+  }
+  return out;
+};
+
+/**
+ * `town-furniture` — one bank's lamps, benches and bins (`townFurniture.ts`)
+ * as placements in the furniture band, kept out of the ceiling's thinning
+ * like the waterline margin so a promenade's lamps stay evenly spaced.
+ */
+/** Metres along the course kept clear of town furniture either side of a bridge. */
+const TOWN_BRIDGE_CLEAR_M = 20;
+
+const townFurniturePlacements = (
+  input: PlacementInput,
+  terrain: ReturnType<typeof buildTerrainProfile>,
+): Placement[] => {
+  const { curve, enrichment, side, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP } = input;
+  if (!curve) return [];
+  const lengthMetres = curve.lengthMeters;
+  if (!(lengthMetres > 0)) return [];
+  const sign = side === 'left' ? -1 : 1;
+  const tAt = (along: number): number => Math.min(0.999, Math.max(0, along / lengthMetres));
+  const profileAt = (along: number) => getSegmentSceneryProfile(enrichment, tAt(along), side);
+  // A bridge's abutments and approach ramps meet the bank here.
+  const bridgesAt = (enrichment?.crossings ?? []).map((c) => c.progress * lengthMetres);
+  const out: Placement[] = [];
+  const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  for (const item of townFurnitureItems(lengthMetres, profileAt, side === 'left' ? 4100 : 6700)) {
+    if (bridgesAt.some((b) => Math.abs(b - item.alongMetres) < TOWN_BRIDGE_CLEAR_M)) continue;
+    const t = tAt(item.alongMetres);
+    curve.sample(t, sample);
+    const tl = Math.hypot(sample.tangent[0]!, sample.tangent[2]!) || 1;
+    const px = -sample.tangent[2]! / tl;
+    const pz = sample.tangent[0]! / tl;
+    const halfWidth = waterHalfWidthAt(enrichment, t, side);
+    const radius = footprintReachFor(item.id, footprintLookup);
+    const band = bandsClearOf(halfWidth).furniture;
+    const range = placementOffsetRange('furniture', halfWidth, radius, band[1]);
+    if (!range) continue;
+    // Behind the bank-edge band (walls, steps), from the furniture band's own edge.
+    const inner = Math.max(range.inner, band[0]);
+    const offset = sign * Math.min(range.outer, inner + item.insetMetres);
+    const x = sample.position[0]! + px * offset;
+    const z = sample.position[2]! + pz * offset;
+    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
+    // Toward the water from this bank is −sign × perp; a yaw of it turns a
+    // model's +Z there. The bench's seat is its −Z, so it turns half round.
+    const towardWater = Math.atan2(-sign * px, -sign * pz);
+    out.push({
+      id: item.id,
+      position: [x, y, z],
+      rotationY: towardWater + (item.facesWater ? Math.PI : 0),
+      scale: ASSET_SCALE,
+      progress: t,
+      footing: 'bank',
+      category: 'furniture',
     });
   }
   return out;

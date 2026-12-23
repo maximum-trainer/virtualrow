@@ -348,6 +348,7 @@
     shoreTreeline: graphicsFlags()['shore-treeline'],
     regionalTrees: graphicsFlags()['regional-trees'],
     bankBerm: graphicsFlags()['bank-berm'],
+    townFurniture: graphicsFlags()['town-furniture'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

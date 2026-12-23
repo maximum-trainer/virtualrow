@@ -86,6 +86,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-moored-hulls',
   'kit-bank-plants',
   'water-spectrum',
+  'town-furniture',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -682,6 +683,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'town-furniture': {
+    minTier: 'medium',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A town reach gets its street furniture: a lamp post every 30 m along the bank, a bench facing the water every 90 m and a bin beside every other bench',
+  },
   'kit-bank-plants': {
     minTier: 'low',
     phase: 2,
@@ -821,6 +828,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-moored-hulls': partial['kit-moored-hulls'] === true,
   'kit-bank-plants': partial['kit-bank-plants'] === true,
   'water-spectrum': partial['water-spectrum'] === true,
+  'town-furniture': partial['town-furniture'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

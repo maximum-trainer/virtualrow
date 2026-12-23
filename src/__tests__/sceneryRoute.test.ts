@@ -815,6 +815,32 @@ describe('toEngineRoute (bank-grass)', () => {
   });
 });
 
+// `town-furniture` — lamps, benches and bins along a town reach
+// (`scenery/townFurniture.ts`).
+describe('toEngineRoute (town-furniture)', () => {
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+  const segment = {
+    waterBodyType: 'river', waterWidthMeters: 40, leftShoreMeters: 20, rightShoreMeters: 20, waterBodyName: null,
+    dragModifier: 1, elevationMeters: 0, windModifier: 1, onMappedWater: true, mappedWaterType: 'river',
+    mappedWaterSource: 'overpass', sceneryProfile: 'residential',
+  };
+  const town = {
+    source: 'overpass', enrichedAt: 0, waterWidthMeters: 40, segmentProfiles: [segment, segment],
+    elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+  } as unknown as Parameters<typeof toEngineRoute>[1];
+  const ids = (r: ReturnType<typeof toEngineRoute>, id: string) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances ?? [];
+
+  it('lights a town bank with lamps and sets benches and bins along it while the flag is on', () => {
+    expect(ids(toEngineRoute(long(), town, 'medium'), 'f38-lamp-post')).toEqual([]);
+    const on = toEngineRoute(long(), town, 'medium', null, { townFurniture: true });
+    // 2.2 km a bank, a lamp every 30 m.
+    expect(ids(on, 'f38-lamp-post').length).toBeGreaterThan(120);
+    expect(ids(on, 'f37-park-bench').length).toBeGreaterThan(20);
+    expect(ids(on, 'f39-litter-bin').length).toBeGreaterThan(10);
+  });
+});
+
 // `regional-trees` — the kit trees follow the course's climate
 // (`scenery/treeClimate.ts`): the Tiber plants olives and stone pines.
 describe('toEngineRoute (regional-trees)', () => {
