@@ -844,7 +844,7 @@ export const createRideScene = async (
     telemetry,
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
-    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed), treesOffWater: opts.graphicsFeatures?.['trees-off-water'] === true, kitTextured: opts.graphicsFeatures?.['kit-textured'] === true, landmarkClear: opts.graphicsFeatures?.['landmark-clear'] === true, venueFacing: opts.graphicsFeatures?.['venue-facing'] === true, drawnLake: opts.graphicsFeatures?.['lake-clear'] === true ? drawnLakeWater : undefined,
+    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed), treesOffWater: opts.graphicsFeatures?.['trees-off-water'] === true, kitTextured: opts.graphicsFeatures?.['kit-textured'] === true, landmarkClear: opts.graphicsFeatures?.['landmark-clear'] === true, venueFacing: opts.graphicsFeatures?.['venue-facing'] === true, drawnLake: opts.graphicsFeatures?.['lake-clear'] === true ? drawnLakeWater : undefined, bankAshore: opts.graphicsFeatures?.['bank-ashore'] === true,
   });
   rejectedOnWater = course.rejectedOnWater;
   const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;

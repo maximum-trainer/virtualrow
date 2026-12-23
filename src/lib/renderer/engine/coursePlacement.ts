@@ -11,6 +11,7 @@
  */
 
 import { kitModelMaterial, packKitMaterial } from '../../scenery/buildingMaterials';
+import { vec3 } from '../math/vec3';
 import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { SceneryInstance } from '../passes/sceneryMesh';
@@ -26,6 +27,7 @@ import {
   type RaceCourse,
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
+import { pushAshore } from '../../scenery/pushAshore';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
 import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
@@ -128,6 +130,12 @@ export interface CoursePlacementInput {
    * reaches into it.
    */
   drawnLake?: ((x: number, z: number) => boolean) | undefined;
+  /**
+   * `bank-ashore` — a bank item that lands in the drawn water (a neighbouring
+   * station's wider shore covers it) is moved outward onto land (`pushAshore`)
+   * instead of being dropped.
+   */
+  bankAshore?: boolean;
 }
 
 export interface CoursePlacement {
@@ -279,12 +287,32 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const ASSET_SCALE = 0.001;
   // `landmark-clear` — the venue models (tier R) placed on the bank, by footprint.
   const landmarks: LandmarkFootprint[] = [];
+  const ashoreSample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  /** `bank-ashore` — the item moved away from the route until it stands on land. */
+  const movedAshore = (place: FurniturePlacement): { x: number; z: number } | null => {
+    if (place.placement !== 'bank') return null;
+    routeCurve.sample(place.progress, ashoreSample);
+    const dx = place.position[0] - ashoreSample.position[0]!;
+    const dz = place.position[2] - ashoreSample.position[2]!;
+    const len = Math.hypot(dx, dz);
+    if (!(len > 0)) return null;
+    const radius = (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1);
+    return pushAshore({
+      x: place.position[0], z: place.position[2], dirX: dx / len, dirZ: dz / len, radius,
+      inWater: (x, z) => rejectOnWater.contains(x, z),
+    });
+  };
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
     // Spans and buoys belong on the water.
     if (place.kind === 'furniture' && rejectOnWater.contains(place.position[0], place.position[2])) {
-      rejectedOnWater += 1;
-      continue;
+      const ashore = input.bankAshore === true ? movedAshore(place) : null;
+      if (!ashore) {
+        rejectedOnWater += 1;
+        continue;
+      }
+      place.position[0] = ashore.x;
+      place.position[2] = ashore.z;
     }
     // #1323 FR6 — nor bank furniture standing where a bridge ramp runs.
     if (place.kind === 'furniture' && place.placement === 'bank' && onRamps(place.position[0], place.position[2])) {
