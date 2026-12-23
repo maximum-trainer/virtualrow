@@ -3460,6 +3460,14 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Any course as another climate (`GFX_CLIMATE`, 2026-12-23)
+
+No recorded course lies in Australia, East Asia or southern Africa, so
+the regional trees and `ground-climate` were checked by editing the
+climate table for a run. `GFX_CLIMATE=<climate>` now does it through a
+test seam (`climateOverride`, nothing in production): clim1 rode
+Heerenveen's canal as `australia`, gums along the dike over dry grass.
+
 ### Dry-climate grass (`ground-climate`, 2026-12-23)
 
 With the trees regional, the ground still read as an English lawn
