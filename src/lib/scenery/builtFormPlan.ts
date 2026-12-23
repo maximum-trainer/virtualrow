@@ -37,6 +37,30 @@ export const BUILT_WATER_CLEAR_M = 30;
 const MIN_FOOTPRINT_M2 = 4;
 
 export const SKYLINE_MODEL_ID = 'f47-skyline-strip';
+/** `skyline-heights` — the low town (`f50`, two-storey houses and trees), the same 100 m strip. */
+export const SKYLINE_TOWNSCAPE_ID = 'f50-townscape-strip';
+/** `skyline-heights` — under this 90th-percentile building height a place's skyline is the low town. */
+export const SKYLINE_LOW_RISE_P90_M = 30;
+/** `skyline-heights` — fewer mapped heights than this say too little: the towers stay. */
+const SKYLINE_MIN_HEIGHTS = 20;
+
+/**
+ * `skyline-heights` — the model the settlement skylines are drawn with. The
+ * towers (`f47`, 12-35 m, up to 2.5 scale) stood behind every city,
+ * Prague's old centre too (90th percentile 18 m, course 14); where nine in
+ * ten of the map's buildings with a height are under
+ * {@link SKYLINE_LOW_RISE_P90_M}, the low town, at the same scale and spacing.
+ */
+export const skylineModelFor = (built: BuiltForm | null, lowRise: boolean): string => {
+  if (!lowRise || !built) return SKYLINE_MODEL_ID;
+  const heights = built.footprints
+    .map((f) => f.heightM)
+    .filter((h): h is number => h !== undefined && Number.isFinite(h))
+    .sort((a, b) => a - b);
+  if (heights.length < SKYLINE_MIN_HEIGHTS) return SKYLINE_MODEL_ID;
+  const p90 = heights[Math.min(heights.length - 1, Math.floor(heights.length * 0.9))]!;
+  return p90 < SKYLINE_LOW_RISE_P90_M ? SKYLINE_TOWNSCAPE_ID : SKYLINE_MODEL_ID;
+};
 /** The strip's authored size: 100 m long (local X), 20 m deep. */
 const SKYLINE_STRIP_M = 100;
 const SKYLINE_DEPTH_M = 20;

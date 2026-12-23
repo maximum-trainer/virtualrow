@@ -350,6 +350,7 @@
     bankBerm: graphicsFlags()['bank-berm'],
     townFurniture: graphicsFlags()['town-furniture'],
     townscapeRing: graphicsFlags()['ring-townscape'],
+    skylineHeights: graphicsFlags()['skyline-heights'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

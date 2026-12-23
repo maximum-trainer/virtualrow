@@ -94,6 +94,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'grade-contrast',
   'canopy-depth',
   'ring-townscape',
+  'skyline-heights',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -690,6 +691,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'skyline-heights': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Where nine in ten of the map\'s buildings are under 30 m (Prague: 18 m), the town and city skylines on the horizon are low houses and trees instead of grey tower blocks up to 87 m',
+  },
   'ring-townscape': {
     minTier: 'basic',
     phase: 2,
@@ -885,6 +892,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'grade-contrast': partial['grade-contrast'] === true,
   'canopy-depth': partial['canopy-depth'] === true,
   'ring-townscape': partial['ring-townscape'] === true,
+  'skyline-heights': partial['skyline-heights'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

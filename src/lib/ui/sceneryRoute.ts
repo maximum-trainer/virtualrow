@@ -64,7 +64,7 @@ import {
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from '../scenery/woodlandTreePlan';
 import { WOODLAND_BLOCK_BUDGET, WOODLAND_BLOCK_M, WOODLAND_BLOCK_MAX_FALL_M, planWoodlandBlocks } from '../scenery/woodlandBlockPlan';
-import { SKYLINE_MODEL_ID, planBuiltForm, type BuiltFormPlan } from '../scenery/builtFormPlan';
+import { planBuiltForm, skylineModelFor, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
 import { SCENE_SCALE } from '../utils/worldScale';
@@ -476,6 +476,8 @@ export interface EngineRouteOptions {
   townFurniture?: boolean;
   /** `ring-townscape` — the ring's low town behind residential and village shores. */
   townscapeRing?: boolean;
+  /** `skyline-heights` — the settlement skylines as the low town where the map's buildings are low. */
+  skylineHeights?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1053,7 +1055,8 @@ export function* engineRouteSteps(
       : null;
   if (built) {
     buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
-    for (const s of built.skylines) addKit(SKYLINE_MODEL_ID, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
+    const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
+    for (const s of built.skylines) addKit(skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
     for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
   }
   // #890 FR3 — the engine draws every building from the generic OSM-building
@@ -1217,6 +1220,7 @@ interface EngineRouteCacheEntry {
   bankBerm: boolean;
   townFurniture: boolean;
   townscapeRing: boolean;
+  skylineHeights: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1237,6 +1241,7 @@ interface EngineRouteKey {
   bankBerm: boolean;
   townFurniture: boolean;
   townscapeRing: boolean;
+  skylineHeights: boolean;
 }
 
 const engineRouteKey = (
@@ -1261,6 +1266,7 @@ const engineRouteKey = (
   bankBerm: options.bankBerm === true,
   townFurniture: options.townFurniture === true,
   townscapeRing: options.townscapeRing === true,
+  skylineHeights: options.skylineHeights === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1280,7 +1286,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.regionalTrees === key.regionalTrees &&
       e.bankBerm === key.bankBerm &&
       e.townFurniture === key.townFurniture &&
-      e.townscapeRing === key.townscapeRing,
+      e.townscapeRing === key.townscapeRing &&
+      e.skylineHeights === key.skylineHeights,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1293,6 +1300,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   bankBerm: key.bankBerm,
   townFurniture: key.townFurniture,
   townscapeRing: key.townscapeRing,
+  skylineHeights: key.skylineHeights,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
