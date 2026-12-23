@@ -1626,7 +1626,9 @@ each, broad mid-frond, tapering) and the hedge a chamfered block with a
 lumpy crown kept inside its 6 m tile. Served from
 `public/assets/backdrop/plants/` behind `kit-bank-plants` (off). Fern 308
 triangles (was 96), hedge 518; ~8 KB a file against the kit's 55 and 23
-KB, because the build joins LOD0's primitives per material.
+KB, because the build joins LOD0's primitives per material. The bramble (`f25`), a smooth
+ellipsoid sunk 0.4 m with upright sticks, joined the flag the same day: a
+tangle of faceted lumps with fourteen arching canes, 666 triangles, 13 KB.
 
 That last point is kit-wide: CadQuery writes a primitive per B-rep face
 and `compress-scenery.mjs` joins a LOD0 only above 256 primitives
