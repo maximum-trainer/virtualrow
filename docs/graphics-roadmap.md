@@ -3445,6 +3445,21 @@ umbrella crowns along the bank, GPU unchanged. Adding a tree touches
 `externalize-bark-textures.mjs`; regenerate `palette.json` from a clean
 worktree, since `build:assets` rewrites unrelated files.
 
+### The phone sky (`meter-horizon`, added 2026-12-23)
+
+Every lab run since the first had the portrait phone sky flat grey
+(reports/gfx/sky1-3; bisected to `water-body` and `sky-world`, each alone).
+The auto-exposure meter skips the top 40% of the frame as sky; a portrait
+frame puts the horizon 27% down, so it metered only the water under the
+camera, and the darker `water-body` water pushed the exposure to its
++0.7 EV clamp. `meter-horizon` meters the band of view angles 1-35 degrees
+below the horizon (`meterBand`), only where that band starts above the
+fixed one, so landscape frames are unchanged. Lab mh3: phone skies blue,
+the frames ~0.6 EV darker (the first band, +3 to -25 degrees, was 0.9 EV
+darker, mh1), landscape shots identical, the high-camera dawn shot darker
+and warmer. GPU unchanged. A candidate to graduate early: it fixes the
+main use case's sky and costs nothing.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
