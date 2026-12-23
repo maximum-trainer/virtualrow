@@ -201,6 +201,9 @@ export const matchAnchor = (anchor, features, chains = []) => {
     const extra = name.trim().split(/\s+/).filter((w) => !terms.tokens.some((t) => w.startsWith(t))).length;
     candidates.push({ f, d, score, extra });
   }
+  // A numbered span whose place word names no bridge ("Route 29" at
+  // Schuylerville is mapped as NY 29): its road number still finds it.
+  if (candidates.length === 0 && anchor.kind === 'span' && terms.refs.length > 0) return matchByRef(anchor, terms, features, chains);
   if (candidates.length === 0) return { skip: 'no OSM match' };
   const top = Math.max(...candidates.map((c) => c.score));
   const leanest = Math.min(...candidates.filter((c) => c.score === top).map((c) => c.extra));
