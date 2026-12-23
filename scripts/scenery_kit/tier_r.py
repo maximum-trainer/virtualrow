@@ -796,3 +796,90 @@ def vysehrad_basilica_on_rock():
     p.append((_compound(roof), MILL_CAP))
     p.append((_compound(glass), DUN_GLASS))
     return "r/14", "50000 x 40000 x 43000mm (Vysehrad basilica on its rock)", p
+
+
+# ---- Bank strips of the generated run that were three boxes each ----
+# Same envelopes and colours; the water face (+Y, glTF -Z) gets its courses
+# or boulders, the coping its joints. X along the bank, Z up.
+BANK_LAWN = "#A3C28F"
+BANK_COPING = "#D8D6D2"
+
+
+def _rand(seed):
+    x = seed
+
+    def nxt():
+        nonlocal x
+        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+        return x / 0x7FFFFFFF
+    return nxt
+
+
+def _bank_wall(half, face_y, back_y, base_z, top_z, coping, lawn, wall, course_h, block_l, seed,
+               batter=0.0):
+    """A coursed wall: its core set back, the courses' blocks proud of it
+    with a joint between, a coping of jointed slabs, the lawn behind. A
+    batter leans the face back by that much over its height."""
+    r = _rand(seed)
+    parts = {wall: [], BANK_COPING: [], BANK_LAWN: []}
+    h = top_z - base_z
+    parts[wall].append(box(2 * half, face_y - back_y - 60, h, (0, (face_y - 60 + back_y) / 2, base_z + h / 2)))
+    rows = max(1, int(h // course_h))
+    for k in range(rows):
+        z0 = base_z + k * h / rows
+        inset = batter * (k + 0.5) / rows
+        x = -half + (r() * block_l if k % 2 else 0)
+        while x < half - 200:
+            length = min(half - x, block_l * (0.7 + 0.6 * r()))
+            proud = 40 + 50 * r()
+            parts[wall].append(box(length - 30, 120, h / rows - 30,
+                                   (x + length / 2, face_y - inset - 120 / 2 + proud - 60, z0 + h / rows / 2)))
+            x += length
+    cz0, cz1, cy0, cy1 = coping
+    x = -half
+    while x < half - 10:
+        length = min(half - x, 1_500)
+        parts[BANK_COPING].append(box(length - 25, cy1 - cy0, cz1 - cz0, (x + length / 2, (cy0 + cy1) / 2, (cz0 + cz1) / 2)))
+        x += length
+    lz0, lz1, ly0, ly1 = lawn
+    parts[BANK_LAWN].append(box(2 * half, ly1 - ly0, lz1 - lz0, (0, (ly0 + ly1) / 2, (lz0 + lz1) / 2)))
+    return [(_compound(v), k) for k, v in parts.items() if v]
+
+
+def charles_granite_seawall_125():
+    # Old: stone y(CAD) -0.75..0.75, z -0.6..1.2; coping z 1.2..1.4; lawn y -8.75..-0.75.
+    p = _bank_wall(10_000, 750, -750, -600, 1_200, (1_200, 1_400, -850, 850), (0, 1_200, -8_750, -750),
+                   DUN_STONE, 450, 1_600, 125)
+    return "r/125", "20000 x 9600 x 2000mm (Charles granite seawall)", p
+
+
+def alster_brick_quay_lawn():
+    p = _bank_wall(15_000, 0, -1_200, -500, 1_000, (1_000, 1_200, -1_300, 100), (0, 900, -10_200, -1_200),
+                   MILL_BRICK, 250, 900, 123)
+    return "r/123", "30000 x 10300 x 1700mm (Alster brick quay and lawn)", p
+
+
+def vah_stone_revetment():
+    # A battered stone face, 2 m of lean over its 3.3 m.
+    p = _bank_wall(15_000, 2_000, -3_000, -800, 2_500, (2_500, 2_800, -3_800, -3_000), (2_300, 2_500, -9_800, -3_800),
+                   DUN_STONE, 550, 1_400, 17, batter=0)
+    return "r/17", "30000 x 11800 x 3600mm (Vah stone revetment)", p
+
+
+def canal_riprap_revetment():
+    """Rip-rap: a slope of grey rock with boulders laid on it to the water."""
+    r = _rand(149)
+    rock = [cq.Workplane("YZ").polyline([(2_500, -900), (2_500, -300), (-1_500, 700), (-1_500, -900)]).close()
+            .extrude(40_000).val().translate((-20_000, 0, 0))]
+    for k in range(150):
+        x = -19_500 + 39_000 * r()
+        t = r()
+        y = 2_300 - 3_700 * t
+        z = -300 + 1_000 * t
+        rad = 250 + 350 * r()
+        rock.append(_frustum(rad, rad * (0.45 + 0.2 * r()), rad * 0.9, (x, y, z - rad * 0.35), n=5 + k % 3)
+                    .rotate((x, y, z), (x, y, z + 1), 360 * r()))
+    coping = [box(40_000, 600, 300, (0, -1_800, 850))]
+    lawn = [box(40_000, 4_000, 900, (0, -4_100, 450))]
+    return "r/149", "40000 x 8600 x 1900mm (canal rip-rap revetment)", [
+        (_compound(rock), ROCK_GREY), (_compound(coping), BANK_COPING), (_compound(lawn), BANK_LAWN)]

@@ -2926,17 +2926,17 @@
     },
     "r-123-alster-brick-quay-lawn": {
       "path": "public/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
-      "bytesBefore": 2908,
-      "bytesAfter": 3040,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 812244,
+      "bytesAfter": 31236,
+      "trianglesBefore": 2676,
+      "trianglesAfter": 2676,
       "bounds": [
         -15000,
-        -500,
-        -100,
+        -500.00000000000017,
+        -99.99999999999974,
         15000,
-        1200,
-        10200
+        1199.9999999999998,
+        10199.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3045,17 +3045,17 @@
     },
     "r-125-charles-granite-seawall": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-granite-seawall.glb",
-      "bytesBefore": 3212,
-      "bytesAfter": 3180,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 242700,
+      "bytesAfter": 13280,
+      "trianglesBefore": 816,
+      "trianglesAfter": 816,
       "bounds": [
         -10000,
         -600,
-        -850,
+        -849.9999999999995,
         10000,
         1400,
-        8750
+        8749.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3504,17 +3504,17 @@
     },
     "r-149-canal-riprap-revetment": {
       "path": "public/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
-      "bytesBefore": 3460,
-      "bytesAfter": 3264,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 794140,
+      "bytesAfter": 35984,
+      "trianglesBefore": 3036,
+      "trianglesAfter": 3036,
       "bounds": [
         -20000,
-        -900,
-        -2500,
+        -900.0000000000001,
+        -2779.5441894531245,
         20000,
-        1000,
-        6100
+        999.9999999999994,
+        6099.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4507,17 +4507,17 @@
     },
     "r-17-vah-stone-revetment": {
       "path": "public/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
-      "bytesBefore": 3620,
-      "bytesAfter": 4244,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 555972,
+      "bytesAfter": 23348,
+      "trianglesBefore": 1848,
+      "trianglesAfter": 1848,
       "bounds": [
         -15000,
-        -800,
-        -2000,
+        -800.0000000000005,
+        -2029.4403076171873,
         15000,
-        2800,
-        9800
+        2799.999999999999,
+        9799.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9892,17 +9892,17 @@
     },
     "r-123-alster-brick-quay-lawn.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.lod0_hq.glb",
-      "bytesBefore": 201676,
-      "bytesAfter": 58096,
-      "trianglesBefore": 2666,
-      "trianglesAfter": 2666,
+      "bytesBefore": 812244,
+      "bytesAfter": 31236,
+      "trianglesBefore": 2676,
+      "trianglesAfter": 2676,
       "bounds": [
-        -15011.8330078125,
-        -500.7553405761719,
-        -99.48423767089844,
-        15055.3955078125,
-        1449.92431640625,
-        10375.4697265625
+        -15000,
+        -500.00000000000017,
+        -99.99999999999974,
+        15000,
+        1199.9999999999998,
+        10199.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9943,17 +9943,17 @@
     },
     "r-125-charles-granite-seawall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-granite-seawall.lod0_hq.glb",
-      "bytesBefore": 189596,
-      "bytesAfter": 56468,
-      "trianglesBefore": 2498,
-      "trianglesAfter": 2498,
+      "bytesBefore": 242700,
+      "bytesAfter": 13280,
+      "trianglesBefore": 816,
+      "trianglesAfter": 816,
       "bounds": [
-        -10029.0166015625,
-        -599.6856689453125,
-        -849.6353149414062,
-        10192.771484375,
-        1746.36474609375,
-        8845.0537109375
+        -10000,
+        -600,
+        -849.9999999999995,
+        10000,
+        1400,
+        8749.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10045,17 +10045,17 @@
     },
     "r-149-canal-riprap-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.lod0_hq.glb",
-      "bytesBefore": 252508,
-      "bytesAfter": 79796,
-      "trianglesBefore": 3338,
-      "trianglesAfter": 3338,
+      "bytesBefore": 828748,
+      "bytesAfter": 42184,
+      "trianglesBefore": 4836,
+      "trianglesAfter": 4836,
       "bounds": [
-        -20310.693359375,
-        -1052.0091552734375,
-        -2874.377197265625,
-        20370.74609375,
-        1443.5438232421875,
-        6170.11083984375
+        -20000,
+        -900.0000000000001,
+        -2779.5441894531245,
+        20000,
+        999.9999999999994,
+        6099.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10317,17 +10317,17 @@
     },
     "r-17-vah-stone-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-r/17/r-17-vah-stone-revetment.lod0_hq.glb",
-      "bytesBefore": 236884,
-      "bytesAfter": 63016,
-      "trianglesBefore": 3156,
-      "trianglesAfter": 3156,
+      "bytesBefore": 555972,
+      "bytesAfter": 23348,
+      "trianglesBefore": 1848,
+      "trianglesAfter": 1848,
       "bounds": [
-        -15177.8046875,
-        -799.8306884765625,
-        -1999.4658203125,
-        15139.4111328125,
-        3050.0751953125,
-        9979.9619140625
+        -15000,
+        -800.0000000000005,
+        -2029.4403076171873,
+        15000,
+        2799.999999999999,
+        9799.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
