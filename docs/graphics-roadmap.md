@@ -3324,6 +3324,12 @@ the engine or dropped. What is left, by what it needs:
   level on medium (grad2).
   `scrub-far`, `low-far-trees` and `water-ssr-sides` are the third step,
   on `claude/graphics-graduate-fixes`, on top of that.
+  Group 4 (`meter-horizon`, `regional-trees`, `wake-natural`,
+  `kit-textured`, `kit-weathering`) is on `claude/graphics-graduate-group4`.
+  `highlight-hue` alone, the strongest change for its cost, is on
+  `claude/graphics-graduate-highlight-hue` (2026-12-23, verify green; if
+  group 4 is merged too, the ready count in graphicsFeatures.test.ts
+  becomes 25).
 - `kit-textured`, `terrain-splat`: textures on kit models and ground break
   the art direction's palette and no-texture rules (#1132). The next
   visible jump in the scenery is here.
