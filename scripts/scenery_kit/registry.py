@@ -556,3 +556,13 @@ MODELS.update({
     "d-osm-residential-medium-flat": d_osm_residential_medium_flat,
     "d-osm-residential-medium-mansard": d_osm_residential_medium_mansard,
 })
+
+# `regional-roofs` — homes with a front veranda (the American South, Australia).
+from .tier_d_osm import (  # noqa: E402
+    d_osm_house_small_veranda,
+    d_osm_residential_small_veranda,
+)
+MODELS.update({
+    "d-osm-house-small-veranda": d_osm_house_small_veranda,
+    "d-osm-residential-small-veranda": d_osm_residential_small_veranda,
+})

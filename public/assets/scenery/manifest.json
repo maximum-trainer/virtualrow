@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9657576,
+  "totalBytes": 9684872,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -1453,6 +1453,28 @@
         "triangles": 1076
       }
     },
+    "d-osm-house-small-veranda": {
+      "path": "assets/scenery/tier-d-osm/d-osm-house-small-veranda.glb",
+      "bytes": 13408,
+      "triangles": 152,
+      "compressed": true,
+      "footprint": {
+        "minX": -3.65,
+        "maxX": 3.65,
+        "minZ": -5.2001,
+        "maxZ": 3.1501,
+        "extentX": 7.3,
+        "extentZ": 8.3502,
+        "radius": 4.1751,
+        "centreX": 0,
+        "centreZ": -1.025
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-small-veranda.lod0_hq.glb",
+        "bytes": 19640,
+        "triangles": 872
+      }
+    },
     "d-osm-house-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-small.glb",
       "bytes": 8244,
@@ -1787,6 +1809,28 @@
         "path": "assets/scenery/tier-d-osm/d-osm-residential-small-steep.lod0_hq.glb",
         "bytes": 22924,
         "triangles": 1160
+      }
+    },
+    "d-osm-residential-small-veranda": {
+      "path": "assets/scenery/tier-d-osm/d-osm-residential-small-veranda.glb",
+      "bytes": 13888,
+      "triangles": 152,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.15,
+        "maxX": 4.15,
+        "minZ": -5.7003,
+        "maxZ": 3.65,
+        "extentX": 8.3,
+        "extentZ": 9.3502,
+        "radius": 4.6751,
+        "centreX": 0,
+        "centreZ": -1.0251
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-small-veranda.lod0_hq.glb",
+        "bytes": 20704,
+        "triangles": 964
       }
     },
     "d-osm-residential-small": {
