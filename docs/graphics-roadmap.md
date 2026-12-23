@@ -3897,10 +3897,12 @@ swatches unchanged, 1.1k-5.2k tris, 24-64 KB. Only course 1's Donahue
 
 The Harvard house towers of courses 125 and 166 (500-600 triangles) take
 the r-153 recipe sized to their envelopes (40 x 14 x 39 m, 25.4 x 14.5 x
-40 m); no lab fixture for either course. Still crude from that run, for
-later: the Vysehrad basilica (r-14, 112 tris), the polder mill (r-140,
-124), the white Alster villas (r-123/124, 140), the Saratoga monument
-(r-143, 144).
+40 m); no lab fixture for either course. The next crudest of that run,
+rebuilt the same day in their envelopes and colours: the Aarlanderveen
+polder mill (r-140, lattice sails to the water), the white Alster villas
+(r-123/124, portico to the water), the Saratoga monument (r-143) and the
+Vysehrad basilica on its rock (r-14); 0.5-2.7k tris, 10-36 KB. No lab
+fixture for those courses either: checked as models, not in a frame.
 
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
