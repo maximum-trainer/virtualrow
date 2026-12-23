@@ -3833,6 +3833,10 @@ bridge, GPU unchanged (2.43 / 3.11 ms). The lamp and bench by the Eliot
 Bridge stand between its approach embankment (54 m, running along the
 bank, which the ramp cull keeps them off) and the water, where a towpath
 passes a ramp.
+The lamp itself was then rebuilt in place (only this flag places it): a
+period embankment lamp with an octagonal plinth, tapered column, collar
+and a four-sided lantern under a cap and finial, 204 triangles and
+6.5 KB against the old cone-and-box's 1,955 and a 124 KB HQ rung.
 
 ### Spruce and bald cypress (`regional-trees`, added 2026-12-23)
 
