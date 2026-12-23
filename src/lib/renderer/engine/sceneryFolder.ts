@@ -55,13 +55,15 @@ export const WOODHILL_IDS: ReadonlySet<string> = new Set(['f11-hillside-wooded']
 /**
  * `kit-bridge-detail` — the concrete road bridge rebuilt with a cornice,
  * girders under the deck, capped rounded piers and a railed parapet
- * (`SCENERY_BRIDGE=1 scripts/build_scenery.py`), and the abutment where a
+ * (`SCENERY_BRIDGE=1 scripts/build_scenery.py`), the steel cantilever's
+ * deck as a concrete slab on steel girders (not a near-black box), the
+ * abutment where a
  * mapped span lands on the bank as masonry (plinth, quoins, courses,
  * coping) in place of one stone box, and the embankment's end beside it
  * held by stone wing walls; served from `backdrop/bridge/` with
  * every rung the kit has.
  */
-export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-concrete', 'c25-ramp-abutment', 'c26-ramp-embankment']);
+export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-concrete', 'c08-bridge-cantilever', 'c25-ramp-abutment', 'c26-ramp-embankment']);
 
 /**
  * `kit-launch-hull` — the umpire / coach launch rebuilt as a hull (transom,

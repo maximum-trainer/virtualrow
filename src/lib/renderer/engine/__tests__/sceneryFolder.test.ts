@@ -224,6 +224,8 @@ describe('sceneryAssetDirFor (kit-bridge-detail)', () => {
     // The masonry abutment where a mapped span lands on the bank (#1323 ramps).
     expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
     expect(sceneryAssetDirFor('c25-ramp-abutment', false, none, false, false, false, false, false)).toBe('scenery/tier-c');
+    // The steel cantilever, its deck a concrete slab on steel girders.
+    expect(sceneryAssetDirFor('c08-bridge-cantilever', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
     // And the approach embankment, its end held by stone wing walls.
     expect(sceneryAssetDirFor('c26-ramp-embankment', false, none, false, false, false, false, true)).toBe('backdrop/bridge');
   });

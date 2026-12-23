@@ -241,5 +241,23 @@ def _c02_natural():
     return "c", "80000 x 14000 x 11500mm", parts
 
 
+# `kit-bridge-detail` — the steel cantilever's deck was one 1.2 m box of
+# the near-black painted steel, so from the boat underneath it read as a
+# black slab. With SCENERY_BRIDGE=1 it is built as such bridges are: a
+# concrete deck slab on four steel girders, the soffit light between dark
+# girder strips. Towers and chords as before.
+def _c08_natural():
+    _, size, parts = _c08_plain()
+    deck = [q for q in parts if q[1] == CANT_STEEL][0]
+    parts = [q for q in parts if q is not deck]
+    L = 120000
+    parts.append((box(L, 12000, 450, (0, 0, 10375)), BR_CONC))                 # deck slab
+    for y in (-5400, -1800, 1800, 5400):
+        parts.append((box(L, 600, 750, (0, y, 9775)), CANT_STEEL))              # girders
+    return "c", size, parts
+
+
+_c08_plain = c08
 if BRIDGE_NATURAL:
     c02 = _c02_natural
+    c08 = _c08_natural
