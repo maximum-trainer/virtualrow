@@ -8,6 +8,7 @@ describe('groundDrynessFor', () => {
     for (const c of ['oceanic', 'continental', 'boreal', 'na-east', 'na-pacific', 'tropical', 'other'] as const) expect(groundDrynessFor(c)).toBe(0);
     for (const c of ['mediterranean', 'na-west', 'australia', 'southern-africa'] as const) expect(groundDrynessFor(c)).toBeGreaterThan(0.3);
     expect(groundDrynessFor('southern-africa')).toBeGreaterThan(groundDrynessFor('mediterranean'));
+    expect(groundDrynessFor('arid')).toBeGreaterThan(groundDrynessFor('southern-africa'));
   });
 
   it('stays in [0, 1]', () => {
