@@ -2331,17 +2331,17 @@
     },
     "r-1-route-9-arch-bridge": {
       "path": "public/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-      "bytesBefore": 17164,
-      "bytesAfter": 4584,
-      "trianglesBefore": 524,
-      "trianglesAfter": 412,
+      "bytesBefore": 822420,
+      "bytesAfter": 32380,
+      "trianglesBefore": 3064,
+      "trianglesAfter": 3064,
       "bounds": [
-        -30000,
-        0,
-        -7000,
-        30000,
-        16600,
-        7000
+        -125000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        125000,
+        14199.999999999998,
+        8000
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9790,17 +9790,17 @@
     },
     "r-1-route-9-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 82768,
-      "bytesAfter": 17328,
-      "trianglesBefore": 1068,
-      "trianglesAfter": 1068,
+      "bytesBefore": 822420,
+      "bytesAfter": 32380,
+      "trianglesBefore": 3064,
+      "trianglesAfter": 3064,
       "bounds": [
-        -30000,
-        2.037227153778076,
-        -6998.5048828125,
-        30000,
-        16600.3359375,
-        6998.5048828125
+        -125000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        125000,
+        14199.999999999998,
+        8000
       ],
       "simplified": false,
       "boundsDrift": 0

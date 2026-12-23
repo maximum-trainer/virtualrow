@@ -4130,5 +4130,16 @@ the only declined span there. The model is now the viaduct at its own
 length, 260 m: twin decks on plate girders, round columns under cap beams,
 a 48 m span over the line. Placed at scale 1, ceiling 9.2 m; lab i290
 (course 1, 93-98.5 %) shows it from bank to bank, GPU 1.4-1.7 ms. The
-Route 9 bridge on the same course never reaches the span fit (not in the
-declined list); why is still open.
+Route 9 bridge on the same course never reached the span fit: its venue
+anchor (42.27008, -71.75133) stood on the east shore, 254 m from the
+course's water-following curve, past `SPAN_MAX_OFFSET_M` (80 m), so
+`resolveAnchorsOnRoute` dropped it (probe `__ANCHORS`, not kept). The
+OSM water there spans 126-434 m west of it; the anchor is moved by hand
+onto the channel (42.2703, -71.7545; the Burns Bridge is near 42.2703,
+-71.7536). A regenerated `route-placements.json` would undo that: the
+generator should snap span anchors onto mapped water. Then declined like
+I-290 (banks 116 m and 103 m from the line), so the model is now the Burns
+Bridge at its own length, 250 m: three 50 m spans under paired steel
+through-arches with hangers, 25 m approaches, rounded wall piers, 6 m
+under the deck. Lab r9b (course 1, 49-53.5 %): placed at scale 1, the
+boat rows under it; GPU 1.9-2.0 ms.

@@ -1065,3 +1065,59 @@ def i290_lake_bridge():
         concrete.append(box(4_000, 28_000, 12_400, (s * (half - 2_000), 0, 6_200)))    # abutment
     return "r/116", "260000 x 28000 x 13400mm (I-290 Lake Quinsigamond viaduct)", [
         (_compound(concrete), BANK_COPING), (_compound(steel), I290_STEEL)]
+
+
+def _rib(x0, x1, z0, rise, y, segments=12, w=600, h=800):
+    """A steel arch rib over x0..x1, springing at z0: straight pieces along a parabola."""
+    parts = []
+    half = (x1 - x0) / 2
+    mid = (x0 + x1) / 2
+
+    def z_at(x):
+        return z0 + rise * (1 - ((x - mid) / half) ** 2)
+    for k in range(segments):
+        a = x0 + (x1 - x0) * k / segments
+        b = x0 + (x1 - x0) * (k + 1) / segments
+        za, zb = z_at(a), z_at(b)
+        length = math.hypot(b - a, zb - za) + 60
+        ang = math.degrees(math.atan2(zb - za, b - a))
+        c = ((a + b) / 2, y, (za + zb) / 2)
+        parts.append(box(length, w, h, c).rotate(c, (c[0], c[1] + 1, c[2]), -ang))
+    return parts, z_at
+
+
+def route_9_arch_bridge():
+    """The Kenneth F. Burns Memorial Bridge (Route 9 over Lake Quinsigamond)
+    at its own length: three 50 m spans under paired steel through-arches
+    with hangers, 25 m girder approaches to the abutments, rounded wall
+    piers, parapets and lamp posts. 250 m, so it reaches the lake's banks
+    (116 m and 103 m from the line); the 60 m model was declined. X along
+    the bridge, Y across, Z up; old colours."""
+    half = 125_000
+    deck_under, deck_top = 6_000, 7_500
+    concrete, steel = [], []
+    for x in (-100_000, -75_000, -25_000, 25_000, 75_000, 100_000):
+        concrete.append(box(4_000, 15_000, 800, (x, 0, 400)))                         # footing
+        concrete.append(box(2_400, 11_000, deck_under - 800, (x, 0, (deck_under + 800) / 2)))
+        for s in (-1, 1):                                                            # rounded pier noses
+            concrete.append(_frustum(1_200, 1_200, deck_under - 800, (x, s * 5_500, 800), n=12))
+    concrete.append(box(2 * half, 14_000, deck_top - deck_under, (0, 0, (deck_under + deck_top) / 2)))
+    for s in (-1, 1):
+        concrete.append(box(2 * half, 400, 1_100, (0, s * 6_800, deck_top + 550)))   # parapet
+        concrete.append(box(4_000, 16_000, deck_top, (s * (half - 2_000), 0, deck_top / 2)))  # abutment
+    for cx in (-50_000, 0, 50_000):
+        x0, x1 = cx - 24_000, cx + 24_000
+        for y in (-6_400, 6_400):
+            rib, z_at = _rib(x0, x1, deck_top, 6_000, y)
+            steel += rib
+            for k in range(1, 12):                                                   # hangers
+                hx = x0 + (x1 - x0) * k / 12
+                top = z_at(hx)
+                steel.append(box(120, 120, top - deck_top, (hx, y, (top + deck_top) / 2)))
+        steel.append(box(800, 12_800, 500, (cx, 0, deck_top + 6_000 + 200)))         # crown brace
+    for x in range(-half + 12_500, half, 25_000):
+        for s in (-1, 1):
+            steel.append(_frustum(110, 90, 5_500, (x, s * 6_800, deck_top + 1_100), n=6))
+            steel.append(box(900, 250, 200, (x, s * 6_500, deck_top + 6_600)))
+    return "r/1", "250000 x 16000 x 14000mm (Route 9 Burns bridge)", [
+        (_compound(concrete), BANK_COPING), (_compound(steel), I290_STEEL)]

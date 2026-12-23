@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9392300,
+  "totalBytes": 9419076,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5517,55 +5517,70 @@
     },
     "r-1-route-9-arch-bridge": {
       "path": "assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-      "bytes": 10804,
-      "triangles": 412,
+      "bytes": 37580,
+      "triangles": 3064,
       "compressed": true,
       "footprint": {
-        "minX": -30,
-        "maxX": 30,
-        "minZ": -6.9985,
-        "maxZ": 6.9985,
-        "extentX": 60,
-        "extentZ": 13.997,
-        "radius": 30,
+        "minX": -125,
+        "maxX": 125,
+        "minZ": -7.9958,
+        "maxZ": 7.9958,
+        "extentX": 250,
+        "extentZ": 15.9917,
+        "radius": 125,
         "centreX": 0,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -30,
-        "length": 60,
+        "start": -125,
+        "length": 250,
         "openings": [
           {
-            "centre": -22.5,
-            "width": 12,
-            "underside": 3.55
+            "centre": -111.75,
+            "width": 18.5,
+            "underside": 5.99
           },
           {
-            "centre": -7.5,
-            "width": 12,
-            "underside": 3.55
+            "centre": -87.75,
+            "width": 20.5,
+            "underside": 5.99
           },
           {
-            "centre": 7.5,
-            "width": 12,
-            "underside": 3.55
+            "centre": -50,
+            "width": 46,
+            "underside": 5.99
           },
           {
-            "centre": 22.5,
-            "width": 12,
-            "underside": 3.55
+            "centre": 0,
+            "width": 45,
+            "underside": 5.99
+          },
+          {
+            "centre": 50,
+            "width": 46,
+            "underside": 5.99
+          },
+          {
+            "centre": 87.75,
+            "width": 20.5,
+            "underside": 5.99
+          },
+          {
+            "centre": 111.75,
+            "width": 18.5,
+            "underside": 5.99
           }
         ],
         "deck": [
-          10.5,
-          10.5
+          7.5,
+          7.5
         ]
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/1/r-1-route-9-arch-bridge.lod0_hq.glb",
-        "bytes": 19104,
-        "triangles": 1068
+        "bytes": 37580,
+        "triangles": 3064
       }
     },
     "r-1-south-cove-gazebo": {
