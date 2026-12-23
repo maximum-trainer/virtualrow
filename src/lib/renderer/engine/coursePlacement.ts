@@ -253,7 +253,13 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       continue;
     }
     const footprint = place.kind === 'furniture' && place.id.startsWith('r-') ? SCENERY_FOOTPRINTS[place.id] : undefined;
-    if (footprint) landmarks.push({ x: place.position[0], z: place.position[2], radius: footprint.radius * (place.scale ?? 1) });
+    if (footprint) {
+      const k = place.scale ?? 1;
+      landmarks.push({
+        x: place.position[0], z: place.position[2], rotationY: place.rotationY,
+        minX: footprint.minX * k, maxX: footprint.maxX * k, minZ: footprint.minZ * k, maxZ: footprint.maxZ * k,
+      });
+    }
     const trs = mat4();
     const rot = mat4();
     const t = mat4();
