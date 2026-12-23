@@ -198,3 +198,36 @@ describe('climateOverride', () => {
     expect(climateOverride(undefined)).toBeUndefined();
   });
 });
+
+describe('the spruce and the bald cypress', () => {
+  const generic = ['e04-english-oak', 'e01-london-plane', 'e03-lombardy-poplar', 'e08-scots-pine', 'e07-eastern-white-pine'];
+
+  it('puts Norway spruce on boreal banks, among the birch and pine', () => {
+    const boreal = regionalTreeIds(generic, 'boreal');
+    expect(boreal).toContain('e37-norway-spruce');
+    expect(boreal).toContain('e19-silver-birch');
+    expect(boreal).toContain('e08-scots-pine');
+    expect(boreal).not.toContain('e04-english-oak');
+  });
+
+  it('makes spruce one of central Europe\'s conifers', () => {
+    const continental = regionalTreeIds(generic, 'continental');
+    expect(continental).toContain('e37-norway-spruce');
+    expect(continental).toContain('e08-scots-pine');
+  });
+
+  it('lines the US South\'s rivers with bald cypress beside the live oak', () => {
+    const south = regionalTreeIds(generic, 'na-south');
+    expect(south).toContain('e38-bald-cypress');
+    expect(south).toContain('e27-live-oak');
+    expect(south).not.toContain('e03-lombardy-poplar');
+  });
+
+  it('keeps each where it grows', () => {
+    for (const c of TREE_CLIMATES) {
+      const ids = regionalTreeIds(generic, c);
+      expect(ids.includes('e37-norway-spruce')).toBe(c === 'boreal' || c === 'continental');
+      expect(ids.includes('e38-bald-cypress')).toBe(c === 'na-south');
+    }
+  });
+});

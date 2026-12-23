@@ -128,6 +128,12 @@ ACA_BARK="#4E4038"; ACA_FOL="#5E7438"
 # Douglas fir (e33): the Pacific Northwest's riverbank conifer: dark
 # blue-green needles, thick red-brown furrowed bark.
 DGF_BARK="#6A4A38"; DGF_NDL="#2F4F2C"
+# Norway spruce (e37): the conifer of Scandinavia's and central Europe's
+# lakes and hill rivers: grey-brown scaly bark, near-black green needles.
+SPR_BARK="#5C4636"; SPR_NDL="#2B4A2A"
+# Bald cypress (e38): the US South's river and bayou tree: fibrous
+# red-brown bark, a light feathery yellow-green crown.
+BCY_BARK="#7A5E4A"; BCY_FOL="#5E7A3A"
 
 STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E3D"  # #1185 FR4
 

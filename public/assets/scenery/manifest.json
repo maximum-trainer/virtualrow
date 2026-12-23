@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8318800,
+  "totalBytes": 8396496,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3512,6 +3512,70 @@
       "far": {
         "path": "assets/scenery/tier-e/e36-umbrella-thorn.far.glb",
         "bytes": 2520,
+        "triangles": 26
+      }
+    },
+    "e37-norway-spruce": {
+      "path": "assets/scenery/tier-e/e37-norway-spruce.glb",
+      "bytes": 39148,
+      "triangles": 5358,
+      "compressed": true,
+      "footprint": {
+        "minX": -3.6542,
+        "maxX": 3.4302,
+        "minZ": -3.4536,
+        "maxZ": 3.6345,
+        "extentX": 7.0844,
+        "extentZ": 7.088,
+        "radius": 3.544,
+        "centreX": -0.112,
+        "centreZ": 0.0905
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e37-norway-spruce.lod1.glb",
+        "bytes": 18824,
+        "triangles": 1806
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e37-norway-spruce.lod0_hq.glb",
+        "bytes": 268460,
+        "triangles": 31996
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e37-norway-spruce.far.glb",
+        "bytes": 2500,
+        "triangles": 26
+      }
+    },
+    "e38-bald-cypress": {
+      "path": "assets/scenery/tier-e/e38-bald-cypress.glb",
+      "bytes": 38548,
+      "triangles": 4684,
+      "compressed": true,
+      "footprint": {
+        "minX": -6.4657,
+        "maxX": 6.122,
+        "minZ": -5.1211,
+        "maxZ": 5.3512,
+        "extentX": 12.5878,
+        "extentZ": 10.4723,
+        "radius": 6.2939,
+        "centreX": -0.1718,
+        "centreZ": 0.115
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e38-bald-cypress.lod1.glb",
+        "bytes": 20228,
+        "triangles": 1630
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e38-bald-cypress.lod0_hq.glb",
+        "bytes": 281324,
+        "triangles": 31996
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e38-bald-cypress.far.glb",
+        "bytes": 2508,
         "triangles": 26
       }
     },
