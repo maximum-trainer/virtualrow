@@ -675,6 +675,48 @@ def _f21_natural():  # boulder cluster 1.8x1.4x0.9
     return "f","1800 x 1400 x 900mm",[(cq.Compound.makeCompound(stones), ROCK),(moss, MOSS)]
 
 
+def _lily_pad(x, y, r, notch_deg, seed):
+    """A thin round leaf with the V slit to its stalk, 15 mm thick."""
+    rnd=random.Random(seed)
+    a0=rnd.uniform(0,2*math.pi); half=math.radians(notch_deg)/2
+    pts=[(x,y)]
+    n=9
+    for i in range(n+1):
+        a=a0+half+i*(2*math.pi-2*half)/n
+        rr=r*rnd.uniform(0.96,1.03)
+        pts.append((x+rr*math.cos(a), y+rr*math.sin(a)))
+    return cq.Workplane("XY").polyline(pts).close().extrude(15)
+
+
+def _lily_flower(x, y, r):
+    """An open flower: two flat eight-pointed stars of petals, the upper
+    smaller and turned half a petal, on a short stem."""
+    def star(rr, z, h, turn):
+        pts=[]
+        for k in range(16):
+            a=turn+k*math.pi/8; q=rr if k%2==0 else rr*0.42
+            pts.append((x+q*math.cos(a), y+q*math.sin(a)))
+        return cq.Workplane("XY").polyline(pts).close().extrude(h).translate((0,0,z))
+    return star(r,15,30,0).union(star(r*0.65,45,30,math.pi/8)).val()
+
+
+def _f27_natural():  # lily-pad raft 3x2.5x0.1
+    # Eighteen thin leaves of mixed size, each with its narrow slit,
+    # touching and overlapping a little as a raft does,
+    # and two open flowers. Were fused discs 80 mm thick (pucks) with two
+    # 0.4 m ellipsoid buds.
+    rnd=random.Random(51); pads=[]; placed=[]
+    while len(pads)<18:
+        x=rnd.uniform(-1300,1300); y=rnd.uniform(-1050,1050)
+        if (x/1300)**2+(y/1050)**2>1: continue            # an oval raft
+        r=rnd.uniform(120,300)
+        if any((x-px)**2+(y-py)**2<(0.75*(r+pr))**2 for px,py,pr in placed): continue
+        placed.append((x,y,r))
+        pads.append(_lily_pad(x,y,r,rnd.uniform(12,20),510+len(pads)).val())
+    flowers=[_lily_flower(300,200,120),_lily_flower(-500,-300,100)]
+    return "f","3000 x 2500 x 100mm (on water)",[(cq.Compound.makeCompound(pads), LILY),(cq.Compound.makeCompound(flowers), LILY_FL)]
+
+
 def _f35_natural():  # hedgerow section 6x1.2x1.8
     random.seed(35)
     body=cq.Workplane("XY").box(6000,1150,1450).edges("|X").chamfer(200).translate((0,0,725))
@@ -1079,6 +1121,7 @@ if WOODHILL_NATURAL:
 # After every recipe it replaces: f35 is defined below the plant recipes.
 if PLANTS_NATURAL:
     f21 = _f21_natural
+    f27 = _f27_natural
     f25 = _f25_natural
     f26 = _f26_natural
     f35 = _f35_natural

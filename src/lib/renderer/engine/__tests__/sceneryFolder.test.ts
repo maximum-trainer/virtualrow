@@ -397,7 +397,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
   const none = new Set<string>();
 
   it('loads the fern and hedgerow from their builds while the flag is on, and only them', () => {
-    for (const id of ['f21-boulder-cluster', 'f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']) {
+    for (const id of ['f21-boulder-cluster', 'f25-bramble-scrub', 'f26-fern-clump', 'f27-lily-pad-raft', 'f35-hedgerow-section']) {
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, true)).toBe('backdrop/plants');
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
     }
@@ -414,6 +414,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
       'f21-boulder-cluster': { across: 2000, tall: 900, triangles: 600, sink: 80 },
       'f25-bramble-scrub': { across: 2300, tall: 1400, triangles: 1200 },
       'f26-fern-clump': { across: 1000, tall: 700, triangles: 500 },
+      'f27-lily-pad-raft': { across: 3000, tall: 100, triangles: 1700 },
       'f35-hedgerow-section': { across: 6000, tall: 1900, triangles: 1000 },
     };
     expect([...BANK_PLANT_IDS].sort()).toEqual(Object.keys(limits));
