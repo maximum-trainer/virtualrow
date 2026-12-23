@@ -12,6 +12,7 @@ import {
   DISTANCE_BUOY_COLOURS,
   DISTANCE_POST_INTERVAL_METERS,
   FINISH_BUOY_COLOURS,
+  GANTRY_MAX_SPAN_METRES,
   GANTRY_TILE_METRES,
   LINE_BUOY_SPACING_METRES,
   placeFurniture,
@@ -152,6 +153,15 @@ describe('#1183 placeFurniture — lines, gantry and towers on the water', () =>
       expect(t.kind).toBe('overhead');
       expect(Math.abs(t.position[2] + 2000)).toBeLessThan(1e-3);
     }
+  });
+
+  // Course 124 finishes on the Außenalster: the beam tiled bank to bank,
+  // hundreds of metres, a red-and-white line across the sky (lab lk2).
+  it('builds no gantry where the water is wider than a gantry spans, and keeps the towers', () => {
+    const placed = place(GANTRY_MAX_SPAN_METRES / 2 + 20);
+    expect(placed.filter((p) => p.id === 'a13-finish-gantry-leg' || p.id === 'a14-finish-gantry-beam')).toEqual([]);
+    expect(placed.filter((p) => p.id === 'a06-finish-tower')).toHaveLength(2);
+    expect(place(GANTRY_MAX_SPAN_METRES / 2 - 20).filter((p) => p.id === 'a14-finish-gantry-beam').length).toBeGreaterThan(0);
   });
 
   it('stands each finish tower on the line behind its gantry leg', () => {

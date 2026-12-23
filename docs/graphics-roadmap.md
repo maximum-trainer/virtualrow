@@ -4366,9 +4366,11 @@ red and white 10 m bands, guyed at 25/50/75 m to three anchors 40 m out;
 height. Hamburg maps 8 chimneys and 80 masts; at most 6-30 landmarks are
 drawn per tier, so the cost is a few thousand triangles at most.
 
-Open defect seen on the way (course 124 at 0.99, both variants, so older
-than the flag): a red-and-white checkered line and a tree float above
-the horizon about 1 km west of the finish, the line's reflection a red
-smear on the water. Not yet traced; a candidate is a tree or buoy line
-lifted onto a landform (`liftTreesOverLandforms`) that is not drawn at
-that range.
+A defect seen on the way (course 124 at 0.99, both variants): a
+red-and-white checkered line across the sky ahead of the finish, its
+reflection a red smear on the water. It was the finish gantry's beam
+(#1183 D1), tiled bank to bank across the Außenalster, hundreds of
+metres. `courseFurniture` now builds no gantry where its legs would stand
+more than `GANTRY_MAX_SPAN_METRES` (160 m) apart (a regatta gantry spans
+six lanes, ~80-130 m); the finish towers stay. Lab lk3: line and smear
+gone. The tree beside it stands on the far shore.
