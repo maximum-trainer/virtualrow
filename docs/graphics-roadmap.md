@@ -4085,3 +4085,10 @@ the sky is unchanged. Kept at 0.25. The tone curve compresses most of a
 pre-tonemap curve and the frames' spread is mostly sky against water, so
 this closes only a little of the gap: what the photos have and the frames
 lack is deep shade inside tree masses and under banks.
+
+`canopy-depth` (experimental, basic): a leaf squares its baked AO (the
+kit's leaves bake 0.43-1.0, mean 0.87), so a crown keeps its lit shell and
+its inside goes into shade; still under the #1185 floor's mix, so a crown
+is never black. Lab cd1 (catalogue, on top of `grade-contrast`): realism
+1.23 -> 1.22, contrast z -0.96 -> -0.91, GPU 3.20 -> 3.20 ms. Most visible
+side-on (side-bank-overcast), where the near crowns gain depth.

@@ -768,11 +768,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -1470,5 +1470,20 @@ describe('gelcoat hull (scenery-pbr)', () => {
     const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
     expect(at).toBeGreaterThan(0);
     expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');
+  });
+});
+
+describe('canopy-depth', () => {
+  it('compiles the switch from the flag', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl({ 'canopy-depth': true } as never)).toContain('const CANOPY_DEPTH: bool = true;\n');
+  });
+
+  it('steepens the baked AO of leaves only, before its strength mix', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const wgsl = readFileSync(join(__dirname, '..', 'sceneryMesh.wgsl'), 'utf8');
+    expect(wgsl).toContain('let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);');
+    expect(wgsl).toContain('let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));');
   });
 });

@@ -92,6 +92,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'lake-clear',
   'bank-ashore',
   'grade-contrast',
+  'canopy-depth',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -688,6 +689,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'canopy-depth': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Leaves square their baked ambient occlusion: a crown keeps its lit shell and its inside goes into shade, closer to photographs of trees',
+  },
   'grade-contrast': {
     minTier: 'basic',
     phase: 1,
@@ -869,6 +876,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'lake-clear': partial['lake-clear'] === true,
   'bank-ashore': partial['bank-ashore'] === true,
   'grade-contrast': partial['grade-contrast'] === true,
+  'canopy-depth': partial['canopy-depth'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
