@@ -78,11 +78,15 @@ export interface PostFxOptions {
   exposureKey?: number;
   /** `meter-horizon`: meter the band of view angles round the horizon (`meterBand`), not the lower 60%. */
   meterHorizon?: boolean;
+  /** `highlight-hue`: ease highlights under 1 before the LUT, so they keep their hue. */
+  highlightHue?: boolean;
 }
 
 /** The composite shader with its auto-exposure key set (`exposureKeyFor`). */
-export const compositeWgslFor = (key: number): string =>
-  compositeWgsl.replace('const EXPOSURE_KEY: f32 = 0.30;', `const EXPOSURE_KEY: f32 = ${key};`);
+export const compositeWgslFor = (key: number, highlightHue = false): string =>
+  compositeWgsl
+    .replace('const EXPOSURE_KEY: f32 = 0.30;', `const EXPOSURE_KEY: f32 = ${key};`)
+    .replace('const HIGHLIGHT_HUE: bool = false;', `const HIGHLIGHT_HUE: bool = ${highlightHue};`);
 
 export interface PostFxInputs {
   sceneView: GPUTextureView;
@@ -176,7 +180,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   });
 
   // --- Composite pipeline ---
-  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgslFor(opts.exposureKey ?? EXPOSURE_KEY) });
+  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgslFor(opts.exposureKey ?? EXPOSURE_KEY, opts.highlightHue === true) });
   const compositePipeline = await renderPipelineAsync(device, {
     label: 'composite',
     layout: 'auto',

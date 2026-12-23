@@ -759,7 +759,7 @@ export const createRideScene = async (
     puddlePassPending,
     createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }),
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures), exposureKey: exposureKeyFor(opts.graphicsFeatures), bloomQuarter: opts.graphicsFeatures?.['bloom-quarter'] === true, meterHorizon: opts.graphicsFeatures?.['meter-horizon'] === true }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures), exposureKey: exposureKeyFor(opts.graphicsFeatures), bloomQuarter: opts.graphicsFeatures?.['bloom-quarter'] === true, meterHorizon: opts.graphicsFeatures?.['meter-horizon'] === true, highlightHue: opts.graphicsFeatures?.['highlight-hue'] === true }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
