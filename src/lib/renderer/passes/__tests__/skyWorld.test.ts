@@ -44,7 +44,7 @@ describe('world-space sky and clouds (sky-world)', () => {
     const world = sky.indexOf('if (SKY_WORLD) {');
     expect(world).toBeGreaterThan(sky.indexOf('var col = mix(horizon, zenith, t);'));
     expect(world).toBeLessThan(sky.indexOf('if (sky.params.x > 0.5) {'));
-    expect(sky).toContain('col = skyColourToward(viewRay(in.ndc));');
+    expect(sky).toContain('col = skyColourToward(skyRayAt(in.ndc));');
   });
 
   it('lays the clouds on a deck above the camera, seen along each pixel ray', () => {
@@ -55,7 +55,7 @@ describe('world-space sky and clouds (sky-world)', () => {
     // the camera turns and recede toward the horizon.
     // The deck is shared (the water mirrors it): the pass feeds it its own
     // camera, wind and time.
-    expect(clouds).toContain('return worldCloudsToward(viewRay(ndc), frame.camPos, frame.wind.xy, frame.time);');
+    expect(clouds).toContain('return worldCloudsToward(viewRay(select(ndc, ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]), SKY_OFFCENTRE_RAY)), frame.camPos, frame.wind.xy, frame.time);');
     expect(WORLD_CLOUDS_WGSL).toContain('fn worldCloudsToward(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32) -> vec4<f32> {');
     expect(WORLD_CLOUDS_WGSL).toContain('let deck = (origin.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;');
     // The far deck melts into the sky's own horizon colour.

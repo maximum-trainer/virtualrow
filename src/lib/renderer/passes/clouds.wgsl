@@ -88,7 +88,8 @@ fn viewRay(ndc: vec2<f32>) -> vec3<f32> {
 // `sky-world` — the deck itself is `WORLD_CLOUDS_WGSL` (shared with the
 // water, which mirrors it).
 fn worldClouds(ndc: vec2<f32>) -> vec4<f32> {
-  return worldCloudsToward(viewRay(ndc), frame.camPos, frame.wind.xy, frame.time);
+  // `sky-offcentre-ray` — with the projection's off-centre shift, as the sky's.
+  return worldCloudsToward(viewRay(select(ndc, ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]), SKY_OFFCENTRE_RAY)), frame.camPos, frame.wind.xy, frame.time);
 }
 
 @fragment

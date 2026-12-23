@@ -12,7 +12,8 @@ import { SKY_MODEL_FLOATS, SKY_MODEL_WGSL, packSkyModel, type SkyModelState } fr
 /** The WGSL constants the `sky-world` and `sky-sun-world` flags compile to in `sky.wgsl` and `clouds.wgsl`. */
 export const skyFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const SKY_WORLD: bool = ${graphics?.['sky-world'] === true};\n` +
-  `const SKY_SUN_WORLD: bool = ${graphics?.['sky-sun-world'] === true};\n`;
+  `const SKY_SUN_WORLD: bool = ${graphics?.['sky-sun-world'] === true};\n` +
+  `const SKY_OFFCENTRE_RAY: bool = ${graphics?.['sky-offcentre-ray'] === true};\n`;
 
 export interface SkyPassOptions {
   /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
@@ -51,7 +52,7 @@ export const packSkyUniform = (
 };
 
 const MODEL_BRANCH = '  if (sky.params.x > 0.5) {\n';
-const MODEL_RAY = 'let ray = viewRay(in.ndc);';
+const MODEL_RAY = 'let ray = skyRayAt(in.ndc);';
 
 /**
  * The sky shader for `basic`, `low` and `medium`; `high` and `extra-high`
@@ -67,7 +68,7 @@ const MODEL_RAY = 'let ray = viewRay(in.ndc);';
 export const leanSkyWgsl = (code: string): string => {
   const at = code.indexOf(MODEL_BRANCH);
   if (at < 0) throw new Error('leanSkyWgsl: sky.wgsl no longer branches on sky.params.x');
-  if (!code.includes(MODEL_RAY)) throw new Error('leanSkyWgsl: sky.wgsl no longer takes its ray from viewRay(in.ndc)');
+  if (!code.includes(MODEL_RAY)) throw new Error('leanSkyWgsl: sky.wgsl no longer takes its ray from skyRayAt(in.ndc)');
   const cut = `  let skyRay = viewRay(in.ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]));
   if (skyRay.y < -(max(frame.camPos.y, 0.0) + 1.0) / ${GROUND_HAZE_START_M.toFixed(1)}) {
     return vec4<f32>(col, 1.0);
