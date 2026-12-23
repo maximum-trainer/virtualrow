@@ -1333,15 +1333,20 @@
         {
           "modelId": "r-147-twentekanaal-bowstring-bridge",
           "assetPath": "/assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.glb",
-          "lat": 52.234249,
-          "lng": 6.8369763,
+          "lat": 52.2317328,
+          "lng": 6.8411701,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "147",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 371652988,
+            "name": "Lonnekerbrug"
+          }
         },
         {
           "modelId": "r-149-canal-riprap-revetment",
