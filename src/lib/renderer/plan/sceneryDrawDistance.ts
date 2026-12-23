@@ -55,6 +55,8 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   // #1184 FR3 — the waterline reed fringe is long but low: ground detail.
   // `regional-reeds`: its regional fringes (`-cane`, `-cattail`, ...) too.
   if (id.startsWith('f03-bank-reed-margin')) return DETAIL_DRAW_METRES;
+  // `garden-boundaries` — a 6 m tile of fence or hedge, a line a pixel high past 250 m.
+  if (/^f5[1-4]-garden-/.test(id)) return DETAIL_DRAW_METRES;
   return footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) <= DETAIL_MAX_RADIUS_METRES ? DETAIL_DRAW_METRES : 0;
 };
 

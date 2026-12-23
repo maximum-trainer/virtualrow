@@ -1289,3 +1289,50 @@ def f03_tussock():
     # A compound, not a union: crossed fans fused cut each other into slivers.
     parts += [(cq.Compound.makeCompound(sage), MARRAM), (cq.Compound.makeCompound(straw), REED)]
     return "f", "8400 x 5000 x 1200mm (tiles)", parts
+
+
+# ---------------------------------------------------------------------------
+# `garden-boundaries` — what stands between a riverside home and the water,
+# by region (src/lib/scenery/gardenBoundaries.ts). One 6 m tile each, along
+# X, in the tier's own swatches.
+# ---------------------------------------------------------------------------
+
+def f51():  # clipped garden hedge 6x0.8x1.3
+    p = []
+    body = cq.Workplane("XY").box(6000, 800, 1300).edges("|X").chamfer(220).translate((0, 0, 650))
+    p.append((body, "#3E6B32"))
+    # A darker crown along the top: clipped hedges are lit on the top, shaded beneath.
+    p.append((box(5960, 520, 120, (0, 0, 1240)), "#3a5238"))
+    return "f", "6000 x 800 x 1300mm (tiles)", p
+
+
+def f52():  # white picket fence 6x0.1x1.0
+    p = []
+    for xo in (-2950, 0, 2950):
+        p.append((box(100, 100, 1050, (xo, 0, 525)), "#F2F2F0"))
+    for z in (300, 750):
+        p.append((box(6000, 30, 90, (0, 30, z)), "#F2F2F0"))
+    for i in range(24):
+        x = -2875 + i * 250
+        picket = cq.Workplane("XZ").polyline([(-40, 80), (40, 80), (40, 880), (0, 980), (-40, 880)]).close().extrude(-22).translate((x, 45, 0))
+        p.append((picket.val(), "#F2F2F0"))
+    return "f", "6000 x 100 x 1050mm (tiles)", p
+
+
+def f53():  # rendered garden wall with stone coping 6x0.4x1.1
+    p = []
+    p.append((box(6000, 300, 950, (0, 0, 475)), "#d8d4cc"))
+    p.append((box(6000, 400, 120, (0, 0, 1010)), "#a89e8e"))
+    for xo in (-2850, 2850):
+        p.append((box(400, 400, 1150, (xo, 0, 575)), "#a89e8e"))
+    return "f", "6000 x 400 x 1150mm (tiles)", p
+
+
+def f54():  # timber paling fence 6x0.1x1.8
+    p = []
+    p.append((box(6000, 40, 1700, (0, 30, 950)), "#8B7355"))
+    for xo in (-2950, 0, 2950):
+        p.append((box(100, 100, 1850, (xo, -40, 925)), "#6e5a42"))
+    for z in (400, 1500):
+        p.append((box(6000, 50, 90, (0, -15, z)), "#6e5a42"))
+    return "f", "6000 x 100 x 1850mm (tiles)", p

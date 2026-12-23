@@ -4566,3 +4566,29 @@ Lab tr (courses 171, 1, 13; three shots each): Cambridge's gumdrops become a
 continuous wood edge whose top rises and falls; Boston and Brno change
 little (their far strips sit mostly behind nearer trees). GPU p50 within
 0.02 ms on all nine shots.
+
+### `garden-boundaries` — a hedge, fence or wall between a riverside home and the water (2026-12-24, gb)
+
+The map's homes stood on open grass running straight down to the bank. A
+riverside garden ends at a boundary on the water side, and its kind says
+where you are. Four new 6 m kit tiles in tier F's own swatches
+(`scripts/scenery_kit/tier_f.py`): `f51-garden-hedge` (clipped, chamfered),
+`f52-garden-picket` (white pickets with pointed tops), `f53-garden-wall`
+(rendered, stone coping and piers), `f54-garden-paling` (1.8 m timber).
+
+`planGardenBoundaries` (`src/lib/scenery/gardenBoundaries.ts`) takes every
+single small home (`isGardenHome`, any `regional-roofs` form) whose wall is
+within 70 m of the water, and stands a boundary 4 m in front of it towards
+the water, along the bank, as long as the house is wide (one to four tiles,
+stretched to fit). None stands within 4 m of the water's edge
+(`waterEdgesForProgress`) or over a neighbour's. The kind comes from the
+region's mix (`GARDEN_BOUNDARY_WEIGHTS`): mostly hedges in Britain, pickets in
+New England and the South, walls round the Mediterranean, in the arid belt
+and South America, palings in Australia and the North American west. It
+stands on the drawn bank (`relief × bankReliefRamp`), as the bank props do;
+at y = 0 the first pass sank them into the bank's rise. Drawn to 250 m like
+other ground detail.
+
+Lab gb (course 1; its own climate, forced Australia, forced Mediterranean;
+focused on a boundary): about 245 tiles on Boston (hedge 106, picket 118,
+wall 21). GPU p50 within 0.02 ms on all six shots.
