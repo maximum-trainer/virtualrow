@@ -31,6 +31,8 @@
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
 import { regionalReedId } from '../scenery/regionalReeds';
+import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
+import { bankReliefRamp } from '../renderer/plan/bankRelief';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
@@ -492,6 +494,8 @@ export interface EngineRouteOptions {
   regionalRoofs?: boolean;
   /** `regional-reeds` — the waterline fringe by climate: cane, cattail, papyrus, tussock (`scenery/regionalReeds.ts`). */
   regionalReeds?: boolean;
+  /** `garden-boundaries` — a hedge, fence or wall between each riverside home and the water (`scenery/gardenBoundaries.ts`). */
+  gardenBoundaries?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -949,11 +953,12 @@ export function* engineRouteSteps(
   }
   // #886 FR1, FR2 — hills only on a one-sided course's land, and back from
   // the water by its own half-width on that bank.
+  const waterHalfWidthAt = (along: number, side: 'left' | 'right'): number =>
+    waterEdgesForProgress(courseLengthM > 0 ? Math.min(1, along / courseLengthM) : 0)[side] / SCENE_SCALE;
   const reliefClearance: Pick<HorizonReliefInput, 'course' | 'landSide' | 'halfWidthAt'> = {
     course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
     ...(landSide ? { landSide } : {}),
-    halfWidthAt: (along: number, side: 'left' | 'right') =>
-      waterEdgesForProgress(courseLengthM > 0 ? Math.min(1, along / courseLengthM) : 0)[side] / SCENE_SCALE,
+    halfWidthAt: waterHalfWidthAt,
   };
   const relief =
     landscape?.elevation.source !== 'unavailable' && landscape?.elevation.data
@@ -1104,6 +1109,20 @@ export function* engineRouteSteps(
       if (existing) existing.instances.push(...instances);
       else sceneryGlbsResult.push({ ...group, instances });
     }
+    if (options.gardenBoundaries === true && course) {
+      const homes = kitGroups
+        .filter((g) => isGardenHome(g.id))
+        .flatMap((g) => {
+          const radius = footprintRadiusFor(g.id, BUILT_IN_FOOTPRINT_LOOKUP);
+          return g.instances.map((i) => ({ x: i.position[0], z: i.position[2], reach: radius * Math.max(...(i.scaleXZ ?? [1, 1])) }));
+        });
+      // On the drawn bank, as the bank props stand (`bankReliefRamp`).
+      const terrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
+      for (const b of planGardenBoundaries({ homes, course, halfWidthAt: waterHalfWidthAt, climate: routeClimate })) {
+        const y = getTerrainReliefForProgress(terrain, courseLengthM > 0 ? Math.min(1, b.along / courseLengthM) : 0) * bankReliefRamp(b.fromWater);
+        addKit(b.id, kitInstanceInModelUnits({ position: [b.x, y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
+      }
+    }
   }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
   // the dome of a planned kit landform stands on it, so bank-edge trees
@@ -1250,6 +1269,7 @@ interface EngineRouteCacheEntry {
   buildingVariety: boolean;
   regionalRoofs: boolean;
   regionalReeds: boolean;
+  gardenBoundaries: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1276,6 +1296,7 @@ interface EngineRouteKey {
   buildingVariety: boolean;
   regionalRoofs: boolean;
   regionalReeds: boolean;
+  gardenBoundaries: boolean;
 }
 
 const engineRouteKey = (
@@ -1306,6 +1327,7 @@ const engineRouteKey = (
   buildingVariety: options.buildingVariety === true,
   regionalRoofs: options.regionalRoofs === true,
   regionalReeds: options.regionalReeds === true,
+  gardenBoundaries: options.gardenBoundaries === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1331,7 +1353,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.regionalBuildings === key.regionalBuildings &&
       e.buildingVariety === key.buildingVariety &&
       e.regionalRoofs === key.regionalRoofs &&
-      e.regionalReeds === key.regionalReeds,
+      e.regionalReeds === key.regionalReeds &&
+      e.gardenBoundaries === key.gardenBoundaries,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1350,6 +1373,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   buildingVariety: key.buildingVariety,
   regionalRoofs: key.regionalRoofs,
   regionalReeds: key.regionalReeds,
+  gardenBoundaries: key.gardenBoundaries,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

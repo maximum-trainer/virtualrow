@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9771212,
+  "totalBytes": 9801772,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5166,6 +5166,94 @@
         "path": "assets/scenery/tier-f/f50-townscape-strip.lod0_hq.glb",
         "bytes": 26668,
         "triangles": 1320
+      }
+    },
+    "f51-garden-hedge": {
+      "path": "assets/scenery/tier-f/f51-garden-hedge.glb",
+      "bytes": 4388,
+      "triangles": 40,
+      "compressed": true,
+      "footprint": {
+        "minX": -3,
+        "maxX": 3,
+        "minZ": -0.3999,
+        "maxZ": 0.3999,
+        "extentX": 6,
+        "extentZ": 0.7998,
+        "radius": 3,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f51-garden-hedge.lod0_hq.glb",
+        "bytes": 4372,
+        "triangles": 40
+      }
+    },
+    "f52-garden-picket": {
+      "path": "assets/scenery/tier-f/f52-garden-picket.glb",
+      "bytes": 14180,
+      "triangles": 444,
+      "compressed": true,
+      "footprint": {
+        "minX": -3,
+        "maxX": 3,
+        "minZ": -0.067,
+        "maxZ": 0.05,
+        "extentX": 6,
+        "extentZ": 0.117,
+        "radius": 3,
+        "centreX": 0,
+        "centreZ": -0.0085
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f52-garden-picket.lod0_hq.glb",
+        "bytes": 7484,
+        "triangles": 444
+      }
+    },
+    "f53-garden-wall": {
+      "path": "assets/scenery/tier-f/f53-garden-wall.glb",
+      "bytes": 5356,
+      "triangles": 48,
+      "compressed": true,
+      "footprint": {
+        "minX": -3.05,
+        "maxX": 3.05,
+        "minZ": -0.2,
+        "maxZ": 0.2,
+        "extentX": 6.1,
+        "extentZ": 0.4,
+        "radius": 3.05,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f53-garden-wall.lod0_hq.glb",
+        "bytes": 4548,
+        "triangles": 48
+      }
+    },
+    "f54-garden-paling": {
+      "path": "assets/scenery/tier-f/f54-garden-paling.glb",
+      "bytes": 6636,
+      "triangles": 72,
+      "compressed": true,
+      "footprint": {
+        "minX": -3,
+        "maxX": 3,
+        "minZ": -0.0501,
+        "maxZ": 0.09,
+        "extentX": 6,
+        "extentZ": 0.1402,
+        "radius": 3,
+        "centreX": 0,
+        "centreZ": 0.0199
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f54-garden-paling.lod0_hq.glb",
+        "bytes": 4788,
+        "triangles": 72
       }
     },
     "g01-skyscraper-tower": {

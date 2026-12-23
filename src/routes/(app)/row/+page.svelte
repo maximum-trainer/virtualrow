@@ -356,6 +356,7 @@
     buildingVariety: graphicsFlags()['building-variety'],
     regionalRoofs: graphicsFlags()['regional-roofs'],
     regionalReeds: graphicsFlags()['regional-reeds'],
+    gardenBoundaries: graphicsFlags()['garden-boundaries'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {
