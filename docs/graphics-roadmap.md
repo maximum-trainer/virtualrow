@@ -1629,6 +1629,13 @@ triangles (was 96), hedge 518; ~8 KB a file against the kit's 55 and 23
 KB, because the build joins LOD0's primitives per material. The bramble (`f25`), a smooth
 ellipsoid sunk 0.4 m with upright sticks, joined the flag the same day: a
 tangle of faceted lumps with fourteen arching canes, 666 triangles, 13 KB.
+The boulder cluster (`f21`), three filleted boxes that read as crates at
+7,708 triangles, followed: five faceted stones (a ruled loft through four
+jittered polygons each) set 60 mm into the ground, with a lid of moss on
+the largest, 364 triangles, 9.8 KB, shipped as every rung since flat
+facets gain nothing from a finer mesh. The demo course plants no
+boulders and route 1's nearest stands 170 m off the line, so its look is
+checked by silhouette only; GPU level there (1.40 ms).
 
 The lab can now frame a named model (`GFX_FOCUS=<id>`, 2026-12-23): it
 parks the boat where the route passes closest to one of the model's
