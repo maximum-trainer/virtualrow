@@ -109,9 +109,19 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e01-london-plane': ['e24-american-sycamore', 'e15-palm'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
   },
+  // The rain tree (e32) is the broad shade tree of tropical riverbanks;
+  // every temperate broadleaf becomes it, the palm or the live oak.
   tropical: {
-    'e04-english-oak': ['e27-live-oak', 'e15-palm'],
-    'e01-london-plane': ['e15-palm', 'e27-live-oak'],
+    'e04-english-oak': ['e32-rain-tree', 'e15-palm', 'e27-live-oak'],
+    'e01-london-plane': ['e32-rain-tree', 'e15-palm'],
+    'e16-european-beech': ['e32-rain-tree', 'e27-live-oak'],
+    'e17-horse-chestnut': ['e32-rain-tree'],
+    'e18-lime-linden': ['e32-rain-tree', 'e15-palm'],
+    'e20-field-maple': ['e32-rain-tree'],
+    'e05-red-maple': ['e32-rain-tree', 'e15-palm'],
+    'e24-american-sycamore': ['e32-rain-tree'],
+    'e06-white-birch': ['e15-palm'],
+    'e19-silver-birch': ['e15-palm'],
     'e03-lombardy-poplar': ['e15-palm'],
     'e10-italian-cypress': ['e15-palm'],
     'e08-scots-pine': ['e15-palm'],

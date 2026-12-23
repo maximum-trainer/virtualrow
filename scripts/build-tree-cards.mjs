@@ -68,6 +68,8 @@ export const SPECIES = {
   'e24-american-sycamore': { limbs: 5, spread: 0.75, tropism: 0.08, trunkShare: 0.3, tiles: broad },
   'e27-live-oak': { limbs: 6, spread: 0.95, tropism: -0.05, trunkShare: 0.2, trunkRadius: 0.55, tiles: small },
   'e28-mediterranean-stone-pine': { limbs: 7, spread: 0.6, tropism: 0.35, trunkShare: 0.6, depth: 3, tiles: needle },
+  // Rain tree: a short trunk forking low into many near-level limbs, a wide flat-topped dome.
+  'e32-rain-tree': { limbs: 8, spread: 1.0, tropism: -0.08, trunkShare: 0.25, trunkRadius: 0.55, tiles: broad },
   'e29-olive': { limbs: 4, spread: 0.7, tropism: 0.1, trunkShare: 0.3, trunkRadius: 0.3, depth: 3, tiles: small },
 };
 

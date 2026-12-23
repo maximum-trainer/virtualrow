@@ -53,6 +53,7 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e20-field-maple': 'deciduous',
   'e24-american-sycamore': 'deciduous',
   'e27-live-oak': 'deciduous',
+  'e32-rain-tree': 'deciduous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
   // The woodland blocks: flat-coloured trunks, so their far form is drawn (a

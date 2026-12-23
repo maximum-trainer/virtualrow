@@ -38,6 +38,8 @@ from .palette import (  # noqa: F401
     LIME_FOL,
     LOAK_BARK,
     LOAK_FOL,
+    RAIN_BARK,
+    RAIN_FOL,
     MAP_BARK,
     MAP_FOL,
     NL_REED,
@@ -278,6 +280,15 @@ def e29():  # olive 7m — silvered rounded (evergreen)
     p.append((ellipsoid(2800,2800,2000,(0,0,5000)), OLIVE_FOL))
     p.append((ellipsoid(1800,1800,1400,(1200,700,4200)), OLIVE_FOL))
     return "e","H 7000mm (olive)",p
+
+def e32():  # rain tree 18m — tropical umbrella, far wider than tall (evergreen)
+    # Samanea saman, the shade tree of tropical riverbanks: a short trunk
+    # forking low into a domed, flat-bottomed crown about 28 m across.
+    p=[_trunk(6000,1000,700,RAIN_BARK)]
+    p.append((ellipsoid(13000,13000,3600,(0,0,13800)), RAIN_FOL))
+    p.append((ellipsoid(7000,7000,2600,(6200,2400,12000)), RAIN_FOL))
+    p.append((ellipsoid(7000,7000,2600,(-6000,-2800,12300)), RAIN_FOL))
+    return "e","H 18000mm (rain tree)",p
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
     p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02

@@ -10673,6 +10673,40 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "e32-rain-tree": {
+      "path": "public/assets/scenery/tier-e/e32-rain-tree.glb",
+      "bytesBefore": 83680,
+      "bytesAfter": 97344,
+      "trianglesBefore": 2968,
+      "trianglesAfter": 2322,
+      "bounds": [
+        -12972.994140625,
+        0,
+        -12972.994140625,
+        13170.7392578125,
+        18368.294921875,
+        12972.994140625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e32-rain-tree.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e32-rain-tree.lod0_hq.glb",
+      "bytesBefore": 530164,
+      "bytesAfter": 187568,
+      "trianglesBefore": 20066,
+      "trianglesAfter": 20066,
+      "bounds": [
+        -13195.7978515625,
+        -480.3345947265625,
+        -12948.662109375,
+        13601.6513671875,
+        18368.294921875,
+        12834.09765625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     }
   }
 }

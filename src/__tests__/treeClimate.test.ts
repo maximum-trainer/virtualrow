@@ -71,4 +71,16 @@ describe('regionalTreeIds', () => {
     expect(regionalTreeIds(['e04-english-oak'], 'boreal')).toContain('e19-silver-birch');
     expect(regionalTreeIds(['e04-english-oak'], 'tropical')).toContain('e15-palm');
   });
+
+  it('gives the tropics a broadleaf of their own, the rain tree, before the live oak', () => {
+    const tropical = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple'], 'tropical');
+    expect(tropical[0]).toBe('e32-rain-tree');
+    expect(tropical).toContain('e15-palm');
+    // No temperate broadleaf is left standing on the equator.
+    for (const temperate of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple']) expect(tropical).not.toContain(temperate);
+    // Nowhere else gets it.
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'tropical')) {
+      expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech'], c)).not.toContain('e32-rain-tree');
+    }
+  });
 });
