@@ -72,6 +72,20 @@ const MOTION = process.env.GFX_MOTION === '1';
 // row after the first, as fast as the browser gives them (<shot>-m01.png ...),
 // to measure flicker as frame-to-frame change rather than judge one frame.
 const MOTION_FRAMES = MOTION ? Math.max(0, Math.min(60, Number(process.env.GFX_MOTION_FRAMES ?? 0) || 0)) : 0;
+/**
+ * GFX_FOCUS=f25-bramble-scrub: park the boat where it passes closest to that
+ * kit model (`__ROWER3D_SCENERY.focus`), so a rebuilt model is in frame up
+ * close. The ride loads once to find the spot, then again frozen there; the
+ * shot's own progress is ignored. Pair it with GFX_SURVEY=side,chase and one
+ * GFX_SURVEY_AT, or with named shots.
+ */
+const FOCUS = process.env.GFX_FOCUS?.trim() || null;
+interface FocusSpot {
+  progress: number;
+  lateralM: number;
+}
+/** One spot per route and model: the probe load is as slow as a shot. */
+const focusSpots = new Map<string, FocusSpot>();
 
 
 test.use({
@@ -172,21 +186,43 @@ for (const variant of VARIANTS) {
       const pageErrors: string[] = [];
       page.on('pageerror', (err) => pageErrors.push(err.message));
 
-      await page.setViewportSize(shot.viewport);
-      await installRideHarness(page);
-      await pinGpuGovernor(page);
-      await pinTier(page, shot.tier);
-      await pinShot(page, shot, variant);
       const route = ROUTE ?? shot.route ?? null;
-      if (route !== null) {
-        await serveGfxRoute(page, route);
-        await importGfxRoute(page, route, shot.viewport);
-        await startDemoRide(page, { inApp: true });
-      } else {
-        await startDemoRide(page);
-      }
+      const openRide = async (target: Page, framed: GfxShot): Promise<string> => {
+        await target.setViewportSize(framed.viewport);
+        await installRideHarness(target);
+        await pinGpuGovernor(target);
+        await pinTier(target, framed.tier);
+        await pinShot(target, framed, variant);
+        if (route !== null) {
+          await serveGfxRoute(target, route);
+          await importGfxRoute(target, route, framed.viewport);
+          await startDemoRide(target, { inApp: true });
+        } else {
+          await startDemoRide(target);
+        }
+        return waitForRideOutcome(target, 60_000);
+      };
 
-      if ((await waitForRideOutcome(page, 60_000)) !== 'ready') {
+      let focusSpot: FocusSpot | null = null;
+      if (FOCUS !== null) {
+        const key = `${route ?? 'demo'}|${FOCUS}`;
+        focusSpot = focusSpots.get(key) ?? null;
+        if (focusSpot === null) {
+          const probe = await page.context().newPage();
+          if ((await openRide(probe, shot)) === 'ready') {
+            focusSpot = await probe.evaluate((id) => {
+              const scenery = (window as unknown as { __ROWER3D_SCENERY?: { focus?: Record<string, FocusSpot> } }).__ROWER3D_SCENERY;
+              return scenery?.focus?.[id] ?? null;
+            }, FOCUS);
+          }
+          await probe.close();
+          if (focusSpot === null) throw new Error(`GFX_FOCUS: no instance of ${FOCUS} on this route`);
+          focusSpots.set(key, focusSpot);
+        }
+      }
+      const framed: GfxShot = focusSpot === null ? shot : { ...shot, progress: focusSpot.progress };
+
+      if ((await openRide(page, framed)) !== 'ready') {
         const health = await readHealth(page);
         record({ outcome: 'declined', fallbackReason: health?.fallbackReason ?? 'unknown' });
         test.skip(true, `engine declined (${health?.fallbackReason ?? 'unknown'}): needs a hardware WebGPU adapter`);
@@ -315,6 +351,7 @@ for (const variant of VARIANTS) {
       record({
         outcome: 'captured',
         route: route ?? 'demo',
+        focus: FOCUS === null ? null : { id: FOCUS, ...focusSpot },
         pixels,
         features: probe.features,
         renderStats: probe.renderStats,
