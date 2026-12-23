@@ -84,6 +84,25 @@ describe('createFrameUniforms', () => {
     expect(lowSunLiftEv(golden.sunElevationDeg, false)).toBeGreaterThan(0.3);
   });
 
+  it('sky-chroma: switches the sky gradient by the lighting block\'s free mist.w lane', async () => {
+    const { LIGHTING_SKY_CHROMA_LANE } = await import('../uniforms');
+    const laneFor = (on: boolean): number => {
+      const device = makeMockDevice();
+      const writes = vi.spyOn(device.queue, 'writeBuffer');
+      const telemetry = createTelemetry(() => undefined);
+      const graphicsFeatures = on ? { 'sky-chroma': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier: 'medium', graphicsFeatures } as never, tierCaps: tierCapsFor('medium') });
+      uniforms.applyLighting(conditionsToFrameLighting('golden'));
+      const lighting = writes.mock.calls.filter((c) => c[0] === uniforms.lightingUniforms).map((c) => c[2]).at(-1) as Float32Array;
+      uniforms.dispose();
+      releaseTelemetry();
+      return lighting[LIGHTING_SKY_CHROMA_LANE]!;
+    };
+    expect(LIGHTING_SKY_CHROMA_LANE).toBe(35);
+    expect(laneFor(false)).toBe(0);
+    expect(laneFor(true)).toBe(1);
+  });
+
   it('uploads the whole lighting block, the dawn mist included (#1133 FR3)', async () => {
     // The scratch was 32 floats for a 36-float block: the mist lane (32-35)
     // fell off the end, so the dawn ground mist's density never reached the GPU.

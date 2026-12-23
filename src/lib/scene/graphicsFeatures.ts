@@ -129,6 +129,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'ground-photo',
   'sky-offcentre-ray',
   'ground-climate',
+  'sky-chroma',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -446,6 +447,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'sky-chroma': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The sky gradient keeps its colour between a warm horizon and a blue zenith, which a straight mix greyed at golden hour (most of a portrait phone sky)',
   },
   'ground-climate': {
     minTier: 'basic',
@@ -822,6 +829,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'ground-photo': partial['ground-photo'] === true,
   'sky-offcentre-ray': partial['sky-offcentre-ray'] === true,
   'ground-climate': partial['ground-climate'] === true,
+  'sky-chroma': partial['sky-chroma'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
