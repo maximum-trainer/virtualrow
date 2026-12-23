@@ -3467,9 +3467,9 @@ tile keeps |s|² in b; the fragment scales each sample by |mean s|² /
 mean |s|², 1 up close), but lab spec4 shows it is not the cause: it moves
 mid-distance water by 3-5 grey levels and the swirls stay. They are the
 8-12 m waves themselves, fully resolved there with nothing finer on
-top; the next thing to try is a set with less of its slope in the long
-waves, or the capillary octaves (`water-capillary`) carried further out
-on top of the tile. Lakes get it too: the lake pass is the
+top. The set now peaks at 4.5 m over 1.25-7.5 m (spec5): smaller swirls,
+a little less oily. Still to try: the capillary octaves
+(`water-capillary`) carried further out on top of the tile. Lakes get it too: the lake pass is the
 `waterPass` that `waterMotion` connects (lab speclake, route 1: +0.08
 ms). Not yet agreed with the
 #1600-#1602 owners; raise it with them before it goes to `dev`.

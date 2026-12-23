@@ -198,14 +198,14 @@ export const scaleToSlopeVariance = (waves: readonly SpectrumWave[], target: num
 export const trainSlopeVariance = (): number => WATER_WAVE_TRAINS.reduce((s, w) => s + 0.5 * w.slope * w.slope, 0);
 
 /**
- * The wind the water's set is built at: a 5 m/s breeze over 4.7 km puts
- * the peak at a 5 m wavelength, and the band 0.4-4 times its wavenumber
- * spans 1.25-12.5 m. The trains spread their slope evenly over 1.6-16 m;
- * a set peaked at 8 m (lab spec1) read as smooth swells with no texture
- * near the boat. The gusts (`waveScale`, `chopScale`) scale it per frame, as they
+ * The wind the water's set is built at: a 5 m/s breeze over 4 km puts the
+ * peak at a 4.5 m wavelength, and the band 0.6-3.6 times its wavenumber
+ * spans 1.25-7.5 m. A set peaked at 8 m (lab spec1) read as smooth swells
+ * near the boat; one reaching 12.5 m (spec3/spec4) left broad, oily swirls
+ * at mid-distance, which the shorter band breaks up a little (spec5). The gusts (`waveScale`, `chopScale`) scale it per frame, as they
  * scale the trains; the direction is fixed in the world.
  */
-export const WATER_SPECTRUM_WIND = { windMps: 5, fetchM: 4700, seed: 1734, windDirRad: 0.6, bandKp: [0.4, 4] } as const;
+export const WATER_SPECTRUM_WIND = { windMps: 5, fetchM: 4040, seed: 1734, windDirRad: 0.6, bandKp: [0.6, 3.6] } as const;
 
 /** The water's set: at `WATER_SPECTRUM_WIND`, as rough as the trains it replaces. */
 export const waterSpectrumWaves = (): SpectrumWave[] =>
