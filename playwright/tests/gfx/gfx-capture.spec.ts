@@ -82,9 +82,23 @@ const MOTION_FRAMES = MOTION ? Math.max(0, Math.min(60, Number(process.env.GFX_M
  * GFX_SURVEY_AT, or with named shots.
  */
 const FOCUS = process.env.GFX_FOCUS?.trim() || null;
+/**
+ * GFX_AIM=150,30,2 (with GFX_FOCUS): the camera stands 150 m from the focus
+ * model's nearest instance, on the boat's side, 2 m above the water, and
+ * looks at it 30 m up (`cameraAim.ts`). For a landmark hundreds of metres
+ * inland, which the rig's views leave at the frame's edge.
+ */
+const AIM = (() => {
+  const raw = process.env.GFX_AIM?.trim();
+  if (!raw) return null;
+  const [distanceM = 150, lookY = 20, eyeY = 2] = raw.split(',').map(Number);
+  return { distanceM, lookY, eyeY };
+})();
 interface FocusSpot {
   progress: number;
   lateralM: number;
+  x?: number;
+  z?: number;
 }
 /** One spot per route and model: the probe load is as slow as a shot. */
 const focusSpots = new Map<string, FocusSpot>();
@@ -236,6 +250,12 @@ for (const variant of VARIANTS) {
 
       const canvas = page.locator('.rower3d-canvas-container canvas').first();
       await expect(canvas).toBeVisible({ timeout: 20_000 });
+      if (AIM !== null && focusSpot?.x !== undefined && focusSpot.z !== undefined) {
+        const aim = { at: [focusSpot.x, AIM.lookY, focusSpot.z], distanceM: AIM.distanceM, eyeY: AIM.eyeY };
+        await page.evaluate((a) => {
+          (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = a;
+        }, aim);
+      }
 
       const settleStart = Date.now();
       while (Date.now() - settleStart < SETTLE_MS) {

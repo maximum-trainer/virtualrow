@@ -4374,3 +4374,15 @@ metres. `courseFurniture` now builds no gantry where its legs would stand
 more than `GANTRY_MAX_SPAN_METRES` (160 m) apart (a regatta gantry spans
 six lanes, ~80-130 m); the finish towers stay. Lab lk3: line and smear
 gone. The tree beside it stands on the far shore.
+
+### Lab: aimed shots (`GFX_AIM`, 2026-12-23)
+
+`GFX_FOCUS` parks the boat beside a model, but the rig still looks along
+the course, so a landmark 400 m inland stayed a few pixels at the frame's
+edge (lk). `GFX_AIM=<distance>,<lookY>,<eyeY>` with `GFX_FOCUS` stands the
+camera that far from the model's nearest instance, on the boat's side, and
+looks at it (`src/lib/renderer/engine/cameraAim.ts`, read only behind
+`testSeamsEnabled`; the focus telemetry now carries the instance's x/z).
+Run `aim-*` on course 124: the chimney stand-in (observation tower) beside
+`g13`, and `g14` with its guys. Both read as what they are.
+
