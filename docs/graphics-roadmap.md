@@ -3818,6 +3818,16 @@ maple for bigleaf maple. Lab df1 on course 237 (Lake Washington): the far
 shore stands in spires as a Northwest shore does, GPU level, no errors.
 Every course with a position now has a climate.
 
+### A masonry abutment (`kit-bridge-detail`, 2026-12-23)
+
+Where a mapped span lands on the bank (#1323) the abutment (`c25`) was
+one stone box: from the water, a flat brown wall under the deck. Under
+`kit-bridge-detail` it is masonry, a pale plinth, dressed quoins, four
+projecting courses, a string course and a coping, in the same envelope;
+144 triangles. Lab abut1 at the Eliot Bridge: the quoins and plinth frame
+the wall; GPU level. Head-on the courses barely show; a paler course
+colour would, at the risk of stripes.
+
 ### Street furniture on a town reach (`town-furniture`, added 2026-12-23)
 
 The kit's lamp post, park bench and litter bin (f37-f39) were built for
