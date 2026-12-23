@@ -121,6 +121,13 @@ export interface CoursePlacementInput {
   landmarkClear?: boolean;
   /** `venue-facing` — the venue models (tier R) on the bank turned to face the river (`composeCourseExtras`). */
   venueFacing?: boolean;
+  /**
+   * `lake-clear` — the lake water actually drawn (the polygon lakes), wider
+   * than the racing strip `rejectOnWater` knows: a route model whose centre
+   * stands in it is not placed, nor an OSM building any of whose footprint
+   * reaches into it.
+   */
+  drawnLake?: ((x: number, z: number) => boolean) | undefined;
 }
 
 export interface CoursePlacement {
@@ -132,6 +139,29 @@ export interface CoursePlacement {
   ceilingAt: (x: number, z: number) => number;
   rejectedOnWater: number;
 }
+
+/** Points round a footprint's circle tested by `lake-clear`. */
+const LAKE_CLEAR_RIM_POINTS = 8;
+
+/**
+ * `lake-clear` — whether a route model stands in the drawn lake: its centre,
+ * or for an OSM building any point on the rim of its footprint.
+ */
+const inDrawnLake = (
+  inLake: (x: number, z: number) => boolean,
+  id: string,
+  x: number,
+  z: number,
+  radius: number,
+): boolean => {
+  if (inLake(x, z)) return true;
+  if (!id.startsWith('d-osm-')) return false;
+  for (let k = 0; k < LAKE_CLEAR_RIM_POINTS; k += 1) {
+    const a = (k / LAKE_CLEAR_RIM_POINTS) * Math.PI * 2;
+    if (inLake(x + Math.cos(a) * radius, z + Math.sin(a) * radius)) return true;
+  }
+  return false;
+};
 
 /**
  * #1323 — the per-route placements (tier-r, hand-authored, synthetic bridges
@@ -378,6 +408,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       // centre stands just off a ramp doesn't poke through its slope.
       const rampMargin = (SCENERY_FOOTPRINTS[group.id]?.radius ?? 0)
         * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
+      if (!onWaterByDesign && input.drawnLake && inDrawnLake(input.drawnLake, group.id, inst.position[0], inst.position[2], rampMargin)) {
+        rejectedOnWater += 1;
+        continue;
+      }
       if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
         rejectedOnRamps += 1;
         continue;
