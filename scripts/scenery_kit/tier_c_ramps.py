@@ -17,6 +17,7 @@ Conventions shared by every piece here, which the engine relies on:
   +X (the foot of the ramp), so one instance follows a whole ramp.
 """
 import cadquery as cq  # noqa: F401
+import os
 
 from .palette import (  # noqa: F401
     ALGAE,
@@ -106,6 +107,34 @@ def c25():  # abutment: dressed stone block where the span lands
     p.append((box(L, L, UNIT_H - 300, (0, 0, -300 - (UNIT_H - 300) / 2)), ABUT_STONE))
     p.append((box(L, L + 200, 300, (0, 0, -150)), COPING))
     return "c", "10000 x 10200 x 6000mm", p
+
+
+
+# `kit-bridge-detail` — with SCENERY_BRIDGE=1 the abutment, where a mapped
+# span lands on the bank, is masonry and not one stone box: a plinth course,
+# pale dressed quoins at the corners, four projecting courses that throw
+# shadow lines across the face, a string course and an overhanging coping.
+# Same envelope; stretched in height like the plain block.
+def _c25_natural():
+    p = []
+    top = -300
+    h = UNIT_H - 300
+    p.append((box(L - 300, L - 300, h, (0, 0, top - h / 2)), ABUT_STONE))             # wall core
+    plinth = h * 0.12
+    p.append((box(L + 200, L + 200, plinth, (0, 0, -UNIT_H + plinth / 2)), COPING))     # plinth course
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append((box(700, 700, h, (sx * (L / 2 - 350), sy * (L / 2 - 350), top - h / 2)), COPING))  # quoins
+    for k in range(1, 5):
+        z = -UNIT_H + plinth + k * (h - plinth) / 5.6
+        p.append((box(L - 180, L - 180, 70, (0, 0, z)), ABUT_STONE))                  # projecting courses
+    p.append((box(L + 100, L + 100, 220, (0, 0, top - 520)), COPING))                 # string course
+    p.append((box(L + 300, L + 300, 300, (0, 0, -150)), COPING))                      # coping
+    return "c", "10000 x 10200 x 6000mm", p
+
+
+if os.environ.get("SCENERY_BRIDGE") == "1":
+    c25 = _c25_natural
 
 
 def _polyface(points):
