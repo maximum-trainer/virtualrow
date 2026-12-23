@@ -129,6 +129,12 @@ export interface BuildingTierCaps {
   polygonWaterMaxVertices: number;
   /** #1602 FR2 / D1 — blade-ripple height field cells a side (32 m patch); 0 = off (puddle decals stay). */
   rippleGridSize: number;
+  /**
+   * `water-spectrum` — texels a side of the summed wave tile: 256 (0.25 m)
+   * at high and up, 128 (0.5 m, still over two texels to the shortest wave)
+   * below.
+   */
+  waterSpectrumSize: number;
   /** #1601 FR1 — shoreline distance + canopy field texels a side; 0 = per-vertex distance only. */
   shoreFieldSize: number;
   /** #1600 FR1 / FR5 / D1 — the horizon panorama the water reflects (texels); 0 = sky only. Medium and up. */
@@ -229,6 +235,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 0,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
@@ -275,6 +282,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
@@ -321,6 +329,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 1024,
     panoramaHeight: 128,
     rippleGridSize: 128,
+    waterSpectrumSize: 128,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
@@ -367,6 +376,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
@@ -413,6 +423,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
