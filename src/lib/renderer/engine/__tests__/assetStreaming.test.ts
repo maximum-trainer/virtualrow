@@ -160,6 +160,13 @@ describe('HQ rung requests (#870 FR4)', () => {
     expect(hqFor.get('f10-ridge-rolling-meadow')).toBe(false);
     expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
   });
+
+  it('publishes where the boat passes closest to each model, for the lab to frame it (GFX_FOCUS)', () => {
+    const t = streaming({ 'f25-bramble-scrub': [[200, -2000], [15, -1500]] });
+    const focus = t.telemetry.scenery.focus?.['f25-bramble-scrub'];
+    expect(focus?.progress).toBeCloseTo(0.5, 2);
+    expect(focus?.lateralM).toBeCloseTo(15, 3);
+  });
 });
 
 describe('rung AO (`baked-ao`)', () => {

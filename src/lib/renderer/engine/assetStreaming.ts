@@ -687,6 +687,15 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   // Populated from the plan so the registration path is O(1) per model.
   const entryById = new Map<string, SceneryStreamEntry>();
   for (const entry of sceneryPlan) entryById.set(entry.id, entry);
+  // Where the boat passes closest to each model: the gfx lab frames one there.
+  const focus: Record<string, { progress: number; lateralM: number }> = {};
+  for (const entry of sceneryPlan) {
+    const along = entry.nearestLateralAlongMeters;
+    const lateral = entry.nearestLateralMeters;
+    if (along === undefined || lateral === undefined || !Number.isFinite(along) || totalDistanceMeters <= 0) continue;
+    focus[entry.id] = { progress: Math.min(1, along / totalDistanceMeters), lateralM: lateral };
+  }
+  telemetry.scenery.focus = focus;
   // #870 FR4 — fetch a model's HQ rung only where the HQ ring can reach it.
   const loadModel = (id: string): Promise<DecodedScenery> => loadSceneryModel(id, { hq: wantsHqRung(id, entryById.get(id)) });
   // #761 — scenery clearance from the centreline, re-measured whenever a
