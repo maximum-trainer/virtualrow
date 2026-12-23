@@ -10,11 +10,12 @@ import { MeshoptDecoder } from 'meshoptimizer';
  * buffer views and JSON: the fern clump was 55 KB for 96 triangles. The
  * engine merges per node at load (#1187), so primitives that could be one
  * draw nothing different as many. `join-scenery-primitives.mjs` (in
- * `build:assets`) joins them; this holds every shipped kit file to it: no
+ * `build:assets`) joins them; this holds every shipped kit, backdrop and
+ * building file to it: no
  * mesh carries two primitives that share a material, attribute set and mode.
  */
 const ROOT = path.resolve(__dirname, '..', '..');
-const SCENERY = path.join(ROOT, 'public/assets/scenery');
+const ROOTS = ['scenery', 'backdrop', 'buildings'].map((dir) => path.join(ROOT, 'public/assets', dir));
 
 const glbsUnder = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -27,7 +28,7 @@ describe('the shipped scenery kit', () => {
     await MeshoptDecoder.ready;
     const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
     const split: string[] = [];
-    for (const file of glbsUnder(SCENERY)) {
+    for (const file of ROOTS.flatMap(glbsUnder)) {
       const document = await io.read(file);
       for (const mesh of document.getRoot().listMeshes()) {
         const seen = new Set<string>();
@@ -40,7 +41,7 @@ describe('the shipped scenery kit', () => {
             primitive.getIndices() ? 'indexed' : 'flat',
           ].join('|');
           if (seen.has(key)) {
-            split.push(path.relative(SCENERY, file));
+            split.push(path.relative(ROOT, file));
             break;
           }
           seen.add(key);
