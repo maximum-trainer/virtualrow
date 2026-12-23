@@ -180,6 +180,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'f46-hill-ridge-far': { minX: -120, maxX: 139.9975, minZ: -29.9782, maxZ: 29.9782, extentX: 259.9975, extentZ: 59.9565, radius: 129.9988, centreX: 9.9988, centreZ: 0 },
   'f47-skyline-strip': { minX: -47.9233, maxX: 46.1767, minZ: -4.0007, maxZ: 4.0007, extentX: 94.0999, extentZ: 8.0013, radius: 47.05, centreX: -0.8733, centreZ: 0 },
   'f48-grass-margin': { minX: -1.8128, maxX: 2.0788, minZ: -0.5198, maxZ: 0.4846, extentX: 3.8916, extentZ: 1.0044, radius: 1.9458, centreX: 0.133, centreZ: -0.0176 },
+  'f49-grassy-berm': { minX: -4, maxX: 4, minZ: -2.6, maxZ: 1.5001, extentX: 8, extentZ: 4.1001, radius: 4, centreX: 0, centreZ: -0.5499 },
   'g01-skyscraper-tower': { minX: -12.1989, maxX: 12.1989, minZ: -12.1, maxZ: 12.1, extentX: 24.3978, extentZ: 24.2, radius: 12.1989, centreX: 0, centreZ: 0 },
   'g02-bridge-double-decker': { minX: -60, maxX: 60, minZ: -7.0022, maxZ: 7.0022, extentX: 120, extentZ: 14.0043, radius: 60, centreX: 0, centreZ: 0 },
   'g03-bridge-pipeline': { minX: -22.5, maxX: 22.5, minZ: -1.2, maxZ: 1.2, extentX: 45, extentZ: 2.3999, radius: 22.5, centreX: 0, centreZ: 0 },

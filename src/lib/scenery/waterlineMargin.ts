@@ -56,15 +56,40 @@ export const REED_CLUMP_ID = 'e11-reed-bed-clump';
 /**
  * `bank-berm` — a flat bank sits 0.1 m above the water (`BANK_LIFT_METRES`),
  * so from a boat the land met the water with no edge at all. The kit's
- * earth-cut bank (`f01`, an 8 m tile 2.5 m high), scaled down to
- * {@link BERM_HEIGHT_SCALE}, laid end to end along bare and wooded runs,
- * gives the waterline a low earth bank whose back slope meets the ground.
+ * grassy berm (`f49`, an 8 m tile 0.6 m high), laid end to end along bare
+ * and wooded runs, gives the waterline a low grass bank with a wet-earth
+ * band at the water, whose back slope sinks under the ground.
  */
-export const BERM_ID = 'f01-bank-earth-cut';
+export const BERM_ID = 'f49-grassy-berm';
 /** One berm tile covers this much bank, metres: its 8 m with a little overlap. */
 export const BERM_PIECE_METRES = 7.6;
-/** The berm's height as a share of the tile's 2.5 m: about 0.75 m of bank. */
-export const BERM_HEIGHT_SCALE = 0.3;
+/** How far the tile reaches from its origin toward the water (its footprint's maxZ), metres. */
+export const BERM_WATER_REACH_M = 1.5;
+/** How far the tile's toe runs under the water past the waterline, metres. */
+export const BERM_TOE_M = 0.25;
+/**
+ * The berm's crown, as (metres from the waterline, height above the water)
+ * — the f49 recipe's profile (scripts/scenery_kit/tier_f.py), moved so its
+ * surface crosses the water level at 0. Keep the two in step.
+ */
+export const BERM_PROFILE_M: readonly (readonly [number, number])[] = [
+  [-1500, -250], [-1100, 150], [-1000, 150], [-700, 420], [-350, 560],
+  [0, 600], [400, 570], [1100, 380], [2000, 120], [2600, -100],
+].map(([y, z]) => [(y! + 1500) / 1000 - BERM_TOE_M, z! / 1000] as const);
+
+/** The berm's height above the water `metresFromWater` in from the waterline; flat past its ends. */
+export const bermHeightAt = (metresFromWater: number): number => {
+  const p = BERM_PROFILE_M;
+  if (metresFromWater <= p[0]![0]) return p[0]![1];
+  for (let k = 1; k < p.length; k += 1) {
+    const [d1, h1] = p[k]!;
+    if (metresFromWater <= d1) {
+      const [d0, h0] = p[k - 1]!;
+      return h0 + ((metresFromWater - d0) / (d1 - d0)) * (h1 - h0);
+    }
+  }
+  return p[p.length - 1]![1];
+};
 
 /** What a run of `profile` bank becomes, from a uniform draw `u`. */
 export const marginKindFor = (profile: SceneryProfile, u: number): MarginKind => {

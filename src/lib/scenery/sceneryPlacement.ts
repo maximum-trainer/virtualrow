@@ -26,7 +26,7 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
-import { BERM_HEIGHT_SCALE, BERM_ID, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
+import { BERM_ID, BERM_TOE_M, BERM_WATER_REACH_M, bermHeightAt, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
@@ -107,8 +107,6 @@ export interface Placement {
    * axis (its +Z faces the water, from `rotationY`); a leaning bank tree.
    */
   leanRad?: number;
-  /** `bank-berm` — a vertical scale of its own (model units), for a squashed bank tile. */
-  scaleY?: number;
 }
 
 export const MAX_INSTANCES_PER_SIDE = 900;
@@ -581,10 +579,17 @@ const marginPlacements = (
     const radius = footprintReachFor(item.id, footprintLookup);
     const range = placementOffsetRange('bankEdge', halfWidth, radius, bandsClearOf(halfWidth).bankEdge[1]);
     if (!range) continue;
-    const offset = sign * (range.inner + item.inset * Math.min(2, range.outer - range.inner));
+    // `bank-berm` — the berm's toe runs just under the water at the
+    // waterline, not a footing margin back from it.
+    const berm = item.id === BERM_ID;
+    const offset = sign * (berm
+      ? halfWidth + BERM_WATER_REACH_M - BERM_TOE_M
+      : range.inner + item.inset * Math.min(2, range.outer - range.inner));
     const x = sample.position[0]! + px * offset;
     const z = sample.position[2]! + pz * offset;
-    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
+    // Grass along a bermed run stands on the berm's crest.
+    const onBerm = item.id === GRASS_MARGIN_ID && input.bankBerm === true ? bermHeightAt(Math.abs(offset) - halfWidth) : 0;
+    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth) + onBerm;
     const tree = item.leanRad > 0;
     // Toward the water from this bank is −sign × perp.
     const towardWater = Math.atan2(-sign * px, -sign * pz);
@@ -593,7 +598,6 @@ const marginPlacements = (
     // every 8 m fringe piece across the bank, pointing at the water. Fringe
     // pieces lie square at one size so neighbours overlap without a step at
     // each joint (laptop review, 12-12); clumps and trees keep their jitter.
-    const berm = item.id === BERM_ID;
     const fringe = item.id === REED_MARGIN_ID || item.id === GRASS_MARGIN_ID || berm;
     const rotationY = tree
       ? towardWater
@@ -609,7 +613,6 @@ const marginPlacements = (
       // The berm is ground, not a bank object: the density floor does not count it.
       category: tree ? 'trees' : berm ? 'landform' : 'bankEdge',
       ...(tree ? { leanRad: item.leanRad } : {}),
-      ...(berm ? { scaleY: scale * BERM_HEIGHT_SCALE } : {}),
     });
   }
   return out;

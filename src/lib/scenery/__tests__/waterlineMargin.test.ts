@@ -13,7 +13,8 @@ import {
   marginItems,
   marginKindFor,
   planMargin,
-  reedShare, GRASS_MARGIN_ID, GRASS_PIECE_METRES, BERM_ID, BERM_PIECE_METRES } from '../waterlineMargin';
+  reedShare, GRASS_MARGIN_ID, GRASS_PIECE_METRES, BERM_ID, BERM_PIECE_METRES, BERM_WATER_REACH_M, bermHeightAt } from '../waterlineMargin';
+import { SCENERY_FOOTPRINTS } from '../sceneryFootprints.generated';
 
 const PROFILES: readonly SceneryProfile[] = ['forest', 'wetland', 'beach', 'commercial', 'residential', 'fallback'] as SceneryProfile[];
 const bands = (ps: readonly SceneryProfile[], band: number) => (a: number): SceneryProfile =>
@@ -163,5 +164,28 @@ describe('marginItems (bank-berm)', () => {
     const all = marginItems([{ kind: 'bare', startMetres: 0, endMetres: 12_000 }], () => [], 1, { grassOnBare: true, bermOnBare: true });
     const berm = all.filter((i) => i.id === BERM_ID).length * 2;
     expect(routeModelSlots(berm)).toBeGreaterThanOrEqual(berm);
+  });
+});
+
+// The berm's profile in TS (grass placed on its crest) and its kit model
+// (f49, scripts/scenery_kit/tier_f.py) must agree.
+describe('bermHeightAt (bank-berm)', () => {
+  it('is the kit model: its water edge where the footprint ends', () => {
+    expect(BERM_ID).toBe('f49-grassy-berm');
+    expect(SCENERY_FOOTPRINTS[BERM_ID]!.maxZ).toBeCloseTo(BERM_WATER_REACH_M, 3);
+  });
+
+  it('crosses the water level at the waterline, crests at 0.6 m and sinks under the bank behind', () => {
+    expect(bermHeightAt(0)).toBeCloseTo(0, 6);
+    expect(bermHeightAt(-0.2)).toBeLessThan(0);
+    expect(bermHeightAt(1.25)).toBeCloseTo(0.6, 6);
+    expect(Math.max(...Array.from({ length: 50 }, (_, k) => bermHeightAt(k * 0.1)))).toBeLessThanOrEqual(0.6);
+    expect(bermHeightAt(4)).toBeLessThan(0.1);
+    expect(bermHeightAt(10)).toBeLessThan(0);
+  });
+
+  it('is continuous', () => {
+    fc.assert(fc.property(fc.double({ min: -1, max: 5, noNaN: true }), (d) =>
+      Math.abs(bermHeightAt(d + 1e-4) - bermHeightAt(d)) < 1e-3));
   });
 });
