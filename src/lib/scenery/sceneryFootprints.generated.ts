@@ -213,7 +213,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'm-08': { minX: -950, maxX: 950, minZ: -29.9734, maxZ: 240.0171, extentX: 1900, extentZ: 269.9905, radius: 950, centreX: 0, centreZ: 105.0218 },
   'm-09': { minX: -900, maxX: 900, minZ: -48.0284, maxZ: 199.9872, extentX: 1800, extentZ: 248.0156, radius: 900, centreX: 0, centreZ: 75.9794 },
   'r-1-quinsig-riprap-shore': { minX: -16, maxX: 16, minZ: -2.3995, maxZ: 7.5001, extentX: 32, extentZ: 9.8996, radius: 16, centreX: 0, centreZ: 2.5503 },
-  'r-1-route-9-arch-bridge': { minX: -30, maxX: 30, minZ: -6.9985, maxZ: 6.9985, extentX: 60, extentZ: 13.997, radius: 30, centreX: 0, centreZ: 0 },
+  'r-1-route-9-arch-bridge': { minX: -125, maxX: 125, minZ: -7.9958, maxZ: 7.9958, extentX: 250, extentZ: 15.9917, radius: 125, centreX: 0, centreZ: 0 },
   'r-1-south-cove-gazebo': { minX: -4.2, maxX: 4.2, minZ: -4.2, maxZ: 4.2, extentX: 8.4, extentZ: 8.4, radius: 4.2, centreX: 0, centreZ: 0 },
   'r-102-fish-creek-cattail-margin': { minX: -10, maxX: 10, minZ: -1.1003, maxZ: 1.9003, extentX: 20, extentZ: 3.0006, radius: 10, centreX: 0, centreZ: 0.4 },
   'r-102-fish-creek-rowing-boathouse': { minX: -15.5, maxX: 15.5, minZ: -10.999, maxZ: 7.36, extentX: 31, extentZ: 18.359, radius: 15.5, centreX: 0, centreZ: -1.8195 },

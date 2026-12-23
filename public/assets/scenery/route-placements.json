@@ -32,8 +32,8 @@
         {
           "modelId": "r-1-route-9-arch-bridge",
           "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-          "lat": 42.2700823,
-          "lng": -71.7513305,
+          "lat": 42.2703,
+          "lng": -71.7545,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
