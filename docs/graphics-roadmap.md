@@ -3839,6 +3839,19 @@ edges, 44 triangles), and `ramp-turf` now regrasses only the algae-green
 vertices (`regrassColours`). Lab abut4: the bridge end reads as masonry,
 GPU level.
 
+### Dunster House rebuilt, parked: the landmark never draws (2026-12-23)
+
+The venue's `r-142-dunster-house-tower` was a windowless brick box. It is
+rebuilt by hand in `tier_r.py` (sash windows on every face, slate roof
+with dormers, the clock tower with lantern and red dome; same envelope,
+tier R's own swatches, marked `upAxis` Y), on the local branch
+`claude/dunster-house`, not here. On the demo course `GFX_FOCUS` finds
+its instance (progress 0.469, 128 m off the line), but no side, chase,
+high or bank view draws it, with the old model or the new one. Why a
+placed 40 m tower never shows is the next thing to find; until then the
+rebuild would only add 108 KB to the download. (The red brick church in
+`bow-crew-midday` is another model.)
+
 ### Lamps lit at dusk (`town-furniture`, 2026-12-23)
 
 The town lamp's lantern glass lights with the same hour glow as the
