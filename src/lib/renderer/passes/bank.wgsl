@@ -27,7 +27,8 @@ struct Grass {
   tileMetres: f32,
   // #1185 FR6 — the row's season (0 spring .. 3 winter), as the trees take it.
   season: f32,
-  _pad: f32,
+  // `ground-climate` — the route's summer dryness, 0 lush .. 1 straw.
+  dryness: f32,
   // Linear-space mean of the grass half of the atlas. Far ground uses it in
   // place of the tile, which has no mips and would shimmer at distance.
   grassMean: vec3<f32>,
@@ -220,6 +221,16 @@ fn fieldPattern(worldXZ: vec2<f32>, dist: f32, inventedHedges: f32) -> vec4<f32>
 // patch goes towards it, and the saturation kept.
 const BANK_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
 const BANK_DRY_SHARE = 0.65;
+
+// `ground-climate` — a dry climate's grass: toward the dry tint by the
+// route's dryness, and less green. The long fringe takes it too.
+const CLIMATE_STRAW = vec3<f32>(0.58, 0.5, 0.3);
+fn climateDry(c: vec3<f32>, dryness: f32) -> vec3<f32> {
+  // Straw at the grass's own brightness, so the ground does not light up.
+  let l = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let straw = CLIMATE_STRAW * (l / dot(CLIMATE_STRAW, vec3<f32>(0.2126, 0.7152, 0.0722)));
+  return mix(c, straw, dryness);
+}
 const BANK_SATURATION = 0.7;
 
 fn valueNoise(p: vec2<f32>) -> f32 {
@@ -498,6 +509,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   col = col * boost;
   // #1185 FR6 — the grass and bank follow the season the trees are in.
   col = seasonalGround(col, u32(grass.season + 0.5));
+  // `ground-climate` — a dry climate's grass is straw and olive, not lawn:
+  // the whole ground turns toward the dry tint by the route's dryness and
+  // loses some green, and the bank-detail patches below spread wider.
+  if (GROUND_CLIMATE) {
+    col = climateDry(col, grass.dryness);
+  }
   // `bank-detail` — real grass is not one green: it dries to straw in
   // patches, grows in darker clumps and is less saturated than a lawn
   // swatch. Three scales of value noise: dry patches (~20 m), clumps
@@ -505,7 +522,10 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // distance) and a tone wander (~60 m). Then pull the saturation back.
   if (BANK_FRINGE) {
     let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);
-    let long = seasonalGround(grass.grassMean * paletteTint * 1.6 * FRINGE_TINT, u32(grass.season + 0.5));
+    var long = seasonalGround(grass.grassMean * paletteTint * 1.6 * FRINGE_TINT, u32(grass.season + 0.5));
+    if (GROUND_CLIMATE) {
+      long = climateDry(long, grass.dryness);
+    }
     let stalk = mix(0.5, hash12(floor(in.worldXZ * 11.0)), 1.0 - farTex);
     let tipped = mix(long, long * FRINGE_STRAW, step(0.78, stalk));
     col = mix(col, tipped * (0.6 + 0.8 * stalk), fringeW);
@@ -513,7 +533,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (BANK_DETAIL) {
     let patchN = valueNoise(in.worldXZ / 19.0) * 0.7 + valueNoise(in.worldXZ / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
     let dry = smoothstep(0.4, 0.66, patchN);
-    col = mix(col, col * BANK_DRY_TINT, dry * BANK_DRY_SHARE);
+    col = mix(col, col * BANK_DRY_TINT, dry * select(BANK_DRY_SHARE, mix(BANK_DRY_SHARE, 0.9, grass.dryness), GROUND_CLIMATE));
     let clumps = mix(1.0, 0.7 + 0.5 * valueNoise(in.worldXZ / 1.8 + vec2<f32>(2.7, 0.4)), 1.0 - farTex);
     let wander = 0.9 + 0.2 * valueNoise(in.worldXZ / 61.0 + vec2<f32>(8.8, 3.3));
     col = col * clumps * wander;

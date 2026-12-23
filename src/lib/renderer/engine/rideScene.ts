@@ -481,7 +481,7 @@ export const createRideScene = async (
   // #847 FR4 — the season: a test override, the route's own, the caller's, else summer.
   const seasonOverride = (globalThis as unknown as { window?: { __ROWER3D_SEASON?: Season } }).window?.__ROWER3D_SEASON;
   const routeSeason = (opts.route as { scenery?: { season?: Season } } | undefined)?.scenery?.season;
-  const season = seasonIndex(seasonOverride ?? routeSeason ?? opts.season);
+  const season = seasonIndex(seasonOverride ?? routeSeason ?? opts.season), groundDryness = opts.graphicsFeatures?.['ground-climate'] === true && isSceneryRoute(opts.route) ? opts.route.groundDryness ?? 0 : 0;
   const [sceneryPass, boatPass, sceneryMeshPass] = await measureAttachAsync('pipelines', () => Promise.all([
     createSceneryPass({
       device,
@@ -498,7 +498,7 @@ export const createRideScene = async (
     createBoatPass({ device, format, frameUniforms, lightingUniforms, mesh: boatMesh }),
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
-    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season, graphics: opts.graphicsFeatures }),
+    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season, dryness: groundDryness, graphics: opts.graphicsFeatures }),
     // #1222 (#1189 FR5) — the mip-generation pipelines every streamed kit
     // texture uses, compiled off the GPU process's main thread now rather
     // than synchronously at the first upload mid-row.
@@ -591,7 +591,7 @@ export const createRideScene = async (
     edgesForProgress: stripEdgesForProgress,
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
-    season,
+    season, dryness: groundDryness,
     groundLast: tierCaps.leanPasses || opts.graphicsFeatures?.['ground-late'] === true,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,

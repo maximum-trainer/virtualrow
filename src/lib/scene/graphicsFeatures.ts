@@ -128,6 +128,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'meter-horizon',
   'ground-photo',
   'sky-offcentre-ray',
+  'ground-climate',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -445,6 +446,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'ground-climate': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'experimental',
+    summary: 'The bank grass follows the climate: straw and olive in a dry summer (the Mediterranean, California, Australia, South Africa), lush where it rains all year',
   },
   'sky-offcentre-ray': {
     minTier: 'basic',
@@ -814,6 +821,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'meter-horizon': partial['meter-horizon'] === true,
   'ground-photo': partial['ground-photo'] === true,
   'sky-offcentre-ray': partial['sky-offcentre-ray'] === true,
+  'ground-climate': partial['ground-climate'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,

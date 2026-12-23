@@ -195,3 +195,27 @@ export const regionalTreeIds = (ids: readonly string[], climate: TreeClimate): s
   const swaps = SWAPS[climate];
   return [...new Set(ids.flatMap((id) => swaps[id] ?? [id]))];
 };
+
+/**
+ * `ground-climate` — how dry a climate's summer grass is, 0 (lush, rain all
+ * year) to 1 (straw). The bank shader dries its grass toward straw by it.
+ * The Mediterranean, California, Australia and the South African veld burn
+ * brown by midsummer; the Gulf coast only a little.
+ */
+const GROUND_DRYNESS: Readonly<Record<TreeClimate, number>> = {
+  oceanic: 0,
+  continental: 0,
+  boreal: 0,
+  mediterranean: 0.45,
+  'na-east': 0,
+  'na-south': 0.15,
+  'na-west': 0.55,
+  'na-pacific': 0,
+  tropical: 0,
+  australia: 0.6,
+  'east-asia': 0,
+  'southern-africa': 0.65,
+  other: 0,
+};
+
+export const groundDrynessFor = (climate: TreeClimate): number => GROUND_DRYNESS[climate];

@@ -297,6 +297,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (KIT_GRASS && !leaf && !textured && paint.w < 0.5 && paint.x < 0.5 && in.uv.z < 0.5 && isKitGrass(albedo)) {
     albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);
   }
+  // `ground-climate` — the bank's dry-climate straw (bank.wgsl) on the kit's
+  // green ground too, plain or photo-textured turf (a dike, a berm, a
+  // margin), not leaves or buildings. The dryness rides in the season's
+  // fraction (sceneryMesh.ts).
+  if (GROUND_CLIMATE && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+    let kitDryness = fract(vegetation.x) / 0.4;
+    // Straw at the grass's own brightness, as the bank's climateDry.
+    let straw = vec3<f32>(0.58, 0.5, 0.3);
+    let grassL = dot(albedo, vec3<f32>(0.2126, 0.7152, 0.0722));
+    albedo = mix(albedo, straw * (grassL / dot(straw, vec3<f32>(0.2126, 0.7152, 0.0722))), kitDryness);
+  }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
