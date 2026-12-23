@@ -3522,6 +3522,11 @@ out; midday and dusk unchanged; GPU +0.05-0.08 ms (noise). The low phone
 shot's sky stayed grey because of the LUT clamp below (`highlight-hue`),
 not the gradient.
 
+Re-measured with `highlight-hue` on (sc2): `sky-chroma` then changes
+almost nothing on golden, dusk, midday or the low phone sky. Most of what
+sc1 credited to it was the LUT clamp. Keep it experimental; do not
+graduate it on sc1's evidence. `highlight-hue` is the one that matters.
+
 ### Any course as another climate (`GFX_CLIMATE`, 2026-12-23)
 
 No recorded course lies in Australia, East Asia or southern Africa, so
