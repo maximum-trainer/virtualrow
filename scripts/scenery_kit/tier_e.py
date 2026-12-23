@@ -202,19 +202,33 @@ def e10():  # italian cypress 15m
     return "e","H 15000mm (Italian cypress)",p
 
 def e11():  # reed bed clump 2.5m
-    p=[]; random.seed(7); stems=None
+    # A fan of stems leaning out from a tight base, leaf blades arching off
+    # them and a buff plume nodding at each tip. Was sixteen 20 mm upright
+    # sticks: invisible past a few metres (silhouette, 2026-12-23). Stems
+    # and blades are one part, the plumes another, so the clump stays two
+    # meshes; tapered four-sided stems and flat blades keep it cheap.
+    random.seed(7)
+    def place(solid, bx, by, az, tilt):
+        return solid.rotate((0,0,0),(0,1,0),tilt).rotate((0,0,0),(0,0,1),az).translate((bx,by,0))
+    stems=[]; plumes=[]
     for i in range(16):
-        x=random.uniform(-500,500); y=random.uniform(-500,500)
-        r=cq.Workplane("XY").rect(20,20).extrude(random.uniform(2000,2500)).translate((x,y,0))
-        stems=r if stems is None else stems.union(r)
-    p.append((stems, NL_REED))
-    heads=None; random.seed(7)
-    for i in range(16):
-        x=random.uniform(-500,500); y=random.uniform(-500,500)
-        h=random.uniform(2000,2500)
-        hd=cq.Workplane("XY").rect(45,45).workplane(offset=350).rect(8,8).loft().translate((x,y,h))
-        heads=hd if heads is None else heads.union(hd)
-    p.append((heads, REED_HEAD))
+        az=random.uniform(0,360); rb=random.uniform(0,320)
+        bx=rb*math.cos(math.radians(az)); by=rb*math.sin(math.radians(az))
+        tilt=3+14*rb/320+random.uniform(-3,3)                           # outer stems lean further
+        L=random.uniform(1900,2550)
+        stem=cq.Workplane("XY").rect(36,36).workplane(offset=L).rect(12,12).loft().val()
+        stems.append(place(stem,bx,by,az,tilt))
+        plume=cq.Workplane("XY").rect(95,50).workplane(offset=480).rect(16,12).loft().val()
+        plume=plume.rotate((0,0,0),(0,1,0),35).translate((0,0,L-40))      # nods outward
+        plumes.append(place(plume,bx,by,az,tilt))
+        if i%4!=3:                                                      # a blade off three stems in four
+            h=random.uniform(450,1300); rise=random.uniform(55,70); spin=random.uniform(-60,60)
+            ex,ez=0.0,h
+            for seg,(bl,w,elev) in enumerate([(450,55,rise),(420,40,rise-75)]):  # rises, then arches over
+                blade=box(bl,w,8,(bl/2,0,0)).rotate((0,0,0),(0,1,0),-elev).translate((ex,0,ez))
+                ex+=bl*math.cos(math.radians(elev)); ez+=bl*math.sin(math.radians(elev))
+                stems.append(place(blade.rotate((0,0,0),(0,0,1),spin),bx,by,az,tilt))
+    p=[(cq.Compound.makeCompound(stems), NL_REED), (cq.Compound.makeCompound(plumes), REED_HEAD)]
     return "e","H 2500mm (reed bed clump)",p
 
 def e12():  # pollarded willow 5m

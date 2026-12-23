@@ -1073,17 +1073,17 @@
     },
     "e11-reed-bed-clump": {
       "path": "public/assets/scenery/tier-e/e11-reed-bed-clump.glb",
-      "bytesBefore": 107260,
-      "bytesAfter": 105232,
-      "trianglesBefore": 396,
-      "trianglesAfter": 396,
+      "bytesBefore": 189048,
+      "bytesAfter": 12972,
+      "trianglesBefore": 672,
+      "trianglesAfter": 672,
       "bounds": [
-        -475.9173278808594,
-        -1.0000863120496542e-13,
-        -380.96844482421824,
-        338.6263732910156,
-        2838.1274414062495,
-        462.89883422851597
+        -1232.5098876953125,
+        -5.599666595458935,
+        -996.9880981445306,
+        1060.2066650390625,
+        2820.7976074218745,
+        1146.9155273437505
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -7000,17 +7000,17 @@
     },
     "e11-reed-bed-clump.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
-      "bytesBefore": 109560,
-      "bytesAfter": 105648,
-      "trianglesBefore": 520,
-      "trianglesAfter": 520,
+      "bytesBefore": 190752,
+      "bytesAfter": 13348,
+      "trianglesBefore": 764,
+      "trianglesAfter": 764,
       "bounds": [
-        -475.9173278808594,
-        -1.0000863120496542e-13,
-        -380.96844482421824,
-        338.6263732910156,
-        2838.1274414062495,
-        462.89883422851597
+        -1232.5098876953125,
+        -5.599666595458935,
+        -996.9880981445306,
+        1060.2066650390625,
+        2820.7976074218745,
+        1146.9155273437505
       ],
       "simplified": false,
       "boundsDrift": 0
