@@ -69,6 +69,7 @@ export const SPECIES = {
   'e27-live-oak': { limbs: 6, spread: 0.95, tropism: -0.05, trunkShare: 0.2, trunkRadius: 0.55, tiles: small },
   'e28-mediterranean-stone-pine': { limbs: 7, spread: 0.6, tropism: 0.35, trunkShare: 0.6, depth: 3, tiles: needle },
   // Rain tree: a short trunk forking low into many near-level limbs, a wide flat-topped dome.
+  'e34-river-red-gum': { limbs: 5, spread: 0.8, tropism: 0.05, trunkShare: 0.4, trunkRadius: 0.5, depth: 3, tiles: small },
   'e32-rain-tree': { limbs: 8, spread: 1.0, tropism: -0.08, trunkShare: 0.25, trunkRadius: 0.55, tiles: broad },
   'e33-douglas-fir': { limbs: 14, spread: 0.3, tropism: -0.12, trunkShare: 0.2, excurrent: true, depth: 3, tiles: needle },
   'e29-olive': { limbs: 4, spread: 0.7, tropism: 0.1, trunkShare: 0.3, trunkRadius: 0.3, depth: 3, tiles: small },

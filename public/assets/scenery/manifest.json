@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13574120,
+  "totalBytes": 13606896,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3435,6 +3435,38 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e33-douglas-fir.far.glb",
+        "bytes": 2500,
+        "triangles": 26
+      }
+    },
+    "e34-river-red-gum": {
+      "path": "assets/scenery/tier-e/e34-river-red-gum.glb",
+      "bytes": 32776,
+      "triangles": 3080,
+      "compressed": true,
+      "footprint": {
+        "minX": -7.79,
+        "maxX": 7.7337,
+        "minZ": -6.4194,
+        "maxZ": 6.8141,
+        "extentX": 15.5238,
+        "extentZ": 13.2335,
+        "radius": 7.7619,
+        "centreX": -0.0281,
+        "centreZ": 0.1974
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e34-river-red-gum.lod1.glb",
+        "bytes": 22200,
+        "triangles": 1078
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e34-river-red-gum.lod0_hq.glb",
+        "bytes": 263056,
+        "triangles": 31996
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e34-river-red-gum.far.glb",
         "bytes": 2500,
         "triangles": 26
       }
