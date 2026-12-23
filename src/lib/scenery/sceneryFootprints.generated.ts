@@ -251,7 +251,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'r-123-alster-brick-quay-lawn': { minX: -15, maxX: 15, minZ: -0.1007, maxZ: 10.1995, extentX: 30, extentZ: 10.3002, radius: 15, centreX: 0, centreZ: 5.0494 },
   'r-123-krugkoppel-bridge': { minX: -30.2, maxX: 30.2, minZ: -11.3005, maxZ: 11.3005, extentX: 60.4, extentZ: 22.6009, radius: 30.2, centreX: 0, centreZ: 0 },
   'r-123-white-alster-villa': { minX: -8.4, maxX: 8.4, minZ: -8.1997, maxZ: 6.3997, extentX: 16.8, extentZ: 14.5994, radius: 8.4, centreX: 0, centreZ: -0.9 },
-  'r-124-alster-brick-arch-bridge': { minX: -22.2, maxX: 22.2, minZ: -6.3503, maxZ: 6.3503, extentX: 44.4, extentZ: 12.7006, radius: 22.2, centreX: 0, centreZ: 0 },
+  'r-124-alster-brick-arch-bridge': { minX: -35.2, maxX: 35.25, minZ: -8.6345, maxZ: 8.6345, extentX: 70.45, extentZ: 17.269, radius: 35.225, centreX: 0.025, centreZ: 0 },
   'r-124-alster-quay-wall-jetty': { minX: -10, maxX: 10, minZ: -6, maxZ: 1.5996, extentX: 20, extentZ: 7.5996, radius: 10, centreX: 0, centreZ: -2.2002 },
   'r-124-white-alster-villa': { minX: -8.4, maxX: 8.4, minZ: -8.1997, maxZ: 6.3997, extentX: 16.8, extentZ: 14.5994, radius: 8.4, centreX: 0, centreZ: -0.9 },
   'r-125-charles-brick-arch-bridge': { minX: -30.3, maxX: 30.3, minZ: -6.9723, maxZ: 6.9723, extentX: 60.6, extentZ: 13.9446, radius: 30.3, centreX: 0, centreZ: 0 },

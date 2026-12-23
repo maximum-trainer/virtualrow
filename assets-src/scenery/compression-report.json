@@ -2977,17 +2977,17 @@
     },
     "r-124-alster-brick-arch-bridge": {
       "path": "public/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
-      "bytesBefore": 32496,
-      "bytesAfter": 6088,
-      "trianglesBefore": 1096,
-      "trianglesAfter": 894,
+      "bytesBefore": 723744,
+      "bytesAfter": 31204,
+      "trianglesBefore": 3724,
+      "trianglesAfter": 3076,
       "bounds": [
-        -22200,
-        0,
-        -6350,
-        22200,
-        12700,
-        6350
+        -35200,
+        -700.0000000000015,
+        -8636.373046874998,
+        35250,
+        11675,
+        8636.373046874998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8804,17 +8804,17 @@
     },
     "r-124-alster-brick-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 284512,
-      "bytesAfter": 53736,
-      "trianglesBefore": 3754,
-      "trianglesAfter": 3754,
+      "bytesBefore": 831512,
+      "bytesAfter": 50340,
+      "trianglesBefore": 7400,
+      "trianglesAfter": 7400,
       "bounds": [
-        -22200,
-        0.3889501094818115,
-        -6350.31005859375,
-        22200,
-        12699.408203125,
-        6350.31005859375
+        -35200,
+        -700.0000000000015,
+        -8636.373046874998,
+        35250,
+        11675,
+        8636.373046874998
       ],
       "simplified": false,
       "boundsDrift": 0

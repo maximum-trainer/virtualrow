@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9426264,
+  "totalBytes": 9445376,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6555,40 +6555,50 @@
     },
     "r-124-alster-brick-arch-bridge": {
       "path": "assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
-      "bytes": 17360,
-      "triangles": 894,
+      "bytes": 36472,
+      "triangles": 3076,
       "compressed": true,
       "footprint": {
-        "minX": -22.2,
-        "maxX": 22.2,
-        "minZ": -6.3503,
-        "maxZ": 6.3503,
-        "extentX": 44.4,
-        "extentZ": 12.7006,
-        "radius": 22.2,
-        "centreX": 0,
+        "minX": -35.2,
+        "maxX": 35.25,
+        "minZ": -8.6345,
+        "maxZ": 8.6345,
+        "extentX": 70.45,
+        "extentZ": 17.269,
+        "radius": 35.225,
+        "centreX": 0.025,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -22.2,
-        "length": 44.4,
+        "start": -35.2,
+        "length": 70.45,
         "openings": [
+          {
+            "centre": -20.95,
+            "width": 2.5,
+            "underside": 2.98
+          },
           {
             "centre": -0.2,
             "width": 9,
-            "underside": 3.63
+            "underside": 3.34
+          },
+          {
+            "centre": 20.8,
+            "width": 3,
+            "underside": 2.98
           }
         ],
         "deck": [
-          6.9,
-          6.9
+          6.4,
+          6.4
         ]
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.lod0_hq.glb",
-        "bytes": 63368,
-        "triangles": 3754
+        "bytes": 58280,
+        "triangles": 7400
       }
     },
     "r-124-alster-quay-wall-jetty": {

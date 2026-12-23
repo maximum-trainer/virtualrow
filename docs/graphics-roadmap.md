@@ -4184,3 +4184,11 @@ and an 8 m path arch at each end, clinker spandrels (#956256), sandstone
 rings, string course and coping (#E6E0D4), a clinker parapet with sandstone
 posts, corner pylons and lamps; same 60 m envelope, existing swatches.
 Lab kk2: placed at 1.54x, GPU 1.5-2.5 ms.
+The Alster brick arch (r-124), swapped for a generic c02 because the 44 m
+kit could not reach banks 22 m and 51 m away, is rebuilt at the river's
+width, 70 m (3724 tris): three segmental arches (14/22/14 m) on
+sandstone-footed piers with rounded cutwaters, clinker spandrels,
+sandstone rings and string course, an iron railing on a sandstone plinth,
+lamps over the piers. Its real identity is open (Rathenaubrücke 106 m,
+Metzgerbrücke 179 m from the anchor). Lab aa: placed at 1.67x, course 124
+now draws both its landmark bridges; GPU 2.9-3.2 ms in that dense frame.
