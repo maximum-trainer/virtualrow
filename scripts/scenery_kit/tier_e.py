@@ -115,10 +115,31 @@ def e01():  # london plane 22m
     p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_FOL))
     return "e","H 22000mm (London plane)",p
 
+def _willow_crown(colour):
+    # A weeping willow is a dome with a curtain hanging from its rim almost
+    # to the water; the two ellipsoids it was read as a round blob
+    # (silhouette, 2026-12-23). Sixteen overlapping tapered eight-sided
+    # drapes, wide at the rim and flaring a little outward, alternate in
+    # length for a scalloped hem; ~30 triangles each, against ~800 for an
+    # ellipsoid.
+    parts=[]
+    n=16
+    for i in range(n):
+        az=i*360.0/n
+        length=6800 if i%2==0 else 6000
+        taper=math.degrees(math.atan((1300-750)/length))
+        drape=cq.Workplane("XY").polygon(8,2600).extrude(length,taper=taper).val()
+        drape=drape.rotate((0,0,0),(1,0,0),180)                          # wide end up, hanging down
+        drape=drape.rotate((0,0,0),(0,1,0),-4)                           # flare the hem a little outward (+X)
+        drape=drape.translate((4700,0,8400)).rotate((0,0,0),(0,0,1),az)
+        parts.append(drape)
+    # The dome on its own: inside one compound with the drapes it was
+    # tessellated as coarsely as the whole crown.
+    return [(ellipsoid(5600,5600,3000,(0,0,8400)), colour), (cq.Compound.makeCompound(parts), colour)]
+
 def e02():  # weeping willow 14m
     p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: trunk top meets crown bottom
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_FOL))       # broad crown
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_FOL))       # drooping skirt
+    p.extend(_willow_crown(WIL_FOL))
     return "e","H 14000mm (weeping willow)",p
 
 def e03():  # lombardy poplar 26m
@@ -366,8 +387,7 @@ def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
     p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_TWIG))
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_TWIG))
+    p.extend(_willow_crown(WIL_TWIG))
     return "e","H 14000mm (weeping willow, bare winter)",p
 
 def e01_autumn():  # London plane 22m (autumn)
@@ -379,8 +399,7 @@ def e01_autumn():  # London plane 22m (autumn)
 
 def e02_autumn():  # Weeping willow 14m (autumn)
     p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_AUT))
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_AUT))
+    p.extend(_willow_crown(WIL_AUT))
     return "e","H 14000mm (weeping willow, autumn)",p
 
 def e03_autumn():  # Lombardy poplar 26m (autumn)

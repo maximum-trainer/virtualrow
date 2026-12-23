@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13666632,
+  "totalBytes": 13661792,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -2256,65 +2256,55 @@
     },
     "e02-weeping-willow-autumn": {
       "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytes": 21080,
-      "triangles": 1672,
+      "bytes": 18984,
+      "triangles": 1312,
       "compressed": true,
       "footprint": {
-        "minX": -6.9963,
-        "maxX": 7.1851,
-        "minZ": -6.8916,
-        "maxZ": 6.7514,
-        "extentX": 14.1814,
-        "extentZ": 13.643,
-        "radius": 7.0907,
-        "centreX": 0.0944,
-        "centreZ": -0.0701
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod1.glb",
-        "bytes": 14508,
-        "triangles": 546
+        "minX": -6.4862,
+        "maxX": 6.6288,
+        "minZ": -6.2736,
+        "maxZ": 6.2489,
+        "extentX": 13.1149,
+        "extentZ": 12.5225,
+        "radius": 6.5575,
+        "centreX": 0.0713,
+        "centreZ": -0.0124
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-        "bytes": 183400,
-        "triangles": 16854
+        "bytes": 178212,
+        "triangles": 15976
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.far.glb",
-        "bytes": 2524,
+        "bytes": 2532,
         "triangles": 26
       }
     },
     "e02-weeping-willow": {
       "path": "assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytes": 20912,
-      "triangles": 1672,
+      "bytes": 18976,
+      "triangles": 1312,
       "compressed": true,
       "footprint": {
-        "minX": -7.3083,
-        "maxX": 6.826,
-        "minZ": -7.0269,
-        "maxZ": 7.1942,
-        "extentX": 14.1342,
-        "extentZ": 14.221,
-        "radius": 7.1105,
-        "centreX": -0.2411,
-        "centreZ": 0.0837
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-e/e02-weeping-willow.lod1.glb",
-        "bytes": 14220,
-        "triangles": 546
+        "minX": -6.4765,
+        "maxX": 6.6838,
+        "minZ": -6.3231,
+        "maxZ": 6.4757,
+        "extentX": 13.1603,
+        "extentZ": 12.7988,
+        "radius": 6.5801,
+        "centreX": 0.1036,
+        "centreZ": 0.0763
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-        "bytes": 183336,
-        "triangles": 16920
+        "bytes": 178560,
+        "triangles": 16050
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.far.glb",
-        "bytes": 2528,
+        "bytes": 2532,
         "triangles": 26
       }
     },
@@ -3141,29 +3131,24 @@
     },
     "e22-weeping-willow-bare-winter": {
       "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytes": 16984,
-      "triangles": 1900,
+      "bytes": 16176,
+      "triangles": 1680,
       "compressed": true,
       "footprint": {
-        "minX": -6.8,
-        "maxX": 6.7949,
-        "minZ": -6.7949,
-        "maxZ": 6.7949,
-        "extentX": 13.5949,
-        "extentZ": 13.5899,
-        "radius": 6.7974,
-        "centreX": -0.0026,
+        "minX": -5.9968,
+        "maxX": 5.9968,
+        "minZ": -5.9968,
+        "maxZ": 5.9968,
+        "extentX": 11.9937,
+        "extentZ": 11.9937,
+        "radius": 5.9968,
+        "centreX": 0,
         "centreZ": 0
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod1.glb",
-        "bytes": 9628,
-        "triangles": 594
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-        "bytes": 222968,
-        "triangles": 30072
+        "bytes": 184812,
+        "triangles": 20392
       }
     },
     "e24-american-sycamore-autumn": {
