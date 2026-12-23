@@ -1,0 +1,47 @@
+// `regional-roofs` — the commonest kit homes under their region's roof forms.
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REGIONAL_ROOF_WEIGHTS, ROOF_FORMS, ROOF_VARIANT_BASES, roofFormFor, roofVariantId } from '../regionalRoofs';
+import { TREE_CLIMATES } from '../treeClimate';
+
+const share = (climate: Parameters<typeof roofFormFor>[0], form: string) =>
+  Array.from({ length: 4000 }, (_, id) => roofFormFor(climate, id)).filter((f) => f === form).length / 4000;
+
+describe('roofFormFor', () => {
+  it('follows each climate\'s weights', () => {
+    expect(share('mediterranean', 'low')).toBeCloseTo(6 / 8, 1);
+    expect(share('continental', 'steep')).toBeCloseTo(4 / 9, 1);
+    expect(share('australia', 'hip')).toBeCloseTo(5 / 7, 1);
+    expect(share('mediterranean', 'gambrel')).toBe(0);
+  });
+
+  it('only picks forms its climate names, for every climate, and is stable per building', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...TREE_CLIMATES), fc.integer({ min: 0, max: 2 ** 31 }), (climate, id) => {
+        const f = roofFormFor(climate, id);
+        expect((REGIONAL_ROOF_WEIGHTS[climate][f] ?? 0) > 0).toBe(true);
+        expect(roofFormFor(climate, id)).toBe(f);
+      }),
+    );
+  });
+
+  it('takes a tagged roof:shape', () => {
+    expect(roofFormFor('mediterranean', 1, 'gabled')).toBe('gable');
+    expect(roofFormFor('oceanic', 1, 'hipped')).toBe('hip');
+    expect(roofFormFor('oceanic', 1, 'Gambrel')).toBe('gambrel');
+    expect(['gable', 'hip', 'steep', 'gambrel']).toContain(roofFormFor('oceanic', 1, 'skillion'));
+  });
+});
+
+describe('roofVariantId', () => {
+  it('names a variant only for the homes that have them, and every one is in the kit', () => {
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/scenery/manifest.json'), 'utf8')) as { models: Record<string, unknown> };
+    for (const base of ROOF_VARIANT_BASES) {
+      for (const form of ROOF_FORMS) expect(manifest.models[roofVariantId(base, form)]).toBeDefined();
+    }
+    expect(roofVariantId('d-osm-house-small', 'gable')).toBe('d-osm-house-small');
+    expect(roofVariantId('d-osm-church-small', 'hip')).toBe('d-osm-church-small');
+  });
+});

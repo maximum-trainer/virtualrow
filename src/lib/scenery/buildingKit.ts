@@ -39,6 +39,8 @@ import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, R
 import { buildingIdFor, hashBuildingId, osmColourTint } from './buildingPalette';
 import { facadeFromOsm, kitMaterialFor, packKitMaterial } from './buildingMaterials';
 import { regionalLookFor, type BuildingStyle } from './regionalBuildings';
+import { roofFormFor, roofVariantId } from './regionalRoofs';
+import type { TreeClimate } from './treeClimate';
 import { visitNearSegments } from './courseIndex';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
@@ -165,6 +167,8 @@ export interface BuildingKitOptions {
   style?: BuildingStyle | null;
   /** `building-variety` — about half turned end for end, untagged heights ±{@link VARIETY_HEIGHT}. */
   variety?: boolean;
+  /** `regional-roofs` — the course's climate: a single small home takes one of its roof forms. */
+  roofs?: TreeClimate | null;
 }
 
 /** `building-variety` — the share an untagged building's height varies either way. */
@@ -179,6 +183,7 @@ export const buildingSpecToKitInstance = (
     terraces: options.terraces === true,
     style: options.style ?? null,
     variety: options.variety === true,
+    roofs: options.roofs ?? null,
     repeat: false,
   });
   return { assetId, instance: instances[0]! };
@@ -224,7 +229,11 @@ export const buildingSpecToKitInstances = (
       : { count: 1, rows: 1, turn: false };
   const halfAlong = row.turn ? spec.halfDepth : spec.halfWidth;
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
-  const assetId = built ? terraceId(key.assetId, row.count, row.rows) : key.assetId;
+  const single = row.count * row.rows === 1;
+  // `regional-roofs` — a home standing alone wears its region's roof; a
+  // terrace row keeps the kit's gable, so its copies still line up.
+  const roofed = options.roofs && single ? roofVariantId(key.assetId, roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape)) : key.assetId;
+  const assetId = single ? roofed : built ? terraceId(key.assetId, row.count, row.rows) : key.assetId;
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;

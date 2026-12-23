@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { OSM_BUILDING_KIT_IDS } from '../osmBuildingKit';
+import { ROOF_FORMS, ROOF_VARIANT_BASES, roofVariantId } from '../regionalRoofs';
 import rawManifest from '../../../../public/assets/scenery/manifest.json';
 import type { SceneryManifest } from '../../utils/sceneryManifest';
 
@@ -26,7 +27,9 @@ describe('osmBuildingKit <-> tier-d-osm/ (#890 FR3)', () => {
       .filter((f) => f.endsWith('.glb') && !f.endsWith('.lod1.glb') && !f.endsWith('.lod0_hq.glb') && !f.endsWith('.far.glb'))
       .map((f) => f.replace(/\.glb$/, ''))
       .sort();
-    expect(files).toEqual([...OSM_BUILDING_KIT_IDS].sort());
+    // `regional-roofs` — and the roof-form variants of the commonest homes.
+    const variants = [...ROOF_VARIANT_BASES].flatMap((base) => ROOF_FORMS.map((f) => roofVariantId(base, f))).filter((id) => !OSM_BUILDING_KIT_IDS.includes(id));
+    expect(files).toEqual([...OSM_BUILDING_KIT_IDS, ...variants].sort());
   });
 
   it('lists every kit id in the scenery manifest, under tier-d-osm/', () => {

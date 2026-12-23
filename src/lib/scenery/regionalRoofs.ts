@@ -1,0 +1,70 @@
+/**
+ * `regional-roofs` (docs/graphics-roadmap.md) — the two commonest OSM-kit
+ * homes (`d-osm-house-small`, `d-osm-residential-small`) under their
+ * region's roof forms.
+ *
+ * The kit had one shape per size, so every small home in the world stood
+ * under the same 45-degree gable. The generator now builds four more roofs
+ * on the same walls (`HOME_ROOF_VARIANTS`, scripts/scenery_kit/tier_d_osm.py):
+ * a hip, a low hip with wide eaves, a steep gable with dormers and a
+ * gambrel. Each climate weights them, and a building picks by its id hash;
+ * an OSM `roof:shape` wins where it names one of them. Pure.
+ */
+import { hashBuildingId } from './buildingPalette';
+import type { TreeClimate } from './treeClimate';
+
+export const ROOF_FORMS = ['gable', 'hip', 'low', 'steep', 'gambrel'] as const;
+export type RoofForm = (typeof ROOF_FORMS)[number];
+
+/** The kit homes that have roof variants (`<id>-<form>`; `gable` is the base model). */
+export const ROOF_VARIANT_BASES: ReadonlySet<string> = new Set(['d-osm-house-small', 'd-osm-residential-small']);
+
+type Weights = Readonly<Partial<Record<RoofForm, number>>>;
+
+/** Each climate's roof forms, by weight. */
+export const REGIONAL_ROOF_WEIGHTS: Readonly<Record<TreeClimate, Weights>> = {
+  oceanic: { gable: 5, hip: 2, steep: 1, gambrel: 1 },
+  continental: { steep: 4, gable: 3, hip: 2 },
+  boreal: { gable: 4, steep: 3, gambrel: 1 },
+  mediterranean: { low: 6, hip: 2 },
+  'na-east': { gable: 4, gambrel: 2, hip: 2, steep: 1 },
+  'na-south': { hip: 4, gable: 3, low: 1 },
+  'na-west': { low: 4, hip: 3, gable: 1 },
+  'na-pacific': { gable: 4, hip: 2, steep: 1 },
+  tropical: { low: 4, hip: 4 },
+  australia: { hip: 5, gable: 1, low: 1 },
+  'east-asia': { hip: 4, low: 3 },
+  'southern-africa': { hip: 3, low: 2, gable: 1 },
+  arid: { low: 5, hip: 1 },
+  'south-america': { low: 4, hip: 3 },
+  other: { gable: 3, hip: 2, steep: 1, low: 1, gambrel: 1 },
+};
+
+/** OSM `roof:shape` values that name one of the forms. */
+const ROOF_SHAPE_FORM: Readonly<Record<string, RoofForm>> = {
+  gabled: 'gable',
+  hipped: 'hip',
+  half_hipped: 'hip',
+  pyramidal: 'hip',
+  gambrel: 'gambrel',
+  mansard: 'gambrel',
+};
+
+/** The roof form a home wears: its `roof:shape` tag's, else its region's pick by id. */
+export const roofFormFor = (climate: TreeClimate, id: number, roofShape?: string): RoofForm => {
+  const tagged = roofShape ? ROOF_SHAPE_FORM[roofShape.toLowerCase()] : undefined;
+  if (tagged) return tagged;
+  const weights = REGIONAL_ROOF_WEIGHTS[climate];
+  const entries = ROOF_FORMS.map((f) => [f, weights[f] ?? 0] as const).filter(([, w]) => w > 0);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let x = ((hashBuildingId(id ^ 0x68e31da4) % 10007) / 10007) * total;
+  for (const [f, w] of entries) {
+    x -= w;
+    if (x < 0) return f;
+  }
+  return entries[entries.length - 1]![0];
+};
+
+/** The kit model a home of `assetId` draws with under `form`. */
+export const roofVariantId = (assetId: string, form: RoofForm): string =>
+  ROOF_VARIANT_BASES.has(assetId) && form !== 'gable' ? `${assetId}-${form}` : assetId;

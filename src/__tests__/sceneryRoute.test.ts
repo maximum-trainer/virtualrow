@@ -620,6 +620,16 @@ describe('the map built form in the engine route (#765)', () => {
     expect(on.every((i) => (i.regionPaint?.[1] ?? 0) > 0)).toBe(true);
   });
 
+  it('puts the mapped homes under their region\'s roofs (regional-roofs)', () => {
+    const small = (r: ReturnType<typeof toEngineRoute>) => (r?.sceneryGlbs ?? []).map((g) => g.id).filter((id) => /^d-osm-(house|residential)-small/.test(id));
+    const footprints = Array.from({ length: 30 }, (_, i) => ({ kind: 'house', points: sq(40 + i * 15, -100, 3.5) }));
+    const homes = { ...(withBuilt('network') as object), built: { source: 'network', ms: 0, count: 30, data: { footprints, places: [], landmarks: [] } } } as never;
+    const [base, ...rest] = small(toEngineRoute(makeRoute(), null, 'medium', homes));
+    expect(rest).toEqual([]);
+    // The test course is on the equator: low and hipped roofs.
+    expect(small(toEngineRoute(makeRoute(), null, 'medium', homes, { regionalRoofs: true })).sort()).toEqual([`${base}-hip`, `${base}-low`]);
+  });
+
   it('turns and varies the mapped buildings (building-variety)', () => {
     const at = (r: ReturnType<typeof toEngineRoute>) =>
       (r?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-')).flatMap((g) => g.instances).find((i) => i.position[0] === 50 && i.position[2] === -100)!;
