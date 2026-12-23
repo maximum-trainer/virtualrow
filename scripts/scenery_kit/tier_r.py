@@ -926,3 +926,65 @@ def kelly_drive_stone_wall():
     p = _bank_wall(20_000, 250, -1_000, 0, 1_500, (1_500, 1_700, -1_100, 100), (0, 1_400, -9_000, -1_000),
                    DUN_STONE, 500, 1_300, 107)
     return "r/107", "40000 x 10100 x 1700mm (Kelly Drive stone wall)", p
+
+
+FT_WHITE = "#F8F7F3"
+FT_GLASS = "#71838D"
+
+
+def regatta_point_finish_tower():
+    """The Lake Quinsigamond finish tower: a concrete shaft with a switchback
+    stair up its landward face (-Y), a railed balcony on a cantilevered slab
+    and a glazed judges' cabin under an overhanging roof. Old envelope
+    (6.8 m square, 14.1 m to the roof, flag to 17.5 m) and colours."""
+    concrete, white, glass = [], [], []
+    concrete.append(box(3_600, 3_600, 9_950, (0, 0, 4_975)))
+    for z in (3_300, 6_600):
+        white.append(box(3_700, 3_700, 150, (0, 0, z)))
+    for z in (2_300, 5_000, 8_000):
+        glass.append(box(450, 80, 1_300, (0, 1_820, z)))
+        for sx in (-1, 1):
+            glass.append(box(80, 450, 1_300, (sx * 1_820, 0, z)))
+    door = [box(1_000, 100, 2_100, (0, -1_830, 1_650))]
+    concrete.append(box(1_600, 500, 300, (0, -2_050, 150)))
+    # Switchback stair on the landward face: four flights of 14 steps, each
+    # on a concrete stringer, landings at the turns.
+    rise = 9_950 / 4
+    for f in range(4):
+        y = -2_650
+        direction = 1 if f % 2 == 0 else -1
+        x0 = -1_600 * direction
+        z0 = f * rise
+        for k in range(14):
+            x = x0 + direction * (k + 0.5) * 3_200 / 14
+            z = z0 + (k + 1) * rise / 14
+            concrete.append(box(3_200 / 14, 1_000, 160, (x, y, z - 80)))
+        ang = math.degrees(math.atan2(rise, 3_200)) * direction
+        concrete.append(box(3_500, 900, 220, (0, y, z0 + rise / 2 - 260)).rotate((0, y, z0 + rise / 2 - 260),
+                                                                               (0, y + 1, z0 + rise / 2 - 260), -ang))
+        white.append(box(3_500, 50, 50, (0, y - 520, z0 + rise / 2 + 900)).rotate((0, y - 520, z0 + rise / 2 + 900),
+                                                                               (0, y - 519, z0 + rise / 2 + 900), -ang))
+        concrete.append(box(800, 1_200, 200, (x0 + direction * 3_600, y, z0 + rise - 100)))  # the landing
+    # Cantilevered slab, balcony rail with balusters.
+    concrete.append(box(6_000, 6_000, 350, (0, 0, 10_125)))
+    for s in (-1, 1):
+        white.append(box(6_000, 60, 60, (0, s * 2_970, 11_270)))
+        white.append(box(60, 6_000, 60, (s * 2_970, 0, 11_270)))
+        for k in range(9):
+            t = -2_970 + k * 5_940 / 8
+            white.append(box(50, 50, 1_000, (t, s * 2_970, 10_800)))
+            white.append(box(50, 50, 1_000, (s * 2_970, t, 10_800)))
+    # The cabin: a white sill band, the glazing, mullions proud of it.
+    white.append(box(5_000, 5_000, 1_000, (0, 0, 10_800)))
+    glass.append(box(4_900, 4_900, 1_800, (0, 0, 12_200)))
+    for k in range(5):
+        t = -2_450 + k * 1_225
+        for s in (-1, 1):
+            white.append(box(120, 120, 1_800, (t, s * 2_470, 12_200)))
+            white.append(box(120, 120, 1_800, (s * 2_470, t, 12_200)))
+    roof = [box(6_800, 6_800, 300, (0, 0, 13_250)), box(5_400, 5_400, 700, (0, 0, 13_750))]
+    white.append(_frustum(60, 50, 3_400, (2_800, 2_800, 14_100), n=6))
+    flag = [box(1_500, 40, 900, (3_600, 2_800, 17_000))]
+    return "r/116", "6800 x 6800 x 17500mm (Regatta Point finish tower)", [
+        (_compound(concrete), BANK_COPING), (_compound(white), FT_WHITE), (_compound(glass), FT_GLASS),
+        (_compound(door), NEWELL_SLATE), (_compound(roof), CLUB_ROOF), (_compound(flag), CLUB_FLAG)]

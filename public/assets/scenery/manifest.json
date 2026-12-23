@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9331932,
+  "totalBytes": 9348288,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6274,8 +6274,8 @@
     },
     "r-116-regatta-point-finish-tower": {
       "path": "assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
-      "bytes": 15176,
-      "triangles": 268,
+      "bytes": 31532,
+      "triangles": 1796,
       "compressed": true,
       "footprint": {
         "minX": -3.4,
@@ -6290,8 +6290,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.lod0_hq.glb",
-        "bytes": 30680,
-        "triangles": 980
+        "bytes": 31532,
+        "triangles": 1796
       }
     },
     "r-117-donahue-rowing-center": {
