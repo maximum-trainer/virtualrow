@@ -243,6 +243,29 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('landmark-clear: drops the OSM stand-in on a venue model\'s footprint, keeps one elsewhere; off, both stay', () => {
+    const newell = () => [{ id: 'r-153-newell-boathouse' as never, progress: 0.25, side: 'left' as const, kind: 'furniture' as const }];
+    const water = () => ({ left: 30, right: 30 });
+    const probe = placeCourse(input({ extraFurniture: newell, waterEdgesForProgress: water }));
+    const m = probe.sceneryInstanceMats.get('r-153-newell-boathouse')![0]!;
+    releaseTelemetry();
+    const glbs = [{
+      id: 'd-osm-commercial-medium',
+      instances: [
+        { position: [m[12]! + 2, 0, m[14]! - 3] as [number, number, number], rotationY: 0, scale: 1 },
+        { position: [m[12]! + 200, 0, m[14]!] as [number, number, number], rotationY: 0, scale: 1 },
+      ],
+    }];
+    const place = (landmarkClear: boolean) =>
+      placeCourse(input({ extraFurniture: newell, waterEdgesForProgress: water, landmarkClear, opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));
+    expect(place(false).sceneryInstanceMats.get('d-osm-commercial-medium')).toHaveLength(2);
+    releaseTelemetry();
+    const cleared = place(true);
+    expect(cleared.sceneryInstanceMats.get('d-osm-commercial-medium')).toHaveLength(1);
+    expect(cleared.sceneryInstanceMats.get('r-153-newell-boathouse')).toHaveLength(1);
+    releaseTelemetry();
+  });
+
   it('clads an authored kit building in its material with kit-textured, not without', () => {
     const glbs = [{ id: 'd-gb-01-terrace-brick', instances: [{ position: [10, 0, -50] as [number, number, number], rotationY: 0, scale: 1 }] }];
     const plain = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));

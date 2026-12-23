@@ -44,6 +44,7 @@ import type { TelemetryHandles } from './telemetry';
 import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
 import type { CourseRamps } from './courseRamps';
 import { authoredSpansOf, coveredBySpan, isGenericSpan } from '../../scenery/spanCover';
+import { clearBuildingsUnderLandmarks, type LandmarkFootprint } from '../../scenery/landmarkClear';
 
 /** The kit's course models: every scene registers them, whether a route places one or not. */
 export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
@@ -116,6 +117,8 @@ export interface CoursePlacementInput {
   treesOffWater?: boolean;
   /** `kit-textured` — the authored kit buildings wear the material atlas (`KIT_MODEL_MATERIAL`). */
   kitTextured?: boolean;
+  /** `landmark-clear` — no OSM kit building is drawn on a venue model's footprint (`landmarkClear.ts`). */
+  landmarkClear?: boolean;
 }
 
 export interface CoursePlacement {
@@ -235,6 +238,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   // #1194 FR5 — each building's atlas tiles, carried in its paint lane.
   const materialCodes = new Map<Mat4, number>();
   const ASSET_SCALE = 0.001;
+  // `landmark-clear` — the venue models (tier R) placed on the bank, by footprint.
+  const landmarks: LandmarkFootprint[] = [];
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
     // Spans and buoys belong on the water.
@@ -247,6 +252,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       rejectedOnRamps += 1;
       continue;
     }
+    const footprint = place.kind === 'furniture' && place.id.startsWith('r-') ? SCENERY_FOOTPRINTS[place.id] : undefined;
+    if (footprint) landmarks.push({ x: place.position[0], z: place.position[2], radius: footprint.radius * (place.scale ?? 1) });
     const trs = mat4();
     const rot = mat4();
     const t = mat4();
@@ -489,7 +496,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   };
   const sceneryInstanceMats = mergeSceneryInstances([
     courseFurnitureInstanceMats,
-    routeGlbInstanceMats,
+    input.landmarkClear === true ? clearBuildingsUnderLandmarks(routeGlbInstanceMats, landmarks).kept : routeGlbInstanceMats,
   ]);
   return { sceneryInstanceMats, sceneryInstancesFor, ceilingAt, rejectedOnWater };
 };
