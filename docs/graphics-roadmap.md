@@ -4116,3 +4116,6 @@ does, and `water-scatter` / `water-glint-smooth` already balance that view
 by eye (stronger ripple shading made grey lumps there). Score the phone
 shots against portrait or steep-down photos, or crop them to their upper
 two thirds, before reading anything into the gap.
+Done: `gfx:report` scores a portrait frame's realism on its upper two
+thirds (`realismMetrics`). Phone shots 1.08-1.29 -> 0.91-1.09; what is
+left is composition, a thin band of scenery under a tall sky.
