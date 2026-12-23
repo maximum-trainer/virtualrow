@@ -286,9 +286,9 @@ describe('bank detail (bank-detail)', () => {
   it('compiles the flag into the shader as a constant, off when omitted', async () => {
     const { bankFeatureWgsl } = await import('../bank');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(bankFeatureWgsl(undefined)).toBe('const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = false;\n');
-    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toBe('const BANK_DETAIL: bool = true;\nconst BANK_FRINGE: bool = false;\n');
-    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-fringe').flags)).toBe('const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = true;\n');
+    expect(bankFeatureWgsl(undefined)).toMatch(/^const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = false;\nconst GROUND_PHOTO: bool = false;\n/);
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toMatch(/^const BANK_DETAIL: bool = true;\nconst BANK_FRINGE: bool = false;\n/);
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-fringe').flags)).toMatch(/^const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = true;\n/);
     expect(read('bank.ts')).toContain('const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL');
   });
 
@@ -362,3 +362,57 @@ describe('ground-late', () => {
   });
 });
 
+
+// `ground-photo` — a photographic grain map (Poly Haven CC0, built by
+// scripts/build_ground_detail.py) multiplies the bank ground's colour.
+describe('ground photo (ground-photo)', () => {
+  const bank = read('bank.wgsl');
+
+  it('compiles the flag and the detail constants into the shader from groundDetail.ts', async () => {
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const { GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN, GROUND_DETAIL_GAIN } = await import('../../../scenery/groundDetail');
+    const on = bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-photo').flags);
+    expect(on).toContain('const GROUND_PHOTO: bool = true;');
+    expect(on).toContain(`const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};`);
+    expect(on).toContain(`const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};`);
+    expect(on).toContain(`const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};`);
+    expect(on).toContain(`const GROUND_GAIN: f32 = ${GROUND_DETAIL_GAIN};`);
+  });
+
+  it('grains the ground after the detail and before the light, earth at the water and grass beyond', () => {
+    expect(bank).toMatch(/@group\(2\) @binding\(6\) var groundDetail: texture_2d<f32>;/);
+    expect(bank).toMatch(/@group\(2\) @binding\(7\) var groundDetailSampler: sampler;/);
+    const at = bank.indexOf('if (GROUND_PHOTO) {');
+    expect(at).toBeGreaterThan(bank.indexOf('if (BANK_DETAIL) {'));
+    expect(at).toBeLessThan(bank.indexOf('let shaded = col * shade;'));
+    expect(bank).toContain('col = col * groundGrain(mix(fine.y, fine.x, shoreMix), mix(coarse.y, coarse.x, shoreMix));');
+  });
+
+  const texture = () => ({ createView: vi.fn(() => ({ tag: 'detail' })), destroy: vi.fn() }) as unknown as GPUTexture;
+
+  it('binds a stand-in at 6 and 7 and loads nothing with the flag off', async () => {
+    const { device } = makeDevice();
+    const load = vi.fn(() => Promise.resolve(texture()));
+    await createBankPass({ ...opts(device), loadGroundDetail: load });
+    expect(load).not.toHaveBeenCalled();
+    const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number }[] }][] } }).mock.calls;
+    const grass = calls.filter(([d]) => d.entries.some((e) => e.binding === 5));
+    expect(grass.length).toBe(2);
+    for (const [d] of grass) expect(d.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('loads the map with the flag on and rebinds both ground bind groups to it', async () => {
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const { device } = makeDevice();
+    const tex = texture();
+    const load = vi.fn(() => Promise.resolve(tex));
+    await createBankPass({ ...opts(device), graphics: applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-photo').flags, loadGroundDetail: load });
+    expect(load).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number; resource: unknown }[] }][] } }).mock.calls;
+    const rebound = calls.filter(([d]) => d.entries.some((e) => e.binding === 6 && (e.resource as { tag?: string }).tag === 'detail'));
+    expect(rebound.length).toBe(2);
+  });
+});
