@@ -397,7 +397,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
   const none = new Set<string>();
 
   it('loads the fern and hedgerow from their builds while the flag is on, and only them', () => {
-    for (const id of ['f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']) {
+    for (const id of ['f21-boulder-cluster', 'f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']) {
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, true)).toBe('backdrop/plants');
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
     }
@@ -408,7 +408,10 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
     const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
     const built = new Set(readdirSync(join(assets, 'backdrop/plants')));
-    const limits: Record<string, { across: number; tall: number; triangles: number }> = {
+    // sink: how far below the ground a model may reach. Stones are set into
+    // it (the kit's boulders went 40 mm down); plants stand on it.
+    const limits: Record<string, { across: number; tall: number; triangles: number; sink?: number }> = {
+      'f21-boulder-cluster': { across: 2000, tall: 900, triangles: 600, sink: 80 },
       'f25-bramble-scrub': { across: 2300, tall: 1400, triangles: 1200 },
       'f26-fern-clump': { across: 1000, tall: 700, triangles: 500 },
       'f35-hedgerow-section': { across: 6000, tall: 1900, triangles: 1000 },
@@ -426,7 +429,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
         const b = readGlbWorldBounds(bytes)!;
         expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(limit.across + 10);
         expect(b.max[1]!, f).toBeLessThanOrEqual(limit.tall);
-        expect(b.min[1]!, f).toBeGreaterThanOrEqual(-10);
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(-(limit.sink ?? 10));
       }
     }
   });
