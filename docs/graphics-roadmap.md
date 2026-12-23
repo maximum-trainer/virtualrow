@@ -3460,6 +3460,17 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### The authored buildings in the photo atlas (`kit-textured`, 2026-12-23)
+
+The OSM kit buildings and the masonry bridges took the material atlas
+(#1194 FR5); the authored ones did not. `KIT_MODEL_MATERIAL` lists 30
+boathouses, quays, regional tier-d houses and masonry landmarks with the
+material each recipe paints (brick terrace: brick under slate; Dutch canal
+house: brick under tile; panelák: concrete), packed into the paint lane
+the bridges use. Lab kt1: GPU level, no errors, the walls in frame take a
+grain; modest, since those buildings are small in every shot. The flag was
+`planned`; it is now experimental from `low`.
+
 ### A shell's wake, seen rowing (`wake-natural`, 2026-12-23)
 
 Frozen shots never show the wake: the boat stands still. A `GFX_MOTION=1`
