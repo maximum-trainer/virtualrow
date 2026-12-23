@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9164488,
+  "totalBytes": 9265160,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6428,24 +6428,24 @@
     },
     "r-123-alster-brick-quay-lawn": {
       "path": "assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
-      "bytes": 4956,
-      "triangles": 36,
+      "bytes": 37136,
+      "triangles": 2676,
       "compressed": true,
       "footprint": {
         "minX": -15,
         "maxX": 15,
-        "minZ": -0.0995,
+        "minZ": -0.1007,
         "maxZ": 10.1995,
         "extentX": 30,
-        "extentZ": 10.299,
+        "extentZ": 10.3002,
         "radius": 15,
         "centreX": 0,
-        "centreZ": 5.05
+        "centreZ": 5.0494
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.lod0_hq.glb",
-        "bytes": 69896,
-        "triangles": 2666
+        "bytes": 37136,
+        "triangles": 2676
       }
     },
     "r-123-krugkoppel-bridge": {
@@ -6645,24 +6645,24 @@
     },
     "r-125-charles-granite-seawall": {
       "path": "assets/scenery/tier-r/125/r-125-charles-granite-seawall.glb",
-      "bytes": 5508,
-      "triangles": 36,
+      "bytes": 15808,
+      "triangles": 816,
       "compressed": true,
       "footprint": {
         "minX": -10,
         "maxX": 10,
-        "minZ": -0.8496,
+        "minZ": -0.8498,
         "maxZ": 8.7495,
         "extentX": 20,
-        "extentZ": 9.5991,
+        "extentZ": 9.5992,
         "radius": 10,
         "centreX": 0,
-        "centreZ": 3.9499
+        "centreZ": 3.9498
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/125/r-125-charles-granite-seawall.lod0_hq.glb",
-        "bytes": 67712,
-        "triangles": 2498
+        "bytes": 15808,
+        "triangles": 816
       }
     },
     "r-125-harvard-house-bell-tower": {
@@ -7374,24 +7374,24 @@
     },
     "r-149-canal-riprap-revetment": {
       "path": "assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
-      "bytes": 5992,
-      "triangles": 36,
+      "bytes": 41736,
+      "triangles": 3036,
       "compressed": true,
       "footprint": {
         "minX": -20,
         "maxX": 20,
-        "minZ": -2.4996,
+        "minZ": -2.7788,
         "maxZ": 6.0996,
         "extentX": 40,
-        "extentZ": 8.5991,
+        "extentZ": 8.8784,
         "radius": 20,
         "centreX": 0,
-        "centreZ": 1.8
+        "centreZ": 1.6604
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/149/r-149-canal-riprap-revetment.lod0_hq.glb",
-        "bytes": 95312,
-        "triangles": 3338
+        "bytes": 48704,
+        "triangles": 4836
       }
     },
     "r-149-thyro-boathouse": {
@@ -8166,24 +8166,24 @@
     },
     "r-17-vah-stone-revetment": {
       "path": "assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
-      "bytes": 5432,
-      "triangles": 36,
+      "bytes": 27880,
+      "triangles": 1848,
       "compressed": true,
       "footprint": {
         "minX": -15,
         "maxX": 15,
-        "minZ": -1.9995,
+        "minZ": -2.0288,
         "maxZ": 9.7994,
         "extentX": 30,
-        "extentZ": 11.7988,
+        "extentZ": 11.8282,
         "radius": 15,
         "centreX": 0,
-        "centreZ": 3.8999
+        "centreZ": 3.8853
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/17/r-17-vah-stone-revetment.lod0_hq.glb",
-        "bytes": 75520,
-        "triangles": 3156
+        "bytes": 27880,
+        "triangles": 1848
       }
     },
     "r-170-basalt-riprap-canal-bank": {
