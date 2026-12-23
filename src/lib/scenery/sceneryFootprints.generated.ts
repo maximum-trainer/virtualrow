@@ -271,7 +271,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'r-140-timber-beschoeiing-bank': { minX: -10.125, maxX: 10.125, minZ: -0.4236, maxZ: 4.1496, extentX: 20.25, extentZ: 4.5732, radius: 10.125, centreX: 0, centreZ: 1.863 },
   'r-141-marietta-stepped-levee': { minX: -12, maxX: 12, minZ: -3.5996, maxZ: 7.5996, extentX: 24, extentZ: 11.1992, radius: 12, centreX: 0, centreZ: 2 },
   'r-142-charles-granite-edge-grass-bank': { minX: -10, maxX: 10, minZ: -6.1495, maxZ: 5.0004, extentX: 20, extentZ: 11.1499, radius: 10, centreX: 0, centreZ: -0.5746 },
-  'r-142-dunster-house-tower': { minX: -20, maxX: 20, minZ: -8.6, maxZ: 7.5007, extentX: 40, extentZ: 16.1007, radius: 20, centreX: 0, centreZ: -0.5497 },
+  'r-142-dunster-house-tower': { minX: -20.25, maxX: 20.25, minZ: -8.4989, maxZ: 7.2489, extentX: 40.5, extentZ: 15.7479, radius: 20.25, centreX: 0, centreZ: -0.625 },
   'r-142-weeks-footbridge': { minX: -55.05, maxX: 55.05, minZ: -4.5496, maxZ: 4.5496, extentX: 110.1, extentZ: 9.0991, radius: 55.05, centreX: 0, centreZ: 0 },
   'r-143-champlain-canal-riprap-bank': { minX: -10, maxX: 10, minZ: -3.0946, maxZ: 6, extentX: 20, extentZ: 9.0946, radius: 10, centreX: 0, centreZ: 1.4527 },
   'r-143-route-29-schuylerville-bridge': { minX: -29, maxX: 29, minZ: -6.0005, maxZ: 6.0005, extentX: 58, extentZ: 12.0011, radius: 29, centreX: 0, centreZ: 0 },

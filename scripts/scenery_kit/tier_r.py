@@ -29,6 +29,13 @@ import cadquery as cq
 
 from .config import HQ, LOD
 from .palette import (
+    DUN_BRICK,
+    DUN_DARK,
+    DUN_GLASS,
+    DUN_GOLD,
+    DUN_SLATE,
+    DUN_STONE,
+    DUN_WHITE,
     WEEKS_BRICK,
     WEEKS_GLOBE,
     WEEKS_GRANITE,
@@ -36,7 +43,7 @@ from .palette import (
     WEEKS_LIMESTONE,
     WEEKS_STAIN,
 )
-from .core import box
+from .core import _ball, _frustum, box
 
 # ---- Weeks Footbridge measurements (mm) -----------------------------------
 WEEKS_DECK_CROWN = 6300          # walking deck at mid-river
@@ -253,3 +260,130 @@ def weeks_footbridge_166():
     """The same bridge in the venue kit of rownative course 166."""
     _, dims, parts = weeks_footbridge()
     return "r/166", dims, parts
+
+
+# ---- Dunster House (Charles River, Harvard, 1930, Shepley Rutan & Coolidge) --
+# The generated model was a windowless brick box. Georgian Revival: red brick
+# on a limestone base, four storeys of white-framed sash windows, a slate
+# roof with dormers, and over the gate on the river front the clock tower
+# after Tom Tower (Christ Church, Oxford): brick shaft, clock, an octagonal
+# white lantern and a red ogee dome. The kit's envelope is kept (40 m along
+# the river, 14 m deep, 40.5 m to the vane) so the venue anchor still fits.
+# X along the front, +Y toward the river, Z up; mm.
+DUN_HALF = 20_000
+DUN_DEPTH = 14_000
+DUN_EAVES = 15_600
+DUN_TOWER = 7_200            # tower shaft, square
+DUN_TOWER_FRONT = 8_250      # tower face, proud of the river front
+DUN_TOWER_TOP = 28_000
+
+
+def _dun_window(glass, frame, w, h, x, y, z, axis):
+    """A sash window on a wall facing +/-`axis`: glass, white frame, a sill and a
+    meeting rail, standing off the brick at (x, y, z)."""
+    s = 1 if (y if axis == "y" else x) >= 0 else -1
+
+    def b(wd, dp, ht, along, out, up):
+        if axis == "y":
+            return box(wd, dp, ht, (x + along, y + s * out, z + up))
+        return box(dp, wd, ht, (x + s * out, y + along, z + up))
+
+    glass.append(b(w, 40, h, 0, 30, 0))
+    frame.extend([
+        b(w + 220, 70, 110, 0, 35, h / 2 + 55),
+        b(w + 300, 160, 100, 0, 80, -h / 2 - 50),
+        b(110, 70, h, -w / 2 - 55, 35, 0),
+        b(110, 70, h, w / 2 + 55, 35, 0),
+        b(w, 60, 60, 0, 50, 0),
+    ])
+
+
+def dunster_house():
+    p = []
+    glass, frame, stone, brick, dark, white = [], [], [], [], [], []
+    H, D = DUN_HALF, DUN_DEPTH / 2
+
+    brick.append(box(2 * H, 2 * D, DUN_EAVES, (0, 0, DUN_EAVES / 2)))
+    stone.append(box(2 * H + 200, 2 * D + 200, 1_200, (0, 0, 600)))         # base
+    stone.append(box(2 * H + 100, 2 * D + 100, 250, (0, 0, 4_400)))         # string course
+    white.append(box(2 * H + 500, 2 * D + 500, 500, (0, 0, DUN_EAVES + 250)))  # cornice
+
+    # Hipped slate roof with a dormer every 5 m on both slopes.
+    roof = (cq.Workplane("XY").workplane(offset=DUN_EAVES + 500).rect(2 * H + 400, 2 * D + 400)
+            .workplane(offset=5_000).rect(2 * H - 13_000, 400).loft().val())
+    p.append((roof, DUN_SLATE))
+    slate = []
+    for x in range(-15_000, 15_001, 5_000):
+        if abs(x) < 4_000:
+            continue
+        for sy in (-1, 1):
+            white.append(box(1_700, 1_800, 1_900, (x, sy * 5_300, 17_300)))
+            slate.append(box(2_000, 2_100, 250, (x, sy * 5_300, 18_350)))
+            _dun_window(glass, frame, 1_000, 1_200, x, sy * 6_200, 17_200, "y")
+    p.append((_compound(slate), DUN_SLATE))
+
+    # Sash windows: four storeys, a bay every 3 m; the tower stands in the middle of the river front.
+    rows = ((2_850, 2_200), (6_550, 2_100), (10_150, 2_100), (13_550, 1_700))
+    for z, h in rows:
+        for i in range(13):
+            x = -18_000 + 3_000 * i
+            _dun_window(glass, frame, 1_250, h, x, -D, z, "y")
+            if abs(x) > 4_600:
+                _dun_window(glass, frame, 1_250, h, x, D, z, "y")
+        for y in (-4_000, 0, 4_000):
+            for sx in (-1, 1):
+                _dun_window(glass, frame, 1_250, h, sx * H, y, z, "x")
+
+    # The tower over the gate: brick shaft, stone quoins and bands.
+    tc = DUN_TOWER_FRONT - DUN_TOWER / 2
+    brick.append(box(DUN_TOWER, DUN_TOWER, DUN_TOWER_TOP, (0, tc, DUN_TOWER_TOP / 2)))
+    for sx in (-1, 1):
+        for y in (DUN_TOWER_FRONT - 250, tc - DUN_TOWER / 2 + 250):
+            stone.append(box(560, 560, DUN_TOWER_TOP - 1_200, (sx * (DUN_TOWER / 2 - 250), y, (DUN_TOWER_TOP + 1_200) / 2)))
+    for z in (DUN_EAVES + 250, 20_600, DUN_TOWER_TOP - 300):
+        stone.append(box(DUN_TOWER + 300, DUN_TOWER + 300, 400, (0, tc, z)))
+    # Gate: a dark opening in a stone surround; one window to each storey above.
+    stone.append(box(4_300, 160, 5_500, (0, DUN_TOWER_FRONT + 40, 2_750)))
+    dark.append(box(3_100, 200, 4_600, (0, DUN_TOWER_FRONT + 70, 2_300)))
+    for z, h in rows[1:]:
+        _dun_window(glass, frame, 1_400, h, 0, DUN_TOWER_FRONT, z, "y")
+    _dun_window(glass, frame, 1_400, 2_800, 0, DUN_TOWER_FRONT, 18_200, "y")
+    # Clock faces on the three sides seen from the water.
+    for axis, x, y in (("y", 0, DUN_TOWER_FRONT), ("x", -DUN_TOWER / 2, tc), ("x", DUN_TOWER / 2, tc)):
+        d = (0, 1, 0) if axis == "y" else ((1, 0, 0) if x > 0 else (-1, 0, 0))
+        white.append(_frustum(1_500, 1_500, 120, (x, y, 24_200), d, n=24))
+        cx, cy = x + d[0] * 140, y + d[1] * 140
+        if axis == "y":
+            dark.extend([box(130, 60, 1_100, (cx, cy, 24_600)), box(800, 60, 130, (cx + 350, cy, 24_200))])
+        else:
+            dark.extend([box(60, 130, 1_100, (cx, cy, 24_600)), box(60, 800, 130, (cx, cy + 350, 24_200))])
+    white.append(box(DUN_TOWER + 500, DUN_TOWER + 500, 700, (0, tc, DUN_TOWER_TOP + 350)))   # balustrade
+
+    # Octagonal lantern with dark openings, a cornice, the red ogee dome, a cupola and the vane.
+    z = DUN_TOWER_TOP + 700
+    white.append(_frustum(3_000, 3_000, 4_800, (0, tc, z), n=8))
+    for k in range(8):
+        a = math.pi / 8 + k * math.pi / 4
+        r = 3_000 * math.cos(math.pi / 8) + 40
+        op = box(1_300, 160, 3_000, (0, 0, 0)).rotate((0, 0, 0), (0, 0, 1), math.degrees(a) - 90)
+        dark.append(op.translate((r * math.cos(a), tc + r * math.sin(a), z + 2_300)))
+    z += 4_800
+    white.append(_frustum(3_350, 3_350, 350, (0, tc, z), n=8))
+    z += 350
+    dome = []
+    for r0, r1, h in ((3_150, 2_950, 700), (2_950, 2_200, 1_100), (2_200, 1_050, 1_200), (1_050, 420, 900)):
+        dome.append(_frustum(r0, r1, h, (0, tc, z), n=8))
+        z += h
+    p.append((_compound(dome), DUN_BRICK))
+    white.append(_frustum(450, 450, 1_000, (0, tc, z), n=8))
+    z += 1_000
+    gold = [_frustum(520, 80, 700, (0, tc, z), n=8), _ball(260, 0, tc, z + 950), _frustum(45, 45, 650, (0, tc, z + 1_100), n=6)]
+    p.append((_compound(gold), DUN_GOLD))
+
+    p.append((_compound(brick), DUN_BRICK))
+    p.append((_compound(stone), DUN_STONE))
+    p.append((_compound(white), DUN_WHITE))
+    p.append((_compound(frame), DUN_WHITE))
+    p.append((_compound(glass), DUN_GLASS))
+    p.append((_compound(dark), DUN_DARK))
+    return "r/142", "40000 x 16250 x 40500mm (Dunster House, river front)", p

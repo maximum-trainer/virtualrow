@@ -3317,17 +3317,17 @@
     },
     "r-142-dunster-house-tower": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytesBefore": 30752,
-      "bytesAfter": 7252,
-      "trianglesBefore": 963,
-      "trianglesAfter": 874,
+      "bytesBefore": 3066692,
+      "bytesAfter": 113212,
+      "trianglesBefore": 11060,
+      "trianglesAfter": 11040,
       "bounds": [
-        -20000,
-        0,
-        -8600,
-        20000,
-        40500,
-        7500
+        -20250,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
+        20250,
+        40499.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -9042,17 +9042,17 @@
     },
     "r-142-dunster-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-      "bytesBefore": 899784,
-      "bytesAfter": 176840,
-      "trianglesBefore": 12272,
-      "trianglesAfter": 12272,
+      "bytesBefore": 3071344,
+      "bytesAfter": 114296,
+      "trianglesBefore": 11300,
+      "trianglesAfter": 11300,
       "bounds": [
-        -20070,
-        0.762939453125,
-        -8600,
-        20070,
-        40501.19140625,
-        7531.201171875
+        -20250,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
+        20250,
+        40499.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
