@@ -201,6 +201,8 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'g10-observation-tower': { minX: -5.0934, maxX: 5.0997, minZ: -5.0984, maxZ: 5.0984, extentX: 10.1931, extentZ: 10.1968, radius: 5.0984, centreX: 0.0032, centreZ: 0 },
   'g11-water-tower-masonry': { minX: -5.25, maxX: 5.25, minZ: -5.25, maxZ: 5.25, extentX: 10.5, extentZ: 10.5, radius: 5.25, centreX: 0, centreZ: 0 },
   'g12-islet-sandy-scrub': { minX: -15.4, maxX: 15.4, minZ: -7.9, maxZ: 7.8971, extentX: 30.8, extentZ: 15.7971, radius: 15.4, centreX: 0, centreZ: -0.0015 },
+  'g13-industrial-chimney': { minX: -3.2, maxX: 3.2, minZ: -3.2, maxZ: 3.2, extentX: 6.4, extentZ: 6.4, radius: 3.2, centreX: 0, centreZ: 0 },
+  'g14-radio-mast': { minX: -35.391, maxX: 35.391, minZ: -40.751, maxZ: 20.751, extentX: 70.782, extentZ: 61.502, radius: 35.391, centreX: 0, centreZ: -10 },
   'l-barnes-railway-bridge': { minX: -30, maxX: 30, minZ: -4.5997, maxZ: 13.9507, extentX: 60, extentZ: 18.5505, radius: 30, centreX: 0, centreZ: 4.6755 },
   'l-fremont-bridge': { minX: -21.2168, maxX: 21.2168, minZ: -4.6, maxZ: 4.6, extentX: 42.4337, extentZ: 9.2, radius: 21.2168, centreX: 0, centreZ: 0 },
   'l-ponte-isabella': { minX: -35, maxX: 35, minZ: -5.6403, maxZ: 5.6403, extentX: 70, extentZ: 11.2807, radius: 35, centreX: 0, centreZ: 0 },

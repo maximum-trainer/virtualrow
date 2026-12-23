@@ -95,6 +95,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'canopy-depth',
   'ring-townscape',
   'skyline-heights',
+  'landmark-kit',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -691,6 +692,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'landmark-kit': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A mapped chimney is a brick works chimney and a radio mast a guyed red-and-white lattice, instead of an observation tower with a viewing deck and a power pylon with cross-arms',
+  },
   'skyline-heights': {
     minTier: 'basic',
     phase: 2,
@@ -893,6 +900,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'canopy-depth': partial['canopy-depth'] === true,
   'ring-townscape': partial['ring-townscape'] === true,
   'skyline-heights': partial['skyline-heights'] === true,
+  'landmark-kit': partial['landmark-kit'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

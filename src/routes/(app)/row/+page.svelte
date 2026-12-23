@@ -351,6 +351,7 @@
     townFurniture: graphicsFlags()['town-furniture'],
     townscapeRing: graphicsFlags()['ring-townscape'],
     skylineHeights: graphicsFlags()['skyline-heights'],
+    landmarkKit: graphicsFlags()['landmark-kit'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

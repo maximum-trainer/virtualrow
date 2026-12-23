@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILT_NEAR_M,
+  LANDMARK_KIT_MODELS,
   LANDMARK_MODELS,
   SKYLINE_MODEL_ID,
   SKYLINE_SCALE,
@@ -200,5 +201,26 @@ describe('skylineModelFor (skyline-heights)', () => {
   it('keeps the towers with the flag off', () => {
     expect(skylineModelFor(prague, false)).toBe(SKYLINE_MODEL_ID);
     expect(skylineModelFor(heights(8, 9, 10), false)).toBe(SKYLINE_MODEL_ID);
+  });
+});
+
+// `landmark-kit` — a chimney was drawn as the observation tower (a viewing
+// deck on top) and a radio mast as the power pylon (cross-arms). The kit
+// has both now: g13 (brick works chimney, 60 m) and g14 (guyed lattice, 84 m).
+describe('landmark-kit', () => {
+  const at: ScenePoint = [700, -200];
+  const one = (kind: 'chimney' | 'mast', kit: boolean) =>
+    plan(form({ landmarks: [{ kind, heightM: 70, x: at[0], z: at[1] }] }), { landmarkKit: kit }).landmarks[0]!;
+
+  it('draws a chimney and a mast with their own models, at their height', () => {
+    expect(one('chimney', true).id).toBe('g13-industrial-chimney');
+    expect(one('mast', true).id).toBe('g14-radio-mast');
+    expect(one('chimney', true).scale * LANDMARK_KIT_MODELS.chimney!.top).toBeCloseTo(70, 5);
+    expect(one('mast', true).scale * LANDMARK_KIT_MODELS.mast!.top).toBeCloseTo(70, 5);
+  });
+
+  it('keeps the stand-ins with the flag off', () => {
+    expect(one('chimney', false).id).toBe(LANDMARK_MODELS.chimney.id);
+    expect(one('mast', false).id).toBe(LANDMARK_MODELS.mast.id);
   });
 });

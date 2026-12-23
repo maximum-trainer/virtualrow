@@ -98,6 +98,17 @@ export const LANDMARK_MODELS: Record<LandmarkKind, { id: string; top: number; de
   tall: { id: 'g01-skyscraper-tower', top: 90, defaultHeight: 40 },
 };
 
+/**
+ * `landmark-kit` — the kit's own models for kinds that had a stand-in:
+ * a brick works chimney (g13, 60 m) instead of the observation tower, a
+ * guyed lattice radio mast (g14, 84 m to the antenna tip) instead of the
+ * power pylon.
+ */
+export const LANDMARK_KIT_MODELS: Partial<Record<LandmarkKind, { id: string; top: number; defaultHeight: number }>> = {
+  chimney: { id: 'g13-industrial-chimney', top: 60, defaultHeight: 60 },
+  mast: { id: 'g14-radio-mast', top: 84, defaultHeight: 80 },
+};
+
 /** FR1 — a building's height when OSM gives neither `height` nor levels. */
 const DEFAULT_HEIGHT_M: Record<string, number> = {
   house: 6,
@@ -160,6 +171,8 @@ export interface BuiltFormInput {
   relief?: readonly ReliefPlacement[];
   maxSkylines: number;
   maxLandmarks: number;
+  /** `landmark-kit` — chimneys and masts from their own kit models ({@link LANDMARK_KIT_MODELS}). */
+  landmarkKit?: boolean;
 }
 
 const profileFor = (kind: string): BuildingProfile =>
@@ -309,7 +322,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
   // FR4 — landmarks, the most prominent (height over distance) first.
   const landmarks = built.landmarks
     .map((l): LandmarkInstance | null => {
-      const model = LANDMARK_MODELS[l.kind];
+      const model = (input.landmarkKit === true ? LANDMARK_KIT_MODELS[l.kind] : undefined) ?? LANDMARK_MODELS[l.kind];
       const distance = nearestOnCourse(course, l.x, l.z).distance;
       if (distance > LANDSCAPE_REACH_M || wet(l.x, l.z, BUILT_WATER_CLEAR_M, distance)) return null;
       const height = l.heightM ?? model.defaultHeight;
