@@ -3805,6 +3805,17 @@ maple for bigleaf maple. Lab df1 on course 237 (Lake Washington): the far
 shore stands in spires as a Northwest shore does, GPU level, no errors.
 Every course with a position now has a climate.
 
+### Spruce and bald cypress (`regional-trees`, added 2026-12-23)
+
+Two climates lacked their characteristic tree. `e37-norway-spruce` (30 m,
+thirteen drooping tiers from near the ground to a slim spire) goes to
+boreal (with birch and Scots pine) and continental (beside the pine);
+`e38-bald-cypress` (25 m, a buttressed foot under a flat crown of
+feathery layers) to na-south, with the live oak, in place of the
+Lombardy poplar. Lab clim-boreal / clim-na-south and `GFX_FOCUS` on
+each: GPU level (3.05-3.31 ms), no errors. Like e32-e36 they have no
+authored autumn rung; the cypress, a deciduous conifer, would turn rust.
+
 ### Photographed ground grain (`ground-photo`, added 2026-12-23)
 
 The first photo texture on the land. `scripts/build_ground_detail.py` turns
