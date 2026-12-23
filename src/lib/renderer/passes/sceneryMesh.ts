@@ -590,7 +590,9 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n` +
   `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n` +
   `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n` +
-  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n`;
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
+  // `canopy-depth` — leaves square their baked AO: the crown's shell stays lit, its inside goes into shade.
+  `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its

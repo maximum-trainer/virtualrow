@@ -377,7 +377,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #1040 FR1 — fold the baked AO in before the shading is used. An
   // unbaked kit rung reads 1.0 from the shared default buffer and
   // `mix(1, 1, k) == 1`, so nothing changes until the kit is re-baked.
-  let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
+  // `canopy-depth` — a leaf squares its AO, so the inside of a crown
+  // reads as shade under the lit shell, as in photographs of trees.
+  let aoRaw = clamp(in.ao, 0.0, 1.0);
+  let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);
+  let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));
   // #1185 — a crown passes light: its own shadow and the ground-facing
   // ambient are softened, with a floor (`foliageShade`).
   // `sky-ibl` (docs/graphics-roadmap.md): the kit takes the conditions' sun
