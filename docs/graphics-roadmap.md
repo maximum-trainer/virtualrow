@@ -3477,6 +3477,19 @@ set; it is the base for close views (cockpit, a landing stage) and for
 stripes and crop rows, not aliasing: a mipmapped bank atlas (tried, am1)
 changed nothing and was dropped.
 
+### Tried and dropped: an overcast deck with structure (2026-12-23)
+
+Overcast's cover shift (0.47) saturates the deck's dark core everywhere, so
+the deck is one shade. An `overcast-deck` branch in `WORLD_CLOUDS_WGSL` gave
+heavy cover a core of its own (density window 0.45-0.85, measured with a
+binary paint in reports/gfx/oddbg5, where the overcast density runs 0.3-0.9),
+broad swathes, lighter rifts and a shorter haze fade. Labs od1-od6, +0.03 ms:
+a uniformly darker deck is cancelled by auto-exposure, and the overcast
+sky the shots see is the low band within ~15 degrees of the horizon, where
+the haze and the deck's foreshortening leave one wisp of structure even at a
+0.3 core shade. Not worth a flag. What would show is a lower deck or a
+second, near layer of cloud bases, a larger change than a shading branch.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
