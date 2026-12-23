@@ -3429,6 +3429,22 @@ Kit note: CadQuery is not installed on the laptop; a throwaway venv
 (`uv venv -p 3.12`, `uv pip install cadquery trimesh numpy`) builds it,
 and `npm run build:assets` rewrites unrelated tier-e LOD1 files and the
 palette, which must not be committed with a new model.
+### A tropical broadleaf (`e32-rain-tree`, added 2026-12-23)
+
+Under `regional-trees` the tropics had only the palm and the live oak. The
+rain tree (*Samanea saman*) is the shade tree of tropical riverbanks: a
+short trunk forking low into a domed crown ~26 m wide, 18 m high. Built
+like every kit tree: CadQuery recipe (`tier_e.py` e32, all rungs) and a
+leaf-card tree (`build-tree-cards.mjs`, broadleaf tiles). Every temperate
+broadleaf becomes it, the palm or the live oak in the tropics. No
+rownative course lies in the tropics (the nearest is Sarasota, 27 N), so
+lab rain1 widened the tropical box to 28 degrees for the run only: wide
+umbrella crowns along the bank, GPU unchanged. Adding a tree touches
+`barkMaterials.ts`, `vegetationPalette.ts`, `treeSpeciesScale.ts`
+(height via `scripts/measure-glb.mjs`), `core.py`'s bark maps and
+`externalize-bark-textures.mjs`; regenerate `palette.json` from a clean
+worktree, since `build:assets` rewrites unrelated files.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
