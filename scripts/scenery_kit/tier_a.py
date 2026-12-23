@@ -382,9 +382,12 @@ def _a08_natural():
     parts.append((strake, HULL_TRIM))
     for yo in (-350, 350):
         parts.append((cq.Workplane("XY").box(900, 300, 120).translate((-400, yo, 760)), TIMBER))
-    windscreen = cq.Workplane("XZ").box(1400, 60, 400).translate((1100, 0, 1120))
+    # An upright screen across the beam on a helm console, as the HQ rung
+    # has. box(1400, 60, 400) on the XZ plane lay flat: a plank floating
+    # above the cockpit (silhouette, 2026-12-23).
     if not HQ:
-        parts.append((windscreen, GLAZE))
+        parts.append((cq.Workplane("XY").box(300, 800, 560).translate((1150, 0, 730)), HULL_WHITE))
+        parts.append((cq.Workplane("XY").box(40, 1100, 380).translate((1310, 0, 1200)), GLAZE))
     engine = cq.Workplane("XY").box(500, 500, 700).translate((-2300, 0, 700))
     parts.append((engine, ENGINE))
     flag = cq.Workplane("XY").circle(20).extrude(900).translate((-2500, 0, 850))
