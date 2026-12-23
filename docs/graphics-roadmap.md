@@ -3432,10 +3432,8 @@ first (`plan/waterSpectrum.ts`: the wave set, a CPU twin of the sum, a
 property test that the texture tiles and that its slope variance matches
 the spectrum's), then the pass.
 
-Build it on `dev`'s water pass (`waterProgram.ts`), not here: the
-overhaul branch still has the pre-split `water.ts`, and a new binding is
-where the two differ (the `water-ssr-sides` merge conflicted there). So
-it waits for the sync branch to reach `dev`.
+Build it on `dev`'s water pass (`waterProgram.ts`). (Since the December
+merges this branch has `dev`'s split water program, so that is here too.)
 Also: `dev` now has its own water-motion compute work (#1600 horizon
 panorama, #1601 shore field, #1602 Kelvin wedge and blade-ripple field in
 `engine/waterMotion.ts`). A spectrum texture would sit beside those
@@ -3452,6 +3450,20 @@ analytic variance; property tests cover tiling, dispersion, the cap, the
 peak and the sampled variance. It touches no pass or binding, so it
 ports to `dev` as it is; the compute pass and the water fragment's two
 samples wait for the agreement above.
+
+The pass is built too, behind `water-spectrum` (experimental, off;
+2026-12-23), on the split program: `engine/waterSpectrum.ts` sums the
+set into a 256² (high+) / 128² tile with a mip chain each frame, run by
+`waterMotion`; group 2 bindings 7-8 and `setSpectrum` carry it to the
+fragment, which takes two samples (turned and shrunk) instead of the
+trains wherever the tile is bound. The set is scaled to the trains'
+slope variance, peaks at 5 m over 1.25-12.5 m and keeps the waves with
+the most slope: ranked by height, long waves crowded out the short ones
+and the water by the boat read as smooth swells (lab spec1, spec2).
+Lab spec3: GPU +0.02-0.07 ms, no errors; the trains' bands are gone and
+reflections wobble instead of streaking. Mid-distance water reads a
+little oily, so it stays experimental. Not yet agreed with the
+#1600-#1602 owners; raise it with them before it goes to `dev`.
 
 ### Regional trees (`regional-trees`, added 2026-12-23)
 
