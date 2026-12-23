@@ -3408,6 +3408,18 @@ pixel. Lab kw1: +0.00-0.04 ms; subtle, natural streaking on the walls.
 Experimental, from low. Next for textures: near-field detail where the
 camera is close (bank ground at the boat, the boat itself).
 
+### A bank edge at the waterline (`bank-berm`, added 2026-12-23, not good yet)
+
+From the water every flat bank meets the river flush (BANK_LIFT_METRES is
+0.1 m), so towns look flooded (bow-crew-midday). `bank-berm` lays a bank
+tile end to end along the bare and wooded margin runs, scaled to 0.3 of its
+height, counted as landform. Lab bb1: +0.00-0.075 ms, up to +79k triangles.
+With the kit's f01 earth cut it reads wrong: an orange-brown wall set back
+behind the grass margin, with a ramp where a run ends. Next: a grassy berm
+model in the kit (grass slope to the water, a thin wet-earth band at the
+waterline, low triangle count, a far rung), swapped in for BERM_ID, and the
+grass margin placed on its crest. Not in the lab's standard set until then.
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
