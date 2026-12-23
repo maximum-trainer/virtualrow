@@ -710,7 +710,7 @@ def _alster_villa(course):
         roof.append(box(1_800, 1_700, 250, (x, 3_000, EAVES + 2_050)))
         _dun_window(glass, frame, 800, 900, x, 3_700, EAVES + 1_100, "y")
     for x in (-5_200, 5_200):
-        brick.append(box(900, 1_200, 4_600, (x, -1_000, EAVES + 2_700)))
+        brick.append(box(900, 1_200, 4_100, (x, -1_000, EAVES + 2_450)))   # tops at the old 13.5 m
     p.append((_compound(walls), DUN_WHITE))
     p.append((_compound(stone), DUN_STONE))
     p.append((_compound(roof), MILL_CAP))
