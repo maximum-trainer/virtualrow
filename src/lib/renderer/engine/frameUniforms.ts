@@ -204,7 +204,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     frame.sunDir[2] = l.sunDir[2];
     frame.fog[0] = baseFogNear * fogScale * l.fogDensityScale;
     frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
-    packFrameLighting(l, lightingScratch);
+    packFrameLighting(l, lightingScratch, opts.graphicsFeatures?.['sky-chroma'] === true);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
     // `low-sun-lift` — a low sun's shadows lifted on the tiers that do not
     // meter; the sky, already bright, is left alone (`shadowLiftScale`).

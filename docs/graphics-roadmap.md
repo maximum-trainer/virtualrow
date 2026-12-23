@@ -3484,14 +3484,21 @@ that half (mist2: a veil on the water, the low bank fading into it, no
 errors). Both commits are on their own branch off `dev` too, where two
 `loadTodaysWorkoutButton` tests already fail without them.
 
-### Phone golden-hour sky (found, not fixed yet)
+### `sky-chroma` (2026-12-23, experimental, low)
 
-On the phone shots at golden hour the sky is flat grey and the clouds do
-not show: `sky-world` mixes the cream horizon and a zenith still 86 %
-night navy linearly, which is grey, and a portrait frame's top is only
-about 20 degrees up. Off, the sky is blue with clouds (pg1). A fix keeps
-the blue's chroma through the gradient (all nine `SKY_COLOUR_WGSL` users
-share it; `mist.w` in the lighting block is a free lane for its switch).
+At golden hour `sky-world`'s gradient ran from a peach horizon to a
+zenith still 86 % night navy; the two are nearly opposite hues, so a
+straight mix cancelled them to grey part-way up. `skyChromaMix` mixes
+brightness and colour apart and keeps the colour's strength at the two
+ends' blend (at most 4x, so the hue's hand-over stays soft); a CPU mirror
+carries the laws (ends exact, brightness kept, never less colour than the
+straight mix). It is shared by all nine `SKY_COLOUR_WGSL` users (sky,
+clouds' haze, fog, water), so the switch rides in the lighting block's
+free `mist.w` lane rather than a constant in each pass. Lab sc1:
+chase-bank-golden goes from grey to a pale blue with its clouds standing
+out; midday and dusk unchanged; GPU +0.05-0.08 ms (noise). The low phone
+shot's grey top turned out to be a cloud (a red debug paint of the
+branch left it grey while the water reflected red), not the gradient.
 
 ### Any course as another climate (`GFX_CLIMATE`, 2026-12-23)
 
