@@ -22,6 +22,7 @@ import {
   type BuildingSpec,
 } from '../buildingKit';
 import type { FootprintLookup } from '../sceneryFootprints';
+import { buildingStyleFor, regionalLookFor } from '../regionalBuildings';
 import { REPEAT_OVERLAP } from '../osmTerraces';
 import { kitMaterialFor, packKitMaterial } from '../buildingMaterials';
 import { buildingIdFor } from '../buildingPalette';
@@ -330,5 +331,35 @@ describe('buildingSpecToKitInstances (osm-terraces, repeated kit buildings)', ()
     const groups = buildingSpecsToSceneryGlbs([block], KIT_LOOKUP, { terraces: true });
     expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);
     expect(groups[0]!.instances).toHaveLength(3);
+  });
+});
+
+// `regional-buildings` — a house wears its region's wall and roof, carried
+// to the shader as packed multipliers (`regionalBuildings.ts`).
+describe('regional-buildings', () => {
+  const house: BuildingSpec = { x: 10, z: -40, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', id: 1234 };
+
+  it('gives a house its region look: the material code and both multipliers', () => {
+    const style = buildingStyleFor('oceanic');
+    const { instance } = buildingSpecToKitInstance(house, KIT_LOOKUP, { style });
+    const look = regionalLookFor({ style, profile: 'house', id: 1234, pitched: true });
+    expect(instance.regionPaint).toEqual([look.roofMul, look.wall]);
+    expect(look.wall).toBeGreaterThan(0);
+    expect(instance.materialCode).toBe(packKitMaterial(kitMaterialFor({ profile: 'house', id: 1234, material: look.facade, roofMaterial: look.roof })));
+  });
+
+  it('changes nothing without a style, nor for a shop', () => {
+    expect(buildingSpecToKitInstance(house, KIT_LOOKUP).instance.regionPaint).toBeUndefined();
+    const shop: BuildingSpec = { ...house, tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 };
+    expect(buildingSpecToKitInstance(shop, KIT_LOOKUP, { style: buildingStyleFor('oceanic') }).instance.regionPaint).toBeUndefined();
+  });
+
+  it('leaves a tagged colour to the osmTint path, and a large flat block its roof', () => {
+    const style = buildingStyleFor('continental');
+    const tagged = buildingSpecToKitInstance({ ...house, colour: 'yellow' }, KIT_LOOKUP, { style }).instance;
+    expect(tagged.regionPaint?.[1] ?? 0).toBe(0);
+    expect(tagged.osmTint).toBeDefined();
+    const block = buildingSpecToKitInstance({ ...house, tagKind: 'residential', height: 26, halfWidth: 9, halfDepth: 7 }, KIT_LOOKUP, { style }).instance;
+    expect(block.regionPaint?.[0] ?? 0).toBe(0);
   });
 });

@@ -37,7 +37,8 @@ import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
 import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
 import { buildingIdFor, osmColourTint } from './buildingPalette';
-import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
+import { facadeFromOsm, kitMaterialFor, packKitMaterial } from './buildingMaterials';
+import { regionalLookFor, type BuildingStyle } from './regionalBuildings';
 import { visitNearSegments } from './courseIndex';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
@@ -136,6 +137,8 @@ export interface BuildingKitInstance extends SceneryInstance {
   osmTint?: [number, number, number, number];
   /** #1194 FR5 — the facade and roof atlas tiles (`packKitMaterial`). */
   materialCode?: number;
+  /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`); 0 keeps a surface as authored. */
+  regionPaint?: [number, number];
 }
 
 const AUTHORED_HALF_X = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentX / 2);
@@ -158,6 +161,8 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 export interface BuildingKitOptions {
   /** `osm-terraces` — a long footprint takes a row of the kit building (`osmTerraces.ts`). */
   terraces?: boolean;
+  /** `regional-buildings` — the course's building style; null or absent keeps the kit's look. */
+  style?: BuildingStyle | null;
 }
 
 export const buildingSpecToKitInstance = (
@@ -165,7 +170,7 @@ export const buildingSpecToKitInstance = (
   lookup: FootprintLookup,
   options: BuildingKitOptions = {},
 ): { assetId: string; instance: BuildingKitInstance } => {
-  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { terraces: options.terraces === true, repeat: false });
+  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { terraces: options.terraces === true, style: options.style ?? null, repeat: false });
   return { assetId, instance: instances[0]! };
 };
 
@@ -207,9 +212,28 @@ export const buildingSpecToKitInstances = (
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
+  const id = buildingIdFor(spec);
+  const regional = options.style
+    ? regionalLookFor({
+        style: options.style,
+        profile: key.profile,
+        id,
+        pitched: key.sizeBand !== 'large' && (key.profile === 'house' || key.profile === 'residential'),
+        taggedColour: tint !== null,
+        taggedFacade: facadeFromOsm(spec.material),
+        flatRoof: spec.roofShape === 'flat',
+      })
+    : null;
   const materialCode = packKitMaterial(
-    kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
+    kitMaterialFor({
+      profile: key.profile,
+      id,
+      material: regional?.facade ?? spec.material,
+      roofMaterial: regional?.roof,
+      roofShape: spec.roofShape,
+    }),
   );
+  const regionPaint: [number, number] | null = regional && (regional.wall > 0 || regional.roofMul > 0) ? [regional.roofMul, regional.wall] : null;
   const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0);
   // A built terrace is one model; a repeated kit building, one per cell.
   const along = built ? 1 : row.count;
@@ -231,6 +255,7 @@ export const buildingSpecToKitInstances = (
         scaleY,
         ...(tint ? { osmTint: tint } : {}),
         materialCode,
+        ...(regionPaint ? { regionPaint } : {}),
       });
     }
   }

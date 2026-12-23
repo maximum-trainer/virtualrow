@@ -96,6 +96,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'ring-townscape',
   'skyline-heights',
   'landmark-kit',
+  'regional-buildings',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -692,6 +693,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'regional-buildings': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: "The mapped houses wear their region's walls and roofs: brick under slate on the Thames, render under terracotta round the Mediterranean, painted timber in Scandinavia, clapboard under shingle in New England",
+  },
   'landmark-kit': {
     minTier: 'basic',
     phase: 2,
@@ -901,6 +908,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'ring-townscape': partial['ring-townscape'] === true,
   'skyline-heights': partial['skyline-heights'] === true,
   'landmark-kit': partial['landmark-kit'] === true,
+  'regional-buildings': partial['regional-buildings'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

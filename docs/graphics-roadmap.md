@@ -4386,3 +4386,23 @@ looks at it (`src/lib/renderer/engine/cameraAim.ts`, read only behind
 Run `aim-*` on course 124: the chimney stand-in (observation tower) beside
 `g13`, and `g14` with its guys. Both read as what they are.
 
+
+### `regional-buildings`: the mapped houses in their region's walls and roofs (2026-12-23, rb)
+
+Every OSM building was clad from one world-wide set in the kit's one beige,
+so a Boston street, Brno and Rome looked alike. `scenery/regionalBuildings.ts`
+gives each climate (`treeClimate.ts`) weighted walls (a finish and its
+colour) and roofs: brick under slate or clay on the Thames, pastel render
+under red tile in central Europe, painted timber in Scandinavia, whitewash
+and ochre under terracotta round the Mediterranean, clapboard and brick
+under grey shingle in New England, and so on. Each `house`, `residential`
+and `apartments` building picks one wall and (pitched roofs only) one roof
+by its id hash; shops, works and churches keep the kit's look, and an OSM
+`building:colour` / `building:material` / flat `roof:shape` wins.
+
+The colours reach the shader as packed multipliers on the authored colour
+(8-bit log2 per channel, 1/32 to 8, `paint.y` roof and `paint.z` wall), so
+walls and roofs take separate colours; the per-instance tint used to move
+both together. No geometry and no new texture: lab rb (courses 1, 13, 243)
+shows no GPU change (2.20 → 2.20, 2.32 → 2.32, 2.61 → 2.61 ms). Hamburg has
+no `residential-small` to aim at.

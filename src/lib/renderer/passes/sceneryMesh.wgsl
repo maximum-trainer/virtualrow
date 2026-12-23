@@ -295,6 +295,19 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       }
     }
   }
+  // `regional-buildings` — a kit house's wall (paint.z) and pitched roof
+  // (paint.y) in its region's colours, packed multipliers on the authored
+  // colour (`regionalBuildings.ts`). Glazing keeps its blue; a 0 lane keeps
+  // that surface as authored. Not a blade (uv.z 4) and not a plain kit
+  // model (paint.y and paint.z are 0 there).
+  if (paint.x < 0.5 && in.uv.z < 0.5 && (paint.y > 0.5 || paint.z > 0.5)) {
+    let upR = normalize(in.worldNormal).y > 0.6;
+    let glazingR = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
+    let lane = select(paint.z, paint.y, upR);
+    if (!glazingR && lane > 0.5) {
+      albedo = albedo * unpackRegionalMul(lane);
+    }
+  }
   // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
   // takes the bank's grass instead of one flat colour.
   if (KIT_GRASS && !leaf && !textured && paint.w < 0.5 && paint.x < 0.5 && in.uv.z < 0.5 && isKitGrass(albedo)) {
