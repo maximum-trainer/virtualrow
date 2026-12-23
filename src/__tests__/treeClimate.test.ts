@@ -167,3 +167,17 @@ describe('southern-africa', () => {
     }
   });
 });
+
+// The lab's GFX_CLIMATE (`__ROWER3D_CLIMATE`): ride a recorded course as
+// another climate, for the regions no recorded course is in. A test seam:
+// nothing without `__PLAYWRIGHT_TESTING`, and only a climate it knows.
+describe('climateOverride', () => {
+  it('reads a known climate from the test seam, and nothing otherwise', async () => {
+    const { climateOverride } = await import('../lib/scenery/treeClimate');
+    expect(climateOverride({ __PLAYWRIGHT_TESTING: true, __ROWER3D_CLIMATE: 'australia' })).toBe('australia');
+    expect(climateOverride({ __ROWER3D_CLIMATE: 'australia' })).toBeUndefined();
+    expect(climateOverride({ __PLAYWRIGHT_TESTING: true, __ROWER3D_CLIMATE: 'atlantis' })).toBeUndefined();
+    expect(climateOverride({ __PLAYWRIGHT_TESTING: true })).toBeUndefined();
+    expect(climateOverride(undefined)).toBeUndefined();
+  });
+});

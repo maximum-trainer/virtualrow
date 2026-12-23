@@ -14,6 +14,7 @@
  * stand on a bank, not anyone's whereabouts. Pure.
  */
 import type { Coordinate } from '../types/index';
+import { testSeamsEnabled } from '../deployEnv';
 
 export const TREE_CLIMATES = [
   'oceanic',
@@ -219,3 +220,15 @@ const GROUND_DRYNESS: Readonly<Record<TreeClimate, number>> = {
 };
 
 export const groundDrynessFor = (climate: TreeClimate): number => GROUND_DRYNESS[climate];
+
+/**
+ * The lab's `GFX_CLIMATE`: `window.__ROWER3D_CLIMATE` rides a recorded course
+ * as another climate, for the regions no recorded course is in (Australia,
+ * East Asia, southern Africa). A test seam: undefined without
+ * `__PLAYWRIGHT_TESTING`, in production, or for a climate it does not know.
+ */
+export const climateOverride = (win: unknown = globalThis.window): TreeClimate | undefined => {
+  if (!testSeamsEnabled(win) || typeof win !== 'object' || win === null) return undefined;
+  const raw: unknown = Reflect.get(win, '__ROWER3D_CLIMATE');
+  return TREE_CLIMATES.find((c) => c === raw);
+};

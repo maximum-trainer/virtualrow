@@ -29,7 +29,7 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
-import { groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
+import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -497,8 +497,10 @@ export function* engineRouteSteps(
 
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
   // `regional-trees` — the climate whose trees the kit plants; none without the flag.
-  const climate = options.regionalTrees === true ? treeClimateFor(route.coordinates ?? null) : undefined;
-  const groundDryness = groundDrynessFor(treeClimateFor(route.coordinates ?? null));
+  // The lab's GFX_CLIMATE overrides the map (a test seam, `climateOverride`).
+  const routeClimate = climateOverride() ?? treeClimateFor(route.coordinates ?? null);
+  const climate = options.regionalTrees === true ? routeClimate : undefined;
+  const groundDryness = groundDrynessFor(routeClimate);
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 

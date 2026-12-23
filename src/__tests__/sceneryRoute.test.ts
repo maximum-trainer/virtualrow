@@ -849,6 +849,19 @@ describe('toEngineRoute (ground-climate)', () => {
     const london = toEngineRoute(at(51.48, -0.22), null, 'medium') as { groundDryness?: number } | null;
     expect(london?.groundDryness).toBeUndefined();
   });
+
+  it('takes the lab\'s climate override over the map (GFX_CLIMATE)', () => {
+    const win = window as unknown as Record<string, unknown>;
+    win['__PLAYWRIGHT_TESTING'] = true;
+    win['__ROWER3D_CLIMATE'] = 'southern-africa';
+    try {
+      const london = toEngineRoute(at(51.48, -0.22), null, 'medium') as { groundDryness?: number } | null;
+      expect(london?.groundDryness).toBeCloseTo(0.65, 5);
+    } finally {
+      delete win['__PLAYWRIGHT_TESTING'];
+      delete win['__ROWER3D_CLIMATE'];
+    }
+  });
 });
 
 // `bank-berm` — a grassy berm (f49) along the bare and wooded runs, its
