@@ -4352,3 +4352,23 @@ the line by the park); the tower skyline behind the suburb led to the
 `skyline-heights` fallback above. Tiber above the Castel Giubileo dam:
 the water reads wide because it is (116 m, backed up by the weir), with
 riverside trees on low banks; no defect found.
+
+### `landmark-kit`: a works chimney and a radio mast (2026-12-23, lk/lk2)
+
+`builtFormPlan` drew a mapped `chimney` with the observation tower (a
+viewing deck on top) and a `mast` with the power pylon (cross-arms): "no
+chimney or mast in the kit yet". New tier-G models: `g13-industrial-chimney`
+(16-sided tapered brick shaft, plinth, iron bands every 12 m, corbelled
+cap; 60 m, 480 triangles) and `g14-radio-mast` (triangular lattice in
+red and white 10 m bands, guyed at 25/50/75 m to three anchors 40 m out;
+84 m to the antenna, 1316 triangles). Behind `landmark-kit`
+(experimental, from basic) they stand in for the stand-ins at the mapped
+height. Hamburg maps 8 chimneys and 80 masts; at most 6-30 landmarks are
+drawn per tier, so the cost is a few thousand triangles at most.
+
+Open defect seen on the way (course 124 at 0.99, both variants, so older
+than the flag): a red-and-white checkered line and a tree float above
+the horizon about 1 km west of the finish, the line's reflection a red
+smear on the water. Not yet traced; a candidate is a tree or buoy line
+lifted onto a landform (`liftTreesOverLandforms`) that is not drawn at
+that range.

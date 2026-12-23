@@ -478,6 +478,8 @@ export interface EngineRouteOptions {
   townscapeRing?: boolean;
   /** `skyline-heights` — the settlement skylines as the low town where the map's buildings are low. */
   skylineHeights?: boolean;
+  /** `landmark-kit` — chimneys and radio masts from their own kit models. */
+  landmarkKit?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1051,6 +1053,7 @@ export function* engineRouteSteps(
           relief: relief?.placements ?? [],
           maxSkylines: caps.maxSkylineInstances,
           maxLandmarks: caps.maxLandmarks,
+          landmarkKit: options.landmarkKit === true,
         })
       : null;
   if (built) {
@@ -1221,6 +1224,7 @@ interface EngineRouteCacheEntry {
   townFurniture: boolean;
   townscapeRing: boolean;
   skylineHeights: boolean;
+  landmarkKit: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1242,6 +1246,7 @@ interface EngineRouteKey {
   townFurniture: boolean;
   townscapeRing: boolean;
   skylineHeights: boolean;
+  landmarkKit: boolean;
 }
 
 const engineRouteKey = (
@@ -1267,6 +1272,7 @@ const engineRouteKey = (
   townFurniture: options.townFurniture === true,
   townscapeRing: options.townscapeRing === true,
   skylineHeights: options.skylineHeights === true,
+  landmarkKit: options.landmarkKit === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1287,7 +1293,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.bankBerm === key.bankBerm &&
       e.townFurniture === key.townFurniture &&
       e.townscapeRing === key.townscapeRing &&
-      e.skylineHeights === key.skylineHeights,
+      e.skylineHeights === key.skylineHeights &&
+      e.landmarkKit === key.landmarkKit,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1301,6 +1308,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   townFurniture: key.townFurniture,
   townscapeRing: key.townscapeRing,
   skylineHeights: key.skylineHeights,
+  landmarkKit: key.landmarkKit,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

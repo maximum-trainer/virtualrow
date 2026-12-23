@@ -8139,6 +8139,74 @@
       "simplified": false,
       "boundsDrift": 0.00006
     },
+    "g13-industrial-chimney": {
+      "path": "public/assets/scenery/tier-g/g13-industrial-chimney.glb",
+      "bytesBefore": 93728,
+      "bytesAfter": 91432,
+      "trianglesBefore": 480,
+      "trianglesAfter": 480,
+      "bounds": [
+        -3200,
+        -7.105427357601002e-13,
+        -3199.999999999999,
+        3200,
+        59999.999999999985,
+        3199.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "g13-industrial-chimney.lod0_hq": {
+      "path": "public/assets/scenery/tier-g/g13-industrial-chimney.lod0_hq.glb",
+      "bytesBefore": 93728,
+      "bytesAfter": 7832,
+      "trianglesBefore": 480,
+      "trianglesAfter": 480,
+      "bounds": [
+        -3200,
+        -7.105427357601002e-13,
+        -3199.999999999999,
+        3200,
+        59999.999999999985,
+        3199.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "g14-radio-mast": {
+      "path": "public/assets/scenery/tier-g/g14-radio-mast.glb",
+      "bytesBefore": 390724,
+      "bytesAfter": 19444,
+      "trianglesBefore": 1316,
+      "trianglesAfter": 1316,
+      "bounds": [
+        -35391.015625,
+        -33.74999618529385,
+        -40749.99999999999,
+        35391.015625,
+        83999.99999999999,
+        20749.999999999996
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "g14-radio-mast.lod0_hq": {
+      "path": "public/assets/scenery/tier-g/g14-radio-mast.lod0_hq.glb",
+      "bytesBefore": 390724,
+      "bytesAfter": 19444,
+      "trianglesBefore": 1316,
+      "trianglesAfter": 1316,
+      "bounds": [
+        -35391.015625,
+        -33.74999618529385,
+        -40749.99999999999,
+        35391.015625,
+        83999.99999999999,
+        20749.999999999996
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "l-barnes-railway-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-l/l-barnes-railway-bridge.lod0_hq.glb",
       "bytesBefore": 522592,

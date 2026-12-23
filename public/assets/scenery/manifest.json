@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9489976,
+  "totalBytes": 9528216,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5190,6 +5190,50 @@
         "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.lod0_hq.glb",
         "bytes": 157496,
         "triangles": 31998
+      }
+    },
+    "g13-industrial-chimney": {
+      "path": "assets/scenery/tier-g/g13-industrial-chimney.glb",
+      "bytes": 15588,
+      "triangles": 480,
+      "compressed": true,
+      "footprint": {
+        "minX": -3.2,
+        "maxX": 3.2,
+        "minZ": -3.2,
+        "maxZ": 3.2,
+        "extentX": 6.4,
+        "extentZ": 6.4,
+        "radius": 3.2,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g13-industrial-chimney.lod0_hq.glb",
+        "bytes": 8856,
+        "triangles": 480
+      }
+    },
+    "g14-radio-mast": {
+      "path": "assets/scenery/tier-g/g14-radio-mast.glb",
+      "bytes": 22652,
+      "triangles": 1316,
+      "compressed": true,
+      "footprint": {
+        "minX": -35.391,
+        "maxX": 35.391,
+        "minZ": -40.751,
+        "maxZ": 20.751,
+        "extentX": 70.782,
+        "extentZ": 61.502,
+        "radius": 35.391,
+        "centreX": 0,
+        "centreZ": -10
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g14-radio-mast.lod0_hq.glb",
+        "bytes": 22652,
+        "triangles": 1316
       }
     },
     "l-barnes-railway-bridge": {

@@ -209,6 +209,8 @@ from .tier_g import (  # noqa: F401
     g10,
     g11,
     g12,
+    g13,
+    g14,
 )
 from .tier_l import (  # noqa: F401
     l_barnes,
@@ -322,6 +324,7 @@ MODELS.update({
     "g07-lighthouse-harbour": g07, "g08-windmotor-steel": g08,
     "g09-power-station-stack": g09, "g10-observation-tower": g10,
     "g11-water-tower-masonry": g11, "g12-islet-sandy-scrub": g12,
+    "g13-industrial-chimney": g13, "g14-radio-mast": g14,
     "e15-palm": e15,
 })
 
