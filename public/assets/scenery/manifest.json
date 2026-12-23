@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8587644,
+  "totalBytes": 8626940,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -7054,23 +7054,23 @@
     },
     "r-142-dunster-house-tower": {
       "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytes": 130080,
+      "bytes": 131172,
       "triangles": 11040,
       "compressed": true,
       "footprint": {
         "minX": -20.25,
         "maxX": 20.25,
-        "minZ": -8.4989,
-        "maxZ": 7.2489,
+        "minZ": -7.2489,
+        "maxZ": 8.4989,
         "extentX": 40.5,
         "extentZ": 15.7479,
         "radius": 20.25,
         "centreX": 0,
-        "centreZ": -0.625
+        "centreZ": 0.625
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-        "bytes": 131900,
+        "bytes": 132340,
         "triangles": 11300
       }
     },
@@ -7615,7 +7615,7 @@
     },
     "r-153-harvard-house-tower": {
       "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytes": 112136,
+      "bytes": 112588,
       "triangles": 9104,
       "compressed": true,
       "footprint": {
@@ -7631,30 +7631,30 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-        "bytes": 113316,
+        "bytes": 113784,
         "triangles": 9380
       }
     },
     "r-153-newell-boathouse": {
       "path": "assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-      "bytes": 16388,
-      "triangles": 484,
+      "bytes": 54140,
+      "triangles": 3824,
       "compressed": true,
       "footprint": {
-        "minX": -18.6,
-        "maxX": 18.6,
-        "minZ": -13.0001,
-        "maxZ": 9.0556,
-        "extentX": 37.2,
-        "extentZ": 22.0557,
-        "radius": 18.6,
+        "minX": -18.3,
+        "maxX": 18.3,
+        "minZ": -8.2993,
+        "maxZ": 13.0001,
+        "extentX": 36.6,
+        "extentZ": 21.2993,
+        "radius": 18.3,
         "centreX": 0,
-        "centreZ": -1.9722
+        "centreZ": 2.3504
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/153/r-153-newell-boathouse.lod0_hq.glb",
-        "bytes": 94796,
-        "triangles": 5584
+        "bytes": 54308,
+        "triangles": 3860
       }
     },
     "r-154-bay-riprap-marsh-levee": {

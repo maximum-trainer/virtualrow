@@ -429,6 +429,7 @@ MODELS.update({
 from .tier_r import (  # noqa: E402
     dunster_house,
     harvard_house_153,
+    newell_boathouse,
     weeks_footbridge,
     weeks_footbridge_166,
 )
@@ -436,6 +437,7 @@ from .tier_r import (  # noqa: E402
 MODELS.update({
     "r-142-dunster-house-tower": dunster_house,
     "r-153-harvard-house-tower": harvard_house_153,
+    "r-153-newell-boathouse": newell_boathouse,
     "r-142-weeks-footbridge": weeks_footbridge,
     "r-166-weeks-footbridge": weeks_footbridge_166,
 })
