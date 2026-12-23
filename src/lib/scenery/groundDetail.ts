@@ -10,8 +10,9 @@
  */
 import { assetUrl } from '../utils/assetUrl';
 
-export const GROUND_DETAIL_PATH = '/assets/flora/ground-detail.png';
-export const groundDetailUrl = (): string => assetUrl(GROUND_DETAIL_PATH);
+/** The map's path under `public/`. */
+export const GROUND_DETAIL_PATH = 'assets/flora/ground-detail.png';
+export const groundDetailUrl = (): string => assetUrl('/assets/flora/ground-detail.png');
 
 /**
  * The two scales the detail is sampled at, metres a tile: a fine one for the

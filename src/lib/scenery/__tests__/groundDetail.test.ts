@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GROUND_DETAIL_PATH, GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN, groundGrain } from '../groundDetail';
+import { GROUND_DETAIL_PATH, GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN, groundDetailUrl, groundGrain } from '../groundDetail';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -32,5 +32,11 @@ describe('groundGrain (ground-photo)', () => {
     expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
     expect(png.readUInt32BE(16)).toBe(512);
     expect(png.readUInt32BE(20)).toBe(512);
+  });
+});
+
+describe('groundDetailUrl', () => {
+  it('is the map in public/, under the base', () => {
+    expect(groundDetailUrl().endsWith(`/${GROUND_DETAIL_PATH}`)).toBe(true);
   });
 });
