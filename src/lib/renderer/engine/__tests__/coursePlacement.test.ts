@@ -382,6 +382,40 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('venue-facing: turns a tier-r bank model half round, so its water side (-Z, as the generator draws it) faces the river', () => {
+    const place = (venueFacing: boolean) => {
+      const course = placeCourse(
+        input({
+          venueFacing,
+          opts: { route: sceneryRoute({ courseId: '153' }) as never, routeId: 'charles' },
+          waterEdgesForProgress: () => ({ left: 40, right: 40 }) as never,
+          placementsRegistry: {
+            $schemaVersion: 2,
+            placements: {
+              '153': [{
+                modelId: 'r-153-newell-boathouse',
+                assetPath: '/assets/scenery/tier-r/153/r-153-newell-boathouse.glb',
+                distanceAlongRouteMeters: 500,
+                bankSide: 'left',
+                lateralOffsetMeters: 60,
+                orientationDegrees: 0,
+                scale: 1,
+              }],
+            },
+          } as never,
+        }),
+      );
+      const m = course.sceneryInstanceMats.get('r-153-newell-boathouse')![0]!;
+      releaseTelemetry();
+      return m;
+    };
+    const plain = place(false);
+    const facing = place(true);
+    // Same spot, the yaw half a turn on: the rotation's columns change sign.
+    expect([facing[12], facing[14]]).toEqual([plain[12], plain[14]]);
+    for (const k of [0, 2, 8, 10]) expect(facing[k]!).toBeCloseTo(-plain[k]!, 6);
+  });
+
   it('has no ceiling anywhere on a course without bridges', () => {
     const course = placeCourse(input());
     fc.assert(

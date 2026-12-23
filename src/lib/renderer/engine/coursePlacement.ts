@@ -119,6 +119,8 @@ export interface CoursePlacementInput {
   kitTextured?: boolean;
   /** `landmark-clear` — no OSM kit building is drawn on a venue model's footprint (`landmarkClear.ts`). */
   landmarkClear?: boolean;
+  /** `venue-facing` — the venue models (tier R) on the bank turned to face the river (`composeCourseExtras`). */
+  venueFacing?: boolean;
 }
 
 export interface CoursePlacement {
@@ -141,6 +143,13 @@ export const composeCourseExtras = (
   opts: CoursePlacementInput['opts'],
   totalDistanceMeters: number,
   placementsRegistry: RoutePlacementsRegistry,
+  /**
+   * `venue-facing` — the venue models are drawn with their water side on
+   * -Z (the generator's seawalls, docks and boat bays face -Z), and
+   * `placeFurniture` turns a bank model's +Z to the river: turned half
+   * round, they face it.
+   */
+  venueFacing = false,
 ) => {
   const routeCrossings = isSceneryRoute(opts.route) && opts.route.crossings
     ? (opts.route.crossings as readonly Crossing[])
@@ -188,7 +197,7 @@ export const composeCourseExtras = (
         ? { lateralOffsetMeters: p.lateralOffsetMeters }
         : {}),
       ...(kind !== 'span' && typeof p.rotationY === 'number'
-        ? { rotationY: p.rotationY }
+        ? { rotationY: p.rotationY + (venueFacing && p.source === 'tier-r' ? Math.PI : 0) }
         : {}),
       ...(kind !== 'span' && p.scale !== 1 ? { scale: p.scale } : {}),
     };
@@ -213,7 +222,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const ramps = input.ramps;
   const onRamps = (x: number, z: number, margin = 0): boolean => ramps?.footprint.contains(x, z, margin) ?? false;
   const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
-  const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry);
+  const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry, input.venueFacing === true);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
