@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13606896,
+  "totalBytes": 13649032,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3468,6 +3468,38 @@
       "far": {
         "path": "assets/scenery/tier-e/e34-river-red-gum.far.glb",
         "bytes": 2500,
+        "triangles": 26
+      }
+    },
+    "e35-japanese-zelkova": {
+      "path": "assets/scenery/tier-e/e35-japanese-zelkova.glb",
+      "bytes": 42136,
+      "triangles": 4088,
+      "compressed": true,
+      "footprint": {
+        "minX": -6.6004,
+        "maxX": 6.3816,
+        "minZ": -6.8911,
+        "maxZ": 7.0483,
+        "extentX": 12.9821,
+        "extentZ": 13.9394,
+        "radius": 6.9697,
+        "centreX": -0.1094,
+        "centreZ": 0.0786
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e35-japanese-zelkova.lod1.glb",
+        "bytes": 26824,
+        "triangles": 1378
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e35-japanese-zelkova.lod0_hq.glb",
+        "bytes": 262996,
+        "triangles": 31996
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e35-japanese-zelkova.far.glb",
+        "bytes": 2508,
         "triangles": 26
       }
     },

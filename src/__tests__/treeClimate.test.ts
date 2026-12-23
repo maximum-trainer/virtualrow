@@ -33,6 +33,9 @@ describe('treeClimateFor', () => {
     ['Melbourne, the Yarra', -37.82, 144.98, 'australia'],
     ['Perth, the Swan', -31.97, 115.86, 'australia'],
     ['Karapiro, New Zealand', -37.93, 175.53, 'other'],
+    ['Tokyo, the Toda course', 35.8, 139.67, 'east-asia'],
+    ['Shanghai, the Huangpu', 31.23, 121.47, 'east-asia'],
+    ['Chungju, Tangeum Lake', 36.99, 127.93, 'east-asia'],
   ])('%s is %s', (_name, lat, lng, climate) => {
     expect(at(lat, lng)).toBe(climate);
   });
@@ -123,6 +126,23 @@ describe('australia', () => {
   it('is the only climate with the gum', () => {
     for (const c of TREE_CLIMATES.filter((x) => x !== 'australia')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e34-river-red-gum');
+    }
+  });
+});
+
+// Japan, Korea and eastern China line rivers and avenues with zelkova
+// (e35, keyaki): a vase of upswept limbs where the European domes stood.
+describe('east-asia', () => {
+  it('lines its banks with the zelkova', () => {
+    const ea = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e02-weeping-willow'], 'east-asia');
+    expect(ea[0]).toBe('e35-japanese-zelkova');
+    expect(ea).toContain('e02-weeping-willow');
+    for (const european of ['e04-english-oak', 'e16-european-beech']) expect(ea).not.toContain(european);
+  });
+
+  it('is the only climate with the zelkova', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'east-asia')) {
+      expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e35-japanese-zelkova');
     }
   });
 });

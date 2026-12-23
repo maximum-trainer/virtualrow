@@ -42,6 +42,8 @@ from .palette import (  # noqa: F401
     RAIN_FOL,
     GUM_BARK,
     GUM_FOL,
+    ZEL_BARK,
+    ZEL_FOL,
     DGF_BARK,
     DGF_NDL,
     MAP_BARK,
@@ -303,6 +305,19 @@ def e34():  # river red gum 24m — Australian riverbank eucalypt (evergreen)
                         (1200,-4300,15800,2600,1500),(-2000,3800,21500,2400,1400)]:
         p.append((ellipsoid(rx,rx*0.85,rz,(x,y,z)), GUM_FOL))
     return "e","H 24000mm (river red gum)",p
+
+def e35():  # Japanese zelkova 20m — East Asian riverside tree, vase-shaped
+    # Zelkova serrata (keyaki): a short trunk splitting into many upswept
+    # limbs, so the crown is a vase, narrow below and broad and rounded on
+    # top, unlike the round European domes.
+    p=[_trunk(9000,600,380,ZEL_BARK)]
+    p.append((ellipsoid(6200,6200,3000,(0,0,16500)), ZEL_FOL))
+    p.append((ellipsoid(4200,4200,2600,(0,0,12500)), ZEL_FOL))
+    p.append((ellipsoid(2400,2400,2200,(0,0,9800)), ZEL_FOL))
+    for a in range(4):
+        x=3800*math.cos(math.radians(a*90+30)); y=3800*math.sin(math.radians(a*90+30))
+        p.append((ellipsoid(2600,2600,1900,(x,y,17200)), ZEL_FOL))
+    return "e","H 20000mm (Japanese zelkova)",p
 
 def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
     # A clear lower trunk, then a narrow cone of drooping tiers: each tier a
