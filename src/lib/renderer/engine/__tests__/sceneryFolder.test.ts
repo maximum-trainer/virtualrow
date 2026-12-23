@@ -386,8 +386,8 @@ describe('sceneryAssetDirFor (kit-moored-hulls)', () => {
   });
 });
 
-// `kit-bank-plants`: the fern clump was eight straight slabs in an X and the
-// hedgerow a smooth filleted box. Their builds ship every rung the kit has,
+// `kit-bank-plants`: the fern clump was eight straight slabs in an X, the
+// bramble a smooth ellipsoid half sunk, and the hedgerow a smooth filleted box. Their builds ship every rung the kit has,
 // no larger on disk than the kit's, within each model's authored size (the
 // fern 0.9 m across; the hedge a 6 m tile, so tiles still meet), under a
 // small triangle budget (the fern's fronds cost more than eight slabs did)
@@ -397,11 +397,11 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
   const none = new Set<string>();
 
   it('loads the fern and hedgerow from their builds while the flag is on, and only them', () => {
-    for (const id of ['f26-fern-clump', 'f35-hedgerow-section']) {
+    for (const id of ['f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']) {
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, true)).toBe('backdrop/plants');
       expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
     }
-    expect(sceneryAssetDirFor('f25-bramble-scrub', false, none, false, false, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
+    expect(sceneryAssetDirFor('f19-flower-meadow-patch', false, none, false, false, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
   });
 
   it('ships every rung, in its authored size, under budget and small on disk', async () => {
@@ -409,6 +409,7 @@ describe('sceneryAssetDirFor (kit-bank-plants)', () => {
     const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
     const built = new Set(readdirSync(join(assets, 'backdrop/plants')));
     const limits: Record<string, { across: number; tall: number; triangles: number }> = {
+      'f25-bramble-scrub': { across: 2300, tall: 1400, triangles: 1200 },
       'f26-fern-clump': { across: 1000, tall: 700, triangles: 500 },
       'f35-hedgerow-section': { across: 6000, tall: 1900, triangles: 1000 },
     };

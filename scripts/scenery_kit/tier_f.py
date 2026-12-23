@@ -581,8 +581,8 @@ if MOORED_NATURAL:
     f32 = _f32_natural
 
 
-# `kit-bank-plants`: the fern clump was eight straight slabs in an X and
-# the hedgerow a smooth filleted box (silhouette, 2026-12-23). With
+# `kit-bank-plants`: the fern clump was eight straight slabs in an X, the
+# bramble a smooth ellipsoid half sunk, and the hedgerow a smooth filleted box (silhouette, 2026-12-23). With
 # SCENERY_PLANTS=1 the fern is a crown of arching fronds and the hedge a
 # block with a lumpy, uneven top. Faceted lofts, not ellipsoids, which
 # tessellate to tens of thousands of triangles on HQ. Served from
@@ -613,6 +613,33 @@ def _f26_natural():  # fern clump 0.9x0.9x0.7
         fronds.append(frond.rotate(cq.Vector(0,0,0),cq.Vector(0,0,1),az))
     p=[(cq.Compound.makeCompound(fronds), FERN)]
     return "f","900 x 900 x 700mm",p
+
+
+def _f25_natural():  # bramble scrub mound 2x2x1.4
+    # A tangle of uneven lumps with canes arching out of it to the ground.
+    # Was a smooth ellipsoid sunk 0.4 m into the ground with ten upright
+    # sticks. Faceted lofts, as the hedge's crown.
+    random.seed(25)
+    lumps=[]
+    for cx,cy,w,h in ((0,0,1500,1000),(-520,260,1050,820),(480,-300,1100,880),(250,480,900,700),(-380,-430,850,620)):
+        w*=random.uniform(0.92,1.08); h*=random.uniform(0.9,1.1)
+        # four sections closing to a near point: a rounded dome, not a plateau
+        lump=(cq.Workplane("XY").polygon(7,w).workplane(offset=h*0.4).polygon(7,w*0.92)
+              .workplane(offset=h*0.35).polygon(7,w*0.62).workplane(offset=h*0.25).polygon(7,w*0.12)
+              .loft(ruled=True).val())
+        lumps.append(lump.rotate((0,0,0),(0,0,1),random.uniform(0,50)).translate((cx,cy,0)))
+    canes=[]
+    for i in range(14):
+        az=i*360.0/14+random.uniform(-12,12)
+        r0=random.uniform(250,550); up=random.uniform(900,1250); out=random.uniform(950,1150)
+        # rises out of the tangle, arches over and comes down at the edge
+        pts=[(r0,0,up*0.55),(r0+out*0.45,0,up),(out,0,30)]
+        for (x0,_,z0),(x1,_,z1) in zip(pts,pts[1:]):
+            L=math.hypot(x1-x0,z1-z0); e=math.degrees(math.atan2(z1-z0,x1-x0))
+            cane=box(L,30,30,(L/2,0,0)).rotate((0,0,0),(0,1,0),-e).translate((x0,0,z0))
+            canes.append(cane.rotate((0,0,0),(0,0,1),az))
+    p=[(cq.Compound.makeCompound(lumps), BRAMBLE), (cq.Compound.makeCompound(canes), BR_STEM)]
+    return "f","2000 x 2000 x 1400mm",p
 
 
 def _f35_natural():  # hedgerow section 6x1.2x1.8
@@ -1018,5 +1045,6 @@ if WOODHILL_NATURAL:
 
 # After every recipe it replaces: f35 is defined below the plant recipes.
 if PLANTS_NATURAL:
+    f25 = _f25_natural
     f26 = _f26_natural
     f35 = _f35_natural

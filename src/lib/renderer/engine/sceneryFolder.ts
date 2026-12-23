@@ -77,12 +77,13 @@ export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch'
 export const MOORED_HULL_IDS: ReadonlySet<string> = new Set(['f31-moored-dinghy', 'f32-moored-cruiser']);
 
 /**
- * `kit-bank-plants` — the fern clump as a crown of arching fronds and the
- * hedgerow with a lumpy top, in place of an X of slabs and a filleted box
+ * `kit-bank-plants` — the fern clump as a crown of arching fronds, the
+ * bramble as a tangle with arching canes and the hedgerow with a lumpy top,
+ * in place of an X of slabs, a sunk ellipsoid and a filleted box
  * (`SCENERY_PLANTS=1 scripts/build_scenery.py`), served from
  * `backdrop/plants/` with every rung the kit has.
  */
-export const BANK_PLANT_IDS: ReadonlySet<string> = new Set(['f26-fern-clump', 'f35-hedgerow-section']);
+export const BANK_PLANT_IDS: ReadonlySet<string> = new Set(['f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']);
 
 /**
  * `kit-pylon` — the lattice electricity pylon rebuilt as a transmission
