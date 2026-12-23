@@ -43,6 +43,11 @@ describe('treeClimateFor', () => {
     ['Dubai Creek', 25.25, 55.33, 'arid'],
     ['Isfahan, the Zayanderud', 32.65, 51.67, 'arid'],
     ['Aswan, the Nile', 24.09, 32.9, 'arid'],
+    ['Tigre, the Lujan', -34.42, -58.58, 'south-america'],
+    ['Montevideo', -34.9, -56.16, 'south-america'],
+    ['Santiago, Laguna Carén', -33.43, -70.84, 'south-america'],
+    ['Delhi, the Yamuna', 28.61, 77.23, 'tropical'],
+    ['Lucknow, the Gomti', 26.85, 80.95, 'tropical'],
     ['Cairo, the Nile (Mediterranean edge)', 30.04, 31.23, 'mediterranean'],
   ])('%s is %s', (_name, lat, lng, climate) => {
     expect(at(lat, lng)).toBe(climate);
@@ -86,6 +91,9 @@ describe('regionalTreeIds', () => {
     expect(regionalTreeIds(['e07-eastern-white-pine'], 'oceanic')).toEqual(['e08-scots-pine']);
     expect(regionalTreeIds(['e04-english-oak'], 'boreal')).toContain('e19-silver-birch');
     expect(regionalTreeIds(['e04-english-oak'], 'tropical')).toContain('e15-palm');
+    const pampa = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech'], 'south-america');
+    expect(pampa).toContain('e34-river-red-gum');
+    expect(pampa).not.toContain('e04-english-oak');
     const arid = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple'], 'arid');
     expect(arid).toContain('e15-palm');
     expect(arid).toContain('e29-olive');
@@ -135,8 +143,8 @@ describe('australia', () => {
     for (const european of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e17-horse-chestnut']) expect(aus).not.toContain(european);
   });
 
-  it('is the only climate with the gum, but for southern Africa, which planted it', () => {
-    for (const c of TREE_CLIMATES.filter((x) => x !== 'australia' && x !== 'southern-africa')) {
+  it('is the only climate with the gum, but for southern Africa and the Rio de la Plata, which planted it', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'australia' && x !== 'southern-africa' && x !== 'south-america')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e34-river-red-gum');
     }
   });
