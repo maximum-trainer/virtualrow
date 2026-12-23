@@ -57,6 +57,8 @@ const SKIP_PASSES = (process.env.GFX_SKIP_PASSES ?? '').split(',').map((s) => s.
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 /** GFX_DPR_CAP=2: the tier's pixel-ratio cap replaced (`__VIRTUALROW_DPR_CAP`), to see what a ratio buys. */
 const DPR_CAP = Number(process.env.GFX_DPR_CAP ?? 0);
+/** GFX_CLIMATE=australia: ride the course as another climate (`climateOverride`, treeClimate.ts). */
+const CLIMATE = process.env.GFX_CLIMATE?.trim() || null;
 /**
  * GFX_APPEARANCE='{"top":"red","hat":"cap"}': the rower's appearance
  * preference, stored before the page loads (`virtualrow:appearance:v2`).
@@ -105,7 +107,7 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap, climate }) => {
       try {
         if (appearance) localStorage.setItem('virtualrow:appearance:v2', appearance);
         localStorage.setItem('virtualrow:conditions', lighting);
@@ -125,6 +127,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       // GFX_SKIP_PASSES: passes left out of every frame (frameGraph.ts).
       if (skipPasses.length > 0) (window as unknown as { __ROWER3D_SKIP_PASSES?: string[] }).__ROWER3D_SKIP_PASSES = skipPasses;
       if (dprCap > 0) (window as unknown as { __VIRTUALROW_DPR_CAP?: number }).__VIRTUALROW_DPR_CAP = dprCap;
+      if (climate) (window as unknown as { __ROWER3D_CLIMATE?: string }).__ROWER3D_CLIMATE = climate;
     },
     {
       lighting: shot.lighting,
@@ -136,6 +139,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       skipPasses: SKIP_PASSES,
       appearance: APPEARANCE,
       dprCap: DPR_CAP,
+      climate: CLIMATE,
     },
   );
 }
