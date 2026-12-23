@@ -3424,9 +3424,13 @@ Lab palm0/palm1: GPU level, the crown reads as a palm. The weeping willow
 (e02, its autumn variant, the bare e22) followed: two ellipsoids became a
 dome with a curtain of sixteen drapes hanging almost to the ground, at
 1,000 triangles with no LOD1 needed (was 1,672 plus a 546-triangle LOD1;
-the trunk is a twelve-sided prism, the round cone alone was 650).
-Lab wilc0/wilc1, the spec without foliage-cards (which draws its own
+the trunk is a twelve-sided prism, the round cone alone was 650). Lab wilc0/wilc1, the spec without foliage-cards (which draws its own
 willow): GPU level, and the tree reads as a willow rather than a blob.
+The pollarded willow (e12) was a tapered block with thin sticks standing
+straight up; now a stout trunk, a knuckle head and 22 whips fanning out
+(1,174 triangles, lab pol0/pol1 GPU level). `treeSpeciesModelHeight.test`
+now holds every `modelHeightM` to its shipped GLB within 10 %: it caught
+the pollard and the rebuilt palm, which had been planted 15 % too tall.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water
