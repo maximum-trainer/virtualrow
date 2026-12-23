@@ -3420,7 +3420,12 @@ tropical set (rain tree, palm) instead of oaks. The palm itself was rebuilt the 
 (e15): it was a pole with nine stiff sticks, now a leaning faceted trunk
 and twelve arching fronds of three blades each, at 924 triangles and 16 KB
 (was 1,600 and 25 KB plus a 17 KB LOD1; the hq rung 230 KB to 94 KB).
-Lab palm0/palm1: GPU level, the crown reads as a palm.
+Lab palm0/palm1: GPU level, the crown reads as a palm. The weeping willow
+(e02, its autumn variant, the bare e22) followed: two ellipsoids became a
+dome with a curtain of sixteen drapes hanging almost to the ground, at
+1,312 triangles with no LOD1 needed (was 1,672 plus a 546-triangle LOD1).
+Lab wilc0/wilc1, the spec without foliage-cards (which draws its own
+willow): GPU level, and the tree reads as a willow rather than a blob.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water
