@@ -3489,6 +3489,19 @@ that half (mist2: a veil on the water, the low bank fading into it, no
 errors). Both commits are on their own branch off `dev` too, where two
 `loadTodaysWorkoutButton` tests already fail without them.
 
+### `wake-world-noise` (2026-12-23, experimental, basic)
+
+Seen in a live phone row (pm1): the stern wake was a string of round soft
+blobs. Two causes. Each patch drew its own rotated noise layout, so every
+patch showed its own outline; and at 4.5 m/s a pair every 0.07 s lands
+0.32 m apart while a young natural patch's soft core is ~0.1 m, so they
+never overlapped. With the flag the break-up noise is sampled on the
+water (8 cells/m, one field the patches share), and with `wake-natural`
+the spawn interval halves to 0.035 s (~115 live of the 256 pool; the 3 s
+launch trail keeps the old rate, it would overflow). World noise alone
+(ww1) changed little; with the denser spawn (ww2) the wake is one
+continuous streak of foam. GPU +0.02 to +0.07 ms, 0 errors.
+
 ### `highlight-hue` (2026-12-23, experimental, low)
 
 The real reason the skies read grey. The composite's grading LUT clamps

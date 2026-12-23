@@ -47,7 +47,7 @@ import {
 import { createCloudsPass } from '../passes/clouds';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { createWakeState, updateWake, wakeHalfWidthMetres, wakeLifetimeSec, wakeSpeedMps } from './wakeParticles';
+import { createWakeState, updateWake, wakeHalfWidthMetres, wakeLifetimeSec, wakeSpawnIntervalSec, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
 import { createWaterMotion } from './waterMotion';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
@@ -700,7 +700,7 @@ export const createRideScene = async (
   // #571 — hull wake foam. Shared state lives here; the ride loop below
   // calls `updateWake` each frame, and the pass uploads the pool to its
   // storage buffer before drawing.
-  const wakeState = createWakeState(undefined, wakeLifetimeSec(opts.graphicsFeatures), undefined, wakeHalfWidthMetres(opts.graphicsFeatures));
+  const wakeState = createWakeState(undefined, wakeLifetimeSec(opts.graphicsFeatures), wakeSpawnIntervalSec(opts.graphicsFeatures), wakeHalfWidthMetres(opts.graphicsFeatures));
   const wakePassPending = tierCaps.drawWakeParticles
     ? createWakeParticlesPass({ device, format, frameUniforms, wakeState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);

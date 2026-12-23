@@ -25,7 +25,8 @@ import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 
 /** The WGSL constant the `wake-natural` flag compiles to in `wakeParticles.wgsl`. */
 export const wakeFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
-  `const WAKE_NATURAL: bool = ${graphics?.['wake-natural'] === true};\n`;
+  `const WAKE_NATURAL: bool = ${graphics?.['wake-natural'] === true};\n` +
+  `const WAKE_WORLD_NOISE: bool = ${graphics?.['wake-world-noise'] === true};\n`;
 
 export interface WakeParticlesPassOptions {
   device: GPUDevice;
