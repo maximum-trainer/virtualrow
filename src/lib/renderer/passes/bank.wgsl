@@ -76,6 +76,16 @@ struct Lighting {
 // #764 FR1 — one class per texel (low 4 bits, `plan`'s LandCoverClass; 11 is
 // the sea, FR6), bit 7 set where a real hedge lies within 500 m (FR3).
 @group(2) @binding(5) var landCover: texture_2d<u32>;
+// `ground-photo` — the photographic grain map (scenery/groundDetail.ts):
+// R grass, G earth, each about 0.5; mipmapped, repeating.
+@group(2) @binding(6) var groundDetail: texture_2d<f32>;
+@group(2) @binding(7) var groundDetailSampler: sampler;
+
+// `ground-photo` — the factor the ground colour takes from the two samples'
+// detail: 1 where they average 0.5. Twin of `groundGrain` in groundDetail.ts.
+fn groundGrain(fine: f32, coarse: f32) -> f32 {
+  return 1.0 + GROUND_GAIN * (fine + coarse - 1.0);
+}
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -508,6 +518,16 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let wander = 0.9 + 0.2 * valueNoise(in.worldXZ / 61.0 + vec2<f32>(8.8, 3.3));
     col = col * clumps * wander;
     col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);
+  }
+  // `ground-photo` — photographed grain, grass inland and wet earth at the
+  // water, at two scales (the coarse one turned) so neither tile repeats in
+  // step. Its mips average to 0.5, so it fades out by itself with distance.
+  if (GROUND_PHOTO) {
+    let turn = vec2<f32>(cos(GROUND_TURN), sin(GROUND_TURN));
+    let turned = vec2<f32>(in.worldXZ.x * turn.x - in.worldXZ.y * turn.y, in.worldXZ.x * turn.y + in.worldXZ.y * turn.x);
+    let fine = textureSample(groundDetail, groundDetailSampler, in.worldXZ / GROUND_TILE_FINE_M).rg;
+    let coarse = textureSample(groundDetail, groundDetailSampler, turned / GROUND_TILE_COARSE_M).rg;
+    col = col * groundGrain(mix(fine.y, fine.x, shoreMix), mix(coarse.y, coarse.x, shoreMix));
   }
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring

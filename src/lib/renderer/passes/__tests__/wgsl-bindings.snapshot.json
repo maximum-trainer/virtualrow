@@ -47,6 +47,18 @@
       "binding": 5,
       "name": "landCover",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 6,
+      "name": "groundDetail",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 7,
+      "name": "groundDetailSampler",
+      "resourceType": 4
     }
   ],
   "bankDepth.wgsl": [

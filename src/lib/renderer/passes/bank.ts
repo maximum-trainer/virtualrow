@@ -1,5 +1,7 @@
 /// <reference types="@webgpu/types" />
 
+import { GROUND_DETAIL_GAIN, GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN } from '../../scenery/groundDetail';
+import { loadGroundDetail as loadGroundDetailTexture } from '../engine/groundDetailLoader';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import { basinsForCurve } from '../plan/basinFootprint';
 import type { FrameContext, Pass } from '../engine/frameGraph';
@@ -53,12 +55,19 @@ export interface BankGrassConfig {
 /** The WGSL constants the `bank-detail` and `bank-fringe` flags compile to in `bank.wgsl`. */
 export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n` +
-  `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n`;
+  `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n` +
+  `const GROUND_PHOTO: bool = ${graphics?.['ground-photo'] === true};\n` +
+  `const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};\n` +
+  `const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};\n` +
+  `const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};\n` +
+  `const GROUND_GAIN: f32 = ${GROUND_DETAIL_GAIN};\n`;
 
 export interface BankPassOptions {
   device: GPUDevice;
   /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
   graphics?: GraphicsFeatureFlags | undefined;
+  /** `ground-photo` — loads the detail map; default `loadGroundDetail` (a test seam). */
+  loadGroundDetail?: ((device: GPUDevice) => Promise<GPUTexture | null>) | undefined;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
   /** #730 VP-12 — the conditions lighting block (`packFrameLighting`). */
@@ -178,6 +187,7 @@ export const createBankPass = async ({
   season = 1,
   groundLast = false,
   graphics,
+  loadGroundDetail = loadGroundDetailTexture,
 }: BankPassOptions): Promise<BankPass> => {
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
@@ -353,17 +363,33 @@ export const createBankPass = async ({
   );
   device.queue.writeBuffer(grassUniforms, LAND_COVER_MASK_OFFSET, packLandCoverUniform(landCover) as BufferSource);
 
-  const grassBindGroup = device.createBindGroup({
+  // `ground-photo` — the photo grain map, mipmapped and repeating. Until it
+  // loads (and always with the flag off) the bank atlas stands in: the
+  // shader's `GROUND_PHOTO` branch never reads it then.
+  const groundDetailSampler = device.createSampler({
+    label: 'bank-ground-detail-sampler',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+    maxAnisotropy: 4,
+  });
+  const grassEntries = (detail: GPUTextureView): GPUBindGroupEntry[] => [
+    { binding: 0, resource: { buffer: grassUniforms } },
+    { binding: 1, resource: grassTexture.createView() },
+    { binding: 2, resource: grassSampler },
+    { binding: 3, resource: bankAtlasTexture.createView() },
+    { binding: 4, resource: bankAtlasSampler },
+    { binding: 5, resource: landCoverTexture.createView() },
+    { binding: 6, resource: detail },
+    { binding: 7, resource: groundDetailSampler },
+  ];
+  const standIn = bankAtlasTexture.createView();
+  let grassBindGroup = device.createBindGroup({
     label: 'bank-grass',
     layout: pipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
 
   const ground = buildGroundPlane();
@@ -398,18 +424,26 @@ export const createBankPass = async ({
       { binding: 2, resource: shadow.cmpSampler },
     ],
   });
-  const groundGrassBindGroup = device.createBindGroup({
+  let groundGrassBindGroup = device.createBindGroup({
     label: 'bank-ground-grass',
     layout: groundPipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
+  let groundDetailTexture: GPUTexture | null = null;
+  let detailDisposed = false;
+  if (graphics?.['ground-photo'] === true) {
+    void loadGroundDetail(device).then((texture) => {
+      if (!texture) return;
+      if (detailDisposed) {
+        texture.destroy();
+        return;
+      }
+      groundDetailTexture = texture;
+      const view = texture.createView();
+      grassBindGroup = device.createBindGroup({ label: 'bank-grass', layout: pipeline.getBindGroupLayout(2), entries: grassEntries(view) });
+      groundGrassBindGroup = device.createBindGroup({ label: 'bank-ground-grass', layout: groundPipeline.getBindGroupLayout(2), entries: grassEntries(view) });
+    }, () => undefined);
+  }
 
   const profileAt = profileForProgress ?? ((): SceneryProfile => 'fallback');
   const geom = buildBankStrips({
@@ -603,6 +637,8 @@ export const createBankPass = async ({
       indexBuffer.destroy();
       grassTexture.destroy();
       grassUniforms.destroy();
+      detailDisposed = true;
+      groundDetailTexture?.destroy();
       bankAtlasTexture.destroy();
       landCoverTexture.destroy();
     },
