@@ -3028,17 +3028,17 @@
     },
     "r-125-charles-brick-arch-bridge": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
-      "bytesBefore": 10056,
-      "bytesAfter": 3380,
-      "trianglesBefore": 280,
-      "trianglesAfter": 280,
+      "bytesBefore": 214620,
+      "bytesAfter": 15356,
+      "trianglesBefore": 2048,
+      "trianglesAfter": 1330,
       "bounds": [
         -30300,
-        -1000,
-        -6300,
+        -1000.0000000000011,
+        -6972.791992187498,
         30300,
-        8400,
-        6300
+        11650,
+        6972.791992187499
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -8838,17 +8838,17 @@
     },
     "r-125-charles-brick-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 361168,
-      "bytesAfter": 63864,
-      "trianglesBefore": 4904,
-      "trianglesAfter": 4904,
+      "bytesBefore": 346716,
+      "bytesAfter": 38364,
+      "trianglesBefore": 6524,
+      "trianglesAfter": 6524,
       "bounds": [
         -30300,
-        -999.1455078125,
-        -6337.85546875,
+        -1000.0000000000011,
+        -6972.791992187498,
         30300,
-        8400.3642578125,
-        6337.849609375
+        11650,
+        6972.791992187499
       ],
       "simplified": false,
       "boundsDrift": 0

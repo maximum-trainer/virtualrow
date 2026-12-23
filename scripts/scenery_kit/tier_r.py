@@ -988,3 +988,47 @@ def regatta_point_finish_tower():
     return "r/116", "6800 x 6800 x 17500mm (Regatta Point finish tower)", [
         (_compound(concrete), BANK_COPING), (_compound(white), FT_WHITE), (_compound(glass), FT_GLASS),
         (_compound(door), NEWELL_SLATE), (_compound(roof), CLUB_ROOF), (_compound(flag), CLUB_FLAG)]
+
+
+def _segmental(span, rise):
+    """Radius and centre height (from the springing) of a segmental arch."""
+    r = (span * span / 4 + rise * rise) / (2 * rise)
+    return r, rise - r
+
+
+def charles_brick_arch_bridge():
+    """A Charles River bridge of the Eliot / Anderson kind: three segmental
+    brick arches on granite-footed piers with pointed cutwaters, granite
+    rings on the arch faces, a granite string course, a brick parapet with
+    a granite coping and lamp standards over the piers. X across the river,
+    Y the roadway's width, Z up; old envelope and colours."""
+    spring = 500
+    arches = ((-17_000, 13_000, 4_200), (0, 18_000, 5_400), (17_000, 13_000, 4_200))
+    body = cq.Workplane("XY").box(60_000, 12_000, 7_800).translate((0, 0, 2_900))
+    stone = []
+    for x, span, rise in arches:
+        r, dz = _segmental(span, rise)
+        cyl = cq.Workplane("XZ").center(x, spring + dz).circle(r).extrude(7_000, both=True)
+        body = body.cut(cyl)
+        ring = (cq.Workplane("XZ").center(x, spring + dz).circle(r + 700).circle(r).extrude(150, both=True)
+                .intersect(cq.Workplane("XY").box(span + 2_000, 400, rise + 1_000).translate((x, 0, spring + (rise + 1_000) / 2))))
+        for s in (-1, 1):
+            stone.append(ring.val().translate((0, s * 6_100, 0)))
+    for x in (-8_500 - 500, 8_500 + 500):
+        stone.append(box(3_400, 12_600, 1_500, (x, 0, -250)))                 # pier footing at the water
+        for s in (-1, 1):                                                     # the cutwater, a pointed prism
+            stone.append(box(1_800, 1_800, 3_200, (x, s * 5_700, 1_100)).rotate((x, s * 5_700, 0), (x, s * 5_700, 1), 45))
+            stone.append(_frustum(1_270, 150, 900, (x, s * 5_700, 2_700), n=4).rotate((x, s * 5_700, 0), (x, s * 5_700, 1), 45))
+    stone.append(box(60_600, 12_600, 400, (0, 0, 7_000)))                      # string course
+    brick = [body.val()]
+    for s in (-1, 1):
+        brick.append(box(60_000, 500, 900, (0, s * 5_750, 7_650)))            # parapet
+        stone.append(box(60_600, 700, 300, (0, s * 5_750, 8_250)))             # coping
+    lamps = []
+    for x in (-30_000 + 600, -9_000, 9_000, 30_000 - 600):
+        for s in (-1, 1):
+            stone.append(box(900, 900, 1_300, (x, s * 5_750, 7_850)))         # pier block in the parapet
+            lamps.append(_frustum(90, 70, 2_600, (x, s * 5_750, 8_500), n=6))
+            lamps.append(box(420, 420, 600, (x, s * 5_750, 11_350)))
+    return "r/125", "60600 x 12600 x 11650mm (Charles brick arch bridge)", [
+        (_compound(brick), CLUB_PINK), (_compound(stone), DUN_STONE), (_compound(lamps), NEWELL_SLATE)]
