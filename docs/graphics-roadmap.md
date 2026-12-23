@@ -3915,6 +3915,20 @@ record 104 again (Overpass answered 502 three times on the retry) and
 capture it without `GFX_FOCUS`, then read `scenery.composed` and
 `route.rejectedOnWater`.
 
+Found (reports/gfx/r104c, a temporary probe not committed): all nine are
+composed, then `placeCourse` takes every one out on water, with the
+course's own finish towers, gantry legs, flagpoles and distance posts: 26
+items. Each stands 2 m past its own measured waterline (`waterEdgesForProgress`),
+yet 5-309 m inside the water footprint (`shoreDistance`); the finish
+items on one side fall in the turning-basin disc. The footprint is built
+from the strip edges `bridgeParallelLegs` widens to close the gap between
+the out-and-back legs (#742 VP-22 FR2), the placement from the measured
+shores, and the disc from the widened edges too. On the Seekonk, about 400 m wide
+here, one of the two is wrong: either the bridged strip floods the real
+bank, or the measured shores are too narrow and the items would stand in
+the river. Not a graphics fix (`rideScene.ts` / `coursePlacement.ts`
+placement, every out-and-back course): its own branch off `dev`.
+
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
 A venue model is snapped onto the OSM feature it depicts, and the OSM
