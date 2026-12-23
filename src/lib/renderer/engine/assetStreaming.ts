@@ -471,7 +471,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const far = hasFar
       ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
       : stripFar
-        ? await decodeOnce(`${id}${ownFarSuffix(base, deps.treelineRidge === true)}`, assetUrl(`/assets/${dir}/${base}${ownFarSuffix(base, deps.treelineRidge === true)}.glb`), look).catch(() => undefined)
+        ? await decodeOnce(`${id}${ownFarSuffix(base, dir, deps.treelineRidge === true)}`, assetUrl(`/assets/${dir}/${base}${ownFarSuffix(base, dir, deps.treelineRidge === true)}.glb`), look).catch(() => undefined)
         : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;

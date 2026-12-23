@@ -4555,9 +4555,12 @@ as one wood edge instead: 50 stations along the strip, each taking the
 height of the tallest leaf near it and the depth the leaves fill there, a
 rounded section (ground, shoulder, crest) lofted through them with smooth
 normals and capped at the ends. 398 triangles a strip against the crowns' 260
-(still a tiny share of a frame), the same in all three folders the strip ships in (the rung test holds
+(still a tiny share of a frame), the same in both treeline builds' folders (the rung test holds
 each to the kit's). Written beside the old rung as `.far-ridge.glb`, chosen
 by `ownFarSuffix` with `treeline-ridge` on, so the default is unchanged.
+Only the treeline builds in `backdrop/` (`kit-treeline`, `treeline-cards`)
+have it: the kit folder's rungs are the manifest's, and the plain kit strip
+keeps its crowns.
 
 Lab tr (courses 171, 1, 13; three shots each): Cambridge's gumdrops become a
 continuous wood edge whose top rises and falls; Boston and Brno change

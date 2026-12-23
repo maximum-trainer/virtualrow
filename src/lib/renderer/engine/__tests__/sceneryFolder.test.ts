@@ -509,10 +509,12 @@ describe('farRungSuffix (far-cards)', () => {
 
 describe('ownFarSuffix (treeline-ridge)', () => {
   it('gives the treeline strip its ridge with the flag on, in every folder it ships in', () => {
-    expect(ownFarSuffix('f45-treeline-strip', true)).toBe('.far-ridge');
-    expect(ownFarSuffix('f45-treeline-strip', false)).toBe('.far');
-    expect(ownFarSuffix('d-osm-house-small', true)).toBe('.far');
-    for (const dir of ['backdrop/treeline', 'backdrop/treeline-cards', 'scenery/tier-f']) {
+    expect(ownFarSuffix('f45-treeline-strip', 'backdrop/treeline-cards', true)).toBe('.far-ridge');
+    expect(ownFarSuffix('f45-treeline-strip', 'backdrop/treeline-cards', false)).toBe('.far');
+    // The plain kit strip keeps its crowns: the kit folder's rungs are the manifest's.
+    expect(ownFarSuffix('f45-treeline-strip', 'scenery/tier-f', true)).toBe('.far');
+    expect(ownFarSuffix('d-osm-house-small', 'scenery/tier-d-osm', true)).toBe('.far');
+    for (const dir of ['backdrop/treeline', 'backdrop/treeline-cards']) {
       expect(existsSync(`public/assets/${dir}/f45-treeline-strip.far-ridge.glb`), dir).toBe(true);
     }
   });
