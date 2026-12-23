@@ -215,14 +215,36 @@ def e14():  # autumn leaf litter scatter
     return "e","3000 x 3000mm scatter (autumn leaves)",p
 
 def e15():  # palm tree ~12m
-    p=[(cone(350,220,11000,(0,0,0)), PALM_TR)]                 # ringed trunk
-    for i in range(9):                                          # radiating drooping fronds
-        deg=i*40
-        frond=box(5000,140,250,(2500,0,0))                      # frond along +X from crown
-        frond=frond.rotate((0,0,0),(0,1,0),28)                  # droop down about +Y axis
-        frond=frond.rotate((0,0,0),(0,0,1),deg)                 # fan around the trunk (+Z axis)
-        frond=frond.translate((0,0,11000))                      # lift to the crown
-        p.append((frond, PALM_FR))
+    # A leaning, tapering trunk, a frond boss, and twelve
+    # fronds in two whorls. Each frond is three broad blades that rise, arch
+    # over and droop, so the crown reads as a palm's fountain rather than the
+    # six stiff sticks it was (silhouette, 2026-12-23).
+    import math
+    H,LEAN=10800,3.0
+    # A tapered ten-sided prism: a palm's ringed trunk reads faceted, and a
+    # round cone tessellated to ~1,000 triangles, most of the model, too many
+    # to simplify into an LOD1 without losing the frond tips.
+    taper=math.degrees(math.atan((380-230)/H))
+    trunk=cq.Workplane("XY").polygon(10,2*380).extrude(H,taper=taper).val()
+    p=[(trunk.rotate((0,0,0),(0,1,0),LEAN), PALM_TR)]                    # one leaning, tapering trunk
+    x=H*math.sin(math.radians(LEAN)); z=H*math.cos(math.radians(LEAN))
+    top=(x,0,z)
+    p.append((ellipsoid(650,650,800,(x,0,z+150)), PALM_FR))       # frond boss
+    fronds=[]
+    for whorl,(count,rise,phase) in enumerate([(7,45.0,0.0),(5,15.0,36.0)]):
+        for i in range(count):
+            az=phase+i*360.0/count+(7.0 if i%2 else -7.0)
+            ex,ez=0.0,0.0
+            for seg,(L,w,drop) in enumerate([(2200,850,0.0),(2000,780,38.0),(1700,520,78.0)]):
+                elev=rise-drop
+                blade=box(L,w,60,(L/2,0,0))
+                blade=blade.rotate((0,0,0),(0,1,0),-elev)               # +Y rotation droops; up is negative
+                blade=blade.translate((ex,0,ez))
+                ex+=L*math.cos(math.radians(elev)); ez+=L*math.sin(math.radians(elev))
+                blade=blade.rotate((0,0,0),(0,0,1),az).translate((top[0],top[1],top[2]+200))
+                fronds.append(blade)
+    # One part for the 36 blades: as separate meshes they cost 3.6x the bytes.
+    p.append((cq.Compound.makeCompound(fronds), PALM_FR))
     return "e","H 12000mm (palm)",p
 
 # #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
