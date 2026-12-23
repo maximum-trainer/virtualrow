@@ -409,10 +409,11 @@ describe('regional-roofs', () => {
     expect([...ids].sort()).toEqual(['d-osm-house-small-hip', 'd-osm-house-small-low']);
   });
 
-  it('keeps a terrace row on the base model, and leaves other profiles alone', () => {
-    const row: BuildingSpec = { ...at(0), halfWidth: 12 };
-    const terrace = buildingSpecToKitInstances(row, KIT_LOOKUP, { terraces: true, roofs: 'mediterranean' });
-    if (terrace.assetId !== 'd-osm-house-small') expect(terrace.assetId).not.toMatch(/-(hip|low|steep|gambrel)$/);
+  it('puts a terrace row under one roof of its region, and leaves other profiles alone', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 40; i += 1) ids.add(buildingSpecToKitInstances({ ...at(i), halfWidth: 10 }, KIT_LOOKUP, { terraces: true, roofs: 'mediterranean' }).assetId);
+    expect([...ids].sort()).toEqual(['d-osm-house-small-x3-hip', 'd-osm-house-small-x3-low']);
+    expect(buildingSpecToKitInstances({ ...at(0), halfWidth: 10 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-house-small-x3');
     const shop = buildingSpecToKitInstance({ ...at(0), tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 }, KIT_LOOKUP, { roofs: 'mediterranean' });
     expect(shop.assetId).toBe('d-osm-commercial-medium');
   });

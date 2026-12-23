@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGIONAL_ROOF_WEIGHTS, ROOF_FORMS, ROOF_VARIANT_BASES, roofFormFor, roofVariantId } from '../regionalRoofs';
+import { REGIONAL_ROOF_WEIGHTS, ROOF_FORMS, ROOF_VARIANT_BASES, roofFormFor, roofVariantId, roofedTerraceId } from '../regionalRoofs';
+import { existsSync } from 'node:fs';
 import { TREE_CLIMATES } from '../treeClimate';
 
 const share = (climate: Parameters<typeof roofFormFor>[0], form: string) =>
@@ -43,5 +44,22 @@ describe('roofVariantId', () => {
     }
     expect(roofVariantId('d-osm-house-small', 'gable')).toBe('d-osm-house-small');
     expect(roofVariantId('d-osm-church-small', 'hip')).toBe('d-osm-church-small');
+  });
+});
+
+describe('roofedTerraceId', () => {
+  it('names a row under each form, and the terrace folder ships every one', () => {
+    for (const base of ROOF_VARIANT_BASES) {
+      for (const [count, rows] of [[2, 1], [3, 1], [1, 2], [2, 2], [3, 2]] as const) {
+        for (const form of ROOF_FORMS) {
+          const id = roofedTerraceId(base, count, rows, form);
+          expect(existsSync(join(process.cwd(), 'public/assets/buildings/terraces', `${id}.glb`))).toBe(true);
+        }
+      }
+    }
+    expect(roofedTerraceId('d-osm-house-small', 2, 2, 'gable')).toBe('d-osm-house-small-x2-d2');
+    expect(roofedTerraceId('d-osm-house-small', 3, 1, 'low')).toBe('d-osm-house-small-x3-low');
+    expect(roofedTerraceId('d-osm-apartments-small', 2, 1, 'hip')).toBe('d-osm-apartments-small-x2');
+    expect(roofedTerraceId('d-osm-house-small', 1, 1, 'hip')).toBe('d-osm-house-small-hip');
   });
 });

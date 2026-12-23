@@ -4461,3 +4461,25 @@ the roof (their boxes started at the eaves line plus a margin). They now
 run from the wall top through the roof. A variant's chimney stands on the
 ridge: out at the base model's position, a steep slope sits so low that a
 ridge-high stack stood 3.5 m clear of it.
+
+#### Rows under the regional roofs too (rt, rta)
+
+Rows outnumber single homes: across the lab's runs the terraces of
+`d-osm-residential-small` placed about 1,850 instances against 860
+singles, all under the kit's long gable. `terrace()` in
+`scenery_kit/tier_d_osm.py` now takes a roof form, and the build makes each
+gabled row (`-x2`, `-x3`, `-x1-d2` .. `-x3-d2`) under the other four:
+`<row>-hip`, `-low`, `-steep`, `-gambrel` (40 models, LOD0 + HQ, far where
+the simplifier gives one; 1.9 MB in all, 13–23 KB a model, in
+`buildings/terraces/`). One roof runs the length of the row, so the houses
+in it still match. With any form but the gable, each house gets its chimney
+on the ridge (on a hip's short ridge where the row is short), and the steep
+row gets a dormer a house on each slope that faces out of the block.
+`terraceOf` reads the suffix, so footprints and far distances are the row's.
+
+Lab rt (aimed at a two-row terrace, the same spot in both variants): Rome's
+gabled pair becomes a low hipped row under terracotta, Brno's row a steep
+one with dormers, and Boston gets a steep gable among the plain ones.
+Course 1 places 2,638 kit buildings either way, now spread across all five
+forms. GPU p50 on the aimed shots: 2.68 → 2.66 ms (243), 2.21 → 2.19 (1),
+2.28 → 2.28 (13).
