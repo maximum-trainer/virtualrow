@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13509616,
+  "totalBytes": 13535676,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3373,6 +3373,38 @@
         "path": "assets/scenery/tier-e/e31-woodland-block-coniferous.lod1.glb",
         "bytes": 24980,
         "triangles": 416
+      }
+    },
+    "e32-rain-tree": {
+      "path": "assets/scenery/tier-e/e32-rain-tree.glb",
+      "bytes": 26060,
+      "triangles": 2322,
+      "compressed": true,
+      "footprint": {
+        "minX": -12.973,
+        "maxX": 13.1707,
+        "minZ": -12.9729,
+        "maxZ": 12.9729,
+        "extentX": 26.1437,
+        "extentZ": 25.9459,
+        "radius": 13.0719,
+        "centreX": 0.0989,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e32-rain-tree.lod1.glb",
+        "bytes": 17468,
+        "triangles": 810
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e32-rain-tree.lod0_hq.glb",
+        "bytes": 196268,
+        "triangles": 20066
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e32-rain-tree.far.glb",
+        "bytes": 2528,
+        "triangles": 26
       }
     },
     "f01-bank-earth-cut": {

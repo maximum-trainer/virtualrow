@@ -85,6 +85,7 @@ export const EVERGREEN_KIT_IDS: readonly string[] = [
   'f20-reed-stand',
   'f48-grass-margin',
   'e27-live-oak',
+  'e32-rain-tree',
   'e28-mediterranean-stone-pine',
   'e29-olive',
   'e31-woodland-block-coniferous',
