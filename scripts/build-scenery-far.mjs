@@ -352,6 +352,120 @@ export const buildStripFarDocument = (source) => {
   return doc;
 };
 
+/**
+ * `treeline-ridge`: how many stations the ridge has along its strip, about 2 m
+ * apart on the 100 m strip. A fixed count, so every folder's strip (a few
+ * metres longer or shorter) gets the same triangles as the kit's.
+ */
+export const STRIP_RIDGE_STATIONS = 50;
+/** And the file it is written to, beside the strip's `.far.glb`. */
+export const RIDGE_SUFFIX = '.far-ridge.glb';
+
+/**
+ * `treeline-ridge` (docs/graphics-roadmap.md) — a treeline strip's far rung as
+ * one wood edge, not a row of crowns. `stripCrowns` fits a crown to the box of
+ * each 8 m bin, so every crown came out as wide as the bin and about as tall
+ * as the strip: from the water, past 400 m, a row of identical gumdrops on
+ * every horizon. Here each of `stations` along it takes the height of the
+ * tallest leaf near it and the depth the leaves fill there, and a rounded
+ * section (ground, shoulder, crest, shoulder, ground) is lofted through the
+ * stations, so the top follows the real crowns' rise and fall without a gap.
+ * `points` are `[x, y, z]` mm, y up; `groundY` the strip's foot. Returns the
+ * mesh, smooth normals, about 8 triangles a station. Pure.
+ */
+export const stripRidge = (points, groundY, stations = STRIP_RIDGE_STATIONS) => {
+  if (points.length === 0) return null;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p[0]);
+    maxX = Math.max(maxX, p[0]);
+  }
+  const step = (maxX - minX) / (stations - 1);
+  const tops = new Array(stations).fill(-Infinity);
+  const zLo = new Array(stations).fill(Infinity);
+  const zHi = new Array(stations).fill(-Infinity);
+  for (const p of points) {
+    const k = (p[0] - minX) / (step || 1);
+    for (const i of [Math.floor(k), Math.ceil(k)]) {
+      if (i < 0 || i >= stations || Math.abs(k - i) > 1) continue;
+      tops[i] = Math.max(tops[i], p[1]);
+      zLo[i] = Math.min(zLo[i], p[2]);
+      zHi[i] = Math.max(zHi[i], p[2]);
+    }
+  }
+  // A station no leaf reached takes its neighbours' (a gap in the strip stays low, not open).
+  for (let i = 0; i < stations; i += 1) {
+    if (tops[i] > -Infinity) continue;
+    const near = [tops[i - 1], tops[i + 1]].filter((t) => t !== undefined && t > -Infinity);
+    tops[i] = near.length ? Math.min(...near) : groundY;
+    zLo[i] = Number.isFinite(zLo[i - 1]) ? zLo[i - 1] : -1000;
+    zHi[i] = Number.isFinite(zHi[i - 1]) ? zHi[i - 1] : 1000;
+  }
+  const positions = [];
+  for (let i = 0; i < stations; i += 1) {
+    const x = minX + i * step;
+    const top = Math.max(tops[i], groundY + 1);
+    const lo = zLo[i];
+    const hi = Math.max(zHi[i], lo + 1);
+    const shoulder = groundY + (top - groundY) * 0.72;
+    const inset = (hi - lo) * 0.18;
+    positions.push(x, groundY, lo, x, shoulder, lo + inset, x, top, (lo + hi) / 2, x, shoulder, hi - inset, x, groundY, hi);
+  }
+  const indices = [];
+  for (let i = 0; i + 1 < stations; i += 1) {
+    for (let j = 0; j < 4; j += 1) {
+      const a = i * 5 + j;
+      const b = (i + 1) * 5 + j;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  // End caps: a fan over each end's section.
+  const last = (stations - 1) * 5;
+  indices.push(0, 1, 2, 0, 2, 3, 0, 3, 4);
+  indices.push(last, last + 2, last + 1, last, last + 3, last + 2, last, last + 4, last + 3);
+  // Smooth normals: each vertex the sum of its faces'.
+  const normals = new Array(positions.length).fill(0);
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+    const u = [0, 1, 2].map((k) => positions[b * 3 + k] - positions[a * 3 + k]);
+    const v = [0, 1, 2].map((k) => positions[c * 3 + k] - positions[a * 3 + k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    for (const idx of [a, b, c]) for (let k = 0; k < 3; k += 1) normals[idx * 3 + k] += n[k];
+  }
+  for (let i = 0; i < normals.length; i += 3) {
+    const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+    for (let k = 0; k < 3; k += 1) normals[i + k] /= l;
+  }
+  return { positions, normals, indices, tops };
+};
+
+/** `treeline-ridge` — the strip's far rung as one ridge (`stripRidge`), coloured as `buildStripFarDocument`'s. */
+export const buildStripRidgeDocument = (source) => {
+  const tree = readTree(source);
+  const leafy = tree.leafPoints.length > 0 && tree.leafColour;
+  const ridge = stripRidge(leafy ? tree.leafPoints : tree.allPoints, tree.groundY);
+  if (!ridge) return null;
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const root = doc.createNode('far');
+  doc.createScene().addChild(root);
+  const mesh = doc.createMesh('far');
+  root.setMesh(mesh);
+  const colour = leafy ? tree.leafColour : (tree.allColour ?? [0.25, 0.35, 0.2]);
+  const material = doc.createMaterial(leafy ? 'leaf:far' : 'mat_far').setBaseColorFactor([...colour, 1]).setMetallicFactor(0).setRoughnessFactor(1).setExtras({ leaf: !!leafy });
+  mesh.addPrimitive(
+    doc
+      .createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(ridge.positions)).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(ridge.normals)).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(ridge.indices)).setBuffer(buffer))
+      .setMaterial(material),
+  );
+  bakeDocumentOcclusion(doc);
+  return doc;
+};
+
 // ---------------------------------------------------------------------------
 // `building-far` — the far rung of an OSM kit building
 // ---------------------------------------------------------------------------
@@ -746,6 +860,8 @@ const main = async () => {
       if (!far) continue;
       written += 1;
       if (!dryRun) await io.write(path.join(ROOT, 'public', 'assets', `${base}${FAR_SUFFIX}`), far);
+      const ridge = buildStripRidgeDocument(source);
+      if (ridge && !dryRun) await io.write(path.join(ROOT, 'public', 'assets', `${base}${RIDGE_SUFFIX}`), ridge);
     }
   }
   console.log(`build-scenery-far: ${written} far rung(s) ${dryRun ? 'would be ' : ''}written; none for: ${skipped.join(', ') || 'none'}`);

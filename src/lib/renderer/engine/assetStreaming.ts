@@ -73,7 +73,7 @@ import { createDecodeReuse } from './decodeReuse';
 import { createKitAlbedoCache, loadKitAlbedo, withLeafPhotoAtlas } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { farRungSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
+import { farRungSuffix, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
 import { TREE_CARD_IDS } from '../../scenery/treeCardIds';
 import {
   createRegistrationQueue,
@@ -193,6 +193,8 @@ export interface SceneryLoaderDeps {
   farCards?: boolean | undefined;
   /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
   treelineFar?: boolean | undefined;
+  /** `treeline-ridge` — the strips' far rung is one wood edge, not a row of crowns (`ownFarSuffix`). */
+  treelineRidge?: boolean;
   /** `treeline-far-near` — the strips' crowns from 250 m (`TREELINE_NEAR_MESH_METRES`). */
   treelineFarNear?: boolean | undefined;
   /** `scrub-far` — the alder scrub draws and hands over like a kit tree. */
@@ -469,7 +471,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const far = hasFar
       ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
       : stripFar
-        ? await decodeOnce(`${id}.far`, assetUrl(`/assets/${dir}/${base}.far.glb`), look).catch(() => undefined)
+        ? await decodeOnce(`${id}${ownFarSuffix(base, deps.treelineRidge === true)}`, assetUrl(`/assets/${dir}/${base}${ownFarSuffix(base, deps.treelineRidge === true)}.glb`), look).catch(() => undefined)
         : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;

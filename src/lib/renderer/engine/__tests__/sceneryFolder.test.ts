@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BANK_PLANT_IDS, BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BANK_PLANT_IDS, BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { existsSync } from 'node:fs';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -505,3 +506,14 @@ describe('farRungSuffix (far-cards)', () => {
   });
 });
 
+
+describe('ownFarSuffix (treeline-ridge)', () => {
+  it('gives the treeline strip its ridge with the flag on, in every folder it ships in', () => {
+    expect(ownFarSuffix('f45-treeline-strip', true)).toBe('.far-ridge');
+    expect(ownFarSuffix('f45-treeline-strip', false)).toBe('.far');
+    expect(ownFarSuffix('d-osm-house-small', true)).toBe('.far');
+    for (const dir of ['backdrop/treeline', 'backdrop/treeline-cards', 'scenery/tier-f']) {
+      expect(existsSync(`public/assets/${dir}/f45-treeline-strip.far-ridge.glb`), dir).toBe(true);
+    }
+  });
+});

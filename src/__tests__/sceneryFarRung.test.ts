@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { BUILDING_FAR_PATHS } from '../lib/scenery/buildingFarPaths.generated';
 import { CROWN_LUMINANCE, crownColour } from '../lib/scenery/vegetationPalette';
 // @ts-expect-error — a build script, plain ESM with no types.
-import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, buildingFarGeometry, farFitsSilhouette, fitBuildingFar, nearestSwatch, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
+import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, buildingFarGeometry, farFitsSilhouette, fitBuildingFar, nearestSwatch, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, stripRidge, STRIP_RIDGE_STATIONS, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
 
 /**
  * #1184 FR1 — every kit tree has a far rung beside it: a crown of at most 24
@@ -173,6 +173,45 @@ describe('stripCrowns', () => {
   it('leaves out a bin with too few points to make a crown', () => {
     const sparse = [...strip(16_000, 400), [40_000, 1000, 0], [40_100, 1200, 0]];
     expect(stripCrowns(sparse).every((c: { centre: number[] }) => c.centre[0]! < 20_000)).toBe(true);
+  });
+});
+
+// `treeline-ridge` — the strip's far rung as one wood edge whose top follows its crowns.
+describe('stripRidge', () => {
+  // Crowns of different heights every 9 m along a 100 m strip, as leaf points.
+  const heights = [9000, 14000, 11000, 15000, 8000, 12000, 13500, 10000, 14500, 9500, 12500];
+  const points: number[][] = heights.flatMap((h, c) =>
+    Array.from({ length: 60 }, (_, i) => [c * 9000 - 45_000 + ((i * 37) % 9) * 400 - 1600, h * (0.4 + 0.6 * ((i * 13) % 10) / 9), ((i * 29) % 11) * 500 - 2500]));
+
+  it('rises and falls with the crowns, not a row of equal ones', () => {
+    const ridge = stripRidge(points, 0)!;
+    const tops = ridge.tops as number[];
+    expect(Math.max(...tops)).toBeCloseTo(15000, -2);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(4000);
+    // Every station is somewhere a crown stands, and each crown's top shows at its own station.
+    for (const [c, h] of heights.entries()) {
+      const k = Math.round((c * 9000 - 45_000 - (-45_000 - 1600)) / ((90_000 + 3200) / (tops.length - 1)));
+      expect(Math.max(...tops.slice(Math.max(0, k - 1), k + 2))).toBeCloseTo(h, -2);
+    }
+  });
+
+  it('is one closed edge, about eight triangles a station, its normals unit length', () => {
+    const ridge = stripRidge(points, 0)!;
+    const stations = ridge.positions.length / 15;
+    expect(stations).toBe(STRIP_RIDGE_STATIONS);
+    expect(ridge.indices.length / 3).toBe((stations - 1) * 8 + 6);
+    for (let i = 0; i < ridge.normals.length; i += 3) expect(Math.hypot(ridge.normals[i]!, ridge.normals[i + 1]!, ridge.normals[i + 2]!)).toBeCloseTo(1, 5);
+    expect(Math.max(...ridge.indices)).toBe(stations * 5 - 1);
+    // It stands on the strip's foot and inside its depth.
+    const ys = ridge.positions.filter((_: number, i: number) => i % 3 === 1);
+    expect(Math.min(...ys)).toBe(0);
+    const zs = ridge.positions.filter((_: number, i: number) => i % 3 === 2);
+    expect(Math.min(...zs)).toBeGreaterThanOrEqual(-2500);
+    expect(Math.max(...zs)).toBeLessThanOrEqual(2500);
+  });
+
+  it('is nothing for no points', () => {
+    expect(stripRidge([], 0)).toBeNull();
   });
 });
 

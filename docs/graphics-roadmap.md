@@ -4540,3 +4540,26 @@ as the tropics): a 4 m wall of cane on the Tiber, low tussock and papyrus
 umbels on the forced climates. Cattails differ least: the plume tile is
 coloured brown, but at rowing distance it reads as a reed. GPU p50 equal on
 all four shots (2.31, 3.10, 2.28, 2.36 ms).
+
+### `treeline-ridge` — a wood edge on the horizon, not gumdrops (2026-12-24, tr)
+
+Behind Cambridge's banks (course 171, chase-canal-midday) the horizon was a
+row of identical rounded cones, evenly spaced: the treeline strip's far
+rung, which `treeline-far` (ready, on by default) draws past 400 m.
+`stripCrowns` fits a crown to the box of each 8 m bin of the strip, so every
+crown came out the bin's width and about the strip's full height, whatever
+the crowns in it did. The same row stood on every course with a treeline.
+
+`stripRidge` (`scripts/build-scenery-far.mjs --strips`) builds the far rung
+as one wood edge instead: 50 stations along the strip, each taking the
+height of the tallest leaf near it and the depth the leaves fill there, a
+rounded section (ground, shoulder, crest) lofted through them with smooth
+normals and capped at the ends. 398 triangles a strip against the crowns' 260
+(still a tiny share of a frame), the same in all three folders the strip ships in (the rung test holds
+each to the kit's). Written beside the old rung as `.far-ridge.glb`, chosen
+by `ownFarSuffix` with `treeline-ridge` on, so the default is unchanged.
+
+Lab tr (courses 171, 1, 13; three shots each): Cambridge's gumdrops become a
+continuous wood edge whose top rises and falls; Boston and Brno change
+little (their far strips sit mostly behind nearer trees). GPU p50 within
+0.02 ms on all nine shots.
