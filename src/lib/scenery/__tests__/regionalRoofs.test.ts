@@ -14,8 +14,10 @@ describe('roofFormFor', () => {
   it('follows each climate\'s weights', () => {
     expect(share('mediterranean', 'low')).toBeCloseTo(6 / 8, 1);
     expect(share('continental', 'steep')).toBeCloseTo(4 / 9, 1);
-    expect(share('australia', 'hip')).toBeCloseTo(5 / 7, 1);
+    expect(share('australia', 'hip')).toBeCloseTo(5 / 11, 1);
     expect(share('mediterranean', 'gambrel')).toBe(0);
+    expect(share('australia', 'veranda')).toBeCloseTo(4 / 11, 1);
+    expect(share('oceanic', 'veranda')).toBe(0);
   });
 
   it('only picks forms its climate names, for every climate, and is stable per building', () => {
@@ -67,6 +69,9 @@ describe('roofedTerraceId', () => {
     }
     expect(roofedTerraceId('d-osm-house-small', 2, 2, 'gable')).toBe('d-osm-house-small-x2-d2');
     expect(roofedTerraceId('d-osm-house-small', 3, 1, 'low')).toBe('d-osm-house-small-x3-low');
+    // A row has no veranda: one porch down a whole terrace is not a row of homes.
+    expect(roofedTerraceId('d-osm-house-small', 3, 1, 'veranda')).toBe('d-osm-house-small-x3-hip');
+    expect(roofVariantId('d-osm-residential-small', 'veranda')).toBe('d-osm-residential-small-veranda');
     expect(roofedTerraceId('d-osm-apartments-small', 2, 1, 'hip')).toBe('d-osm-apartments-small-x2');
     expect(roofedTerraceId('d-osm-house-small', 1, 1, 'hip')).toBe('d-osm-house-small-hip');
   });

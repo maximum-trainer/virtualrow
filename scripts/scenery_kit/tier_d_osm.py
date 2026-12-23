@@ -565,6 +565,16 @@ def _home_variant(w, d, wall_h, ridge_h, wall, roof, form, door_w, win_x, chimne
             p.append((box(80, 800, 650, (dx + 560, yo, roof_z + 350)), OSM_COM_GLAZE))
     elif form == "gambrel":
         p.append((_gambrel(w, d, wall_h, rise), roof))
+    elif form == "veranda":
+        # The hip, and a veranda across the front: a lean-to roof on posts
+        # over a deck, as in the American South and Australia.
+        p.append((_hip(w + 300, d + 300, wall_h, rise * 0.85), roof))
+        deep, eave = 2200, 2300
+        p.append((cq.Workplane("YZ").polyline([(d / 2, wall_h - 100), (d / 2 + deep, eave), (d / 2 + deep, eave - 120), (d / 2, wall_h - 220)])
+                  .close().extrude(w + 200).val().translate((-(w + 200) / 2, 0, 0)), roof))
+        p.append((box(w, deep, 150, (0, d / 2 + deep / 2, 75)), OSM_RES_TRIM))
+        for xo in (-(w / 2 - 150), -w / 6, w / 6, w / 2 - 150):
+            p.append((box(150, 150, eave - 150, (xo, d / 2 + deep - 120, 150 + (eave - 150) / 2)), OSM_RES_TRIM))
     p.append((box(door_w, 200, 2000, (0, d / 2 + 50, 1000)), OSM_HOUSE_DOOR))
     for xo in (-win_x, win_x):
         p.append((box(900, 80, 1100, (xo, d / 2 + 80, min(2000, wall_h - 800))), OSM_COM_GLAZE))
@@ -573,8 +583,8 @@ def _home_variant(w, d, wall_h, ridge_h, wall, roof, form, door_w, win_x, chimne
         # the wall top up through the roof so it never floats. Out at
         # `chimney_x`, as on the base gable, a steep slope sits so far below
         # the ridge that a ridge-high stack stood 3.5 m out of it.
-        top = wall_h + rise * {"steep": 1.55, "hip": 0.85}.get(form, 1.0) + 900
-        p.append((box(600, 600, top - wall_h, (0, 0 if form == "hip" else -d / 4, (top + wall_h) / 2)), CHIM))
+        top = wall_h + rise * {"steep": 1.55, "hip": 0.85, "veranda": 0.85}.get(form, 1.0) + 900
+        p.append((box(600, 600, top - wall_h, (0, 0 if form in ("hip", "veranda") else -d / 4, (top + wall_h) / 2)), CHIM))
     return p
 
 
@@ -612,7 +622,19 @@ d_osm_residential_small_steep = _with_facades(d_osm_residential_small_steep, fac
 d_osm_house_small_gambrel = _with_facades(d_osm_house_small_gambrel, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
 d_osm_residential_small_gambrel = _with_facades(d_osm_residential_small_gambrel, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
 
+def d_osm_house_small_veranda():
+    return "d-osm","7300 x 8350 x 5600mm (OSM house small, veranda)",_home_variant(7000, 6000, 2800, 5000, OSM_HOUSE_WALL, OSM_HOUSE_ROOF, "veranda", 900, 2200, -2600)
+
+d_osm_house_small_veranda = _with_facades(d_osm_house_small_veranda, facade_windows(7000, 6000, (2000,), 900, 1100, 2200))
+
+def d_osm_residential_small_veranda():
+    return "d-osm","8300 x 9350 x 6500mm (OSM residential small, veranda)",_home_variant(8000, 7000, 3200, 6000, OSM_RES_WALL, OSM_RES_ROOF, "veranda", 900, 2600, -3000)
+
+d_osm_residential_small_veranda = _with_facades(d_osm_residential_small_veranda, facade_windows(8000, 7000, (2000,), 900, 1200, 2600))
+
 HOME_ROOF_VARIANTS = {
+    "d-osm-house-small-veranda": d_osm_house_small_veranda,
+    "d-osm-residential-small-veranda": d_osm_residential_small_veranda,
     "d-osm-house-small-hip": d_osm_house_small_hip,
     "d-osm-house-small-low": d_osm_house_small_low,
     "d-osm-house-small-steep": d_osm_house_small_steep,

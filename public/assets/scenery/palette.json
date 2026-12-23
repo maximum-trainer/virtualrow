@@ -1034,7 +1034,7 @@
     },
     "tier-d-osm": {
       "swatchCount": 23,
-      "materialCount": 353,
+      "materialCount": 383,
       "swatches": [
         {
           "linear": [
@@ -1043,7 +1043,7 @@
             0.3916
           ],
           "srgbHex": "#2048a8",
-          "uses": 60
+          "uses": 64
         },
         {
           "linear": [
@@ -1052,7 +1052,7 @@
             0.016
           ],
           "srgbHex": "#3e2e22",
-          "uses": 40
+          "uses": 44
         },
         {
           "linear": [
@@ -1061,7 +1061,7 @@
             0.7157
           ],
           "srgbHex": "#f2ecdc",
-          "uses": 28
+          "uses": 32
         },
         {
           "linear": [
@@ -1070,7 +1070,7 @@
             0.0395
           ],
           "srgbHex": "#8c4a38",
-          "uses": 28
+          "uses": 32
         },
         {
           "linear": [
@@ -1079,7 +1079,7 @@
             0.314
           ],
           "srgbHex": "#c8b498",
-          "uses": 22
+          "uses": 25
         },
         {
           "linear": [
@@ -1088,7 +1088,7 @@
             0.0356
           ],
           "srgbHex": "#4a3f35",
-          "uses": 20
+          "uses": 22
         },
         {
           "linear": [
@@ -1097,6 +1097,15 @@
             0.1946
           ],
           "srgbHex": "#9a8a7a",
+          "uses": 21
+        },
+        {
+          "linear": [
+            0.7913,
+            0.7011,
+            0.5271
+          ],
+          "srgbHex": "#e6dac0",
           "uses": 18
         },
         {
@@ -1110,21 +1119,12 @@
         },
         {
           "linear": [
-            0.7913,
-            0.7011,
-            0.5271
-          ],
-          "srgbHex": "#e6dac0",
-          "uses": 16
-        },
-        {
-          "linear": [
             0.1559,
             0.0685,
             0.0343
           ],
           "srgbHex": "#6e4a34",
-          "uses": 14
+          "uses": 16
         },
         {
           "linear": [
@@ -1133,7 +1133,7 @@
             0.3419
           ],
           "srgbHex": "#b4ac9e",
-          "uses": 11
+          "uses": 12
         },
         {
           "linear": [
@@ -1142,7 +1142,7 @@
             0.3916
           ],
           "srgbHex": "#c8bfa8",
-          "uses": 9
+          "uses": 10
         },
         {
           "linear": [

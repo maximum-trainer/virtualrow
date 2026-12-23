@@ -4498,3 +4498,16 @@ New England); a gable a gable with its ridge along the block (Britain).
 212, 408 and 592 triangles against the hip's 200. Lab rm (aimed at a block):
 Brno's hipped sawtooth becomes one mansard row with dormers, Boston's a
 continuous gabled row. GPU p50 2.34 → 2.33, 1.85 → 1.88, 2.13 → 2.16 ms.
+
+#### Verandas
+
+A sixth home form, `veranda`: the hip with a lean-to roof on four posts
+over a deck across the front, 2.2 m deep (168 triangles; `<home>-veranda`,
+kit, HQ and facade copies). The climates that build them weight it: the
+American South 3 in 11, Australia 4 in 11, the tropics 3 in 10, southern
+Africa 2 in 8. A terrace row has no veranda (one porch down a whole row is
+not a row of homes) and takes the hip; the block, which has no veranda
+form, keeps its own hip. Not seen in the app yet: of the lab's recorded
+courses only 72 (Sarasota) lies in such a climate, and it places no small
+homes. Checked with the generator's previews and the route test (an
+equatorial course now places hip, low and veranda homes).

@@ -6,18 +6,18 @@
  * The kit had one shape per size, so every small home in the world stood
  * under the same 45-degree gable. The generator now builds four more roofs
  * on the same walls (`HOME_ROOF_VARIANTS`, scripts/scenery_kit/tier_d_osm.py):
- * a hip, a low hip with wide eaves, a steep gable with dormers and a
- * gambrel. Each climate weights them, and a building picks by its id hash;
+ * a hip, a low hip with wide eaves, a steep gable with dormers, a
+ * gambrel, and a hip with a front veranda. Each climate weights them, and a building picks by its id hash;
  * an OSM `roof:shape` wins where it names one of them. Pure.
  */
 import { hashBuildingId } from './buildingPalette';
 import { terraceId } from './osmTerraces';
 import type { TreeClimate } from './treeClimate';
 
-export const ROOF_FORMS = ['gable', 'hip', 'low', 'steep', 'gambrel'] as const;
+export const ROOF_FORMS = ['gable', 'hip', 'low', 'steep', 'gambrel', 'veranda'] as const;
 export type RoofForm = (typeof ROOF_FORMS)[number];
 
-const HOME_VARIANTS: Readonly<Partial<Record<RoofForm, string>>> = { hip: 'hip', low: 'low', steep: 'steep', gambrel: 'gambrel' };
+const HOME_VARIANTS: Readonly<Partial<Record<RoofForm, string>>> = { hip: 'hip', low: 'low', steep: 'steep', gambrel: 'gambrel', veranda: 'veranda' };
 /**
  * Each kit model with roof variants: the suffix of its variant for each
  * form the region picks; a form it has no variant for is the base model.
@@ -45,13 +45,13 @@ export const REGIONAL_ROOF_WEIGHTS: Readonly<Record<TreeClimate, Weights>> = {
   boreal: { gable: 4, steep: 3, gambrel: 1 },
   mediterranean: { low: 6, hip: 2 },
   'na-east': { gable: 4, gambrel: 2, hip: 2, steep: 1 },
-  'na-south': { hip: 4, gable: 3, low: 1 },
+  'na-south': { hip: 4, gable: 3, veranda: 3, low: 1 },
   'na-west': { low: 4, hip: 3, gable: 1 },
   'na-pacific': { gable: 4, hip: 2, steep: 1 },
-  tropical: { low: 4, hip: 4 },
-  australia: { hip: 5, gable: 1, low: 1 },
+  tropical: { low: 4, hip: 3, veranda: 3 },
+  australia: { hip: 5, veranda: 4, gable: 1, low: 1 },
   'east-asia': { hip: 4, low: 3 },
-  'southern-africa': { hip: 3, low: 2, gable: 1 },
+  'southern-africa': { hip: 3, low: 2, veranda: 2, gable: 1 },
   arid: { low: 5, hip: 1 },
   'south-america': { low: 4, hip: 3 },
   other: { gable: 3, hip: 2, steep: 1, low: 1, gambrel: 1 },
@@ -96,5 +96,7 @@ export const roofVariantId = (assetId: string, form: RoofForm): string => {
 export const roofedTerraceId = (kit: string, count: number, rows: number, form: RoofForm): string => {
   if (count * rows === 1) return roofVariantId(kit, form);
   const row = terraceId(kit, count, rows);
-  return ROW_VARIANT_BASES.has(kit) && form !== 'gable' ? `${row}-${form}` : row;
+  // A row has no veranda (one porch down a terrace is not a row of homes): it takes the hip.
+  const rowForm = form === 'veranda' ? 'hip' : form;
+  return ROW_VARIANT_BASES.has(kit) && rowForm !== 'gable' ? `${row}-${rowForm}` : row;
 };
