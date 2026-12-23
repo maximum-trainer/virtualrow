@@ -4345,3 +4345,10 @@ reach) now decide: 50 or more keep the towers. Of the lab courses only
 Hamburg's trimmed bundle (399) keeps them; Sarasota (0), course 1 (0),
 104 (2), 146 (1) and Glasgow (19) get the low town. Lab sh72: the towers
 behind the park are a low line of houses and trees; GPU within 0.03 ms.
+
+Survey, courses 72 and 243 (2026-12-23, sv72/sv243). Sarasota: the
+lattice pylons in most frames are real (74 `power_tower` landmarks along
+the line by the park); the tower skyline behind the suburb led to the
+`skyline-heights` fallback above. Tiber above the Castel Giubileo dam:
+the water reads wide because it is (116 m, backed up by the weir), with
+riverside trees on low banks; no defect found.
