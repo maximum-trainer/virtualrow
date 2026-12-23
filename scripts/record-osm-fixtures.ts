@@ -39,7 +39,7 @@ const gpxTrack = (xml: string): Coordinate[] =>
 
 const ROWNATIVE = join(process.cwd(), 'src/__tests__/fixtures/rownative');
 const OUT = join(process.cwd(), 'src/__tests__/fixtures/osm');
-const COURSES = [1, 14, 17, 61, 72, 104, 114, 124, 146, 153, 171, 175, 179, 237, 243, 257, 277];
+const COURSES = [1, 13, 14, 17, 61, 72, 104, 114, 124, 146, 153, 171, 175, 179, 237, 243, 257, 277];
 
 const keep = (element: OverpassElement) => {
   const tags = element.tags ?? {};
