@@ -41,8 +41,14 @@ export const SKYLINE_MODEL_ID = 'f47-skyline-strip';
 export const SKYLINE_TOWNSCAPE_ID = 'f50-townscape-strip';
 /** `skyline-heights` — under this 90th-percentile building height a place's skyline is the low town. */
 export const SKYLINE_LOW_RISE_P90_M = 30;
-/** `skyline-heights` — fewer mapped heights than this say too little: the towers stay. */
+/** `skyline-heights` — fewer mapped heights than this say too little: the tall structures decide. */
 const SKYLINE_MIN_HEIGHTS = 20;
+/**
+ * `skyline-heights` — with too few heights, this many structures over 30 m
+ * (`tall` landmarks) keep the towers. Hamburg's trimmed bundle has 399,
+ * Glasgow's 19, Sarasota's none.
+ */
+export const SKYLINE_TALL_LANDMARKS = 50;
 
 /**
  * `skyline-heights` — the model the settlement skylines are drawn with. The
@@ -50,6 +56,8 @@ const SKYLINE_MIN_HEIGHTS = 20;
  * Prague's old centre too (90th percentile 18 m, course 14); where nine in
  * ten of the map's buildings with a height are under
  * {@link SKYLINE_LOW_RISE_P90_M}, the low town, at the same scale and spacing.
+ * With too few heights (a trimmed or thinly mapped town), the towers only
+ * where the map has {@link SKYLINE_TALL_LANDMARKS} structures over 30 m.
  */
 export const skylineModelFor = (built: BuiltForm | null, lowRise: boolean): string => {
   if (!lowRise || !built) return SKYLINE_MODEL_ID;
@@ -57,7 +65,10 @@ export const skylineModelFor = (built: BuiltForm | null, lowRise: boolean): stri
     .map((f) => f.heightM)
     .filter((h): h is number => h !== undefined && Number.isFinite(h))
     .sort((a, b) => a - b);
-  if (heights.length < SKYLINE_MIN_HEIGHTS) return SKYLINE_MODEL_ID;
+  if (heights.length < SKYLINE_MIN_HEIGHTS) {
+    const tall = built.landmarks.filter((l) => l.kind === 'tall').length;
+    return tall >= SKYLINE_TALL_LANDMARKS ? SKYLINE_MODEL_ID : SKYLINE_TOWNSCAPE_ID;
+  }
   const p90 = heights[Math.min(heights.length - 1, Math.floor(heights.length * 0.9))]!;
   return p90 < SKYLINE_LOW_RISE_P90_M ? SKYLINE_TOWNSCAPE_ID : SKYLINE_MODEL_ID;
 };
