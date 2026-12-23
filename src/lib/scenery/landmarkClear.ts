@@ -4,15 +4,37 @@
  * drawn as well, from the generic `tier-d-osm` kit: the stand-in then
  * hides the landmark (Newell Boat House on the Charles sat behind a long
  * generic block on its own footprint). Under the flag, an OSM kit building
- * whose centre lies inside a landmark's footprint is not drawn.
+ * whose centre lies on a landmark's footprint rectangle is not drawn.
  */
 
-/** A placed landmark: its world centre and footprint radius, metres. */
+/**
+ * A placed landmark: its world centre, yaw (as `mat4FromRotationY`) and its
+ * footprint rectangle in model space, metres, at the placed scale.
+ */
 export interface LandmarkFootprint {
   readonly x: number;
   readonly z: number;
-  readonly radius: number;
+  readonly rotationY: number;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
 }
+
+/**
+ * Whether the world point (x, z) lies on the landmark's footprint. The
+ * rectangle, not its circle: a long thin treeline or riprap must not clear
+ * the houses beside it.
+ */
+export const insideFootprint = (l: LandmarkFootprint, x: number, z: number): boolean => {
+  const dx = x - l.x;
+  const dz = z - l.z;
+  const c = Math.cos(l.rotationY);
+  const s = Math.sin(l.rotationY);
+  const lx = c * dx - s * dz;
+  const lz = s * dx + c * dz;
+  return lx >= l.minX && lx <= l.maxX && lz >= l.minZ && lz <= l.maxZ;
+};
 
 /** The OSM building kit's model ids all start with this. */
 const OSM_BUILDING_PREFIX = 'd-osm-';
@@ -33,7 +55,7 @@ export const clearBuildingsUnderLandmarks = <M extends ArrayLike<number>>(
       kept.set(id, [...mats]);
       continue;
     }
-    const left = mats.filter((m) => !landmarks.some((l) => Math.hypot(m[12]! - l.x, m[14]! - l.z) < l.radius));
+    const left = mats.filter((m) => !landmarks.some((l) => insideFootprint(l, m[12]!, m[14]!)));
     removed += mats.length - left.length;
     kept.set(id, left);
   }
