@@ -1635,19 +1635,6 @@
           "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
         },
         {
-          "modelId": "r-171-cam-railway-girder-bridge",
-          "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
-          "lat": 52.2185236,
-          "lng": 0.1482169,
-          "kind": "span",
-          "authoredLateralMeters": 0,
-          "orientationDegrees": 0,
-          "scale": 1,
-          "sourceCourseId": "171",
-          "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-        },
-        {
           "modelId": "r-171-ditton-meadow-willows",
           "assetPath": "/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
           "lat": 52.227933,
@@ -1728,15 +1715,20 @@
         {
           "modelId": "r-174-chesterton-railway-bridge",
           "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
-          "lat": 52.2210789,
-          "lng": 0.1572298,
+          "lat": 52.2202058,
+          "lng": 0.1564169,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "174",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676",
+          "osm": {
+            "type": "way",
+            "id": 208455524,
+            "name": "railway bridge over the Cam (unnamed in OSM)"
+          }
         }
       ]
     },
