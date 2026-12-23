@@ -69,6 +69,14 @@ export const BRIDGE_DETAIL_IDS: ReadonlySet<string> = new Set(['c02-bridge-road-
 export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch']);
 
 /**
+ * `kit-moored-hulls` — the moored dinghy and cabin cruiser rebuilt as hulls
+ * (the launch's stations scaled to each boat) in place of rounded boxes
+ * (`SCENERY_MOORED=1 scripts/build_scenery.py`), served from
+ * `backdrop/moored/` with every rung the kit has.
+ */
+export const MOORED_HULL_IDS: ReadonlySet<string> = new Set(['f31-moored-dinghy', 'f32-moored-cruiser']);
+
+/**
  * `kit-pylon` — the lattice electricity pylon rebuilt as a transmission
  * tower: a waist, X-bracing in every panel, truss cross-arms and an earth
  * peak, in square bars (`SCENERY_PYLON=1 scripts/build_scenery.py`; the
@@ -95,6 +103,7 @@ export const sceneryAssetDirFor = (
   bridgeDetail = false,
   launchHull = false,
   pylon = false,
+  mooredHulls = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `osm-terraces`: a row of a kit building; its id is only asked for with the flag on.
@@ -113,6 +122,7 @@ export const sceneryAssetDirFor = (
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
   if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';
   if (pylon && PYLON_IDS.has(id)) return 'backdrop/pylon';
+  if (mooredHulls && MOORED_HULL_IDS.has(id)) return 'backdrop/moored';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, WOODHILL_IDS, farRungSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
 describe('sceneryFolderFor', () => {
   it('serves the kit tiers by their letter', () => {
@@ -342,6 +342,45 @@ describe('sceneryAssetDirFor (kit-pylon)', () => {
         expect(b.max[1]!, f).toBeGreaterThan(k.max[1]! * 0.95);
         // The tilted square legs' corners dip a few cm into the ground (mm).
         expect(b.min[1]!, f).toBeGreaterThanOrEqual(Math.min(-100, k.min[1]! - 10));
+      }
+    }
+  });
+});
+
+// `kit-moored-hulls`: the moored dinghy and cabin cruiser were boxes with
+// rounded corners, crates in the margin. Their hull builds stand in the kit's
+// footprint and no taller, draw at most 0.4 m below the waterline, as a hull
+// does, and cost no more triangles than the boxes.
+describe('sceneryAssetDirFor (kit-moored-hulls)', () => {
+  const none = new Set<string>();
+
+  it('loads the moored boats from their hull builds while the flag is on, and only them', () => {
+    for (const id of ['f31-moored-dinghy', 'f32-moored-cruiser']) {
+      expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, true)).toBe('backdrop/moored');
+      expect(sceneryAssetDirFor(id, false, none, false, false, false, false, false, false, false, false)).toBe('scenery/tier-f');
+    }
+    expect(sceneryAssetDirFor('f43-mooring-bollard', false, none, false, false, false, false, false, false, false, true)).toBe('scenery/tier-f');
+  });
+
+  it('ships every rung in the kit\'s footprint, at no more triangles than the kit', async () => {
+    const { glbTriangleCount, readGlbWorldBounds } = await import('../../../utils/glbBounds');
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const built = new Set(readdirSync(join(assets, 'backdrop/moored')));
+    expect([...MOORED_HULL_IDS].sort()).toEqual(['f31-moored-dinghy', 'f32-moored-cruiser']);
+    for (const id of MOORED_HULL_IDS) {
+      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
+      expect(rungs.length).toBeGreaterThan(0);
+      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
+      for (const f of rungs) {
+        const kit = readFileSync(join(assets, 'scenery/tier-f', f));
+        const bytes = readFileSync(join(assets, 'backdrop/moored', f));
+        expect(glbTriangleCount(bytes), f).toBeLessThanOrEqual(glbTriangleCount(kit));
+        const b = readGlbWorldBounds(bytes)!;
+        const k = readGlbWorldBounds(kit)!;
+        expect(Math.max(b.x, b.z), f).toBeLessThanOrEqual(Math.max(k.x, k.z) + 10);
+        expect(Math.min(b.x, b.z), f).toBeLessThanOrEqual(Math.min(k.x, k.z) + 60);
+        expect(b.min[1]!, f).toBeGreaterThanOrEqual(-400);
+        expect(b.max[1]!, f).toBeLessThanOrEqual(k.max[1]! + 10);
       }
     }
   });
