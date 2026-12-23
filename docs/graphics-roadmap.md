@@ -1602,6 +1602,21 @@ fillets were the cost): LOD0 2,741 → 641 triangles, LOD1 945 → 327, HQ
 `kit-launch-hull` (off). reports/gfx/lh2: reads as a motor launch; GPU
 unchanged.
 
+### Boats, not crates, at the moorings (`kit-moored-hulls`, 2026-12-23)
+
+The moored dinghy (`f31`) and cabin cruiser (`f32`), on the surface list
+of six biomes, were rounded boxes like the launch before
+`kit-launch-hull`. With `SCENERY_MOORED=1` they are lofted hulls on the
+launch's stations scaled to each boat: an open dinghy with floorboards,
+thwart and a shipped oar; a cruiser with a tumbled-home cabin, window
+band, canopy and cylinder fenders (an ellipsoid fender was 25k triangles
+on HQ). Served from `public/assets/backdrop/moored/` behind
+`kit-moored-hulls` (off). Dinghy LOD0 1,309 / LOD1 443, cruiser 434 (its
+LOD1 the same file). moor0/moor1: GPU level, up to -2k triangles; no lab
+shot brings a moored boat close, so the look is judged on silhouettes.
+The launch hull's windscreen (and the kit launch's) lay flat, a plank
+over the cockpit: an `XZ`-plane box; both stand up now.
+
 ### Terraces, not stretched houses (`osm-terraces`, 2026-12-21)
 
 An OSM building is a kit model stretched to its footprint, width and depth
