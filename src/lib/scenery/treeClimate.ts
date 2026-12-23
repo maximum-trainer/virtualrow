@@ -29,6 +29,7 @@ export const TREE_CLIMATES = [
   'australia',
   'east-asia',
   'southern-africa',
+  'arid',
   'other',
 ] as const;
 export type TreeClimate = (typeof TREE_CLIMATES)[number];
@@ -66,6 +67,12 @@ const BOXES: readonly Box[] = [
   { climate: 'continental', lat: [44.5, 57], lng: [6.5, 40] },
   // Britain, Ireland, the Low Countries and France.
   { climate: 'oceanic', lat: [42, 61], lng: [-11, 6.5] },
+  // The dry belt north of the tropic and south of the Mediterranean: the
+  // Middle East, Iran and Pakistan (Baghdad, Dubai, Isfahan, Lahore), and
+  // the Sahara's Nile below 30 degrees (Aswan). Cairo sits on the
+  // Mediterranean box's edge and keeps its olives and stone pines.
+  { climate: 'arid', lat: [23.5, 37], lng: [37, 75] },
+  { climate: 'arid', lat: [23.5, 30], lng: [-18, 37] },
 ];
 
 const usable = (c: Coordinate | undefined): c is Coordinate => !!c && Number.isFinite(c.lat) && Number.isFinite(c.lng);
@@ -188,6 +195,20 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e05-red-maple': ['e36-umbrella-thorn'],
     'e24-american-sycamore': ['e34-river-red-gum'],
   },
+  // Date palms along the water, olives and thorn trees behind: no
+  // temperate broadleaf in the dry belt.
+  arid: {
+    'e04-english-oak': ['e15-palm', 'e29-olive', 'e36-umbrella-thorn'],
+    'e01-london-plane': ['e15-palm', 'e36-umbrella-thorn'],
+    'e16-european-beech': ['e29-olive'],
+    'e17-horse-chestnut': ['e15-palm'],
+    'e18-lime-linden': ['e15-palm', 'e29-olive'],
+    'e20-field-maple': ['e36-umbrella-thorn'],
+    'e05-red-maple': ['e36-umbrella-thorn'],
+    'e24-american-sycamore': ['e15-palm'],
+    'e08-scots-pine': ['e28-mediterranean-stone-pine'],
+    'e07-eastern-white-pine': ['e28-mediterranean-stone-pine'],
+  },
   other: {},
 };
 
@@ -216,6 +237,7 @@ const GROUND_DRYNESS: Readonly<Record<TreeClimate, number>> = {
   australia: 0.6,
   'east-asia': 0,
   'southern-africa': 0.65,
+  arid: 0.8,
   other: 0,
 };
 

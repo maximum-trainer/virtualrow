@@ -3401,7 +3401,12 @@ little heavier); the canal at 277 shows mixed crowns where it had a row of
 like oaks. Recorded for the lab since: 72 (Benderson Park, Sarasota) and 243 (Tiber
 above Rome). rt-72 and rt-243: live oaks and a palm in Florida, olive and
 stone pine crowns on the Tiber, and cheaper there (-5k to -35k triangles,
--0.01 to -0.04 ms). Experimental, from basic. Next: tropical broadleaves.
+-0.01 to -0.04 ms). Experimental, from basic. Tropical broadleaves came
+with `e32-rain-tree`. The dry belt (`arid`, 2026-12-23): the Middle East,
+Iran and Pakistan, and North Africa south of 30 degrees N (Aswan; Cairo
+stays Mediterranean) plant palm, olive and umbrella thorn, no new model,
+and its summer grass is the driest (0.8). Lab arid0/arid1 (277 as `arid`):
+straw banks, olive and thorn crowns, GPU level.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water

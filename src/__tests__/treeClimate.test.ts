@@ -39,6 +39,11 @@ describe('treeClimateFor', () => {
     ['Harare, Lake Chivero (tropical)', -17.9, 30.8, 'tropical'],
     ['Shanghai, the Huangpu', 31.23, 121.47, 'east-asia'],
     ['Chungju, Tangeum Lake', 36.99, 127.93, 'east-asia'],
+    ['Baghdad, the Tigris', 33.31, 44.37, 'arid'],
+    ['Dubai Creek', 25.25, 55.33, 'arid'],
+    ['Isfahan, the Zayanderud', 32.65, 51.67, 'arid'],
+    ['Aswan, the Nile', 24.09, 32.9, 'arid'],
+    ['Cairo, the Nile (Mediterranean edge)', 30.04, 31.23, 'mediterranean'],
   ])('%s is %s', (_name, lat, lng, climate) => {
     expect(at(lat, lng)).toBe(climate);
   });
@@ -81,6 +86,10 @@ describe('regionalTreeIds', () => {
     expect(regionalTreeIds(['e07-eastern-white-pine'], 'oceanic')).toEqual(['e08-scots-pine']);
     expect(regionalTreeIds(['e04-english-oak'], 'boreal')).toContain('e19-silver-birch');
     expect(regionalTreeIds(['e04-english-oak'], 'tropical')).toContain('e15-palm');
+    const arid = regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple'], 'arid');
+    expect(arid).toContain('e15-palm');
+    expect(arid).toContain('e29-olive');
+    for (const temperate of ['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple']) expect(arid).not.toContain(temperate);
   });
 
   it('gives the tropics a broadleaf of their own, the rain tree, before the live oak', () => {
@@ -161,8 +170,8 @@ describe('southern-africa', () => {
     for (const european of ['e04-english-oak', 'e16-european-beech']) expect(sa).not.toContain(european);
   });
 
-  it('is the only climate with the thorn', () => {
-    for (const c of TREE_CLIMATES.filter((x) => x !== 'southern-africa')) {
+  it('shares the thorn only with the dry belt (Acacia tortilis grows in Arabia and the Sinai too)', () => {
+    for (const c of TREE_CLIMATES.filter((x) => x !== 'southern-africa' && x !== 'arid')) {
       expect(regionalTreeIds(['e04-english-oak', 'e01-london-plane', 'e16-european-beech', 'e05-red-maple', 'e18-lime-linden'], c)).not.toContain('e36-umbrella-thorn');
     }
   });
