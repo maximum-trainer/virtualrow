@@ -125,6 +125,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'regional-trees',
   'kit-weathering',
   'bank-berm',
+  'meter-horizon',
   'wood-drawn-ground',
   'kit-pylon',
   'ride-start-split',
@@ -442,6 +443,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 6,
     status: 'experimental',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
+  },
+  'meter-horizon': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'experimental',
+    summary: 'Auto-exposure meters the banks and water round the horizon, not the frame\'s lower part, so a portrait phone does not meter the water under the boat and blow out the sky',
   },
   'bank-berm': {
     minTier: 'basic',
@@ -790,6 +797,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'regional-trees': partial['regional-trees'] === true,
   'kit-weathering': partial['kit-weathering'] === true,
   'bank-berm': partial['bank-berm'] === true,
+  'meter-horizon': partial['meter-horizon'] === true,
   'wood-drawn-ground': partial['wood-drawn-ground'] === true,
   'kit-pylon': partial['kit-pylon'] === true,
   'ride-start-split': partial['ride-start-split'] === true,
