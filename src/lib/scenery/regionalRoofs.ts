@@ -11,6 +11,7 @@
  * an OSM `roof:shape` wins where it names one of them. Pure.
  */
 import { hashBuildingId } from './buildingPalette';
+import { terraceId } from './osmTerraces';
 import type { TreeClimate } from './treeClimate';
 
 export const ROOF_FORMS = ['gable', 'hip', 'low', 'steep', 'gambrel'] as const;
@@ -68,3 +69,14 @@ export const roofFormFor = (climate: TreeClimate, id: number, roofShape?: string
 /** The kit model a home of `assetId` draws with under `form`. */
 export const roofVariantId = (assetId: string, form: RoofForm): string =>
   ROOF_VARIANT_BASES.has(assetId) && form !== 'gable' ? `${assetId}-${form}` : assetId;
+
+/**
+ * The kit model for `count` of a home in a row, `rows` rows deep, under
+ * `form`: a row of one of the homes with variants takes one roof down its
+ * length (`terrace` in scripts/scenery_kit/tier_d_osm.py, `-x2-d2-hip`).
+ */
+export const roofedTerraceId = (kit: string, count: number, rows: number, form: RoofForm): string => {
+  if (count * rows === 1) return roofVariantId(kit, form);
+  const row = terraceId(kit, count, rows);
+  return ROOF_VARIANT_BASES.has(kit) && form !== 'gable' ? `${row}-${form}` : row;
+};

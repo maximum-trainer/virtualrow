@@ -413,7 +413,7 @@ TERRACE = os.environ.get("SCENERY_TERRACE") == "1"
 def _shape(s):
     return s.val() if hasattr(s, "val") else s
 
-def terrace(fn, w, n, roof=None, d=None, rows=1):
+def terrace(fn, w, n, roof=None, d=None, rows=1, form="gable"):
     """`n` of the `w`-wide model `fn` side by side along x, and `rows` such
     rows back to back along y (`d` deep), centred: a terrace, and a
     double-pile block where the footprint is deep too. A model whose gable
@@ -421,21 +421,22 @@ def terrace(fn, w, n, roof=None, d=None, rows=1):
     would make a sawtooth of `n` gables: each row takes one roof instead, its
     ridge along the row and its eaves over the front and back. Glass on a
     wall shared with the next house or row is left out: it would stand inside
-    that house."""
+    that house. `form` (`regional-roofs`) gives the row's roof one of the
+    single homes' forms (`_home_variant`); with any but the gable, each
+    house gets its chimney on the ridge in place of the model's."""
     def build():
         kind, desc, p = fn()
         out = []
         for r in range(rows):
             dy = (r - (rows - 1) / 2) * (d or 0)
             if roof is not None:
-                colour, rd, eave, ridge = roof
-                long_roof = (cq.Workplane("YZ").moveTo(-rd / 2, eave).lineTo(0, ridge).lineTo(rd / 2, eave).close()
-                             .extrude(w * n).translate((-w * n / 2, dy, 0)))
-                out.append((long_roof.val(), colour))
+                out.extend(_row_roof(roof, w, n, dy, form, rows, r))
             for k in range(n):
                 dx = (k - (n - 1) / 2) * w
                 for s, colour in p:
                     if roof is not None and colour == roof[0]:
+                        continue
+                    if form != "gable" and colour == CHIM:
                         continue
                     s = _shape(s)
                     if colour == OSM_COM_GLAZE:
@@ -446,10 +447,54 @@ def terrace(fn, w, n, roof=None, d=None, rows=1):
                             continue
                     out.append((s.translate(cq.Vector(dx, dy, 0)), colour))
         first, second, rest = desc.split(" x ", 2)
-        label = f"terrace of {n}" + (f", {rows} rows deep" if rows > 1 else "")
+        label = f"terrace of {n}" + (f", {rows} rows deep" if rows > 1 else "") + ("" if form == "gable" else f", {form} roof")
         return kind, f"{int(first) * n} x {int(second) * rows} x {rest.replace(')', f', {label})')}", out
-    build.__name__ = f"{fn.__name__}_x{n}" + (f"_d{rows}" if rows > 1 else "")
+    build.__name__ = f"{fn.__name__}_x{n}" + (f"_d{rows}" if rows > 1 else "") + ("" if form == "gable" else f"_{form}")
     return build
+
+def _row_roof(roof, w, n, dy, form, rows, r):
+    """One roof down a row of `n` houses `w` wide, its ridge along the row,
+    centred at y = `dy`: the parts and their colours."""
+    colour, rd, eave, ridge = roof
+    rise, length = ridge - eave, w * n
+    def profile(points):
+        return (cq.Workplane("YZ").polyline(points).close().extrude(length)
+                .val().translate((-length / 2, dy, 0)))
+    out = []
+    if form == "gable":
+        return [(profile([(-rd / 2, eave), (0, ridge), (rd / 2, eave)]), colour)]
+    if form == "hip":
+        out.append((_hip(length + 300, rd + 300, eave, rise * 0.85, 0, dy), colour))
+        top = eave + rise * 0.85
+    elif form == "low":
+        out.append((_hip(length + 1200, rd + 1200, eave, rise * 0.42, 0, dy), colour))
+        top = None
+    elif form == "gambrel":
+        knee_y, knee_z = rd / 2 * 0.72, eave + rise * 0.72
+        out.append((profile([(-rd / 2, eave), (-knee_y, knee_z), (0, eave + rise * 1.05), (knee_y, knee_z), (rd / 2, eave)]), colour))
+        top = eave + rise * 1.05
+    else:  # steep, a dormer a house on each slope that faces out of the block
+        steep = rise * 1.55
+        out.append((profile([(-rd / 2, eave), (0, eave + steep), (rd / 2, eave)]), colour))
+        top = eave + steep
+        roof_z = eave + steep * (900 / (rd / 2))
+        for side in (-1, 1):
+            if rows > 1 and ((side < 0 and r > 0) or (side > 0 and r < rows - 1)):
+                continue
+            yo = dy + side * (rd / 2 - 900)
+            for k in range(n):
+                dx = (k - (n - 1) / 2) * w + w / 4
+                out.append((box(1300, 1100, 1300, (dx, yo, roof_z + 250)), OSM_HOUSE_WALL if colour == OSM_HOUSE_ROOF else OSM_RES_WALL))
+                out.append((_hip(1500, 1300, roof_z + 900, 450, dx, yo), colour))
+                out.append((box(800, 80, 650, (dx, yo + side * 560, roof_z + 350)), OSM_COM_GLAZE))
+    if top is not None:
+        for k in range(n):
+            # On the ridge (or a hip's short ridge), one a house, 900 mm above it.
+            dx = (k - (n - 1) / 2) * w - w / 4
+            if form == "hip":   # a hip's ridge stops (length - depth) / 2 from the middle
+                dx = max(-(length - rd) / 2, min((length - rd) / 2, dx))
+            out.append((box(600, 600, top + 900 - eave, (dx, dy, (top + 900 + eave) / 2)), CHIM))
+    return out
 
 # The kit buildings a terrace stands in for, with the model's width (mm).
 # The kit buildings a terrace stands in for, with the model's width and
@@ -466,6 +511,13 @@ TERRACE_MODELS = {
     for kit, (fn, w, d, roof) in TERRACE_KITS.items()
     for rows in (1, 2) for n in (1, 2, 3) if n * rows > 1
 } if TERRACE else {}
+# `regional-roofs`: the gabled rows under the single homes' other roof forms.
+TERRACE_MODELS.update({
+    f"{kit}-x{n}" + ("-d2" if rows == 2 else "") + f"-{form}": terrace(fn, w, n, roof, d, rows, form)
+    for kit, (fn, w, d, roof) in TERRACE_KITS.items() if roof is not None
+    for rows in (1, 2) for n in (1, 2, 3) if n * rows > 1
+    for form in ("hip", "low", "steep", "gambrel")
+} if TERRACE else {})
 
 
 # --- roof-form variants of the two commonest homes (`regional-roofs`) ---
