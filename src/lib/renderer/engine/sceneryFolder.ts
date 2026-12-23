@@ -77,6 +77,14 @@ export const LAUNCH_HULL_IDS: ReadonlySet<string> = new Set(['a08-umpire-launch'
 export const MOORED_HULL_IDS: ReadonlySet<string> = new Set(['f31-moored-dinghy', 'f32-moored-cruiser']);
 
 /**
+ * `kit-bank-plants` — the fern clump as a crown of arching fronds and the
+ * hedgerow with a lumpy top, in place of an X of slabs and a filleted box
+ * (`SCENERY_PLANTS=1 scripts/build_scenery.py`), served from
+ * `backdrop/plants/` with every rung the kit has.
+ */
+export const BANK_PLANT_IDS: ReadonlySet<string> = new Set(['f26-fern-clump', 'f35-hedgerow-section']);
+
+/**
  * `kit-pylon` — the lattice electricity pylon rebuilt as a transmission
  * tower: a waist, X-bracing in every panel, truss cross-arms and an earth
  * peak, in square bars (`SCENERY_PYLON=1 scripts/build_scenery.py`; the
@@ -104,6 +112,7 @@ export const sceneryAssetDirFor = (
   launchHull = false,
   pylon = false,
   mooredHulls = false,
+  bankPlants = false,
 ): string => {
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `osm-terraces`: a row of a kit building; its id is only asked for with the flag on.
@@ -123,6 +132,7 @@ export const sceneryAssetDirFor = (
   if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';
   if (pylon && PYLON_IDS.has(id)) return 'backdrop/pylon';
   if (mooredHulls && MOORED_HULL_IDS.has(id)) return 'backdrop/moored';
+  if (bankPlants && BANK_PLANT_IDS.has(id)) return 'backdrop/plants';
   return `scenery/${sceneryFolderFor(id)}`;
 };
 

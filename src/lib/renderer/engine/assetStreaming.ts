@@ -187,6 +187,8 @@ export interface SceneryLoaderDeps {
   pylon?: boolean | undefined;
   /** `kit-moored-hulls` — load the moored dinghy and cruiser from their hull builds. */
   mooredHulls?: boolean | undefined;
+  /** `kit-bank-plants` — load the fern clump and hedgerow from their builds. */
+  bankPlants?: boolean | undefined;
   /** `far-cards` — a card tree's far rung from its card build. */
   farCards?: boolean | undefined;
   /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
@@ -277,7 +279,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
         ? treelineFarDistances(deps.treelineFarNear === true)
         : // A terrace row switches where one of its houses would.
           buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
