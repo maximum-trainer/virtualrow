@@ -3473,7 +3473,9 @@ a little less oily. Not worth trying: carrying the capillary octaves
 footprint, and at 30-100 m they are sub-pixel, so they would only
 alias. What is left of the look at mid-distance is the reflection
 itself being sharp; softening it needs a blurred reflection there, which
-is a larger change to judge by eye. Lakes get it too: the lake pass is the
+is a larger change to judge by eye. Calming the reflection normal harder at
+distance with the spectrum on (`water-far-calm` to 0.2 instead of 0.35,
+lab spec6) changed nothing visible, so it was not kept. Lakes get it too: the lake pass is the
 `waterPass` that `waterMotion` connects (lab speclake, route 1: +0.08
 ms). Not yet agreed with the
 #1600-#1602 owners; raise it with them before it goes to `dev`.
