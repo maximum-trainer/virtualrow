@@ -32,9 +32,11 @@ const FOAM_Y: f32 = -0.08;            // mirror: WAKE_FOAM_Y
 const START_RADIUS: f32 = 0.22;       // mirror: WAKE_START_RADIUS_METRES
 const END_RADIUS: f32 = 0.85;         // mirror: WAKE_END_RADIUS_METRES
 const PEAK_ALPHA: f32 = 0.35;         // mirror: WAKE_PEAK_ALPHA
-// `wake-natural` — each patch at this share of PEAK_ALPHA: a shell's wake is
-// a faint turbulent line, not a launch's white trail.
-const WAKE_NATURAL_ALPHA: f32 = 0.45;
+// `wake-natural` — each patch at this share of PEAK_ALPHA and of the
+// radius: a shell's wake is a faint narrow line of disturbed water, not a
+// launch's white trail (lab mo1: the full-size patches laid a 2.6 m band).
+const WAKE_NATURAL_ALPHA: f32 = 0.3;
+const WAKE_NATURAL_SPREAD: f32 = 0.4;
 const NEAR_FADE_START: f32 = 1.5;     // mirror: PARTICLE_NEAR_FADE_START_METRES
 const NEAR_FADE_END: f32 = 3.0;       // mirror: PARTICLE_NEAR_FADE_END_METRES
 const FOAM_R: f32 = 0.8;              // mirror: foamColour
@@ -77,7 +79,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   // compact — avoids a per-frame GPU-upload shrink.
   let dead = lifetime <= 0.0 || age >= lifetime;
   let lifeFrac = select(age / max(lifetime, 1e-5), 1.0, dead);
-  let liveRadius = size * mix(START_RADIUS, END_RADIUS, lifeFrac);
+  let liveRadius = size * mix(START_RADIUS, END_RADIUS, lifeFrac) * select(1.0, WAKE_NATURAL_SPREAD, WAKE_NATURAL);
   let radius = select(liveRadius, 0.0, dead);
 
   // Spin each patch by its seed so neighbours don't share a noise layout.
