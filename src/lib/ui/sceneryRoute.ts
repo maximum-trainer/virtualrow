@@ -30,6 +30,7 @@
  * `pools`, which is what it already does on the fallback route).
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
+import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -207,6 +208,8 @@ export interface SceneryInstance {
   osmTint?: [number, number, number, number];
   /** #1194 FR5 — a kit building's facade/roof atlas tiles (`packKitMaterial`). */
   materialCode?: number;
+  /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`). */
+  regionPaint?: [number, number];
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -480,6 +483,8 @@ export interface EngineRouteOptions {
   skylineHeights?: boolean;
   /** `landmark-kit` — chimneys and radio masts from their own kit models. */
   landmarkKit?: boolean;
+  /** `regional-buildings` — OSM-kit houses in their region's walls and roofs (`scenery/regionalBuildings.ts`). */
+  regionalBuildings?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1076,7 +1081,10 @@ export function* engineRouteSteps(
     const kept = course
       ? rankBuildingsByVisibility(buildings, course, caps.maxBuildingsPerKm)
       : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
-    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP, { terraces: options.osmTerraces === true });
+    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP, {
+      terraces: options.osmTerraces === true,
+      style: options.regionalBuildings === true ? buildingStyleFor(routeClimate) : null,
+    });
     for (const group of kitGroups) {
       const instances = group.instances.map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
@@ -1225,6 +1233,7 @@ interface EngineRouteCacheEntry {
   townscapeRing: boolean;
   skylineHeights: boolean;
   landmarkKit: boolean;
+  regionalBuildings: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1247,6 +1256,7 @@ interface EngineRouteKey {
   townscapeRing: boolean;
   skylineHeights: boolean;
   landmarkKit: boolean;
+  regionalBuildings: boolean;
 }
 
 const engineRouteKey = (
@@ -1273,6 +1283,7 @@ const engineRouteKey = (
   townscapeRing: options.townscapeRing === true,
   skylineHeights: options.skylineHeights === true,
   landmarkKit: options.landmarkKit === true,
+  regionalBuildings: options.regionalBuildings === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1294,7 +1305,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.townFurniture === key.townFurniture &&
       e.townscapeRing === key.townscapeRing &&
       e.skylineHeights === key.skylineHeights &&
-      e.landmarkKit === key.landmarkKit,
+      e.landmarkKit === key.landmarkKit &&
+      e.regionalBuildings === key.regionalBuildings,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1309,6 +1321,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   townscapeRing: key.townscapeRing,
   skylineHeights: key.skylineHeights,
   landmarkKit: key.landmarkKit,
+  regionalBuildings: key.regionalBuildings,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

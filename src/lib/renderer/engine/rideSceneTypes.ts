@@ -108,6 +108,7 @@ export interface SceneryRoute {
       leanRad?: number;
       osmTint?: [number, number, number, number];
       materialCode?: number;
+      regionPaint?: [number, number];
     }>;
   }>;
   /**

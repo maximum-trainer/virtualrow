@@ -244,6 +244,24 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('carries a building\'s regional roof and wall colours in paint.y and paint.z (`regional-buildings`)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              { id: 'd-osm-house-small', instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, materialCode: 65, regionPaint: [4242, 9191] }] },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [house] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { paint: readonly number[] }[];
+    expect(house!.paint).toEqual([0, 4242, 9191, 65]);
+    releaseTelemetry();
+  });
+
   it('landmark-clear: drops the OSM stand-in on a venue model\'s footprint, keeps one elsewhere; off, both stay', () => {
     const newell = () => [{ id: 'r-153-newell-boathouse' as never, progress: 0.25, side: 'left' as const, kind: 'furniture' as const }];
     const water = () => ({ left: 30, right: 30 });

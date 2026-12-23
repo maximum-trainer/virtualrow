@@ -352,6 +352,7 @@
     townscapeRing: graphicsFlags()['ring-townscape'],
     skylineHeights: graphicsFlags()['skyline-heights'],
     landmarkKit: graphicsFlags()['landmark-kit'],
+    regionalBuildings: graphicsFlags()['regional-buildings'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

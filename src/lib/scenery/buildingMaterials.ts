@@ -142,11 +142,14 @@ const FACADE_FROM_OSM: Readonly<Record<string, FacadeMaterial>> = {
   plaster: 'render', render: 'render', stucco: 'render',
   metal: 'corrugated', steel: 'corrugated', metal_plates: 'corrugated',
 };
+/** The atlas facade an OSM `building:material` names, if any. */
+export const facadeFromOsm = (material: string | undefined): FacadeMaterial | undefined => FACADE_FROM_OSM[(material ?? '').toLowerCase()];
+
 const ROOF_FROM_OSM: Readonly<Record<string, RoofMaterial>> = {
   roof_tiles: 'tile', tile: 'tile', tiles: 'tile', clay: 'tile',
   slate: 'slate', stone: 'slate',
-  metal: 'metal-sheet', metal_sheet: 'metal-sheet', copper: 'metal-sheet', tin: 'metal-sheet',
-  concrete: 'flat-membrane', tar_paper: 'flat-membrane', asphalt: 'flat-membrane', gravel: 'flat-membrane', grass: 'flat-membrane',
+  metal: 'metal-sheet', metal_sheet: 'metal-sheet', 'metal-sheet': 'metal-sheet', copper: 'metal-sheet', tin: 'metal-sheet',
+  'flat-membrane': 'flat-membrane', concrete: 'flat-membrane', tar_paper: 'flat-membrane', asphalt: 'flat-membrane', gravel: 'flat-membrane', grass: 'flat-membrane',
 };
 
 /** Each kit profile's facades and roofs, picked between by the building's id hash. */

@@ -284,6 +284,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const osmColourTints = new Map<Mat4, readonly [number, number, number, number]>();
   // #1194 FR5 — each building's atlas tiles, carried in its paint lane.
   const materialCodes = new Map<Mat4, number>();
+  // `regional-buildings` — each house's packed roof and wall colours (paint.y, paint.z).
+  const regionPaints = new Map<Mat4, readonly [number, number]>();
   const ASSET_SCALE = 0.001;
   // `landmark-clear` — the venue models (tier R) placed on the bank, by footprint.
   const landmarks: LandmarkFootprint[] = [];
@@ -479,6 +481,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       mats.push(trs);
       if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
       if (inst.materialCode) materialCodes.set(trs, inst.materialCode);
+      if (inst.regionPaint) regionPaints.set(trs, inst.regionPaint);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -558,7 +561,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     if (id.startsWith('d-osm-')) {
       return mats.map((model) => {
         const code = materialCodes.get(model) ?? 0;
-        const paint = code ? { paint: [0, 0, 0, code] as const } : {};
+        const region = regionPaints.get(model);
+        const paint = code || region ? { paint: [0, region?.[0] ?? 0, region?.[1] ?? 0, code] as const } : {};
         const tagged = osmColourTints.get(model);
         if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const, ...paint };
         const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));

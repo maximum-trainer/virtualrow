@@ -609,6 +609,17 @@ describe('the map built form in the engine route (#765)', () => {
     expect(count(on, 'f50-townscape-strip')).toBe(3);
   });
 
+  it('clads the houses in the region\'s walls and roofs (regional-buildings)', () => {
+    // The test course lies on the equator: the tropical style.
+    const houses = (r: ReturnType<typeof toEngineRoute>) =>
+      (r?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-')).flatMap((g) => g.instances).filter((i) => i.position[0] === 50 && i.position[2] === -100);
+    const off = houses(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network')));
+    const on = houses(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network'), { regionalBuildings: true }));
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.every((i) => i.regionPaint === undefined)).toBe(true);
+    expect(on.every((i) => (i.regionPaint?.[1] ?? 0) > 0)).toBe(true);
+  });
+
   it('is unchanged without built-form data (FR9)', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', withBuilt('unavailable'))!;
     const plain = toEngineRoute(makeRoute(), null, 'medium')!;
