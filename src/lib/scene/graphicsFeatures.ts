@@ -695,7 +695,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     minTier: 'basic',
     phase: 2,
     status: 'experimental',
-    summary: 'Where nine in ten of the map\'s buildings are under 30 m (Prague: 18 m), the town and city skylines on the horizon are low houses and trees instead of grey tower blocks up to 87 m',
+    summary: 'Where nine in ten of the map\'s buildings are under 30 m (Prague: 18 m), or with few heights mapped fewer than 50 structures over 30 m stand, the town and city skylines on the horizon are low houses and trees instead of grey tower blocks up to 87 m',
   },
   'ring-townscape': {
     minTier: 'basic',

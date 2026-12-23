@@ -4336,3 +4336,12 @@ daily refresh leaves an unchanged course for 150 days; branch
 `trimmed.buildings` and no `trimmed.scenery` (the old packer's mark).
 Seven of the eighteen lab courses qualify: 61, 124, 140, 146, 153, 179
 and 237. Their frames in the lab are short of buildings until then.
+
+`skyline-heights` with too few heights (2026-12-23, sv72/sh72): Sarasota
+(course 72) maps 25 footprints, 2 with a height, so the rule kept the
+towers behind a low suburb. With fewer than 20 heights the map's
+structures over 30 m (`tall` landmarks, mapped out to the landscape's
+reach) now decide: 50 or more keep the towers. Of the lab courses only
+Hamburg's trimmed bundle (399) keeps them; Sarasota (0), course 1 (0),
+104 (2), 146 (1) and Glasgow (19) get the low town. Lab sh72: the towers
+behind the park are a low line of houses and trees; GPU within 0.03 ms.

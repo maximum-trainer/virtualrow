@@ -188,9 +188,17 @@ describe('skylineModelFor (skyline-heights)', () => {
     expect(skylineModelFor(towers, true)).toBe(SKYLINE_MODEL_ID);
   });
 
-  it('keeps the towers when too few buildings have a height, and with the flag off', () => {
-    expect(skylineModelFor(heights(8, 9, 10), true)).toBe(SKYLINE_MODEL_ID);
-    expect(skylineModelFor(form({ footprints: Array.from({ length: 40 }, (_, i) => shed(i * 20, 0)) }), true)).toBe(SKYLINE_MODEL_ID);
+  // Too few mapped heights (Sarasota 2, Hamburg's trimmed bundle 0): the
+  // map's structures over 30 m decide. Hamburg has 399, Sarasota none.
+  it('with too few heights, takes the towers only where the map has many tall structures', () => {
+    const tall = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: 'tall' as const, heightM: 45, x: i * 30, z: 900 }));
+    expect(skylineModelFor(heights(8, 9, 10), true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(form({ landmarks: tall(19) }), true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(form({ landmarks: tall(399) }), true)).toBe(SKYLINE_MODEL_ID);
+  });
+
+  it('keeps the towers with the flag off', () => {
     expect(skylineModelFor(prague, false)).toBe(SKYLINE_MODEL_ID);
+    expect(skylineModelFor(heights(8, 9, 10), false)).toBe(SKYLINE_MODEL_ID);
   });
 });
