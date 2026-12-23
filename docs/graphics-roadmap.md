@@ -3396,6 +3396,18 @@ level (16-21 m) changed nothing (rt2-243), so the terrain follows the
 bundle. The near bank is a low grass bank with its trees reflected; whether
 the far side is right needs a look from above. Open, unconfirmed.
 
+### Textures where they show (`kit-weathering`, added 2026-12-23)
+
+The owner allowed textures. A diagnostic (reports/gfx/mat-dbg, atlas
+surfaces painted magenta) showed the Poly Haven material atlas (#1194) is
+already on every kit building and concrete bridge in the shots, yet the
+walls read flat: brick and render grain is below a pixel past ~50 m. So the
+texture work that shows is metre-scale: `scenery/kitWeathering.ts` adds rain
+streaks, patchy render and formwork joints on decks, each fading below a
+pixel. Lab kw1: +0.00-0.04 ms; subtle, natural streaking on the walls.
+Experimental, from low. Next for textures: near-field detail where the
+camera is close (bank ground at the boat, the boat itself).
+
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
