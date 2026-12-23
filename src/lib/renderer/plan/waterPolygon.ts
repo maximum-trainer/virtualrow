@@ -8,11 +8,11 @@
  * Outer rings wind counter-clockwise in XZ; holes wind clockwise. The
  * builder:
  *
- *  1. Merges each hole into the outer ring with a bridge edge (two
- *     coincident segments from the outer vertex nearest the hole to the
- *     hole's rightmost vertex), producing a single simple polygon.
- *  2. Ear-clips that polygon into triangles.
- *  3. Writes every vertex at `WATER_SURFACE_Y` so AC14's "flat water"
+ *  1. Triangulates the outer ring and its holes with earcut, which
+ *     bridges the holes itself and is robust to the degenerate seams our
+ *     own bridging hit (collinear island edges, corners 1e-15 off a line:
+ *     fast-check found three, each losing or doubling water).
+ *  2. Writes every vertex at `WATER_SURFACE_Y` so AC14's "flat water"
  *     test holds — no polygon vertex is ever moved off the surface Y.
  *
  * Pure, three-free, test-only. Phase 3b binds the output to a WebGPU
@@ -25,6 +25,7 @@
  * - Simplification (`FR9`): `lakePolygonsForTier` already caps the ring
  *   vertex count before the enrichment reaches this builder.
  */
+import earcut from 'earcut';
 import { WATER_SURFACE_Y } from './waterStrip';
 
 /** One (x, z) vertex in scene coordinates. */
@@ -65,93 +66,6 @@ function reverse(ring: Vec2XZ[]): Vec2XZ[] {
   return out;
 }
 
-/** Do segments ab and cd cross at a point inside both (a shared end is not a crossing)? */
-function segmentsCross(a: Vec2XZ, b: Vec2XZ, c: Vec2XZ, d: Vec2XZ): boolean {
-  const o1 = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
-  const o2 = (b.x - a.x) * (d.z - a.z) - (b.z - a.z) * (d.x - a.x);
-  const o3 = (d.x - c.x) * (a.z - c.z) - (d.z - c.z) * (a.x - c.x);
-  const o4 = (d.x - c.x) * (b.z - c.z) - (d.z - c.z) * (b.x - c.x);
-  return o1 * o2 < 0 && o3 * o4 < 0;
-}
-
-/** Does `v` lie on the segment pq, strictly between its ends? */
-function onSegment(v: Vec2XZ, p: Vec2XZ, q: Vec2XZ): boolean {
-  if (sameVertex(v, p) || sameVertex(v, q)) return false;
-  const cross = (q.x - p.x) * (v.z - p.z) - (q.z - p.z) * (v.x - p.x);
-  const len2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-  if (cross * cross > 1e-18 * len2 * len2) return false;
-  const t = ((v.x - p.x) * (q.x - p.x) + (v.z - p.z) * (q.z - p.z)) / len2;
-  return t > 0 && t < 1;
-}
-
-/**
- * Does the segment pq cross any edge of `ring` (edges ending at p or q
- * aside), or run through one of its vertices? A bridge along an edge, or
- * through a corner, is as bad as one across it.
- */
-function crossesRing(p: Vec2XZ, q: Vec2XZ, ring: Vec2XZ[]): boolean {
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!;
-    const b = ring[(i + 1) % ring.length]!;
-    if (onSegment(a, p, q)) return true;
-    if (sameVertex(a, p) || sameVertex(a, q) || sameVertex(b, p) || sameVertex(b, q)) continue;
-    if (segmentsCross(p, q, a, b)) return true;
-  }
-  return false;
-}
-
-/**
- * Merge a hole into its containing outer ring via a bridge, from the hole's
- * rightmost vertex (largest x) to the nearest outer vertex it can see: the
- * bridge may cross no edge of the ring, of the hole, or of a hole not yet
- * merged (`pending`). Both endpoints are duplicated, which keeps the stitched
- * polygon simple, as earcut does.
- *
- * The nearest vertex alone used to be taken. On a long, narrow lake it can
- * sit across a spit of land: the bridge crossed the shore and the ear-clip
- * gave up on part of the water (Lake Quinsigamond lost a fifth of itself).
- * A vertex an earlier bridge duplicated is used only when no single one is
- * visible, since the wrong copy of a seam vertex breaks the ring too.
- */
-function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[], pending: Vec2XZ[][] = []): Vec2XZ[] {
-  let holeAnchorIdx = 0;
-  for (let i = 1; i < hole.length; i++) {
-    if (hole[i]!.x > hole[holeAnchorIdx]!.x) holeAnchorIdx = i;
-  }
-  const holeAnchor = hole[holeAnchorIdx]!;
-
-  const seen = new Map<string, number>();
-  for (const v of outer) seen.set(`${v.x},${v.z}`, (seen.get(`${v.x},${v.z}`) ?? 0) + 1);
-  const byDistance = outer
-    .map((v, i) => ({ i, d: (v.x - holeAnchor.x) ** 2 + (v.z - holeAnchor.z) ** 2, unique: seen.get(`${v.x},${v.z}`) === 1 }))
-    .sort((a, b) => a.d - b.d);
-  const visible = (i: number): boolean => {
-    const v = outer[i]!;
-    return !crossesRing(holeAnchor, v, outer) && !crossesRing(holeAnchor, v, hole) && !pending.some((h) => crossesRing(holeAnchor, v, h));
-  };
-  const outerAnchorIdx =
-    byDistance.find((c) => c.unique && visible(c.i))?.i ??
-    byDistance.find((c) => visible(c.i))?.i ??
-    byDistance[0]?.i ??
-    0;
-
-  // Build the stitched ring:
-  //   outer[0..outerAnchorIdx]
-  //   hole[holeAnchorIdx..], hole[..holeAnchorIdx]  (rotated)
-  //   outer[outerAnchorIdx..]
-  // The duplicated outer-anchor + hole-anchor vertices form a zero-width
-  // bridge that ear-clipping treats as a seam.
-  const stitched: Vec2XZ[] = [];
-  for (let i = 0; i <= outerAnchorIdx; i++) stitched.push(outer[i]!);
-  for (let i = 0; i < hole.length; i++) {
-    stitched.push(hole[(holeAnchorIdx + i) % hole.length]!);
-  }
-  stitched.push(hole[holeAnchorIdx]!);
-  stitched.push(outer[outerAnchorIdx]!);
-  for (let i = outerAnchorIdx + 1; i < outer.length; i++) stitched.push(outer[i]!);
-  return stitched;
-}
-
 /** 2D cross product (CCW positive) of (b-a) × (c-a). */
 function cross2(a: Vec2XZ, b: Vec2XZ, c: Vec2XZ): number {
   return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
@@ -173,9 +87,13 @@ function pointInTri(p: Vec2XZ, a: Vec2XZ, b: Vec2XZ, c: Vec2XZ): boolean {
   // Otherwise standard inclusive sign test — a point on an edge of the
   // triangle counts as inside, which is required to stop ear-clipping
   // from cutting through a reflex vertex that sits on that edge.
-  const d1 = cross2(a, b, p);
-  const d2 = cross2(b, c, p);
-  const d3 = cross2(c, a, p);
+  // Within a relative 1e-9 of an edge counts as on it: a seam corner
+  // 1e-15 off the line (fast-check's islands at 2.000000000000004) read as
+  // just outside, the ear clipped across an island's corner and covered it.
+  const snap = (d: number, u: Vec2XZ, w: Vec2XZ): number => (Math.abs(d) <= 1e-9 * ((w.x - u.x) ** 2 + (w.z - u.z) ** 2) ? 0 : d);
+  const d1 = snap(cross2(a, b, p), a, b);
+  const d2 = snap(cross2(b, c, p), b, c);
+  const d3 = snap(cross2(c, a, p), c, a);
   const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
   const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
   return !(hasNeg && hasPos);
@@ -265,22 +183,25 @@ export function buildPolygonWater(polygon: PolygonWithHoles): PolygonWaterGeomet
     .filter((h) => h.length >= 3)
     .map((h) => (signedArea(h) < 0 ? h : reverse(h)));
 
-  // Merge holes into outer from the rightmost anchor in (earcut's order,
-  // mirrored: our bridges leave a hole's rightmost vertex). Biggest-first
-  // let a bridge from an inner island reach the ring past a seam it could
-  // not use: five equal islands lost 11 % of a round lake (fast-check seed
-  // 1526751951). Size breaks a tie.
-  const rightmost = (ring: Vec2XZ[]): number => ring.reduce((m, v) => Math.max(m, v.x), -Infinity);
-  const sortedHoles = holes
-    .map((h) => ({ ring: h, size: Math.abs(signedArea(h)), right: rightmost(h) }))
-    .sort((a, b) => b.right - a.right || b.size - a.size);
+  const ring = [outer, ...holes].flat();
+  const flat: number[] = [];
+  const holeStarts: number[] = [];
+  let at = outer.length;
+  for (const h of holes) {
+    holeStarts.push(at);
+    at += h.length;
+  }
+  for (const v of ring) flat.push(v.x, v.z);
+  const triangles = earcut(flat, holeStarts, 2);
+  // Every triangle CCW in XZ, as the ear clip gave them.
+  for (let t = 0; t + 2 < triangles.length; t += 3) {
+    if (cross2(ring[triangles[t]!]!, ring[triangles[t + 1]!]!, ring[triangles[t + 2]!]!) < 0) {
+      const b = triangles[t + 1]!;
+      triangles[t + 1] = triangles[t + 2]!;
+      triangles[t + 2] = b;
+    }
+  }
 
-  let ring = outer.slice();
-  sortedHoles.forEach((h, n) => {
-    ring = bridgeHole(ring, h.ring, sortedHoles.slice(n + 1).map((later) => later.ring));
-  });
-
-  const triangles = earClip(ring);
   const positions = new Float32Array(ring.length * 3);
   for (let i = 0; i < ring.length; i++) {
     positions[i * 3] = ring[i]!.x;
