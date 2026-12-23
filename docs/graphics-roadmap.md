@@ -3460,6 +3460,17 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### East Asia's zelkova (`regional-trees`, 2026-12-23)
+
+`east-asia` (23.5-46 N, 100-146 E: Toda, the Huangpu, Chungju) plants
+`e35-japanese-zelkova` (keyaki, 20 m: a vase of upswept limbs, narrow
+below and broad on top) for the European and American broadleaves; the
+plane stays beside it (Shanghai's avenues), with willows and pines. Lab
+zel1 (Seattle's course with the box moved over it for the run): the vase
+crowns stand where the firs did, GPU level, no errors. It has no autumn
+kit variant; the seasonal crown tint still turns it. Southern Africa is
+the region left without a tree of its own.
+
 ### Australia's gums (`regional-trees`, 2026-12-23)
 
 Australian courses (Penrith, the Yarra, the Swan) had no climate and drew
@@ -3469,8 +3480,7 @@ crown of separate grey-green clumps), for every European and American
 broadleaf; willows and pines stay, New Zealand keeps the generic set. No
 Australian course is recorded, so gum2 rode Seattle's with the box moved
 over it for that run: the gum replaces the firs, no errors, GPU level.
-Next regions worth a tree: East Asia (Japanese cherry / zelkova) and
-southern Africa.
+East Asia followed (below); southern Africa is left.
 
 ### One streak behind the stern (`wake-natural`, 2026-12-23)
 
