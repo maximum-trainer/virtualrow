@@ -3462,10 +3462,14 @@ the most slope: ranked by height, long waves crowded out the short ones
 and the water by the boat read as smooth swells (lab spec1, spec2).
 Lab spec3: GPU +0.02-0.07 ms, no errors; the trains' bands are gone and
 reflections wobble instead of streaking. Mid-distance water reads a
-little oily, so it stays experimental (likely cause: the mips average
-the short waves' slope away and nothing widens the highlight in its
-place; a Toksvig-style term, |s|² kept in the tile and read against the
-filtered slope, is the next step). Lakes get it too: the lake pass is the
+little oily, so it stays experimental. A Toksvig-style gain is in (the
+tile keeps |s|² in b; the fragment scales each sample by |mean s|² /
+mean |s|², 1 up close), but lab spec4 shows it is not the cause: it moves
+mid-distance water by 3-5 grey levels and the swirls stay. They are the
+8-12 m waves themselves, fully resolved there with nothing finer on
+top; the next thing to try is a set with less of its slope in the long
+waves, or the capillary octaves (`water-capillary`) carried further out
+on top of the tile. Lakes get it too: the lake pass is the
 `waterPass` that `waterMotion` connects (lab speclake, route 1: +0.08
 ms). Not yet agreed with the
 #1600-#1602 owners; raise it with them before it goes to `dev`.
