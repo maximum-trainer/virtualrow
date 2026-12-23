@@ -105,6 +105,14 @@ export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
  * (`scripts/build-tree-cards.mjs`, `FAR_CARDS_RUNG`) on the flag, so it
  * keeps its ragged crown past the handover, else the CAD `.far` lollipop.
  */
+/**
+ * `treeline-ridge` — the treeline strip's own far rung: one wood edge whose
+ * top follows its crowns (`stripRidge` in scripts/build-scenery-far.mjs),
+ * not the row of equal crowns `treeline-far` draws.
+ */
+export const ownFarSuffix = (id: string, ridge: boolean): '.far' | '.far-ridge' =>
+  ridge && id === 'f45-treeline-strip' ? '.far-ridge' : '.far';
+
 export const farRungSuffix = (dir: string, farCards: boolean): '.far' | '.far-cards' =>
   farCards && dir === 'flora/tree-cards' ? '.far-cards' : '.far';
 
