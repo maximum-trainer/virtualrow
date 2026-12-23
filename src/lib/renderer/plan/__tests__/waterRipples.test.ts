@@ -109,12 +109,17 @@ describe('rippleSlope with crests', () => {
   const h = 1e-6;
   const matchesHeight = (crest: boolean) => (x: number, z: number, t: number, fp: number) => {
     const [gx, gz] = rippleSlope(x, z, t, fp, 1, crest);
-    const dx = (rippleHeight(x + h, z, t, fp, crest) - rippleHeight(x - h, z, t, fp, crest)) / (2 * h);
-    const dz = (rippleHeight(x, z + h, t, fp, crest) - rippleHeight(x, z - h, t, fp, crest)) / (2 * h);
     // Each octave's height is scaled by its cell, so its gradient is the
-    // cell-relative slope rippleSlope sums.
-    expect(Math.abs(gx - dx)).toBeLessThan(1e-3 * (1 + Math.abs(dx)));
-    expect(Math.abs(gz - dz)).toBeLessThan(1e-3 * (1 + Math.abs(dz)));
+    // cell-relative slope rippleSlope sums. A crest is a crease: where one
+    // falls between the two samples the slope is one-sided, so a forward or
+    // backward difference may match where the central one cannot (a seed
+    // missed by 1e-11, 2026-12-23).
+    const close = (g: number, at: (d: number) => number): boolean => {
+      const c = at(0);
+      return [(at(h) - at(-h)) / (2 * h), (at(h) - c) / h, (c - at(-h)) / h].some((d) => Math.abs(g - d) < 1e-3 * (1 + Math.abs(d)));
+    };
+    expect(close(gx, (d) => rippleHeight(x + d, z, t, fp, crest))).toBe(true);
+    expect(close(gz, (d) => rippleHeight(x, z + d, t, fp, crest))).toBe(true);
   };
 
   it('is the gradient of the height, round or crested', () => {
