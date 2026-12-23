@@ -393,3 +393,8 @@ WEEKS_STAIN = "#585149"
 WEEKS_GRANITE = "#A29F9B"
 WEEKS_IRON = "#585149"
 WEEKS_GLOBE = "#F8F7F3"
+# Dunster House (r-142): tier R holds 24 colours, so every one is a swatch it
+# already has: Harvard brick as on Weeks, limestone trim, white paint, slate.
+DUN_BRICK = "#956256"; DUN_STONE = "#CCC7BE"; DUN_WHITE = "#F8F7F3"
+DUN_SLATE = "#838991"; DUN_GLASS = "#71838D"; DUN_DARK = "#585149"
+DUN_GOLD = "#C3B39C"

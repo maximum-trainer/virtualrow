@@ -2969,7 +2969,7 @@
     },
     "tier-r": {
       "swatchCount": 24,
-      "materialCount": 1542,
+      "materialCount": 1541,
       "swatches": [
         {
           "linear": [
@@ -2987,7 +2987,7 @@
             0.5176
           ],
           "srgbHex": "#ccc7be",
-          "uses": 157
+          "uses": 159
         },
         {
           "linear": [
@@ -3005,7 +3005,7 @@
             0.2078
           ],
           "srgbHex": "#93887e",
-          "uses": 114
+          "uses": 112
         },
         {
           "linear": [
@@ -3023,7 +3023,7 @@
             0.8941
           ],
           "srgbHex": "#f8f7f3",
-          "uses": 97
+          "uses": 96
         },
         {
           "linear": [
@@ -3050,7 +3050,7 @@
             0.2275
           ],
           "srgbHex": "#c39383",
-          "uses": 90
+          "uses": 86
         },
         {
           "linear": [
@@ -3059,7 +3059,7 @@
             0.6588
           ],
           "srgbHex": "#e6e0d4",
-          "uses": 74
+          "uses": 73
         },
         {
           "linear": [
@@ -3068,7 +3068,7 @@
             0.1451
           ],
           "srgbHex": "#7d736a",
-          "uses": 74
+          "uses": 72
         },
         {
           "linear": [
@@ -3086,7 +3086,7 @@
             0.2824
           ],
           "srgbHex": "#838991",
-          "uses": 57
+          "uses": 59
         },
         {
           "linear": [
@@ -3095,7 +3095,7 @@
             0.3333
           ],
           "srgbHex": "#c3b39c",
-          "uses": 46
+          "uses": 48
         },
         {
           "linear": [
@@ -3131,7 +3131,7 @@
             0.0667
           ],
           "srgbHex": "#585149",
-          "uses": 24
+          "uses": 26
         },
         {
           "linear": [
@@ -3140,7 +3140,7 @@
             0.1882
           ],
           "srgbHex": "#b28678",
-          "uses": 20
+          "uses": 19
         },
         {
           "linear": [
@@ -3185,7 +3185,7 @@
             0.0931
           ],
           "srgbHex": "#956256",
-          "uses": 6
+          "uses": 8
         }
       ]
     },

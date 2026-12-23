@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8380768,
+  "totalBytes": 8489328,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -7054,24 +7054,24 @@
     },
     "r-142-dunster-house-tower": {
       "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytes": 21520,
-      "triangles": 874,
+      "bytes": 130080,
+      "triangles": 11040,
       "compressed": true,
       "footprint": {
-        "minX": -20,
-        "maxX": 20,
-        "minZ": -8.6,
-        "maxZ": 7.5007,
-        "extentX": 40,
-        "extentZ": 16.1007,
-        "radius": 20,
+        "minX": -20.25,
+        "maxX": 20.25,
+        "minZ": -8.4989,
+        "maxZ": 7.2489,
+        "extentX": 40.5,
+        "extentZ": 15.7479,
+        "radius": 20.25,
         "centreX": 0,
-        "centreZ": -0.5497
+        "centreZ": -0.625
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-        "bytes": 200768,
-        "triangles": 12272
+        "bytes": 131900,
+        "triangles": 11300
       }
     },
     "r-142-weeks-footbridge": {
