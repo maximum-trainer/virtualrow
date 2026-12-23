@@ -1617,6 +1617,27 @@ shot brings a moored boat close, so the look is judged on silhouettes.
 The launch hull's windscreen (and the kit launch's) lay flat, a plank
 over the cockpit: an `XZ`-plane box; both stand up now.
 
+### A fern and a hedge (`kit-bank-plants`, 2026-12-23)
+
+The fern clump (`f26`) was eight straight slabs in an X, half sunk below
+the ground; the hedgerow (`f35`) a smooth filleted box. With
+`SCENERY_PLANTS=1` the fern is eleven arching fronds (one ruled loft
+each, broad mid-frond, tapering) and the hedge a chamfered block with a
+lumpy crown kept inside its 6 m tile. Served from
+`public/assets/backdrop/plants/` behind `kit-bank-plants` (off). Fern 308
+triangles (was 96), hedge 518; ~8 KB a file against the kit's 55 and 23
+KB, because the build joins LOD0's primitives per material.
+
+That last point is kit-wide: CadQuery writes a primitive per B-rep face
+and `compress-scenery.mjs` joins a LOD0 only above 256 primitives
+(`LOD0_JOIN_PRIMITIVES`), so most kit files are mostly accessor
+overhead (the fern 55 KB for 96 triangles). The engine merges per node
+at load (#1187), so joining every LOD0 changes nothing drawn and would
+cut the kit's download, which the TWA budget wants. It needs the raw
+GLBs rebuilt (`compress-scenery` will not recompress a compressed file
+cleanly), so it is a whole-kit rebuild: one to plan with the download
+budget, not to slip in.
+
 ### Terraces, not stretched houses (`osm-terraces`, 2026-12-21)
 
 An OSM building is a kit model stretched to its footprint, width and depth
