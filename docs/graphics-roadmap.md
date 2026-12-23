@@ -3829,9 +3829,10 @@ in the furniture band behind the bank edge's walls and steps
 ceiling's thinning). 20 m along the course either side of a mapped
 bridge stays clear; the engine's ramp cull covers mapped approaches. Lab
 town1-3 on the demo course: lamps along the far bank and a bench by the
-bridge, GPU unchanged (2.43 / 3.11 ms). Open: a bridge that crosses at a
-slant puts its abutment off its crossing point along the course, so a
-lamp or bench can still stand in front of the embankment there.
+bridge, GPU unchanged (2.43 / 3.11 ms). The lamp and bench by the Eliot
+Bridge stand between its approach embankment (54 m, running along the
+bank, which the ramp cull keeps them off) and the water, where a towpath
+passes a ramp.
 
 ### Spruce and bald cypress (`regional-trees`, added 2026-12-23)
 
