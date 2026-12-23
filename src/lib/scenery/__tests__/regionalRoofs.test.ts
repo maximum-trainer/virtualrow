@@ -45,11 +45,19 @@ describe('roofVariantId', () => {
     expect(roofVariantId('d-osm-house-small', 'gable')).toBe('d-osm-house-small');
     expect(roofVariantId('d-osm-church-small', 'hip')).toBe('d-osm-church-small');
   });
+
+  it('gives the three-storey block a flat roof where homes are low, a mansard where they are steep', () => {
+    expect(roofVariantId('d-osm-residential-medium', 'low')).toBe('d-osm-residential-medium-flat');
+    expect(roofVariantId('d-osm-residential-medium', 'steep')).toBe('d-osm-residential-medium-mansard');
+    expect(roofVariantId('d-osm-residential-medium', 'gambrel')).toBe('d-osm-residential-medium-mansard');
+    expect(roofVariantId('d-osm-residential-medium', 'gable')).toBe('d-osm-residential-medium-gable');
+    expect(roofVariantId('d-osm-residential-medium', 'hip')).toBe('d-osm-residential-medium');
+  });
 });
 
 describe('roofedTerraceId', () => {
   it('names a row under each form, and the terrace folder ships every one', () => {
-    for (const base of ROOF_VARIANT_BASES) {
+    for (const base of ['d-osm-house-small', 'd-osm-residential-small']) {
       for (const [count, rows] of [[2, 1], [3, 1], [1, 2], [2, 2], [3, 2]] as const) {
         for (const form of ROOF_FORMS) {
           const id = roofedTerraceId(base, count, rows, form);

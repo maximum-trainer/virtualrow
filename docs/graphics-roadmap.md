@@ -4483,3 +4483,18 @@ one with dormers, and Boston gets a steep gable among the plain ones.
 Course 1 places 2,638 kit buildings either way, now spread across all five
 forms. GPU p50 on the aimed shots: 2.68 → 2.66 ms (243), 2.21 → 2.19 (1),
 2.28 → 2.28 (13).
+
+#### The three-storey block (rm)
+
+`d-osm-residential-medium` is the next commonest kit building (about 200 in
+the lab's runs), a block under a hip everywhere, and repeated side by side
+along a long footprint it made a sawtooth of hips. It has three regional
+roofs now (`<id>-gable`, `-flat`, `-mansard`; kit, HQ, far, facade copies).
+`regionalRoofs.ts` maps the homes' forms onto them, so one climate pick
+serves both: a low roof becomes a flat roof terrace behind a parapet, with
+a stair head and balconies on the upper floors (Mediterranean, arid); a
+steep or barn roof a mansard with lucarnes front and back (central Europe,
+New England); a gable a gable with its ridge along the block (Britain).
+212, 408 and 592 triangles against the hip's 200. Lab rm (aimed at a block):
+Brno's hipped sawtooth becomes one mansard row with dormers, Boston's a
+continuous gabled row. GPU p50 2.34 → 2.33, 1.85 → 1.88, 2.13 → 2.16 ms.

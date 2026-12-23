@@ -414,6 +414,8 @@ describe('regional-roofs', () => {
     for (let i = 0; i < 40; i += 1) ids.add(buildingSpecToKitInstances({ ...at(i), halfWidth: 10 }, KIT_LOOKUP, { terraces: true, roofs: 'mediterranean' }).assetId);
     expect([...ids].sort()).toEqual(['d-osm-house-small-x3-hip', 'd-osm-house-small-x3-low']);
     expect(buildingSpecToKitInstances({ ...at(0), halfWidth: 10 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-house-small-x3');
+    const block = buildingSpecToKitInstances({ ...at(0), tagKind: 'residential', height: 13, halfWidth: 7, halfDepth: 5 }, KIT_LOOKUP, { terraces: true, roofs: 'arid' });
+    expect(block.assetId).toBe('d-osm-residential-medium-flat');
     const shop = buildingSpecToKitInstance({ ...at(0), tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 }, KIT_LOOKUP, { roofs: 'mediterranean' });
     expect(shop.assetId).toBe('d-osm-commercial-medium');
   });
