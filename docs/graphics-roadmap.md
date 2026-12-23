@@ -3832,6 +3832,12 @@ A stone toe along the embankment's batters (0.7 m kerb, 32 triangles)
 was tried the same day and dropped: at the bridge in abut2 it showed as
 a faint line at most, hidden by the bank's grass margin, and it would
 have needed `ramp-turf` to regrass by colour instead of the whole wedge.
+What does show is the embankment's end face, either side of the
+abutment: a bare green trapezoid 6 m tall. That got stone wing walls
+instead (a slab 150 mm proud of the face, pale coping along the sloping
+edges, 44 triangles), and `ramp-turf` now regrasses only the algae-green
+vertices (`regrassColours`). Lab abut4: the bridge end reads as masonry,
+GPU level.
 
 ### Street furniture on a town reach (`town-furniture`, added 2026-12-23)
 
