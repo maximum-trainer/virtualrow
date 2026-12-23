@@ -3460,6 +3460,16 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### A shell's wake, seen rowing (`wake-natural`, 2026-12-23)
+
+Frozen shots never show the wake: the boat stands still. A `GFX_MOTION=1`
+capture of the demo row (mo1) did, and it was the most visible flaw in the
+phone chase view: a 2.6 m band of white blots behind the single, drawn by
+the wake particles (`GFX_SKIP_PASSES=wake` removed it). `wake-natural` had
+only thinned their alpha; it now also takes 0.4 of their radius and 0.3
+of the alpha, leaving two faint narrow traces (mo3). Judge wake and
+puddle changes with GFX_MOTION from now on.
+
 ### The Pacific Northwest: Douglas fir (`regional-trees`, added 2026-12-23)
 
 Of rownative's 169 courses with a position, four (all Seattle) fell in no
