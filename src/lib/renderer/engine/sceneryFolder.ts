@@ -79,12 +79,13 @@ export const MOORED_HULL_IDS: ReadonlySet<string> = new Set(['f31-moored-dinghy'
 /**
  * `kit-bank-plants` — the fern clump as a crown of arching fronds, the
  * bramble as a tangle with arching canes, the hedgerow with a lumpy top and
- * the boulders as faceted stones, in place of an X of slabs, a sunk
- * ellipsoid, a filleted box and three rounded crates
+ * the boulders as faceted stones and the lily pads as thin slit leaves, in
+ * place of an X of slabs, a sunk ellipsoid, a filleted box, three rounded
+ * crates and thick discs
  * (`SCENERY_PLANTS=1 scripts/build_scenery.py`), served from
  * `backdrop/plants/` with every rung the kit has.
  */
-export const BANK_PLANT_IDS: ReadonlySet<string> = new Set(['f21-boulder-cluster', 'f25-bramble-scrub', 'f26-fern-clump', 'f35-hedgerow-section']);
+export const BANK_PLANT_IDS: ReadonlySet<string> = new Set(['f21-boulder-cluster', 'f25-bramble-scrub', 'f26-fern-clump', 'f27-lily-pad-raft', 'f35-hedgerow-section']);
 
 /**
  * `kit-pylon` — the lattice electricity pylon rebuilt as a transmission
