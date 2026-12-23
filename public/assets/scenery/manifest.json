@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8396496,
+  "totalBytes": 8387188,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4455,29 +4455,24 @@
     },
     "f38-lamp-post": {
       "path": "assets/scenery/tier-f/f38-lamp-post.glb",
-      "bytes": 15808,
-      "triangles": 1955,
+      "bytes": 6500,
+      "triangles": 204,
       "compressed": true,
       "footprint": {
-        "minX": -0.2,
-        "maxX": 0.2,
-        "minZ": -0.85,
-        "maxZ": 0.14,
-        "extentX": 0.4,
-        "extentZ": 0.99,
-        "radius": 0.495,
+        "minX": -0.2124,
+        "maxX": 0.2124,
+        "minZ": -0.2124,
+        "maxZ": 0.2124,
+        "extentX": 0.4247,
+        "extentZ": 0.4247,
+        "radius": 0.2124,
         "centreX": 0,
-        "centreZ": -0.355
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-f/f38-lamp-post.lod1.glb",
-        "bytes": 9244,
-        "triangles": 621
+        "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f38-lamp-post.lod0_hq.glb",
-        "bytes": 123972,
-        "triangles": 31504
+        "bytes": 6844,
+        "triangles": 324
       }
     },
     "f39-litter-bin": {

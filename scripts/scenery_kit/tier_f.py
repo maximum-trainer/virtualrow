@@ -758,11 +758,23 @@ def f36():  # towpath section 8x2.5x0.1
         p.append((box(8000,700,120,(0,yo,60)), VERGE))             # mown verge either side
     return "f","8000 x 2500 x 100mm (tiles)",p
 
-def f38():  # lamp post 0.25x1x6
-    p=[(cone(140,90,5200,(0,0,0)), LAMP_COL)]                      # tapered column
-    p.append((strut((0,0,5200),(0,700,5600),80), LAMP_COL))        # curved arm
-    p.append((box(400,300,180,(0,700,5550)), LANTERN))             # shallow lantern
-    return "f","250 x 1000 x 6000mm",p
+def f38():  # riverside lamp post 0.5x0.5x4.6
+    # A period embankment lamp: an octagonal plinth, a tapered column with a
+    # collar, and a four-sided lantern under a pyramid cap and finial. Was a
+    # plain cone with a box on a strut. Placed by town-furniture.
+    def octo(r, z0, h, r_top=None):
+        lo=[cq.Vector(r*math.cos(i*math.pi/4+math.pi/8), r*math.sin(i*math.pi/4+math.pi/8), z0) for i in range(8)]
+        rt=r if r_top is None else r_top
+        hi=[cq.Vector(rt*math.cos(i*math.pi/4+math.pi/8), rt*math.sin(i*math.pi/4+math.pi/8), z0+h) for i in range(8)]
+        return cq.Solid.makeLoft([cq.Wire.makePolygon(lo, close=True), cq.Wire.makePolygon(hi, close=True)], True)
+    def square(r_lo, r_hi, z0, h):
+        w=lambda r,z: cq.Wire.makePolygon([cq.Vector(sx*r, sy*r, z) for sx,sy in ((1,1),(-1,1),(-1,-1),(1,-1))], close=True)
+        return cq.Solid.makeLoft([w(r_lo,z0), w(r_hi,z0+h)], True)
+    iron=[octo(230,0,250,190), octo(190,250,120,90), octo(90,370,3350,55),   # plinth, shoulder, column
+          octo(95,3720,60), octo(60,3780,80),                                 # collar, neck
+          square(150,190,4100,40), square(200,15,4140,300), octo(18,4440,120)] # lantern cap, roof, finial
+    glass=[square(110,165,3860,240)]                                          # the lantern's panes
+    return "f","500 x 500 x 4600mm",[(cq.Compound.makeCompound(iron), LAMP_COL),(cq.Compound.makeCompound(glass), LANTERN)]
 
 def f39():  # litter bin dia0.4x1
     p=[(cyl(200,800,(0,0,150)), BIN)]
