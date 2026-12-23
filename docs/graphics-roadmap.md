@@ -3462,7 +3462,12 @@ the most slope: ranked by height, long waves crowded out the short ones
 and the water by the boat read as smooth swells (lab spec1, spec2).
 Lab spec3: GPU +0.02-0.07 ms, no errors; the trains' bands are gone and
 reflections wobble instead of streaking. Mid-distance water reads a
-little oily, so it stays experimental. Not yet agreed with the
+little oily, so it stays experimental (likely cause: the mips average
+the short waves' slope away and nothing widens the highlight in its
+place; a Toksvig-style term, |s|² kept in the tile and read against the
+filtered slope, is the next step). Lakes get it too: the lake pass is the
+`waterPass` that `waterMotion` connects (lab speclake, route 1: +0.08
+ms). Not yet agreed with the
 #1600-#1602 owners; raise it with them before it goes to `dev`.
 
 ### Regional trees (`regional-trees`, added 2026-12-23)
