@@ -3460,6 +3460,18 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### The sky's horizon, off centre (`sky-offcentre-ray`, 2026-12-23)
+
+A live capture of every shot (mo6) showed a hard band of saturated
+horizon glow over the land at dusk. Skipping passes (dk-*) traced it to
+the sky: the HUD's insets shift the projection off centre, the lean sky
+shader already built its model ray with that shift, and `sky.wgsl` on
+high and up, and the cloud deck on every tier, did not, so their horizon
+stood above the drawn one. `skyRayAt` adds the shift behind the flag;
+the clouds take the same ray. Lab so1: the band is gone and the glow sits
+on the horizon behind the trees, the clouds move down with it, GPU level,
+no errors. A candidate for the next graduation group, from basic.
+
 ### Where the plan stands (2026-12-23)
 
 The planned flags are spent: `aerial-perspective`, `terrain-heightmap`
