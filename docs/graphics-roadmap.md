@@ -3416,7 +3416,11 @@ straw banks, olive and thorn crowns, GPU level. Then (same day) temperate South 
 (`south-america`: the Rio de la Plata, southern Brazil, central Chile)
 plants gums, planes and Lombardy poplars (sam1, GPU level), and the
 Indo-Gangetic plain north of the tropic (Delhi, Lucknow) joins the
-tropical set (rain tree, palm) instead of oaks.
+tropical set (rain tree, palm) instead of oaks. The palm itself was rebuilt the same day
+(e15): it was a pole with nine stiff sticks, now a leaning faceted trunk
+and twelve arching fronds of three blades each, at 924 triangles and 16 KB
+(was 1,600 and 25 KB plus a 17 KB LOD1; the hq rung 230 KB to 94 KB).
+Lab palm0/palm1: GPU level, the crown reads as a palm.
 
 On 243 the Tiber looks very wide, with trees low on the far water. Not
 the lab's flat 110 m elevation answer: serving the bundle's own water
