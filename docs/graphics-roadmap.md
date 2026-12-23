@@ -3460,6 +3460,20 @@ darker, mh1), landscape shots identical, the high-camera dawn shot darker
 and warmer. GPU unchanged. A candidate to graduate early: it fixes the
 main use case's sky and costs nothing.
 
+### Dry-climate grass (`ground-climate`, 2026-12-23)
+
+With the trees regional, the ground still read as an English lawn
+everywhere. `groundDrynessFor` gives each climate a summer dryness
+(Mediterranean 0.45, California 0.55, Australia 0.6, South Africa 0.65,
+the Gulf 0.15, the rest 0), the engine route carries it, and with the flag
+the bank, its long fringe and the kit's green turf mix toward straw at
+the grass's own brightness. Lab: on the lake courses the bank is too far
+to show through the haze (gc1/gc2 confirmed the shader path with a debug
+paint); gc8 rode Heerenveen's canal with a borrowed 0.45: the dike turns
+olive-straw, the reeds stay green, GPU level, no errors. The first pass
+(a multiply by the dry tint) moved the dike by only +6 in red; a straw
+target at the grass's own luminance is what made it read.
+
 ### Southern Africa's umbrella thorn (`regional-trees`, 2026-12-23)
 
 `southern-africa` (35-23.5 S, 15-33 E: Roodeplaat, Misverstand) plants
