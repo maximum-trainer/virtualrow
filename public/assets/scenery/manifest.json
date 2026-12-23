@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13661792,
+  "totalBytes": 13652760,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -2256,8 +2256,8 @@
     },
     "e02-weeping-willow-autumn": {
       "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytes": 18984,
-      "triangles": 1312,
+      "bytes": 16408,
+      "triangles": 1000,
       "compressed": true,
       "footprint": {
         "minX": -6.4862,
@@ -2272,8 +2272,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-        "bytes": 178212,
-        "triangles": 15976
+        "bytes": 122248,
+        "triangles": 7204
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.far.glb",
@@ -2283,8 +2283,8 @@
     },
     "e02-weeping-willow": {
       "path": "assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytes": 18976,
-      "triangles": 1312,
+      "bytes": 16364,
+      "triangles": 1000,
       "compressed": true,
       "footprint": {
         "minX": -6.4765,
@@ -2299,8 +2299,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-        "bytes": 178560,
-        "triangles": 16050
+        "bytes": 122484,
+        "triangles": 7278
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.far.glb",
@@ -3131,8 +3131,8 @@
     },
     "e22-weeping-willow-bare-winter": {
       "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytes": 16176,
-      "triangles": 1680,
+      "bytes": 12332,
+      "triangles": 1154,
       "compressed": true,
       "footprint": {
         "minX": -5.9968,
@@ -3147,8 +3147,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-        "bytes": 184812,
-        "triangles": 20392
+        "bytes": 130620,
+        "triangles": 11620
       }
     },
     "e24-american-sycamore-autumn": {

@@ -920,10 +920,10 @@
     },
     "e02-weeping-willow": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytesBefore": 54040,
-      "bytesAfter": 91020,
-      "trianglesBefore": 1816,
-      "trianglesAfter": 1312,
+      "bytesBefore": 37484,
+      "bytesAfter": 88576,
+      "trianglesBefore": 1244,
+      "trianglesAfter": 1000,
       "bounds": [
         -6476.52587890625,
         0,
@@ -4694,10 +4694,10 @@
     },
     "e02-weeping-willow-autumn": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytesBefore": 53864,
-      "bytesAfter": 90976,
-      "trianglesBefore": 1810,
-      "trianglesAfter": 1312,
+      "bytesBefore": 37300,
+      "bytesAfter": 88624,
+      "trianglesBefore": 1238,
+      "trianglesAfter": 1000,
       "bounds": [
         -6486.15087890625,
         0,
@@ -4898,10 +4898,10 @@
     },
     "e22-weeping-willow-bare-winter": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytesBefore": 59096,
-      "bytesAfter": 89512,
-      "trianglesBefore": 2108,
-      "trianglesAfter": 1680,
+      "bytesBefore": 33108,
+      "bytesAfter": 85680,
+      "trianglesBefore": 1200,
+      "trianglesAfter": 1154,
       "bounds": [
         -5996.83349609375,
         0,
@@ -4933,10 +4933,10 @@
     },
     "e02-weeping-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-      "bytesBefore": 432996,
-      "bytesAfter": 172036,
-      "trianglesBefore": 16050,
-      "trianglesAfter": 16050,
+      "bytesBefore": 185916,
+      "bytesAfter": 117708,
+      "trianglesBefore": 7278,
+      "trianglesAfter": 7278,
       "bounds": [
         -6517.6357421875,
         -273.6004333496094,
@@ -5210,10 +5210,10 @@
     },
     "e22-weeping-willow-bare-winter.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-      "bytesBefore": 530292,
-      "bytesAfter": 180516,
-      "trianglesBefore": 20392,
-      "trianglesAfter": 20392,
+      "bytesBefore": 283208,
+      "bytesAfter": 126216,
+      "trianglesBefore": 11620,
+      "trianglesAfter": 11620,
       "bounds": [
         -5996.83349609375,
         0,
@@ -6896,10 +6896,10 @@
     },
     "e02-weeping-willow-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-      "bytesBefore": 431180,
-      "bytesAfter": 171712,
-      "trianglesBefore": 15976,
-      "trianglesAfter": 15976,
+      "bytesBefore": 184100,
+      "bytesAfter": 117464,
+      "trianglesBefore": 7204,
+      "trianglesAfter": 7204,
       "bounds": [
         -6559.00439453125,
         -273.53692626953125,
