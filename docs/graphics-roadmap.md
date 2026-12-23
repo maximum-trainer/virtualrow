@@ -3827,6 +3827,10 @@ projecting courses, a string course and a coping, in the same envelope;
 144 triangles. Lab abut1 at the Eliot Bridge: the quoins and plinth frame
 the wall; GPU level. Head-on the courses barely show; a paler course
 colour would, at the risk of stripes.
+A stone toe along the embankment's batters (0.7 m kerb, 32 triangles)
+was tried the same day and dropped: at the bridge in abut2 it showed as
+a faint line at most, hidden by the bank's grass margin, and it would
+have needed `ramp-turf` to regrass by colour instead of the whole wedge.
 
 ### Street furniture on a town reach (`town-furniture`, added 2026-12-23)
 
