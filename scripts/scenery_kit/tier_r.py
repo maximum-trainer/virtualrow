@@ -1169,3 +1169,45 @@ def krugkoppel_bridge():
             lamps.append(box(500, 500, 700, (x, y, deck + 5_100)))
     return "r/123", "60400 x 21800 x 13000mm (Krugkoppelbrücke)", [
         (_compound(brick), KK_CLINKER), (_compound(stone), KK_SANDSTONE), (_compound(lamps), NEWELL_SLATE)]
+
+
+def alster_brick_arch_bridge():
+    """A Hamburg Alster road bridge of the Schumacher years at the river's
+    own width: three segmental arches (14, 22, 14 m) on sandstone-footed
+    piers, clinker spandrels, sandstone arch rings and string course, a low
+    sandstone plinth carrying an iron railing between sandstone posts, and
+    lamps over the piers. 70 m, so it reaches banks 22 m and 51 m from the
+    line; the 44 m kit needed 2.39x and was swapped. X across, Z up."""
+    width = 14_000
+    deck = 6_400
+    arches = ((-20_500, 14_000, 3_600), (0, 22_000, 4_800), (20_500, 14_000, 3_600))
+    body = cq.Workplane("XY").box(70_000, width, deck + 600).translate((0, 0, (deck - 600) / 2))
+    stone, iron = [], []
+    for x, span, rise in arches:
+        r, dz = _segmental(span, rise)
+        body = body.cut(cq.Workplane("XZ").center(x, dz).circle(r).extrude(width, both=True))
+        ring = (cq.Workplane("XZ").center(x, dz).circle(r + 700).circle(r).extrude(150, both=True)
+                .intersect(cq.Workplane("XY").box(span + 2_000, 400, rise + 1_000).translate((x, 0, (rise + 1_000) / 2))))
+        for s in (-1, 1):
+            stone.append(ring.val().translate((0, s * (width / 2 + 100), 0)))
+    for x in (-13_250, 13_250):
+        stone.append(box(3_000, width + 800, 1_400, (x, 0, 0)))                   # pier footing
+        for s in (-1, 1):                                                         # rounded cutwater
+            stone.append(_frustum(1_300, 1_300, 2_600, (x, s * (width / 2 + 400), -600), n=10))
+            stone.append(_frustum(1_300, 200, 800, (x, s * (width / 2 + 400), 2_000), n=10))
+    stone.append(box(70_400, width + 400, 350, (0, 0, deck - 300)))              # string course
+    brick = [body.val()]
+    for s in (-1, 1):
+        y = s * (width / 2 - 250)
+        stone.append(box(70_000, 500, 450, (0, y, deck + 225)))                  # plinth
+        iron.append(box(70_000, 80, 80, (0, y, deck + 1_300)))                   # handrail
+        iron.append(box(70_000, 60, 60, (0, y, deck + 700)))                     # lower rail
+        for x in range(-34_000, 34_001, 1_000):                                   # balusters
+            iron.append(box(40, 40, 900, (x, y, deck + 900)))
+        for x in range(-35_000 + 600, 35_000, 7_700):                             # sandstone posts
+            stone.append(box(700, 700, 1_300, (x, y, deck + 650)))
+        for x in (-13_250, 13_250):                                               # lamps over the piers
+            iron.append(_frustum(100, 70, 3_400, (x, y, deck + 1_300), n=6))
+            iron.append(box(450, 450, 650, (x, y, deck + 4_950)))
+    return "r/124", "70400 x 16600 x 12000mm (Alster brick arch bridge)", [
+        (_compound(brick), KK_CLINKER), (_compound(stone), KK_SANDSTONE), (_compound(iron), NEWELL_SLATE)]
