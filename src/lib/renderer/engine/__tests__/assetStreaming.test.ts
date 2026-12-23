@@ -129,6 +129,10 @@ describe('building material atlas (#1194 FR5)', () => {
     expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
     expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
     expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
+    // `kit-textured` — the authored buildings only with the flag.
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian')).toBe(false);
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian', true)).toBe(true);
+    expect(usesBuildingAtlas('e01-london-plane', true)).toBe(false);
   });
 });
 

@@ -699,10 +699,10 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'The water reflects the kit trees, buildings and boats (the opaque kit draws before the SSR capture)',
   },
   'kit-textured': {
-    minTier: 'high',
+    minTier: 'low',
     phase: 5,
-    status: 'planned',
-    summary: 'Textured PBR kit variants (CC0 photoscans / generated) where a kit has one',
+    status: 'experimental',
+    summary: 'The authored kit buildings (boathouses, quays, regional houses) clad in the photographed brick, stone and roof materials the OSM buildings wear',
   },
   'dynamic-resolution': {
     minTier: 'basic',

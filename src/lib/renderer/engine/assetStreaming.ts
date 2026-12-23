@@ -18,7 +18,7 @@ import { TREELINE_MODEL_ID } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
-import { BRIDGE_MATERIAL } from '../../scenery/buildingMaterials';
+import { kitModelMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
@@ -211,6 +211,8 @@ export interface SceneryLoaderDeps {
   rampTurf?: boolean | undefined;
   /** `baked-ao` — hand the kit's baked per-vertex AO (#1040) to the pass. */
   bakedAo?: boolean | undefined;
+  /** `kit-textured` — the authored kit buildings sample the material atlas. */
+  kitTextured?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -228,8 +230,9 @@ export interface SceneryLoaderDeps {
 export const rungAo = (rung: Pick<DecodedScenery, 'ao'>, on: boolean): { ao: Float32Array } | Record<string, never> =>
   on && rung.ao ? { ao: rung.ao } : {};
 
-/** #1194 FR5 — the models that sample the building material atlas. */
-export const usesBuildingAtlas = (id: string): boolean => id.startsWith('d-osm-') || id in BRIDGE_MATERIAL;
+/** #1194 FR5 — the models that sample the building material atlas; `kit-textured` adds the authored buildings. */
+export const usesBuildingAtlas = (id: string, kitTextured = false): boolean =>
+  id.startsWith('d-osm-') || kitModelMaterial(id, kitTextured) !== null;
 
 export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
 
@@ -577,7 +580,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
         : {}),
     });
     // #1194 FR5 — kit buildings and masonry bridges wear the material atlas.
-    if (usesBuildingAtlas(id)) {
+    if (usesBuildingAtlas(id, deps.kitTextured === true)) {
       void buildingAtlas().then((atlas) => {
         if (atlas && !kitTexturesReleased) sceneryMeshPass.setAlbedo(id, atlas.texture);
       });
