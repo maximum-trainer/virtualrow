@@ -4119,3 +4119,16 @@ two thirds, before reading anything into the gap.
 Done: `gfx:report` scores a portrait frame's realism on its upper two
 thirds (`realismMetrics`). Phone shots 1.08-1.29 -> 0.91-1.09; what is
 left is composition, a thin band of scenery under a tall sky.
+
+### Bridges over lakes were declined, not drawn (2026-12-23, i290)
+
+Course 1 ends "past the Rt 290 bridge", and no bridge was there: a span
+is fitted to the banks (`placeSpan`), at most 2.25x for a landmark, and
+the 60 m I-290 model could not reach a lake 114 m and 78 m from the line,
+so nothing was placed. A probe (`__SPAN_DECLINED`, not kept) listed it as
+the only declined span there. The model is now the viaduct at its own
+length, 260 m: twin decks on plate girders, round columns under cap beams,
+a 48 m span over the line. Placed at scale 1, ceiling 9.2 m; lab i290
+(course 1, 93-98.5 %) shows it from bank to bank, GPU 1.4-1.7 ms. The
+Route 9 bridge on the same course never reaches the span fit (not in the
+declined list); why is still open.

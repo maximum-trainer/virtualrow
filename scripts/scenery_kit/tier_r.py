@@ -1032,3 +1032,36 @@ def charles_brick_arch_bridge():
             lamps.append(box(420, 420, 600, (x, s * 5_750, 11_350)))
     return "r/125", "60600 x 12600 x 11650mm (Charles brick arch bridge)", [
         (_compound(brick), CLUB_PINK), (_compound(stone), DUN_STONE), (_compound(lamps), NEWELL_SLATE)]
+
+
+I290_STEEL = "#838991"
+
+
+def i290_lake_bridge():
+    """The I-290 viaduct over Lake Quinsigamond at its own length: twin
+    decks on steel plate girders, round concrete columns under cap beams,
+    a 48 m navigation span over the racing line and 40 m spans out to the
+    abutments. 260 m, so it reaches the lake's banks (114 m and 78 m from
+    the line) without the scaling that declined the 60 m model. X along
+    the bridge, Y across, Z up; old section and colours."""
+    half = 130_000
+    concrete, steel = [], []
+    decks = (-7_750, 7_750)                     # carriageway centres, 12.5 m each, a 3 m gap
+    for x in (-104_000, -64_000, -24_000, 24_000, 64_000, 104_000):
+        for yc in decks:
+            concrete.append(box(3_000, 12_000, 600, (x, yc, 300)))                     # footing at the water
+            for dy in (-3_600, 3_600):
+                concrete.append(_frustum(800, 800, 7_600, (x, yc + dy, 600), n=12))    # column
+            concrete.append(box(2_000, 12_500, 1_000, (x, yc, 8_700)))                 # cap beam
+    for yc in decks:
+        for dy in (-4_500, -1_500, 1_500, 4_500):
+            steel.append(box(2 * half, 400, 2_000, (0, yc + dy, 10_200)))              # plate girder
+            for x in range(-half + 10_000, half, 10_000):                              # stiffeners
+                steel.append(box(150, 500, 1_800, (x, yc + dy, 10_200)))
+        concrete.append(box(2 * half, 12_500, 1_200, (0, yc, 11_800)))                 # deck slab
+        for s in (-1, 1):
+            concrete.append(box(2 * half, 500, 1_000, (0, yc + s * 6_000, 12_900)))   # barrier
+    for s in (-1, 1):
+        concrete.append(box(4_000, 28_000, 12_400, (s * (half - 2_000), 0, 6_200)))    # abutment
+    return "r/116", "260000 x 28000 x 13400mm (I-290 Lake Quinsigamond viaduct)", [
+        (_compound(concrete), BANK_COPING), (_compound(steel), I290_STEEL)]

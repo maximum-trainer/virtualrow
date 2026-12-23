@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9358472,
+  "totalBytes": 9392300,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6204,39 +6204,59 @@
     },
     "r-116-i290-lake-bridge": {
       "path": "assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-      "bytes": 10916,
-      "triangles": 476,
+      "bytes": 44744,
+      "triangles": 3936,
       "compressed": true,
       "footprint": {
-        "minX": -30,
-        "maxX": 30,
-        "minZ": -13.9979,
-        "maxZ": 13.9979,
-        "extentX": 60,
-        "extentZ": 27.9958,
-        "radius": 30,
+        "minX": -130,
+        "maxX": 130,
+        "minZ": -13.997,
+        "maxZ": 13.997,
+        "extentX": 260,
+        "extentZ": 27.994,
+        "radius": 130,
         "centreX": 0,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -30,
-        "length": 60,
+        "start": -130,
+        "length": 260,
         "openings": [
           {
-            "centre": -28,
-            "width": 4,
-            "underside": 8
-          },
-          {
-            "centre": 0,
-            "width": 48,
+            "centre": -115.75,
+            "width": 20.5,
             "underside": 9.2
           },
           {
-            "centre": 28,
-            "width": 4,
-            "underside": 8
+            "centre": -84,
+            "width": 36,
+            "underside": 9.2
+          },
+          {
+            "centre": -44,
+            "width": 36,
+            "underside": 9.2
+          },
+          {
+            "centre": 0,
+            "width": 45,
+            "underside": 9.2
+          },
+          {
+            "centre": 44,
+            "width": 36,
+            "underside": 9.2
+          },
+          {
+            "centre": 84,
+            "width": 36,
+            "underside": 9.2
+          },
+          {
+            "centre": 115.75,
+            "width": 20.5,
+            "underside": 9.2
           }
         ],
         "deck": [
@@ -6246,8 +6266,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/116/r-116-i290-lake-bridge.lod0_hq.glb",
-        "bytes": 132904,
-        "triangles": 9214
+        "bytes": 44744,
+        "triangles": 3936
       }
     },
     "r-116-quinsigamond-granite-riprap": {
