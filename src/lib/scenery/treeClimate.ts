@@ -27,6 +27,7 @@ export const TREE_CLIMATES = [
   'tropical',
   'australia',
   'east-asia',
+  'southern-africa',
   'other',
 ] as const;
 export type TreeClimate = (typeof TREE_CLIMATES)[number];
@@ -47,6 +48,8 @@ const BOXES: readonly Box[] = [
   { climate: 'australia', lat: [-44, -23.5], lng: [112, 154] },
   // Japan, Korea and eastern China north of the tropic: Toda, the Huangpu.
   { climate: 'east-asia', lat: [23.5, 46], lng: [100, 146] },
+  // South Africa south of the tropic: Roodeplaat, Misverstand, the Cape.
+  { climate: 'southern-africa', lat: [-35, -23.5], lng: [15, 33] },
   // California and the dry south-west: live oak, sycamore, palm.
   { climate: 'na-west', lat: [23.5, 42], lng: [-125, -114] },
   // The Pacific Northwest, Oregon to British Columbia: Seattle's courses.
@@ -171,6 +174,18 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e18-lime-linden': ['e35-japanese-zelkova'],
     'e20-field-maple': ['e35-japanese-zelkova', 'e05-red-maple'],
     'e24-american-sycamore': ['e35-japanese-zelkova'],
+  },
+  // The umbrella thorn (e36) is low and flat; the gums (e34), planted all
+  // over South Africa, give the banks their height. Willows and pines stay.
+  'southern-africa': {
+    'e04-english-oak': ['e36-umbrella-thorn', 'e34-river-red-gum'],
+    'e01-london-plane': ['e34-river-red-gum', 'e36-umbrella-thorn'],
+    'e16-european-beech': ['e36-umbrella-thorn'],
+    'e17-horse-chestnut': ['e36-umbrella-thorn', 'e34-river-red-gum'],
+    'e18-lime-linden': ['e34-river-red-gum'],
+    'e20-field-maple': ['e36-umbrella-thorn'],
+    'e05-red-maple': ['e36-umbrella-thorn'],
+    'e24-american-sycamore': ['e34-river-red-gum'],
   },
   other: {},
 };

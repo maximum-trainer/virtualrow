@@ -44,6 +44,8 @@ from .palette import (  # noqa: F401
     GUM_FOL,
     ZEL_BARK,
     ZEL_FOL,
+    ACA_BARK,
+    ACA_FOL,
     DGF_BARK,
     DGF_NDL,
     MAP_BARK,
@@ -318,6 +320,15 @@ def e35():  # Japanese zelkova 20m — East Asian riverside tree, vase-shaped
         x=3800*math.cos(math.radians(a*90+30)); y=3800*math.sin(math.radians(a*90+30))
         p.append((ellipsoid(2600,2600,1900,(x,y,17200)), ZEL_FOL))
     return "e","H 20000mm (Japanese zelkova)",p
+
+def e36():  # umbrella thorn 10m — southern African acacia, flat-topped
+    # Vachellia tortilis: a short trunk that forks low into a few spreading
+    # limbs under one thin, flat canopy far wider than the tree is tall.
+    p=[_trunk(5600,380,220,ACA_BARK)]
+    p.append((ellipsoid(7200,7200,1100,(0,0,8600)), ACA_FOL))
+    p.append((ellipsoid(4200,4200,800,(3600,1500,8000)), ACA_FOL))
+    p.append((ellipsoid(4000,4000,800,(-3500,-1800,8200)), ACA_FOL))
+    return "e","H 10000mm (umbrella thorn)",p
 
 def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
     # A clear lower trunk, then a narrow cone of drooping tiers: each tier a

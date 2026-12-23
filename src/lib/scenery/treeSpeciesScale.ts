@@ -90,6 +90,7 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   'e33-douglas-fir': { modelHeightM: 38.6, targetHeightM: 34, jitterPct: 0.2 },
   'e34-river-red-gum': { modelHeightM: 23.3, targetHeightM: 24, jitterPct: 0.2 },
   'e35-japanese-zelkova': { modelHeightM: 20.2, targetHeightM: 20, jitterPct: 0.18 },
+  'e36-umbrella-thorn': { modelHeightM: 9.9, targetHeightM: 10, jitterPct: 0.2 },
   // Mediterranean stone pine — Pinus pinea. Umbrella conifer, 15–25 m.
   // Source: RHS.
   'e28-mediterranean-stone-pine': { modelHeightM: 16.2, targetHeightM: 20, jitterPct: 0.18 },

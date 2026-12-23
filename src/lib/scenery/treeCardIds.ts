@@ -42,6 +42,7 @@ export const TREE_CARD_IDS: ReadonlySet<string> = new Set<string>([
   'e33-douglas-fir',
   'e34-river-red-gum',
   'e35-japanese-zelkova',
+  'e36-umbrella-thorn',
   'f03-bank-reed-margin',
   'f18-grass-tuft-clump',
   'f20-reed-stand',

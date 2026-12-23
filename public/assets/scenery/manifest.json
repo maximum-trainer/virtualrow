@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13649032,
+  "totalBytes": 13675672,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3500,6 +3500,38 @@
       "far": {
         "path": "assets/scenery/tier-e/e35-japanese-zelkova.far.glb",
         "bytes": 2508,
+        "triangles": 26
+      }
+    },
+    "e36-umbrella-thorn": {
+      "path": "assets/scenery/tier-e/e36-umbrella-thorn.glb",
+      "bytes": 26640,
+      "triangles": 2524,
+      "compressed": true,
+      "footprint": {
+        "minX": -7.4328,
+        "maxX": 7.7991,
+        "minZ": -7.0311,
+        "maxZ": 7.0311,
+        "extentX": 15.2319,
+        "extentZ": 14.0623,
+        "radius": 7.6159,
+        "centreX": 0.1832,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e36-umbrella-thorn.lod1.glb",
+        "bytes": 17776,
+        "triangles": 850
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e36-umbrella-thorn.lod0_hq.glb",
+        "bytes": 233512,
+        "triangles": 26830
+      },
+      "far": {
+        "path": "assets/scenery/tier-e/e36-umbrella-thorn.far.glb",
+        "bytes": 2520,
         "triangles": 26
       }
     },
