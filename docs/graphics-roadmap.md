@@ -1630,6 +1630,13 @@ KB, because the build joins LOD0's primitives per material. The bramble (`f25`),
 ellipsoid sunk 0.4 m with upright sticks, joined the flag the same day: a
 tangle of faceted lumps with fourteen arching canes, 666 triangles, 13 KB.
 
+The lab can now frame a named model (`GFX_FOCUS=<id>`, 2026-12-23): it
+parks the boat where the route passes closest to one of the model's
+instances. On the demo route the moored cruiser is 56 m off the line and
+shows the rebuild plainly from the side view (a sheered hull and low
+cabin in place of two stacked boxes). The nearest bramble (48 m) and
+dinghy (49 m) stay hidden behind the bank's planting there.
+
 That last point is kit-wide: CadQuery writes a primitive per B-rep face
 and `compress-scenery.mjs` joins a LOD0 only above 256 primitives
 (`LOD0_JOIN_PRIMITIVES`), so most kit files are mostly accessor
