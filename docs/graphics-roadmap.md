@@ -3867,6 +3867,9 @@ turn to tier-r bank entries in `composeCourseExtras`; the hand-built
 Newell, Dunster and Harvard house keep the generator's convention. Lab
 vf1: Newell's gables and bays and Dunster's clock face the water, GPU
 unchanged. Candidate for graduation with `landmark-clear`.
+Course 1 (Lake Quinsigamond, vf2, GFX_ORBIT ±60): its tier-r models stand
+120–204 m off the line (the round finish tower, the granite riprap); the
+flag changes nothing visible there and nothing breaks, GPU level.
 
 ### A landmark hidden by its own stand-in (`landmark-clear`, 2026-12-23)
 
