@@ -108,7 +108,7 @@ export const renderMarkdown = (model) => {
       `- Run: \`${model.runDir}\``,
       `- Adapter: ${model.adapter ?? 'unknown'}`,
       `- Baseline variant: \`${baseline}\``,
-      `- Reference photos: ${model.reference ? `${model.reference.count} (realism = RMS z-score vs their metrics, lower is closer)` : 'none (realism not scored; see docs/graphics-quality-lab.md)'}`,
+      `- Reference photos: ${model.reference ? `${model.reference.count}, through a ${model.reference.denoise ?? 1}×${model.reference.denoise ?? 1} median (realism = RMS z-score vs their metrics, lower is closer)` : 'none (realism not scored; see docs/graphics-quality-lab.md)'}`,
       model.previous ? `- Compared with previous run: \`${model.previous.runDir}\`` : null,
     ]
       .filter(Boolean)
