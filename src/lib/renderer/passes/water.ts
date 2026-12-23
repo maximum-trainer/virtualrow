@@ -53,6 +53,8 @@ export interface WaterPass extends Pass {
   setShoreField(view: GPUTextureView): void;
   /** #1600 — bind the live horizon panorama (`waterMotion`); a clear stand-in until then. */
   setPanorama(view: GPUTextureView): void;
+  /** `water-spectrum` — bind the wave tile (`waterMotion`); the trains until then. */
+  setSpectrum(view: GPUTextureView): void;
   /** #1601 — the triangles this pass draws, for the shoreline field. */
   readonly footprint: ShoreGeometry;
 }
@@ -228,6 +230,9 @@ export const createWaterPass = async ({
     },
     setPanorama(view: GPUTextureView) {
       bindings.setPanorama(view);
+    },
+    setSpectrum(view: GPUTextureView) {
+      bindings.setSpectrum(view);
     },
     footprint: { positions: geom.positions, indices: geom.indices },
     name: 'water',

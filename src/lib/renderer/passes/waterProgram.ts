@@ -19,6 +19,7 @@ import { HULL_CONTACT_WGSL } from '../plan/hullContact';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import { KELVIN_WGSL, buildKelvinField } from '../plan/kelvinWake';
 import { PANORAMA_WGSL } from '../plan/horizonPanorama';
+import { WATER_SPECTRUM_SAMPLE_WGSL } from '../plan/waterSpectrum';
 import waterWgsl from './water.wgsl?raw';
 
 import type { ShadowResources } from './bank';
@@ -60,6 +61,7 @@ export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): st
   `const WATER_CAUSTICS_SHALLOW: bool = ${graphics?.['water-caustics-shallow'] === true};\n` +
   `const WATER_FLAT_STRIP: bool = ${graphics?.['water-flat-strip'] === true};\n` +
   `const WATER_GLINT: bool = ${graphics?.['water-glint'] === true};\n` +
+  `const WATER_SPECTRUM: bool = ${graphics?.['water-spectrum'] === true};\n` +
   // `sky-world` — the water mirrors the sky's cloud deck.
   `const WATER_CLOUDS: bool = ${graphics?.['sky-world'] === true};\n`;
 
@@ -81,6 +83,7 @@ export const waterShaderCode = (graphics: GraphicsFeatureFlags | undefined): str
   HULL_CONTACT_WGSL +
   KELVIN_WGSL +
   PANORAMA_WGSL +
+  WATER_SPECTRUM_SAMPLE_WGSL +
   waterWgsl;
 
 /** The program with every graphics flag off. */
@@ -119,7 +122,7 @@ export interface WaterBindingInputs {
 }
 
 export interface WaterBindings {
-  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch, shoreline field, horizon panorama). */
+  /** Sets groups 0 (frame, lighting, fx), 1 (shadow) and 2 (SSR capture, Kelvin table, ripple patch, shoreline field, horizon panorama, spectrum tile). */
   apply(pass: GPURenderPassEncoder): void;
   /** Bind the reflection capture (`waterSsrCapture`); 1×1 stand-ins until then. */
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
@@ -129,6 +132,8 @@ export interface WaterBindings {
   setShoreField(view: GPUTextureView): void;
   /** #1600 — the horizon panorama; a clear 1×1 stand-in (nothing to reflect) until then. */
   setPanorama(view: GPUTextureView): void;
+  /** `water-spectrum` — the wave tile (`engine/waterSpectrum.ts`); a 1×1 stand-in, alpha 0 (the trains), until then. */
+  setSpectrum(view: GPUTextureView): void;
   dispose(): void;
 }
 
@@ -180,6 +185,16 @@ export const createWaterBindings = (
   let shoreView = standInShore.createView();
   const standInPanorama = standIn(`${label}-panorama-standin`, 'rgba16float');
   let panoramaView = standInPanorama.createView();
+  const standInSpectrum = standIn(`${label}-spectrum-standin`, 'rgba16float');
+  let spectrumView = standInSpectrum.createView();
+  const spectrumSampler = device.createSampler({
+    label: `${label}-spectrum`,
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+  });
   const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
       label: `${label}-ssr`,
@@ -192,6 +207,8 @@ export const createWaterBindings = (
         { binding: 4, resource: rippleView },
         { binding: 5, resource: shoreView },
         { binding: 6, resource: panoramaView },
+        { binding: 7, resource: spectrumView },
+        { binding: 8, resource: spectrumSampler },
       ],
     });
   let reflectionBindGroup = reflectionGroup(colourView, depthView);
@@ -219,12 +236,17 @@ export const createWaterBindings = (
       panoramaView = view;
       reflectionBindGroup = reflectionGroup(colourView, depthView);
     },
+    setSpectrum(view) {
+      spectrumView = view;
+      reflectionBindGroup = reflectionGroup(colourView, depthView);
+    },
     dispose() {
       standInColour.destroy();
       standInDepth.destroy();
       standInRipple.destroy();
       standInShore.destroy();
       standInPanorama.destroy();
+      standInSpectrum.destroy();
       kelvinTexture.destroy();
     },
   };

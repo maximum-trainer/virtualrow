@@ -663,6 +663,18 @@
       "binding": 6,
       "name": "panoTex",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 7,
+      "name": "spectrumTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 8,
+      "name": "spectrumSampler",
+      "resourceType": 4
     }
   ],
   "waterDebug.wgsl": [
