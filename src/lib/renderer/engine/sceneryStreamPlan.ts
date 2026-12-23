@@ -51,6 +51,8 @@ export interface SceneryStreamEntry {
    * The gfx lab parks the boat there (`GFX_FOCUS`) to frame a model.
    */
   nearestLateralAlongMeters?: number;
+  /** Where that instance stands, scene x/z: the lab's aimed shot looks at it (`cameraAim`). */
+  nearestXZ?: [number, number];
 }
 
 /** #726 FR7 — the far silhouettes: horizon strips, landforms, distant islets and the woodland blocks. */
@@ -201,6 +203,7 @@ export const planSceneryStream = (
     let trigger = Infinity;
     let lateral = Infinity;
     let lateralAlong = Infinity;
+    let nearestXZ: [number, number] | undefined;
     const distances = new Float64Array(g.instancePositions.length);
     const xz = new Float32Array(g.instancePositions.length * 2);
     g.instancePositions.forEach((p, i) => {
@@ -213,6 +216,7 @@ export const planSceneryStream = (
       if (side < lateral) {
         lateral = side;
         lateralAlong = d;
+        nearestXZ = [p[0], p[2]];
       }
     });
     distances.sort();
@@ -224,6 +228,7 @@ export const planSceneryStream = (
       lookaheadFloorMeters: streamLookaheadFloorFor(g.id),
       nearestLateralMeters: lateral,
       nearestLateralAlongMeters: lateralAlong,
+      ...(nearestXZ === undefined ? {} : { nearestXZ }),
     };
   });
   entries.sort((a, b) => a.triggerDistanceMeters - b.triggerDistanceMeters);

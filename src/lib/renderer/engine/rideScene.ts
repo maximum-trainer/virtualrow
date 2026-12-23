@@ -26,6 +26,7 @@ import {
 import { vec3, vec3Copy, vec3Scale } from '../math/vec3';
 import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
 import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
+import { aimCamera } from './cameraAim';
 import { bendAheadProgress, orientWaterEdges, startCameraSample } from './cameraTravel';
 import { type StartPose } from './startVisibility';
 import {
@@ -1198,6 +1199,7 @@ export const createRideScene = async (
       // A spec's seek teleports the boat; the camera goes with it.
       snap: cameraSnaps(freeze, seekMeters !== null),
     });
+    aimCamera(cameraRig.applied, camBoat); // the gfx lab's GFX_AIM, test seams only
     const eye = cameraRig.applied.position;
     const target = cameraRig.applied.lookAt;
     mat4LookAt(frame.view, eye, target, up);

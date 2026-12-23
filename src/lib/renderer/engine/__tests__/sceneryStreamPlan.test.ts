@@ -366,6 +366,8 @@ describe('HQ rung fetch (#870 FR4)', () => {
     // is nearer the start but further out, so it is not the one to frame.
     const plan = planSceneryStream([{ id: 'e04-english-oak', instancePositions: [[90, 0, -200], [25, 0, -470]] }], samples);
     expect(plan[0]?.nearestLateralAlongMeters).toBe(500);
+    // And where it stands, for the lab's aimed shot (`cameraAim`).
+    expect(plan[0]?.nearestXZ).toEqual([25, -470]);
     expect(plan[0]?.triggerDistanceMeters).toBe(200);
   });
 
