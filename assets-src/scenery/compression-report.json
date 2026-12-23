@@ -2773,15 +2773,15 @@
     },
     "r-116-i290-lake-bridge": {
       "path": "public/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-      "bytesBefore": 21060,
-      "bytesAfter": 3944,
-      "trianglesBefore": 748,
-      "trianglesAfter": 476,
+      "bytesBefore": 1023516,
+      "bytesAfter": 38328,
+      "trianglesBefore": 3936,
+      "trianglesAfter": 3936,
       "bounds": [
-        -30000,
-        0,
-        -14000,
-        30000,
+        -130000,
+        -3.1086244689504383e-12,
+        -13999.999999999996,
+        130000,
         13400,
         14000
       ],
@@ -8668,17 +8668,17 @@
     },
     "r-116-i290-lake-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/116/r-116-i290-lake-bridge.lod0_hq.glb",
-      "bytesBefore": 672972,
-      "bytesAfter": 111672,
-      "trianglesBefore": 9214,
-      "trianglesAfter": 9214,
+      "bytesBefore": 1023516,
+      "bytesAfter": 38328,
+      "trianglesBefore": 3936,
+      "trianglesAfter": 3936,
       "bounds": [
-        -30000,
-        1.6722694635391235,
-        -14036.626953125,
-        30000,
-        13398.2021484375,
-        14036.716796875
+        -130000,
+        -3.1086244689504383e-12,
+        -13999.999999999996,
+        130000,
+        13400,
+        14000
       ],
       "simplified": false,
       "boundsDrift": 0

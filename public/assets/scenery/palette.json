@@ -2969,7 +2969,7 @@
     },
     "tier-r": {
       "swatchCount": 24,
-      "materialCount": 1297,
+      "materialCount": 1291,
       "swatches": [
         {
           "linear": [
@@ -2987,7 +2987,7 @@
             0.5176
           ],
           "srgbHex": "#ccc7be",
-          "uses": 138
+          "uses": 137
         },
         {
           "linear": [
@@ -3023,7 +3023,7 @@
             0.6431
           ],
           "srgbHex": "#d8d6d2",
-          "uses": 86
+          "uses": 84
         },
         {
           "linear": [
@@ -3045,21 +3045,21 @@
         },
         {
           "linear": [
-            0.2275,
-            0.251,
-            0.2824
-          ],
-          "srgbHex": "#838991",
-          "uses": 65
-        },
-        {
-          "linear": [
             0.1651,
             0.227,
             0.2664
           ],
           "srgbHex": "#71838d",
           "uses": 64
+        },
+        {
+          "linear": [
+            0.2275,
+            0.251,
+            0.2824
+          ],
+          "srgbHex": "#838991",
+          "uses": 63
         },
         {
           "linear": [
@@ -3086,7 +3086,7 @@
             0.6588
           ],
           "srgbHex": "#e6e0d4",
-          "uses": 43
+          "uses": 42
         },
         {
           "linear": [

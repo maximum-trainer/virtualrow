@@ -239,7 +239,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'r-115-donahue-rowing-center': { minX: -20.5, maxX: 20.5, minZ: -29.4995, maxZ: 9.5591, extentX: 41, extentZ: 39.0586, radius: 20.5, centreX: 0, centreZ: -9.9702 },
   'r-115-quinsigamond-granite-riprap': { minX: -16, maxX: 16.496, minZ: -2.3882, maxZ: 5.6001, extentX: 32.496, extentZ: 7.9882, radius: 16.248, centreX: 0.248, centreZ: 1.606 },
   'r-115-wooded-turning-island': { minX: -20.9983, maxX: 21, minZ: -8.9924, maxZ: 8.8402, extentX: 41.9983, extentZ: 17.8326, radius: 20.9991, centreX: 0.0009, centreZ: -0.0761 },
-  'r-116-i290-lake-bridge': { minX: -30, maxX: 30, minZ: -13.9979, maxZ: 13.9979, extentX: 60, extentZ: 27.9958, radius: 30, centreX: 0, centreZ: 0 },
+  'r-116-i290-lake-bridge': { minX: -130, maxX: 130, minZ: -13.997, maxZ: 13.997, extentX: 260, extentZ: 27.994, radius: 130, centreX: 0, centreZ: 0 },
   'r-116-quinsigamond-granite-riprap': { minX: -10, maxX: 10, minZ: -2.5006, maxZ: 8.454, extentX: 20, extentZ: 10.9546, radius: 10, centreX: 0, centreZ: 2.9767 },
   'r-116-regatta-point-finish-tower': { minX: -3.4, maxX: 4.35, minZ: -3.4, maxZ: 3.4, extentX: 7.75, extentZ: 6.8, radius: 3.875, centreX: 0.475, centreZ: 0 },
   'r-117-donahue-rowing-center': { minX: -15.5, maxX: 15.5, minZ: -8.7995, maxZ: 7.3605, extentX: 31, extentZ: 16.1601, radius: 15.5, centreX: 0, centreZ: -0.7195 },
