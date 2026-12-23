@@ -1804,17 +1804,17 @@
     },
     "f39-litter-bin": {
       "path": "public/assets/scenery/tier-f/f39-litter-bin.glb",
-      "bytesBefore": 86544,
-      "bytesAfter": 21904,
-      "trianglesBefore": 3812,
-      "trianglesAfter": 3002,
+      "bytesBefore": 52896,
+      "bytesAfter": 61024,
+      "trianglesBefore": 260,
+      "trianglesAfter": 244,
       "bounds": [
-        -220,
-        -1.3318535151422752e-14,
-        -219.837219238281,
-        219.99880981445312,
-        1069.9999999999998,
-        219.8372192382814
+        -242.0564422607422,
+        -4.41056289797806e-14,
+        -242.0564422607419,
+        242.0564422607422,
+        1159.9999999999998,
+        242.05644226074236
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -7784,17 +7784,17 @@
     },
     "f39-litter-bin.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f39-litter-bin.lod0_hq.glb",
-      "bytesBefore": 266348,
-      "bytesAfter": 62012,
-      "trianglesBefore": 13032,
-      "trianglesAfter": 13032,
+      "bytesBefore": 53760,
+      "bytesAfter": 5044,
+      "trianglesBefore": 308,
+      "trianglesAfter": 308,
       "bounds": [
-        -220,
-        -1.3322676295501878e-14,
-        -219.94303894042943,
-        219.99801635742188,
-        1069.9999999999998,
-        219.94303894042983
+        -242.0564422607422,
+        -4.41056289797806e-14,
+        -242.0564422607419,
+        242.0564422607422,
+        1159.9999999999998,
+        242.05644226074236
       ],
       "simplified": false,
       "boundsDrift": 0
