@@ -325,6 +325,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     albedo = mix(albedo, straw * (grassL / dot(straw, vec3<f32>(0.2126, 0.7152, 0.0722))), kitDryness);
   }
   let season = u32(vegetation.x + 0.5);
+  // `kit-ground-season` — the kit's grass follows the season as the bank's
+  // ground does (bank.wgsl), not summer-green beside a winter-grey bank.
+  if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+    albedo = seasonalGround(albedo, season);
+  }
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
     // Winter thins a deciduous crown to twig clusters. #1185: by world-space

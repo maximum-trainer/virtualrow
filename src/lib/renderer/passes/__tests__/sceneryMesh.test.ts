@@ -768,11 +768,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -1357,6 +1357,19 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(wgsl).toContain('let kitDryness = fract(vegetation.x) / 0.4;');
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     expect(sceneryFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
+  });
+
+  // `kit-ground-season` — the kit's grass (margins, berms, tufts) turns with
+  // the season as the bank's ground does, rather than staying summer-green
+  // beside a winter-grey bank.
+  it('kit-ground-season: the kit grass takes the bank\'s seasonal ground tint', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const KIT_GROUND_SEASON: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'kit-ground-season': true } as never)).toContain('const KIT_GROUND_SEASON: bool = true;\n');
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {');
+    expect(at).toBeGreaterThan(sceneryMeshWgsl.indexOf('let kitDryness = fract(vegetation.x) / 0.4;'));
+    expect(sceneryMeshWgsl.indexOf('albedo = seasonalGround(albedo, season);', at)).toBeGreaterThan(at);
+    expect(sceneryMeshWgsl.indexOf('let season = u32(vegetation.x + 0.5);')).toBeLessThan(at);
   });
 
   it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
