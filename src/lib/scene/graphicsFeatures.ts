@@ -282,7 +282,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'kit-facades': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'OSM buildings glazed on every wall a rower sees, not only the street front',
   },
   'bank-grass': {
@@ -540,7 +540,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'kit-weathering': {
     minTier: 'low',
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Kit walls and masonry or concrete bridges show the wear a rower sees from the water: rain streaks, patchy render and a deck\'s formwork joints, where the material grain is below a pixel',
   },
   'regional-trees': {
@@ -836,7 +836,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'regional-buildings': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: "The mapped houses wear their region's walls and roofs: brick under slate on the Thames, render under terracotta round the Mediterranean, painted timber in Scandinavia, clapboard under shingle in New England",
   },
   'landmark-kit': {
@@ -974,7 +974,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'kit-textured': {
     minTier: 'low',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The authored kit buildings (boathouses, quays, regional houses) clad in the photographed brick, stone and roof materials the OSM buildings wear',
   },
   'dynamic-resolution': {
