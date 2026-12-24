@@ -179,7 +179,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // bank and water edge group (2026-12-24): bank-footing, bank-atlas-soft, shore-fill-edge, water-skirt, bank-lip.
     // season group (2026-12-24): kit-ground-season, winter-bare.
     // building look group (2026-12-24): regional-buildings, kit-facades, kit-textured, kit-weathering.
-    expect(ready.length).toBe(43);
+    // card tree group (2026-12-24): foliage-cards, treeline-cards.
+    expect(ready.length).toBe(45);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
