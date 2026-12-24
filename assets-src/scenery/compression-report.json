@@ -11490,6 +11490,74 @@
       "simplified": false,
       "boundsDrift": 0
     },
+    "f48-grass-margin-b": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-b.glb",
+      "bytesBefore": 195156,
+      "bytesAfter": 10420,
+      "trianglesBefore": 704,
+      "trianglesAfter": 704,
+      "bounds": [
+        -2125.481201171875,
+        -1.8625471591948908,
+        -517.597961425781,
+        1284.4276123046875,
+        851.4804077148435,
+        459.2151794433593
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-b.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-b.lod0_hq.glb",
+      "bytesBefore": 195156,
+      "bytesAfter": 10420,
+      "trianglesBefore": 704,
+      "trianglesAfter": 704,
+      "bounds": [
+        -2125.481201171875,
+        -1.8625471591948908,
+        -517.597961425781,
+        1284.4276123046875,
+        851.4804077148435,
+        459.2151794433593
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-c": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-c.glb",
+      "bytesBefore": 183200,
+      "bytesAfter": 9220,
+      "trianglesBefore": 576,
+      "trianglesAfter": 576,
+      "bounds": [
+        -2112.89208984375,
+        -1.8150011301041749,
+        -518.0500488281248,
+        2117.96875,
+        869.6608886718748,
+        503.53289794921864
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-c.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-c.lod0_hq.glb",
+      "bytesBefore": 183200,
+      "bytesAfter": 9220,
+      "trianglesBefore": 576,
+      "trianglesAfter": 576,
+      "bounds": [
+        -2112.89208984375,
+        -1.8150011301041749,
+        -518.0500488281248,
+        2117.96875,
+        869.6608886718748,
+        503.53289794921864
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "e32-rain-tree": {
       "path": "public/assets/scenery/tier-e/e32-rain-tree.glb",
       "bytesBefore": 83680,

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23",
+  "generatedAt": "2026-12-24",
   "deltaE": 3,
   "maxPerBiome": 24,
   "biomes": {
@@ -2279,8 +2279,17 @@
     },
     "tier-f": {
       "swatchCount": 24,
-      "materialCount": 300,
+      "materialCount": 304,
       "swatches": [
+        {
+          "linear": [
+            0.1119,
+            0.2542,
+            0.0612
+          ],
+          "srgbHex": "#5e8a46",
+          "uses": 35
+        },
         {
           "linear": [
             0.3916,
@@ -2289,15 +2298,6 @@
           ],
           "srgbHex": "#a89e8e",
           "uses": 35
-        },
-        {
-          "linear": [
-            0.1119,
-            0.2542,
-            0.0612
-          ],
-          "srgbHex": "#5e8a46",
-          "uses": 31
         },
         {
           "linear": [

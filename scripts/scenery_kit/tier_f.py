@@ -947,6 +947,39 @@ def f48():
     parts.append((blades, GRASS))
     return "f", "4200 x 1000 x 900mm (tiles)", parts
 
+def _grass_margin_variant(seed, tussocks, low):
+    # `margin-variants`: the grass margin's strip with another lie, so a run
+    # of bank is not one 4.2 m strip repeated every 3.6 m. `tussocks` blades
+    # gather round a few uneven centres (gaps between); `low` keeps them
+    # short with a handful of tall stalks. Same blade sticks and extent as f48.
+    import random
+    rng = random.Random(seed)
+    centres = [(rng.uniform(-1900, 1900), rng.uniform(-350, 300), rng.uniform(0.6, 1.3)) for _ in range(tussocks)]
+    blades = None
+    for i in range(48):
+        cx, cy, k = centres[i % len(centres)]
+        x = max(-2100, min(2100, cx + rng.gauss(0, 380)))
+        y = max(-500, min(450, cy + rng.gauss(0, 160)))
+        if low:
+            h = rng.uniform(220, 420) if i % 9 else rng.uniform(650, 880)
+        else:
+            h = min(880, (rng.uniform(300, 600) + (y + 500) / 950 * rng.uniform(0, 300)) * k)
+        b = cq.Workplane("XY").rect(16, 7).extrude(h).translate((x, y, 0))
+        tilt = rng.uniform(-14, 14)
+        if abs(tilt) > 3:
+            b = b.rotate((x, y, 0), (1, 0, 0), tilt)
+        blades = b if blades is None else blades.union(b)
+    return [(blades, GRASS)]
+
+
+def f48_grass_margin_b():
+    return "f", "4200 x 1000 x 900mm (tiles)", _grass_margin_variant(4801, 6, False)
+
+
+def f48_grass_margin_c():
+    return "f", "4200 x 1000 x 900mm (tiles)", _grass_margin_variant(4802, 9, True)
+
+
 def f49():
     # grassy berm (`bank-berm`): the low grass bank a river keeps at its
     # edge, so flat land does not meet the water flush. An 8 m tile laid end

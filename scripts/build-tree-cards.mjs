@@ -280,6 +280,19 @@ export const REEDS = {
     shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
     rungs: { '': 20, '.lod0_hq': 30 },
   },
+  // `margin-variants` — the same strip in other lies (tussocks; low with tall stalks).
+  'f48-grass-margin-b': {
+    blade: '#5E8A46',
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
+  },
+  'f48-grass-margin-c': {
+    blade: '#5E8A46',
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
+  },
   // A grass tuft: blades only, in the kit's grass green.
   'f18-grass-tuft-clump': {
     blade: '#5E8A46',

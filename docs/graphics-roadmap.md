@@ -4653,3 +4653,20 @@ phone-chase-low): the hedgerow oaks become olives and stone pines (22 oaks
 oaks all swapped). Field maple has no swap in those climates and stays. GPU
 p50 within 0.02 ms. The embankments are small in these frames; the counts
 are the evidence.
+
+### `margin-variants` — the grass margin in three lies (2026-12-24, mv)
+
+`bank-grass` lays one 4.2 m strip of 48 blades (`f48-grass-margin`) square
+every 3.6 m at one size, so along a bare bank the same clump pattern
+repeated every few metres (Cambridge has 502 of them). Two more lies of the
+same strip join the kit (`tier_f.py`, `_grass_margin_variant`): `-b`
+gathered round six uneven tussocks with gaps between, `-c` low (0.2-0.4 m)
+with a tall stalk in nine. Both are leaf-card strips like the original
+(`build-tree-cards.mjs`, the grass-tuft texture). `marginVariantId`
+(`src/lib/scenery/marginVariants.ts`) picks one per piece by where it stands.
+
+Lab mv (course 171): 502 identical pieces become 191 / 158 / 153; GPU p50
+within 0.01 ms. Honest result: the pattern no longer repeats, but each piece
+is still a band of flat-topped blade cards, so from the water the margin
+still reads as a row of green clumps. The next step there is the card
+silhouette (ragged tops, thinner bases), not more variants.
