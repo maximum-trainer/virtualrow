@@ -5092,3 +5092,14 @@ Reading roof:colour/roof:material would change about one roof in thirty at
 best, so it is not built. The look of a mapped town comes from the regional
 fallbacks: `regional-buildings`, `kit-facades`, `kit-textured`,
 `kit-weathering` (all measured, not yet ready) carry it.
+
+### Graduated: 15 more (2026-12-24, pace33)
+
+The owner's decision: the building look (regional-buildings, kit-facades,
+kit-textured, kit-weathering), the card trees (foliage-cards from medium,
+treeline-cards from low; with them treeline-variants, card-core-shade and
+card-ground now show) and the older measured candidates (bank-ashore,
+venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth,
+ring-townscape, skyline-heights, landmark-kit). 54 ready flags. Frame pacing
+with the new defaults, real 90 s rows: 5/5 (a first run lost its preview
+server mid-way, connection refused; the rerun was clean).
