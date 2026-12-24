@@ -321,7 +321,8 @@ export const createBankPass = async ({
   // #591-fu P0b: shared grass+earth albedo atlas (left half grass, right
   // half earth). One tile per pass, `rgba8unorm-srgb`. Sampled twice in the
   // fragment and mixed by shore distance.
-  const bankAtlasPixels = paintBankAtlas();
+  // `bank-atlas-soft` — smooth, seamless tiles instead of hard 1.2 m tone blocks.
+  const bankAtlasPixels = paintBankAtlas(undefined, graphics?.['bank-atlas-soft'] === true);
   // strength, tileMetres, pad, pad, then the grass half's linear-space mean
   // (the far ground's stand-in for the tile, which has no mips).
   const grassMean = meanLinearGrass(bankAtlasPixels);
