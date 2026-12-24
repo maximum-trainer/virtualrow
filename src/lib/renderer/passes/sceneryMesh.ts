@@ -15,7 +15,7 @@ import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { KIT_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
 import { REGIONAL_MULTIPLIER_WGSL } from '../../scenery/regionalBuildings';
 import { KIT_WEATHERING_WGSL } from '../../scenery/kitWeathering';
-import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
+import { SEASONAL_GROUND_WGSL, VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
 import type { ShadowResources } from './bank';
 import {
@@ -593,7 +593,9 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n` +
   `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
   // `canopy-depth` — leaves square their baked AO: the crown's shell stays lit, its inside goes into shade.
-  `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n`;
+  `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n` +
+  // `kit-ground-season` — the kit grass takes the bank's seasonal ground tint.
+  `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its
@@ -696,7 +698,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },

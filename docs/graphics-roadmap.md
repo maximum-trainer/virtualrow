@@ -4854,3 +4854,14 @@ crowns, the woodland stands and the treeline variants all turn together, and
 `card-core-shade` keeps the treeline strips' dark core in both seasons. Two
 things for a later pass: winter crowns keep dry brown leaves rather than
 going bare, and the bank grass stays summer-green in winter.
+
+### `kit-ground-season` (2026-12-24, kgs)
+
+The bank's ground follows the season (#1185 FR6, `seasonalGround`), but the
+kit's grass (grass margins, berms, tufts, the ramp turf) was drawn by the
+mesh pass with no season, so in winter a bright summer strip ran along a
+grey-green bank, and in autumn the margins stayed lush beside a dry bank.
+Under the flag the mesh pass applies the same `seasonalGround` to kit grass
+(not leaves, not painted or atlas-clad pieces). Summer is the identity.
+Lab kgs (Cambridge, every flag, winter and autumn, three shots): the margins
+and berms now match the bank; GPU equal (3.92/3.93, 2.82/2.83, 2.48/2.48 ms).
