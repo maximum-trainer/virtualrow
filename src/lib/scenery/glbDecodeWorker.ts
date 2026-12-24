@@ -26,7 +26,7 @@ const barkMeanFor = (kitId: string): readonly [number, number, number] | undefin
 /** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
 /** `vegetation-bark` is `vegetation` with the `bark-natural` flag's trunks. */
 /** `turf` is the `ramp-turf` flag's bridge embankment, regrassed. */
-export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | 'tier-f' | 'turf';
+export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | 'tier-f' | 'tier-f-ground' | 'turf';
 
 export interface GlbDecodeRequest {
   type: 'decode';
@@ -137,8 +137,8 @@ export const decodeSceneryGlb = async (
       ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
       : look === 'turf'
         ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
-        : look === 'tier-f'
-        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
+        : look === 'tier-f' || look === 'tier-f-ground'
+        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), look === 'tier-f-ground')
         : { colors: merged.colors, uvs: merged.uvs };
   // `glass-variety` — a building's panes each get an id the shader can hash
   // (read only under the flag; vegetation and landscape have no glass).

@@ -106,6 +106,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'bank-atlas-soft',
   'regional-hedgerows',
   'margin-variants',
+  'card-ground',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -702,6 +703,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'card-ground': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The reed fringe\'s ground mat lit and dried as the bank, not as leaves (no lime waterline strip)',
+  },
   'margin-variants': {
     minTier: 'basic',
     phase: 2,
@@ -981,6 +988,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'bank-atlas-soft': partial['bank-atlas-soft'] === true,
   'regional-hedgerows': partial['regional-hedgerows'] === true,
   'margin-variants': partial['margin-variants'] === true,
+  'card-ground': partial['card-ground'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
