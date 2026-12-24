@@ -699,7 +699,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     // medium phone, +0.12-0.22 ms on the low (docs/graphics-roadmap.md).
     minTier: 'medium',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A long OSM building is a pair or terrace of the kit house, windows and doors at their own spacing, instead of one house stretched until its windows are slots (with kit-facades)',
   },
   'kit-launch-hull': {
@@ -831,7 +831,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'terraces-near': {
     minTier: 'medium',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'With osm-terraces, a flat-roofed block is repeated as a row only within 250 m of the water; farther off, where a row and one block look alike, it stays one stretched block',
   },
   'building-variety': {
