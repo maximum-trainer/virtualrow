@@ -5115,3 +5115,26 @@ The owner's decision: light and sky (12: camera-framing, sky-ibl, scenery-pbr, l
 water (25) are ready, the water group on this branch ahead of the #1600-#1602
 owners' word, any clash settled at the merge. 91 ready flags. Frame pacing,
 real 90 s rows: 5/5. The 30 scenery flags left need a flag-by-flag look.
+
+### The 30 scenery flags, one at a time on the 91-flag defaults (2026-12-24, sc1)
+
+Cambridge, chase-bank-golden (desktop) / phone-chase-medium: GPU delta and
+share of pixels changed (noise floor about 1%, TAA). Lab served on port 5180
+through BASE_URL (5173 stays free for the owner's dev server).
+
+| Flag | Desktop ms | px % | Phone ms | px % |
+|---|---|---|---|---|
+| `baked-ao` | -0.01 | 7.9 | 0.00 | 0.5 |
+| `osm-terraces` | +0.63 | 6.3 | +0.39 | 1.1 |
+| `embankment-scrub` | +0.32 | 2.9 | +0.35 | 1.9 |
+| `bank-fringe` | +0.03 | 2.0 | +0.01 | 0.8 |
+| `embankment-hedges` | +0.15 | 2.0 | +0.10 | 0.5 |
+| `leaf-photo` | -0.01 | 1.9 | +0.01 | 0.0 |
+| `bank-grass` | -0.04 | 1.5 | 0.00 | 0.4 |
+| `sprite-trees-off` | -0.26 | 1.2 | -0.25 | 0.3 |
+| the other 22 | within ±0.04 | ≤1.4 (noise) | | |
+
+Free and visible: `baked-ao` (shaded crown interiors), `bank-fringe`,
+`leaf-photo`, `bank-grass`; `sprite-trees-off` saves 0.25 ms with no loss in
+view. `osm-terraces`, `embankment-scrub` and `embankment-hedges` buy their
+change dearly here.
