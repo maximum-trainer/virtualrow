@@ -77,7 +77,7 @@ export const footprintHalfDepthFor = (modelId: string, lookup: FootprintLookup |
 };
 
 /** `bank-grass` — kit strips laid lengthwise along the waterline (model X along the bank). */
-export const ALONG_BANK_STRIP_IDS: ReadonlySet<string> = new Set(['f48-grass-margin']);
+export const ALONG_BANK_STRIP_IDS: ReadonlySet<string> = new Set(['f48-grass-margin', 'f48-grass-margin-b', 'f48-grass-margin-c']);
 
 /**
  * `bank-berm` — strips laid along the bank whose shape is not the same both

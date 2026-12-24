@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9801772,
+  "totalBytes": 9823488,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5105,6 +5105,50 @@
         "path": "assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
         "bytes": 19452,
         "triangles": 192
+      }
+    },
+    "f48-grass-margin-b": {
+      "path": "assets/scenery/tier-f/f48-grass-margin-b.glb",
+      "bytes": 11596,
+      "triangles": 704,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.1255,
+        "maxX": 1.2844,
+        "minZ": -0.5175,
+        "maxZ": 0.4591,
+        "extentX": 3.4099,
+        "extentZ": 0.9767,
+        "radius": 1.705,
+        "centreX": -0.4205,
+        "centreZ": -0.0292
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f48-grass-margin-b.lod0_hq.glb",
+        "bytes": 11596,
+        "triangles": 704
+      }
+    },
+    "f48-grass-margin-c": {
+      "path": "assets/scenery/tier-f/f48-grass-margin-c.glb",
+      "bytes": 10120,
+      "triangles": 576,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.1129,
+        "maxX": 2.118,
+        "minZ": -0.5181,
+        "maxZ": 0.5035,
+        "extentX": 4.2309,
+        "extentZ": 1.0216,
+        "radius": 2.1154,
+        "centreX": 0.0025,
+        "centreZ": -0.0073
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f48-grass-margin-c.lod0_hq.glb",
+        "bytes": 10120,
+        "triangles": 576
       }
     },
     "f48-grass-margin": {

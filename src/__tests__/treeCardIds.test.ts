@@ -54,6 +54,8 @@ describe('TREE_CARD_IDS (foliage-cards)', () => {
   /** The cards that sample a texture of their own rather than the leaf atlas. */
   const OWN_TEXTURE: Readonly<Record<string, string>> = {
     'f48-grass-margin': '../grass-tuft.png',
+    'f48-grass-margin-b': '../grass-tuft.png',
+    'f48-grass-margin-c': '../grass-tuft.png',
     'f03-bank-reed-margin-tussock': '../grass-tuft.png',
     'f03-bank-reed-margin-papyrus': '../papyrus.png',
   };

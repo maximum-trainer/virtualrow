@@ -31,6 +31,7 @@
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
 import { regionalReedId } from '../scenery/regionalReeds';
+import { marginVariantId } from '../scenery/marginVariants';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
 import { bankFootingAt } from '../scenery/bankFooting';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
@@ -500,6 +501,8 @@ export interface EngineRouteOptions {
   gardenBoundaries?: boolean;
   /** `bank-footing` — buildings on the drawn bank stand on its relief (`scenery/bankFooting.ts`). */
   bankFooting?: boolean;
+  /** `margin-variants` — the grass margin in three lies, not one strip repeated (`scenery/marginVariants.ts`). */
+  marginVariants?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -886,14 +889,16 @@ export function* engineRouteSteps(
       grouped.set(p.id as SceneryModelId, list);
     }
     for (const p of [...bank, ...structures]) {
-      const list = grouped.get(p.id) ?? [];
+      // `margin-variants` — the grass margin's piece in one of its three lies.
+      const id = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
+      const list = grouped.get(id) ?? [];
       list.push({
         position: p.position,
         rotationY: p.rotationY,
         scale: p.scale,
         ...(p.leanRad ? { leanRad: p.leanRad } : {}),
       });
-      grouped.set(p.id, list);
+      grouped.set(id, list);
     }
     // `regional-reeds`: the fringe's pieces draw with the course's own.
     sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({
@@ -1286,6 +1291,7 @@ interface EngineRouteCacheEntry {
   regionalReeds: boolean;
   gardenBoundaries: boolean;
   bankFooting: boolean;
+  marginVariants: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1314,6 +1320,7 @@ interface EngineRouteKey {
   regionalReeds: boolean;
   gardenBoundaries: boolean;
   bankFooting: boolean;
+  marginVariants: boolean;
 }
 
 const engineRouteKey = (
@@ -1346,6 +1353,7 @@ const engineRouteKey = (
   regionalReeds: options.regionalReeds === true,
   gardenBoundaries: options.gardenBoundaries === true,
   bankFooting: options.bankFooting === true,
+  marginVariants: options.marginVariants === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1373,7 +1381,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.regionalRoofs === key.regionalRoofs &&
       e.regionalReeds === key.regionalReeds &&
       e.gardenBoundaries === key.gardenBoundaries &&
-      e.bankFooting === key.bankFooting,
+      e.bankFooting === key.bankFooting &&
+      e.marginVariants === key.marginVariants,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1394,6 +1403,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   regionalReeds: key.regionalReeds,
   gardenBoundaries: key.gardenBoundaries,
   bankFooting: key.bankFooting,
+  marginVariants: key.marginVariants,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

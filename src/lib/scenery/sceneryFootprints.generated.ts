@@ -204,6 +204,8 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'f46-hill-ridge-far': { minX: -120, maxX: 139.9975, minZ: -29.9782, maxZ: 29.9782, extentX: 259.9975, extentZ: 59.9565, radius: 129.9988, centreX: 9.9988, centreZ: 0 },
   'f47-skyline-strip': { minX: -47.9233, maxX: 46.1767, minZ: -4.0007, maxZ: 4.0007, extentX: 94.0999, extentZ: 8.0013, radius: 47.05, centreX: -0.8733, centreZ: 0 },
   'f48-grass-margin': { minX: -1.8128, maxX: 2.0788, minZ: -0.5198, maxZ: 0.4846, extentX: 3.8916, extentZ: 1.0044, radius: 1.9458, centreX: 0.133, centreZ: -0.0176 },
+  'f48-grass-margin-b': { minX: -2.1255, maxX: 1.2844, minZ: -0.5175, maxZ: 0.4591, extentX: 3.4099, extentZ: 0.9767, radius: 1.705, centreX: -0.4205, centreZ: -0.0292 },
+  'f48-grass-margin-c': { minX: -2.1129, maxX: 2.118, minZ: -0.5181, maxZ: 0.5035, extentX: 4.2309, extentZ: 1.0216, radius: 2.1154, centreX: 0.0025, centreZ: -0.0073 },
   'f49-grassy-berm': { minX: -4, maxX: 4, minZ: -2.6, maxZ: 1.5001, extentX: 8, extentZ: 4.1001, radius: 4, centreX: 0, centreZ: -0.5499 },
   'f50-townscape-strip': { minX: -52.5903, maxX: 51.391, minZ: -14.2954, maxZ: 9.1719, extentX: 103.9813, extentZ: 23.4674, radius: 51.9906, centreX: -0.5997, centreZ: -2.5618 },
   'f51-garden-hedge': { minX: -3, maxX: 3, minZ: -0.3999, maxZ: 0.3999, extentX: 6, extentZ: 0.7998, radius: 3, centreX: 0, centreZ: 0 },
