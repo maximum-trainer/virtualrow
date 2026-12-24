@@ -68,11 +68,21 @@ const ROOF_SHAPE_FORM: Readonly<Record<string, RoofForm>> = {
 };
 
 /** The roof form a home wears: its `roof:shape` tag's, else its region's pick by id. */
-export const roofFormFor = (climate: TreeClimate, id: number, roofShape?: string): RoofForm => {
-  const tagged = roofShape ? ROOF_SHAPE_FORM[roofShape.toLowerCase()] : undefined;
-  if (tagged) return tagged;
+export const roofFormFor = (climate: TreeClimate, id: number, roofShape?: string, maxForms = Infinity): RoofForm => {
   const weights = REGIONAL_ROOF_WEIGHTS[climate];
-  const entries = ROOF_FORMS.map((f) => [f, weights[f] ?? 0] as const).filter(([, w]) => w > 0);
+  // A tier's cap: only the climate's `maxForms` most-weighted forms (each
+  // form is more models to draw), in their weights; a tagged roof outside
+  // them takes the hashed pick. Uncapped, a tagged roof is always kept.
+  const kept = new Set(
+    ROOF_FORMS.map((f) => [f, weights[f] ?? 0] as const)
+      .filter(([, w]) => w > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, Math.max(1, maxForms))
+      .map(([f]) => f),
+  );
+  const tagged = roofShape ? ROOF_SHAPE_FORM[roofShape.toLowerCase()] : undefined;
+  if (tagged && (maxForms === Infinity || kept.has(tagged))) return tagged;
+  const entries = ROOF_FORMS.map((f) => [f, weights[f] ?? 0] as const).filter(([f, w]) => w > 0 && kept.has(f));
   const total = entries.reduce((s, [, w]) => s + w, 0);
   let x = ((hashBuildingId(id ^ 0x68e31da4) % 10007) / 10007) * total;
   for (const [f, w] of entries) {

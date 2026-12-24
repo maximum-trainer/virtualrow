@@ -1111,6 +1111,7 @@ export function* engineRouteSteps(
       style: options.regionalBuildings === true ? buildingStyleFor(routeClimate) : null,
       variety: options.buildingVariety === true,
       roofs: options.regionalRoofs === true ? routeClimate : null,
+      roofForms: caps.maxRoofForms,
     });
     // `bank-footing` — a building on the drawn bank stands on it, not 0 m under its rise.
     const footing = course

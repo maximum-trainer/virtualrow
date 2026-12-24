@@ -158,6 +158,12 @@ export interface BuildingTierCaps {
   maxBuildingsPerKm: number;
   /** #765 FR3 / FR8 — `f47-skyline-strip` instances; none at `basic`. */
   maxSkylineInstances: number;
+  /**
+   * `regional-roofs` — how many of the climate's roof forms a route uses
+   * (`roofFormFor`): each form is more kit models (single homes, rows) to
+   * draw, 0.18 ms on Cambridge's phone shot for the full mix.
+   */
+  maxRoofForms: number;
   /** #765 FR4 / FR8 — landmark kit instances; none at `basic`. */
   maxLandmarks: number;
   /**
@@ -240,6 +246,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
     maxSkylineInstances: 0,
+    maxRoofForms: 1,
     maxLandmarks: 0,
     fleetCount: 0,
     castFleetShadows: false,
@@ -287,6 +294,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
     maxSkylineInstances: 20,
+    maxRoofForms: 2,
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
@@ -334,6 +342,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
     maxSkylineInstances: 40,
+    maxRoofForms: 2,
     maxLandmarks: 12,
     fleetCount: 4,
     castFleetShadows: true,
@@ -381,6 +390,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
     maxSkylineInstances: 60,
+    maxRoofForms: Infinity,
     maxLandmarks: 20,
     fleetCount: 6,
     castFleetShadows: true,
@@ -428,6 +438,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
     maxSkylineInstances: 80,
+    maxRoofForms: Infinity,
     maxLandmarks: 30,
     fleetCount: 8,
     castFleetShadows: true,

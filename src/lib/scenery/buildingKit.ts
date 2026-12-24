@@ -169,6 +169,8 @@ export interface BuildingKitOptions {
   variety?: boolean;
   /** `regional-roofs` — the course's climate: a single small home takes one of its roof forms. */
   roofs?: TreeClimate | null;
+  /** `regional-roofs` — at most this many of the climate's roof forms (the tier's `maxRoofForms`). */
+  roofForms?: number;
 }
 
 /** `building-variety` — the share an untagged building's height varies either way. */
@@ -184,6 +186,7 @@ export const buildingSpecToKitInstance = (
     style: options.style ?? null,
     variety: options.variety === true,
     roofs: options.roofs ?? null,
+    ...(options.roofForms !== undefined ? { roofForms: options.roofForms } : {}),
     repeat: false,
   });
   return { assetId, instance: instances[0]! };
@@ -231,7 +234,7 @@ export const buildingSpecToKitInstances = (
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
   const single = row.count * row.rows === 1;
   // `regional-roofs` — a home, or a row of them under one roof, wears its region's roof form.
-  const form = options.roofs ? roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape) : null;
+  const form = options.roofs ? roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape, options.roofForms ?? Infinity) : null;
   const assetId =
     built && !single
       ? form
