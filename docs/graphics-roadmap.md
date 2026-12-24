@@ -5103,3 +5103,15 @@ venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth,
 ring-townscape, skyline-heights, landmark-kit). 54 ready flags. Frame pacing
 with the new defaults, real 90 s rows: 5/5 (a first run lost its preview
 server mid-way, connection refused; the rerun was clean).
+
+### Graduated: light and sky, water (2026-12-24, fam/pace34)
+
+With 54 ready flags the default golden shot on Cambridge still had a white
+sky, pale water and blue window squares; the experimental families added
+one at a time (fam-171, desktop / medium phone): light and sky +0.10 / +0.27
+ms (the sky, the golden light, the brick), water +0.14 / +0.38 (reflections,
+darker water), the remaining scenery +0.83 / +0.47 (little visible there).
+The owner's decision: light and sky (12: camera-framing, sky-ibl, scenery-pbr, low-sun-lift, taa-sharpen, upscale-sharp, low-clouds, meter-horizon, sky-offcentre-ray, sky-chroma, highlight-hue, ground-climate) and
+water (25) are ready, the water group on this branch ahead of the #1600-#1602
+owners' word, any clash settled at the merge. 91 ready flags. Frame pacing,
+real 90 s rows: 5/5. The 30 scenery flags left need a flag-by-flag look.
