@@ -5080,3 +5080,15 @@ bank-lip) and seasons (kit-ground-season, winter-bare) are `ready`: 39 ready
 flags in all. Frame pacing with the new defaults, real 90 s rows: 5/5.
 treeline-variants, card-core-shade and card-ground act only where
 treeline-cards / foliage-cards are on, which are not yet ready.
+
+### OSM look tags are rare (2026-12-24)
+
+Share of buildings carrying each tag near two courses (Boston's baked
+Charles bundle, 799 buildings; Overpass count around Rome's Tiber, 7889):
+roof:colour 3% / 0%, roof:material 0 / 0, building:colour 0.3% / 0,
+building:material 0.9% / 0, roof:shape 37% / 1%, building:levels 35% / 7%.
+(Prague, Hamburg, Cambridge: the public Overpass server was at capacity.)
+Reading roof:colour/roof:material would change about one roof in thirty at
+best, so it is not built. The look of a mapped town comes from the regional
+fallbacks: `regional-buildings`, `kit-facades`, `kit-textured`,
+`kit-weathering` (all measured, not yet ready) carry it.
