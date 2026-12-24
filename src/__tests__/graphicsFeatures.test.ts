@@ -183,7 +183,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // older candidates (2026-12-24): bank-ashore, venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth, ring-townscape, skyline-heights, landmark-kit.
     // light and sky group (2026-12-24): camera-framing, sky-ibl, scenery-pbr, low-sun-lift, taa-sharpen, upscale-sharp, low-clouds, meter-horizon, sky-offcentre-ray, sky-chroma, highlight-hue, ground-climate.
     // water group (2026-12-24): water-reflections, water-shoreline, water-body, wake-natural, water-caustics, hull-contact, water-capillary, water-glint, water-scatter, water-fine-ripples, water-crest-ripples, water-clouds-coarse, water-ssr-cull, water-far-calm, water-diffuse-light, water-caustics-warp, water-ssr-reach, water-scatter-graze, water-glint-smooth, water-caustics-shallow, water-glint-crests, water-canal-olive, water-ssr-contact, water-short-crests, water-ssr-low.
-    expect(ready.length).toBe(91);
+    // scenery five (2026-12-24): baked-ao, bank-fringe, leaf-photo, bank-grass, sprite-trees-off.
+    expect(ready.length).toBe(96);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );

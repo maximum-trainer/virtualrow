@@ -288,7 +288,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'bank-grass': {
     minTier: 'medium',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A fringe of knee-high kit grass tufts along each grassy waterline, with mown gaps',
   },
   'terrain-heightmap': {
@@ -426,7 +426,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'sprite-trees-off': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Drops the old billboard sprite trees past 120 m: the kit trees stand there already, the sprites read as pale lumps',
   },
   'treeline-far': {
@@ -468,7 +468,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'bank-fringe': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A painted band of long grass along each grassy waterline, ragged on top, with mown gaps (bank.wgsl)',
   },
   'water-ssr-low': {
@@ -564,7 +564,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'leaf-photo': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The card trees\' leaves are photographed leaves (ambientCG, CC0) instead of painted ellipses',
   },
   'trees-off-water': {
@@ -618,7 +618,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'baked-ao': {
     minTier: 'low',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The kit\'s baked ambient occlusion reaches the screen: crowns darker inside, eaves and crevices shaded, branches dim under their leaves',
   },
   'water-caustics-shallow': {
