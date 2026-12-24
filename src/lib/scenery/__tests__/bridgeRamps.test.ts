@@ -8,6 +8,7 @@ import {
   embankmentHedges,
   embankmentScrub,
   SCRUB_MODELS,
+  SCRUB_GROW,
   SCRUB_SPACING_METRES,
   HEDGE_MODEL,
   HEDGE_TREE_MODELS,
@@ -504,8 +505,8 @@ describe('embankment-scrub: scrub over the tall upper slope by the bridge', () =
       expect(across).toBeGreaterThan(crest + 0.5 - 1e-6);
       expect(across).toBeLessThanOrEqual(crest + (toe - crest) * 0.7 + 1e-6);
       expect(h.position[1]).toBeCloseTo(slopeHeight(piece, along, across), 6);
-      expect(h.scale).toBeGreaterThan(0.35);
-      expect(h.scale).toBeLessThan(1.45);
+      expect(h.scale).toBeGreaterThan(0.35 * SCRUB_GROW);
+      expect(h.scale).toBeLessThan(1.45 * SCRUB_GROW);
     }
   });
 

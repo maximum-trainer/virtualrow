@@ -611,7 +611,11 @@ export const embankmentHedges = (
  * wedge by the bridge; a birch now and then.
  */
 export const SCRUB_MODELS: readonly string[] = [HEDGE_MODEL, 'e06-white-birch'];
-export const SCRUB_SPACING_METRES = 5;
+// 8 m, the plants a third larger (was 5 m): the ~300 plants by a far bridge
+// were 240k triangles of LOD1 for a band of texture (docs/graphics-roadmap.md, es).
+export const SCRUB_SPACING_METRES = 8;
+/** How much larger each plant stands at the wider spacing, so the slope stays covered. */
+export const SCRUB_GROW = 1.3;
 /** Where each row grows, as a share of the slope up from the toe, plus up to SCRUB_JITTER. */
 const SCRUB_ROWS: readonly number[] = [0.3, 0.62];
 const SCRUB_JITTER = 0.3;
@@ -661,7 +665,7 @@ export const embankmentScrub = (
             id: birch ? regionalTree(SCRUB_MODELS[1]!, climate, hedgeHash(s * 4.7, i + 2 * side)) : SCRUB_MODELS[0]!,
             position: [x, ground + t * (top - ground), z],
             rotationY: s * 2 * Math.PI,
-            scale: birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size,
+            scale: SCRUB_GROW * (birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size),
           });
         }
       }
