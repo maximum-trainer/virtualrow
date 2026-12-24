@@ -252,3 +252,22 @@ describe('the Italian cypress by climate', () => {
     expect(regionalTreeIds(['e10-italian-cypress'], 'boreal')).toEqual(['e37-norway-spruce']);
   });
 });
+
+// Pollarding willows is a European practice: outside Europe a riverside
+// willow grows unpruned (the weeping willow stands in), and in the tropics,
+// Australia and the dry climates the river's own tree takes its place.
+describe('the pollarded willow by climate', () => {
+  const europe = new Set(['oceanic', 'continental', 'boreal', 'mediterranean', 'other']);
+  it('stays in Europe only', () => {
+    for (const climate of TREE_CLIMATES) {
+      const ids = regionalTreeIds(['e12-pollarded-willow'], climate);
+      if (europe.has(climate)) expect(ids).toEqual(['e12-pollarded-willow']);
+      else expect(ids).not.toContain('e12-pollarded-willow');
+    }
+  });
+
+  it('is an unpruned willow in North America and the river\'s tree in Australia', () => {
+    expect(regionalTreeIds(['e12-pollarded-willow'], 'na-east')).toEqual(['e02-weeping-willow']);
+    expect(regionalTreeIds(['e12-pollarded-willow'], 'australia')).toEqual(['e34-river-red-gum']);
+  });
+});
