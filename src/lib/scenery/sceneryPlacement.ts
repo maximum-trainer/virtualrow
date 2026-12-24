@@ -26,6 +26,7 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
+import { BANK_STAND_M, standSpecies } from './woodlandTreePlan';
 import { BERM_ID, BERM_TOE_M, BERM_WATER_REACH_M, bermHeightAt, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { townFurnitureItems } from './townFurniture';
@@ -232,6 +233,8 @@ export interface PlacementInput {
   bankBerm?: boolean;
   /** `town-furniture` — lamps, benches and bins along each town reach. */
   townFurniture?: boolean;
+  /** `woodland-stands` — the bank's trees in stands of a species ({@link standSpecies}), not one of each in turn. */
+  woodlandStands?: boolean;
   /** `ring-townscape` — the ring's low town behind residential and village shores ({@link ringSkylineIdFor}). */
   townscapeRing?: boolean;
   kitTrees?: boolean;
@@ -314,7 +317,9 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     px: number, pz: number, perpX: number, perpZ: number, py: number,
     baseRot: number, seed: number, resolved: ResolvedScenery,
   ) => {
-    const id = pick(resolved[cat] as SceneryModelId[], seed);
+    const id = cat === 'trees' && input.woodlandStands === true
+      ? (standSpecies(resolved.trees, px, pz, seededRandom(seed + 7), seededRandom(seed), BANK_STAND_M) ?? null)
+      : pick(resolved[cat] as SceneryModelId[], seed);
     if (!id) return;
     const halfWidth = waterHalfWidthAt(enrichment, t, sideOfOffset(sign));
     const radius = footprintRadiusFor(id, footprintLookup);
@@ -621,8 +626,12 @@ const marginPlacements = (
       ? towardWater
       : towardWater + (fringe ? 0 : (seededRandom(item.seed + 2) - 0.5) * 0.3);
     const scale = ASSET_SCALE * (tree ? bankTreeScale(seededRandom(item.seed + 3)) : fringe ? 1 : 0.9 + seededRandom(item.seed + 3) * 0.3);
+    // `woodland-stands` — a leaning tree joins the stand its bank is in.
+    const id = tree && input.woodlandStands === true
+      ? (standSpecies(treeIdsAt(item.alongMetres), sample.position[0]!, sample.position[2]!, seededRandom(item.seed + 7), seededRandom(item.seed), BANK_STAND_M) ?? item.id)
+      : item.id;
     out.push({
-      id: item.id as SceneryModelId,
+      id: id as SceneryModelId,
       position: [x, y, z],
       rotationY,
       scale,

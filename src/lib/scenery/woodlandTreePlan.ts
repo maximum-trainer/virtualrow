@@ -117,8 +117,24 @@ export interface WoodlandTreeInput {
  * size has a leading species that most of its trees take.
  */
 export const STAND_M = 64;
+/**
+ * The bank's kit trees stand 20-60 m apart in a line along the water, so a
+ * stand there is longer: a few hundred metres of one leading species.
+ */
+export const BANK_STAND_M = 240;
 /** The share of a stand's trees that take its leading species. */
 export const STAND_LEAD = 0.75;
+
+/**
+ * `woodland-stands` — the species a tree at (x, z) takes from `models`: its
+ * stand's leading one, or with `u` (a 0..1 of the tree's own) past
+ * {@link STAND_LEAD}, the one `other` (another 0..1 of its own) picks.
+ */
+export const standSpecies = <T>(models: readonly T[], x: number, z: number, u: number, other: number, standM = STAND_M): T | undefined => {
+  if (models.length === 0) return undefined;
+  const lead = models[Math.floor(hash(Math.floor(x / standM), Math.floor(z / standM), 7) * models.length) % models.length];
+  return u < STAND_LEAD ? lead : models[Math.floor(other * models.length) % models.length];
+};
 /**
  * A park's trees stand in groups with lawn between, not on an even grid:
  * each 3 x 3 block of lattice cells draws its trees this far towards a
@@ -190,10 +206,9 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
         const distance = nearestOnCourse(course, x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;
         if (woodlandStands && park) grouped.push([x, z]);
-        const si = Math.floor(x / STAND_M);
-        const sj = Math.floor(z / STAND_M);
-        const lead = models[Math.floor(hash(si, sj, 7) * models.length) % models.length];
-        const id = woodlandStands && hash(i, j, 6) < STAND_LEAD ? lead : models[Math.floor(hash(i, j, 3) * models.length) % models.length];
+        const id = woodlandStands
+          ? standSpecies(models, x, z, hash(i, j, 6), hash(i, j, 3))
+          : models[Math.floor(hash(i, j, 3) * models.length) % models.length];
         const scaleEntry = scaleEntryFor(id!, warned);
         // Centred jitter in [-1, 1], keyed by (routeId, i, j, speciesId).
         // Salt 5 keeps compatibility with the pre-#965 jitter stream.
