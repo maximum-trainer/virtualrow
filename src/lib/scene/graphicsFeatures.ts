@@ -186,7 +186,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'camera-framing': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Horizon height and camera pitch per aspect ratio: portrait phones show the world, not 45% empty water',
   },
   'tonemap-agx': {
@@ -200,7 +200,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     // Boston, 0.86-0.87 Cambridge), and the facades read as brick, not grey.
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Scenery shader reads roughness/metalness: GGX specular on kit materials',
   },
   'sky-ibl': {
@@ -208,7 +208,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     // Boston, 0.86-0.87 Cambridge), and the facades read as brick, not grey.
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Image-based ambient and specular from the sky dome (SH + prefiltered env)',
   },
   'aerial-perspective': {
@@ -252,7 +252,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'low-clouds': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The cloud deck on the low tier too, whose sky was a flat grey; one full-screen pass',
   },
   'sky-sun-world': {
@@ -270,13 +270,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'taa-sharpen': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'With taa on, a light clamped sharpen after the resolve gives back the crispness the temporal blend softens, without halos and without feeding the history',
   },
   'low-sun-lift': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A low sun (dawn, golden hour, dusk) is exposed a third of a stop brighter on the tiers without auto-exposure, so a phone looking down at the river is not near black',
   },
   'kit-facades': {
@@ -372,7 +372,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'upscale-sharp': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The canvas at the screen\'s own pixels, the scene drawn at the tier\'s budget and upscaled with a sharp bicubic instead of the browser\'s bilinear stretch, so a phone frame is not soft',
   },
   'relief-wooded': {
@@ -498,25 +498,25 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'highlight-hue': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Bright skies and highlights keep their colour: the grading clipped each channel to white, which greyed a bright sky',
   },
   'sky-chroma': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The sky gradient keeps its colour between a warm horizon and a blue zenith, which a straight mix greyed at golden hour (most of a portrait phone sky)',
   },
   'ground-climate': {
     minTier: 'basic',
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The bank grass follows the climate: straw and olive in a dry summer (the Mediterranean, California, Australia, South Africa), lush where it rains all year',
   },
   'sky-offcentre-ray': {
     minTier: 'basic',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The sky and clouds meet the land at the true horizon: no hard band of horizon glow above it at dawn and dusk',
   },
   'ground-photo': {
@@ -528,7 +528,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'meter-horizon': {
     minTier: 'basic',
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Auto-exposure meters the banks and water round the horizon, not the frame\'s lower part, so a portrait phone does not meter the water under the boat and blow out the sky',
   },
   'bank-berm': {
