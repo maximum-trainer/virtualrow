@@ -5,6 +5,30 @@ Android phone as the main target. Started 2026-12-20 on the
 `claude/graphics-overhaul` branch. Companion: [graphics-quality-lab.md](graphics-quality-lab.md),
 the tooling that measures every step._
 
+## Next phase (state on 2026-12-24)
+
+The flag-by-flag work has reached diminishing returns: surveys of 22 courses
+in all seasons find no new faults, the regional tables cover every climate,
+and all 123 flags together hold frame pacing on every tier (pace31, 5/5,
+real 90 s rows). What lifts the shipped look from here, in order:
+
+1. **Graduate.** Turn the proven flags on by default from their `minTier`
+   (the list in `reports/FEATURES.md`, plus `water-skirt` + `bank-lip` as a
+   pair). This is the largest step a rower sees, and the owner's decision;
+   do it in groups, a visual baseline (CI) and a pacing run per group.
+2. **Ship the app.** The TWA: icon set, Digital Asset Links on the Pages
+   site, a signing key held by the owner, Play listing. Needs the owner's
+   accounts.
+3. **Models.** Paused at the owner's request. When it resumes, start with
+   the worst offenders the surveys found: the spiky-topped tree on
+   Cuyahoga, the bare V-trunked tree (Cambridge).
+4. **Water.** Spectrum and glint tuning sits with #1600-#1602 on `dev`;
+   agree it with their owner before touching the water passes.
+5. **Test tooling.** `claude/pacing-vulkan-angle` (local, off `dev`) makes
+   the documented pacing command measure, not decline, on Linux.
+
+Each later section is the record of how a flag was built and measured.
+
 ## Where the look comes from today
 
 The engine is not the bottleneck. It already has cascaded shadows, SSAO, bloom,
