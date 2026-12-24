@@ -4796,3 +4796,22 @@ Lab tvr (237 Seattle, 171 Cambridge; three shots): 238 identical strips →
 low, gapped one instead of one even run of domes. GPU p50 equal (±0.01 ms):
 the same instance count over three meshes of the same size. Download: six
 card rungs (~1.6 MB) and four far rungs, fetched only where the flag is on.
+
+### `townscape-variants` (2026-12-24, tsv)
+
+The low town across the water (`f50-townscape-strip`, the ring's and the
+low skylines' strip) was one 100 m street repeated every 90 m on both
+banks. The recipe is now `_townscape(seed, rows, width, wall, crowns)` in
+scripts/scenery_kit/tier_f.py (f50 builds identical, checked with
+compare_scenery_builds.py), and the kit has two more:
+`f50-townscape-strip-b`, a leafy suburb (11 wider houses, 24 crowns), and
+`-c`, a close terrace (20 narrow three-storey houses, 8 crowns). Same
+extent, palette and colours (no swatch added). Each piece takes one of the
+three by position (`townscapeVariantId`), the ring's pieces in the route's
+grouping and the map skylines where they are added.
+
+Lab tsv (243 Rome, 237 Seattle; four shots): 60 identical strips → 22 / 18
+/ 20 and 21 / 18 / 21; GPU p50 equal (±0.02 ms). Honest note: on both
+courses the strips stand behind the bank's trees and in haze, so the change
+is rarely seen in the lab's shots; it shows on open shores where the low
+town is the skyline. Download: two kit models of ~28 KB each.

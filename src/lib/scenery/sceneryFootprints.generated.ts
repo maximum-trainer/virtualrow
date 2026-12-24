@@ -208,6 +208,8 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'f48-grass-margin-c': { minX: -2.1129, maxX: 2.118, minZ: -0.5181, maxZ: 0.5035, extentX: 4.2309, extentZ: 1.0216, radius: 2.1154, centreX: 0.0025, centreZ: -0.0073 },
   'f49-grassy-berm': { minX: -4, maxX: 4, minZ: -2.6, maxZ: 1.5001, extentX: 8, extentZ: 4.1001, radius: 4, centreX: 0, centreZ: -0.5499 },
   'f50-townscape-strip': { minX: -52.5903, maxX: 51.391, minZ: -14.2954, maxZ: 9.1719, extentX: 103.9813, extentZ: 23.4674, radius: 51.9906, centreX: -0.5997, centreZ: -2.5618 },
+  'f50-townscape-strip-b': { minX: -52.3868, maxX: 52.9688, minZ: -14.1805, maxZ: 9.9786, extentX: 105.3556, extentZ: 24.1591, radius: 52.6778, centreX: 0.291, centreZ: -2.101 },
+  'f50-townscape-strip-c': { minX: -52.7845, maxX: 51.6401, minZ: -13.2287, maxZ: 8.8759, extentX: 104.4246, extentZ: 22.1046, radius: 52.2123, centreX: -0.5722, centreZ: -2.1764 },
   'f51-garden-hedge': { minX: -3, maxX: 3, minZ: -0.3999, maxZ: 0.3999, extentX: 6, extentZ: 0.7998, radius: 3, centreX: 0, centreZ: 0 },
   'f52-garden-picket': { minX: -3, maxX: 3, minZ: -0.067, maxZ: 0.05, extentX: 6, extentZ: 0.117, radius: 3, centreX: 0, centreZ: -0.0085 },
   'f53-garden-wall': { minX: -3.05, maxX: 3.05, minZ: -0.2, maxZ: 0.2, extentX: 6.1, extentZ: 0.4, radius: 3.05, centreX: 0, centreZ: 0 },
