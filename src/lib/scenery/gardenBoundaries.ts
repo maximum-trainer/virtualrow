@@ -84,9 +84,6 @@ export interface GardenBoundary {
   yaw: number;
   /** Stretch of the tile along its length. */
   scaleX: number;
-  /** Metres along the course of its foot, and in from the water's edge: where the bank's relief lifts it to. */
-  along: number;
-  fromWater: number;
 }
 
 export interface GardenPlanInput {
@@ -126,7 +123,7 @@ export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate }: Ga
     const id = boundaryFor(climate, Math.round(home.x * 10) * 73856093 + Math.round(home.z * 10) * 19349663);
     for (let k = 0; k < tiles; k += 1) {
       const a = (k - (tiles - 1) / 2) * GARDEN_TILE_M * scaleX;
-      out.push({ id, x: cx + tx * a, z: cz + tz * a, yaw, scaleX, along, fromWater: fenceFromCourse - edge });
+      out.push({ id, x: cx + tx * a, z: cz + tz * a, yaw, scaleX });
     }
   }
   return out;

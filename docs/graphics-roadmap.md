@@ -4592,3 +4592,22 @@ other ground detail.
 Lab gb (course 1; its own climate, forced Australia, forced Mediterranean;
 focused on a boundary): about 245 tiles on Boston (hedge 106, picket 118,
 wall 21). GPU p50 within 0.02 ms on all six shots.
+
+### `bank-footing` — riverside buildings stand on the bank, not in it (2026-12-24, bf)
+
+The bank strip runs 60 m in from the water and climbs to the route's relief
+height over its first 10 m (`bankReliefAt`); the kit buildings were placed
+at 0. On Boston (course 1) the banks rise about two metres, so every
+riverside house stood that deep in the grass: no doors, the ground-floor
+windows under the turf, only roofs over a green wall (seen while placing
+`garden-boundaries`).
+
+`bankFootingAt` (`src/lib/scenery/bankFooting.ts`) gives the drawn bank's
+height under a point, as the strip builds it: 0.1 m lift plus the relief
+through the ramp, taken at the building's water-side edge (its footprint
+radius towards the water), so its front stands on the ground and its back
+sits a little into the rise rather than over air. Nothing on the water or
+past the strip moves. The garden boundaries use the same helper.
+
+Lab bf (courses 1, 13): Boston's houses rise out of the bank with doors and
+windows; Brno's flat lake shore is unchanged. GPU p50 within 0.01 ms.
