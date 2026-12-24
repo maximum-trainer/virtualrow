@@ -4935,3 +4935,15 @@ Bisected on phone-chase-low (quarters, then fours, then single flags):
 The rest is spread thin (≤0.04 ms a group of four). Graduated by `minTier`,
 a low phone pays roughly the `upscale-sharp` and `taa` share, not the forced
 total.
+
+### For the water work (#1600-#1602): near-boat glitter on the phone (2026-12-24, gl)
+
+Cambridge phone-start-medium, every flag on, one glint flag off at a time:
+`water-glint-crests` draws the near glitter as crest-shaped flakes, dense and
+white enough to read as snow in the lower third of a portrait frame; without
+it the points are round dots, sparser; without `water-glint` at all a broad
+smeared sheen returns (worse); `water-glint-smooth` and `water-capillary` move
+it little. The crest shape is the more physical one, so the proposal is a
+tuning pass, not a removal: fewer and dimmer crest flakes near the camera
+(their density or brightness falling with the pixel footprint), not changed
+here.
