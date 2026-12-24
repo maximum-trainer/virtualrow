@@ -171,7 +171,16 @@ export interface BuildingKitOptions {
   roofs?: TreeClimate | null;
   /** `regional-roofs` — at most this many of the climate's roof forms (the tier's `maxRoofForms`). */
   roofForms?: number;
+  /**
+   * `terraces-near` — whether a building at (x, z) is near enough the water
+   * for `osm-terraces` to repeat its kit block; one stretched block where
+   * not. Absent: every building.
+   */
+  repeatNear?: ((x: number, z: number) => boolean) | undefined;
 }
+
+/** `terraces-near` — how near the course a repeated kit block keeps its copies. */
+export const REPEAT_NEAR_METRES = 250;
 
 /** `building-variety` — the share an untagged building's height varies either way. */
 export const VARIETY_HEIGHT = 0.12;
@@ -309,7 +318,8 @@ export const buildingSpecsToSceneryGlbs = (
 ): SceneryGlbGroup[] => {
   const byId = new Map<string, SceneryInstance[]>();
   for (const spec of specs) {
-    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, options);
+    const repeat = options.repeatNear ? options.repeatNear(spec.x, spec.z) : true;
+    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { ...options, repeat });
     const list = byId.get(assetId);
     if (list) list.push(...instances);
     else byId.set(assetId, [...instances]);
@@ -376,6 +386,24 @@ export const applyMaxBuildingsPerSegment = (
   return kept;
 };
 
+/** The distance from (x, z) to the course polyline; only the segments near it are measured (#729 FR6). */
+export const courseDistance =
+  (course: ReadonlyArray<readonly [number, number]>) =>
+  (x: number, z: number): number => {
+    let best = Infinity;
+    visitNearSegments(course, x, z, (k) => {
+      const [x0, z0] = course[k]!;
+      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
+      best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
+      return best;
+    });
+    return best;
+  };
+
 /**
  * #765 FR2 — keep the buildings a rower would notice: rank every spec by its
  * apparent size from the nearest course point (height × width / distance)
@@ -394,21 +422,7 @@ export const rankBuildingsByVisibility = (
   }
   const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
   if (specs.length <= budget) return [...specs];
-  // Only the segments near (x, z) are measured (#729 FR6).
-  const distanceTo = (x: number, z: number): number => {
-    let best = Infinity;
-    visitNearSegments(course, x, z, (k) => {
-      const [x0, z0] = course[k]!;
-      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const len2 = dx * dx + dz * dz;
-      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
-      best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
-      return best;
-    });
-    return best;
-  };
+  const distanceTo = courseDistance(course);
   const ranked = specs.map((spec, index) => ({
     index,
     apparent: (spec.height * 2 * Math.max(spec.halfWidth, spec.halfDepth)) / Math.max(1, distanceTo(spec.x, spec.z)),

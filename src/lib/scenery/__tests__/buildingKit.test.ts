@@ -14,6 +14,7 @@ import {
   buildingSpecToKitInstance,
   buildingSpecToKitInstances,
   buildingSpecsToSceneryGlbs,
+  courseDistance,
   HEIGHT_RATIO_MAX,
   HEIGHT_RATIO_MIN,
   longAxisYaw,
@@ -418,5 +419,36 @@ describe('regional-roofs', () => {
     expect(block.assetId).toBe('d-osm-residential-medium-flat');
     const shop = buildingSpecToKitInstance({ ...at(0), tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 }, KIT_LOOKUP, { roofs: 'mediterranean' });
     expect(shop.assetId).toBe('d-osm-commercial-medium');
+  });
+});
+
+// `terraces-near` — a repeated kit building costs a copy a cell (+0.63 ms on
+// Cambridge's golden shot, sc1); far off, a row and one stretched block look
+// alike. Copies only where `repeatNear` says the building is near the water.
+describe('buildingSpecsToSceneryGlbs (terraces-near)', () => {
+  const near = { x: 100, z: 50, halfWidth: 15, halfDepth: 7, height: 13, tagKind: 'commercial', yaw: 0.4 };
+  const far = { ...near, x: 900 };
+
+  it('repeats a block near the water and keeps one stretched block far off', () => {
+    const copies = buildingSpecsToSceneryGlbs([near], KIT_LOOKUP, { terraces: true })[0]!.instances.length;
+    expect(copies).toBeGreaterThan(1);
+    const groups = buildingSpecsToSceneryGlbs([near, far], KIT_LOOKUP, { terraces: true, repeatNear: (x) => x < 500 });
+    expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);
+    expect(groups[0]!.instances).toHaveLength(copies + 1);
+    expect(groups[0]!.instances.filter((i) => i.position[0] > 500)).toHaveLength(1);
+  });
+
+  it('repeats every block without it', () => {
+    const copies = buildingSpecsToSceneryGlbs([near], KIT_LOOKUP, { terraces: true })[0]!.instances.length;
+    const groups = buildingSpecsToSceneryGlbs([near, far], KIT_LOOKUP, { terraces: true });
+    expect(groups[0]!.instances).toHaveLength(2 * copies);
+  });
+});
+
+describe('courseDistance', () => {
+  it('measures the distance to the nearest course segment', () => {
+    const d = courseDistance([[0, 0], [100, 0], [100, 100]]);
+    expect(d(50, 30)).toBeCloseTo(30, 9);
+    expect(d(130, 50)).toBeCloseTo(30, 9);
   });
 });

@@ -94,7 +94,9 @@ import {
   applyMaxBuildingsPerSegment,
   buildingSpecsToSceneryGlbs,
   longAxisYaw,
+  courseDistance,
   rankBuildingsByVisibility,
+  REPEAT_NEAR_METRES,
   type BuildingSpec,
 } from '../scenery/buildingKit';
 import { ROUTE_SEGMENT_LENGTH_METERS } from '../adapters/routeEnrichmentService';
@@ -495,6 +497,8 @@ export interface EngineRouteOptions {
   regionalBuildings?: boolean;
   /** `building-variety` — OSM-kit buildings turned end for end and their untagged heights varied. */
   buildingVariety?: boolean;
+  /** `terraces-near` — `osm-terraces` repeats a kit block only within `REPEAT_NEAR_METRES` of the course. */
+  terracesNear?: boolean;
   /** `regional-roofs` — the commonest OSM-kit homes under their region's roof forms (`scenery/regionalRoofs.ts`). */
   regionalRoofs?: boolean;
   /** `regional-reeds` — the waterline fringe by climate: cane, cattail, papyrus, tussock (`scenery/regionalReeds.ts`). */
@@ -1125,6 +1129,7 @@ export function* engineRouteSteps(
       terraces: options.osmTerraces === true,
       style: options.regionalBuildings === true ? buildingStyleFor(routeClimate) : null,
       variety: options.buildingVariety === true,
+      ...(options.terracesNear === true && course ? { repeatNear: ((d) => (x: number, z: number) => d(x, z) <= REPEAT_NEAR_METRES)(courseDistance(course)) } : {}),
       roofs: options.regionalRoofs === true ? routeClimate : null,
       roofForms: caps.maxRoofForms,
     });
@@ -1303,6 +1308,7 @@ interface EngineRouteCacheEntry {
   landmarkKit: boolean;
   regionalBuildings: boolean;
   buildingVariety: boolean;
+  terracesNear: boolean;
   regionalRoofs: boolean;
   regionalReeds: boolean;
   gardenBoundaries: boolean;
@@ -1336,6 +1342,7 @@ interface EngineRouteKey {
   landmarkKit: boolean;
   regionalBuildings: boolean;
   buildingVariety: boolean;
+  terracesNear: boolean;
   regionalRoofs: boolean;
   regionalReeds: boolean;
   gardenBoundaries: boolean;
@@ -1373,6 +1380,7 @@ const engineRouteKey = (
   landmarkKit: options.landmarkKit === true,
   regionalBuildings: options.regionalBuildings === true,
   buildingVariety: options.buildingVariety === true,
+  terracesNear: options.terracesNear === true,
   regionalRoofs: options.regionalRoofs === true,
   regionalReeds: options.regionalReeds === true,
   gardenBoundaries: options.gardenBoundaries === true,
@@ -1406,6 +1414,7 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.landmarkKit === key.landmarkKit &&
       e.regionalBuildings === key.regionalBuildings &&
       e.buildingVariety === key.buildingVariety &&
+      e.terracesNear === key.terracesNear &&
       e.regionalRoofs === key.regionalRoofs &&
       e.regionalReeds === key.regionalReeds &&
       e.gardenBoundaries === key.gardenBoundaries &&
@@ -1431,6 +1440,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   landmarkKit: key.landmarkKit,
   regionalBuildings: key.regionalBuildings,
   buildingVariety: key.buildingVariety,
+  terracesNear: key.terracesNear,
   regionalRoofs: key.regionalRoofs,
   regionalReeds: key.regionalReeds,
   gardenBoundaries: key.gardenBoundaries,
