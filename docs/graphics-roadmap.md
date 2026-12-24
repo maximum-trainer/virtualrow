@@ -5162,3 +5162,9 @@ terraces are one model anyway and stay. Lab tn-171 / tn-61 (default, +terraces,
 
 The near rows are unchanged (0.7 % of pixels, noise; the terraces themselves
 change 6 %). Boston's buildings stand by the river, so nothing is cut there.
+
+Graduated (owner's decision): `osm-terraces` with `terraces-near`, from
+medium. 98 ready flags. Frame pacing against a worktree build served on 5181
+(BASE_URL; 5173 is the owner's dev server, and a build in the main tree
+rewrites the `build/` and `.svelte-kit/` a running preview serves): 5/5,
+real 90 s rows.
