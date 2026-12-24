@@ -4687,3 +4687,14 @@ weighted forms under a cap (a tagged roof outside them takes the hashed
 pick; uncapped, tags are honoured as before). Lab pf4 (171): medium phone
 +0.10 ms with 6 extra models instead of 18, low phone +0.00, high desktop
 the full mix at no measurable cost.
+
+### Investigated, not shipped: card shadows (2026-12-24, cs)
+
+Dark flat bars on Cambridge's reed bank (chase-canal-midday) looked like
+reed and grass cards casting solid rectangles: the shadow cut-out
+(`sceneryMeshDepth.wgsl` `fs_cutout`) sharpens alpha by the mip, and the
+shadow map's mip is coarse. A trial flag read a capped mip (2) unsharpened
+instead. Lab cs (171, three shots): no visible change, GPU equal; the bars
+are the soft shadows of the trees overhead, not the cards'. The trial was
+reverted. The waterline's tan line there is the bank's wet-earth band
+(0-2.5 m) and reads as intended.
