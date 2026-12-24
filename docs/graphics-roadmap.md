@@ -5180,3 +5180,12 @@ make no difference. The far scrub already hands over to its far rung
 (`scrub-far`). Next: a per-pass GPU breakdown of that frame (shadow cascade
 or the far rung's overdraw are the suspects) before trimming placements.
 Stays experimental, as does `embankment-hedges`.
+
+Follow-up (renderStats, same frames): the scrub adds 240k triangles to the
+colour pass (880k -> 1.12M) and none to shadows (69k both): it is geometry,
+not shadow or cards. About 900 triangles a plant, a mix of the LOD1 rung
+(alder 1576, birch 2170) inside the detail distance and the 26-triangle far
+rung past it. The cheap fix is to hand the embankment's plants to the far
+rung sooner (their own, shorter detail distance), since by the bridge they
+are a band of texture, not plants: a change to the LOD schedule, left for a
+measured pass of its own.
