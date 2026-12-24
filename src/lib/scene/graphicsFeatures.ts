@@ -264,7 +264,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-glint': {
     minTier: 'basic',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Near the camera the sun glint on the water breaks into a field of sparkles from randomly tilted facets, instead of one soft blob',
   },
   'taa-sharpen': {
@@ -306,19 +306,19 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-shoreline': {
     minTier: 'medium',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
   },
   'water-body': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A dark, olive-teal river body instead of the bright pool cyan, so the reflected sky shows the ripples seen from above',
   },
   'water-caustics': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Sunlight focused by the ripple crests dapples the water body near the camera, so water seen from above is not a flat sheet',
   },
   'embankment-hedges': {
@@ -336,25 +336,25 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'hull-contact': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The water darkens along the hull\'s waterline, so the boat sits in the water instead of on it',
   },
   'water-capillary': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Short ripples on the water near the camera, faded by their size on screen, so the foreground water is crisp instead of soft blobs',
   },
   'water-scatter': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The ripples show in the water right under the camera: faces tilted away read lighter, faces toward it darker, where the reflection alone left a flat dark teal',
   },
   'water-fine-ripples': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Centimetre ripples (noise slope) on the water near the camera, so the water under a phone camera is ruffled instead of an out-of-focus smear',
   },
   'bark-natural': {
@@ -390,13 +390,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-far-calm': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Far water mirrors the sky as a calmer surface, the way a pixel of it averages many slopes: no regular bright and dark bands across the middle distance at a low sun',
   },
   'water-scatter-graze': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Water seen from above looks deep, not like a rocky floor: the light through the wave crests shows only along the water',
   },
   'woodhill-cards': {
@@ -474,13 +474,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-ssr-low': {
     minTier: 'basic',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The low tiers\' water reflects the bank, bridges and buildings (screen-space), not the sky alone',
   },
   'water-short-crests': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Each wave train\'s crests die away after a few wavelengths, so a long reach of water is not drawn as parallel bands of sky',
   },
   'building-far': {
@@ -594,19 +594,19 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-ssr-contact': {
     minTier: 'medium',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A hull sitting low on the water still mirrors in it: short probes before the reflection march',
   },
   'water-canal-olive': {
     minTier: 'basic',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Canal water reads as a dull olive-brown green, not the bright lawn green of a saturated tint',
   },
   'water-glint-crests': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Close under the camera the sun catches the ripples as thin crescents, not as round discs of snow on the water',
   },
   'embankment-scrub': {
@@ -624,13 +624,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-caustics-shallow': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Sunlight focused by the waves shows along the banks, where the bed is near, not as a pale mottle over the whole river',
   },
   'water-glint-smooth': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The sun on the water near the boat is a soft glow under its sparkles, not a field of grey plastic lumps',
   },
   'water-ssr-sides': {
@@ -642,31 +642,31 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-ssr-reach': {
     minTier: 'medium',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The banks, trees and bridge piers mirror in the water at full strength, not faded by how far the reflected ray had to travel',
   },
   'water-caustics-warp': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The caustic light in the water is bent into an irregular web, not the grid of blobs the high camera saw',
   },
   'water-diffuse-light': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Caustics and the near water\'s slope shading scale with the share of direct sunlight, so overcast water is soft and grey-green, not embossed and sunlit',
   },
   'water-ssr-cull': {
     minTier: 'medium',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The water skips its reflection march where the Fresnel term is too small for a hit to show (looking steeply down), the dearest part of the water pass on a phone',
   },
   'water-clouds-coarse': {
     minTier: 'low',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The water mirrors the cloud deck with its two coarse octaves only: the fine ones cannot show through ripples, and cost the water pass about a seventh on a phone',
   },
   'shore-foam-soft': {
@@ -678,7 +678,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-crest-ripples': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The fine ripples near the camera sharp-crested (ridged noise) instead of round, so the water under the boat shows ripples, not soft blobs',
   },
   'depth-near': {
@@ -938,7 +938,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'wake-natural': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A racing shell\'s faint, short wake instead of a white foam trail like a launch\'s',
   },
   'boat-waterline': {
@@ -968,7 +968,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'water-reflections': {
     minTier: 'medium',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The water reflects the kit trees, buildings and boats (the opaque kit draws before the SSR capture)',
   },
   'kit-textured': {
