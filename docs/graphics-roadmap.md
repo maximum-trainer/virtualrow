@@ -4716,3 +4716,21 @@ Lab rm-243 against sv-243 (same flags): 1205 cane → cane 539, Phragmites
 401, tussock 265; the bank's fringe now rises and falls (plumed reed, low
 tussock, tall cane) instead of standing as one wall. GPU p50 equal (four
 shots, within 0.01 ms).
+
+### `card-ground` (2026-12-24, cg)
+
+A saturated lime strip ran along every bank the reed fringe lines, most
+plainly on dry courses (Rome, 243). Dropping models from a capture found
+it: not the berm, but the fringe's own sedge mat, the CAD ground
+`scripts/build-tree-cards.mjs` keeps under the cards as `ground-<n>`
+materials. Untagged, its green read as leaves (`isLeafColour`), so the
+tier-F look lifted it to crown brightness and coded it a leaf: seasonal
+jitter and rim light, and none of the bank's grass detail or
+`ground-climate` straw. The loader now tags a `ground-<n>` primitive
+(`cardGround`, role `LEAF_ROLE_CARD_GROUND`, behaviour unchanged); under the
+flag the look `tier-f-ground` treats it as ground (`TIER_F_ROCK_GAIN`,
+uv.z 0), so `bank-detail` and `ground-climate` reach it.
+
+Lab cg (243, 171; three shots each, all flags): Rome's strip becomes the
+bank's dry olive; Cambridge's green bank is barely changed. GPU p50 equal
+(within 0.02 ms).

@@ -97,6 +97,12 @@ export interface GlbPrimitive {
   leafRole?: 'leaf' | 'wood';
   /** `foliage-cards` — an alpha-tested leaf-cluster card (`extras.card`). */
   leafCard?: boolean;
+  /**
+   * `card-ground` — the kit ground a card model keeps under its cards (the
+   * reed fringe's sedge mat, a `ground-<n>` material of
+   * scripts/build-tree-cards.mjs): untagged, so its green reads as leaves.
+   */
+  cardGround?: boolean;
 }
 
 export interface GlbModel {
@@ -104,6 +110,9 @@ export interface GlbModel {
   /** Axis-aligned bounding box in local model space. */
   bounds: { min: [number, number, number]; max: [number, number, number] };
 }
+
+/** `card-ground` — a card model's kept kit ground (`ground-<n>`, scripts/build-tree-cards.mjs). */
+export const isCardGroundMaterial = (name: string | undefined): boolean => name !== undefined && /^ground-\d+$/.test(name);
 
 export interface LoadGlbOptions {
   /**
@@ -594,6 +603,7 @@ export const loadGlb = async (
       const leafRole = materialLeafRole(material?.name, material?.extras);
       if (leafRole) primitive.leafRole = leafRole;
       if (materialLeafCard(material?.extras)) primitive.leafCard = true;
+      if (isCardGroundMaterial(material?.name)) primitive.cardGround = true;
       const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
       if (base) primitive.baseColorTexture = base;
       const normal = await textureRef(material?.normalTexture);

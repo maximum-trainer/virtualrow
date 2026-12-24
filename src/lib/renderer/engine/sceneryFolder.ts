@@ -168,6 +168,8 @@ export const sceneryLookFor = (
   barkNatural: boolean,
   id = '',
   rampTurf = false,
+  /** `card-ground` — a card model's kept ground is ground, not leaves. */
+  cardGround = false,
 ): SceneryLook =>
   rampTurf && id === RAMP_EMBANKMENT_ID
     ? 'turf'
@@ -176,5 +178,7 @@ export const sceneryLookFor = (
         ? 'vegetation-bark'
         : 'vegetation'
       : folder === 'tier-f'
-        ? 'tier-f'
+        ? cardGround
+          ? 'tier-f-ground'
+          : 'tier-f'
         : 'none';
