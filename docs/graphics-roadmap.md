@@ -4845,3 +4845,12 @@ colour. A real bank darkens the water beside it. Left for the water owners
 (it is in the water pass): an occlusion term that pulls the reflection
 toward the bank's colour within ~1-2 m of the shore, or a sky-fallback
 that knows the bank is there, would remove it. Not changed here.
+
+### Lab: `GFX_SEASON` and a season check (2026-12-24, se)
+
+The lab pinned every shot to summer. `GFX_SEASON` now sets one season for a
+whole run. Cambridge with every flag on, autumn and winter: the autumn
+crowns, the woodland stands and the treeline variants all turn together, and
+`card-core-shade` keeps the treeline strips' dark core in both seasons. Two
+things for a later pass: winter crowns keep dry brown leaves rather than
+going bare, and the bank grass stays summer-green in winter.

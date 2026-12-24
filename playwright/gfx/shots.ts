@@ -47,6 +47,10 @@ export type GfxSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 /** Captures are pinned to a season so a run does not depend on the date. */
 export const GFX_DEFAULT_SEASON: GfxSeason = 'summer';
 
+/** `GFX_SEASON`: one season for every shot of a run, to look at the seasons' looks. */
+export const gfxSeasonOverride = (value = process.env['GFX_SEASON']): GfxSeason | undefined =>
+  value === 'spring' || value === 'summer' || value === 'autumn' || value === 'winter' ? value : undefined;
+
 const DESKTOP = { width: 1280, height: 720 } as const;
 /** A common Android phone in portrait, the main target (roadmap phase 6). */
 const PHONE = { width: 412, height: 915 } as const;
