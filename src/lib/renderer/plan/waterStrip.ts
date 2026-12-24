@@ -188,3 +188,55 @@ export const openStripSides = (
   }
   return { positions: geom.positions, shore, indices: geom.indices };
 };
+
+/**
+ * `water-skirt` — how far the strip reaches under each bank, metres. The bank
+ * stands `BANK_LIFT_METRES` above the water, so a low camera looked through
+ * the gap under its lip at the clear colour: a pale kerb along both shores.
+ * A ray through that 0.1 m gap from a camera a metre up drops below the bank
+ * within about a metre; 2 m covers the near shore, and further out the gap is
+ * under a pixel.
+ */
+export const WATER_SKIRT_M = 2;
+
+/**
+ * `water-skirt` — the strip with each banked edge moved out under the bank by
+ * `skirtM`. The shore distances move with it, so they stay linear across the
+ * row and read 0 at the real waterline (negative under the bank, where the
+ * bank hides the water). An open side (`openStripSides`) is skirted too, since
+ * its probe can land on a neighbouring row's water where a bank still stands,
+ * but keeps its open-water distance. Same triangles.
+ */
+export const skirtStrip = (geom: WaterStripGeometry, skirtM: number = WATER_SKIRT_M): WaterStripGeometry => {
+  const positions = geom.positions.slice();
+  const shore = geom.shore.slice();
+  const rows = Math.floor(positions.length / 6);
+  for (let row = 0; row < rows; row += 1) {
+    const o = row * 6;
+    const lx = positions[o]!;
+    const lz = positions[o + 2]!;
+    const rx = positions[o + 3]!;
+    const rz = positions[o + 5]!;
+    const width = Math.hypot(rx - lx, rz - lz);
+    if (width <= 0) continue;
+    const ux = (rx - lx) / width;
+    const uz = (rz - lz) / width;
+    // Distance to the left bank sits at [0] and [2], to the right at [1] and [3].
+    const s = row * 4;
+    const leftBanked = shore[s]! < OPEN_SHORE_DISTANCE_M;
+    const rightBanked = shore[s + 3]! < OPEN_SHORE_DISTANCE_M;
+    positions[o] = lx - ux * skirtM;
+    positions[o + 2] = lz - uz * skirtM;
+    positions[o + 3] = rx + ux * skirtM;
+    positions[o + 5] = rz + uz * skirtM;
+    if (leftBanked) {
+      shore[s] = shore[s]! - skirtM;
+      if (shore[s + 2]! < OPEN_SHORE_DISTANCE_M) shore[s + 2] = shore[s + 2]! + skirtM;
+    }
+    if (rightBanked) {
+      shore[s + 3] = shore[s + 3]! - skirtM;
+      if (shore[s + 1]! < OPEN_SHORE_DISTANCE_M) shore[s + 1] = shore[s + 1]! + skirtM;
+    }
+  }
+  return { positions, shore, indices: geom.indices };
+};
