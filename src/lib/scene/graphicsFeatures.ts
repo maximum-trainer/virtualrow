@@ -234,7 +234,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     // the medium phone, none measurable on the low (docs/graphics-roadmap.md).
     minTier: 'medium',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
   },
   'kit-ridges': {
@@ -690,7 +690,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'treeline-cards': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The distant treeline strip as leaf cards over solid cores (scripts/build-treeline-cards.mjs): a wood edge of leaves against the sky, not smooth ellipsoids, at the kit strip\'s triangle count',
   },
   'osm-terraces': {
