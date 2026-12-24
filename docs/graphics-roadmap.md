@@ -5168,3 +5168,15 @@ medium. 98 ready flags. Frame pacing against a worktree build served on 5181
 (BASE_URL; 5173 is the owner's dev server, and a build in the main tree
 rewrites the `build/` and `.svelte-kit/` a running preview serves): 5/5,
 real 90 s rows.
+
+### `embankment-scrub`'s cost is not its cards (2026-12-24, es)
+
+On the 98-flag defaults, Cambridge (GPU ms; defaults / +scrub / no
+foliage-cards / no foliage-cards +scrub): chase-bank-golden 2.92 / 3.24 /
+2.97 / 3.35, chase-bridge-midday 2.76 / 2.78 / 2.80 / 2.81. The ~300 plants
+(237 alder scrub, 61 birch) cost +0.32-0.38 ms where the bridge is far off
+and tiny on screen, and almost nothing at the bridge itself; the leaf cards
+make no difference. The far scrub already hands over to its far rung
+(`scrub-far`). Next: a per-pass GPU breakdown of that frame (shadow cascade
+or the far rung's overdraw are the suspects) before trimming placements.
+Stays experimental, as does `embankment-hedges`.
