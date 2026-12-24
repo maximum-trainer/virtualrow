@@ -363,6 +363,7 @@
     // Served only from the card treeline's folder.
     treelineVariants: graphicsFlags()['treeline-variants'] && graphicsFlags()['treeline-cards'],
     townscapeVariants: graphicsFlags()['townscape-variants'],
+    shoreFillEdge: graphicsFlags()['shore-fill-edge'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {
