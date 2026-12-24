@@ -252,9 +252,10 @@ describe('browser access', () => {
 });
 
 // `osm-terraces` costs up to 0.3 ms in building-heavy frames on desktop
-// high: when it graduates it comes on from the high tier.
+// high, but only 0.03-0.07 ms on the medium phone (it draws fewer buildings
+// there) and 0.12-0.22 ms on the low: it comes on from medium, not below.
 describe('osm-terraces tier', () => {
-  it('turns on from high, not below', () => {
-    expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('high');
+  it('turns on from medium, not below', () => {
+    expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('medium');
   });
 });

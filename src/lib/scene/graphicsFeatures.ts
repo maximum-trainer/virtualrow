@@ -688,8 +688,9 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'The distant treeline strip as leaf cards over solid cores (scripts/build-treeline-cards.mjs): a wood edge of leaves against the sky, not smooth ellipsoids, at the kit strip\'s triangle count',
   },
   'osm-terraces': {
-    // +0.17-0.29 ms in the bank shots on desktop high (docs/graphics-roadmap.md).
-    minTier: 'high',
+    // +0.17-0.29 ms in the bank shots on desktop high; +0.03-0.07 ms on the
+    // medium phone, +0.12-0.22 ms on the low (docs/graphics-roadmap.md).
+    minTier: 'medium',
     phase: 2,
     status: 'experimental',
     summary: 'A long OSM building is a pair or terrace of the kit house, windows and doors at their own spacing, instead of one house stretched until its windows are slots (with kit-facades)',
