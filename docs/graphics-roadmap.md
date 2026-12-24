@@ -4865,3 +4865,16 @@ Under the flag the mesh pass applies the same `seasonalGround` to kit grass
 (not leaves, not painted or atlas-clad pieces). Summer is the identity.
 Lab kgs (Cambridge, every flag, winter and autumn, three shots): the margins
 and berms now match the bank; GPU equal (3.92/3.93, 2.82/2.83, 2.48/2.48 ms).
+
+### `winter-bare` (2026-12-24, wb)
+
+In winter a deciduous kit crown kept 30 % of its leaf cells (#1185), coloured
+a light tan: near the camera, with several card layers overlapping, that read
+as a full crown of dry leaves, not a bare tree. Under the flag the lit pass
+and its cut-out pre-pass (one `winterCrownKept` for both, so they still agree)
+keep 12 % near the camera, and the kept cells are shaded ×0.55 to dark twig
+clusters, so the modelled branches show through. The fill back to a solid
+twig haze from 160 m to 450 m is unchanged, so a far wood does not vanish to
+sticks. Shadows still cast the full crown (as before). Lab wb (Cambridge,
+winter, every flag + `kit-ground-season`): bare trees with their limbs
+visible; GPU equal (3.94/3.93, 2.65/2.66, 2.49/2.49 ms).

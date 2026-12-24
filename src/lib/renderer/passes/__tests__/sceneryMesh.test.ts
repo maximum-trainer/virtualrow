@@ -768,11 +768,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -922,7 +922,7 @@ describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
     expect(cutout).toContain('if (cutAway(in, texelA.a, uvDx, uvDy)) {');
     const cut = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn cutAway('), sceneryMeshWgsl.indexOf('fn fs_cutout('));
     // Each discard of fs_main outside alpha-to-coverage has its twin here.
-    expect(cut).toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(cut).toContain('!winterCrownKept(in.worldPos, in.worldDist)');
     expect(cut).toContain('if (card && !CARD_A2C) {');
     expect(cut).toContain('alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
     expect(cut).toContain('noise >= revealA || (1.0 - noise) > fadeInA');
@@ -1370,6 +1370,19 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(at).toBeGreaterThan(sceneryMeshWgsl.indexOf('let kitDryness = fract(vegetation.x) / 0.4;'));
     expect(sceneryMeshWgsl.indexOf('albedo = seasonalGround(albedo, season);', at)).toBeGreaterThan(at);
     expect(sceneryMeshWgsl.indexOf('let season = u32(vegetation.x + 0.5);')).toBeLessThan(at);
+  });
+
+  // `winter-bare` — a deciduous crown near the camera keeps fewer of its
+  // leaf cells in winter, darkened to twigs: the branches show through
+  // instead of a full crown of dry tan cards.
+  it('winter-bare: both winter cuts go through the barer test, and the kept cells darken', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const WINTER_BARE: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'winter-bare': true } as never)).toContain('const WINTER_BARE: bool = true;\n');
+    expect(sceneryMeshWgsl).not.toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(sceneryMeshWgsl.split('!winterCrownKept(in.worldPos, in.worldDist)').length - 1).toBe(2);
+    expect(sceneryMeshWgsl).toContain('fn winterCrownKept(p: vec3<f32>, dist: f32) -> bool {');
+    expect(sceneryMeshWgsl).toContain('if (WINTER_BARE && season == 3u && !evergreen) { albedo = albedo * WINTER_TWIG_SHADE; }');
   });
 
   it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
