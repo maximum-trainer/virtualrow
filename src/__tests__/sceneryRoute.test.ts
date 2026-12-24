@@ -636,8 +636,10 @@ describe('the map built form in the engine route (#765)', () => {
     const ids = (r: ReturnType<typeof toEngineRoute>) => (r?.sceneryGlbs ?? []).map((g) => [g.id, g.instances.length] as const).filter(([id]) => id.startsWith('f03-'));
     const plain = ids(toEngineRoute(makeRoute(), null, 'medium'));
     expect(plain.map(([id]) => id)).toEqual(['f03-bank-reed-margin']);
-    // The test course is on the equator: papyrus, as many pieces.
-    expect(ids(toEngineRoute(makeRoute(), null, 'medium', undefined, { regionalReeds: true }))).toEqual([['f03-bank-reed-margin-papyrus', plain[0]![1]]]);
+    // The test course is on the equator: mostly papyrus among Phragmites, as many pieces.
+    const mixed = ids(toEngineRoute(makeRoute(), null, 'medium', undefined, { regionalReeds: true }));
+    expect(mixed.reduce((n, [, c]) => n + c, 0)).toBe(plain[0]![1]);
+    expect([...mixed].sort((a, b) => b[1] - a[1])[0]![0]).toBe('f03-bank-reed-margin-papyrus');
   });
 
   it('turns and varies the mapped buildings (building-variety)', () => {

@@ -30,7 +30,7 @@
  * `pools`, which is what it already does on the fallback route).
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
-import { regionalReedId } from '../scenery/regionalReeds';
+import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
 import { bankFootingAt } from '../scenery/bankFooting';
@@ -889,8 +889,10 @@ export function* engineRouteSteps(
       grouped.set(p.id as SceneryModelId, list);
     }
     for (const p of [...bank, ...structures]) {
-      // `margin-variants` — the grass margin's piece in one of its three lies.
-      const id = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
+      // `margin-variants` — the grass margin's piece in one of its three lies;
+      // `regional-reeds` — the reed fringe's piece, one of its climate's mix.
+      const varied = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
+      const id = options.regionalReeds === true ? regionalReedAt(varied, routeClimate, p.position[0], p.position[2]) : varied;
       const list = grouped.get(id) ?? [];
       list.push({
         position: p.position,
@@ -900,11 +902,7 @@ export function* engineRouteSteps(
       });
       grouped.set(id, list);
     }
-    // `regional-reeds`: the fringe's pieces draw with the course's own.
-    sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({
-      id: options.regionalReeds === true ? regionalReedId(id, routeClimate) : id,
-      instances,
-    }));
+    sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
   }
 
   // Pick the dominant biome profile the bank pass's grass-density chunk

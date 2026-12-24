@@ -35,3 +35,39 @@ export const REED_FRINGE_VARIANTS: ReadonlySet<string> = new Set([CANE, CATTAIL,
 /** The kit model a placed `id` draws with on a course in `climate`. */
 export const regionalReedId = (id: string, climate: TreeClimate): string =>
   id === REED_MARGIN_ID ? (FRINGE_BY_CLIMATE[climate] ?? id) : id;
+
+/**
+ * Each climate's mix of fringes, by weight: its own the most, with the
+ * Phragmites and sedge that grow beside it. One species piece after piece
+ * stood as a wall along the bank (Rome: 1205 pieces of giant cane, 2-3 m
+ * tall); real stands are patchy. Phragmites is native almost everywhere,
+ * Australia included. A climate not named keeps the Phragmites alone.
+ */
+const FRINGE_MIX: Readonly<Partial<Record<TreeClimate, Readonly<Record<string, number>>>>> = {
+  mediterranean: { [CANE]: 4, [REED_MARGIN_ID]: 3, [TUSSOCK]: 2 },
+  arid: { [CANE]: 5, [TUSSOCK]: 4 },
+  'na-east': { [CATTAIL]: 6, [REED_MARGIN_ID]: 3 },
+  'na-south': { [CATTAIL]: 6, [REED_MARGIN_ID]: 2, [TUSSOCK]: 1 },
+  'na-west': { [CATTAIL]: 5, [TUSSOCK]: 3 },
+  'na-pacific': { [CATTAIL]: 6, [REED_MARGIN_ID]: 3 },
+  tropical: { [PAPYRUS]: 5, [REED_MARGIN_ID]: 3 },
+  'southern-africa': { [PAPYRUS]: 5, [REED_MARGIN_ID]: 3, [TUSSOCK]: 1 },
+  australia: { [TUSSOCK]: 5, [REED_MARGIN_ID]: 3 },
+  'south-america': { [TUSSOCK]: 5, [REED_MARGIN_ID]: 3, [CATTAIL]: 1 },
+};
+
+/** The fringe the piece of `id` at (x, z) grows on a course in `climate`: one of the climate's mix, by where it stands. */
+export const regionalReedAt = (id: string, climate: TreeClimate, x: number, z: number): string => {
+  if (id !== REED_MARGIN_ID) return id;
+  const mix = FRINGE_MIX[climate];
+  if (!mix) return regionalReedId(id, climate);
+  const entries = Object.entries(mix);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  const h = Math.sin(Math.round(x * 2) * 91.345 + Math.round(z * 2) * 47.853) * 24634.6345;
+  let pick = (h - Math.floor(h)) * total;
+  for (const [fringe, w] of entries) {
+    pick -= w;
+    if (pick < 0) return fringe;
+  }
+  return entries[0]![0];
+};
