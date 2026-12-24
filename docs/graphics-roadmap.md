@@ -5068,3 +5068,15 @@ the missing `--use-angle=vulkan` (the lab passes it, the spec does not):
 (a headed run does not launch from a background session). With it, all 123
 flags (spec-all17, after today's tier moves), pace31: 5/5, each tier rowing
 its full 1.6 min.
+
+### Graduated: 20 flags (2026-12-24, pace32)
+
+The owner's decision: the regional group (building-variety, regional-roofs,
+regional-reeds, regional-trees, regional-hedgerows, garden-boundaries),
+landscape variety (treeline-ridge, treeline-variants, townscape-variants,
+woodland-stands, margin-variants, card-core-shade, card-ground), the bank
+and water edge (bank-footing, bank-atlas-soft, shore-fill-edge, water-skirt,
+bank-lip) and seasons (kit-ground-season, winter-bare) are `ready`: 39 ready
+flags in all. Frame pacing with the new defaults, real 90 s rows: 5/5.
+treeline-variants, card-core-shade and card-ground act only where
+treeline-cards / foliage-cards are on, which are not yet ready.
