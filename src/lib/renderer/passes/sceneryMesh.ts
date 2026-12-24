@@ -595,7 +595,9 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   // `canopy-depth` — leaves square their baked AO: the crown's shell stays lit, its inside goes into shade.
   `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n` +
   // `kit-ground-season` — the kit grass takes the bank's seasonal ground tint.
-  `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n`;
+  `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n` +
+  // `winter-bare` — fewer winter leaf cells near the camera, darkened to twigs.
+  `const WINTER_BARE: bool = ${graphics?.['winter-bare'] === true};\n`;
 
 /**
  * `foliage-cards` — where the scene is multisampled, a leaf card writes its

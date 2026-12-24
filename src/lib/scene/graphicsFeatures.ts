@@ -112,6 +112,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'townscape-variants',
   'card-core-shade',
   'kit-ground-season',
+  'winter-bare',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -708,6 +709,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'winter-bare': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'A bare winter tree near the camera shows its branches through dark twig clusters, not a full crown of dry tan leaves',
+  },
   'kit-ground-season': {
     minTier: 'basic',
     phase: 2,
@@ -1029,6 +1036,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'townscape-variants': partial['townscape-variants'] === true,
   'card-core-shade': partial['card-core-shade'] === true,
   'kit-ground-season': partial['kit-ground-season'] === true,
+  'winter-bare': partial['winter-bare'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

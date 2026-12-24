@@ -180,13 +180,23 @@ fn ditherNoise(clip: vec2<f32>) -> f32 {
 // `foliage-cards` — every fragment the lit pass throws away outside
 // alpha-to-coverage: a winter twig gap, a card's cut-out, the reveal and
 // far-rung dithers. The pre-pass (`fs_cutout`) lays down depth by it,
+// `winter-bare` — the share of a winter crown's leaf cells kept near the
+// camera (the default keeps WINTER_LEAF_SHARE), and their shade: what is left
+// reads as dark twig clusters with the branches showing through. The fill
+// back to a solid twig haze with distance is unchanged.
+const WINTER_BARE_SHARE: f32 = 0.12;
+const WINTER_TWIG_SHADE: f32 = 0.55;
+fn winterCrownKept(p: vec3<f32>, dist: f32) -> bool {
+  if (!WINTER_BARE) { return winterLeafKept(p, dist); }
+  return winterCellHash(p) <= WINTER_BARE_SHARE + (1.0 - WINTER_BARE_SHARE) * smoothstep(WINTER_FILL_NEAR_M, WINTER_FILL_FAR_M, dist);
+}
 // so the lit pass can test `equal` and light each pixel once.
 fn cutAway(in: VsOut, alpha: f32, uvDx: vec2<f32>, uvDy: vec2<f32>) -> bool {
   let card = in.uv.z > 5.5;
   let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;
   let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);
   let season = u32(vegetation.x + 0.5);
-  if (leaf && season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+  if (leaf && season == 3u && !evergreen && !winterCrownKept(in.worldPos, in.worldDist)) {
     return true;
   }
   if (card && !CARD_A2C) {
@@ -332,10 +342,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   }
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
+    if (WINTER_BARE && season == 3u && !evergreen) { albedo = albedo * WINTER_TWIG_SHADE; }
     // Winter thins a deciduous crown to twig clusters. #1185: by world-space
     // cell, not per screen pixel (which drew a dotted screen door), filling
     // back to a twig haze with distance.
-    if (season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+    if (season == 3u && !evergreen && !winterCrownKept(in.worldPos, in.worldDist)) {
       discard;
     }
   }
