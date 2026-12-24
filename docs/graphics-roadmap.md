@@ -5189,3 +5189,8 @@ rung past it. The cheap fix is to hand the embankment's plants to the far
 rung sooner (their own, shorter detail distance), since by the bridge they
 are a band of texture, not plants: a change to the LOD schedule, left for a
 measured pass of its own.
+
+`embankment-scrub` at 8 m spacing, plants 1.3x (es2-171): +0.23 ms desktop
+golden (was +0.32), +0.20 ms medium phone (was +0.35), +158k triangles (was
++240k); bridge-midday unchanged. Still the dearest scenery flag; the LOD
+schedule change above is the rest. Experimental.
