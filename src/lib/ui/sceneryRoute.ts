@@ -29,7 +29,7 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
-import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
+import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
 import { regionalReedId } from '../scenery/regionalReeds';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
 import { bankFootingAt } from '../scenery/bankFooting';
@@ -246,6 +246,8 @@ export interface EngineRoute {
    * reads it (`scenery/flatHorizon.ts`).
    */
   horizonReliefM?: number | null;
+  /** `regional-hedgerows` — the route's tree climate, for the trees the engine plants itself. */
+  treeClimate?: TreeClimate;
   /**
    * #725 VP-07 FR4 — whether the backdrop ring's ridges (`RING_RIDGE_ID`)
    * are invented: true without real terrain, when any `f46` on the route is
@@ -1166,6 +1168,7 @@ export function* engineRouteSteps(
     ...(relief ? { reliefSummary: relief.summary } : {}),
     // `ground-climate` — the bank dries by it when the flag is on.
     ...(groundDryness > 0 ? { groundDryness } : {}),
+    treeClimate: routeClimate,
     horizonReliefM: reliefMeters,
     ringRidgesInvented: !realTerrain,
     // #885 FR6 — the budgets above, so a browser spec holds each layer to

@@ -104,6 +104,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'garden-boundaries',
   'bank-footing',
   'bank-atlas-soft',
+  'regional-hedgerows',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -700,6 +701,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'regional-hedgerows': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The trees in the bridge embankments\' hedgerows and scrub are the region\'s (olive and stone pine, birch and spruce, ...), not always English oak, maple and birch',
+  },
   'bank-atlas-soft': {
     minTier: 'basic',
     phase: 2,
@@ -965,6 +972,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'garden-boundaries': partial['garden-boundaries'] === true,
   'bank-footing': partial['bank-footing'] === true,
   'bank-atlas-soft': partial['bank-atlas-soft'] === true,
+  'regional-hedgerows': partial['regional-hedgerows'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

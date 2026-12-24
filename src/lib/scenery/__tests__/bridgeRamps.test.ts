@@ -17,6 +17,7 @@ import {
   type RampSpan,
 } from '../bridgeRamps';
 import type { BridgeSpanProfile } from '../bridgeSpan';
+import { regionalTreeIds } from '../treeClimate';
 
 /** A straight river along world Z, racing line at x = 0, banks at ±halfWidth. */
 const river = (halfWidth = 20, relief = 0, water?: (x: number, z: number) => boolean): RampWorld => ({
@@ -272,6 +273,28 @@ describe('#1323 property: every ramp is continuous with its deck and descends mo
       ),
       { numRuns: 60 },
     );
+  });
+});
+
+// `regional-hedgerows` — the hedgerow's and the scrub's trees are the region's, as the banks' are.
+describe('regional-hedgerows: the embankment trees by climate', () => {
+  const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
+  const onWater = (x: number) => Math.abs(x) < 20;
+
+  it('plants the same places and scrub, its trees swapped for the region\'s', () => {
+    const plain = embankmentHedges(plans, onWater);
+    const med = embankmentHedges(plans, onWater, 'mediterranean');
+    expect(med.map((h) => h.position)).toEqual(plain.map((h) => h.position));
+    const medIds = new Set(med.filter((h) => h.id !== HEDGE_MODEL).map((h) => h.id));
+    expect([...medIds].some((id) => id === 'e29-olive' || id === 'e28-mediterranean-stone-pine')).toBe(true);
+    expect(med.filter((h) => h.id === HEDGE_MODEL).length).toBe(plain.filter((h) => h.id === HEDGE_MODEL).length);
+  });
+
+  it('every tree it plants is one of the climate\'s swaps of a hedgerow tree', () => {
+    for (const climate of ['boreal', 'mediterranean', 'australia', 'oceanic'] as const) {
+      const allowed = new Set([HEDGE_MODEL, ...regionalTreeIds([...HEDGE_TREE_MODELS, ...SCRUB_MODELS], climate)]);
+      for (const h of [...embankmentHedges(plans, onWater, climate), ...embankmentScrub(plans, onWater, climate)]) expect(allowed.has(h.id), h.id).toBe(true);
+    }
   });
 });
 

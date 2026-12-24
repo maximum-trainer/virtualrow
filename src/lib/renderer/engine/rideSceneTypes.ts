@@ -10,6 +10,7 @@
 /// <reference types="@webgpu/types" />
 
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+import type { TreeClimate } from '../../scenery/treeClimate';
 import type { RaceCourse } from '../../scenery/courseFurniture';
 import type { TowpathSample } from '../../utils/towpaths';
 import type { RowingClub } from '../../utils/rowingClubs';
@@ -47,6 +48,8 @@ export interface SceneryRoute {
   landCover?: LandCoverMask;
   /** `ground-climate` — the route's summer dryness (`groundDrynessFor`), set only above 0. */
   groundDryness?: number;
+  /** `regional-hedgerows` — the route's tree climate (`treeClimateFor`), for the trees the engine plants itself. */
+  treeClimate?: TreeClimate;
   /** #764 FR10 — what the land cover put in the scene, for `__ROWER3D_SCENERY.landCover`. */
   landCoverSummary?: Rower3DScenery['landCover'];
   /** #763 FR9 — what the terrain put on the horizon, for `__ROWER3D_SCENERY.relief`. */
