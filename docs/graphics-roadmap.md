@@ -4987,3 +4987,16 @@ becomes the unpruned weeping willow (the Americas, East Asia), the rain tree
 Africa, arid). The rest of the audit reads plausibly (weeping willows and
 Lombardy poplars are planted worldwide; alder scrub is generic). Lab pw
 (LaSalle): pollarded 111 → 0, weeping 120 → 161; GPU equal.
+
+### Trial, not shipped: `regional-field-hedges` (2026-12-24, fh)
+
+Idea: the bank's invented field hedges (bank.wgsl `fieldPattern`) are a
+British pattern, so scale them per climate (`fieldHedgeShareFor`: oceanic 1,
+continental 0.5, na-east 0.35, australia 0.1, arid 0 ...), carried in the
+grass uniform's spare float. Measured on Cambridge as na-east (high-water-
+dawn), Seekonk (104) and Piešťany (17) as arid (ten high survey points): the
+switch changed nothing beyond TAA noise, at most ~1000 pixels in one frame.
+The invented grid seldom shows: where the map knows the land cover near the
+river (most courses), it decides the ground, and real map hedges switch the
+invented ones off. Not worth a flag; reverted. The patch is kept in the job's
+temp folder, not in the tree.
