@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9823488,
+  "totalBytes": 9874092,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5188,6 +5188,50 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": -0.5499
+      }
+    },
+    "f50-townscape-strip-b": {
+      "path": "assets/scenery/tier-f/f50-townscape-strip-b.glb",
+      "bytes": 27928,
+      "triangles": 1180,
+      "compressed": true,
+      "footprint": {
+        "minX": -52.3868,
+        "maxX": 52.9688,
+        "minZ": -14.1805,
+        "maxZ": 9.9786,
+        "extentX": 105.3556,
+        "extentZ": 24.1591,
+        "radius": 52.6778,
+        "centreX": 0.291,
+        "centreZ": -2.101
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f50-townscape-strip-b.lod0_hq.glb",
+        "bytes": 30172,
+        "triangles": 1756
+      }
+    },
+    "f50-townscape-strip-c": {
+      "path": "assets/scenery/tier-f/f50-townscape-strip-c.glb",
+      "bytes": 22676,
+      "triangles": 720,
+      "compressed": true,
+      "footprint": {
+        "minX": -52.7845,
+        "maxX": 51.6401,
+        "minZ": -13.2287,
+        "maxZ": 8.8759,
+        "extentX": 104.4246,
+        "extentZ": 22.1046,
+        "radius": 52.2123,
+        "centreX": -0.5722,
+        "centreZ": -2.1764
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f50-townscape-strip-c.lod0_hq.glb",
+        "bytes": 23536,
+        "triangles": 928
       }
     },
     "f50-townscape-strip": {

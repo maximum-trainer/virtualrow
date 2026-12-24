@@ -34,6 +34,7 @@ import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
 import { treelineVariantAt } from '../scenery/treelinePlan';
+import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
@@ -508,6 +509,8 @@ export interface EngineRouteOptions {
   woodlandStands?: boolean;
   /** `treeline-variants` — the treeline strips one of three by position (`scenery/treelinePlan.ts`); needs `treeline-cards`, which serves them. */
   treelineVariants?: boolean;
+  /** `townscape-variants` — the low town across the water in three streets (`scenery/townscapeVariants.ts`). */
+  townscapeVariants?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -897,7 +900,9 @@ export function* engineRouteSteps(
       // `margin-variants` — the grass margin's piece in one of its three lies;
       // `regional-reeds` — the reed fringe's piece, one of its climate's mix.
       const varied = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
-      const id = options.regionalReeds === true ? regionalReedAt(varied, routeClimate, p.position[0], p.position[2]) : varied;
+      const reeds = options.regionalReeds === true ? regionalReedAt(varied, routeClimate, p.position[0], p.position[2]) : varied;
+      // `townscape-variants` — the low town's piece, one of three streets.
+      const id = options.townscapeVariants === true ? townscapeVariantId(reeds, p.position[0], p.position[2]) : reeds;
       const list = grouped.get(id) ?? [];
       list.push({
         position: p.position,
@@ -1096,7 +1101,7 @@ export function* engineRouteSteps(
   if (built) {
     buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
     const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
-    for (const s of built.skylines) addKit(skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
+    for (const s of built.skylines) addKit(options.townscapeVariants === true ? townscapeVariantId(skylineId, s.x, s.z) : skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
     for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
   }
   // #890 FR3 — the engine draws every building from the generic OSM-building
@@ -1302,6 +1307,7 @@ interface EngineRouteCacheEntry {
   marginVariants: boolean;
   woodlandStands: boolean;
   treelineVariants: boolean;
+  townscapeVariants: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1333,6 +1339,7 @@ interface EngineRouteKey {
   marginVariants: boolean;
   woodlandStands: boolean;
   treelineVariants: boolean;
+  townscapeVariants: boolean;
 }
 
 const engineRouteKey = (
@@ -1368,6 +1375,7 @@ const engineRouteKey = (
   marginVariants: options.marginVariants === true,
   woodlandStands: options.woodlandStands === true,
   treelineVariants: options.treelineVariants === true,
+  townscapeVariants: options.townscapeVariants === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1398,7 +1406,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.bankFooting === key.bankFooting &&
       e.marginVariants === key.marginVariants &&
       e.woodlandStands === key.woodlandStands &&
-      e.treelineVariants === key.treelineVariants,
+      e.treelineVariants === key.treelineVariants &&
+      e.townscapeVariants === key.townscapeVariants,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1422,6 +1431,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   marginVariants: key.marginVariants,
   woodlandStands: key.woodlandStands,
   treelineVariants: key.treelineVariants,
+  townscapeVariants: key.townscapeVariants,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

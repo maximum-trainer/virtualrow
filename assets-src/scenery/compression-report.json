@@ -11490,6 +11490,74 @@
       "simplified": false,
       "boundsDrift": 0
     },
+    "f50-townscape-strip-b": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-b.glb",
+      "bytesBefore": 321516,
+      "bytesAfter": 23428,
+      "trianglesBefore": 1180,
+      "trianglesAfter": 1180,
+      "bounds": [
+        -52386.8125,
+        -1.929595155533703e-12,
+        -14180.259765624995,
+        52968.828125,
+        12970.616210937498,
+        9981.11328125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-b.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-b.lod0_hq.glb",
+      "bytesBefore": 332484,
+      "bytesAfter": 25436,
+      "trianglesBefore": 1756,
+      "trianglesAfter": 1756,
+      "bounds": [
+        -52386.8125,
+        -1.929595155533703e-12,
+        -14180.259765624995,
+        52968.828125,
+        12970.616210937498,
+        9981.11328125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-c": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-c.glb",
+      "bytesBefore": 217664,
+      "bytesAfter": 18760,
+      "trianglesBefore": 720,
+      "trianglesAfter": 720,
+      "bounds": [
+        -52784.51171875,
+        -1.9712126896054283e-12,
+        -13229.322265624995,
+        51640.08984375,
+        13787.519531249998,
+        8877.552734375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-c.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-c.lod0_hq.glb",
+      "bytesBefore": 221600,
+      "bytesAfter": 19528,
+      "trianglesBefore": 928,
+      "trianglesAfter": 928,
+      "bounds": [
+        -52784.51171875,
+        -1.9712126896054283e-12,
+        -13229.322265624995,
+        51640.08984375,
+        13787.519531249998,
+        8877.552734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "f48-grass-margin-b": {
       "path": "public/assets/scenery/tier-f/f48-grass-margin-b.glb",
       "bytesBefore": 195156,
