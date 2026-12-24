@@ -132,7 +132,7 @@ import type { RowingClub } from '../utils/rowingClubs';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
 import { planDistantSilhouettes, realReliefMeters } from '../scenery/distantSilhouettes';
-import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
+import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, fillProgress, shoreFillIds, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
   waterDetectionSummaryOf,
@@ -511,6 +511,8 @@ export interface EngineRouteOptions {
   treelineVariants?: boolean;
   /** `townscape-variants` — the low town across the water in three streets (`scenery/townscapeVariants.ts`). */
   townscapeVariants?: boolean;
+  /** `shore-fill-edge` — the shore fill scatters no waterline piece up the bank (`scenery/densityFloor.ts`). */
+  shoreFillEdge?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -860,7 +862,8 @@ export function* engineRouteSteps(
             // The shoreline's own objects where it is known (#725 FR10).
             const shore = shoreAt?.(t) ?? 'grass';
             // Only models the route already draws, so the floor fetches nothing new (#870 FR5).
-            const ids = SHORE_FILL_IDS[shore].filter((id) => drawnIds.has(id));
+            // `shore-fill-edge` — a scattered item takes no waterline piece.
+            const ids = shoreFillIds(shore, cat, options.shoreFillEdge === true).filter((id) => drawnIds.has(id));
             const p = placeAtProgress({ curve, enrichment: layoutEnrichment, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
             if (!attempt(w, p) || !p) {
               misses += 1;
@@ -1308,6 +1311,7 @@ interface EngineRouteCacheEntry {
   woodlandStands: boolean;
   treelineVariants: boolean;
   townscapeVariants: boolean;
+  shoreFillEdge: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1340,6 +1344,7 @@ interface EngineRouteKey {
   woodlandStands: boolean;
   treelineVariants: boolean;
   townscapeVariants: boolean;
+  shoreFillEdge: boolean;
 }
 
 const engineRouteKey = (
@@ -1376,6 +1381,7 @@ const engineRouteKey = (
   woodlandStands: options.woodlandStands === true,
   treelineVariants: options.treelineVariants === true,
   townscapeVariants: options.townscapeVariants === true,
+  shoreFillEdge: options.shoreFillEdge === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1407,7 +1413,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.marginVariants === key.marginVariants &&
       e.woodlandStands === key.woodlandStands &&
       e.treelineVariants === key.treelineVariants &&
-      e.townscapeVariants === key.townscapeVariants,
+      e.townscapeVariants === key.townscapeVariants &&
+      e.shoreFillEdge === key.shoreFillEdge,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1432,6 +1439,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   woodlandStands: key.woodlandStands,
   treelineVariants: key.treelineVariants,
   townscapeVariants: key.townscapeVariants,
+  shoreFillEdge: key.shoreFillEdge,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

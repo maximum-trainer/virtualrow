@@ -4947,3 +4947,18 @@ it little. The crest shape is the more physical one, so the proposal is a
 tuning pass, not a removal: fewer and dimmer crest flakes near the camera
 (their density or brightness falling with the pixel footprint), not changed
 here.
+
+### `shore-fill-edge` (2026-12-24, sfe) — Thyro's slabs on the grass
+
+Surveying the Dutch courses (Thyro 146, Heerenveen 277): the Twentekanaal's
+gravel shore had pale flat slabs scattered on the grass up to ~20 m from the
+water (seen from above with `GFX_FOCUS=r-147-twentekanaal-bowstring-bridge
+GFX_AIM=220,0,160`, and at golden hour as rafts along the shore). They are
+`f02-bank-shingle-shelf`: the density floor's shore fill places half its
+items as `scatter` (anywhere on the bank) and took any of the shore's
+objects, waterline shelves included. Under the flag (`shoreFillIds`,
+`WATERLINE_ONLY_IDS`: the shingle, sand and boulder shelves and the reed
+margin) a scattered item takes only the shore's loose objects (boulders,
+driftwood, reed stands); the bank edge keeps them all. Lab sfe: shelves
+131 → 65, all along the waterline; the rest boulder clusters; GPU equal
+(golden 2.73/2.73, overcast 2.56/2.56, phone-low 2.09/2.08 ms).
