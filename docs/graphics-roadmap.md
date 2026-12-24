@@ -5026,3 +5026,14 @@ The medium flags measured on phone-chase-low: `sky-ibl` 0.86 vs 0.87 ms and
 on that shot. With the pair the low phone's facades read brick and terracotta
 instead of purple-grey (the sky-lit ambient). Both move to `minTier: 'low'`;
 the medium tier was the plan's first guess, never a measured limit.
+
+### Frame pacing headless is a false green (2026-12-24, pace31)
+
+`webgpu-frame-pacing.spec.ts` run headless (with `PW_LOCAL_CHROME`, through
+either the default or the CI config) "passes" all five tiers in under a
+second each: the ride falls back (`waitForRideOutcome` → 'fallback'), and a
+well-formed decline counts as a pass. A pacing result is real only when each
+tier takes its ~90 s; check the durations before quoting one. A headed run
+from a background session failed to launch (each test 2 ms). The 123-flag
+set's pacing after today's tier moves is therefore unmeasured; the last real
+run is pace30 (61 flags, 5/5). Run it headed on the laptop's desktop session.
