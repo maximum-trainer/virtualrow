@@ -4917,3 +4917,21 @@ lip / both): the kerb becomes a thin earth edge; both flags together leave
 only a hairline nearest the camera. GPU equal (bow 2.81/2.83/2.82/2.82,
 canal 2.48/2.46/2.49/2.47, phone-low 1.53/1.53/1.51/1.53 ms). Proposed with
 `water-skirt` as a pair.
+
+### What the whole experimental set costs (2026-12-24, perf-*)
+
+Cambridge, tier defaults vs every experimental flag forced on (121 flags,
+spec-all16), GPU p50: phone-chase-low 0.86 → 1.51 ms, phone-start-medium
+1.47 → 2.20, chase-canal-midday 2.24 → 2.47, side-bank-overcast 2.24 → 2.45.
+Bisected on phone-chase-low (quarters, then fours, then single flags):
+
+| Flag | phone-low GPU | Note |
+|---|---|---|
+| `upscale-sharp` | +0.20 ms | the full-resolution bicubic pass; minTier low, the price of a sharp phone frame |
+| `osm-terraces` | +0.17 ms | ~900 more kit houses; minTier high, so never on a low phone when graduated |
+| `taa` | +0.07 ms | |
+| every flag of this session's generator work (last quarter) | +0.00 ms | regional reeds to bank-lip |
+
+The rest is spread thin (≤0.04 ms a group of four). Graduated by `minTier`,
+a low phone pays roughly the `upscale-sharp` and `taa` share, not the forced
+total.
