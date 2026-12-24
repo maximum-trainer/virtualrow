@@ -4698,3 +4698,21 @@ instead. Lab cs (171, three shots): no visible change, GPU equal; the bars
 are the soft shadows of the trees overhead, not the cards'. The trial was
 reverted. The waterline's tan line there is the bank's wet-earth band
 (0-2.5 m) and reads as intended.
+
+### `regional-reeds`, a mix per climate (2026-12-24, rm)
+
+On Rome (course 243, its own Mediterranean climate) every reed-fringe piece
+became giant cane: 1205 pieces of a 2-3 m strip in one unbroken run, a wall
+of identical green blocks along the whole bank (survey sv-243). Real stands
+are patchy, and Phragmites grows beside the regional species almost
+everywhere (Australia included). `regionalReedAt` gives each piece one of
+its climate's mix by where it stands (`FRINGE_MIX`: e.g. Mediterranean cane
+4 / Phragmites 3 / tussock 2, tropical papyrus 5 / Phragmites 3, Australia
+tussock 5 / Phragmites 3); the climate's own fringe stays the most common,
+and climates whose native fringe is Phragmites keep it alone. The rename
+moved from the grouped id to the piece, beside `margin-variants`.
+
+Lab rm-243 against sv-243 (same flags): 1205 cane → cane 539, Phragmites
+401, tussock 265; the bank's fringe now rises and falls (plumed reed, low
+tussock, tall cane) instead of standing as one wall. GPU p50 equal (four
+shots, within 0.01 ms).
