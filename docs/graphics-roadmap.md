@@ -5017,3 +5017,12 @@ it costs nothing measurable (phone-start-medium 1.48/1.48 ms, phone-chase-low
 +0.23 on desktop high). The medium phone's trees get leafy outlines instead of
 solid blobs, and the reed bank loses its pale stalk cards. `minTier` moves to
 medium; the low tier stays without the card atlas download.
+
+### `sky-ibl` and `scenery-pbr` from low (2026-12-24, mt/si)
+
+The medium flags measured on phone-chase-low: `sky-ibl` 0.86 vs 0.87 ms and
+`scenery-pbr` 0.87 (Cambridge, mt-171); together on Boston 0.98/0.98 ms
+(si-61). `bank-grass`, `far-cards` and `town-furniture` change almost nothing
+on that shot. With the pair the low phone's facades read brick and terracotta
+instead of purple-grey (the sky-lit ambient). Both move to `minTier: 'low'`;
+the medium tier was the plan's first guess, never a measured limit.
