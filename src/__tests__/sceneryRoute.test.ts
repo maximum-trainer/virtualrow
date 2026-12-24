@@ -626,8 +626,10 @@ describe('the map built form in the engine route (#765)', () => {
     const homes = { ...(withBuilt('network') as object), built: { source: 'network', ms: 0, count: 30, data: { footprints, places: [], landmarks: [] } } } as never;
     const [base, ...rest] = small(toEngineRoute(makeRoute(), null, 'medium', homes));
     expect(rest).toEqual([]);
-    // The test course is on the equator: low and hipped roofs, and verandas.
-    expect(small(toEngineRoute(makeRoute(), null, 'medium', homes, { regionalRoofs: true })).sort()).toEqual([`${base}-hip`, `${base}-low`, `${base}-veranda`]);
+    // The test course is on the equator: low and hipped roofs, and verandas
+    // (high draws the whole mix; medium only its two most-weighted forms, `maxRoofForms`).
+    expect(small(toEngineRoute(makeRoute(), null, 'high', homes, { regionalRoofs: true })).sort()).toEqual([`${base}-hip`, `${base}-low`, `${base}-veranda`]);
+    expect(small(toEngineRoute(makeRoute(), null, 'medium', homes, { regionalRoofs: true }))).toHaveLength(2);
   });
 
   it('lines the water with its region\'s fringe (regional-reeds)', () => {

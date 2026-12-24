@@ -4670,3 +4670,20 @@ within 0.01 ms. Honest result: the pattern no longer repeats, but each piece
 is still a band of flat-topped blade cards, so from the water the margin
 still reads as a row of green clumps. The next step there is the card
 silhouette (ragged tops, thinner bases), not more variants.
+
+### Phone cost check of the generator flags, and a roof-form cap (2026-12-24, pf)
+
+All of today's flags against the set before them (`spec-all3`) on the phone
+shots of courses 1, 171 and 13: Boston and Brno within 0.05 ms everywhere.
+Cambridge's phone-chase-medium rose 2.81 → 2.98 ms. Taking each flag out in
+turn (pf2, pf3) put all of it on `regional-roofs` (+0.18 ms): every roof
+form is more kit models (single homes, both small kinds, every terrace size),
+18 more distinct models on that course, each its own draws. The desktop
+shots had not shown it.
+
+The tier caps now hold `maxRoofForms` (`tierCaps.ts`): basic 1, low and
+medium 2, high and extra-high all. `roofFormFor` keeps to the climate's most-
+weighted forms under a cap (a tagged roof outside them takes the hashed
+pick; uncapped, tags are honoured as before). Lab pf4 (171): medium phone
++0.10 ms with 6 extra models instead of 18, low phone +0.00, high desktop
+the full mix at no measurable cost.

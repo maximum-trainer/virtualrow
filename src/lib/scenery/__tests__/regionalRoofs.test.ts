@@ -76,3 +76,27 @@ describe('roofedTerraceId', () => {
     expect(roofedTerraceId('d-osm-house-small', 1, 1, 'hip')).toBe('d-osm-house-small-hip');
   });
 });
+
+// Each roof form is another model (and its terraces): on Cambridge's phone
+// shot the full mix cost 0.18 ms. A tier caps the forms a route uses.
+describe('roofFormFor with a cap on forms', () => {
+  it('keeps to the climate\'s most-weighted forms, tagged roofs included', () => {
+    for (const climate of TREE_CLIMATES) {
+      const top = ROOF_FORMS.map((f) => [f, REGIONAL_ROOF_WEIGHTS[climate][f] ?? 0] as const)
+        .filter(([, w]) => w > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([f]) => f);
+      for (let id = 0; id < 300; id += 1) {
+        expect(top).toContain(roofFormFor(climate, id, undefined, 2));
+        expect(top).toContain(roofFormFor(climate, id, id % 2 ? 'gambrel' : 'pyramidal', 2));
+      }
+    }
+  });
+
+  it('uses both kept forms, and is the uncapped pick without a cap', () => {
+    const seen = new Set(Array.from({ length: 300 }, (_, id) => roofFormFor('oceanic', id, undefined, 2)));
+    expect(seen.size).toBe(2);
+    for (let id = 0; id < 100; id += 1) expect(roofFormFor('na-south', id, undefined, 99)).toBe(roofFormFor('na-south', id));
+  });
+});
