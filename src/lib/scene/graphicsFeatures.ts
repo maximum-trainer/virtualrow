@@ -740,13 +740,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'winter-bare': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A bare winter tree near the camera shows its branches through dark twig clusters, not a full crown of dry tan leaves',
   },
   'kit-ground-season': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The kit grass (margins, berms, tufts) turns with the season as the bank ground does, not summer-green beside a winter bank',
   },
   'card-core-shade': {
