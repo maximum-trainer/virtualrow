@@ -268,3 +268,12 @@ describe('foliage-cards tier', () => {
     expect(GRAPHICS_FEATURES['foliage-cards'].minTier).toBe('medium');
   });
 });
+
+// `sky-ibl` and `scenery-pbr` cost nothing measurable on the low phone
+// (lab mt-171, si-61) and turn its grey facades to brick: from low.
+describe('sky-ibl and scenery-pbr tier', () => {
+  it('turn on from low', () => {
+    expect(GRAPHICS_FEATURES['sky-ibl'].minTier).toBe('low');
+    expect(GRAPHICS_FEATURES['scenery-pbr'].minTier).toBe('low');
+  });
+});

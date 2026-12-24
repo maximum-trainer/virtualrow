@@ -196,13 +196,17 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'AgX tone map and per-condition exposure instead of the current curve',
   },
   'scenery-pbr': {
-    minTier: 'medium',
+    // Free on the low phone with its pair (sky-ibl + scenery-pbr: 0.98/0.98 ms
+    // Boston, 0.86-0.87 Cambridge), and the facades read as brick, not grey.
+    minTier: 'low',
     phase: 1,
     status: 'experimental',
     summary: 'Scenery shader reads roughness/metalness: GGX specular on kit materials',
   },
   'sky-ibl': {
-    minTier: 'medium',
+    // Free on the low phone with its pair (sky-ibl + scenery-pbr: 0.98/0.98 ms
+    // Boston, 0.86-0.87 Cambridge), and the facades read as brick, not grey.
+    minTier: 'low',
     phase: 1,
     status: 'experimental',
     summary: 'Image-based ambient and specular from the sky dome (SH + prefiltered env)',
