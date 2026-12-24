@@ -131,6 +131,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e07-eastern-white-pine': ['e28-mediterranean-stone-pine'],
   },
   'na-east': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e04-english-oak', 'e05-red-maple', 'e24-american-sycamore'],
     'e01-london-plane': ['e24-american-sycamore', 'e05-red-maple'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
@@ -138,6 +140,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   },
   // Bald cypress (e38) is the tree of the South's rivers and bayous.
   'na-south': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e27-live-oak', 'e38-bald-cypress', 'e24-american-sycamore'],
     'e01-london-plane': ['e27-live-oak', 'e15-palm'],
     'e03-lombardy-poplar': ['e38-bald-cypress'],
@@ -145,6 +149,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e08-scots-pine': ['e07-eastern-white-pine'],
   },
   'na-west': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e27-live-oak'],
     'e01-london-plane': ['e24-american-sycamore', 'e15-palm'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
@@ -152,6 +158,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // Douglas fir (e33) lines Northwest rivers, with bigleaf maple, for
   // which the field maple stands in (both turn yellow).
   'na-pacific': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e33-douglas-fir', 'e20-field-maple'],
     'e01-london-plane': ['e20-field-maple', 'e33-douglas-fir'],
     'e16-european-beech': ['e33-douglas-fir'],
@@ -164,6 +172,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // The rain tree (e32) is the broad shade tree of tropical riverbanks;
   // every temperate broadleaf becomes it, the palm or the live oak.
   tropical: {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e32-rain-tree'],
     'e04-english-oak': ['e32-rain-tree', 'e15-palm', 'e27-live-oak'],
     'e01-london-plane': ['e32-rain-tree', 'e15-palm'],
     'e16-european-beech': ['e32-rain-tree', 'e27-live-oak'],
@@ -183,6 +193,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // broadleaf becomes it. Willows (the Yarra's, the Nepean's) and pines
   // (radiata plantations) stay.
   australia: {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e34-river-red-gum'],
     'e04-english-oak': ['e34-river-red-gum'],
     'e01-london-plane': ['e34-river-red-gum'],
     'e16-european-beech': ['e34-river-red-gum'],
@@ -196,6 +208,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // stays beside it (Shanghai's avenues are planes), and so do willows
   // and pines.
   'east-asia': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e35-japanese-zelkova'],
     'e01-london-plane': ['e35-japanese-zelkova', 'e01-london-plane'],
     'e16-european-beech': ['e35-japanese-zelkova'],
@@ -209,6 +223,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // The umbrella thorn (e36) is low and flat; the gums (e34), planted all
   // over South Africa, give the banks their height. Willows and pines stay.
   'southern-africa': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e36-umbrella-thorn'],
     'e04-english-oak': ['e36-umbrella-thorn', 'e34-river-red-gum'],
     'e01-london-plane': ['e34-river-red-gum', 'e36-umbrella-thorn'],
     'e16-european-beech': ['e36-umbrella-thorn'],
@@ -221,6 +237,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // Date palms along the water, olives and thorn trees behind: no
   // temperate broadleaf in the dry belt.
   arid: {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e36-umbrella-thorn'],
     'e04-english-oak': ['e15-palm', 'e29-olive', 'e36-umbrella-thorn'],
     'e01-london-plane': ['e15-palm', 'e36-umbrella-thorn'],
     'e16-european-beech': ['e29-olive'],
@@ -235,6 +253,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
   // Planted eucalyptus, planes and Lombardy poplars along the Lujan and
   // the Plata; the willows stay.
   'south-america': {
+    // Pollarding is European: here the riverside willow grows unpruned, or the river's own tree.
+    'e12-pollarded-willow': ['e02-weeping-willow'],
     'e04-english-oak': ['e34-river-red-gum', 'e01-london-plane', 'e03-lombardy-poplar'],
     'e01-london-plane': ['e01-london-plane', 'e34-river-red-gum'],
     'e16-european-beech': ['e34-river-red-gum'],

@@ -4976,3 +4976,14 @@ American climates. Lab cy (LaSalle, every flag): cypresses 16 → 0, GPU equal
 (2.71/2.71, 2.22/2.21 ms). Surveyed this round too: Cuyahoga (114) and
 Seekonk (104), nothing new; Stonehaven (175) is declined by the importer
 (no traced path).
+
+### `regional-trees`: the pollarded willow outside Europe (2026-12-24, pw)
+
+An audit of every kit tree the profiles plant through `regionalTreeIds`, per
+climate, found one more European habit left everywhere: the pollarded willow
+(e12), pruned to a knuckled stump, a European practice. Outside Europe it now
+becomes the unpruned weeping willow (the Americas, East Asia), the rain tree
+(tropical), the river red gum (Australia) or the umbrella thorn (southern
+Africa, arid). The rest of the audit reads plausibly (weeping willows and
+Lombardy poplars are planted worldwide; alder scrub is generic). Lab pw
+(LaSalle): pollarded 111 → 0, weeping 120 → 161; GPU equal.
