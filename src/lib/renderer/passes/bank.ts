@@ -16,7 +16,7 @@ import {
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
 import { buildGroundPlane } from '../plan/groundPlane';
-import { buildBankStrips, indexUpload } from '../plan/bankStrip';
+import { BANK_LIP_METRES, buildBankStrips, indexUpload } from '../plan/bankStrip';
 import type { LakeOutline, WaterFootprint } from '../plan/waterFootprint';
 import { buildLakeShore } from '../plan/lakeShore';
 import type { WaterEdges } from '../plan/waterStrip';
@@ -455,6 +455,8 @@ export const createBankPass = async ({
     curve, edgesForProgress, footprint, landSide, profileForProgress: profileAt, reliefForProgress,
     basins: basinsForCurve(curve ?? null, edgesForProgress ? { edgesForProgress } : {}),
     ...(shoreForProgress ? { shoreForProgress } : {}),
+    // `bank-lip` — a short face down into the water along the shore, for the water to mirror.
+    ...(graphics?.['bank-lip'] === true ? { lipMetres: BANK_LIP_METRES } : {}),
   });
   // #725 FR10 — the shoreline weights; all grass (zeros) without shore data.
   const shoreWeights = geom.shores ?? new Float32Array((geom.positions.length / 3) * SHORE_WEIGHTS);

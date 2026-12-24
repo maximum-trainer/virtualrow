@@ -32,6 +32,10 @@ export const BANK_COLUMNS: readonly number[] = [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5
 export const BANK_LIFT_METRES = 0.1;
 /** …and a bank vertex on water sinks this far below it, so the water wins. */
 export const BANK_SUNK_METRES = 2;
+/** `bank-lip` — how far into the land the lip's foot stands, metres. */
+export const LIP_SETBACK_METRES = 0.05;
+/** `bank-lip` — the lip's depth below the water, metres. */
+export const BANK_LIP_METRES = 0.5;
 
 export interface BankStripGeometry {
   positions: Float32Array; // x,y,z
@@ -103,6 +107,15 @@ export interface BuildBankStripsOptions {
    */
   reliefForProgress?: ((progress: number) => number) | undefined;
   /**
+   * `bank-lip` — the depth (metres below the water) of a short face along the
+   * bank's shore edge: one more column per row, under the first. The bank
+   * stands {@link BANK_LIFT_METRES} above the water, so a reflected ray from
+   * the water beside it passed under the lip and found only sky (a pale kerb
+   * near the camera); the face is what the water mirrors instead. Omitted or
+   * 0 → no lip.
+   */
+  lipMetres?: number | undefined;
+  /**
    * The half-disc turning basin at each terminus (`basinsForCurve`). Given,
    * the land wraps round each basin in a half-ring `bankWidth` wide whose
    * two ends are the bank strips' last row (#1183 FR1), so the ground
@@ -136,7 +149,11 @@ export const buildBankStrips = (
   const edgesForProgress = options.edgesForProgress
     ?? ((_t: number): WaterEdges => ({ left: waterHalfWidth, right: waterHalfWidth }));
 
-  const columns = BANK_COLUMNS.length;
+  // `bank-lip` — the lip column comes first, at the waterline's shore distance.
+  const lipMetres = options.lipMetres ?? 0;
+  const lip = lipMetres > 0;
+  const cols: readonly number[] = lip ? [0, ...BANK_COLUMNS] : BANK_COLUMNS;
+  const columns = cols.length;
   const vertsPerStrip = (divisions + 1) * columns;
   const isLoop = (() => {
     if (!curve || curve.length < 2) return false;
@@ -228,7 +245,9 @@ export const buildBankStrips = (
       if (shoreForProgress) writeShoreWeights(shoreForProgress(t, sideName), shoreRow);
       const relief = options.reliefForProgress ? options.reliefForProgress(t) : 0;
       for (let c = 0; c < columns; c += 1) {
-        const out = shore + bankWidth * BANK_COLUMNS[c]!;
+        const lipVertex = lip && c === 0;
+        // A hair into the land, so the face's triangles stand off the water's footprint.
+        const out = shore + bankWidth * cols[c]! + (lipVertex ? LIP_SETBACK_METRES : 0);
         const x = sample.x + sample.perpX * sign * out;
         const z = sample.z + sample.perpZ * sign * out;
         // #742 FR1: a bank vertex on the route's water (another leg) sinks
@@ -238,12 +257,12 @@ export const buildBankStrips = (
         const v = vertOffset + i * columns + c;
         positions[v * 3] = x;
         positions[v * 3 + 1] = WATER_SURFACE_Y
-          + (sunk ? -BANK_SUNK_METRES : BANK_LIFT_METRES + bankReliefAt(relief, bankWidth * BANK_COLUMNS[c]!));
+          + (sunk ? -BANK_SUNK_METRES : lipVertex ? -lipMetres : BANK_LIFT_METRES + bankReliefAt(relief, bankWidth * cols[c]!));
         positions[v * 3 + 2] = z;
         // (sign, shoreDistMetres): bank.wgsl mixes grass vs earth /
         // wet-shore vs lush-mid off the distance from the waterline.
         sides[v * 2] = sign;
-        sides[v * 2 + 1] = bankWidth * BANK_COLUMNS[c]!;
+        sides[v * 2 + 1] = bankWidth * cols[c]!;
         if (biomes) biomes.set(row, v * BANK_BIOME_WEIGHTS);
         if (shores) shores.set(shoreRow, v * SHORE_WEIGHTS);
       }
@@ -304,15 +323,16 @@ export const buildBankStrips = (
       // negative perp component is on the left bank.
       const sign: 1 | -1 = dx * perpX + dz * perpZ! < 0 ? -1 : 1;
       for (let c = 0; c < columns; c += 1) {
-        const dist = bankWidth * BANK_COLUMNS[c]!;
-        const x = cx! + dx * (apronRadius + dist);
-        const z = cz! + dz * (apronRadius + dist);
+        const lipVertex = lip && c === 0;
+        const dist = bankWidth * cols[c]!;
+        const x = cx! + dx * (apronRadius + dist + (lipVertex ? LIP_SETBACK_METRES : 0));
+        const z = cz! + dz * (apronRadius + dist + (lipVertex ? LIP_SETBACK_METRES : 0));
         const sunk = footprint !== null && footprint.contains(x, z);
         if (sunk) sunkVertices += 1;
         const v = vertOffset + i * columns + c;
         positions[v * 3] = x;
         positions[v * 3 + 1] = WATER_SURFACE_Y
-          + (sunk ? -BANK_SUNK_METRES : BANK_LIFT_METRES + bankReliefAt(relief, dist));
+          + (sunk ? -BANK_SUNK_METRES : lipVertex ? -lipMetres : BANK_LIFT_METRES + bankReliefAt(relief, dist));
         positions[v * 3 + 2] = z;
         sides[v * 2] = sign;
         sides[v * 2 + 1] = dist;
