@@ -98,6 +98,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'landmark-kit',
   'regional-buildings',
   'building-variety',
+  'terraces-near',
   'regional-roofs',
   'regional-reeds',
   'treeline-ridge',
@@ -827,6 +828,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'ready',
     summary: "The commonest mapped homes stand under their region's roof forms (hip, low wide-eaved, steep with dormers, gambrel, gable) instead of one gable everywhere",
   },
+  'terraces-near': {
+    minTier: 'medium',
+    phase: 2,
+    status: 'experimental',
+    summary: 'With osm-terraces, a flat-roofed block is repeated as a row only within 250 m of the water; farther off, where a row and one block look alike, it stays one stretched block',
+  },
   'building-variety': {
     minTier: 'basic',
     phase: 2,
@@ -1050,6 +1057,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'landmark-kit': partial['landmark-kit'] === true,
   'regional-buildings': partial['regional-buildings'] === true,
   'building-variety': partial['building-variety'] === true,
+  'terraces-near': partial['terraces-near'] === true,
   'regional-roofs': partial['regional-roofs'] === true,
   'regional-reeds': partial['regional-reeds'] === true,
   'treeline-ridge': partial['treeline-ridge'] === true,

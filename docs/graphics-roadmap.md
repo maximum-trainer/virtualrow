@@ -5142,3 +5142,23 @@ change dearly here.
 Graduated from that table (owner's decision): `baked-ao`, `bank-fringe`,
 `leaf-photo`, `bank-grass`, `sprite-trees-off`. 96 ready flags. Frame pacing
 against an own preview on port 5180 (BASE_URL), real 90 s rows: 5/5 (pace35).
+
+### `terraces-near`: osm-terraces at less than half the price (2026-12-24, tn)
+
+`osm-terraces` repeats a flat-roofed or shed kit block up to 4 x 3 times in a
+long footprint, a draw a copy, wherever the building stands. Far off a row
+and one stretched block look alike. `terraces-near` (experimental, medium)
+keeps the copies only within `REPEAT_NEAR_METRES` (250 m) of the course
+(`courseDistance`, factored out of `rankBuildingsByVisibility`); true
+terraces are one model anyway and stay. Lab tn-171 / tn-61 (default, +terraces,
++terraces +near), GPU ms and models drawn:
+
+| Shot | defaults | osm-terraces | + terraces-near |
+|---|---|---|---|
+| Cambridge chase-bank-golden | 2.67 (3756) | 3.27 (4916) | 2.92 (3911) |
+| Cambridge phone-chase-medium | 2.03 (2669) | 2.41 (3751) | 2.19 (2826) |
+| Boston chase-bank-golden | 2.76 (3598) | 2.86 (4116) | 2.86 (4062) |
+| Boston phone-chase-medium | 2.13 (3286) | 2.17 (3804) | 2.17 (3750) |
+
+The near rows are unchanged (0.7 % of pixels, noise; the terraces themselves
+change 6 %). Boston's buildings stand by the river, so nothing is cut there.

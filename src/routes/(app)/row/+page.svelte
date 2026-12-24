@@ -354,6 +354,7 @@
     landmarkKit: graphicsFlags()['landmark-kit'],
     regionalBuildings: graphicsFlags()['regional-buildings'],
     buildingVariety: graphicsFlags()['building-variety'],
+    terracesNear: graphicsFlags()['terraces-near'],
     regionalRoofs: graphicsFlags()['regional-roofs'],
     regionalReeds: graphicsFlags()['regional-reeds'],
     gardenBoundaries: graphicsFlags()['garden-boundaries'],
