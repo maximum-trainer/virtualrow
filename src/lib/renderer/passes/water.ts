@@ -2,7 +2,7 @@
 
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
-import { buildWaterStrip, openStripSides, type WaterEdges } from '../plan/waterStrip';
+import { buildWaterStrip, openStripSides, skirtStrip, type WaterEdges } from '../plan/waterStrip';
 import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 import type { KelvinFx } from '../plan/kelvinWake';
@@ -196,7 +196,9 @@ export const createWaterPass = async ({
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
   const built = buildWaterStrip(curve, { edgesForProgress });
-  const stripOnly = openWater ? openStripSides(built, openWater) : built;
+  const opened = openWater ? openStripSides(built, openWater) : built;
+  // `water-skirt` — the strip reaches under each bank, closing the gap under its lip.
+  const stripOnly = graphics?.['water-skirt'] === true ? skirtStrip(opened) : opened;
   const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
   const positionBuffer = device.createBuffer({
     label: 'water-pos',

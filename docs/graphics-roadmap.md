@@ -4883,3 +4883,21 @@ Rome (243) in winter, with and without `winter-bare` (lab wb-243): the stone
 pines and other evergreens keep their full green crowns; only the deciduous
 broadleaves thin to branches. Boston (61, sv-61) with every flag on: no new
 regional gaps found.
+
+### `water-skirt` (2026-12-24, ws) — the pale kerb was a gap, not a reflection
+
+Correction to the finding above: skipping the water pass (`GFX_SKIP_PASSES=water`)
+shows the band is the clear colour, not a sky reflection. The bank stands
+`BANK_LIFT_METRES` (0.1 m) above the water and the water strip stopped at
+the bank's inner edge, so a low camera saw through the gap under the bank's
+lip. Under the flag the water pass's strip reaches `WATER_SKIRT_M` (2 m)
+under each bank (`skirtStrip`, after `openStripSides`); the shore distances
+move with it, so shore effects still read 0 at the real waterline. Lab ws
+(Cambridge bow-crew-midday): the kerb is gone from the middle distance
+outward; GPU equal (2.81/2.82, 2.48/2.48, phone-low 1.54/1.52 ms).
+Open: a short stretch nearest the camera keeps a thinner band even with a
+6 m skirt, so something else (bank and water edges sampled at different
+rows on a bend, or the bank set back there) leaves a gap; not found yet.
+The lake polygon's shore (`lakeShore.ts`) has the same lift and is not
+changed. A 2 m skirt keeps the waterline within 2 m where a falling
+relief takes the bank's first metres below the water.
