@@ -4878,3 +4878,8 @@ twig haze from 160 m to 450 m is unchanged, so a far wood does not vanish to
 sticks. Shadows still cast the full crown (as before). Lab wb (Cambridge,
 winter, every flag + `kit-ground-season`): bare trees with their limbs
 visible; GPU equal (3.94/3.93, 2.65/2.66, 2.49/2.49 ms).
+
+Rome (243) in winter, with and without `winter-bare` (lab wb-243): the stone
+pines and other evergreens keep their full green crowns; only the deciduous
+broadleaves thin to branches. Boston (61, sv-61) with every flag on: no new
+regional gaps found.
