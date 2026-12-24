@@ -5033,7 +5033,14 @@ the medium tier was the plan's first guess, never a measured limit.
 either the default or the CI config) "passes" all five tiers in under a
 second each: the ride falls back (`waitForRideOutcome` → 'fallback'), and a
 well-formed decline counts as a pass. A pacing result is real only when each
-tier takes its ~90 s; check the durations before quoting one. A headed run
-from a background session failed to launch (each test 2 ms). The 123-flag
-set's pacing after today's tier moves is therefore unmeasured; the last real
-run is pace30 (61 flags, 5/5). Run it headed on the laptop's desktop session.
+tier takes its ~90 s; check the durations before quoting one. The cause is
+the missing `--use-angle=vulkan` (the lab passes it, the spec does not):
+
+    VITE_GFX_FEATURES=<flags> PW_LOCAL_CHROME=/usr/bin/chromium \
+      PW_EXTRA_CHROME_ARGS="--use-angle=vulkan" npx playwright test \
+      --config=playwright/playwright.config.ci.ts --workers=1 \
+      playwright/tests/webgpu-frame-pacing.spec.ts
+
+(a headed run does not launch from a background session). With it, all 123
+flags (spec-all17, after today's tier moves), pace31: 5/5, each tier rowing
+its full 1.6 min.
