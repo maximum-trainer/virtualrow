@@ -4901,3 +4901,19 @@ rows on a bend, or the bank set back there) leaves a gap; not found yet.
 The lake polygon's shore (`lakeShore.ts`) has the same lift and is not
 changed. A 2 m skirt keeps the waterline within 2 m where a falling
 relief takes the bank's first metres below the water.
+
+### `bank-lip` (2026-12-24, bl) — the near stretch of the kerb
+
+The stretch `water-skirt` left near the camera is not a gap: with the bank
+skipped it sits on the water, in front of the bank. It is the water beside
+the bank mirroring sky, because its reflected ray passes under the lifted
+bank's lip, where a real bank has a face down into the water. Under the flag
+the bank strip gets one more column per row (`lipMetres`, `BANK_LIP_METRES`
+0.5 m): a face from the bank's edge down below the water, 5 cm into the land
+so its triangles stand off the water footprint, shore distance 0 (wet
+earth). The water now mirrors it; it also closes the direct-view gap on its
+own. The shadow-depth bank is unchanged. Lab bl (Cambridge, none / skirt /
+lip / both): the kerb becomes a thin earth edge; both flags together leave
+only a hairline nearest the camera. GPU equal (bow 2.81/2.83/2.82/2.82,
+canal 2.48/2.46/2.49/2.47, phone-low 1.53/1.53/1.51/1.53 ms). Proposed with
+`water-skirt` as a pair.

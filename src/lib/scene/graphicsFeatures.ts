@@ -114,6 +114,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'kit-ground-season',
   'winter-bare',
   'water-skirt',
+  'bank-lip',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -710,6 +711,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'bank-lip': {
+    minTier: 'low',
+    phase: 1,
+    status: 'experimental',
+    summary: 'The bank meets the water with a short face the water mirrors as a dark line, not a pale kerb of sky right along the shore',
+  },
   'water-skirt': {
     minTier: 'low',
     phase: 1,
@@ -1045,6 +1052,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'kit-ground-season': partial['kit-ground-season'] === true,
   'winter-bare': partial['winter-bare'] === true,
   'water-skirt': partial['water-skirt'] === true,
+  'bank-lip': partial['bank-lip'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
