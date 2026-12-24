@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isCardGroundMaterial, type GlbPrimitive } from '../../../scenery/glbLoader';
 import { LEAF_CODE_EVERGREEN } from '../../../scenery/vegetationPalette';
-import { LEAF_ROLE_CARD_GROUND, mergeSceneryPrimitives, TIER_F_ROCK_GAIN, tierFLook } from '../sceneryMeshBuffers';
+import { CARD_CORE_SHADE, LEAF_ROLE_CARD_CORE, LEAF_ROLE_CARD_GROUND, mergeSceneryPrimitives, TIER_F_ROCK_GAIN, tierFLook } from '../sceneryMeshBuffers';
 import { sceneryLookFor } from '../sceneryFolder';
 
 // `card-ground` — the reed fringe's kept sedge mat (a `ground-<n>` material)
@@ -38,5 +38,35 @@ describe('card-ground', () => {
     expect(sceneryLookFor('tier-f', false, 'f03-bank-reed-margin', false, true)).toBe('tier-f-ground');
     expect(sceneryLookFor('tier-f', false, 'f03-bank-reed-margin', false, false)).toBe('tier-f');
     expect(sceneryLookFor('tier-e', false, 'e01-london-plane', false, true)).toBe('vegetation');
+  });
+});
+
+// `card-core-shade` — a card strip's solid core (`leaf:core`) stays the dark
+// inside of its canopy, not lifted to the cards' brightness.
+describe('card-core-shade', () => {
+  const core: GlbPrimitive = {
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    indices: new Uint32Array([0, 1, 2]),
+    baseColor: [0.019, 0.051, 0.023, 1],
+    leafRole: 'leaf',
+    cardCore: true,
+  };
+
+  it('tags the core, shades it under the flag only, and keeps it a leaf', () => {
+    const merged = mergeSceneryPrimitives([core]);
+    expect([...merged.leafRoles]).toEqual([LEAF_ROLE_CARD_CORE, LEAF_ROLE_CARD_CORE, LEAF_ROLE_CARD_CORE]);
+    const off = tierFLook(merged.colors, merged.uvs, merged.leafRoles, false, false, false);
+    const on = tierFLook(merged.colors, merged.uvs, merged.leafRoles, false, false, true);
+    expect(on.colors[1]).toBeCloseTo(off.colors[1]! * CARD_CORE_SHADE, 6);
+    expect(on.uvs[2]).toBe(off.uvs[2]);
+    expect(CARD_CORE_SHADE).toBeGreaterThan(0.25);
+    expect(CARD_CORE_SHADE).toBeLessThan(0.7);
+  });
+
+  it('picks the core look with the flag, beside card-ground', () => {
+    expect(sceneryLookFor('tier-f', false, 'f45-treeline-strip', false, false, true)).toBe('tier-f-core');
+    expect(sceneryLookFor('tier-f', false, 'f45-treeline-strip', false, true, true)).toBe('tier-f-ground-core');
+    expect(sceneryLookFor('tier-f', false, 'f45-treeline-strip', false, true, false)).toBe('tier-f-ground');
   });
 });

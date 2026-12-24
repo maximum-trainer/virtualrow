@@ -217,6 +217,8 @@ export interface SceneryLoaderDeps {
   rampTurf?: boolean | undefined;
   /** `card-ground` — the reed fringe's sedge mat lit as ground. */
   cardGround?: boolean | undefined;
+  /** `card-core-shade` — a card strip's core darker than its cards. */
+  coreShade?: boolean | undefined;
   /** `baked-ao` — hand the kit's baked per-vertex AO (#1040) to the pass. */
   bakedAo?: boolean | undefined;
   /** `kit-textured` — the authored kit buildings sample the material atlas. */
@@ -432,7 +434,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const dir = assetDirFor(base);
     const url = assetUrl(`/assets/${dir}/${base}.glb`);
     const folder = sceneryFolderFor(base);
-    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true, deps.cardGround === true);
+    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true, deps.cardGround === true, deps.coreShade === true);
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
     // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf

@@ -110,6 +110,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'woodland-stands',
   'treeline-variants',
   'townscape-variants',
+  'card-core-shade',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -706,6 +707,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'card-core-shade': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'The treeline and wooded-hill card strips keep a dark canopy inside, not light domes under dark blotches',
+  },
   'townscape-variants': {
     minTier: 'basic',
     phase: 2,
@@ -1013,6 +1020,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'woodland-stands': partial['woodland-stands'] === true,
   'treeline-variants': partial['treeline-variants'] === true,
   'townscape-variants': partial['townscape-variants'] === true,
+  'card-core-shade': partial['card-core-shade'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
