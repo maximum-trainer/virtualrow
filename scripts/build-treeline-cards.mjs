@@ -61,14 +61,19 @@ const srgbToLinear = (hex) =>
  * mixed size at uneven spacing reaching down into an understorey of
  * half-buried mounds.
  */
-export const stripShapes = (seed = 145) => {
+export const stripShapes = (seed = 145, { emergent = 0.15, tall = 14.5, top: [top0, top1] = [8.5, 13.0], gap = 0 } = {}) => {
   const r = rng(seed);
   const u = (a, b) => a + (b - a) * r();
   const shapes = [];
   for (let x = -HALF_LENGTH; x < HALF_LENGTH; ) {
     const rx = u(2.6, 4.3);
     const rd = u(2.0, 2.7);
-    const top = r() < 0.15 ? 14.5 : u(8.5, 13.0);
+    // `treeline-variants`: a gap in the canopy down to the understorey.
+    if (gap > 0 && r() < gap) {
+      x += u(0.9, 1.4) * rx;
+      continue;
+    }
+    const top = r() < emergent ? tall : u(top0, top1);
     const ry = Math.max(u(3.0, 4.8), (top - 4.0) / 2);
     const z = (r() * 2 - 1) * (HALF_DEPTH - rd);
     shapes.push({ kind: 'crown', centre: [x, top - ry, z], radii: [rx, ry, rd] });
@@ -268,16 +273,33 @@ export const buildCardRung = async (rung, { id, shapes, cardShapes = shapes, gre
   return { bytes: withJson(glb, json), cards: cards.length, triangles: coreTris + cards.length * CARD_TRIANGLES };
 };
 
-const buildRung = (rung) => buildCardRung(rung, { id: ID, shapes: stripShapes(), greens: GREENS, shade: SHADE });
+/**
+ * `treeline-variants` — two more strips beside the first, so a far shore is
+ * not one 100 m run repeated: a taller, raggeder wood edge with more
+ * emergent crowns, and a lower one with gaps down to the understorey.
+ * Same extent, rungs and greens.
+ */
+export const STRIP_VARIANTS = {
+  [ID]: { seed: 145, cardSeed: 7, shape: {} },
+  [`${ID}-b`]: { seed: 245, cardSeed: 17, shape: { emergent: 0.32, tall: 15.5, top: [9.5, 14.0] } },
+  [`${ID}-c`]: { seed: 345, cardSeed: 27, shape: { emergent: 0.05, top: [6.5, 10.5], gap: 0.14 } },
+};
+
+const buildRung = (rung, id = ID) => {
+  const v = STRIP_VARIANTS[id];
+  return buildCardRung(rung, { id, shapes: stripShapes(v.seed, v.shape), greens: GREENS, shade: SHADE, cardSeed: v.cardSeed });
+};
 
 const main = async () => {
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
   fs.mkdirSync(OUT, { recursive: true });
-  for (const [suffix, rung] of Object.entries(RUNGS)) {
-    const { bytes, cards, triangles } = await buildRung(rung);
-    fs.writeFileSync(path.join(OUT, `${ID}${suffix}.glb`), bytes);
-    console.log(`${ID}${suffix}`.padEnd(30), `${cards} cards`.padStart(12), `${triangles} tris`.padStart(12), `${bytes.length} B`);
+  for (const id of Object.keys(STRIP_VARIANTS)) {
+    for (const [suffix, rung] of Object.entries(RUNGS)) {
+      const { bytes, cards, triangles } = await buildRung(rung, id);
+      fs.writeFileSync(path.join(OUT, `${id}${suffix}.glb`), bytes);
+      console.log(`${id}${suffix}`.padEnd(32), `${cards} cards`.padStart(12), `${triangles} tris`.padStart(12), `${bytes.length} B`);
+    }
   }
 };
 

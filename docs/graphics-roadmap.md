@@ -4776,3 +4776,23 @@ stand near the camera. Reverted. The domes themselves are the strip's
 recipe (`f45` in scripts/scenery_kit/tier_f.py); a second and third strip
 recipe, picked by position as `margin-variants` does, would vary the
 silhouette at no draw cost and is the better route if this is taken up.
+
+### `treeline-variants` (2026-12-24, tvr)
+
+The better route the `treeline-variety` trial pointed to. The card
+treeline builder (`scripts/build-treeline-cards.mjs`) now builds two more
+strips from the same recipe with other seeds and shape settings
+(`STRIP_VARIANTS`): `-b` a taller, raggeder wood edge (a third of its
+crowns emergent, to 15.5 m), `-c` a lower edge (6.5-10.5 m) with gaps down
+to the understorey. Same extent, rungs (base, LOD1, HQ) and greens;
+`build-scenery-far.mjs --strips` gives each its far rung and ridge. They
+ship only in `backdrop/treeline-cards/`, so the route picks them
+(`treelineVariantAt`, a third each by position) only with `treeline-cards`
+on. `treelineBaseId` lets each stand in for the first for its footprint,
+manifest rungs, far distances and backdrop draw distance.
+
+Lab tvr (237 Seattle, 171 Cambridge; three shots): 238 identical strips →
+76 / 78 / 84; Seattle's far shore rises to a ragged stretch and drops to a
+low, gapped one instead of one even run of domes. GPU p50 equal (±0.01 ms):
+the same instance count over three meshes of the same size. Download: six
+card rungs (~1.6 MB) and four far rungs, fetched only where the flag is on.

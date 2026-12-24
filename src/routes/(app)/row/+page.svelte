@@ -360,6 +360,8 @@
     bankFooting: graphicsFlags()['bank-footing'],
     marginVariants: graphicsFlags()['margin-variants'],
     woodlandStands: graphicsFlags()['woodland-stands'],
+    // Served only from the card treeline's folder.
+    treelineVariants: graphicsFlags()['treeline-variants'] && graphicsFlags()['treeline-cards'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

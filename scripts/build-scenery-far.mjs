@@ -290,6 +290,9 @@ export const STRIP_FAR_FILES = [
   'backdrop/treeline/f45-treeline-strip',
   'backdrop/treeline-cards/f45-treeline-strip',
   'scenery/tier-f/f45-treeline-strip',
+  // `treeline-variants` — the card strip's other two (scripts/build-treeline-cards.mjs).
+  'backdrop/treeline-cards/f45-treeline-strip-b',
+  'backdrop/treeline-cards/f45-treeline-strip-c',
 ];
 
 /**

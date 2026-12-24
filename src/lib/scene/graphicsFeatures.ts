@@ -108,6 +108,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'margin-variants',
   'card-ground',
   'woodland-stands',
+  'treeline-variants',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -704,6 +705,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'treeline-variants': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Three treeline strips (a ragged edge, a lower one with gaps) picked by position, not one 100 m strip repeated along every far shore; with treeline-cards',
+  },
   'woodland-stands': {
     minTier: 'basic',
     phase: 2,
@@ -997,6 +1004,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'margin-variants': partial['margin-variants'] === true,
   'card-ground': partial['card-ground'] === true,
   'woodland-stands': partial['woodland-stands'] === true,
+  'treeline-variants': partial['treeline-variants'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

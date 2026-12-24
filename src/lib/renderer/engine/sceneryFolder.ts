@@ -5,6 +5,7 @@
  */
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
 import { terraceOf } from '../../scenery/osmTerraces';
+import { TREELINE_VARIANT_IDS } from '../../scenery/treelinePlan';
 
 const GENERATED = /^r-(\d+)-/;
 
@@ -42,6 +43,8 @@ export const RIDGE_IDS: ReadonlySet<string> = new Set(['f46-hill-ridge-far', 'f1
  * kit treeline's own triangle count.
  */
 export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip']);
+/** `treeline-variants` — the card strip's other two, built only as cards (scripts/build-treeline-cards.mjs). */
+export const TREELINE_CARD_VARIANT_IDS: ReadonlySet<string> = new Set(TREELINE_VARIANT_IDS);
 
 /**
  * `kit-woodhill` — the wooded hillside rebuilt as a hill under a wood
@@ -113,7 +116,7 @@ export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
  * strip keeps its crowns.
  */
 export const ownFarSuffix = (id: string, dir: string, ridge: boolean): '.far' | '.far-ridge' =>
-  ridge && id === 'f45-treeline-strip' && dir.startsWith('backdrop/') ? '.far-ridge' : '.far';
+  ridge && (TREELINE_IDS.has(id) || TREELINE_CARD_VARIANT_IDS.has(id)) && dir.startsWith('backdrop/') ? '.far-ridge' : '.far';
 
 export const farRungSuffix = (dir: string, farCards: boolean): '.far' | '.far-cards' =>
   farCards && dir === 'flora/tree-cards' ? '.far-cards' : '.far';
@@ -141,7 +144,7 @@ export const sceneryAssetDirFor = (
   if (facades && id.startsWith('d-osm-')) return 'buildings/facades';
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
   // `treeline-cards`: leaf cards over solid cores (scripts/build-treeline-cards.mjs).
-  if (treeline === 'cards' && TREELINE_IDS.has(id)) return 'backdrop/treeline-cards';
+  if (treeline === 'cards' && (TREELINE_IDS.has(id) || TREELINE_CARD_VARIANT_IDS.has(id))) return 'backdrop/treeline-cards';
   if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   // `woodhill-cards`: leaf cards over solid cores (scripts/build-woodhill-cards.mjs).
   if (woodhill === 'cards' && WOODHILL_IDS.has(id)) return 'backdrop/woodhill-cards';

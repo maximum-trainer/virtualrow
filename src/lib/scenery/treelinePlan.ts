@@ -11,6 +11,27 @@ import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService'
 import { visitNearSegments } from './courseIndex';
 
 export const TREELINE_MODEL_ID = 'f45-treeline-strip';
+
+/**
+ * `treeline-variants` — the card strip's other two (scripts/build-treeline-cards.mjs:
+ * a taller, raggeder edge and a lower one with gaps), served only from
+ * `backdrop/treeline-cards/`. Same extent and rungs as the first.
+ */
+export const TREELINE_VARIANT_IDS = [`${TREELINE_MODEL_ID}-b`, `${TREELINE_MODEL_ID}-c`] as const;
+
+/** `treeline-variants` — the strip a variant stands in for (its footprint, rungs and draw distances); any other id itself. */
+export const treelineBaseId = (id: string): string =>
+  TREELINE_VARIANT_IDS.some((v) => v === id) ? TREELINE_MODEL_ID : id;
+
+/**
+ * `treeline-variants` — the strip that stands at (x, z): one of the three,
+ * by position, so a far shore is not one 100 m run repeated. Pure.
+ */
+export const treelineVariantAt = (x: number, z: number): string => {
+  const s = Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233) * 43758.5453;
+  const k = Math.floor((s - Math.floor(s)) * 3);
+  return k === 0 ? TREELINE_MODEL_ID : TREELINE_VARIANT_IDS[k - 1] ?? TREELINE_MODEL_ID;
+};
 /** The strip's authored length along its local X, metres. */
 export const TREELINE_STRIP_M = 100;
 /** A last piece shorter than this along a chain gets no strip of its own. */
