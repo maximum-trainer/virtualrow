@@ -546,7 +546,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'regional-trees': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The kit trees follow the course\'s climate: olive and stone pine on the Mediterranean, live oak and palm in the American south, birch in the north, beech and lime in central Europe',
   },
   'shore-treeline': {
@@ -788,7 +788,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'regional-hedgerows': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The trees in the bridge embankments\' hedgerows and scrub are the region\'s (olive and stone pine, birch and spruce, ...), not always English oak, maple and birch',
   },
   'bank-atlas-soft': {
@@ -806,7 +806,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'garden-boundaries': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A hedge, picket fence, wall or paling fence between each riverside home and the water, by region',
   },
   'treeline-ridge': {
@@ -818,19 +818,19 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'regional-reeds': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: "The waterline fringe grows the region's plants: giant cane in the Mediterranean, cattails in North America, papyrus in the tropics, tussock sedge in Australia",
   },
   'regional-roofs': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: "The commonest mapped homes stand under their region's roof forms (hip, low wide-eaved, steep with dormers, gambrel, gable) instead of one gable everywhere",
   },
   'building-variety': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Neighbouring mapped buildings of one kit model are no longer clones: about half stand end for end (chimney and door on the other side) and a height the map does not give varies by up to 12 %',
   },
   'regional-buildings': {
