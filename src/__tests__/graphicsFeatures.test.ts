@@ -174,7 +174,8 @@ describe('resolveGraphicsFeatures', () => {
 describe('graduated defaults (group 1 of the proposal)', () => {
   it('turns each ready flag on from its minTier and never below it', () => {
     const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
-    expect(ready.length).toBe(19);
+    // regional group (2026-12-24): building-variety, regional-roofs, regional-reeds, regional-trees, regional-hedgerows, garden-boundaries.
+    expect(ready.length).toBe(25);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
