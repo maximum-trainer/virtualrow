@@ -752,37 +752,37 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'card-core-shade': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The treeline and wooded-hill card strips keep a dark canopy inside, not light domes under dark blotches',
   },
   'townscape-variants': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The low town across the water in three streets (a leafy suburb, a close terrace) picked by position, not one repeated',
   },
   'treeline-variants': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Three treeline strips (a ragged edge, a lower one with gaps) picked by position, not one 100 m strip repeated along every far shore; with treeline-cards',
   },
   'woodland-stands': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Woods grow their species in stands, not one of each in turn; park trees stand in groups with lawn between',
   },
   'card-ground': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The reed fringe\'s ground mat lit and dried as the bank, not as leaves (no lime waterline strip)',
   },
   'margin-variants': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The grass margin along the waterline in three lies (even, tussocks, low with tall stalks), not one strip repeated every few metres',
   },
   'regional-hedgerows': {
@@ -812,7 +812,7 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'treeline-ridge': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Distant treelines draw as one wood edge whose top follows the crowns, not a row of identical gumdrops',
   },
   'regional-reeds': {
