@@ -226,7 +226,9 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     summary: 'Vertex wind sway on leaf/bark materials, driven by the water state',
   },
   'foliage-cards': {
-    minTier: 'high',
+    // +0.23 ms on desktop high (the plant count near a bridge), 0-0.05 ms on
+    // the medium phone, none measurable on the low (docs/graphics-roadmap.md).
+    minTier: 'medium',
     phase: 2,
     status: 'experimental',
     summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
