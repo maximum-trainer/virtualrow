@@ -4763,3 +4763,16 @@ Test: the next tree along the bank is its own species 38 % of the time
 instead of 19 %, as many trees. Lab bs (171, 13): tree counts within 1 %,
 GPU p50 equal (±0.03 ms); Cambridge's banks read as runs of one crown
 shape.
+
+### Tried, not shipped: `treeline-variety` (2026-12-24, tv)
+
+Seattle's far shore (237) shows the near `f45-treeline-strip` pieces as one
+100 m run of identical domes repeated. A trial gave each strip its own
+height (0.72-1.3), length (1-1.15) and an end-for-end turn by position.
+Lab tv (237, 171): the roofline rises and falls a little, but each strip is
+still its domes, so the gain is slight; and Cambridge's side-bank-overcast
+cost +0.13 ms GPU p50, repeatably (two runs each), where taller strips
+stand near the camera. Reverted. The domes themselves are the strip's
+recipe (`f45` in scripts/scenery_kit/tier_f.py); a second and third strip
+recipe, picked by position as `margin-variants` does, would vary the
+silhouette at no draw cost and is the better route if this is taken up.
