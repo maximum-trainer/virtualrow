@@ -722,19 +722,19 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'shore-fill-edge': {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A shingle or sand shelf and the reed margin stay at the waterline, not scattered up the bank as flat pale slabs on the grass',
   },
   'bank-lip': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The bank meets the water with a short face the water mirrors as a dark line, not a pale kerb of sky right along the shore',
   },
   'water-skirt': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The river reaches under the bank, so a low camera no longer sees a pale kerb of empty background through the gap under the bank\'s lip',
   },
   'winter-bare': {
@@ -794,13 +794,13 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
   'bank-atlas-soft': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Bank grass texture as soft, seamless patches instead of a checkerboard of hard 1.2 m squares and a grid of dark stamps',
   },
   'bank-footing': {
     minTier: 'basic',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Riverside buildings stand on the bank\'s rise instead of sunk metres into it',
   },
   'garden-boundaries': {
