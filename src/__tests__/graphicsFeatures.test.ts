@@ -178,7 +178,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // landscape variety group (2026-12-24): treeline-ridge, treeline-variants, townscape-variants, woodland-stands, margin-variants, card-core-shade, card-ground.
     // bank and water edge group (2026-12-24): bank-footing, bank-atlas-soft, shore-fill-edge, water-skirt, bank-lip.
     // season group (2026-12-24): kit-ground-season, winter-bare.
-    expect(ready.length).toBe(39);
+    // building look group (2026-12-24): regional-buildings, kit-facades, kit-textured, kit-weathering.
+    expect(ready.length).toBe(43);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
