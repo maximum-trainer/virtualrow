@@ -137,3 +137,53 @@ describe('planWoodlandTrees (#764 FR5)', () => {
     expect(plan([wood(rect(50, 400, -100, 100))], { density: 0 })).toEqual([]);
   });
 });
+
+// `woodland-stands` — a wood grows its species in stands, not one tree of
+// each in turn; a park's trees stand in groups with open lawn between.
+describe('planWoodlandTrees (woodland-stands)', () => {
+  const species = ['e04-english-oak', 'e16-european-beech', 'e06-white-birch', 'e18-lime-linden'];
+  // How often a tree's nearest neighbour is the same species.
+  const sameNeighbour = (trees: ReturnType<typeof planWoodlandTrees>): number => {
+    let same = 0;
+    for (const t of trees) {
+      let best = Infinity;
+      let id = '';
+      for (const u of trees) {
+        if (u === t) continue;
+        const d = (u.x - t.x) ** 2 + (u.z - t.z) ** 2;
+        if (d < best) { best = d; id = u.id; }
+      }
+      if (id === t.id) same += 1;
+    }
+    return same / trees.length;
+  };
+  // Mean distance to the nearest neighbour.
+  const nearest = (trees: ReturnType<typeof planWoodlandTrees>): number =>
+    trees.reduce((s, t) => s + Math.min(...trees.filter((u) => u !== t).map((u) => Math.hypot(u.x - t.x, u.z - t.z))), 0) / trees.length;
+
+  it('plants a wood\'s species in stands, as many trees and every species still there', () => {
+    const area = [wood(rect(100, 500, -600, 600))];
+    const mixed = plan(area, { regionTrees: species });
+    const stands = plan(area, { regionTrees: species, woodlandStands: true });
+    expect(stands.length).toBe(mixed.length);
+    expect(sameNeighbour(mixed)).toBeLessThan(0.4);
+    expect(sameNeighbour(stands)).toBeGreaterThan(0.55);
+    expect(new Set(stands.map((t) => t.id)).size).toBe(species.length);
+  });
+
+  it('groups a park\'s trees, as many of them, with glades between', () => {
+    const area = [wood(rect(100, 600, -800, 800), { kind: 'park' })];
+    const even = plan(area, { regionTrees: species });
+    const grouped = plan(area, { regionTrees: species, woodlandStands: true });
+    expect(grouped.length).toBeGreaterThan(0.9 * even.length);
+    expect(grouped.length).toBeLessThanOrEqual(1.05 * even.length);
+    expect(nearest(grouped)).toBeLessThan(0.75 * nearest(even));
+    // Not on top of one another.
+    expect(Math.min(...grouped.map((t) => Math.min(...grouped.filter((u) => u !== t).map((u) => Math.hypot(u.x - t.x, u.z - t.z)))))).toBeGreaterThan(4);
+  });
+
+  it('is the same plan for the same wood', () => {
+    const area = [wood(rect(100, 500, -600, 600), { kind: 'park' })];
+    expect(plan(area, { regionTrees: species, woodlandStands: true })).toEqual(plan(area, { regionTrees: species, woodlandStands: true }));
+  });
+});

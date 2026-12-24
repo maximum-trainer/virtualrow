@@ -503,6 +503,8 @@ export interface EngineRouteOptions {
   bankFooting?: boolean;
   /** `margin-variants` — the grass margin in three lies, not one strip repeated (`scenery/marginVariants.ts`). */
   marginVariants?: boolean;
+  /** `woodland-stands` — woods in stands of a species, park trees in groups (`scenery/woodlandTreePlan.ts`). */
+  woodlandStands?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1007,6 +1009,7 @@ export function* engineRouteSteps(
       // two routes plant visibly different ones (seeded jitter + density).
       routeId: route.id,
       climate,
+      woodlandStands: options.woodlandStands === true,
     });
     // #886 FR3 — stand each tree on the real ground: the DEM sample at (x, z),
     // raised to any kit landform the plan put over that spot so a tree on a
@@ -1291,6 +1294,7 @@ interface EngineRouteCacheEntry {
   gardenBoundaries: boolean;
   bankFooting: boolean;
   marginVariants: boolean;
+  woodlandStands: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1320,6 +1324,7 @@ interface EngineRouteKey {
   gardenBoundaries: boolean;
   bankFooting: boolean;
   marginVariants: boolean;
+  woodlandStands: boolean;
 }
 
 const engineRouteKey = (
@@ -1353,6 +1358,7 @@ const engineRouteKey = (
   gardenBoundaries: options.gardenBoundaries === true,
   bankFooting: options.bankFooting === true,
   marginVariants: options.marginVariants === true,
+  woodlandStands: options.woodlandStands === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1381,7 +1387,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.regionalReeds === key.regionalReeds &&
       e.gardenBoundaries === key.gardenBoundaries &&
       e.bankFooting === key.bankFooting &&
-      e.marginVariants === key.marginVariants,
+      e.marginVariants === key.marginVariants &&
+      e.woodlandStands === key.woodlandStands,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1403,6 +1410,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   gardenBoundaries: key.gardenBoundaries,
   bankFooting: key.bankFooting,
   marginVariants: key.marginVariants,
+  woodlandStands: key.woodlandStands,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

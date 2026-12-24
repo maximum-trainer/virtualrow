@@ -4734,3 +4734,23 @@ uv.z 0), so `bank-detail` and `ground-climate` reach it.
 Lab cg (243, 171; three shots each, all flags): Rome's strip becomes the
 bank's dry olive; Cambridge's green bank is barely changed. GPU p50 equal
 (within 0.02 ms).
+
+### `woodland-stands` (2026-12-24, ws)
+
+`planWoodlandTrees` picked each tree's species alone, so a mapped wood was
+one of each species in turn (salt and pepper), and a park's trees stood on
+an even jittered grid. Under the flag a wood grows in stands: each 64 m
+patch has a leading species that 75 % of its trees take (`STAND_M`,
+`STAND_LEAD`), every species of the climate still present. A park's or
+cemetery's trees are drawn 55 % of the way towards a point of their 3 x 3
+cell block (`PARK_GROUP_PULL`), so they stand in groups with lawn between;
+a tree within 6 m of one already in its group is left out. Same trees in
+the same place every session.
+
+Tests: nearest-neighbour same-species share rises from under 0.4 to over
+0.55; park mean nearest-neighbour distance falls below 0.75 of the grid's,
+count within 10 %. Lab ws (124 Hamburg, 171 Cambridge; three shots): tree
+counts within 1 % (3762 → 3760, 1103 → 1112), GPU p50 equal (±0.03 ms).
+Visible in the middle distance: Cambridge's woods in stands of one crown
+shape, Hamburg's far parks in clumps instead of a row of single trees.
+The near bank trees are another planner and unchanged.
