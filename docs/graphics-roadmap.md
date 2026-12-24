@@ -4754,3 +4754,12 @@ counts within 1 % (3762 → 3760, 1103 → 1112), GPU p50 equal (±0.03 ms).
 Visible in the middle distance: Cambridge's woods in stands of one crown
 shape, Hamburg's far parks in clumps instead of a row of single trees.
 The near bank trees are another planner and unchanged.
+
+`woodland-stands` on the bank (bs): the bank's kit trees (station trees
+and the leaning waterline trees) were also one of each in turn. They stand
+20-60 m apart in a line, so a 64 m stand held one or two; the bank's
+stands are 240 m (`BANK_STAND_M`, through the shared `standSpecies`).
+Test: the next tree along the bank is its own species 38 % of the time
+instead of 19 %, as many trees. Lab bs (171, 13): tree counts within 1 %,
+GPU p50 equal (±0.03 ms); Cambridge's banks read as runs of one crown
+shape.
