@@ -4611,3 +4611,27 @@ past the strip moves. The garden boundaries use the same helper.
 
 Lab bf (courses 1, 13): Boston's houses rise out of the bank with doors and
 windows; Brno's flat lake shore is unchanged. GPU p50 within 0.01 ms.
+
+### `bank-atlas-soft` — the bank's grass without a checkerboard (2026-12-24, sa)
+
+On Boston's 2 m bank (course 1, now in view with `bank-footing`), the grass
+read as a diagonal checkerboard of hard squares with small dark rectangles
+set in a grid. Both come from the hand-painted bank atlas
+(`src/lib/scenery/bankAtlas.ts`): the grass tile's patch noise was one
+random tone per 6-pixel block with no interpolation (1.2 m hard squares at
+the bank's 12.5 m tile), and its "clumps" were a dark 3-px stamp every
+32 px (a 0.6 m rectangle every 6 m). Nothing past them (biome tints,
+`bank-detail`, `ground-photo`) hid the edges; the lab confirmed the pattern
+with each of those off and on.
+
+With the flag the atlas paints smooth tiles instead: two octaves of value
+noise that wraps inside each half (so the tile has no seam), the per-texel
+grain kept, and dark tufts where a third noise peaks, at irregular places.
+Same mean tone and hue, so `grassMean` and the far ground are unchanged; the
+earth half loses its ruled cracks the same way. Tested: block edges step no
+more than the texels between them (the old tile's step 1.3× more), and the
+wrap column steps like any other.
+
+Lab sa (courses 1, 171): Boston's slope reads as soft patches and clumps;
+Cambridge's flatter banks change little. GPU p50 identical (a one-off
+128 × 128 texture).
