@@ -180,7 +180,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // season group (2026-12-24): kit-ground-season, winter-bare.
     // building look group (2026-12-24): regional-buildings, kit-facades, kit-textured, kit-weathering.
     // card tree group (2026-12-24): foliage-cards, treeline-cards.
-    expect(ready.length).toBe(45);
+    // older candidates (2026-12-24): bank-ashore, venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth, ring-townscape, skyline-heights, landmark-kit.
+    expect(ready.length).toBe(54);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
