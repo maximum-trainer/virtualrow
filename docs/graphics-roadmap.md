@@ -5138,3 +5138,7 @@ Free and visible: `baked-ao` (shaded crown interiors), `bank-fringe`,
 `leaf-photo`, `bank-grass`; `sprite-trees-off` saves 0.25 ms with no loss in
 view. `osm-terraces`, `embankment-scrub` and `embankment-hedges` buy their
 change dearly here.
+
+Graduated from that table (owner's decision): `baked-ao`, `bank-fringe`,
+`leaf-photo`, `bank-grass`, `sprite-trees-off`. 96 ready flags. Frame pacing
+against an own preview on port 5180 (BASE_URL), real 90 s rows: 5/5 (pace35).
