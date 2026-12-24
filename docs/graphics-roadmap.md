@@ -4831,3 +4831,17 @@ change by itself); under the flag the look keeps it at `CARD_CORE_SHADE`
 Lab cc (243 focused on a ring strip; 237, 171 three shots): the near strip
 reads as leaves over shade, not blotches on domes; far treelines a little
 darker, which separates them from the land. GPU p50 equal (±0.02 ms).
+
+### Finding for the water work (#1600-#1602): a sky band at the shore (2026-12-24, wl)
+
+Cambridge bow-crew-midday shows a pale, kerb-like band along both banks at
+the waterline. Bisecting the flags (wl, wl0: none, either half, and
+without `shore-foam-soft`, `water-shoreline`, `bank-berm`) found it in the
+base scene, every flag off. Its colour (~158,173,184) is the sky's: it is
+the water's first metre or so off the bank reflecting sky, where the
+reflected ray should meet the bank (lifted 0.1 m, then rising) but the
+screen-space reflection misses that low edge and falls back to the sky
+colour. A real bank darkens the water beside it. Left for the water owners
+(it is in the water pass): an occlusion term that pulls the reflection
+toward the bank's colour within ~1-2 m of the shore, or a sky-fallback
+that knows the bank is there, would remove it. Not changed here.
