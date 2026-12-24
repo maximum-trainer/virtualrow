@@ -97,6 +97,9 @@ export const sceneryShadowDistanceFor = (id: string): number => {
  */
 export const BACKDROP_STRIP_IDS: ReadonlySet<string> = new Set([
   'f45-treeline-strip',
+  // `treeline-variants`
+  'f45-treeline-strip-b',
+  'f45-treeline-strip-c',
   'f46-hill-ridge-far',
   'f47-skyline-strip',
   'f50-townscape-strip',

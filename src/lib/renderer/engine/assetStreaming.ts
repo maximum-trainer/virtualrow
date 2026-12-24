@@ -14,7 +14,7 @@
 
 import { lod1Wanted } from '../plan/lifeLod';
 import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
-import { TREELINE_MODEL_ID } from '../../scenery/treelinePlan';
+import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
@@ -274,12 +274,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const drawDistanceFor = rules.drawFor;
   /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
   const ownFarWanted = (id: string, dir: string): boolean =>
-    (deps.treelineFar === true && id === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
+    (deps.treelineFar === true && treelineBaseId(id) === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
   /** Where such a model's mesh hands over to its far rung, once the rung has loaded. */
   const ownFarDistances = (id: string, decoded: { far?: unknown }): { meshMetres: number; farMetres: number; farStartMetres: number } | null =>
-    decoded.far === undefined || !(id === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
+    decoded.far === undefined || !(treelineBaseId(id) === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
       ? null
-      : id === TREELINE_MODEL_ID
+      : treelineBaseId(id) === TREELINE_MODEL_ID
         ? treelineFarDistances(deps.treelineFarNear === true)
         : // A terrace row switches where one of its houses would.
           buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
@@ -445,7 +445,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // the #287 host cap of ~20 to 503s and failed ids.
     const manifest = await loadSceneryManifest();
     // `osm-terraces` — a row of a kit building has the rungs its building has.
-    const entry = manifest?.models[base] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
+    const entry = manifest?.models[treelineBaseId(base)] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
     // `life-lod` — the figures and birds draw an LOD1 only with the flag on (`lod1Wanted`).
     const hasLod = !!entry?.lod1 && lod1Wanted(dir, deps.lifeLod === true);
     // #973 FR4 — HQ is loaded only on tiers whose cap enables it

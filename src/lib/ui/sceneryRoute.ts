@@ -33,6 +33,7 @@ import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, typ
 import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
+import { treelineVariantAt } from '../scenery/treelinePlan';
 import { bankFootingAt } from '../scenery/bankFooting';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
@@ -505,6 +506,8 @@ export interface EngineRouteOptions {
   marginVariants?: boolean;
   /** `woodland-stands` — woods in stands of a species, park trees in groups (`scenery/woodlandTreePlan.ts`). */
   woodlandStands?: boolean;
+  /** `treeline-variants` — the treeline strips one of three by position (`scenery/treelinePlan.ts`); needs `treeline-cards`, which serves them. */
+  treelineVariants?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -945,14 +948,17 @@ export function* engineRouteSteps(
     options.shoreTreeline === true,
   );
   if (fromLandscape && fromLandscape.treelines.length > 0) {
-    const strips: SceneryInstance[] = fromLandscape.treelines.map((t) => ({
-      position: [t.x, 0, t.z],
-      rotationY: t.yaw,
-      scale: ASSET_SCALE,
-    }));
-    const existing = sceneryGlbsResult.find((g) => g.id === fromLandscape.treelineModelId);
-    if (existing) existing.instances = [...existing.instances, ...strips];
-    else sceneryGlbsResult = [...sceneryGlbsResult, { id: fromLandscape.treelineModelId, instances: strips }];
+    // `treeline-variants` — each strip one of the card strip's three, by where it stands.
+    const byId = new Map<string, SceneryInstance[]>();
+    for (const t of fromLandscape.treelines) {
+      const id = options.treelineVariants === true ? treelineVariantAt(t.x, t.z) : fromLandscape.treelineModelId;
+      byId.set(id, [...(byId.get(id) ?? []), { position: [t.x, 0, t.z], rotationY: t.yaw, scale: ASSET_SCALE }]);
+    }
+    for (const [id, strips] of byId) {
+      const existing = sceneryGlbsResult.find((g) => g.id === id);
+      if (existing) existing.instances = [...existing.instances, ...strips];
+      else sceneryGlbsResult = [...sceneryGlbsResult, { id, instances: strips }];
+    }
   }
   // #763 — hills on the horizon where the real terrain has them (none without
   // elevation data, FR8).
@@ -1295,6 +1301,7 @@ interface EngineRouteCacheEntry {
   bankFooting: boolean;
   marginVariants: boolean;
   woodlandStands: boolean;
+  treelineVariants: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1325,6 +1332,7 @@ interface EngineRouteKey {
   bankFooting: boolean;
   marginVariants: boolean;
   woodlandStands: boolean;
+  treelineVariants: boolean;
 }
 
 const engineRouteKey = (
@@ -1359,6 +1367,7 @@ const engineRouteKey = (
   bankFooting: options.bankFooting === true,
   marginVariants: options.marginVariants === true,
   woodlandStands: options.woodlandStands === true,
+  treelineVariants: options.treelineVariants === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1388,7 +1397,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.gardenBoundaries === key.gardenBoundaries &&
       e.bankFooting === key.bankFooting &&
       e.marginVariants === key.marginVariants &&
-      e.woodlandStands === key.woodlandStands,
+      e.woodlandStands === key.woodlandStands &&
+      e.treelineVariants === key.treelineVariants,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1411,6 +1421,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   bankFooting: key.bankFooting,
   marginVariants: key.marginVariants,
   woodlandStands: key.woodlandStands,
+  treelineVariants: key.treelineVariants,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {

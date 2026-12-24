@@ -19,12 +19,13 @@
 import type { SceneryModelFootprint, SceneryManifest } from '../utils/sceneryManifest';
 import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
 import { terraceFootprint, terraceOf } from './osmTerraces';
+import { treelineBaseId } from './treelinePlan';
 
 export type FootprintLookup = (modelId: string) => SceneryModelFootprint | null;
 
 /** The generated footprint map, available synchronously at import time. */
 export const BUILT_IN_FOOTPRINT_LOOKUP: FootprintLookup = (modelId: string) => {
-  const own = SCENERY_FOOTPRINTS[modelId];
+  const own = SCENERY_FOOTPRINTS[modelId] ?? SCENERY_FOOTPRINTS[treelineBaseId(modelId)];
   if (own) return own;
   // `osm-terraces` — a row of a kit building has its footprint, n times as long.
   const row = terraceOf(modelId);
