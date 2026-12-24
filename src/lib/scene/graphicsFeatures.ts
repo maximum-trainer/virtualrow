@@ -102,6 +102,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'regional-reeds',
   'treeline-ridge',
   'garden-boundaries',
+  'bank-footing',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -698,6 +699,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'bank-footing': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Riverside buildings stand on the bank\'s rise instead of sunk metres into it',
+  },
   'garden-boundaries': {
     minTier: 'basic',
     phase: 2,
@@ -949,6 +956,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'regional-reeds': partial['regional-reeds'] === true,
   'treeline-ridge': partial['treeline-ridge'] === true,
   'garden-boundaries': partial['garden-boundaries'] === true,
+  'bank-footing': partial['bank-footing'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,

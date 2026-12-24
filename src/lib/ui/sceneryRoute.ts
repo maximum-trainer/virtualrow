@@ -32,7 +32,7 @@
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor } from '../scenery/treeClimate';
 import { regionalReedId } from '../scenery/regionalReeds';
 import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
-import { bankReliefRamp } from '../renderer/plan/bankRelief';
+import { bankFootingAt } from '../scenery/bankFooting';
 import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
@@ -496,6 +496,8 @@ export interface EngineRouteOptions {
   regionalReeds?: boolean;
   /** `garden-boundaries` — a hedge, fence or wall between each riverside home and the water (`scenery/gardenBoundaries.ts`). */
   gardenBoundaries?: boolean;
+  /** `bank-footing` — buildings on the drawn bank stand on its relief (`scenery/bankFooting.ts`). */
+  bankFooting?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
@@ -1103,8 +1105,19 @@ export function* engineRouteSteps(
       variety: options.buildingVariety === true,
       roofs: options.regionalRoofs === true ? routeClimate : null,
     });
+    // `bank-footing` — a building on the drawn bank stands on it, not 0 m under its rise.
+    const footing = course
+      ? bankFootingAt({ course, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) })
+      : null;
     for (const group of kitGroups) {
-      const instances = group.instances.map(kitInstanceInModelUnits);
+      const reach = footprintRadiusFor(group.id, BUILT_IN_FOOTPRINT_LOOKUP);
+      const instances = group.instances
+        .map((i) =>
+          options.bankFooting === true && footing
+            ? { ...i, position: [i.position[0], footing(i.position[0], i.position[2], reach * Math.max(...(i.scaleXZ ?? [1, 1]))), i.position[2]] as [number, number, number] }
+            : i,
+        )
+        .map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
       if (existing) existing.instances.push(...instances);
       else sceneryGlbsResult.push({ ...group, instances });
@@ -1116,10 +1129,9 @@ export function* engineRouteSteps(
           const radius = footprintRadiusFor(g.id, BUILT_IN_FOOTPRINT_LOOKUP);
           return g.instances.map((i) => ({ x: i.position[0], z: i.position[2], reach: radius * Math.max(...(i.scaleXZ ?? [1, 1])) }));
         });
-      // On the drawn bank, as the bank props stand (`bankReliefRamp`).
-      const terrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
+      // On the drawn bank (`bankFootingAt`), as the bank props stand.
       for (const b of planGardenBoundaries({ homes, course, halfWidthAt: waterHalfWidthAt, climate: routeClimate })) {
-        const y = getTerrainReliefForProgress(terrain, courseLengthM > 0 ? Math.min(1, b.along / courseLengthM) : 0) * bankReliefRamp(b.fromWater);
+        const y = footing ? footing(b.x, b.z) : 0;
         addKit(b.id, kitInstanceInModelUnits({ position: [b.x, y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
       }
     }
@@ -1270,6 +1282,7 @@ interface EngineRouteCacheEntry {
   regionalRoofs: boolean;
   regionalReeds: boolean;
   gardenBoundaries: boolean;
+  bankFooting: boolean;
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
@@ -1297,6 +1310,7 @@ interface EngineRouteKey {
   regionalRoofs: boolean;
   regionalReeds: boolean;
   gardenBoundaries: boolean;
+  bankFooting: boolean;
 }
 
 const engineRouteKey = (
@@ -1328,6 +1342,7 @@ const engineRouteKey = (
   regionalRoofs: options.regionalRoofs === true,
   regionalReeds: options.regionalReeds === true,
   gardenBoundaries: options.gardenBoundaries === true,
+  bankFooting: options.bankFooting === true,
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1354,7 +1369,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.buildingVariety === key.buildingVariety &&
       e.regionalRoofs === key.regionalRoofs &&
       e.regionalReeds === key.regionalReeds &&
-      e.gardenBoundaries === key.gardenBoundaries,
+      e.gardenBoundaries === key.gardenBoundaries &&
+      e.bankFooting === key.bankFooting,
   );
 
 const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
@@ -1374,6 +1390,7 @@ const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
   regionalRoofs: key.regionalRoofs,
   regionalReeds: key.regionalReeds,
   gardenBoundaries: key.gardenBoundaries,
+  bankFooting: key.bankFooting,
 });
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
