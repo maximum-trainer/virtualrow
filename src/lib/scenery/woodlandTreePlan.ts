@@ -107,9 +107,28 @@ export interface WoodlandTreeInput {
   routeId?: string | null;
   /** `regional-trees` — the course's climate: each wood plants its trees (`treeClimate.ts`). */
   climate?: TreeClimate | undefined;
+  /** `woodland-stands` — species in stands, park trees in groups (see {@link STAND_M}). */
+  woodlandStands?: boolean | undefined;
 }
 
-export const planWoodlandTrees = ({ features, course, density, regionTrees, max, routeId = null, climate }: WoodlandTreeInput): WoodlandTree[] => {
+/**
+ * `woodland-stands` — a wood is not one tree of each species in turn: it
+ * grows in stands, a beech wood here and birch there. Each patch of this
+ * size has a leading species that most of its trees take.
+ */
+export const STAND_M = 64;
+/** The share of a stand's trees that take its leading species. */
+export const STAND_LEAD = 0.75;
+/**
+ * A park's trees stand in groups with lawn between, not on an even grid:
+ * each 3 x 3 block of lattice cells draws its trees this far towards a
+ * point of its own, leaving glades between the groups.
+ */
+export const PARK_GROUP_PULL = 0.55;
+/** A tree this close to one already planted in its group is left out. */
+export const PARK_GROUP_MIN_M = 6;
+
+export const planWoodlandTrees = ({ features, course, density, regionTrees, max, routeId = null, climate, woodlandStands = false }: WoodlandTreeInput): WoodlandTree[] => {
   if (course.length < 2 || max <= 0 || density <= 0) return [];
   // #965 FR5 — a per-route density scale on top of the profile density, so
   // two routes with the same biome plant visibly different stands.
@@ -152,14 +171,29 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
     const models = climate ? regionalTreeIds(generic, climate) : generic;
     // A jittered lattice anchored to world multiples of the spacing, so the
     // same wood plants the same trees whatever else is on the map.
+    const park = PARKLAND.has(wood.kind);
+    const grouped: [number, number][] = [];
     for (let j = Math.floor(minZ / step); j * step <= maxZ; j += 1) {
       for (let i = Math.floor(minX / step); i * step <= maxX; i += 1) {
-        const x = (i + 0.2 + 0.6 * hash(i, j, 1)) * step;
-        const z = (j + 0.2 + 0.6 * hash(i, j, 2)) * step;
+        let x = (i + 0.2 + 0.6 * hash(i, j, 1)) * step;
+        let z = (j + 0.2 + 0.6 * hash(i, j, 2)) * step;
+        if (woodlandStands && park) {
+          const gi = Math.floor(i / 3);
+          const gj = Math.floor(j / 3);
+          const cx = (gi * 3 + 0.5 + 2 * hash(gi, gj, 8)) * step;
+          const cz = (gj * 3 + 0.5 + 2 * hash(gi, gj, 9)) * step;
+          x += (cx - x) * PARK_GROUP_PULL;
+          z += (cz - z) * PARK_GROUP_PULL;
+          if (grouped.some(([px, pz]) => Math.hypot(px - x, pz - z) < PARK_GROUP_MIN_M)) continue;
+        }
         if (!insideRing(ring, x, z)) continue;
         const distance = nearestOnCourse(course, x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;
-        const id = models[Math.floor(hash(i, j, 3) * models.length) % models.length];
+        if (woodlandStands && park) grouped.push([x, z]);
+        const si = Math.floor(x / STAND_M);
+        const sj = Math.floor(z / STAND_M);
+        const lead = models[Math.floor(hash(si, sj, 7) * models.length) % models.length];
+        const id = woodlandStands && hash(i, j, 6) < STAND_LEAD ? lead : models[Math.floor(hash(i, j, 3) * models.length) % models.length];
         const scaleEntry = scaleEntryFor(id!, warned);
         // Centred jitter in [-1, 1], keyed by (routeId, i, j, speciesId).
         // Salt 5 keeps compatibility with the pre-#965 jitter stream.

@@ -107,6 +107,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'regional-hedgerows',
   'margin-variants',
   'card-ground',
+  'woodland-stands',
   'osm-terraces',
   'treeline-cards',
   'depth-near',
@@ -703,6 +704,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
+  'woodland-stands': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'experimental',
+    summary: 'Woods grow their species in stands, not one of each in turn; park trees stand in groups with lawn between',
+  },
   'card-ground': {
     minTier: 'low',
     phase: 2,
@@ -989,6 +996,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'regional-hedgerows': partial['regional-hedgerows'] === true,
   'margin-variants': partial['margin-variants'] === true,
   'card-ground': partial['card-ground'] === true,
+  'woodland-stands': partial['woodland-stands'] === true,
   'osm-terraces': partial['osm-terraces'] === true,
   'treeline-cards': partial['treeline-cards'] === true,
   'depth-near': partial['depth-near'] === true,
