@@ -59,6 +59,15 @@ export const LEAF_ROLE_LEAF = 1;
 export const LEAF_ROLE_WOOD = 2;
 /** `card-ground` — a card model's kept kit ground: untagged, ground under the flag. */
 export const LEAF_ROLE_CARD_GROUND = 3;
+/** `card-core-shade` — a card strip's solid core: a leaf, shaded under the flag. */
+export const LEAF_ROLE_CARD_CORE = 4;
+/**
+ * `card-core-shade` — the core's share of a crown's brightness. Lifted to
+ * crown brightness like any leaf, the core matched the cards, which their
+ * baked AO then darkened: a strip seen near read as light domes under dark
+ * blotches, a canopy lit from inside.
+ */
+export const CARD_CORE_SHADE = 0.45;
 
 /**
  * #1185 FR2 — is vertex `v` foliage? The pipeline's tag when there is one;
@@ -66,7 +75,7 @@ export const LEAF_ROLE_CARD_GROUND = 3;
  */
 const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number], cardGround = false): boolean => {
   const role = roles?.[v] ?? LEAF_ROLE_UNKNOWN;
-  if (role === LEAF_ROLE_LEAF) return true;
+  if (role === LEAF_ROLE_LEAF || role === LEAF_ROLE_CARD_CORE) return true;
   if (role === LEAF_ROLE_WOOD) return false;
   if (role === LEAF_ROLE_CARD_GROUND && cardGround) return false;
   return isLeafColour(c);
@@ -206,6 +215,8 @@ export const tierFLook = (
    * a crown (a lime strip at every waterline the fringe lines).
    */
   cardGround = false,
+  /** `card-core-shade` — a card strip's core darker than its cards ({@link CARD_CORE_SHADE}). */
+  coreShade = false,
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
@@ -213,7 +224,9 @@ export const tierFLook = (
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c, cardGround);
-    const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
+    const crown = leaf ? crownColour(c) : null;
+    const k = coreShade && roles?.[v] === LEAF_ROLE_CARD_CORE ? CARD_CORE_SHADE : 1;
+    const out = crown ? [crown[0] * k, crown[1] * k, crown[2] * k] : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
     // `foliage-cards` — a card leaf (the reed margin) stays a card.
@@ -284,7 +297,7 @@ export const mergeSceneryPrimitives = (
       ao.set(p.ao, vertBase);
     }
     if (p.leafRole) {
-      leafRoles.fill(p.leafRole === 'leaf' ? LEAF_ROLE_LEAF : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+      leafRoles.fill(p.leafRole === 'leaf' ? (p.cardCore === true ? LEAF_ROLE_CARD_CORE : LEAF_ROLE_LEAF) : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
     } else if (p.cardGround === true) {
       leafRoles.fill(LEAF_ROLE_CARD_GROUND, vertBase, vertBase + primVerts);
     }

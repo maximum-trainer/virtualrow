@@ -173,6 +173,8 @@ export const sceneryLookFor = (
   rampTurf = false,
   /** `card-ground` — a card model's kept ground is ground, not leaves. */
   cardGround = false,
+  /** `card-core-shade` — a card strip's core darker than its cards. */
+  coreShade = false,
 ): SceneryLook =>
   rampTurf && id === RAMP_EMBANKMENT_ID
     ? 'turf'
@@ -182,6 +184,6 @@ export const sceneryLookFor = (
         : 'vegetation'
       : folder === 'tier-f'
         ? cardGround
-          ? 'tier-f-ground'
-          : 'tier-f'
+          ? coreShade ? 'tier-f-ground-core' : 'tier-f-ground'
+          : coreShade ? 'tier-f-core' : 'tier-f'
         : 'none';

@@ -4815,3 +4815,19 @@ Lab tsv (243 Rome, 237 Seattle; four shots): 60 identical strips → 22 / 18
 courses the strips stand behind the bank's trees and in haze, so the change
 is rarely seen in the lab's shots; it shows on open shores where the low
 town is the skyline. Download: two kit models of ~28 KB each.
+
+### `card-core-shade` (2026-12-24, cc)
+
+Seen from 50-150 m, the card treeline (and the card wooded hillside, which
+shares the build) read as camouflage: smooth light-green domes under dark
+blotches. The strip's solid core (`leaf:core`, authored #26402A, the
+canopy's dark inside) is a leaf, and the tier-F look lifts every leaf to
+crown brightness (`crownColour`), so the core came out as bright as the
+cards, which their baked AO then darkened: a canopy lit from inside. The
+loader now tags that material (`cardCore`, role `LEAF_ROLE_CARD_CORE`, no
+change by itself); under the flag the look keeps it at `CARD_CORE_SHADE`
+(0.45) of a crown's brightness. Looks are `tier-f[-ground][-core]`.
+
+Lab cc (243 focused on a ring strip; 237, 171 three shots): the near strip
+reads as leaves over shade, not blotches on domes; far treelines a little
+darker, which separates them from the land. GPU p50 equal (±0.02 ms).

@@ -103,6 +103,11 @@ export interface GlbPrimitive {
    * scripts/build-tree-cards.mjs): untagged, so its green reads as leaves.
    */
   cardGround?: boolean;
+  /**
+   * `card-core-shade` — the solid core a card strip's leaf cards cover
+   * (`leaf:core`, scripts/build-treeline-cards.mjs): the canopy's dark inside.
+   */
+  cardCore?: boolean;
 }
 
 export interface GlbModel {
@@ -112,6 +117,9 @@ export interface GlbModel {
 }
 
 /** `card-ground` — a card model's kept kit ground (`ground-<n>`, scripts/build-tree-cards.mjs). */
+/** `card-core-shade` — the core material of a card strip (scripts/build-treeline-cards.mjs). */
+export const CARD_CORE_MATERIAL = 'leaf:core';
+
 export const isCardGroundMaterial = (name: string | undefined): boolean => name !== undefined && /^ground-\d+$/.test(name);
 
 export interface LoadGlbOptions {
@@ -604,6 +612,7 @@ export const loadGlb = async (
       if (leafRole) primitive.leafRole = leafRole;
       if (materialLeafCard(material?.extras)) primitive.leafCard = true;
       if (isCardGroundMaterial(material?.name)) primitive.cardGround = true;
+      if (material?.name === CARD_CORE_MATERIAL) primitive.cardCore = true;
       const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
       if (base) primitive.baseColorTexture = base;
       const normal = await textureRef(material?.normalTexture);
