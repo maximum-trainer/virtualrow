@@ -5008,3 +5008,12 @@ GPU on phone-start-medium (it draws fewer buildings than desktop high, where
 it cost 0.17-0.29 ms), +0.12-0.22 ms on phone-chase-low. `minTier` moves from
 high to medium; the low tier stays without it. (Boston's windowed blocks
 across the river are `kit-facades`, already from low and free: 1.46/1.47 ms.)
+
+### `foliage-cards` from medium (2026-12-24, fc)
+
+The one flag still held to the high tier. On the phones (Cambridge, fc-171)
+it costs nothing measurable (phone-start-medium 1.48/1.48 ms, phone-chase-low
+0.86/0.86), as the leave-one-out found (0-0.05 ms on phone medium against
++0.23 on desktop high). The medium phone's trees get leafy outlines instead of
+solid blobs, and the reed bank loses its pale stalk cards. `minTier` moves to
+medium; the low tier stays without the card atlas download.

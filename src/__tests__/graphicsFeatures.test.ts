@@ -259,3 +259,12 @@ describe('osm-terraces tier', () => {
     expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('medium');
   });
 });
+
+// `foliage-cards` costs +0.23 ms on desktop high near a bridge, 0-0.05 ms on
+// the medium phone, nothing measurable on the low (lab fc-171): it comes on
+// from medium, where the leafy crowns read best for what they cost.
+describe('foliage-cards tier', () => {
+  it('turns on from medium', () => {
+    expect(GRAPHICS_FEATURES['foliage-cards'].minTier).toBe('medium');
+  });
+});
