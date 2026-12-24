@@ -5000,3 +5000,11 @@ The invented grid seldom shows: where the map knows the land cover near the
 river (most courses), it decides the ground, and real map hedges switch the
 invented ones off. Not worth a flag; reverted. The patch is kept in the job's
 temp folder, not in the tree.
+
+### `osm-terraces` from medium (2026-12-24, ot)
+
+Measured on the phones with `kit-facades` (Cambridge, Boston): +0.03-0.07 ms
+GPU on phone-start-medium (it draws fewer buildings than desktop high, where
+it cost 0.17-0.29 ms), +0.12-0.22 ms on phone-chase-low. `minTier` moves from
+high to medium; the low tier stays without it. (Boston's windowed blocks
+across the river are `kit-facades`, already from low and free: 1.46/1.47 ms.)
