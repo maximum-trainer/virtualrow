@@ -29,6 +29,7 @@ import type { ApproachKind, BridgeApproach, RampCarriage } from '../utils/bridge
 import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { spanAxisWorld, type BridgeSpanProfile } from './bridgeSpan';
+import { regionalTreeIds, type TreeClimate } from './treeClimate';
 
 /**
  * `ramp-turf` — the embankment wedge (`c26`) is authored in the kit's
@@ -524,9 +525,20 @@ const hedgeHash = (a: number, b: number): number => {
   return h - Math.floor(h);
 };
 
+/**
+ * `regional-hedgerows` — a hedgerow tree as `climate` grows it: one of the
+ * region's swaps for it (`regionalTreeIds`), picked by `pick` in [0, 1).
+ */
+const regionalTree = (id: string, climate: TreeClimate | undefined, pick: number): string => {
+  if (!climate) return id;
+  const local = regionalTreeIds([id], climate);
+  return local[Math.min(local.length - 1, Math.floor(pick * local.length))] ?? id;
+};
+
 export const embankmentHedges = (
   plans: readonly RampPlan[],
   onWater: (x: number, z: number) => boolean,
+  climate?: TreeClimate,
 ): HedgePlant[] => {
   const out: HedgePlant[] = [];
   for (const plan of plans) {
@@ -575,7 +587,7 @@ export const embankmentHedges = (
               ? HEDGE_TREES.find((t) => hedgeHash(s * 2.9, i - side) < t.upTo)
               : undefined;
             out.push({
-              id: tree ? tree.id : HEDGE_MODEL,
+              id: tree ? regionalTree(tree.id, climate, hedgeHash(s * 4.7, i + 2 * side)) : HEDGE_MODEL,
               position: placed,
               rotationY: s * 2 * Math.PI,
               scale: tree ? tree.scale[0] + (tree.scale[1] - tree.scale[0]) * size : 0.6 + 0.6 * size,
@@ -611,6 +623,7 @@ const SCRUB_TREE_SHARE = 0.15;
 export const embankmentScrub = (
   plans: readonly RampPlan[],
   onWater: (x: number, z: number) => boolean,
+  climate?: TreeClimate,
 ): HedgePlant[] => {
   const out: HedgePlant[] = [];
   for (const plan of plans) {
@@ -645,7 +658,7 @@ export const embankmentScrub = (
           const size = hedgeHash(i, s);
           const birch = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
           out.push({
-            id: birch ? SCRUB_MODELS[1]! : SCRUB_MODELS[0]!,
+            id: birch ? regionalTree(SCRUB_MODELS[1]!, climate, hedgeHash(s * 4.7, i + 2 * side)) : SCRUB_MODELS[0]!,
             position: [x, ground + t * (top - ground), z],
             rotationY: s * 2 * Math.PI,
             scale: birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size,

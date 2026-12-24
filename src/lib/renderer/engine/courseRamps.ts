@@ -9,6 +9,7 @@
  * scenery can keep off the ramps (FR6) as they keep off the water.
  */
 
+import type { TreeClimate } from '../../scenery/treeClimate';
 import { mat4, type Mat4 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
 import type { RouteCurve } from '../math/curve';
@@ -69,6 +70,8 @@ export interface CourseRampsInput {
   hedges?: boolean | undefined;
   /** `embankment-scrub` — scrub over each embankment's tall upper slope by the bridge. */
   scrub?: boolean | undefined;
+  /** `regional-hedgerows` — the climate whose trees the hedgerow and scrub plant; none keeps the English mix. */
+  climate?: TreeClimate | undefined;
 }
 
 export interface CourseRamps {
@@ -156,8 +159,8 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     }
   }
   const planted = [
-    ...(input.hedges === true ? embankmentHedges(plans, (x, z) => water.contains(x, z)) : []),
-    ...(input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z)) : []),
+    ...(input.hedges === true ? embankmentHedges(plans, (x, z) => water.contains(x, z), input.climate) : []),
+    ...(input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z), input.climate) : []),
   ];
   if (planted.length > 0) {
     const hedges = planted;

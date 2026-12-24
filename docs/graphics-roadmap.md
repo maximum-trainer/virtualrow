@@ -4635,3 +4635,21 @@ wrap column steps like any other.
 Lab sa (courses 1, 171): Boston's slope reads as soft patches and clumps;
 Cambridge's flatter banks change little. GPU p50 identical (a one-off
 128 × 128 texture).
+
+### `regional-hedgerows` — the bridge embankments' trees by region (2026-12-24, rh)
+
+`embankment-hedges` and `embankment-scrub` (`src/lib/scenery/bridgeRamps.ts`)
+plant their own trees in the engine (`courseRamps.ts`): always English
+field maple, oak and birch among the alder scrub, so a Mediterranean or
+Nordic bridge approach grew an English hedgerow beside banks of olive or
+birch. With the flag each standard tree goes through the same swaps the
+banks use (`regionalTreeIds`), picked per plant by hash: same places, same
+count, same scrub. The route now carries its `treeClimate` to the engine for
+this.
+
+Lab rh (course 1 as the Mediterranean and as boreal; chase-bridge-dusk,
+phone-chase-low): the hedgerow oaks become olives and stone pines (22 oaks
+→ 9 left, olives 4 → 11, stone pines 6 → 12) and birch and spruce (the 18
+oaks all swapped). Field maple has no swap in those climates and stays. GPU
+p50 within 0.02 ms. The embankments are small in these frames; the counts
+are the evidence.
