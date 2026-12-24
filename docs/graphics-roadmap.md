@@ -4962,3 +4962,17 @@ margin) a scattered item takes only the shore's loose objects (boulders,
 driftwood, reed stands); the bank edge keeps them all. Lab sfe: shelves
 131 → 65, all along the waterline; the rest boulder clusters; GPU equal
 (golden 2.73/2.73, overcast 2.56/2.56, phone-low 2.09/2.08 ms).
+
+### `regional-trees`: the Italian cypress outside the Mediterranean (2026-12-24, cy)
+
+LaSalle (257, Quebec) planted 16 Italian cypresses: the `cypress` and `palm`
+species' model, which no temperate climate swapped. `SWAPS` now turns it into
+the region's columnar or evergreen tree: oceanic Lombardy poplar,
+continental poplar or Norway spruce, boreal spruce, na-east eastern white
+pine, na-pacific Douglas fir, east-asia the zelkova (tropical and na-south
+already gave the palm). It stays where it is planted: the Mediterranean,
+California (na-west), Australia, southern Africa, the arid and South
+American climates. Lab cy (LaSalle, every flag): cypresses 16 → 0, GPU equal
+(2.71/2.71, 2.22/2.21 ms). Surveyed this round too: Cuyahoga (114) and
+Seekonk (104), nothing new; Stonehaven (175) is declined by the importer
+(no traced path).

@@ -231,3 +231,24 @@ describe('the spruce and the bald cypress', () => {
     }
   });
 });
+
+// The Italian cypress (the `cypress` and `palm` species' model) is a
+// Mediterranean tree: in Quebec, Britain, central Europe or Scandinavia it
+// stood out (LaSalle, 16 of them). Where it is neither native nor commonly
+// planted, it becomes the region's own columnar or evergreen tree.
+describe('the Italian cypress by climate', () => {
+  const kept = new Set(['mediterranean', 'na-west', 'australia', 'southern-africa', 'arid', 'south-america', 'other']);
+  it('is swapped where it does not grow, and kept where it does', () => {
+    for (const climate of TREE_CLIMATES) {
+      const ids = regionalTreeIds(['e10-italian-cypress'], climate);
+      if (kept.has(climate)) expect(ids).toContain('e10-italian-cypress');
+      else expect(ids).not.toContain('e10-italian-cypress');
+    }
+  });
+
+  it('becomes a Quebec, a British and a Nordic tree', () => {
+    expect(regionalTreeIds(['e10-italian-cypress'], 'na-east')).toEqual(['e07-eastern-white-pine']);
+    expect(regionalTreeIds(['e10-italian-cypress'], 'oceanic')).toEqual(['e03-lombardy-poplar']);
+    expect(regionalTreeIds(['e10-italian-cypress'], 'boreal')).toEqual(['e37-norway-spruce']);
+  });
+});

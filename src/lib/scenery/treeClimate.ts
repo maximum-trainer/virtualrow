@@ -103,6 +103,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e04-english-oak': ['e04-english-oak', 'e16-european-beech'],
     'e01-london-plane': ['e01-london-plane', 'e18-lime-linden', 'e17-horse-chestnut'],
     'e07-eastern-white-pine': ['e08-scots-pine'],
+    // The Italian cypress is Mediterranean; Britain's columnar tree is the poplar.
+    'e10-italian-cypress': ['e03-lombardy-poplar'],
   },
   // Norway spruce (e37) stands with the Scots pine on central Europe's
   // hill rivers and lakes.
@@ -111,6 +113,7 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e01-london-plane': ['e18-lime-linden', 'e17-horse-chestnut', 'e01-london-plane'],
     'e08-scots-pine': ['e08-scots-pine', 'e37-norway-spruce'],
     'e07-eastern-white-pine': ['e37-norway-spruce', 'e08-scots-pine'],
+    'e10-italian-cypress': ['e03-lombardy-poplar', 'e37-norway-spruce'],
   },
   // A Nordic shore is birch, Norway spruce (e37) and Scots pine.
   boreal: {
@@ -119,6 +122,7 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e03-lombardy-poplar': ['e19-silver-birch'],
     'e08-scots-pine': ['e08-scots-pine', 'e37-norway-spruce'],
     'e07-eastern-white-pine': ['e37-norway-spruce', 'e08-scots-pine'],
+    'e10-italian-cypress': ['e37-norway-spruce'],
   },
   mediterranean: {
     'e04-english-oak': ['e29-olive', 'e28-mediterranean-stone-pine', 'e04-english-oak'],
@@ -130,6 +134,7 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e04-english-oak': ['e04-english-oak', 'e05-red-maple', 'e24-american-sycamore'],
     'e01-london-plane': ['e24-american-sycamore', 'e05-red-maple'],
     'e08-scots-pine': ['e07-eastern-white-pine'],
+    'e10-italian-cypress': ['e07-eastern-white-pine'],
   },
   // Bald cypress (e38) is the tree of the South's rivers and bayous.
   'na-south': {
@@ -154,6 +159,7 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e18-lime-linden': ['e20-field-maple'],
     'e08-scots-pine': ['e33-douglas-fir'],
     'e07-eastern-white-pine': ['e33-douglas-fir'],
+    'e10-italian-cypress': ['e33-douglas-fir'],
   },
   // The rain tree (e32) is the broad shade tree of tropical riverbanks;
   // every temperate broadleaf becomes it, the palm or the live oak.
@@ -197,6 +203,8 @@ const SWAPS: Readonly<Record<TreeClimate, Readonly<Record<string, readonly strin
     'e18-lime-linden': ['e35-japanese-zelkova'],
     'e20-field-maple': ['e35-japanese-zelkova', 'e05-red-maple'],
     'e24-american-sycamore': ['e35-japanese-zelkova'],
+    // The Japanese cedar's place; the zelkova stands in, as for the broadleaves.
+    'e10-italian-cypress': ['e35-japanese-zelkova'],
   },
   // The umbrella thorn (e36) is low and flat; the gums (e34), planted all
   // over South Africa, give the banks their height. Willows and pines stay.
