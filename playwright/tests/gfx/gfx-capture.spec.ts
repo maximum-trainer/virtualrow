@@ -12,7 +12,7 @@ import {
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
 import { importGfxRoute, serveGfxRoute } from '../../gfx/route';
-import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
+import { GFX_DEFAULT_SEASON, gfxSeasonOverride, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
  * Graphics-quality lab capture (docs/graphics-quality-lab.md).
@@ -166,7 +166,8 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       view: shot.view,
       freeze: MOTION ? null : { progress: shot.progress, time: shot.time },
       spec: variant.spec,
-      season: shot.season ?? GFX_DEFAULT_SEASON,
+      // GFX_SEASON overrides every shot's season (spring, summer, autumn, winter).
+      season: gfxSeasonOverride() ?? shot.season ?? GFX_DEFAULT_SEASON,
       passTiming: PASS_TIMING,
       skipPasses: SKIP_PASSES,
       appearance: APPEARANCE,

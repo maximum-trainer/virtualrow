@@ -36,6 +36,7 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 |---|---|---|
 | `GFX_VARIANTS` | `baseline=none;all=all` | `name=spec;…`. A spec is a `?gfx=` string ([graphicsFeatures.ts](../src/lib/scene/graphicsFeatures.ts)), pinned in localStorage before load. Start with `none,` to ignore the tier's defaults. The first variant is the baseline. |
 | `GFX_SHOTS` | all | Comma-separated ids from [playwright/gfx/shots.ts](../playwright/gfx/shots.ts) |
+| `GFX_SEASON` | each shot's own (summer) | `spring`, `summer`, `autumn` or `winter`: every shot of the run in that season, to check how a feature looks off summer |
 | `GFX_SURVEY` | — | `chase,side,high,…`: ten points along the demo route per view, at 640×360, instead of the catalogue. `phone`: the chase view portrait at a phone's pixel ratio, medium tier; `phone-low` the same on low. Use it to choose shots |
 | `GFX_SETTLE_MS` | 10000 | Forced-render settle time before the shutter |
 | `GFX_ROUTE` | demo | A recorded rownative course id (`1` = Lake Quinsigamond): its course and OSM features from the unit-test fixtures, no network. Shots and surveys ride it instead of the demo river. See "Other routes" for its limits |
