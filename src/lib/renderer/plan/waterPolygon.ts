@@ -27,6 +27,7 @@
  */
 import earcut from 'earcut';
 import { WATER_SURFACE_Y } from './waterStrip';
+import { distanceToSegment } from '../../utils/segmentDistance';
 
 /** One (x, z) vertex in scene coordinates. */
 export interface Vec2XZ {
@@ -396,14 +397,6 @@ export function refinePolygonWater(mesh: PolygonWaterGeometry, maxEdge: number, 
   return { positions, indices: new Uint32Array(tris) };
 }
 
-const segmentDistance = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len2 = dx * dx + dz * dz;
-  const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-};
-
 /**
  * #1599 FR2 — metres from each vertex (`positions`, xyz interleaved) to the
  * nearest edge of any ring (the lake's outer rings and its island holes),
@@ -447,7 +440,7 @@ export function polygonShoreDistances(positions: Float32Array, rings: readonly V
         const list = grid.get(`${gx + ox},${gz + oz}`);
         if (!list) continue;
         for (const s of list) {
-          const d = segmentDistance(px, pz, segs[s * 4]!, segs[s * 4 + 1]!, segs[s * 4 + 2]!, segs[s * 4 + 3]!);
+          const d = distanceToSegment(px, pz, segs[s * 4]!, segs[s * 4 + 1]!, segs[s * 4 + 2]!, segs[s * 4 + 3]!);
           if (d < best) best = d;
         }
       }

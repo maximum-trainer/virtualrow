@@ -14,6 +14,7 @@ import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import { BOAT_OAR_HALF_SPAN_METRES } from './bridgeSpan';
 import { STAKEBOAT_STERN_METRES, type RaceCourse } from './courseFurniture';
+import { distanceToSegment } from '../utils/segmentDistance';
 
 /** Clear water kept beyond the outer blade tips, metres. */
 export const RACE_LANE_CLEARANCE_METRES = 0.5;
@@ -28,14 +29,6 @@ const CELL_METRES = 25;
  * regatta's lane water. Null when there is nothing to keep clear.
  */
 export type RaceLaneWater = (x: number, z: number, radius: number) => boolean;
-
-const distanceToSegment = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len2 = dx * dx + dz * dz;
-  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-};
 
 /** Half-width of the kept water: the outer lane, its blades and a margin. */
 export const raceLaneHalfWidth = (laneCentresM: readonly number[]): number =>
