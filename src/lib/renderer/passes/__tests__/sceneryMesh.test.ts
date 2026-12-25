@@ -1282,6 +1282,27 @@ describe('culling by cell (#727)', () => {
     expect(labels).toContain('sceneryMesh:oak-far-pos');
   });
 
+  it('frees the UV and AO buffers of every rung on unregister', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const rung = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+      uvs: new Float32Array([0, 0, 6, 1, 0, 6, 0, 1, 6]),
+      ao: new Float32Array([1, 0.5, 0.8]),
+    };
+    const before = (device.createBuffer as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    p.register({ ...withFar(), id: 'oak', lod1: rung, lod0_hq: rung, far: { ...withFar().far, uvs: new Float32Array(12).fill(6) } });
+    const mockOf = device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[]; calls: [GPUBufferDescriptor][] } };
+    const created = mockOf.mock.results.slice(before).map((r) => r.value);
+    const labels = mockOf.mock.calls.slice(before).map((c) => c[0].label);
+    expect(labels).toEqual(expect.arrayContaining(['sceneryMesh:oak-lod1-uv', 'sceneryMesh:oak-lod1-ao', 'sceneryMesh:oak-lod0_hq-uv', 'sceneryMesh:oak-lod0_hq-ao']));
+    expect(p.unregister('oak')).toBe(true);
+    const destroyed = created.filter((b) => (b.destroy as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0);
+    expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
+  });
+
   // `governor-detail` — the governor draws small ground detail nearer when
   // the GPU is over budget: its mesh to a share of its distance, its far
   // rung taking over from there.

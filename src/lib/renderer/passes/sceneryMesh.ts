@@ -1360,33 +1360,24 @@ export const createSceneryMeshPass = async ({
     shadowSnapshot.cutoutTexture = geometry.hasCards && geometry.uvBuffer ? mesh.albedo : null;
     return shadowSnapshot;
   };
+  // Every buffer a rung owns; the shared zero-UV / unit-AO fallbacks are
+  // never stored on a rung, so they outlive any one mesh.
+  const destroyGeometry = (g: MeshGeometry): void => {
+    g.positionBuffer.destroy();
+    g.normalBuffer.destroy();
+    g.colorBuffer.destroy();
+    g.uvBuffer?.destroy();
+    g.aoBuffer?.destroy();
+    g.indexBuffer.destroy();
+  };
   const destroyMesh = (mesh: RegisteredMesh): void => {
-    mesh.positionBuffer.destroy();
-    mesh.normalBuffer.destroy();
-    mesh.colorBuffer.destroy();
-    mesh.uvBuffer?.destroy();
-    mesh.aoBuffer?.destroy();
-    mesh.indexBuffer.destroy();
+    destroyGeometry(mesh);
     if (!mesh.group) mesh.instanceBuffer.destroy();
     mesh.revealBuffer.destroy();
-    if (mesh.lod1) {
-      mesh.lod1.positionBuffer.destroy();
-      mesh.lod1.normalBuffer.destroy();
-      mesh.lod1.colorBuffer.destroy();
-      mesh.lod1.indexBuffer.destroy();
-    }
-    if (mesh.lod0_hq) {
-      mesh.lod0_hq.positionBuffer.destroy();
-      mesh.lod0_hq.normalBuffer.destroy();
-      mesh.lod0_hq.colorBuffer.destroy();
-      mesh.lod0_hq.indexBuffer.destroy();
-    }
+    if (mesh.lod1) destroyGeometry(mesh.lod1);
+    if (mesh.lod0_hq) destroyGeometry(mesh.lod0_hq);
     if (mesh.far) {
-      mesh.far.geometry.positionBuffer.destroy();
-      mesh.far.geometry.normalBuffer.destroy();
-      mesh.far.geometry.colorBuffer.destroy();
-      mesh.far.geometry.uvBuffer?.destroy();
-      mesh.far.geometry.indexBuffer.destroy();
+      destroyGeometry(mesh.far.geometry);
       mesh.far.revealBuffer.destroy();
     }
   };
