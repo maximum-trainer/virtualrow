@@ -201,7 +201,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // The visible three (owner's decision, 2026-12-25): water-spectrum, parkland, glass-variety.
     // Ride start (owner's decision, 2026-12-25): ride-start-split, layout-steps.
     // ground-late (owner's decision, 2026-12-25).
-    expect(ready.length).toBe(104);
+    // embankment-scrub from medium (owner's decision, 2026-12-25).
+    expect(ready.length).toBe(105);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
