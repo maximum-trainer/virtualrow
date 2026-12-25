@@ -33,6 +33,7 @@ import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from
 import { SCENERY_SWAY_WGSL, SWAY_KIND_CODE, swayKindFor, type SwayKind } from '../plan/sceneryWind';
 import { WATER_STATE_PARAMS } from '../../domain/waterState';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
+import { createCasterHistory, unionBox } from '../plan/casterHistory';
 import { sceneMultisample } from '../engine/msaa';
 
 /**
@@ -1003,45 +1004,8 @@ export const createSceneryMeshPass = async ({
     };
   };
 
-  // #1187 FR3 — the static shadow cache's staleness counter. #1149 — each
-  // bump keeps the box it spans, so a cascade it cannot reach stays cached.
-  let staticCasterVersion = 0;
-  const CASTER_HISTORY = 64;
-  // `added` names a mesh that had no casters before this change.
-  const casterHistory: { version: number; box: Float32Array | null; added: string | null }[] = [];
-  const noteCasterChange = (
-    mesh: { castsShadow: boolean; dynamic: boolean },
-    box: Float32Array | null,
-    added: string | null = null,
-  ): void => {
-    if (!mesh.castsShadow || mesh.dynamic) return;
-    staticCasterVersion += 1;
-    casterHistory.push({ version: staticCasterVersion, box, added });
-    if (casterHistory.length > CASTER_HISTORY) casterHistory.shift();
-  };
-  const staticCastersChangedSince = (version: number, touches: (box: Float32Array | null) => boolean): boolean => {
-    if (version >= staticCasterVersion) return false;
-    const oldest = casterHistory[0];
-    if (!oldest || oldest.version > version + 1) return true;
-    for (const change of casterHistory) {
-      if (change.version <= version) continue;
-      if (change.box === null || touches(change.box)) return true;
-    }
-    return false;
-  };
-  const staticCasterAddsSince = (version: number, touches: (box: Float32Array | null) => boolean): string[] | null => {
-    if (version >= staticCasterVersion) return [];
-    const oldest = casterHistory[0];
-    if (!oldest || oldest.version > version + 1) return null;
-    const adds: string[] = [];
-    for (const change of casterHistory) {
-      if (change.version <= version) continue;
-      if (change.box !== null && !touches(change.box)) continue;
-      if (change.added === null || change.box === null) return null;
-      if (!adds.includes(change.added)) adds.push(change.added);
-    }
-    return adds;
-  };
+  // #1187 FR3 / #1149 — which static casters changed where (`casterHistory.ts`).
+  const casters = createCasterHistory();
   /** World box of `instances` (translation ± radius × scale), or null for none. */
   const instancesBox = (instances: readonly SceneryInstance[], count: number, radius: number): Float32Array | null => {
     if (count === 0) return null;
@@ -1060,14 +1024,6 @@ export const createSceneryMeshPass = async ({
       if (z + r > box[5]!) box[5] = z + r;
     }
     return box;
-  };
-  const unionBox = (a: Float32Array | null, b: Float32Array | null): Float32Array | null => {
-    if (!a) return b;
-    if (!b) return a;
-    return new Float32Array([
-      Math.min(a[0]!, b[0]!), Math.min(a[1]!, b[1]!), Math.min(a[2]!, b[2]!),
-      Math.max(a[3]!, b[3]!), Math.max(a[4]!, b[4]!), Math.max(a[5]!, b[5]!),
-    ]);
   };
 
   const register = (input: SceneryMeshInput): void => {
@@ -1256,7 +1212,7 @@ export const createSceneryMeshPass = async ({
       const firstCasters = mesh.casterBox === null;
       const changed = unionBox(mesh.casterBox, box);
       mesh.casterBox = box;
-      if (changed) noteCasterChange(mesh, changed, firstCasters ? id : null);
+      if (changed) casters.note(mesh, changed, firstCasters ? id : null);
     }
     const previousCount = mesh.instanceCount;
     mesh.instanceCount = count;
@@ -1646,14 +1602,14 @@ export const createSceneryMeshPass = async ({
       }
     },
     get staticCasterVersion() {
-      return staticCasterVersion;
+      return casters.version;
     },
-    staticCastersChangedSince,
-    staticCasterAddsSince,
+    staticCastersChangedSince: (version, touches) => casters.changedSince(version, touches),
+    staticCasterAddsSince: (version, touches) => casters.addsSince(version, touches),
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
-      if (mesh.casterBox) noteCasterChange(mesh, mesh.casterBox);
+      if (mesh.casterBox) casters.note(mesh, mesh.casterBox);
       destroyMesh(mesh);
       residentBytes -= mesh.bytes;
       registry.delete(id);
