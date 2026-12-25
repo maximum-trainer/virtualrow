@@ -5,23 +5,53 @@ Android phone as the main target. Started 2026-12-20 on the
 `claude/graphics-overhaul` branch. Companion: [graphics-quality-lab.md](graphics-quality-lab.md),
 the tooling that measures every step._
 
-## Next phase (state on 2026-12-25)
+## Next phase (state on 2026-12-25, after the branch review)
 
 The flag work is shipped: 106 flags are `ready` and on by default from their
-`minTier` (the Graphics quality setting); frame pacing holds on all five
-tiers (real 90 s rows). 19 experimental flags stay behind the 🐛 panel. What
-is left, in order:
+`minTier` (the Graphics quality setting; 50 of them from basic); frame
+pacing holds on all five tiers (real 90 s rows). 19 experimental flags stay
+behind the 🐛 panel. `embankment-scrub` graduated from medium and
+`governor-detail` on every tier.
 
-1. **Ship the app.** The TWA: icon set, Digital Asset Links on the Pages
+Done in the branch review (2026-12-25): GPU buffers freed for every LOD
+rung, the governor's detail step no longer holds back the render scale,
+far-out shader hashes wrapped, no sprite leaf atlas without sprite pools,
+the landscape telemetry kept out of production, no matrices built per
+frame with TAA on. Every GLB under `public/assets` now has a licence row
+(`backdrop/`, the building sets and the card trees included, and the
+ambientCG leaf photos as third party), and a kit model keeps its biome's
+palette, metalness and no-texture rules in any folder
+(docs/art-direction.md).
+
+What is left, in order:
+
+1. **Before promotion to `main`.** Re-record the visual baselines (they date
+   from 2026-12-18, and the shipped defaults change every frame): the
+   `visual-baseline` label on the PR. Decide the art direction for
+   `kit-textured`, which puts the photographic materials on the authored
+   tier-a, tier-b and tier-d models too; docs/art-direction.md still scopes
+   them to `tier-d-osm` and the bridges c01, c02, c04.
+2. **Ship the app.** The TWA: icon set, Digital Asset Links on the Pages
    site, a signing key held by the owner, Play listing. Later, at the
    owner's request; needs the owner's accounts.
-2. **Models.** Paused at the owner's request. When it resumes, start with
+3. **Models.** Paused at the owner's request. When it resumes, start with
    the worst offenders the surveys found: the spiky-topped tree on
-   Cuyahoga, the bare V-trunked tree (Cambridge).
-3. **Water.** Spectrum and glint tuning sits with #1600-#1602 on `dev`;
+   Cuyahoga, the bare V-trunked tree (Cambridge). The kit swaps waiting on
+   it: `kit-pylon`, `kit-launch-hull`, `kit-moored-hulls`,
+   `kit-bridge-detail`, `kit-bank-plants`, `town-furniture`, `bank-berm`,
+   `ramp-turf`, `bark-natural`.
+4. **Experimental flags with a result but no decision.**
+   `wood-drawn-ground` (the experiment log says it graduates with
+   `parkland`, which is ready from low: park trees float without it) and
+   `building-far` (-18 % GPU on the low phone, no rejection recorded).
+   Candidates for deletion, each needing the owner's word: `ground-photo`
+   (next to no visible change), `bank-detail` (a stopgap until `bank-grass`,
+   now ready; it also carries `KIT_GRASS`), `far-cards` (at the noise floor).
+5. **Water.** Spectrum and glint tuning sits with #1600-#1602 on `dev`;
    agree it with their owner before touching the water passes.
-4. **`embankment-scrub`.** Still +0.2 ms; needs its own, shorter far
-   distance (a per-placement LOD schedule) before it can graduate.
+6. **Retire graduated flags** (below, "How every change ships", step 4):
+   none yet; the first candidates are the 50 flags ready from basic, whose
+   flag-off path no tier draws, after a release on production.
 
 How each flag was built, measured, graduated or dropped is the experiment
 log: [graphics-experiments.md](graphics-experiments.md), in the order the
@@ -91,7 +121,10 @@ native client for the scene alone.
    its `minTier` up. Rowers keep the one control they already have. The flag
    stays as a developer override and a kill switch.
 4. **Retired.** Once a feature has been `ready` on production for a release
-   with no regressions, the old path and the flag are deleted.
+   with no regressions, the old path and the flag are deleted. A flag ready
+   from basic is dead code when off (no tier draws its old path), so it
+   goes first; one ready from low or medium keeps its old path for the
+   tiers below. Nothing is retired yet (2026-12-25).
 
 ### Graduation criteria (per feature)
 
@@ -159,7 +192,7 @@ Exit: realism improves on every shot; `medium` stays inside its budget.
 
 Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
 
-- [x] `camera-framing` (experimental): chase horizon at NDC 0.3 with a
+- [x] `camera-framing` (ready): chase horizon at NDC 0.3 with a
       waterline floor. Detail +2.1 %, flat −2.5 %, GPU unchanged.
       Later the side view too: a route survey (reports/gfx/survey2) showed
       its frames as water to the top edge, because on narrow water
@@ -181,11 +214,11 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
       The lab catalogue gains `cockpit-crews-midday` (1280×720, high,
       survey point 0.55), so the rower's own view is measured with the
       rest; at full size it shows the same change (reports/gfx/cock4).
-- [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
+- [x] `sky-ibl` (ready): the kit scenery takes the conditions' sun
       colour, ambient tint and shadow strength, plus the hue of the sky a
       side face looks at. A cheap analytic stand-in for SH lighting from the sky.
       Colourfulness +4.6 %, GPU +3 % (~0.06 ms).
-- [x] `scenery-pbr` (experimental): GGX sun highlight (roughness 0.7 kit,
+- [x] `scenery-pbr` (ready): GGX sun highlight (roughness 0.7 kit,
       0.08 glass) and Schlick sky reflection on glazing. Small on these
       shots (few windows in view); GPU +1 %.
       Later: the glazing branch had never run. The shader looked for the
@@ -301,6 +334,9 @@ earlier note here that called it missing posts.)
 
 **Decision needed (team):** the art direction bans textures on tier-f hills.
 Splatting needs textured ground: relax the rule for the terrain path.
+(Settled for foliage only, 2026-12-25: a tier-f model may draw leaf cards
+through the card atlas, as the graduated `treeline-cards` do; any other
+texture still fails the lint, in `scenery/tier-f/` and in `backdrop/`.)
 
 ### Phase 4: Water edge, 2–3 weeks
 
@@ -367,7 +403,7 @@ captured surface that close in depth beside it; only the blades show it
 (reports/gfx/contact2). A candidate to drop unless a better test (a
 proper hull-footprint term once the boat's pose reaches the water) pays.
 
-`hull-contact` (**experimental**, from `low`) is that better test: the
+`hull-contact` (**ready**, from `low`) is that better test: the
 boat's pose (position and heading, as the wake uses them) now reaches the
 water in the fx uniform, and the water darkens within 0.35 m of the hull's
 tapered waterline (`plan/hullContact.ts`, a CPU twin with property tests
@@ -461,7 +497,13 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
   Sources are CC0 libraries (Poly Haven, Quaternius), our own photogrammetry,
   and open image-to-3D models (Hunyuan3D, TRELLIS) for one-off landmarks.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
-  palette gate, which was written for flat colours.
+  palette gate, which was written for flat colours. (Not needed so far,
+  2026-12-25: the textured variants keep their kit base colour under the
+  photographic detail, so they pass the gate as they are. The variants
+  under `backdrop/` and `buildings/` are now held to it; the off-palette
+  colours of `kit-ridges`, `kit-launch-hull` and `kit-bank-plants`, ΔE 4.6
+  to 8, were snapped onto their biome, and tree parts keep their colours by
+  role as tier-e's do.)
 
 Built (2026-12-22): `scripts/ingest-kit-glb.mjs`. It takes a GLB, Y or Z up,
 with any node transforms, meshopt or quantised, and writes
@@ -592,7 +634,7 @@ as the lit shader through `cutAway`) and are then lit with depth `equal`,
 once per pixel. A/B back to back, twice (reports/gfx/off1-2, on1-2): −0.07
 to −0.17 ms per frame, the same image.
 
-`water-body` (**experimental**, from `low`): the water's body colour was a
+`water-body` (**ready**, from `low`): the water's body colour was a
 bright pool cyan (linear 0.13, 0.35, 0.45). Seen from above, Fresnel gives
 the body 95-98 % of the pixel, so it drowned the reflected sky that shows the
 ripples, and the phone chase views were half flat turquoise. The flag swaps
@@ -651,7 +693,7 @@ Left off until art direction agrees with the brighter low sun.
 The learned-IQA trial (below, phase 7) put the stack's whole score gap on
 `taa`. The models were wrong about the aliasing, but right that a TAA frame
 is a little soft: the history averages eight jittered samples a pixel.
-Built as `taa-sharpen` (**experimental**, from `basic`, acts only with
+Built as `taa-sharpen` (**ready**, from `basic`, acts only with
 `taa`; `taaSharpen` in `engine/taa.ts`, the composite's spare uniform slot
 now `sharpen`): an unsharp mask on a five-tap cross in `composite.wgsl`,
 strength 0.5, clamped to the cross's own min and max so no edge gains a
@@ -724,7 +766,7 @@ is now mirrored off the ripples' mean (`CLOUD_RIPPLE` 0.25, like the SSR's
 `SSR_RIPPLE`): soft cloud shapes, no rings (reports/gfx/rings3), GPU
 unchanged.
 
-`wake-natural` (**experimental**, from `low`): the lab's frozen frames never
+`wake-natural` (**ready**, from `low`): the lab's frozen frames never
 showed the wake, but in motion (`GFX_MOTION=1`, reports/gfx/motion1) the
 phone chase view was dominated by a broad white foam trail running all the
 way to the camera, like a launch's, not a racing shell's. Each foam patch
@@ -741,7 +783,7 @@ darker smoothed patch with a faint rim broken round the circle
 (`naturalPuddle` in `puddleDecals.wgsl`; reports/gfx/motion4). Same draw,
 no new cost.
 
-`water-caustics` (**experimental**, from `low`): seen from above, the near
+`water-caustics` (**ready**, from `low`): seen from above, the near
 water was a flat sheet. At that angle only 2-3 % is reflected sky, and the
 sky overhead is even, so neither the ripples nor the clouds show. Ripple
 crests focus sunlight into the water: the body is lifted where the surface
@@ -753,7 +795,7 @@ fading out from 15 to 40 m. A finite-difference prototype cost +0.03 to
 The high camera gains dappled light, the phone chase soft patches near
 the boat.
 
-`water-capillary` (**experimental**, from `low`): the foreground water read
+`water-capillary` (**ready**, from `low`): the foreground water read
 as soft blobs in every survey frame (reports/gfx/survey4): the table's
 shortest octave is 0.55 m. Three short trains (0.26-0.45 m, their lines
 well apart) join the slope near the camera, fading out from 4 to 16 m and,
@@ -789,7 +831,7 @@ band without the flag was the old screen-space cloud layer. A warmer
 low golden sky is a change to the preset (`conditions.ts`), so it is left
 for the art-direction owner (docs/art-direction.md).
 
-`embankment-hedges` (**experimental**, from `low`): a bridge approach's
+`embankment-hedges` (**removed** 2026-12-25: `embankment-scrub` covers the embankments, its trees following the region): a bridge approach's
 embankment is one kit wedge stretched over up to 300 m, and from the water
 it read as a plain green slab (the bow shot's whole left bank). The kit
 grass detail could not lift it: at that distance the haze flattens it
@@ -848,7 +890,7 @@ facet's n·L (reports/gfx/ssson1-2): either imperceptible once capped, or
 dark blotches from the 16 m swells at a low sun. In motion the near water
 carries the oar puddles and wake rings, which frozen frames never show.
 
-`taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
+`taa` (**ready**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×
 inverse of the current one), variance-clips it in YCoCg to the frame's 3×3
@@ -984,7 +1026,7 @@ a field of fine sparkles, not a blob; a sparkle-field glint (many tiny
 sun images from the ripple normals, fading with distance) is the
 candidate, and an art call.
 
-Built as `water-glint` (**experimental**, from `basic`; `water.wgsl`):
+Built as `water-glint` (**ready**, from `basic`; `water.wgsl`):
 within 12 m of the camera (fading out by 30 m) the broad lobe gives way to
 facets, one in about half of the cells, each tilted at random by up to
 0.2, lit by a lobe twice as tight, a round point at a random spot with a
@@ -1021,7 +1063,7 @@ At dusk (surv19) too: dark enough to read as evening, not black (with
 With the lake's landscape landed, the weakest frames left were the low
 phone's: a flat grey sky over a thin shore line, where medium has a cloud
 deck. The deck is one full-screen triangle with two octaves of value noise;
-`low-clouds` (**experimental**, from `low`, never `basic`;
+`low-clouds` (**ready**, from `low`, never `basic`;
 `cloudsDrawn` in `tierCaps.ts`) draws it on low too. On the low phone shot
 it costs 0.05 ms (1.37 -> 1.41 ms, pass timing, cloud1); at midday on the
 lake the low phone's sky now has the medium tier's clouds (cloud2).
@@ -1086,7 +1128,7 @@ do not meter and are unchanged.
 The owner asked whether `embankment-scrub` could be adaptive. The engine's
 GPU governor (#1187, `plan/gpuGovernor.ts`) already steps a struggling
 device down: render scale 0.85, 0.7, a shadow cascade, then a tier on the
-next row. `governor-detail` (experimental, from basic) puts one step before
+next row. `governor-detail` (ready on every tier since 2026-12-25) puts one step before
 the scale: small ground detail (`isGroundDetail`: scrub, reed margins,
 garden boundaries, flower patches, boulders) is drawn to half its 250 m.
 Its far rung, where it has one (`scrub-far`), takes over from there.
@@ -1104,3 +1146,10 @@ cascade footprints every frame and redraw the static shadow caches each time
 (the 120-170 ms spikes of #1149) on a device already over budget; kept as it
 is (owner, 2026-12-25). The detail step's saving is in
 docs/graphics-experiments.md ("`governor-detail` in a real ride").
+
+The detail step takes no governor window of its own (review, 2026-12-25):
+its saving shows only as fast as the boat moves (27 s for the 125 m, none
+at rest), so a 5 s window could not judge it and only delayed the scale
+step. Still over budget, the next step follows at the next evaluation;
+between rows the scale is given back first, so a device the detail alone
+holds keeps its full scale.
