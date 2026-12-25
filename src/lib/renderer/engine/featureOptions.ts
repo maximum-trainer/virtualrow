@@ -15,10 +15,6 @@ type Flags = GraphicsFeatureFlags | undefined;
 
 const on = (flags: Flags, id: GraphicsFeature): boolean => flags?.[id] === true;
 
-/** The kit wooded-hill model: leaf cards win over the plain kit. */
-const kitOrCards = (flags: Flags, cards: GraphicsFeature, kit: GraphicsFeature): boolean | 'cards' =>
-  on(flags, cards) ? 'cards' : on(flags, kit);
-
 export type SceneryLoaderFeatureOptions = Pick<
   SceneryLoaderDeps,
   | 'foliageCards'
@@ -60,7 +56,7 @@ export const sceneryLoaderFeatures = (flags: Flags): SceneryLoaderFeatureOptions
   facades: on(flags, 'kit-facades'),
   ridges: on(flags, 'kit-ridges'),
   treeline: on(flags, 'treeline-cards') ? 'cards' : false,
-  woodhill: kitOrCards(flags, 'woodhill-cards', 'kit-woodhill'),
+  woodhill: on(flags, 'woodhill-cards') ? 'cards' : false,
   bridgeDetail: on(flags, 'kit-bridge-detail'),
   launchHull: on(flags, 'kit-launch-hull'),
   pylon: on(flags, 'kit-pylon'),
