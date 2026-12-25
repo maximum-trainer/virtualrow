@@ -4,7 +4,7 @@
  * (`f45-treeline-strip`) as leaf cards over solid cores.
  *
  * Near the start of a wide basin the strip stands 50-70 m from the water,
- * where `kit-treeline`'s smooth ellipsoid crowns read as topiary, and more
+ * where the ellipsoid wood edge (`kit-treeline`, removed) read as topiary, and more
  * ellipsoids only make a lumpier wall (roadmap, "Lobed treeline crowns").
  * Here each crown and each understorey mound is a low-poly core in the
  * kit's shade green, wrapped in alpha-tested broadleaf cards from the

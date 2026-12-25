@@ -97,14 +97,15 @@ describe('sceneryAssetDirFor (kit-ridges)', () => {
 });
 
 // `treeline-cards`: the treeline strip as leaf cards over solid cores
-// (scripts/build-treeline-cards.mjs), which `kit-treeline`'s ellipsoids
-// could not give it: from 50-70 m they read as topiary.
+// (scripts/build-treeline-cards.mjs); the ellipsoid wood edge tried first
+// (`kit-treeline`, removed 2026-12-25) read as topiary from 50-70 m.
 describe('sceneryAssetDirFor (treeline-cards)', () => {
   const none = new Set<string>();
   const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
 
-  it('loads the treeline strip from its card build while the flag is on, over kit-treeline', () => {
+  it('loads the treeline strip from its card build while the flag is on, and from the kit without it', () => {
     expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, 'cards')).toBe('backdrop/treeline-cards');
+    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, false)).toBe('scenery/tier-f');
     expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, false, 'cards')).toBe('scenery/tier-f');
   });
 
@@ -147,32 +148,6 @@ describe('sceneryAssetDirFor (woodhill-cards)', () => {
     const glb = readFileSync(join(assets, 'backdrop/woodhill-cards', 'f11-hillside-wooded.glb'));
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as { images: { uri: string }[] };
     expect(new URL(json.images[0]!.uri, 'https://x/a/backdrop/woodhill-cards/f11-hillside-wooded.glb').pathname).toBe('/a/flora/leaf-cards.png');
-  });
-});
-
-describe('sceneryAssetDirFor (kit-treeline)', () => {
-  const none = new Set<string>();
-
-  it('loads the treeline strip from its wood-edge build while the flag is on, and only it', () => {
-    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, true)).toBe('backdrop/treeline');
-    expect(sceneryAssetDirFor('f45-treeline-strip', false, none, false, false, false)).toBe('scenery/tier-f');
-    expect(sceneryAssetDirFor('f45-treeline-strip', false, none)).toBe('scenery/tier-f');
-    expect(sceneryAssetDirFor('f46-hill-ridge-far', false, none, false, true, true)).toBe('backdrop/ridges');
-  });
-
-  it('ships every rung the kit has, none with more triangles than the kit rung it replaces', async () => {
-    const { glbTriangleCount } = await import('../../../utils/glbBounds');
-    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
-    const built = new Set(readdirSync(join(assets, 'backdrop/treeline')));
-    for (const id of TREELINE_IDS) {
-      const rungs = readdirSync(join(assets, 'scenery/tier-f')).filter((f) => f.startsWith(`${id}.`));
-      expect(rungs.length).toBeGreaterThan(0);
-      expect(rungs.filter((f) => !built.has(f))).toEqual([]);
-      for (const f of rungs) {
-        const kit = glbTriangleCount(readFileSync(join(assets, 'scenery/tier-f', f)));
-        expect(glbTriangleCount(readFileSync(join(assets, 'backdrop/treeline', f))), f).toBeLessThanOrEqual(kit);
-      }
-    }
   });
 });
 
@@ -514,7 +489,7 @@ describe('ownFarSuffix (treeline-ridge)', () => {
     // The plain kit strip keeps its crowns: the kit folder's rungs are the manifest's.
     expect(ownFarSuffix('f45-treeline-strip', 'scenery/tier-f', true)).toBe('.far');
     expect(ownFarSuffix('d-osm-house-small', 'scenery/tier-d-osm', true)).toBe('.far');
-    for (const dir of ['backdrop/treeline', 'backdrop/treeline-cards']) {
+    for (const dir of ['backdrop/treeline-cards']) {
       expect(existsSync(`public/assets/${dir}/f45-treeline-strip.far-ridge.glb`), dir).toBe(true);
     }
   });

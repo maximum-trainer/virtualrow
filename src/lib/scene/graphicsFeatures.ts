@@ -762,12 +762,6 @@ const FEATURE_INFO = {
     status: 'experimental',
     summary: 'The wooded hillside as a hill under a wood, 55 crowns 8 to 13 m across following its slope, instead of nine giant bushes; same triangle count',
   },
-  'kit-treeline': {
-    minTier: 'low',
-    phase: 3,
-    status: 'experimental',
-    summary: 'The distant treeline strip as a wood\'s edge, crowns of mixed size at uneven spacing over scrub, instead of a row of equal columns; same triangle count',
-  },
   'flat-horizon': {
     minTier: 'medium',
     phase: 3,

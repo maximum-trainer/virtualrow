@@ -175,8 +175,8 @@ export interface SceneryLoaderDeps {
   facades?: boolean | undefined;
   /** `kit-ridges` — load the backdrop hills from their ridge build. */
   ridges?: boolean | undefined;
-  /** `kit-treeline` — load the distant treeline strip from its wood-edge build; `'cards'` (`treeline-cards`) from its leaf-card build. */
-  treeline?: boolean | 'cards' | undefined;
+  /** `'cards'` (`treeline-cards`) — load the distant treeline strip from its leaf-card build. */
+  treeline?: 'cards' | false | undefined;
   /** `kit-woodhill` — load the wooded hillside from its hill-under-a-wood build; `'cards'` (`woodhill-cards`) from its leaf-card build. */
   woodhill?: boolean | 'cards' | undefined;
   /** `kit-bridge-detail` — load the concrete road bridge from its detailed build. */

@@ -4141,3 +4141,11 @@ measurable. Not grounds to delete them: kit flags (`kit-pylon`,
 `kit-launch-hull`, `kit-moored-hulls`, `kit-bridge-detail`, `town-furniture`)
 change only what stands in view, and the lab's frozen shots miss most of
 it. A deletion pass would need aimed shots (`GFX_AIM`) per kit object.
+
+### `kit-treeline` removed (2026-12-25, owner's decision)
+
+The ellipsoid wood edge for the distant treeline strip was superseded by
+`treeline-cards`, which is on by default and won wherever both were on. The
+flag, its `backdrop/treeline/` build (five GLBs), its far-rung entry and the
+`SCENERY_TREELINE` recipe in `scenery_kit/tier_f.py` are gone; the default
+kit build is unchanged (the recipe only ran under that variable).

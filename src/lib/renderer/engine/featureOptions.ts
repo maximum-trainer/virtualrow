@@ -15,7 +15,7 @@ type Flags = GraphicsFeatureFlags | undefined;
 
 const on = (flags: Flags, id: GraphicsFeature): boolean => flags?.[id] === true;
 
-/** The kit tree-line and wooded-hill models: leaf cards win over the plain kit. */
+/** The kit wooded-hill model: leaf cards win over the plain kit. */
 const kitOrCards = (flags: Flags, cards: GraphicsFeature, kit: GraphicsFeature): boolean | 'cards' =>
   on(flags, cards) ? 'cards' : on(flags, kit);
 
@@ -59,7 +59,7 @@ export const sceneryLoaderFeatures = (flags: Flags): SceneryLoaderFeatureOptions
   bakedAo: on(flags, 'baked-ao'),
   facades: on(flags, 'kit-facades'),
   ridges: on(flags, 'kit-ridges'),
-  treeline: kitOrCards(flags, 'treeline-cards', 'kit-treeline'),
+  treeline: on(flags, 'treeline-cards') ? 'cards' : false,
   woodhill: kitOrCards(flags, 'woodhill-cards', 'kit-woodhill'),
   bridgeDetail: on(flags, 'kit-bridge-detail'),
   launchHull: on(flags, 'kit-launch-hull'),

@@ -1079,52 +1079,6 @@ if RIDGES:
     f10 = _f10_ridges
 
 
-# `kit-treeline` (docs/graphics-roadmap.md) — the distant treeline strip was
-# twenty fused ellipsoids, all 6 m wide, standing every 5 m: from the water a
-# colonnade of cypress columns, not a wood's edge. With SCENERY_TREELINE=1 it
-# is a wood edge instead: crowns of mixed width and height at uneven spacing,
-# overlapping, set back and forth within the strip's depth, over a low
-# understorey that closes the gaps at their feet. Same envelope (100 m long,
-# 6 m deep, no taller than the kit's 15 m), not fused: the crowns' inner
-# faces are never seen from the water. Without the variable the build is
-# unchanged.
-TREELINE_NATURAL = os.environ.get("SCENERY_TREELINE") == "1"
-
-TREELINE_HALF_LENGTH = 48500
-TREELINE_HALF_DEPTH = 3000
-TREELINE_TOP_MAX = 15000
-
-
-def _f45_natural():  # distant treeline strip 100x6x15, a wood's edge
-    p = []
-    random.seed(145)
-    x = -TREELINE_HALF_LENGTH
-    while x < TREELINE_HALF_LENGTH:
-        rx = random.uniform(2600, 4300)
-        ry = random.uniform(2000, 2700)
-        top = 14500 if random.random() < 0.15 else random.uniform(8500, 13000)
-        # A crown is about as tall as it is wide, and reaches down to the
-        # understorey: no sky between them.
-        rz = max(random.uniform(3000, 4800), (top - 4000) / 2)
-        y = random.uniform(-1, 1) * (TREELINE_HALF_DEPTH - ry)
-        p.append((ellipsoid(rx, ry, rz, (x, y, top - rz)), TREELINE))
-        x += random.uniform(0.7, 1.15) * rx
-    x = -TREELINE_HALF_LENGTH + 2000
-    while x < TREELINE_HALF_LENGTH - 2000:
-        rx = random.uniform(3500, 5500)
-        rz = random.uniform(2000, 3000)
-        ry = random.uniform(2200, 2800)
-        y = random.uniform(-1, 1) * (TREELINE_HALF_DEPTH - ry)
-        # Half buried: a mound of scrub, not a ball on the grass.
-        p.append((ellipsoid(rx, ry, rz, (x, y, rz * 0.4)), HEDGE))
-        x += random.uniform(1.3, 1.8) * rx
-    return "f", "100000 x 6000 x 15000mm (backdrop, tiles)", p
-
-
-if TREELINE_NATURAL:
-    f45 = _f45_natural
-
-
 # `kit-woodhill` (docs/graphics-roadmap.md) — the wooded hillside was nine
 # crowns 18 to 30 m across on a low slab: beside a lake (course 1) a row of
 # giant topiary bushes. With SCENERY_WOODHILL=1 it is a hill under a wood: a
