@@ -292,10 +292,13 @@ fn glitterHash(c: vec2<f32>) -> f32 {
   return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
-// `water-detail` — a repeatable 0..1 per noise cell. Its cells are metres
-// across, so the sine's argument stays small: not wrapped.
+// `water-detail` — a repeatable 0..1 per noise cell. Wrapped by a period
+// centred on the origin (plan/hashWrap.ts): cells within ±289 keep their
+// value, so the gusts stay where they were tuned, and a 1.2 m foam cell 5 km
+// out no longer hands the sine an argument near two million.
 fn waterNoiseHash(c: vec2<f32>) -> f32 {
-  return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let w = c - 578.0 * round(c / 578.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 // `water-detail` — smooth value noise in [0, 1] (bilinear over hashed cells).

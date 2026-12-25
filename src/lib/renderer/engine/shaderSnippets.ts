@@ -484,8 +484,11 @@ const KIT_GRASS_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
 const KIT_GRASS_DRY_SHARE = 0.65;
 const KIT_GRASS_SATURATION = 0.7;
 
-fn kitGrassHash(p: vec2<f32>) -> f32 {
-  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+// Wrapped by a period centred on the origin (plan/hashWrap.ts): a 1.8 m
+// clump cell kilometres out would hand the sine an argument of millions.
+fn kitGrassHash(c: vec2<f32>) -> f32 {
+  let w = c - 578.0 * round(c / 578.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 fn kitGrassNoise(p: vec2<f32>) -> f32 {
