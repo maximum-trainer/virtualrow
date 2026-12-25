@@ -32,11 +32,9 @@
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
 import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
-import { isGardenHome, planGardenBoundaries } from '../scenery/gardenBoundaries';
 import { treelineVariantAt } from '../scenery/treelinePlan';
 import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
-import { buildingStyleFor } from '../scenery/regionalBuildings';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -68,6 +66,7 @@ import {
 } from '../scenery/horizonRelief';
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { plantWoodland } from '../scenery/woodlandPlanting';
+import { placeOsmBuildings } from '../scenery/osmBuildingPlacement';
 import { WOODLAND_TREE_BUDGET } from '../scenery/woodlandTreePlan';
 import { WOODLAND_BLOCK_BUDGET } from '../scenery/woodlandBlockPlan';
 import { planBuiltForm, skylineModelFor, type BuiltFormPlan } from '../scenery/builtFormPlan';
@@ -89,16 +88,7 @@ import { layoutReeds, layoutRocks, ROCK_SPECIES } from '../scenery/reedRockPlan'
 import { layoutLandscape, layoutToBuildingSpecs } from '../scenery/landscapeLayout';
 import { SCENERY_PROFILES } from '../scene/sceneryConfig';
 import { getSegmentSceneryProfile } from '../scene/segmentScenery';
-import {
-  applyMaxBuildingsPerSegment,
-  buildingSpecsToSceneryGlbs,
-  longAxisYaw,
-  courseDistance,
-  rankBuildingsByVisibility,
-  REPEAT_NEAR_METRES,
-  type BuildingSpec,
-} from '../scenery/buildingKit';
-import { ROUTE_SEGMENT_LENGTH_METERS } from '../adapters/routeEnrichmentService';
+import { longAxisYaw, type BuildingSpec } from '../scenery/buildingKit';
 import {
   budgetFor,
   stationSpacingFor,
@@ -1070,46 +1060,25 @@ export function* engineRouteSteps(
     const course = curvePoints.length >= 2
       ? curvePoints.map(([x, , z]) => [x, z] as [number, number])
       : null;
-    const kept = course
-      ? rankBuildingsByVisibility(buildings, course, caps.maxBuildingsPerKm)
-      : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
-    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP, {
-      terraces: options.osmTerraces === true,
-      style: options.regionalBuildings === true ? buildingStyleFor(routeClimate) : null,
-      variety: options.buildingVariety === true,
-      ...(options.terracesNear === true && course ? { repeatNear: ((d) => (x: number, z: number) => d(x, z) <= REPEAT_NEAR_METRES)(courseDistance(course)) } : {}),
-      roofs: options.regionalRoofs === true ? routeClimate : null,
-      roofForms: caps.maxRoofForms,
+    const placed = placeOsmBuildings({
+      buildings,
+      course,
+      caps,
+      climate: routeClimate,
+      options,
+      footing: course
+        ? bankFootingAt({ course, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) })
+        : null,
+      halfWidthAt: waterHalfWidthAt,
     });
-    // `bank-footing` — a building on the drawn bank stands on it, not 0 m under its rise.
-    const footing = course
-      ? bankFootingAt({ course, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) })
-      : null;
-    for (const group of kitGroups) {
-      const reach = footprintRadiusFor(group.id, BUILT_IN_FOOTPRINT_LOOKUP);
-      const instances = group.instances
-        .map((i) =>
-          options.bankFooting === true && footing
-            ? { ...i, position: [i.position[0], footing(i.position[0], i.position[2], reach * Math.max(...(i.scaleXZ ?? [1, 1]))), i.position[2]] as [number, number, number] }
-            : i,
-        )
-        .map(kitInstanceInModelUnits);
+    for (const group of placed.groups) {
+      const instances = group.instances.map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
       if (existing) existing.instances.push(...instances);
       else sceneryGlbsResult.push({ ...group, instances });
     }
-    if (options.gardenBoundaries === true && course) {
-      const homes = kitGroups
-        .filter((g) => isGardenHome(g.id))
-        .flatMap((g) => {
-          const radius = footprintRadiusFor(g.id, BUILT_IN_FOOTPRINT_LOOKUP);
-          return g.instances.map((i) => ({ x: i.position[0], z: i.position[2], reach: radius * Math.max(...(i.scaleXZ ?? [1, 1])) }));
-        });
-      // On the drawn bank (`bankFootingAt`), as the bank props stand.
-      for (const b of planGardenBoundaries({ homes, course, halfWidthAt: waterHalfWidthAt, climate: routeClimate })) {
-        const y = footing ? footing(b.x, b.z) : 0;
-        addKit(b.id, kitInstanceInModelUnits({ position: [b.x, y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
-      }
+    for (const b of placed.gardens) {
+      addKit(b.id, kitInstanceInModelUnits({ position: [b.x, b.y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
     }
   }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
