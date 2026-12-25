@@ -403,7 +403,7 @@ const FEATURE_INFO = {
   'governor-detail': {
     minTier: 'basic',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'When the GPU cannot keep up, small ground detail (scrub, reeds, garden fences) is drawn nearer before the picture softens; the limit moves no faster than the boat, so nothing in view disappears',
   },
   'ground-late': {
