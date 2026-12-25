@@ -116,12 +116,8 @@ import { createPixelProbe } from './pixelProbe';
 import { createFrameGrab } from './frameGrab';
 import { clearRenderStats } from '../renderStats';
 
-import { FOLIAGE_SHAPES, FOLIAGE_VARIANT_COUNT } from '../../scenery/foliageTexture';
-import { createFoliageAtlasPainter } from '../../scenery/foliageAtlasPaint';
-import FoliageAtlasWorker from '../../scenery/foliageAtlasWorker?worker';
-import { uploadFoliageAtlas } from './foliageAtlasUpload';
-import { loadFloraAtlas } from './textureLoader';
-import { mipLevelCountFor, textureBytes, warmMipPipelines } from './textures';
+import { warmMipPipelines } from './textures';
+import { createSpriteLeafAtlas, loadSpriteFloraAtlas } from './spriteLeafAtlas';
 import { createFrameGraph, type FrameGraph, type Pass } from './frameGraph';
 import { createGpuFrameTimer } from './gpuFrameTimer';
 import { shaderGrassStrengthFor } from './shaderGrass';
@@ -378,53 +374,8 @@ export const createRideScene = async (
   telemetry.buildings.skylineInstances = builtSummary?.skylineInstances ?? 0;
   telemetry.buildings.landmarks = builtSummary?.landmarks ?? 0;
   telemetry.buildings.source = builtSummary?.source ?? 'unavailable';
-  // Per-species leaf atlas (#549 slice 3). #917 FR1 lays each species
-  // out as one 512×512 RGBA layer that holds the four variants as a
-  // 2×2 grid of 256×256 tiles — the shader picks a layer from the
-  // species and a quadrant from the per-instance seed so two
-  // neighbouring broadleaves read as "the same species, different
-  // tree". One species per layer shrinks the array from 18 layers at
-  // 256² to 8 layers at 512² for the same per-silhouette budget.
-  const foliageAtlasSize = 512;
-  // FOLIAGE_VARIANT_COUNT is encoded in the 2×2 tile grid inside each
-  // layer; see `src/lib/scenery/foliageAtlasPaint.ts`.
-  void FOLIAGE_VARIANT_COUNT;
-  const foliageAtlasLayers = FOLIAGE_SHAPES.length;
-  // #719 VP-01 FR3 — full mip chain so the sprite sampler's linear
-  // mipmapFilter doesn't fall back to the top level at distance and
-  // alias against the painted leaf-texture grain.
-  const foliageAtlasMips = mipLevelCountFor(foliageAtlasSize, foliageAtlasSize);
-  const foliageAtlasTex = device.createTexture({
-    label: 'foliage-atlas',
-    size: { width: foliageAtlasSize, height: foliageAtlasSize, depthOrArrayLayers: foliageAtlasLayers },
-    format: 'rgba8unorm-srgb',
-    mipLevelCount: foliageAtlasMips,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  // #729 FR2 — painted in a worker (inline under SSR / jsdom) while the
-  // boat and the crew load, then uploaded in one write per mip level.
-  // Awaited before the passes are built, below. Timed as `vr:attach:atlas`.
-  const foliagePainter = createFoliageAtlasPainter(
-    typeof Worker === 'undefined' ? {} : { workerFactory: () => new FoliageAtlasWorker({ name: 'foliage-atlas' }) },
-  );
-  // A queue without writeTexture (the attach-test mock) gets no upload, so
-  // there is nothing to paint either.
-  const foliageAtlasReady =
-    typeof device.queue.writeTexture === 'function'
-      ? measureAttachAsync('atlas', async () => {
-          const atlas = await foliagePainter.paint(foliageAtlasSize);
-          uploadFoliageAtlas(device.queue, foliageAtlasTex, atlas);
-        }).finally(() => foliagePainter.dispose())
-      : Promise.resolve();
-  const foliageAtlasView = foliageAtlasTex.createView({ dimension: '2d-array' });
-  const foliageSampler = device.createSampler({
-    label: 'foliage',
-    magFilter: 'linear',
-    minFilter: 'linear',
-    mipmapFilter: 'linear',
-    addressModeU: 'clamp-to-edge',
-    addressModeV: 'clamp-to-edge',
-  });
+  // The sprite flora's leaf atlas: only when a sprite pool is drawn (none with `sprite-trees-off`).
+  const leafAtlas = createSpriteLeafAtlas(device, scenePools.length > 0);
 
   // #623 Phase 1 — the solid-flora stage (procedural low-poly tree pool)
   // is retired. Near-camera trees now draw from the tier-E GLB kit via
@@ -478,7 +429,7 @@ export const createRideScene = async (
   // Chrome compiles them off the GPU process's main thread, in parallel,
   // and the ride only reports ready once they are all compiled. The
   // passes are therefore created together and awaited as one batch.
-  await foliageAtlasReady;
+  await leafAtlas.ready;
   // #847 FR4 — the season: a test override, the route's own, the caller's, else summer.
   const seasonOverride = (globalThis as unknown as { window?: { __ROWER3D_SEASON?: Season } }).window?.__ROWER3D_SEASON;
   const routeSeason = (opts.route as { scenery?: { season?: Season } } | undefined)?.scenery?.season;
@@ -492,8 +443,7 @@ export const createRideScene = async (
       lightingUniforms,
       pools: scenePools,
       telemetry: telemetry.scenery,
-      foliageAtlasView,
-      foliageSampler,
+      ...leafAtlas.bindings,
       season,
     }),
     createBoatPass({ device, format, frameUniforms, lightingUniforms, mesh: boatMesh }),
@@ -1241,41 +1191,10 @@ export const createRideScene = async (
     }
   };
 
-  // Lazy flora atlas load (#562 FR2 / FR3). The decoder lives in its own
-  // chunk — the engine's main chunk doesn't pull it unless a KTX2 asset is
-  // actually fetched. The texture itself is published to telemetry so the
-  // smoke can read atlasKind + atlasBytes without a GPU readback.
-  type AtlasHandle = Awaited<ReturnType<typeof loadFloraAtlas>>;
-  let atlasHandle: AtlasHandle | null = null;
-  void loadFloraAtlas(device, opts.tier, {
-    url: assetUrl('/assets/flora/atlas'),
-    // #917 FR1 — 8 species slices × 2×2 variant tiles of 256²; the atlas
-    // is a 4×2 grid of 512² slices.
-    pngWidth: 2048,
-    pngHeight: 1024,
-  })
-    .then((handle) => {
-      if (disposed) {
-        handle.texture.dispose();
-        return;
-      }
-      atlasHandle = handle;
-      opts.onLoadPhase?.('atlas', 'done');
-      telemetry.textures.atlasKind = handle.kind;
-      telemetry.textures.transcodedMs = handle.transcodedMs;
-      telemetry.textures.mipsGenerated = handle.texture.mipLevelCount;
-      const bytesFmt = handle.kind === 'ktx2' ? 'bc7-rgba-unorm-srgb' : 'rgba8unorm-srgb';
-      telemetry.textures.atlasBytes = textureBytes(
-        handle.texture.width,
-        handle.texture.height,
-        bytesFmt,
-        handle.texture.mipLevelCount,
-      );
-    })
-    .catch(() => {
-      telemetry.textures.atlasKind = 'placeholder';
-      if (!disposed) opts.onLoadPhase?.('atlas', 'failed');
-    });
+  // Lazy flora atlas load (#562 FR2 / FR3), skipped with no sprite pool drawn.
+  const disposeFloraAtlas = loadSpriteFloraAtlas(device, {
+    drawn: scenePools.length > 0, tier: opts.tier, url: assetUrl('/assets/flora/atlas'), textures: telemetry.textures, onLoadPhase: opts.onLoadPhase, disposed: () => disposed,
+  });
 
   const setAppearance = (palette: CrewPalette): void => {
     currentAppearance = palette;
@@ -1469,7 +1388,7 @@ export const createRideScene = async (
       postFx.dispose();
       targets.dispose();
       uniforms.dispose();
-      atlasHandle?.texture.dispose();
+      disposeFloraAtlas();
       try {
         delete (globalThis as unknown as Record<string, unknown>)[SET_APPEARANCE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY];

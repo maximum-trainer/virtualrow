@@ -420,7 +420,7 @@ export interface Rower3DLayerBudgets {
  * `__ROWER3D_TEXTURES`.
  */
 export interface Rower3DTextures {
-  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending';
+  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending' | 'none';
   atlasBytes: number;
   mipsGenerated: number;
   transcodedMs: number;
