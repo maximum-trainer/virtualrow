@@ -4207,3 +4207,19 @@ Owner's decision after the emb comparison: on by default from medium, where
 its ~0.2 ms (laptop, more on a phone) is cheap; low and basic keep the plain
 embankments. With `governor-detail` it would be the first thing a struggling
 device draws nearer.
+
+### `governor-detail` in a real ride (2026-12-25, gov)
+
+Two 80 s demo rows at medium on the laptop, the same course and timing: one
+without the flag, one with it and the governor pinned over budget for 2 s
+(`__ROWER3D_FORCE_GPU_MS` 30, then 1), enough for one step. It took exactly
+that step, the detail; the render scale stayed 1.0. The detail distance came
+in from 250 m to 125 m over 27 s of rowing (4.4-31 s), and from the step on
+it never fell further than the boat had travelled (worst 0.00 m): nothing in
+view ahead was taken away.
+
+Real GPU time, median per 5 s, off vs on: equal before the step, then
+-0.03 to -0.09 ms while the bridge's scrub was near (2.5-2.8 ms frames, up to
+3 %), -0.01 to -0.02 ms on the open reaches after. Small on the laptop,
+which is not triangle-bound; a phone may save more. As a first rung it costs
+the picture least, but it is not a large lever. Experimental.
