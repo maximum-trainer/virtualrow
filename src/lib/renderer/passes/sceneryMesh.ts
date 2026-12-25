@@ -54,8 +54,8 @@ export const packMeshParams = (
   drawDistance: number,
   sway: SwayKind,
   fadeIn: readonly [number, number] = [0, 0],
-): Float32Array => {
-  const out = new Float32Array(SCENERY_MESH_PARAMS_BYTES / 4);
+): Float32Array<ArrayBuffer> => {
+  const out = new Float32Array(new ArrayBuffer(SCENERY_MESH_PARAMS_BYTES));
   packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
   out[4] = SWAY_KIND_CODE[sway];
   out[5] = fadeIn[0];
@@ -305,7 +305,7 @@ interface FarRung {
   runs: Uint32Array;
   /** `governor-detail` — the authored start, and the params last written (fade-in in [5..6]). */
   baseStartMetres: number;
-  params: Float32Array;
+  params: Float32Array<ArrayBuffer>;
 }
 
 /** #727 — per-mesh culling state: the cell layout and a scratch run list. */
@@ -398,7 +398,7 @@ interface RegisteredMesh {
   /** #1184 FR1 — the far tree rung, its own params/bind group and runs, or null. */
   far: FarRung | null;
   /** `governor-detail` — ground detail's authored distance and the params last written; null for other meshes. */
-  detail: { baseDrawMetres: number; params: Float32Array } | null;
+  detail: { baseDrawMetres: number; params: Float32Array<ArrayBuffer> } | null;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
   bytes: number;
 }
@@ -989,7 +989,7 @@ export const createSceneryMeshPass = async ({
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const nearParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id));
-    device.queue.writeBuffer(revealBuffer, 0, nearParams as BufferSource);
+    device.queue.writeBuffer(revealBuffer, 0, nearParams);
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
@@ -1018,7 +1018,7 @@ export const createSceneryMeshPass = async ({
         input.far.startMetres,
         input.drawDistanceMetres ?? input.far.startMetres,
       ]);
-      device.queue.writeBuffer(farReveal, 0, farParams as BufferSource);
+      device.queue.writeBuffer(farReveal, 0, farParams);
       far = {
         baseStartMetres: input.far.startMetres,
         params: farParams,
@@ -1099,13 +1099,13 @@ export const createSceneryMeshPass = async ({
     const drawMetres = detail.baseDrawMetres * detailScale;
     if (mesh.cull) mesh.cull.drawDistance = drawMetres;
     detail.params[3] = drawMetres;
-    device.queue.writeBuffer(mesh.revealBuffer, 0, detail.params as BufferSource);
+    device.queue.writeBuffer(mesh.revealBuffer, 0, detail.params);
     const far = mesh.far;
     if (far) {
       far.startMetres = far.baseStartMetres * detailScale;
       far.params[5] = far.startMetres;
       far.params[6] = drawMetres;
-      device.queue.writeBuffer(far.revealBuffer, 0, far.params as BufferSource);
+      device.queue.writeBuffer(far.revealBuffer, 0, far.params);
     }
   };
   const setDetailDistanceScale = (scale: number): void => {
