@@ -4156,4 +4156,4 @@ The three experimental flags that visibly change the picture (exp29), built on
 together over the 98-flag defaults (`VITE_GFX_FEATURES`, a worktree build on
 port 5181): frame pacing 5/5, real 90 s rows on every tier. Cost from exp29:
 `water-spectrum` +0.02-0.19 ms, `parkland` up to +0.13 ms, `glass-variety` up
-to +0.11 ms. Still experimental: graduating them is the owner's decision.
+to +0.11 ms. Graduated (owner's decision, 2026-12-25), all from low: 101 ready flags.

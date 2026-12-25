@@ -198,7 +198,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // water group (2026-12-24): water-reflections, water-shoreline, water-body, wake-natural, water-caustics, hull-contact, water-capillary, water-glint, water-scatter, water-fine-ripples, water-crest-ripples, water-clouds-coarse, water-ssr-cull, water-far-calm, water-diffuse-light, water-caustics-warp, water-ssr-reach, water-scatter-graze, water-glint-smooth, water-caustics-shallow, water-glint-crests, water-canal-olive, water-ssr-contact, water-short-crests, water-ssr-low.
     // scenery five (2026-12-24): baked-ao, bank-fringe, leaf-photo, bank-grass, sprite-trees-off.
     // terraces pair (2026-12-24): osm-terraces, terraces-near.
-    expect(ready.length).toBe(98);
+    // The visible three (owner's decision, 2026-12-25): water-spectrum, parkland, glass-variety.
+    expect(ready.length).toBe(101);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
