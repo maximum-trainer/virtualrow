@@ -4157,3 +4157,13 @@ together over the 98-flag defaults (`VITE_GFX_FEATURES`, a worktree build on
 port 5181): frame pacing 5/5, real 90 s rows on every tier. Cost from exp29:
 `water-spectrum` +0.02-0.19 ms, `parkland` up to +0.13 ms, `glass-variety` up
 to +0.11 ms. Graduated (owner's decision, 2026-12-25), all from low: 101 ready flags.
+
+### The ride start on the shipped defaults, and `ride-start-split` + `layout-steps` graduated (2026-12-25, jank)
+
+`webgpu-ride-start-jank` against a worktree build on port 5181, three runs
+each. The 101-flag defaults failed it 3 of 3: one 231-274 ms main-thread task
+right after the click (budget 150 ms). With `ride-start-split` and
+`layout-steps` that task splits into two of 54-67 ms; the longest task left
+is 131-146 ms, later in the start: 3 of 3 pass. Graduated from basic (owner's
+decision): 103 ready flags. On a plain build of the new defaults the spec
+passes 3 of 3 and frame pacing holds 5/5 (real 90 s rows).
