@@ -912,6 +912,8 @@ describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
     expect(cutout?.layout).toBe(lit?.layout);
     expect(on.get('sceneryMesh')?.layout).toBe(cutout?.layout);
     expect(cutout?.layout).not.toBe('auto');
+    // Created one after another: opaque, the card pair, then the ghost.
+    expect([...on.keys()]).toEqual(['sceneryMesh', 'sceneryMesh-cutout', 'sceneryMesh-cards-lit', 'sceneryMesh-translucent']);
     expect((await pipelines(cards, 4)).has('sceneryMesh-cutout')).toBe(false);
     expect((await pipelines(undefined, 1)).has('sceneryMesh-cutout')).toBe(false);
   });
