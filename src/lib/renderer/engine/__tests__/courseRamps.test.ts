@@ -82,30 +82,11 @@ describe('#1323 planCourseRamps', () => {
     expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
   });
 
-  it('embankment-scrub: adds the upper-slope scrub as kit instances only when asked, on top of the hedgerow', () => {
-    const hedges = planCourseRamps(input({ hedges: true })).instanceMats.get('e09-alder-scrub')!.length;
-    const both = planCourseRamps(input({ hedges: true, scrub: true }));
-    expect(both.instanceMats.get('e09-alder-scrub')!.length).toBeGreaterThan(hedges);
+  it('embankment-scrub: adds the upper-slope scrub as kit instances only when asked', () => {
     const alone = planCourseRamps(input({ scrub: true })).instanceMats.get('e09-alder-scrub')!;
     expect(alone.length).toBeGreaterThan(4);
     for (const m of alone) expect(Math.abs(m[12]!)).toBeGreaterThanOrEqual(HALF_WIDTH);
     expect(planCourseRamps(input()).instanceMats.has('e09-alder-scrub')).toBe(false);
-  });
-
-  it('embankment-hedges: plants the hedgerow as kit instances only when asked', () => {
-    expect(planCourseRamps(input()).instanceMats.has('e09-alder-scrub')).toBe(false);
-    expect(planCourseRamps(input()).instanceMats.has('e06-white-birch')).toBe(false);
-    const ramps = planCourseRamps(input({ hedges: true }));
-    const mats = [...ramps.instanceMats.get('e09-alder-scrub')!, ...ramps.instanceMats.get('e06-white-birch')!];
-    expect(mats.length).toBeGreaterThan(10);
-    for (const m of mats) {
-      // On land, upright, at the kit's millimetre scale times the shrub's.
-      expect(Math.abs(m[12]!)).toBeGreaterThanOrEqual(HALF_WIDTH);
-      expect(m[5]! / 0.001).toBeGreaterThan(0.4);
-      expect(m[1]).toBe(0);
-    }
-    // Ramp pieces are unchanged by it.
-    expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
   });
 
   it('carries the crossing’s mapped approach through to the plan', () => {

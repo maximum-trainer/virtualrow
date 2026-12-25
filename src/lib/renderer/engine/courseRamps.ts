@@ -18,7 +18,6 @@ import { placeFurniture } from '../../scenery/courseFurniture';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
-  embankmentHedges,
   embankmentScrub,
   planBridgeRamps,
   rampFootprint,
@@ -66,11 +65,9 @@ export interface CourseRampsInput {
   /** All of the course's water: a ramp stops short of it. */
   water: Pick<WaterFootprint, 'contains'>;
   placementsRegistry: RoutePlacementsRegistry;
-  /** `embankment-hedges` — plant a hedgerow along each embankment's foot. */
-  hedges?: boolean | undefined;
   /** `embankment-scrub` — scrub over each embankment's tall upper slope by the bridge. */
   scrub?: boolean | undefined;
-  /** `regional-hedgerows` — the climate whose trees the hedgerow and scrub plant; none keeps the English mix. */
+  /** `regional-hedgerows` — the climate whose trees the scrub plants; none keeps the English mix. */
   climate?: TreeClimate | undefined;
 }
 
@@ -158,13 +155,9 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       instanceMats.set(piece.id, list);
     }
   }
-  const planted = [
-    ...(input.hedges === true ? embankmentHedges(plans, (x, z) => water.contains(x, z), input.climate) : []),
-    ...(input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z), input.climate) : []),
-  ];
+  const planted = input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z), input.climate) : [];
   if (planted.length > 0) {
-    const hedges = planted;
-    for (const h of hedges) {
+    for (const h of planted) {
       const list = instanceMats.get(h.id) ?? [];
       list.push(rampPieceMatrix({
         id: h.id, role: 'embankment', position: h.position, rotationY: h.rotationY,

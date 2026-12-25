@@ -4183,3 +4183,20 @@ Like `kit-treeline`: the smooth-crowned wooded hillside was superseded by
 `backdrop/woodhill/` build (three GLBs) and the `SCENERY_WOODHILL` recipe in
 `scenery_kit/tier_f.py` are gone; `build-woodhill-cards.mjs` keeps its own
 copy of the layout, and the default kit build is unchanged.
+
+### `embankment-hedges` removed; the scrub's trees by region (2026-12-25, emb)
+
+Lab emb (demo course and 171, chase-bridge midday and dusk, defaults against
+each flag and both, `reports/gfx-progress/embankment-scrub-hedges.png`):
+`embankment-scrub` turns the plain green wedges beside the demo bridge's
+abutments into planted slopes (4.0-4.2 % of pixels); `embankment-hedges`
+adds a line at their foot (0.25-0.64 %), and next to the scrub almost
+nothing. Course 171's bridge shots frame no embankment: neither changes
+them. The owner saw no difference from the hedges: removed.
+
+The hedgerow carried `regional-hedgerows` (ready): its oak and maple took the
+region's trees, while the scrub's one tree, the birch, has a swap only in the
+tropics. The scrub's tree now follows the region where the English oak is
+not native (olive and stone pine, red gum, live oak, ...) at the oak's scale;
+where it is (oceanic, continental, North American east) the birch stays, so
+those scenes are unchanged (tested).

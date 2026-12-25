@@ -470,47 +470,10 @@ export const planBridgeRamps = (
 };
 
 /** #1323 FR6 — the ground the ramps stand on, which other scenery keeps off. */
-/**
- * `embankment-hedges` (docs/graphics-roadmap.md) — the kit embankment is one
- * green wedge stretched over up to 300 m, and from the water it read as a
- * plain slab. Real ones grow a hedgerow along their foot: shrubs on both
- * sides, about one plant every `HEDGE_SPACING_METRES` in hashed clumps
- * and gaps (an even row read as a fence of lollipops from afar), from
- * the toe (hiding its hard edge) up the lower slope. Where the foot is in
- * the water (an approach running along the bank) they climb the slope.
- */
+/** The kit shrub the embankment scrub plants (`embankment-scrub`). */
 export const HEDGE_MODEL = 'e09-alder-scrub';
-/**
- * About one plant in four is a tree: scrub is ground detail, drawn only to
- * 250 m, and a hedgerow's standard trees carry it past that (to 400 m, then
- * as their far form). Mixed as a real hedgerow's are, mostly field maple and
- * oak with some birch: one species in a row read as a planted avenue. Each
- * with its scale range, the oak's smaller since its model is taller.
- */
-const HEDGE_TREES: readonly { id: string; upTo: number; scale: readonly [number, number] }[] = [
-  { id: 'e20-field-maple', upTo: 0.4, scale: [0.5, 0.9] },
-  { id: 'e04-english-oak', upTo: 0.7, scale: [0.38, 0.68] },
-  { id: 'e06-white-birch', upTo: 1, scale: [0.45, 0.85] },
-];
-export const HEDGE_TREE_MODELS: readonly string[] = HEDGE_TREES.map((t) => t.id);
-const HEDGE_TREE_SHARE = 0.25;
-export const HEDGE_SPACING_METRES = 8;
 /** The embankment's authored half width at its crest (its 10 m top). */
 const EMBANKMENT_CREST_HALF = 5;
-/**
- * Where a shrub tries to grow, as a share of the slope up from the toe (plus
- * up to 0.2 of jitter): scrub along the foot and up the lower slope.
- */
-const HEDGE_CLIMBS: readonly number[] = [0.0, 0.3, 0.55];
-/**
- * A hedgerow grows in clumps, not as an even row: about one slot in five is
- * left empty and about three in ten grow a second plant a step along, so
- * the count (and the cost) stays near one plant a slot.
- */
-const HEDGE_GAP_SHARE = 0.22;
-const HEDGE_CLUMP_SHARE = 0.3;
-/** How far along a clump's second plant stands from its first, in metres. */
-const HEDGE_CLUMP_STEP: readonly [number, number] = [1.2, 2.4];
 
 export interface HedgePlant {
   id: string;
@@ -525,90 +488,16 @@ const hedgeHash = (a: number, b: number): number => {
   return h - Math.floor(h);
 };
 
-/**
- * `regional-hedgerows` — a hedgerow tree as `climate` grows it: one of the
- * region's swaps for it (`regionalTreeIds`), picked by `pick` in [0, 1).
- */
-const regionalTree = (id: string, climate: TreeClimate | undefined, pick: number): string => {
-  if (!climate) return id;
-  const local = regionalTreeIds([id], climate);
-  return local[Math.min(local.length - 1, Math.floor(pick * local.length))] ?? id;
-};
-
-export const embankmentHedges = (
-  plans: readonly RampPlan[],
-  onWater: (x: number, z: number) => boolean,
-  climate?: TreeClimate,
-): HedgePlant[] => {
-  const out: HedgePlant[] = [];
-  for (const plan of plans) {
-    for (const piece of plan.pieces) {
-      if (piece.role !== 'embankment') continue;
-      const ux = Math.cos(piece.rotationY);
-      const uz = -Math.sin(piece.rotationY);
-      const length = PIECE_LENGTH * piece.scaleX;
-      const toe = EMBANKMENT_TOE_HALF * piece.scaleZ;
-      const ground = piece.position[1] - UNIT_HEIGHT * piece.scaleY;
-      const crest = EMBANKMENT_CREST_HALF * piece.scaleZ;
-      const count = Math.floor(length / HEDGE_SPACING_METRES);
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < count; i += 1) {
-          const seed = hedgeHash(piece.position[0] + i * 1.7, piece.position[2] + side * 3.1);
-          const slot = hedgeHash(seed * 3.9, i - side);
-          if (slot < HEDGE_GAP_SHARE) continue;
-          const first = -length / 2 + (i + 0.5) * (length / count) + (seed - 0.5) * 0.4 * HEDGE_SPACING_METRES;
-          const step = HEDGE_CLUMP_STEP[0] + (HEDGE_CLUMP_STEP[1] - HEDGE_CLUMP_STEP[0]) * hedgeHash(seed, i * 2.3);
-          const clump = slot > 1 - HEDGE_CLUMP_SHARE ? [first, first + step] : [first];
-          clump.forEach((along, k) => {
-            if (Math.abs(along) > length / 2) return;
-            const s = k === 0 ? seed : hedgeHash(seed * 5.1, i + 0.5);
-            // From just past the toe up the lower slope; where that is in the
-            // water (an approach running along the bank), further up. The
-            // wedge falls from the bridge end (`along` -length / 2) to its
-            // foot, where it ends in a point: each batter is one plane, so
-            // the toe closes in to the crest and the slope's height shrinks
-            // with `down`. A plant placed by the bridge end's section hung
-            // metres above the slope down the ramp.
-            const down = Math.min(1, Math.max(0, along / length + 0.5));
-            const toeHere = toe - down * (toe - crest);
-            let placed: [number, number, number] | null = null;
-            for (const climb of HEDGE_CLIMBS) {
-              const up = climb + 0.2 * hedgeHash(s, i);
-              const across = side * (toeHere - up * (toeHere - crest));
-              const x = piece.position[0] + ux * along - uz * across;
-              const z = piece.position[2] + uz * along + ux * across;
-              if (onWater(x, z)) continue;
-              placed = [x, ground + up * (1 - down) * (piece.position[1] - ground), z];
-              break;
-            }
-            if (!placed) return;
-            const size = hedgeHash(i, s);
-            const tree = hedgeHash(s * 7.3, i + side) < HEDGE_TREE_SHARE
-              ? HEDGE_TREES.find((t) => hedgeHash(s * 2.9, i - side) < t.upTo)
-              : undefined;
-            out.push({
-              id: tree ? regionalTree(tree.id, climate, hedgeHash(s * 4.7, i + 2 * side)) : HEDGE_MODEL,
-              position: placed,
-              rotationY: s * 2 * Math.PI,
-              scale: tree ? tree.scale[0] + (tree.scale[1] - tree.scale[0]) * size : 0.6 + 0.6 * size,
-            });
-          });
-        }
-      }
-    }
-  }
-  return out;
-};
 
 /**
- * `embankment-scrub` (docs/graphics-roadmap.md) — the hedgerow keeps to the
- * foot and the lower slope, so by the bridge, where the wedge stands tallest,
- * its upper slope stayed one plain green face: from the water it read as a
- * wall either side of the abutments (chase-bridge-dusk, phone-chase-low).
- * Bridge-end batters are scrubbed over to the top. This grows two rows of
- * scrub, on the mid slope and the upper slope up to the crest's road (the
- * hedgerow keeps to the toe unless its foot is wet), over the half of each
- * wedge by the bridge; a birch now and then.
+ * `embankment-scrub` (docs/graphics-roadmap.md) — the kit embankment is one
+ * green wedge, and by the bridge, where it stands tallest, its slope read
+ * from the water as a plain wall either side of the abutments
+ * (chase-bridge-dusk, phone-chase-low). Bridge-end batters are scrubbed over
+ * to the top: two rows of scrub, on the mid slope and the upper slope up to
+ * the crest's road, over the half of each wedge by the bridge; a birch now
+ * and then. (A hedgerow along the foot, `embankment-hedges`, barely showed
+ * and was removed on 2026-12-25.)
  */
 export const SCRUB_MODELS: readonly string[] = [HEDGE_MODEL, 'e06-white-birch'];
 // 8 m, the plants a third larger (was 5 m): the ~300 plants by a far bridge
@@ -623,6 +512,25 @@ const SCRUB_JITTER = 0.3;
 const SCRUB_CREST_CLEAR_M = 0.6;
 const SCRUB_GAP_SHARE = 0.2;
 const SCRUB_TREE_SHARE = 0.15;
+
+/** The scrub's kin for `regional-hedgerows`: where a region has its own oak, its trees replace the birch. */
+const SCRUB_KIN = 'e04-english-oak';
+/**
+ * `regional-hedgerows` — the scrub's tree as `climate` grows it. Where the
+ * region keeps the English oak as its own (its first swap), the birch stays;
+ * elsewhere one of the region's swaps for the oak (olive and stone pine, red
+ * gum, live oak, ...), picked by `pick` in [0, 1). The birch itself has a
+ * swap only in the tropics.
+ */
+const scrubTree = (climate: TreeClimate | undefined, pick: number): { id: string; native: boolean } => {
+  const birch = SCRUB_MODELS[1]!;
+  if (!climate) return { id: birch, native: true };
+  const own = regionalTreeIds([birch], climate);
+  if (own[0] !== birch) return { id: own[Math.min(own.length - 1, Math.floor(pick * own.length))] ?? birch, native: false };
+  const local = regionalTreeIds([SCRUB_KIN], climate);
+  if (local[0] === SCRUB_KIN) return { id: birch, native: true };
+  return { id: local[Math.min(local.length - 1, Math.floor(pick * local.length))] ?? birch, native: false };
+};
 
 export const embankmentScrub = (
   plans: readonly RampPlan[],
@@ -657,15 +565,17 @@ export const embankmentScrub = (
           const z = piece.position[2] + uz * along + ux * across;
           if (onWater(x, z)) continue;
           // Each batter is one plane through the crest at the bridge end, its
-          // toe there and the wedge's foot (see embankmentHedges).
+          // toe there and the wedge's foot.
           const t = Math.min(1, Math.max(0, 1 - down - off / (toe - crest)));
           const size = hedgeHash(i, s);
-          const birch = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          const isTree = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          const tree = isTree ? scrubTree(climate, hedgeHash(s * 4.7, i + 2 * side)) : null;
           out.push({
-            id: birch ? regionalTree(SCRUB_MODELS[1]!, climate, hedgeHash(s * 4.7, i + 2 * side)) : SCRUB_MODELS[0]!,
+            id: tree ? tree.id : SCRUB_MODELS[0]!,
             position: [x, ground + t * (top - ground), z],
             rotationY: s * 2 * Math.PI,
-            scale: SCRUB_GROW * (birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size),
+            // A regional tree stands at the hedgerow oak's scale: its models are taller than the birch.
+            scale: SCRUB_GROW * (tree ? (tree.native ? 0.45 + 0.4 * size : 0.38 + 0.3 * size) : 0.9 + 0.5 * size),
           });
         }
       }
