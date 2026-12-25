@@ -150,10 +150,10 @@ describe('resolveGraphicsFeatures', () => {
     const { flags } = resolveGraphicsFeatures({
       build: 'scenery-pbr,taa',
       stored: '-taa,sky-ibl',
-      url: '-sky-ibl,foliage-wind',
+      url: '-sky-ibl,kit-pylon',
       debugTools: true,
     });
-    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'foliage-wind']);
+    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'kit-pylon']);
   });
 
   it('law: without debug tools (production) only the build decides', () => {

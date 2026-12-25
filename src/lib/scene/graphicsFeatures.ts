@@ -28,13 +28,12 @@
 
 import type { PerformanceMode } from './constants';
 
-export type GraphicsFeatureStatus = 'planned' | 'experimental' | 'ready';
+export type GraphicsFeatureStatus = 'experimental' | 'ready';
 
 export interface GraphicsFeatureInfo {
   /** Roadmap phase (docs/graphics-roadmap.md). */
   readonly phase: number;
   /**
-   * `planned`: no consumer yet, toggling it changes nothing.
    * `experimental`: wired, reachable only through a flag.
    * `ready`: on by default from `minTier` up — it has graduated into the
    * user's Graphics quality setting.
@@ -47,12 +46,9 @@ export interface GraphicsFeatureInfo {
 
 export const GRAPHICS_FEATURE_IDS = [
   'camera-framing',
-  'tonemap-agx',
   'scenery-pbr',
   'sky-ibl',
-  'aerial-perspective',
   'taa',
-  'foliage-wind',
   'foliage-cards',
   'kit-facades',
   'kit-ridges',
@@ -63,8 +59,6 @@ export const GRAPHICS_FEATURE_IDS = [
   'low-clouds',
   'water-flat-strip',
   'bank-grass',
-  'terrain-heightmap',
-  'terrain-splat',
   'water-shoreline',
   'water-body',
   'water-caustics',
@@ -178,7 +172,6 @@ export const GRAPHICS_FEATURE_IDS = [
   'sky-world',
   'water-reflections',
   'kit-textured',
-  'dynamic-resolution',
 ] as const;
 
 export type GraphicsFeature = (typeof GRAPHICS_FEATURE_IDS)[number];
@@ -189,12 +182,6 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 1,
     status: 'ready',
     summary: 'Horizon height and camera pitch per aspect ratio: portrait phones show the world, not 45% empty water',
-  },
-  'tonemap-agx': {
-    minTier: 'basic',
-    phase: 1,
-    status: 'planned',
-    summary: 'AgX tone map and per-condition exposure instead of the current curve',
   },
   'scenery-pbr': {
     // Free on the low phone with its pair (sky-ibl + scenery-pbr: 0.98/0.98 ms
@@ -212,23 +199,11 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'ready',
     summary: 'Image-based ambient and specular from the sky dome (SH + prefiltered env)',
   },
-  'aerial-perspective': {
-    minTier: 'low',
-    phase: 1,
-    status: 'planned',
-    summary: 'Distance in-scatter and extinction tied to the sky model',
-  },
   taa: {
     minTier: 'medium',
     phase: 1,
     status: 'ready',
     summary: 'Temporal anti-aliasing with jitter, replacing FXAA on medium and up',
-  },
-  'foliage-wind': {
-    minTier: 'low',
-    phase: 2,
-    status: 'planned',
-    summary: 'Vertex wind sway on leaf/bark materials, driven by the water state',
   },
   'foliage-cards': {
     // +0.23 ms on desktop high (the plant count near a bridge), 0-0.05 ms on
@@ -291,18 +266,6 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'ready',
     summary: 'A fringe of knee-high kit grass tufts along each grassy waterline, with mown gaps',
-  },
-  'terrain-heightmap': {
-    minTier: 'medium',
-    phase: 3,
-    status: 'planned',
-    summary: 'DEM-driven bank and hill relief (#762) instead of flat strips',
-  },
-  'terrain-splat': {
-    minTier: 'medium',
-    phase: 3,
-    status: 'planned',
-    summary: 'Texture-splatted ground (grass, soil, mud, rock) with a wet shoreline band',
   },
   'water-shoreline': {
     minTier: 'medium',
@@ -984,12 +947,6 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'ready',
     summary: 'The authored kit buildings (boathouses, quays, regional houses) clad in the photographed brick, stone and roof materials the OSM buildings wear',
   },
-  'dynamic-resolution': {
-    minTier: 'basic',
-    phase: 6,
-    status: 'planned',
-    summary: 'Render scale follows GPU time so mobile holds its frame budget',
-  },
 };
 
 export type GraphicsFeatureFlags = Readonly<Record<GraphicsFeature, boolean>>;
@@ -1006,12 +963,9 @@ const allFlags = (on: boolean): GraphicsFeatureFlags => {
 /** Rebuild a total record from a partial one; a missing key reads as off. */
 const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsFeatureFlags => ({
   'camera-framing': partial['camera-framing'] === true,
-  'tonemap-agx': partial['tonemap-agx'] === true,
   'scenery-pbr': partial['scenery-pbr'] === true,
   'sky-ibl': partial['sky-ibl'] === true,
-  'aerial-perspective': partial['aerial-perspective'] === true,
   taa: partial['taa'] === true,
-  'foliage-wind': partial['foliage-wind'] === true,
   'foliage-cards': partial['foliage-cards'] === true,
   'kit-facades': partial['kit-facades'] === true,
   'kit-ridges': partial['kit-ridges'] === true,
@@ -1022,8 +976,6 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'low-clouds': partial['low-clouds'] === true,
   'water-flat-strip': partial['water-flat-strip'] === true,
   'bank-grass': partial['bank-grass'] === true,
-  'terrain-heightmap': partial['terrain-heightmap'] === true,
-  'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
   'water-body': partial['water-body'] === true,
   'water-caustics': partial['water-caustics'] === true,
@@ -1137,7 +1089,6 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'sky-world': partial['sky-world'] === true,
   'water-reflections': partial['water-reflections'] === true,
   'kit-textured': partial['kit-textured'] === true,
-  'dynamic-resolution': partial['dynamic-resolution'] === true,
 });
 
 /** Every flag off: today's look. */
