@@ -17,6 +17,7 @@ import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService'
 import type { PerformanceMode } from './sceneryPlacement';
 import { nearestOnCourse } from './treelinePlan';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
+import { cellHash as hash } from './seededRandom';
 
 /** A block's side, metres (`WOOD_BLOCK` in `build_scenery.py`). */
 export const WOODLAND_BLOCK_M = 48;
@@ -75,10 +76,6 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
 };
 
 /** A repeatable 0..1 from two integers. */
-const hash = (i: number, j: number, salt: number): number => {
-  const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 const cellKey = (i: number, j: number): string => `${i}:${j}`;
 
