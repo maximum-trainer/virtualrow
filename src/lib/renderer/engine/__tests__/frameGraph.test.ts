@@ -245,6 +245,8 @@ describe('pass-skip test seam (gfx lab)', () => {
     expect(skipsPass({ __PLAYWRIGHT_TESTING: true, [SKIP_PASSES_KEY]: ['water'] }, 'sky')).toBe(false);
     expect(skipsPass({ __PLAYWRIGHT_TESTING: true, [SKIP_PASSES_KEY]: 'water' }, 'water')).toBe(false);
     expect(skipsPass({ [SKIP_PASSES_KEY]: ['water'] }, 'water')).toBe(false);
+    // No host at all (SSR, a worker): nothing to read, nothing skipped.
+    expect(skipsPass(null, 'water')).toBe(false);
     expect(skipsPass(undefined, 'water')).toBe(false);
   });
 
