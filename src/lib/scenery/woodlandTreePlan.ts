@@ -20,6 +20,7 @@ import { seededByRoute, hashRouteId } from './seededRandom';
 import { scaleEntryFor, speciesScaleForModel } from './treeSpeciesScale';
 import type { PerformanceMode } from './sceneryPlacement';
 import { nearestOnCourse } from './treelinePlan';
+import { cellHash as hash } from './seededRandom';
 
 /** FR5 — kit trees stand inside woods this near the course. */
 export const WOODLAND_TREE_REACH_M = 400;
@@ -77,10 +78,6 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
 };
 
 /** A repeatable 0..1 from two integers. */
-const hash = (i: number, j: number, salt: number): number => {
-  const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 /**
  * #965 FR5 — seeded density multiplier for the whole route, in

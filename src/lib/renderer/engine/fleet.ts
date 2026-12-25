@@ -42,6 +42,7 @@
 
 import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
 import { cadenceForPace } from '../../domain/concept2';
+import { hashRouteId as seedFromRouteId } from '../../scenery/seededRandom';
 
 /** The streaming window around the player, per D5b. */
 export const FLEET_WINDOW_BEHIND_M = 150;
@@ -222,14 +223,6 @@ const hash = (seed: number): number => {
 };
 
 /** Map a routeId to a non-zero uint32 seed. */
-const seedFromRouteId = (routeId: string | null | undefined): number => {
-  if (!routeId) return 1;
-  let s = 2166136261 >>> 0;
-  for (let i = 0; i < routeId.length; i += 1) {
-    s = Math.imul(s, 16777619) ^ routeId.charCodeAt(i);
-  }
-  return (s >>> 0) || 1;
-};
 
 /**
  * D3a lane assignment, at the #728 FR3 pitch. The race ghost sits at

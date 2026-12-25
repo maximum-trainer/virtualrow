@@ -16,6 +16,8 @@
  * atlases evolve in step.
  */
 
+import { hash01 as h } from './seededRandom';
+
 export const BANK_ATLAS_SIZE = 128;
 export const BANK_ATLAS_HALF = BANK_ATLAS_SIZE / 2;
 
@@ -29,10 +31,6 @@ const put = (p: Uint8Array, size: number, x: number, y: number, r: number, g: nu
   p[i] = clamp8(r); p[i + 1] = clamp8(g); p[i + 2] = clamp8(b); p[i + 3] = 255;
 };
 
-const h = (n: number): number => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 /**
  * Grass tile — mid-saturation green mottled with a dark/light noise, with a

@@ -15,7 +15,7 @@
  */
 
 import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
-import { remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
+import { hashPlayerId as hashPlayerIdU32, remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
 import { boatHexToRgba } from './crewPalette';
 import { cadenceForPace } from '../../domain/concept2';
 
@@ -193,14 +193,6 @@ export const strokePhaseAt = (slot: RemoteBoatSlot, frameNowMs: number): number 
 };
 
 /** FNV-1a 32-bit over `playerId`; same hash used by `remoteBoatTint`. */
-const hashPlayerIdU32 = (playerId: string): number => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < playerId.length; i += 1) {
-    h ^= playerId.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h;
-};
 
 /**
  * A deterministic phase seed in [0, 1) for a rower with no publisher data

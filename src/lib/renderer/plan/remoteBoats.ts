@@ -131,7 +131,7 @@ const REMOTE_HULL_LIGHTNESS = 0.52;
 const HUE_STEP = 0.618033988749895; // golden-ratio conjugate
 
 /** FNV-1a over the player id so a tiny change still spreads across the palette. */
-const hashPlayerId = (playerId: string): number => {
+export const hashPlayerId = (playerId: string): number => {
   let h = 0x811c9dc5;
   for (let i = 0; i < playerId.length; i += 1) {
     h ^= playerId.charCodeAt(i);
