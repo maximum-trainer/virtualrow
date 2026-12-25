@@ -4118,3 +4118,26 @@ measured pass of its own.
 golden (was +0.32), +0.20 ms medium phone (was +0.35), +158k triangles (was
 +240k); bridge-midday unchanged. Still the dearest scenery flag; the LOD
 schedule change above is the rest. Experimental.
+
+### The 29 experimental flags on three more courses (2026-12-25, exp29)
+
+Each flag alone over the 98-flag defaults, courses 61 (Boston), 237 (Seattle)
+and 124; chase-bank-golden and phone-chase-medium; share of pixels changed
+and GPU ms against the defaults. The noise floor is higher than at
+Cambridge: on course 61's desktop shot most flags read 2.2 % / +0.11 ms, the
+drift between the first and later captures.
+
+| Flag | largest px change | GPU ms | Reading |
+|---|---|---|---|
+| `water-spectrum` | 20-38 % | +0.02-0.19 | the only large visible change |
+| `parkland` | 6.3 % (61), 2.9 % (124) | +0.11-0.13 | visible where parks are mapped |
+| `glass-variety` | 3.3 % (61) | +0.07-0.11 | visible on Boston's glass |
+| `far-cards` | 2.4 % | -0.07 to +0.12 | at the floor |
+| `ride-start-split`, `layout-steps`, `ground-late` | at the floor | | load-time flags: pixels cannot judge them |
+| the other 22 | at the floor (≤2.3 %) | | |
+
+With sc1 (Cambridge) that is four courses on which 22 flags change nothing
+measurable. Not grounds to delete them: kit flags (`kit-pylon`,
+`kit-launch-hull`, `kit-moored-hulls`, `kit-bridge-detail`, `town-furniture`)
+change only what stands in view, and the lab's frozen shots miss most of
+it. A deletion pass would need aimed shots (`GFX_AIM`) per kit object.
