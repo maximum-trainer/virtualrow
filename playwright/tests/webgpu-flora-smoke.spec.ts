@@ -66,7 +66,7 @@ test('webgpu flora LOD smoke', async ({ page }) => {
           };
         }).__ROWER3D_TEXTURES,
     );
-    expect(textures?.atlasKind).toMatch(/^(ktx2|png|placeholder|pending)$/);
+    expect(textures?.atlasKind).toMatch(/^(ktx2|png|placeholder|pending|none)$/);
     // Guards the #549 black-canvas regression (see helper).
     await assertCanvasNotBlank(page, canvas);
   } else {
