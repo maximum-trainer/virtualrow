@@ -40,7 +40,8 @@ describe('sceneryLoaderFeatures', () => {
   it('gives the tree line and wooded hill leaf cards before the plain kit', () => {
     expect(sceneryLoaderFeatures(only()).treeline).toBe(false);
     expect(sceneryLoaderFeatures(only('treeline-cards')).treeline).toBe('cards');
-    expect(sceneryLoaderFeatures(only('woodhill-cards', 'kit-woodhill')).woodhill).toBe('cards');
+    expect(sceneryLoaderFeatures(only()).woodhill).toBe(false);
+    expect(sceneryLoaderFeatures(only('woodhill-cards')).woodhill).toBe('cards');
   });
 });
 

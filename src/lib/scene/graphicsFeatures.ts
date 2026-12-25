@@ -756,12 +756,6 @@ const FEATURE_INFO = {
     status: 'experimental',
     summary: 'The concrete road bridge with a cornice and its shadow line, girders under the deck, capped rounded piers and a railed parapet, instead of a bare slab; the deck of the steel cantilever a concrete slab on girders, not a near-black box; where a mapped span lands, its abutment is masonry with quoins, courses and a coping, not one stone box, and stone wing walls hold the embankment either side of it',
   },
-  'kit-woodhill': {
-    minTier: 'low',
-    phase: 3,
-    status: 'experimental',
-    summary: 'The wooded hillside as a hill under a wood, 55 crowns 8 to 13 m across following its slope, instead of nine giant bushes; same triangle count',
-  },
   'flat-horizon': {
     minTier: 'medium',
     phase: 3,

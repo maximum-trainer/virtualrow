@@ -1079,56 +1079,6 @@ if RIDGES:
     f10 = _f10_ridges
 
 
-# `kit-woodhill` (docs/graphics-roadmap.md) — the wooded hillside was nine
-# crowns 18 to 30 m across on a low slab: beside a lake (course 1) a row of
-# giant topiary bushes. With SCENERY_WOODHILL=1 it is a hill under a wood: a
-# hill-shaped mass in the shade green, closed over by 55 crowns 8 to 13 m
-# across that follow its slope, in three greens. Same envelope as the kit's (89 x
-# 53 m, no taller than 17 m: the relief planner scales by it). Without the
-# variable the build is unchanged.
-WOODHILL_NATURAL = os.environ.get("SCENERY_WOODHILL") == "1"
-
-WOODHILL_HALF = (40000, 24000)
-WOODHILL_MASS_TOP = 12000
-WOODHILL_TOP_MAX = 17000
-WOODHILL_TONES = (CANOPY, CANOPY, CANOPY, HEDGE, SHADOW)
-WOODHILL_CROWNS = 55
-
-
-def _woodhill_ground(x, y):
-    """The mass's surface height at (x, y), mm."""
-    hx, hy = WOODHILL_HALF
-    q = 1 - (x / hx) ** 2 - (y / hy) ** 2
-    return -1500 + (WOODHILL_MASS_TOP + 1500) * math.sqrt(max(0.0, q))
-
-
-def _f11_natural():  # wooded hillside 89x53x17, a hill under a wood
-    p = []
-    random.seed(111)
-    hx, hy = WOODHILL_HALF
-    p.append((ellipsoid(hx, hy, WOODHILL_MASS_TOP + 1500, (0, 0, -1500)), SHADOW))
-    placed = 0
-    tries = 0
-    while placed < WOODHILL_CROWNS and tries < 4000:
-        tries += 1
-        x = random.uniform(-hx, hx) * 0.92
-        y = random.uniform(-hy, hy) * 0.92
-        if (x / hx) ** 2 + (y / hy) ** 2 > 0.85:
-            continue
-        r = random.uniform(4000, 6500)
-        rz = r * 0.8
-        z = _woodhill_ground(x, y) + 0.15 * r
-        z = min(z, WOODHILL_TOP_MAX - rz)
-        tone = WOODHILL_TONES[random.randrange(len(WOODHILL_TONES))]
-        p.append((ellipsoid(r, r, rz, (x, y, z)), tone))
-        placed += 1
-    return "f", "89000 x 53000 x 17000mm (tiles)", p
-
-
-if WOODHILL_NATURAL:
-    f11 = _f11_natural
-
-
 # After every recipe it replaces: f35 is defined below the plant recipes.
 if PLANTS_NATURAL:
     f21 = _f21_natural

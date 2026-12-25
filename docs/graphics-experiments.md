@@ -4175,3 +4175,11 @@ draws on every tier, not only where the lean passes already did so (medium).
 GPU -4.4 % in its trial (gl1), -0.07 to -0.20 ms over the defaults (exp29).
 On a plain build of the 104-flag defaults frame pacing holds 5/5 (real 90 s
 rows) and the ride start passes 3 of 3 (longest task 136-144 ms).
+
+### `kit-woodhill` removed (2026-12-25, owner's decision)
+
+Like `kit-treeline`: the smooth-crowned wooded hillside was superseded by
+`woodhill-cards`, which won wherever both were on. The flag, its
+`backdrop/woodhill/` build (three GLBs) and the `SCENERY_WOODHILL` recipe in
+`scenery_kit/tier_f.py` are gone; `build-woodhill-cards.mjs` keeps its own
+copy of the layout, and the default kit build is unchanged.

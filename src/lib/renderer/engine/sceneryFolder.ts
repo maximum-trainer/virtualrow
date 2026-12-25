@@ -40,13 +40,7 @@ export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip'])
 /** `treeline-variants` — the card strip's other two, built only as cards (scripts/build-treeline-cards.mjs). */
 export const TREELINE_CARD_VARIANT_IDS: ReadonlySet<string> = new Set(TREELINE_VARIANT_IDS);
 
-/**
- * `kit-woodhill` — the wooded hillside rebuilt as a hill under a wood
- * (`SCENERY_WOODHILL=1 scripts/build_scenery.py`): a hill-shaped mass under
- * 55 crowns 8 to 13 m across, not nine 18 to 30 m topiary bushes.
- * Served from `backdrop/woodhill/` with every rung the kit has, each at or
- * under the kit rung's triangle count and inside its envelope.
- */
+/** The wooded hillside; `woodhill-cards` serves it from `backdrop/woodhill-cards/`. */
 export const WOODHILL_IDS: ReadonlySet<string> = new Set(['f11-hillside-wooded']);
 
 /**
@@ -122,7 +116,7 @@ export const sceneryAssetDirFor = (
   facades = false,
   ridges = false,
   treeline: 'cards' | false = false,
-  woodhill: boolean | 'cards' = false,
+  woodhill: 'cards' | false = false,
   bridgeDetail = false,
   launchHull = false,
   pylon = false,
@@ -141,7 +135,6 @@ export const sceneryAssetDirFor = (
   if (treeline === 'cards' && (TREELINE_IDS.has(id) || TREELINE_CARD_VARIANT_IDS.has(id))) return 'backdrop/treeline-cards';
   // `woodhill-cards`: leaf cards over solid cores (scripts/build-woodhill-cards.mjs).
   if (woodhill === 'cards' && WOODHILL_IDS.has(id)) return 'backdrop/woodhill-cards';
-  if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
   if (bridgeDetail && BRIDGE_DETAIL_IDS.has(id)) return 'backdrop/bridge';
   if (launchHull && LAUNCH_HULL_IDS.has(id)) return 'backdrop/launch';
   if (pylon && PYLON_IDS.has(id)) return 'backdrop/pylon';
