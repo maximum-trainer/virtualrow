@@ -202,7 +202,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // Ride start (owner's decision, 2026-12-25): ride-start-split, layout-steps.
     // ground-late (owner's decision, 2026-12-25).
     // embankment-scrub from medium (owner's decision, 2026-12-25).
-    expect(ready.length).toBe(105);
+    // governor-detail (owner's decision, 2026-12-25).
+    expect(ready.length).toBe(106);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );

@@ -1782,12 +1782,15 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
+  it('sheds the ground detail, then the far cascade after the scale steps, then asks for a tier on the next row', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 40;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
-    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the cascade goes.
+    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the ground
+    // detail is drawn nearer (governor-detail, on by default), 5 s after that the cascade goes.
     rowFor(renderer, 8_000);
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    rowFor(renderer, 5_200);
     expect(renderer._telemetry.surface.cascadesShed).toBe(1);
     expect(renderer._telemetry.shadows.cascades).toBe(2);
     rowFor(renderer, 5_200);
