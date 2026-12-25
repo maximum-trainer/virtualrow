@@ -1288,40 +1288,6 @@ export const toEngineRoute = (
  * The last few layouts are kept, so switching tier and back is free too.
  */
 const ENGINE_ROUTE_CACHE_SIZE = 4;
-interface EngineRouteCacheEntry {
-  routeId: string;
-  distance: number;
-  coordinates: WaterRoute['coordinates'];
-  enrichment: RouteEnrichmentData | null;
-  tier: PerformanceMode;
-  landscape: Landscape | null;
-  reliefWooded: boolean;
-  osmTerraces: boolean;
-  woodDrawnGround: boolean;
-  bankGrass: boolean;
-  shoreTreeline: boolean;
-  regionalTrees: boolean;
-  bankBerm: boolean;
-  townFurniture: boolean;
-  townscapeRing: boolean;
-  skylineHeights: boolean;
-  landmarkKit: boolean;
-  regionalBuildings: boolean;
-  buildingVariety: boolean;
-  terracesNear: boolean;
-  regionalRoofs: boolean;
-  regionalReeds: boolean;
-  gardenBoundaries: boolean;
-  bankFooting: boolean;
-  marginVariants: boolean;
-  woodlandStands: boolean;
-  treelineVariants: boolean;
-  townscapeVariants: boolean;
-  shoreFillEdge: boolean;
-  result: EngineRoute | null;
-}
-const engineRouteCache: EngineRouteCacheEntry[] = [];
-
 interface EngineRouteKey {
   routeId: string;
   distance: number;
@@ -1329,30 +1295,22 @@ interface EngineRouteKey {
   enrichment: RouteEnrichmentData | null;
   tier: PerformanceMode;
   landscape: Landscape | null;
-  reliefWooded: boolean;
-  osmTerraces: boolean;
-  woodDrawnGround: boolean;
-  bankGrass: boolean;
-  shoreTreeline: boolean;
-  regionalTrees: boolean;
-  bankBerm: boolean;
-  townFurniture: boolean;
-  townscapeRing: boolean;
-  skylineHeights: boolean;
-  landmarkKit: boolean;
-  regionalBuildings: boolean;
-  buildingVariety: boolean;
-  terracesNear: boolean;
-  regionalRoofs: boolean;
-  regionalReeds: boolean;
-  gardenBoundaries: boolean;
-  bankFooting: boolean;
-  marginVariants: boolean;
-  woodlandStands: boolean;
-  treelineVariants: boolean;
-  townscapeVariants: boolean;
-  shoreFillEdge: boolean;
+  /** The options that are on, sorted: every option is a switch, off when absent. */
+  optionsOn: string;
+  options: EngineRouteOptions;
 }
+interface EngineRouteCacheEntry extends EngineRouteKey {
+  result: EngineRoute | null;
+}
+const engineRouteCache: EngineRouteCacheEntry[] = [];
+
+/** The options that are on, as a stable signature: `{ b: true, a: true, c: false }` is `a,b`. */
+export const engineRouteOptionsOn = (options: EngineRouteOptions): string =>
+  Object.entries(options)
+    .filter(([, on]) => on === true)
+    .map(([name]) => name)
+    .sort()
+    .join(',');
 
 const engineRouteKey = (
   route: WaterRoute,
@@ -1367,29 +1325,8 @@ const engineRouteKey = (
   enrichment: enrichment ?? null,
   tier,
   landscape: landscape ?? null,
-  reliefWooded: options.reliefWooded === true,
-  osmTerraces: options.osmTerraces === true,
-  woodDrawnGround: options.woodDrawnGround === true,
-  bankGrass: options.bankGrass === true,
-  shoreTreeline: options.shoreTreeline === true,
-  regionalTrees: options.regionalTrees === true,
-  bankBerm: options.bankBerm === true,
-  townFurniture: options.townFurniture === true,
-  townscapeRing: options.townscapeRing === true,
-  skylineHeights: options.skylineHeights === true,
-  landmarkKit: options.landmarkKit === true,
-  regionalBuildings: options.regionalBuildings === true,
-  buildingVariety: options.buildingVariety === true,
-  terracesNear: options.terracesNear === true,
-  regionalRoofs: options.regionalRoofs === true,
-  regionalReeds: options.regionalReeds === true,
-  gardenBoundaries: options.gardenBoundaries === true,
-  bankFooting: options.bankFooting === true,
-  marginVariants: options.marginVariants === true,
-  woodlandStands: options.woodlandStands === true,
-  treelineVariants: options.treelineVariants === true,
-  townscapeVariants: options.townscapeVariants === true,
-  shoreFillEdge: options.shoreFillEdge === true,
+  optionsOn: engineRouteOptionsOn(options),
+  options: { ...options },
 });
 
 const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
@@ -1401,56 +1338,8 @@ const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefin
       e.enrichment === key.enrichment &&
       e.tier === key.tier &&
       e.landscape === key.landscape &&
-      e.reliefWooded === key.reliefWooded &&
-      e.osmTerraces === key.osmTerraces &&
-      e.woodDrawnGround === key.woodDrawnGround &&
-      e.bankGrass === key.bankGrass &&
-      e.shoreTreeline === key.shoreTreeline &&
-      e.regionalTrees === key.regionalTrees &&
-      e.bankBerm === key.bankBerm &&
-      e.townFurniture === key.townFurniture &&
-      e.townscapeRing === key.townscapeRing &&
-      e.skylineHeights === key.skylineHeights &&
-      e.landmarkKit === key.landmarkKit &&
-      e.regionalBuildings === key.regionalBuildings &&
-      e.buildingVariety === key.buildingVariety &&
-      e.terracesNear === key.terracesNear &&
-      e.regionalRoofs === key.regionalRoofs &&
-      e.regionalReeds === key.regionalReeds &&
-      e.gardenBoundaries === key.gardenBoundaries &&
-      e.bankFooting === key.bankFooting &&
-      e.marginVariants === key.marginVariants &&
-      e.woodlandStands === key.woodlandStands &&
-      e.treelineVariants === key.treelineVariants &&
-      e.townscapeVariants === key.townscapeVariants &&
-      e.shoreFillEdge === key.shoreFillEdge,
+      e.optionsOn === key.optionsOn,
   );
-
-const keyOptions = (key: EngineRouteKey): EngineRouteOptions => ({
-  reliefWooded: key.reliefWooded,
-  osmTerraces: key.osmTerraces,
-  woodDrawnGround: key.woodDrawnGround,
-  bankGrass: key.bankGrass,
-  shoreTreeline: key.shoreTreeline,
-  regionalTrees: key.regionalTrees,
-  bankBerm: key.bankBerm,
-  townFurniture: key.townFurniture,
-  townscapeRing: key.townscapeRing,
-  skylineHeights: key.skylineHeights,
-  landmarkKit: key.landmarkKit,
-  regionalBuildings: key.regionalBuildings,
-  buildingVariety: key.buildingVariety,
-  terracesNear: key.terracesNear,
-  regionalRoofs: key.regionalRoofs,
-  regionalReeds: key.regionalReeds,
-  gardenBoundaries: key.gardenBoundaries,
-  bankFooting: key.bankFooting,
-  marginVariants: key.marginVariants,
-  woodlandStands: key.woodlandStands,
-  treelineVariants: key.treelineVariants,
-  townscapeVariants: key.townscapeVariants,
-  shoreFillEdge: key.shoreFillEdge,
-});
 
 const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
   engineRouteCache.unshift({ ...key, result });
@@ -1468,7 +1357,7 @@ export const toEngineRouteCached = (
   const key = engineRouteKey(route, enrichment, tier, landscape, options);
   const hit = cachedEngineRoute(key);
   if (hit) return hit.result;
-  const result = toEngineRoute(route, key.enrichment, tier, key.landscape, keyOptions(key));
+  const result = toEngineRoute(route, key.enrichment, tier, key.landscape, key.options);
   cacheEngineRoute(key, result);
   return result;
 };
@@ -1497,7 +1386,7 @@ export const prepareEngineRouteCached = (
     done();
     return () => undefined;
   }
-  const steps = engineRouteSteps(route, key.enrichment, tier, key.landscape, keyOptions(key));
+  const steps = engineRouteSteps(route, key.enrichment, tier, key.landscape, key.options);
   let cancel = (): void => undefined;
   const step = (): void => {
     const next = steps.next();
