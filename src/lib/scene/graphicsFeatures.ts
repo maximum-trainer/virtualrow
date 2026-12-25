@@ -154,12 +154,6 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'Sunlight focused by the ripple crests dapples the water body near the camera, so water seen from above is not a flat sheet',
   },
-  'embankment-hedges': {
-    minTier: 'low',
-    phase: 2,
-    status: 'experimental',
-    summary: 'A hedgerow of kit shrubs along the foot of each bridge-ramp embankment, which otherwise reads as a plain green slab',
-  },
   parkland: {
     minTier: 'low',
     phase: 2,
@@ -622,7 +616,7 @@ const FEATURE_INFO = {
     minTier: 'basic',
     phase: 2,
     status: 'ready',
-    summary: 'The trees in the bridge embankments\' hedgerows and scrub are the region\'s (olive and stone pine, birch and spruce, ...), not always English oak, maple and birch',
+    summary: 'The trees in the bridge embankments\' scrub are the region\'s (olive and stone pine, birch and spruce, ...), not always English birch',
   },
   'bank-atlas-soft': {
     minTier: 'basic',

@@ -5,14 +5,11 @@ import {
   rampGradientFor,
   resolveDeckHeights,
   rampFootprint,
-  embankmentHedges,
   embankmentScrub,
   SCRUB_MODELS,
   SCRUB_GROW,
   SCRUB_SPACING_METRES,
   HEDGE_MODEL,
-  HEDGE_TREE_MODELS,
-  HEDGE_SPACING_METRES,
   RAMP_GRADIENT,
   type RampWorld,
   type RampSpan,
@@ -277,155 +274,35 @@ describe('#1323 property: every ramp is continuous with its deck and descends mo
   });
 });
 
-// `regional-hedgerows` — the hedgerow's and the scrub's trees are the region's, as the banks' are.
+// `regional-hedgerows` — the scrub's trees are the region's, as the banks' are.
 describe('regional-hedgerows: the embankment trees by climate', () => {
   const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
   const onWater = (x: number) => Math.abs(x) < 20;
 
+  it('keeps the birch where the English oak is native, and without a climate', () => {
+    const plain = embankmentScrub(plans, onWater);
+    for (const climate of ['oceanic', 'continental', 'na-east'] as const) {
+      expect(embankmentScrub(plans, onWater, climate)).toEqual(plain);
+    }
+    expect(plain.some((h) => h.id === 'e06-white-birch')).toBe(true);
+  });
+
   it('plants the same places and scrub, its trees swapped for the region\'s', () => {
-    const plain = embankmentHedges(plans, onWater);
-    const med = embankmentHedges(plans, onWater, 'mediterranean');
+    const plain = embankmentScrub(plans, onWater);
+    const med = embankmentScrub(plans, onWater, 'mediterranean');
     expect(med.map((h) => h.position)).toEqual(plain.map((h) => h.position));
     const medIds = new Set(med.filter((h) => h.id !== HEDGE_MODEL).map((h) => h.id));
     expect([...medIds].some((id) => id === 'e29-olive' || id === 'e28-mediterranean-stone-pine')).toBe(true);
     expect(med.filter((h) => h.id === HEDGE_MODEL).length).toBe(plain.filter((h) => h.id === HEDGE_MODEL).length);
   });
 
-  it('every tree it plants is one of the climate\'s swaps of a hedgerow tree', () => {
+  it('every tree it plants is the birch or one of the climate\'s own trees', () => {
     for (const climate of ['boreal', 'mediterranean', 'australia', 'oceanic'] as const) {
-      const allowed = new Set([HEDGE_MODEL, ...regionalTreeIds([...HEDGE_TREE_MODELS, ...SCRUB_MODELS], climate)]);
-      for (const h of [...embankmentHedges(plans, onWater, climate), ...embankmentScrub(plans, onWater, climate)]) expect(allowed.has(h.id), h.id).toBe(true);
+      const allowed = new Set([...SCRUB_MODELS, ...regionalTreeIds(SCRUB_MODELS, climate), ...regionalTreeIds(['e04-english-oak'], climate)]);
+      for (const h of embankmentScrub(plans, onWater, climate)) expect(allowed.has(h.id), h.id).toBe(true);
     }
   });
 });
-
-describe('embankment-hedges: a hedgerow along the foot of each embankment', () => {
-  const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
-  const onWater = (x: number) => Math.abs(x) < 20;
-  const hedges = embankmentHedges(plans, onWater);
-  const embankments = plans.flatMap((p) => p.pieces.filter((q) => q.role === 'embankment'));
-
-  /** A plant's offset along and across an embankment, from its centre. */
-  const local = (piece: (typeof embankments)[number], x: number, z: number) => {
-    const ux = Math.cos(piece.rotationY);
-    const uz = -Math.sin(piece.rotationY);
-    const dx = x - piece.position[0];
-    const dz = z - piece.position[2];
-    return { along: dx * ux + dz * uz, across: -dx * uz + dz * ux };
-  };
-
-  it('plants both sides of every embankment, one shrub per spacing', () => {
-    expect(embankments.length).toBe(2);
-    for (const piece of embankments) {
-      const length = 10 * piece.scaleX;
-      const mine = hedges.filter((h) => Math.abs(local(piece, h.position[0], h.position[2]).along) <= length / 2 + 1e-6
-        && Math.abs(local(piece, h.position[0], h.position[2]).across) < 30);
-      const expected = 2 * Math.floor(length / HEDGE_SPACING_METRES);
-      expect(mine.length).toBeGreaterThanOrEqual(expected * 0.8);
-      expect(mine.length).toBeLessThanOrEqual(expected * 1.3 + 2);
-      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across > 0)).toBe(true);
-      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across < 0)).toBe(true);
-    }
-  });
-
-  /** How far along the wedge, 0 at the bridge end (its top) to 1 at its foot (the ground). */
-  const downRamp = (piece: (typeof embankments)[number], along: number) => along / (10 * piece.scaleX) + 0.5;
-  /** The batter's toe at `along`: it closes in to the crest at the foot, where the wedge ends in a point. */
-  const toeAt = (piece: (typeof embankments)[number], along: number) =>
-    14 * piece.scaleZ - downRamp(piece, along) * 9 * piece.scaleZ;
-  /**
-   * The wedge's height at (`along`, `across`): each batter is one plane through the
-   * crest at the bridge end, the toe at the bridge end and the foot (`c26` in
-   * `scripts/scenery_kit/tier_c_ramps.py`), so the height falls along as well as across.
-   */
-  const slopeHeight = (piece: (typeof embankments)[number], along: number, across: number) => {
-    const top = piece.position[1];
-    const ground = top - 6 * piece.scaleY;
-    const crest = 5 * piece.scaleZ;
-    const toe = 14 * piece.scaleZ;
-    const t = Math.min(1, Math.max(0, 1 - downRamp(piece, along) - (Math.abs(across) - crest) / (toe - crest)));
-    return ground + t * (top - ground);
-  };
-
-  it('grows each shrub on the lower slope or just past the toe, at the slope\'s height there', () => {
-    for (const h of hedges) {
-      expect([HEDGE_MODEL, ...HEDGE_TREE_MODELS]).toContain(h.id);
-      const piece = embankments.find((q) => Math.abs(local(q, h.position[0], h.position[2]).along) <= 5 * q.scaleX + 1e-6)!;
-      const { along, across: signed } = local(piece, h.position[0], h.position[2]);
-      const toe = toeAt(piece, along);
-      const crest = 5 * piece.scaleZ;
-      const across = Math.abs(signed);
-      expect(across).toBeGreaterThanOrEqual(crest + (toe - crest) * 0.25 - 1e-6);
-      expect(across).toBeLessThan(toe + 2);
-      // On the slope, not hung above it: down the ramp the wedge is lower.
-      expect(h.position[1]).toBeCloseTo(slopeHeight(piece, along, across), 6);
-      // The oak's model is a quarter taller than the birch's, so its scale runs lower.
-      expect(h.scale).toBeGreaterThan(0.35);
-      expect(h.scale).toBeLessThan(1.2);
-    }
-  });
-
-  it('climbs the slope where the foot is in the water, instead of leaving the bank side bare', () => {
-    // The embankment's near side stands in the river: shrubs still grow on that side, up the slope.
-    const piece = embankments[0]!;
-    const nearSide = (x: number, z: number) => local(piece, x, z).across < -(14 * piece.scaleZ - 2);
-    const wetFoot = (x: number, z: number) => onWater(x) || nearSide(x, z);
-    const planted = embankmentHedges(plans, wetFoot).filter((h) => {
-      const l = local(piece, h.position[0], h.position[2]);
-      return Math.abs(l.along) <= 5 * piece.scaleX && l.across < 0;
-    });
-    expect(planted.length).toBeGreaterThan(5);
-    for (const h of planted) expect(wetFoot(h.position[0], h.position[2])).toBe(false);
-  });
-
-  it('mixes its trees like a real hedgerow: field maple, oak and birch, not one species in a row', () => {
-    expect(HEDGE_TREE_MODELS).toEqual(['e20-field-maple', 'e04-english-oak', 'e06-white-birch']);
-    const species = new Set(hedges.filter((h) => HEDGE_TREE_MODELS.includes(h.id)).map((h) => h.id));
-    expect(species.size).toBe(3);
-  });
-
-  it('grows in clumps with gaps, not an even row: some neighbours close, some slots empty', () => {
-    const gaps: number[] = [];
-    for (const piece of embankments) {
-      for (const side of [-1, 1]) {
-        const along = hedges
-          .map((h) => local(piece, h.position[0], h.position[2]))
-          .filter((l) => Math.abs(l.across) < 30 && Math.sign(l.across) === side && Math.abs(l.along) <= 5 * piece.scaleX + 1e-6)
-          .map((l) => l.along)
-          .sort((a, b) => a - b);
-        for (let i = 1; i < along.length; i += 1) gaps.push(along[i]! - along[i - 1]!);
-      }
-    }
-    expect(gaps.length).toBeGreaterThan(10);
-    const close = gaps.filter((g) => g < 3).length / gaps.length;
-    const wide = gaps.filter((g) => g > 1.6 * HEDGE_SPACING_METRES).length / gaps.length;
-    expect(close).toBeGreaterThan(0.15);
-    expect(wide).toBeGreaterThan(0.08);
-  });
-
-  it('stands a tree in the hedgerow now and then, so it reads past the scrub\'s draw distance', () => {
-    const trees = hedges.filter((h) => HEDGE_TREE_MODELS.includes(h.id)).length;
-    expect(trees / hedges.length).toBeGreaterThan(0.1);
-    expect(trees / hedges.length).toBeLessThan(0.4);
-  });
-
-  it('keeps off the water and plants nothing for an abutment or a viaduct', () => {
-    expect(hedges.every((h) => !onWater(h.position[0]))).toBe(true);
-    const noEmbankment = plans.map((p) => ({ ...p, pieces: p.pieces.filter((q) => q.role !== 'embankment') }));
-    expect(embankmentHedges(noEmbankment, onWater)).toEqual([]);
-  });
-
-  it('law: the same plans always give the same hedges', () => {
-    fc.assert(
-      fc.property(fc.double({ min: 3, max: 14, noNaN: true }), fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), (deck, rot) => {
-        const p = planBridgeRamps([span({ carriage: 'road', rotationY: rot })], river(), spans([deck, deck]));
-        expect(embankmentHedges(p, onWater)).toEqual(embankmentHedges(p, onWater));
-      }),
-      { numRuns: 30 },
-    );
-  });
-});
-
 
 describe('RAMP_TURF_GAIN (ramp-turf)', () => {
   it('turns the built embankment colour into the kit bank grass, in linear light', async () => {

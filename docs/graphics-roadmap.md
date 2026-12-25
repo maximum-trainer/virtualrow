@@ -9,7 +9,7 @@ the tooling that measures every step._
 
 The flag work is shipped: 104 flags are `ready` and on by default from their
 `minTier` (the Graphics quality setting); frame pacing holds on all five
-tiers (real 90 s rows). 21 experimental flags stay behind the 🐛 panel. What
+tiers (real 90 s rows). 20 experimental flags stay behind the 🐛 panel. What
 is left, in order:
 
 1. **Ship the app.** The TWA: icon set, Digital Asset Links on the Pages
