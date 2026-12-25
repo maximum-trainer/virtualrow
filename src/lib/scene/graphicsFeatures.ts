@@ -409,7 +409,7 @@ const FEATURE_INFO = {
   'ground-late': {
     minTier: 'basic',
     phase: 7,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The land beyond the banks is drawn last, only where nothing covers it, instead of under the whole river',
   },
   'far-cards': {

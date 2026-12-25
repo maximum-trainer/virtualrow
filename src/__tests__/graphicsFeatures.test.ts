@@ -200,7 +200,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // terraces pair (2026-12-24): osm-terraces, terraces-near.
     // The visible three (owner's decision, 2026-12-25): water-spectrum, parkland, glass-variety.
     // Ride start (owner's decision, 2026-12-25): ride-start-split, layout-steps.
-    expect(ready.length).toBe(103);
+    // ground-late (owner's decision, 2026-12-25).
+    expect(ready.length).toBe(104);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
