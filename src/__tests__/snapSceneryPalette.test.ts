@@ -111,3 +111,47 @@ describe('snap-scenery-palette material rules (#1132 guide)', () => {
     );
   });
 });
+
+// Kit models served from outside `scenery/` (backdrop/, buildings/,
+// flora/tree-cards) are held to the same rules: their biome comes from the
+// kit id, tree parts keep their colours by role, the rest snap onto the
+// kit's own colours.
+describe('snap-scenery-palette kit variants outside scenery/', () => {
+  it('names the kit biome from the model id, wherever the file lives', async () => {
+    // @ts-expect-error — a build script, plain ESM with no types.
+    const { kitBiomeOf } = await import('../../scripts/snap-scenery-palette.mjs');
+    expect(kitBiomeOf('public/assets/backdrop/ridges/f46-hill-ridge-far.lod1.glb')).toBe('tier-f');
+    expect(kitBiomeOf('public/assets/backdrop/launch/a08-umpire-launch.glb')).toBe('tier-a');
+    expect(kitBiomeOf('public/assets/buildings/terraces/d-osm-terrace-m-x2.glb')).toBe('tier-d-osm');
+    expect(kitBiomeOf('public/assets/flora/tree-cards/e04-english-oak.glb')).toBe('tier-e');
+    expect(kitBiomeOf('public/assets/backdrop/x/readme.glb')).toBeNull();
+  });
+
+  it('keeps a tree part by role (leaf, bark, trunk); every other material snaps', async () => {
+    // @ts-expect-error — a build script, plain ESM with no types.
+    const { keepsColourByRole } = await import('../../scripts/snap-scenery-palette.mjs');
+    expect(['leaf:core', 'leaf:#96A243', 'bark:#6E5F4A', 'trunk:far'].map(keepsColourByRole)).toEqual([true, true, true, true]);
+    expect(['mat_0', 'wall', 'leafy', undefined].map(keepsColourByRole)).toEqual([false, false, false, false]);
+  });
+
+  it('law: a colour within ΔE 3 of the kit stays; any other moves to the nearest kit colour', async () => {
+    // @ts-expect-error — a build script, plain ESM with no types.
+    const { snapToKit } = await import('../../scripts/snap-scenery-palette.mjs');
+    const snap = snapToKit as (c: Rgb, kit: Rgb[]) => Rgb;
+    fc.assert(
+      fc.property(fc.tuple(unit, unit, unit), fc.array(fc.tuple(unit, unit, unit), { minLength: 1, maxLength: 24 }), (c, kit) => {
+        const out = snap(c, kit);
+        const lab = rgbLinearToLab(c);
+        const nearest = Math.min(...kit.map((k) => deltaE76(lab, rgbLinearToLab(k))));
+        if (nearest <= 3) expect(out).toEqual(c);
+        else {
+          expect(kit.map(key)).toContain(key(out));
+          expect(deltaE76(lab, rgbLinearToLab(out))).toBeCloseTo(nearest, 9);
+        }
+        // Snapping again moves nothing.
+        expect(snap(out, kit)).toEqual(out);
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
