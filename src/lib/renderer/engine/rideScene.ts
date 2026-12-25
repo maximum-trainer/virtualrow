@@ -133,14 +133,14 @@ import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor, withWaterSsr } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
-import { createTaa, taaSharpen, withoutTaa } from './taa';
-import { exposureKeyFor, gradeContrastFor } from './postFxMath';
+import { createTaa, withoutTaa } from './taa';
 import {
   conditionsToFrameLighting,
   isLightingConditions,
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
+import { coursePlacementFeatures, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
 import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
@@ -512,10 +512,9 @@ export const createRideScene = async (
     device,
     sceneryMeshPass,
     tierCaps,
-    distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true, barkNatural: opts.graphicsFeatures?.['bark-natural'] === true, rampTurf: opts.graphicsFeatures?.['ramp-turf'] === true, cardGround: opts.graphicsFeatures?.['card-ground'] === true, coreShade: opts.graphicsFeatures?.['card-core-shade'] === true, bakedAo: opts.graphicsFeatures?.['baked-ao'] === true,
-    facades: opts.graphicsFeatures?.['kit-facades'] === true,
-    ridges: opts.graphicsFeatures?.['kit-ridges'] === true,
-    treeline: opts.graphicsFeatures?.['treeline-cards'] === true ? 'cards' : opts.graphicsFeatures?.['kit-treeline'] === true, woodhill: opts.graphicsFeatures?.['woodhill-cards'] === true ? 'cards' : opts.graphicsFeatures?.['kit-woodhill'] === true, bridgeDetail: opts.graphicsFeatures?.['kit-bridge-detail'] === true, launchHull: opts.graphicsFeatures?.['kit-launch-hull'] === true, pylon: opts.graphicsFeatures?.['kit-pylon'] === true, mooredHulls: opts.graphicsFeatures?.['kit-moored-hulls'] === true, bankPlants: opts.graphicsFeatures?.['kit-bank-plants'] === true, farCards: opts.graphicsFeatures?.['far-cards'] === true, instanceCountFor: (id: string) => course.sceneryInstanceMats.get(id)?.length ?? 0, leafPhoto: opts.graphicsFeatures?.['leaf-photo'] === true, lodBySize: opts.graphicsFeatures?.['lod-by-size'] === true, treelineFar: opts.graphicsFeatures?.['treeline-far'] === true, treelineFarNear: opts.graphicsFeatures?.['treeline-far-near'] === true, treelineRidge: opts.graphicsFeatures?.['treeline-ridge'] === true, scrubFar: opts.graphicsFeatures?.['scrub-far'] === true, lowFarTrees: opts.graphicsFeatures?.['low-far-trees'] === true, lifeLod: opts.graphicsFeatures?.['life-lod'] === true, buildingFar: opts.graphicsFeatures?.['building-far'] === true, kitTextured: opts.graphicsFeatures?.['kit-textured'] === true,
+    distanceTier: opts.distanceTier,
+    instanceCountFor: (id: string) => course.sceneryInstanceMats.get(id)?.length ?? 0,
+    ...sceneryLoaderFeatures(opts.graphicsFeatures),
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
@@ -760,7 +759,8 @@ export const createRideScene = async (
     puddlePassPending,
     createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }, opts.graphicsFeatures?.['water-spectrum'] === true),
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, sharpen: taaSharpen(opts.graphicsFeatures), contrast: gradeContrastFor(opts.graphicsFeatures), exposureKey: exposureKeyFor(opts.graphicsFeatures), bloomQuarter: opts.graphicsFeatures?.['bloom-quarter'] === true, meterHorizon: opts.graphicsFeatures?.['meter-horizon'] === true, highlightHue: opts.graphicsFeatures?.['highlight-hue'] === true }).then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, ...postFxFeatures(opts.graphicsFeatures) })
+      .then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
@@ -845,7 +845,8 @@ export const createRideScene = async (
     telemetry,
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
-    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed), treesOffWater: opts.graphicsFeatures?.['trees-off-water'] === true, kitTextured: opts.graphicsFeatures?.['kit-textured'] === true, landmarkClear: opts.graphicsFeatures?.['landmark-clear'] === true, venueFacing: opts.graphicsFeatures?.['venue-facing'] === true, drawnLake: opts.graphicsFeatures?.['lake-clear'] === true ? drawnLakeWater : undefined, bankAshore: opts.graphicsFeatures?.['bank-ashore'] === true,
+    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed),
+    ...coursePlacementFeatures(opts.graphicsFeatures, drawnLakeWater),
   });
   rejectedOnWater = course.rejectedOnWater;
   const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;
