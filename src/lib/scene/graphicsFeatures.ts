@@ -241,7 +241,7 @@ const FEATURE_INFO = {
   'ride-start-split': {
     minTier: 'basic',
     phase: 7,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Starting a row paints the page first and lays the course out in a task of its own, so the click does not stall',
   },
   'kit-pylon': {
@@ -421,7 +421,7 @@ const FEATURE_INFO = {
   'layout-steps': {
     minTier: 'basic',
     phase: 7,
-    status: 'experimental',
+    status: 'ready',
     summary: 'With ride-start-split, the course is laid out in stages, a task each, so no one task holds the page',
   },
   'water-ssr-contact': {

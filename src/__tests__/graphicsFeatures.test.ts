@@ -199,7 +199,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // scenery five (2026-12-24): baked-ao, bank-fringe, leaf-photo, bank-grass, sprite-trees-off.
     // terraces pair (2026-12-24): osm-terraces, terraces-near.
     // The visible three (owner's decision, 2026-12-25): water-spectrum, parkland, glass-variety.
-    expect(ready.length).toBe(101);
+    // Ride start (owner's decision, 2026-12-25): ride-start-split, layout-steps.
+    expect(ready.length).toBe(103);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
       ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
     );
