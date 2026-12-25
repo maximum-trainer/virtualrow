@@ -287,7 +287,6 @@ export const STRIP_FAR_BIN_MM = 8000;
 const STRIP_FAR_MIN_POINTS = 8;
 /** The treeline strips, in every folder they ship in. */
 export const STRIP_FAR_FILES = [
-  'backdrop/treeline/f45-treeline-strip',
   'backdrop/treeline-cards/f45-treeline-strip',
   'scenery/tier-f/f45-treeline-strip',
   // `treeline-variants` — the card strip's other two (scripts/build-treeline-cards.mjs).

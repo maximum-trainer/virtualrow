@@ -35,13 +35,7 @@ export const sceneryFolderFor = (id: string): string => {
  */
 export const RIDGE_IDS: ReadonlySet<string> = new Set(['f46-hill-ridge-far', 'f10-ridge-rolling-meadow']);
 
-/**
- * `kit-treeline` — the distant treeline strip rebuilt as a wood's edge
- * (`SCENERY_TREELINE=1 scripts/build_scenery.py`): crowns of mixed size at
- * uneven spacing over an understorey, not a colonnade of equal columns.
- * Served from `backdrop/treeline/` with every rung the kit has, each at the
- * kit treeline's own triangle count.
- */
+/** The distant treeline strip; `treeline-cards` serves it from `backdrop/treeline-cards/`. */
 export const TREELINE_IDS: ReadonlySet<string> = new Set(['f45-treeline-strip']);
 /** `treeline-variants` — the card strip's other two, built only as cards (scripts/build-treeline-cards.mjs). */
 export const TREELINE_CARD_VARIANT_IDS: ReadonlySet<string> = new Set(TREELINE_VARIANT_IDS);
@@ -112,7 +106,7 @@ export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
  * `treeline-ridge` — the treeline strip's own far rung: one wood edge whose
  * top follows its crowns (`stripRidge` in scripts/build-scenery-far.mjs),
  * not the row of equal crowns `treeline-far` draws. Built for the treeline
- * builds in `backdrop/` (`kit-treeline`, `treeline-cards`); the plain kit
+ * builds in `backdrop/` (`treeline-cards`); the plain kit
  * strip keeps its crowns.
  */
 export const ownFarSuffix = (id: string, dir: string, ridge: boolean): '.far' | '.far-ridge' =>
@@ -127,7 +121,7 @@ export const sceneryAssetDirFor = (
   cardIds: ReadonlySet<string>,
   facades = false,
   ridges = false,
-  treeline: boolean | 'cards' = false,
+  treeline: 'cards' | false = false,
   woodhill: boolean | 'cards' = false,
   bridgeDetail = false,
   launchHull = false,
@@ -145,7 +139,6 @@ export const sceneryAssetDirFor = (
   if (ridges && RIDGE_IDS.has(id)) return 'backdrop/ridges';
   // `treeline-cards`: leaf cards over solid cores (scripts/build-treeline-cards.mjs).
   if (treeline === 'cards' && (TREELINE_IDS.has(id) || TREELINE_CARD_VARIANT_IDS.has(id))) return 'backdrop/treeline-cards';
-  if (treeline && TREELINE_IDS.has(id)) return 'backdrop/treeline';
   // `woodhill-cards`: leaf cards over solid cores (scripts/build-woodhill-cards.mjs).
   if (woodhill === 'cards' && WOODHILL_IDS.has(id)) return 'backdrop/woodhill-cards';
   if (woodhill && WOODHILL_IDS.has(id)) return 'backdrop/woodhill';
