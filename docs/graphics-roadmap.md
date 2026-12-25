@@ -1098,6 +1098,9 @@ would come into view is held back, and what is passed leaves behind. A boat
 at rest changes nothing. Between rows the steps are given back last-first,
 one a row, when the last row had headroom.
 
-Open: shedding a cascade is still a hard removal (far shadows vanish on one
-frame); the same rule would fade it or wait for a view change. Measure the
-detail step's saving in the lab (`__ROWER3D_FORCE_GPU_MS` pins the governor).
+Shedding a cascade removes nothing: the shadows keep `SHADOW_FAR_M`, split
+over one fewer map, so they soften once. A gradual version would move the
+cascade footprints every frame and redraw the static shadow caches each time
+(the 120-170 ms spikes of #1149) on a device already over budget; kept as it
+is (owner, 2026-12-25). The detail step's saving is in
+docs/graphics-experiments.md ("`governor-detail` in a real ride").
