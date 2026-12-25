@@ -242,7 +242,7 @@ export const createRideScene = async (
     applyLighting,
   } = uniforms;
   // #1141 FR1 — the GPU-time governor and the frame record (`frameStats.ts`).
-  const stats = createFrameStats({ telemetry, opts, canShedCascades: tierCapsFor(opts.tier).drawShadows && atlas.cascades > 1 });
+  const stats = createFrameStats({ telemetry, opts, canShedCascades: tierCapsFor(opts.tier).drawShadows && atlas.cascades > 1, canShedDetail: opts.graphicsFeatures?.['governor-detail'] === true });
   const { governor } = stats;
 
   // Build the water/bank curve + edges fn FIRST so every geometry pass

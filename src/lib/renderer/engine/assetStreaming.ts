@@ -44,6 +44,7 @@ import {
   sceneryCastsShadowFor,
   sceneryDrawDistanceAt,
   sceneryDrawDistanceFor,
+  isGroundDetail,
   sceneryShadowDistanceFor,
   SCRUB_TREE_IDS,
   TREE_CROSSFADE_SHARE,
@@ -537,6 +538,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       cullCellMetres: INSTANCE_CELL_METRES,
       // #725 FR7 — small detail and kit trees only near the camera.
       drawDistanceMetres: ownFarDistances(id, decoded)?.meshMetres ?? drawDistanceFor(id),
+      // `governor-detail` — ground detail the GPU governor may draw nearer.
+      ...(isGroundDetail(id) ? { detail: true } : {}),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
       // #1358 — a long bridge splits its LOD rungs at its centre.
       ...lodReachInput(id),

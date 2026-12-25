@@ -400,6 +400,12 @@ const FEATURE_INFO = {
     status: 'experimental',
     summary: 'No tree stands with its trunk in the river: a kit tree anywhere on the water is left out, not only one 3 m in',
   },
+  'governor-detail': {
+    minTier: 'basic',
+    phase: 5,
+    status: 'experimental',
+    summary: 'When the GPU cannot keep up, small ground detail (scrub, reeds, garden fences) is drawn nearer before the picture softens; the limit moves no faster than the boat, so nothing in view disappears',
+  },
   'ground-late': {
     minTier: 'basic',
     phase: 7,

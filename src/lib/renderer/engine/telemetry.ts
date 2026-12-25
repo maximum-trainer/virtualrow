@@ -754,6 +754,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       renderScale: 1,
       governorSteps: 0,
       cascadesShed: 0,
+      detailScale: 1,
       tierDropDue: false,
     },
     pos: { x: 0, y: 0, z: 0, progress: 0 },

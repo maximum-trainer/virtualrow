@@ -1282,6 +1282,64 @@ describe('culling by cell (#727)', () => {
     expect(labels).toContain('sceneryMesh:oak-far-pos');
   });
 
+  // `governor-detail` — the governor draws small ground detail nearer when
+  // the GPU is over budget: its mesh to a share of its distance, its far
+  // rung taking over from there.
+  describe('setDetailDistanceScale (governor-detail)', () => {
+    const drawn = (p: Awaited<ReturnType<typeof createSceneryMeshPass>>): Map<number, number> => {
+      p.setView(lookingNorth(), [0, 0, 0]);
+      const { drawIndexed } = encodeAll(p);
+      const by = new Map<number, number>();
+      for (const c of drawIndexed.mock.calls) by.set(c[0] as number, (by.get(c[0] as number) ?? 0) + (c[1] as number));
+      return by;
+    };
+    const paramWrites = (queue: GPUQueue): Float32Array[] =>
+      (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls
+        .map((c) => c[2])
+        .filter((d): d is Float32Array => d instanceof Float32Array && d.length === 8);
+
+    it('draws a detail mesh to the share of its distance, its far rung from there', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(), detail: true });
+      p.setInstances('tree', [at(0, -150), at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.setDetailDistanceScale(0.5);
+      const shed = drawn(p);
+      // 150 m: still the mesh (LOD1); 250 m: past the mesh's 200 m, the far rung's from 160 m.
+      expect(shed.get(3)).toBe(1);
+      expect(shed.get(15)).toBe(1);
+      p.setDetailDistanceScale(1);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+    });
+
+    it('moves the mesh fade and the far rung fade-in with it', async () => {
+      const { device, queue } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(2000), detail: true });
+      p.setDetailDistanceScale(0.5);
+      const writes = paramWrites(queue);
+      const near = writes.filter((d) => d[3] === 200);
+      const far = writes.filter((d) => d[5] === 160);
+      expect(near.length).toBeGreaterThan(0);
+      expect(far.length).toBeGreaterThan(0);
+      expect(far[far.length - 1]![6]).toBe(200);
+      expect(far[far.length - 1]![3]).toBe(2000);
+    });
+
+    it('leaves meshes that are not detail alone, and applies the scale to detail registered later', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(withFar());
+      p.setDetailDistanceScale(0.5);
+      p.setInstances('tree', [at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.register({ ...withFar(), id: 'scrub', detail: true });
+      p.setInstances('scrub', [at(0, -250)]);
+      expect(drawn(p).get(15)).toBe(1);
+    });
+  });
+
   it('dithers the far rung in on the pixels its near rung dithered out (#1184 FR1)', () => {
     expect(sceneryMeshWgsl).toContain('let fadeIn = meshParams.motion.yz;');
     expect(sceneryMeshWgsl).toContain('if (noise >= revealA || (1.0 - noise) > fadeInA) {');

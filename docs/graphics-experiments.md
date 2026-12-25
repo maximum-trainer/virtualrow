@@ -4200,3 +4200,10 @@ tropics. The scrub's tree now follows the region where the English oak is
 not native (olive and stone pine, red gum, live oak, ...) at the oak's scale;
 where it is (oceanic, continental, North American east) the birch stays, so
 those scenes are unchanged (tested).
+
+### `embankment-scrub` graduated from medium (2026-12-25)
+
+Owner's decision after the emb comparison: on by default from medium, where
+its ~0.2 ms (laptop, more on a phone) is cheap; low and basic keep the plain
+embankments. With `governor-detail` it would be the first thing a struggling
+device draws nearer.

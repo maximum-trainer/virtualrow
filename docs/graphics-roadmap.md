@@ -1080,3 +1080,24 @@ do not meter and are unchanged.
   fixed. Graduate features biome by biome, not one object at a time.
 - **Metric gaming.** More edges is not more realism. The contact sheet and a
   person's eye decide. The numbers catch regressions and confirm direction.
+
+### Adaptive ground detail (`governor-detail`, 2026-12-25)
+
+The owner asked whether `embankment-scrub` could be adaptive. The engine's
+GPU governor (#1187, `plan/gpuGovernor.ts`) already steps a struggling
+device down: render scale 0.85, 0.7, a shadow cascade, then a tier on the
+next row. `governor-detail` (experimental, from basic) puts one step before
+the scale: small ground detail (`isGroundDetail`: scrub, reed margins,
+garden boundaries, flower patches, boulders) is drawn to half its 250 m.
+Its far rung, where it has one (`scrub-far`), takes over from there.
+
+No hard removals (owner, 2026-12-25): the limit moves no faster than the
+boat (`frameStats`, paced by `telemetry.pos`). Ahead, what is in view comes
+nearer faster than the limit falls back, so it stays; only detail that
+would come into view is held back, and what is passed leaves behind. A boat
+at rest changes nothing. Between rows the steps are given back last-first,
+one a row, when the last row had headroom.
+
+Open: shedding a cascade is still a hard removal (far shadows vanish on one
+frame); the same rule would fade it or wait for a view change. Measure the
+detail step's saving in the lab (`__ROWER3D_FORCE_GPU_MS` pins the governor).

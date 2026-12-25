@@ -102,3 +102,14 @@ describe('`low-far-trees` — a far band on the tiers that had none', () => {
     expect(treeDistancesFor(farTreeCapFor(0, true), 'low')).toEqual({ meshMetres: 240, farMetres: 540, farStartMetres: 192 });
   });
 });
+
+describe('isGroundDetail (governor-detail)', () => {
+  it('names the small ground detail the governor may draw nearer, and no tree, building or backdrop', async () => {
+    const { isGroundDetail } = await import('../sceneryDrawDistance');
+    expect(isGroundDetail('e09-alder-scrub')).toBe(true);
+    expect(isGroundDetail('f03-bank-reed-margin')).toBe(true);
+    expect(isGroundDetail('e04-english-oak')).toBe(false);
+    expect(isGroundDetail('f45-treeline-strip')).toBe(false);
+    expect(isGroundDetail('d-osm-house-small')).toBe(false);
+  });
+});
