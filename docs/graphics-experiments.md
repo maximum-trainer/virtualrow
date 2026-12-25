@@ -4223,3 +4223,10 @@ Real GPU time, median per 5 s, off vs on: equal before the step, then
 3 %), -0.01 to -0.02 ms on the open reaches after. Small on the laptop,
 which is not triangle-bound; a phone may save more. As a first rung it costs
 the picture least, but it is not a large lever. Experimental.
+
+Review fix (2026-12-25): the detail step no longer opens a 5 s window of its
+own. Its saving shows only as fast as the boat moves (27 s here, nothing at
+rest), so a window could not judge it and only delayed the render-scale step
+on a device that needed it. Still over budget, the scale now steps down at
+the next evaluation; between rows the scale is given back first, so a device
+the detail alone holds settles at full scale with the detail shed.

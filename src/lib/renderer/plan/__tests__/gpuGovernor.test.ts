@@ -484,19 +484,31 @@ describe('GPU-time governor: shedding ground detail (governor-detail)', () => {
     expect(g.steps).toBe(5);
   });
 
-  it('a shed that brought the frame inside the budget is the only step', () => {
+  it('the detail step does not hold back the scale step a window', () => {
+    // The detail limit comes in no faster than the boat (27 s for 125 m in a
+    // real ride), so a 5 s window could never judge it: an over-budget frame
+    // gets its scale step at the next evaluation, not a window later.
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
-    const first = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS, heavy);
-    expect(first.actions.map((a) => a.action)).toEqual(['shed-detail']);
-    expect(run(g, first.end, 30_000, light).actions).toEqual([]);
-    expect(g.renderScale).toBe(1);
+    const { actions } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 500, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['shed-detail', 'scale-down']);
+    expect(actions[1]!.at - actions[0]!.at).toBeLessThan(500);
     expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.renderScale).toBe(0.85);
+  });
+
+  it('the render scale steps down when it would without governor-detail (a boat at rest sheds no detail)', () => {
+    const at = (canShedDetail: boolean): number => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail });
+      const first = run(g, 0, 20_000, heavy).actions.find((a) => a.action === 'scale-down');
+      return first!.at;
+    };
+    expect(at(true) - at(false)).toBeLessThan(500);
   });
 
   it('gives the scale back before the detail between rows, one step a row', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canShedDetail: true });
-    // Two steps, the second at 2 windows; the heavy frames end inside its settle.
-    let t = run(g, 0, 2 * GOVERNOR_WINDOW_MS + 100, heavy).end;
+    // Two steps, a quarter second apart; the heavy frames end inside the next settle.
+    let t = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 400, heavy).end;
     expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
     expect(g.renderScale).toBe(0.85);
     const roomy = { dtMs: 16.7, gpuMs: 4, cpuMs: 2 };
