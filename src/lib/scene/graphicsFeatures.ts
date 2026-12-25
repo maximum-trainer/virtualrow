@@ -437,9 +437,9 @@ const FEATURE_INFO = {
     summary: 'Close under the camera the sun catches the ripples as thin crescents, not as round discs of snow on the water',
   },
   'embankment-scrub': {
-    minTier: 'low',
+    minTier: 'medium',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Scrub over the tall upper slope of each bridge embankment, so the approaches are not plain green walls beside the abutments',
   },
   'baked-ao': {
