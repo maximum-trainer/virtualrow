@@ -1305,33 +1305,57 @@ export const createSceneryMeshPass = async ({
    * Bind a mesh's vertex, index and group-1 buffers, skipping a buffer
    * already in its slot (#1149: the shared zero-UV / one-AO defaults, mostly).
    */
-  const meshBinder = (pass: GPURenderPassEncoder) => {
+  // #1149 — vertex and index bindings persist across draws and pipeline
+  // changes inside a pass, so a buffer already bound in its slot (the shared
+  // zero-UV / one-AO defaults, mostly) is not bound again. One binder for the
+  // pass's life, reset per render pass: the frame builds no closures (#736).
+  type MeshBind = (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup) => void;
+  const meshBinder = (() => {
+    let pass: GPURenderPassEncoder | null = null;
     const boundVertex: (GPUBuffer | null)[] = [null, null, null, null, null];
     let boundIndex: GPUBuffer | null = null;
     let boundFormat: GPUIndexFormat | null = null;
-    const bindVertex = (slot: number, buffer: GPUBuffer): void => {
+    const bindVertex = (p: GPURenderPassEncoder, slot: number, buffer: GPUBuffer): void => {
       if (boundVertex[slot] === buffer) return;
       boundVertex[slot] = buffer;
-      pass.setVertexBuffer(slot, buffer);
+      p.setVertexBuffer(slot, buffer);
     };
-    return (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup): void => {
-      pass.setBindGroup(1, bindGroup);
-      bindVertex(0, mesh.positionBuffer);
-      bindVertex(1, mesh.normalBuffer);
-      bindVertex(2, mesh.colorBuffer);
-      bindVertex(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
+    const bind: MeshBind = (mesh, bindGroup) => {
+      const p = pass;
+      if (!p) return;
+      p.setBindGroup(1, bindGroup);
+      bindVertex(p, 0, mesh.positionBuffer);
+      bindVertex(p, 1, mesh.normalBuffer);
+      bindVertex(p, 2, mesh.colorBuffer);
+      bindVertex(p, 3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
       // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
       // 1.0-filled default so lighting is unchanged for unbaked rungs.
-      bindVertex(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
+      bindVertex(p, 4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
       if (boundIndex !== mesh.indexBuffer || boundFormat !== mesh.indexFormat) {
         boundIndex = mesh.indexBuffer;
         boundFormat = mesh.indexFormat;
-        pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
+        p.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       }
     };
+    /** Start binding into `p`: nothing is taken as bound in a new render pass. */
+    return (p: GPURenderPassEncoder): MeshBind => {
+      pass = p;
+      boundVertex.fill(null);
+      boundIndex = null;
+      boundFormat = null;
+      return bind;
+    };
+  })();
+  /** `foliage-cards` — a card mesh drawn by the depth pre-pass (and lit after it), not the main loop. */
+  const prepassed = (mesh: RegisteredMesh): boolean =>
+    cutoutPipeline !== null && mesh.hasCards && mesh.translucentCount === 0 && mesh.instanceCount > 0;
+  const setFrame = (pass: GPURenderPassEncoder, p: GPURenderPipeline): void => {
+    pass.setPipeline(p);
+    pass.setBindGroup(0, frameBind);
+    if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
   };
   /** #728 FR2 — the translucent instances (the race ghost), blended over what is drawn. */
-  const encodeTranslucent = (pass: GPURenderPassEncoder, bindMesh: ReturnType<typeof meshBinder>): void => {
+  const encodeTranslucent = (pass: GPURenderPassEncoder, bindMesh: MeshBind): void => {
     pass.setPipeline(translucentPipeline);
     pass.setBindGroup(0, translucentFrameBind);
     if (translucentShadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, translucentShadowBind);
@@ -1607,26 +1631,19 @@ export const createSceneryMeshPass = async ({
       pass.setBindGroup(0, frameBind);
       if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
       let translucentMeshes = 0;
-      // #1149 — vertex and index bindings persist across draws and pipeline
-      // changes inside the pass, so a buffer already bound in its slot (the
-      // shared zero-UV / one-AO defaults, mostly) is not bound again: at 4x
-      // CPU these binds were the largest self time of the low-tier frame.
+      // #1149 — at 4x CPU these binds were the largest self time of the low-tier frame.
       const bindMesh = meshBinder(pass);
-      const prepassed = (mesh: RegisteredMesh): boolean =>
-        cutoutPipeline !== null && mesh.hasCards && mesh.translucentCount === 0 && mesh.instanceCount > 0;
-      const setFrame = (p: GPURenderPipeline): void => {
-        pass.setPipeline(p);
-        pass.setBindGroup(0, frameBind);
-        if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
-      };
       if (cutoutPipeline) {
         // The pre-pass draws exactly what the lit pass will; its draws are
         // not counted twice in the frame's stats.
-        const counted = { draws: stats.draws, instances: stats.instances, farInstances: stats.farInstances, triangles: stats.triangles };
-        setFrame(cutoutPipeline);
+        const { draws, instances, farInstances, triangles } = stats;
+        setFrame(pass, cutoutPipeline);
         for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
-        Object.assign(stats, counted);
-        setFrame(pipeline);
+        stats.draws = draws;
+        stats.instances = instances;
+        stats.farInstances = farInstances;
+        stats.triangles = triangles;
+        setFrame(pass, pipeline);
       }
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
@@ -1641,9 +1658,9 @@ export const createSceneryMeshPass = async ({
         drawRuns(pass, mesh, 0);
       }
       if (cardsLitPipeline) {
-        setFrame(cardsLitPipeline);
+        setFrame(pass, cardsLitPipeline);
         for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
-        setFrame(pipeline);
+        setFrame(pass, pipeline);
       }
       // #728 FR2 — translucent instances last, over everything opaque
       // this pass drew (or in `translucentPass`, after the water).

@@ -59,9 +59,13 @@ export const jitterProjection = (proj: Mat4, jx: number, jy: number, width: numb
   return proj;
 };
 
-/** Clip space of this frame → clip space of the last: `prev · curr⁻¹`, or null if `curr` is singular. */
-export const reprojectionMatrix = (out: Mat4, prevViewProj: Mat4, currViewProj: Mat4): Mat4 | null => {
-  const inv = mat4Invert(mat4(), currViewProj);
+/**
+ * Clip space of this frame → clip space of the last: `prev · curr⁻¹`, or null
+ * if `curr` is singular. `inverse` is scratch for `curr⁻¹` (a per-frame
+ * caller passes its own, so the frame builds no matrix, #736).
+ */
+export const reprojectionMatrix = (out: Mat4, prevViewProj: Mat4, currViewProj: Mat4, inverse: Mat4 = mat4()): Mat4 | null => {
+  const inv = mat4Invert(inverse, currViewProj);
   return inv ? mat4Multiply(out, prevViewProj, inv) : null;
 };
 
@@ -103,6 +107,9 @@ export const createTaa = (device: GPUDevice, sceneFormat: GPUTextureFormat, post
     const scratch = new Float32Array(new ArrayBuffer(UNIFORM_FLOATS * 4));
     const prevViewProj = mat4();
     const cleanViewProj = mat4();
+    const reprojected = mat4();
+    const inverse = mat4();
+    const identity = mat4();
     const prevEye = new Float32Array(3);
     let history: GPUTexture[] = [];
     let historyViews: GPUTextureView[] = [];
@@ -145,9 +152,9 @@ export const createTaa = (device: GPUDevice, sceneFormat: GPUTextureFormat, post
     const prepareFrame = (frame: TaaFrame, width: number, height: number): { reset: boolean } => {
       const jump = Math.hypot(frame.camPos[0]! - prevEye[0]!, frame.camPos[1]! - prevEye[1]!, frame.camPos[2]! - prevEye[2]!);
       mat4Copy(cleanViewProj, frame.viewProj);
-      const reproject = fresh || jump > TAA_RESET_JUMP_M ? null : reprojectionMatrix(mat4(), prevViewProj, cleanViewProj);
+      const reproject = fresh || jump > TAA_RESET_JUMP_M ? null : reprojectionMatrix(reprojected, prevViewProj, cleanViewProj, inverse);
       const reset = reproject === null;
-      scratch.set(reproject ?? mat4(), 0);
+      scratch.set(reproject ?? identity, 0);
       scratch[16] = TAA_CURRENT_WEIGHT;
       scratch[17] = reset ? 1 : 0;
       scratch[18] = 1 / Math.max(1, width);
