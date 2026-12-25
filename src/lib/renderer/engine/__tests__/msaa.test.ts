@@ -131,7 +131,7 @@ describe('attach builds the scene at the tier sample count', () => {
     expect(order).not.toContain('msaa-depth-resolve');
   });
 
-  it('high: the depth is resolved too, before the SSAO that reads it, and the ground is drawn with the bank', async () => {
+  it('high: the depth is resolved too, before the SSAO that reads it, and the far ground is drawn after the water (ground-late)', async () => {
     // The MSAA path, with the graduated taa pinned off.
     localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa');
     const order = (await ride('high')).encoderPasses;
@@ -139,6 +139,13 @@ describe('attach builds the scene at the tier sample count', () => {
     const resolveAt = order.indexOf('msaa-depth-resolve');
     expect(resolveAt).toBeGreaterThan(0);
     expect(order.indexOf('ssao')).toBeGreaterThan(resolveAt);
+    expect(order.indexOf('bank-ground')).toBeGreaterThan(order.indexOf('water'));
+  });
+
+  it('high without ground-late: the ground is drawn with the bank', async () => {
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa,-ground-late');
+    const order = (await ride('high')).encoderPasses;
+    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
     expect(order).not.toContain('bank-ground');
   });
 
