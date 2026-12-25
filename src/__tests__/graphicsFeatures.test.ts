@@ -145,6 +145,19 @@ describe('graphicsFeaturesForTier', () => {
   });
 });
 
+describe('the flag declaration', () => {
+  it('lists every declared flag once, in declaration order', () => {
+    expect(GRAPHICS_FEATURE_IDS).toEqual(Object.keys(GRAPHICS_FEATURES));
+    expect(new Set(GRAPHICS_FEATURE_IDS).size).toBe(GRAPHICS_FEATURE_IDS.length);
+  });
+
+  it('knows a declared name and nothing inherited', () => {
+    expect(isGraphicsFeature('taa')).toBe(true);
+    expect(isGraphicsFeature('toString')).toBe(false);
+    expect(isGraphicsFeature('no-such-flag')).toBe(false);
+  });
+});
+
 describe('resolveGraphicsFeatures', () => {
   it('layers build, then stored, then URL', () => {
     const { flags } = resolveGraphicsFeatures({
