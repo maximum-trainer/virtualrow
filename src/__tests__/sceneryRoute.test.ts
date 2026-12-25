@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
-import { prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
+import { engineRouteOptionsOn, prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
 import { COASTAL_SEA_HALF_WIDTH_METERS } from '../lib/scenery/waterType';
 import { DEFAULT_WATER_WIDTH_METERS } from '../lib/scenery/waterHalfWidth';
 import { keepClearHalfWidth } from '../lib/scenery/laneClearance';
@@ -241,6 +241,23 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 
   it('passes no route through as null', () => {
     expect(toEngineRouteCached(null, null, 'medium')).toBeNull();
+  });
+
+  it('lays out again when an option turns on, and treats off and absent alike', () => {
+    const route = makeRoute({ id: 'cache-c' });
+    const plain = toEngineRouteCached(route, null, 'medium', null, {});
+    expect(toEngineRouteCached(route, null, 'medium', null, { bankGrass: false })).toBe(plain);
+    const grass = toEngineRouteCached(route, null, 'medium', null, { bankGrass: true });
+    expect(grass).not.toBe(plain);
+    expect(toEngineRouteCached(route, null, 'medium', null, { regionalTrees: false, bankGrass: true })).toBe(grass);
+  });
+});
+
+describe('engineRouteOptionsOn', () => {
+  it('names the options that are on, sorted, whatever their order', () => {
+    expect(engineRouteOptionsOn({})).toBe('');
+    expect(engineRouteOptionsOn({ regionalTrees: true, bankGrass: true, osmTerraces: false })).toBe('bankGrass,regionalTrees');
+    expect(engineRouteOptionsOn({ bankGrass: true, regionalTrees: true })).toBe(engineRouteOptionsOn({ regionalTrees: true, bankGrass: true }));
   });
 });
 
