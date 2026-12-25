@@ -17,6 +17,7 @@
 import type { Coordinate } from '../types/index';
 import { OVERPASS_SERVERS, createOverpassRotation, type OverpassRotation, type OverpassServer } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
+import { DEBUG_TOOLS } from '../deployEnv';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
 import { joinIntoRings } from '../utils/osmWaterMask';
 import {
@@ -201,6 +202,17 @@ export interface LandscapeTelemetry {
   built: { source: LandscapeSource; ms: number; count: number };
 }
 
+declare global {
+  interface Window {
+    __ROWER3D_LANDSCAPE?: LandscapeTelemetry;
+  }
+}
+
+/** FR9 — set `window.__ROWER3D_LANDSCAPE`: a diagnostic global, so never in a production build (#1047). */
+const setLandscapeGlobal = (telemetry: LandscapeTelemetry): void => {
+  if (DEBUG_TOOLS && typeof window !== 'undefined') window.__ROWER3D_LANDSCAPE = telemetry;
+};
+
 /**
  * The same landscape seen from another origin: every layer moved by where
  * its old origin lies from the new one. A course's line can be traced anew
@@ -251,13 +263,12 @@ export const keepLandedLandscape = (previous: Landscape | undefined, next: Lands
  * later empty answer, it reports the one kept, so the report is what draws.
  */
 export const publishLandscapeTelemetry = (landscape: Landscape): void => {
-  if (typeof window === 'undefined') return;
   const pick = ({ source, ms, count }: LandscapeLayer<unknown>) => ({ source, ms, count });
-  (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = {
+  setLandscapeGlobal({
     elevation: pick(landscape.elevation),
     landCover: pick(landscape.landCover),
     built: pick(landscape.built),
-  };
+  });
 };
 
 const unavailable = <T>(ms = 0): LandscapeLayer<T> => ({ source: 'unavailable', ms, count: 0, data: null });
@@ -837,7 +848,7 @@ export class LandscapeService {
       landCover: pick(landscape.landCover),
       built: pick(landscape.built),
     };
-    (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = telemetry;
+    setLandscapeGlobal(telemetry);
   }
 
   private async overpassLayer<T>(
@@ -1127,13 +1138,11 @@ export const offlineLandscapeService = {
       landCover: unavailable(),
       built: unavailable(),
     };
-    if (typeof window !== 'undefined') {
-      (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = {
-        elevation: layerTelemetry(landscape.elevation),
-        landCover: layerTelemetry(landscape.landCover),
-        built: layerTelemetry(landscape.built),
-      };
-    }
+    setLandscapeGlobal({
+      elevation: layerTelemetry(landscape.elevation),
+      landCover: layerTelemetry(landscape.landCover),
+      built: layerTelemetry(landscape.built),
+    });
     return landscape;
   },
 };
