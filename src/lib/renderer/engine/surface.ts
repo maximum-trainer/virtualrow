@@ -104,6 +104,8 @@ export interface Rower3DSurface {
   governorSteps: number;
   cascadesShed: number;
   tierDropDue: boolean;
+  /** `governor-detail` — the share of its draw distance ground detail is drawn to now (1: all of it). */
+  detailScale: number;
 }
 
 /**

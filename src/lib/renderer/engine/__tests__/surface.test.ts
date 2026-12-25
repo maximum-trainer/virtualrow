@@ -201,6 +201,7 @@ describe('the engine sizes its canvas by the dpr (FR1, FR4)', () => {
       renderScale: 1,
       governorSteps: 0,
       cascadesShed: 0,
+      detailScale: 1,
       tierDropDue: false,
     });
     // The window grows: the backing store follows, from the CSS size.

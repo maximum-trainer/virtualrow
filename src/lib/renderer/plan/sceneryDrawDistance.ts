@@ -63,6 +63,13 @@ export const sceneryDrawDistanceFor = (id: string): number => {
 /** Detail narrower than this casts no shadow at all, metres: its shadow is a smudge under it. */
 export const NO_SHADOW_RADIUS_METRES = 1;
 
+/**
+ * `governor-detail` — whether `id` is small ground detail (scrub, reed
+ * margin, garden boundaries, flower patches, boulders), which the GPU
+ * governor may draw nearer (`setDetailDistanceScale`).
+ */
+export const isGroundDetail = (id: string): boolean => sceneryDrawDistanceFor(id) === DETAIL_DRAW_METRES;
+
 /** Shadow-casting distance of small ground detail, metres. */
 export const DETAIL_SHADOW_METRES = 40;
 /**

@@ -177,6 +177,12 @@ export interface SceneryMeshInput {
    */
   drawDistanceMetres?: number;
   /**
+   * `governor-detail` — small ground detail (`DETAIL_DRAW_METRES`): the
+   * governor may draw it to a share of `drawDistanceMetres`
+   * (`setDetailDistanceScale`), its far rung taking over from there.
+   */
+  detail?: boolean;
+  /**
    * #1358 — how far from each instance's pivot (before scale) the LOD splits
    * measure; omitted, the model's bounding radius. A long bridge passes 0 so
    * its 120 m handover is 120 m from its centre, not from its far-reaching box.
@@ -297,6 +303,9 @@ interface FarRung {
   startMetres: number;
   drawMetres: number;
   runs: Uint32Array;
+  /** `governor-detail` — the authored start, and the params last written (fade-in in [5..6]). */
+  baseStartMetres: number;
+  params: Float32Array;
 }
 
 /** #727 — per-mesh culling state: the cell layout and a scratch run list. */
@@ -388,6 +397,8 @@ interface RegisteredMesh {
   hqRuns: Uint32Array;
   /** #1184 FR1 — the far tree rung, its own params/bind group and runs, or null. */
   far: FarRung | null;
+  /** `governor-detail` — ground detail's authored distance and the params last written; null for other meshes. */
+  detail: { baseDrawMetres: number; params: Float32Array } | null;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
   bytes: number;
 }
@@ -482,6 +493,8 @@ export interface SceneryMeshPass extends Pass {
   readonly translucentPass: Pass;
   /** #847 FR4 — switch the season the kit trees' crowns are drawn in. */
   setSeason(season: number): void;
+  /** `governor-detail` — draw ground detail (`detail` meshes) to this share of its distance, 1 for all of it. */
+  setDetailDistanceScale(scale: number): void;
   /**
    * #846 FR9 / #890 FR3 — brightness the d-osm kit's window fragments
    * emit on top of their shaded colour. The frame conditions pick it
@@ -752,6 +765,8 @@ export const createSceneryMeshPass = async ({
   };
 
   const registry = new Map<string, RegisteredMesh>();
+  /** `governor-detail` — the share of its draw distance ground detail is drawn to. */
+  let detailScale = 1;
   const groups = new Map<string, InstanceGroup>();
   // A storage binding's offset must be a multiple of this (256 on every adapter today).
   const offsetAlignment = device.limits?.minStorageBufferOffsetAlignment || 256;
@@ -973,11 +988,8 @@ export const createSceneryMeshPass = async ({
       size: SCENERY_MESH_PARAMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-      revealBuffer,
-      0,
-      packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id)) as BufferSource,
-    );
+    const nearParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id));
+    device.queue.writeBuffer(revealBuffer, 0, nearParams as BufferSource);
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
@@ -1002,15 +1014,14 @@ export const createSceneryMeshPass = async ({
         size: SCENERY_MESH_PARAMS_BYTES,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      device.queue.writeBuffer(
-        farReveal,
-        0,
-        packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.far.drawMetres, 'none', [
-          input.far.startMetres,
-          input.drawDistanceMetres ?? input.far.startMetres,
-        ]) as BufferSource,
-      );
+      const farParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.far.drawMetres, 'none', [
+        input.far.startMetres,
+        input.drawDistanceMetres ?? input.far.startMetres,
+      ]);
+      device.queue.writeBuffer(farReveal, 0, farParams as BufferSource);
       far = {
+        baseStartMetres: input.far.startMetres,
+        params: farParams,
         geometry,
         revealBuffer: farReveal,
         bindGroup: meshBindGroups(`${input.id}-far`, [meshEntries[0]!, { binding: 2, resource: { buffer: farReveal } }, meshEntries[2]!], null).bindGroup,
@@ -1062,12 +1073,46 @@ export const createSceneryMeshPass = async ({
       hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
       far,
+      detail: input.detail === true && (input.drawDistanceMetres ?? 0) > 0
+        ? { baseDrawMetres: input.drawDistanceMetres ?? 0, params: nearParams }
+        : null,
       bytes:
         lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES +
         (far ? far.geometry.bytes + SCENERY_MESH_PARAMS_BYTES : 0),
     });
-    residentBytes += registry.get(input.id)!.bytes;
+    const registered = registry.get(input.id);
+    if (registered) {
+      residentBytes += registered.bytes;
+      if (detailScale !== 1) applyDetailScale(registered);
+    }
     // #1149 — a mesh with no instances yet casts nothing: no cache change.
+  };
+
+  /**
+   * `governor-detail` — draw a detail mesh to `detailScale` of its distance:
+   * its cull limit, its fade-out, and its far rung's band and fade-in, so the
+   * far rung takes over where the mesh now fades.
+   */
+  const applyDetailScale = (mesh: RegisteredMesh): void => {
+    const detail = mesh.detail;
+    if (!detail) return;
+    const drawMetres = detail.baseDrawMetres * detailScale;
+    if (mesh.cull) mesh.cull.drawDistance = drawMetres;
+    detail.params[3] = drawMetres;
+    device.queue.writeBuffer(mesh.revealBuffer, 0, detail.params as BufferSource);
+    const far = mesh.far;
+    if (far) {
+      far.startMetres = far.baseStartMetres * detailScale;
+      far.params[5] = far.startMetres;
+      far.params[6] = drawMetres;
+      device.queue.writeBuffer(far.revealBuffer, 0, far.params as BufferSource);
+    }
+  };
+  const setDetailDistanceScale = (scale: number): void => {
+    const next = Number.isFinite(scale) ? Math.min(1, Math.max(0, scale)) : 1;
+    if (next === detailScale) return;
+    detailScale = next;
+    for (const mesh of registry.values()) applyDetailScale(mesh);
   };
 
   const setAlbedo = (id: string, texture: GPUTexture | null): void => {
@@ -1504,6 +1549,7 @@ export const createSceneryMeshPass = async ({
     },
     register,
     setInstances,
+    setDetailDistanceScale,
     reserveInstanceGroup,
     flushInstanceGroups,
     writeColors,
