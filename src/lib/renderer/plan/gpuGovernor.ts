@@ -6,7 +6,9 @@
  * the frame budget, steps the picture down: render scale 1.0 → 0.85 → 0.7,
  * then one shadow cascade, then a tier. With `canShedDetail`
  * (`governor-detail`) small ground detail is first drawn to
- * {@link DETAIL_SHED_SCALE} of its distance. One step per 5 s window, never up
+ * {@link DETAIL_SHED_SCALE} of its distance, without a window of its own (the
+ * scale step follows at the next evaluation while still over budget). One
+ * step per 5 s window, never up
  * during a row; recovery happens between rows.
  *
  * Why scale first: on an Intel gen-9 GPU the frame costs what its pixels
@@ -324,9 +326,13 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       return dropTier(nowMs, p95);
     }
     if (opts.canShedDetail === true && !detailShed) {
+      // No window of its own: the limit comes in no faster than the boat
+      // (27 s for 125 m in a real ride, nothing at rest), so 5 s could not
+      // judge it. Still over budget at the next evaluation, the scale steps
+      // down; between rows the scale is given back first, so a device the
+      // detail alone holds keeps its full scale.
       detailShed = true;
       steps += 1;
-      clear(nowMs);
       return 'shed-detail';
     }
     if (scaleIndex < RENDER_SCALE_STEPS.length - 1) {

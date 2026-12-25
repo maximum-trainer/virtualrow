@@ -1786,11 +1786,12 @@ describe('GPU-time governor (#1187 FR5)', () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 40;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
     // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the ground
-    // detail is drawn nearer (governor-detail, on by default), 5 s after that the cascade goes.
-    rowFor(renderer, 8_000);
+    // detail is drawn nearer (governor-detail, on by default) and, the frame
+    // still over budget, the cascade goes a quarter second after it.
+    rowFor(renderer, 7_000);
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
     expect(renderer._telemetry.surface.cascadesShed).toBe(0);
-    rowFor(renderer, 5_200);
+    rowFor(renderer, 1_500);
     expect(renderer._telemetry.surface.cascadesShed).toBe(1);
     expect(renderer._telemetry.shadows.cascades).toBe(2);
     rowFor(renderer, 5_200);
