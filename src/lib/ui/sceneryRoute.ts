@@ -60,17 +60,16 @@ import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverM
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
 import {
   RELIEF_BUDGET,
-  heightAt,
   landformSurfaceAt,
-  nearestAlongCourse,
   planHorizonRelief,
   reliefClearanceMargin,
   type HorizonReliefInput,
   type ReliefPlan,
 } from '../scenery/horizonRelief';
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
-import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from '../scenery/woodlandTreePlan';
-import { WOODLAND_BLOCK_BUDGET, WOODLAND_BLOCK_M, WOODLAND_BLOCK_MAX_FALL_M, planWoodlandBlocks } from '../scenery/woodlandBlockPlan';
+import { plantWoodland } from '../scenery/woodlandPlanting';
+import { WOODLAND_TREE_BUDGET } from '../scenery/woodlandTreePlan';
+import { WOODLAND_BLOCK_BUDGET } from '../scenery/woodlandBlockPlan';
 import { planBuiltForm, skylineModelFor, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
@@ -1017,74 +1016,23 @@ export function* engineRouteSteps(
   let woodlandBlocks = 0;
   if (fromLandscape && landscape?.landCover.data) {
     const profileTrees = SCENERY_PROFILES[dominantProfile]?.trees;
-    const woodTrees = planWoodlandTrees({
+    const planted = plantWoodland({
       features: landscape.landCover.data,
       course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
       density: profileTrees?.density ?? 0,
       regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
-      max: WOODLAND_TREE_BUDGET[tier],
-      // #965 FR4/FR5 — one route plants the same stand every session;
-      // two routes plant visibly different ones (seeded jitter + density).
+      tier,
       routeId: route.id,
       climate,
       woodlandStands: options.woodlandStands === true,
+      grid: landscape.elevation.source !== 'unavailable' ? landscape.elevation.data ?? null : null,
+      reliefPlacements: relief?.placements ?? [],
+      // wood-drawn-ground — the bank's relief, the ground the scene draws where no landform stands.
+      drawnTerrain: options.woodDrawnGround === true ? buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres) : null,
     });
-    // #886 FR3 — stand each tree on the real ground: the DEM sample at (x, z),
-    // raised to any kit landform the plan put over that spot so a tree on a
-    // hill stands on it rather than inside it. `heightAt` returns NaN off the
-    // grid, falling back to the landform surface (0 where none stands).
-    const grid = landscape?.elevation.source !== 'unavailable' ? landscape?.elevation.data ?? null : null;
-    const reliefPlacements = relief?.placements ?? [];
-    // wood-drawn-ground — the bank's relief at the nearest point of the
-    // course, the ground the scene draws where no landform stands.
-    const woodCourse = curvePoints.map(([x, , z]) => [x, z] as [number, number]);
-    let woodCourseM = 0;
-    for (let i = 1; i < woodCourse.length; i += 1) woodCourseM += Math.hypot(woodCourse[i]![0] - woodCourse[i - 1]![0], woodCourse[i]![1] - woodCourse[i - 1]![1]);
-    const woodTerrain = options.woodDrawnGround === true ? buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres) : null;
-    const drawnBankAt = (x: number, z: number): number =>
-      woodTerrain && woodTerrain.relief.length > 0 && woodCourseM > 0
-        ? Math.max(0, getTerrainReliefForProgress(woodTerrain, nearestAlongCourse(woodCourse, x, z).along / woodCourseM))
-        : 0;
-    const groundUnder = (x: number, z: number): number => {
-      const dem = grid ? heightAt(grid, x, z) : NaN;
-      const landform = landformSurfaceAt(reliefPlacements, x, z);
-      if (options.woodDrawnGround === true) return Math.max(drawnBankAt(x, z), landform);
-      return Math.max(Number.isFinite(dem) ? Math.max(0, dem) : 0, landform);
-    };
-    for (const t of woodTrees) {
-      const y = groundUnder(t.x, t.z);
-      addKit(t.id, { position: [t.x, y, t.z], rotationY: t.yaw, scale: t.scale * ASSET_SCALE });
-    }
-    woodlandTrees = woodTrees.length;
-    // The body of each wood, out to the haze: whole blocks of trees that
-    // draw as single trees near the boat and as one canopy at range. A
-    // block stands on the lowest ground under it, so no trunk hangs in air.
-    const woodBlocks = planWoodlandBlocks({
-      features: landscape.landCover.data,
-      course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
-      regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
-      max: profileTrees && profileTrees.density > 0 ? WOODLAND_BLOCK_BUDGET[tier] : 0,
-      trees: woodTrees,
-    });
-    const reachM = WOODLAND_BLOCK_M / 2;
-    const groundAt = groundUnder;
-    let stood = 0;
-    for (const b of woodBlocks) {
-      const ground = [
-        groundAt(b.x, b.z),
-        groundAt(b.x - reachM, b.z - reachM),
-        groundAt(b.x + reachM, b.z - reachM),
-        groundAt(b.x + reachM, b.z + reachM),
-        groundAt(b.x - reachM, b.z + reachM),
-      ];
-      const y = Math.min(...ground);
-      // One rigid model cannot follow a slope: past this fall across it,
-      // its trees would be buried on one side, so the slope keeps its treeline.
-      if (Math.max(...ground) - y > WOODLAND_BLOCK_MAX_FALL_M) continue;
-      addKit(b.id, { position: [b.x, y, b.z], rotationY: b.yaw, scale: b.scale * ASSET_SCALE });
-      stood += 1;
-    }
-    woodlandBlocks = stood;
+    for (const p of planted.placements) addKit(p.id, { position: [p.x, p.y, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
+    woodlandTrees = planted.trees;
+    woodlandBlocks = planted.blocks;
   }
   // #765 — the map's buildings by distance band, town skylines and landmarks
   // (none of it without built-form data, FR9).
