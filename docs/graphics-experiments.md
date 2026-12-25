@@ -4167,3 +4167,11 @@ right after the click (budget 150 ms). With `ride-start-split` and
 is 131-146 ms, later in the start: 3 of 3 pass. Graduated from basic (owner's
 decision): 103 ready flags. On a plain build of the new defaults the spec
 passes 3 of 3 and frame pacing holds 5/5 (real 90 s rows).
+
+### `ground-late` graduated (2026-12-25)
+
+From basic (owner's decision): the far land plane is drawn after the opaque
+draws on every tier, not only where the lean passes already did so (medium).
+GPU -4.4 % in its trial (gl1), -0.07 to -0.20 ms over the defaults (exp29).
+On a plain build of the 104-flag defaults frame pacing holds 5/5 (real 90 s
+rows) and the ride start passes 3 of 3 (longest task 136-144 ms).
