@@ -163,7 +163,7 @@ const FEATURE_INFO = {
   parkland: {
     minTier: 'low',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Parks and cemeteries from the map paint mown grass under scattered trees, instead of built-up ground or nothing',
   },
   'hull-contact': {
@@ -549,7 +549,7 @@ const FEATURE_INFO = {
   'water-spectrum': {
     minTier: 'low',
     phase: 4,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The waves come from a continuous wind spectrum summed into a tiling texture each frame, instead of twelve wave trains whose crests read as streaks when seen edge-on',
   },
   'shore-fill-edge': {
@@ -747,7 +747,7 @@ const FEATURE_INFO = {
   'glass-variety': {
     minTier: 'low',
     phase: 1,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Each window pane reflects its own share of the sky and about one in five shows drawn blinds, so a facade is not one sheet of identical panes (with scenery-pbr)',
   },
   'kit-bridge-detail': {
