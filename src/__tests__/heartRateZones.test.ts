@@ -85,9 +85,8 @@ describe('where zones come from (#1610 D1)', () => {
   });
 });
 
-// Let the store's queued seal and write land.
-const settled = (store: HeartRateProfileStore): Promise<void> =>
-  store.whenLoaded().then(() => new Promise((resolve) => setTimeout(resolve, 20)));
+// Let the store's read, and every seal and write queued so far, land.
+const settled = (store: HeartRateProfileStore): Promise<void> => store.whenSaved();
 
 describe('heart-rate profile store and sync (#1610 FR1)', () => {
   // Each store's seal-and-write is async: let every one land before the next test clears.
@@ -114,6 +113,18 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     await reloaded.whenLoaded();
     expect(reloaded.get()).toEqual({ maxHr: 188, zones: [130, 145, 160, 172, 185] });
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves whenSaved only once a slow seal has been written', async () => {
+    // A seal slower than any fixed wait: under coverage WebCrypto can take this long.
+    const vault = {
+      seal: (plain: string) => new Promise<string>((resolve) => setTimeout(() => resolve(`v1.slow.${plain.length}`), 60)),
+      open: () => Promise.resolve(null),
+    };
+    const store = newStore({ vault });
+    store.set({ maxHr: 188 });
+    await store.whenSaved();
+    expect(localStorage.getItem(HEART_RATE_PROFILE_KEY)).toMatch(/^v1\.slow\./);
   });
 
   it('seals a clear-text copy left from before the vault', async () => {
