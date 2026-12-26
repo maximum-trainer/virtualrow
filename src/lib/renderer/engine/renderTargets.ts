@@ -13,33 +13,37 @@
 /// <reference types="@webgpu/types" />
 
 import type { WaterSsrCapturePass } from '../passes/waterSsrCapture';
-import { createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount, type MsaaResolvePass } from './msaa';
+import { antialiasWithTaa, createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount, taaOn, type MsaaResolvePass } from './msaa';
 import type { PostFxHandle } from './postFx';
 import type { RideSceneOpts } from './rideSceneTypes';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap, type ObservedCanvasSize } from './surface';
+import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, withDprCap, type ObservedCanvasSize } from './surface';
+import { createUpscalePass, type UpscalePass } from './upscale';
 import type { TelemetryHandles } from './telemetry';
-import { tierCapsFor } from './tierCaps';
+import { tierCapsFor, withWaterSsr } from './tierCaps';
 
 export interface RenderTargetsDeps {
   canvas: HTMLCanvasElement;
   device: GPUDevice;
   /** The lit passes' HDR format. */
   format: GPUTextureFormat;
+  /** The canvas's format: the `upscale-sharp` source is drawn in it. */
+  outputFormat: GPUTextureFormat;
   telemetry: TelemetryHandles;
-  opts: Pick<RideSceneOpts, 'tier'>;
+  opts: Pick<RideSceneOpts, 'tier' | 'graphicsFeatures'>;
 }
 
 export type RenderTargets = Awaited<ReturnType<typeof createRenderTargets>>;
 
 export const createRenderTargets = (deps: RenderTargetsDeps) => {
-  const { canvas, device, format, telemetry, opts } = deps;
+  const { canvas, device, format, outputFormat, telemetry, opts } = deps;
   // #731 VP-13 — `width`/`height` are the canvas's CSS size (camera framing,
   // HUD insets, screen-space telemetry); `pixelWidth`/`pixelHeight` are its
   // backing store, CSS size x the tier-capped device pixel ratio, which the
   // render targets and the frame graph use.
   // FR8 — `__VIRTUALROW_DPR_CAP` replaces the tier's ratio cap, for tests.
+  const tierCaps = withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures);
   const surfaceCaps = withDprCap(
-    tierCapsFor(opts.tier),
+    { ...tierCaps, antialias: antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures)) },
     (globalThis as { __VIRTUALROW_DPR_CAP?: unknown }).__VIRTUALROW_DPR_CAP,
   );
   let observedSize: ObservedCanvasSize | null = null;
@@ -55,15 +59,37 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
   const initialBacking = backingSizeFor(width, height, devicePixelRatioNow(), surfaceCaps);
   let pixelWidth = initialBacking.width;
   let pixelHeight = initialBacking.height;
-  canvas.width = pixelWidth;
-  canvas.height = pixelHeight;
+  // `upscale-sharp` — the canvas at the screen's pixels, the scene at the
+  // tier's; post-FX finishes into `presentTexture` and `upscalePass` draws it
+  // up to the canvas. Off: the canvas is the scene's size, as before.
+  const upscaleOn = opts.graphicsFeatures?.['upscale-sharp'] === true;
+  const outputFor = (cssW: number, cssH: number, internal: { width: number; height: number }) =>
+    upscaleOn ? outputSizeFor(cssW, cssH, devicePixelRatioNow(), internal) : internal;
+  const initialOutput = outputFor(width, height, initialBacking);
+  canvas.width = initialOutput.width;
+  canvas.height = initialOutput.height;
+  telemetry.surface.outputWidth = initialOutput.width;
+  telemetry.surface.outputHeight = initialOutput.height;
+  const createPresent = (w: number, h: number): GPUTexture | null =>
+    upscaleOn
+      ? device.createTexture({
+          label: 'present',
+          size: { width: w, height: h },
+          format: outputFormat,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        })
+      : null;
+  let presentTexture = createPresent(pixelWidth, pixelHeight);
+  let presentTextureView = presentTexture?.createView() ?? null;
+  let upscalePass: UpscalePass | null = null;
+  const upscaling = (): boolean => canvas.width > pixelWidth || canvas.height > pixelHeight;
 
   // Scene HDR colour target (#573 FR1 / D1-a).
   let sceneTexture = device.createTexture({
     label: 'scene-hdr',
     size: { width: pixelWidth, height: pixelHeight },
     format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
 
   // Depth is `depth32float` from P8 so SSAO + DOF can sample it (#573 FR9).
@@ -115,7 +141,14 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
 
   /** The MSAA resolve pass, where the tier draws 4x MSAA. */
   const createResolvePass = async (): Promise<MsaaResolvePass | null> => {
-    msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device, !surfaceCaps.leanPasses || surfaceCaps.drawSsao || surfaceCaps.drawDof) : null;
+    // `upscale-sharp` — built with the resolve pass, the other target-owned pass.
+    const upscaleReady = upscaleOn
+      ? createUpscalePass(device, outputFormat).then((pass) => {
+          upscalePass = pass;
+          if (presentTextureView) pass.setSource(presentTextureView, pixelWidth, pixelHeight);
+        })
+      : Promise.resolve();
+    [msaaResolvePass] = await Promise.all([msaaTargets ? createMsaaResolvePass(device, !surfaceCaps.leanPasses || surfaceCaps.drawSsao || surfaceCaps.drawDof) : Promise.resolve(null), upscaleReady]);
     msaaResolvePass?.setTargets({
       sceneView: sceneTexture.createView(),
       msaaDepthTexture: msaaTargets!.depth,
@@ -140,6 +173,8 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
     telemetry.surface.scale = initialBacking.scale;
     telemetry.surface.width = pixelWidth;
     telemetry.surface.height = pixelHeight;
+    telemetry.surface.outputWidth = canvas.width;
+    telemetry.surface.outputHeight = canvas.height;
     telemetry.surface.antialias = surfaceCaps.antialias;
   };
 
@@ -181,13 +216,25 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
       lastCssW = cssW;
       lastCssH = cssH;
     }
+    // The canvas follows the screen, not the governor's scale.
+    const output = outputFor(cssW, cssH, upscaleOn ? backing : { width: w, height: h });
+    if (canvas.width !== output.width || canvas.height !== output.height) {
+      canvas.width = output.width;
+      canvas.height = output.height;
+    }
+    telemetry.surface.outputWidth = output.width;
+    telemetry.surface.outputHeight = output.height;
     if (w === pixelWidth && h === pixelHeight) return;
     pixelWidth = w;
     pixelHeight = h;
     telemetry.surface.width = w;
     telemetry.surface.height = h;
-    canvas.width = w;
-    canvas.height = h;
+    if (presentTexture) {
+      presentTexture.destroy();
+      presentTexture = createPresent(w, h);
+      presentTextureView = presentTexture?.createView() ?? null;
+      if (presentTextureView) upscalePass?.setSource(presentTextureView, w, h);
+    }
     depthTexture.destroy();
     depthTexture = device.createTexture({
       label: 'depth',
@@ -200,7 +247,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
       label: 'scene-hdr',
       size: { width: w, height: h },
       format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
     postFx?.setInputs({
       sceneView: sceneTexture.createView(),
@@ -248,6 +295,23 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
     },
     ssrTargets,
     createResolvePass,
+    /** `upscale-sharp` — the frame's last pass, or null without the flag. */
+    get upscalePass(): UpscalePass | null {
+      return upscalePass;
+    },
+    /**
+     * Where post-FX writes this frame: the canvas view, or with
+     * `upscale-sharp` (and fewer pixels drawn than shown) the present texture,
+     * which the upscale pass then draws up to `canvasView`.
+     */
+    presentView(canvasView: GPUTextureView): GPUTextureView {
+      if (!presentTextureView || !upscaling()) {
+        upscalePass?.setTarget(null);
+        return canvasView;
+      }
+      upscalePass?.setTarget(canvasView);
+      return presentTextureView;
+    },
     connect,
     connectSsr,
     resize,
@@ -257,6 +321,8 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
       depthTexture.destroy();
       msaaTargets?.colour.destroy();
       msaaTargets?.depth.destroy();
+      presentTexture?.destroy();
+      upscalePass?.dispose();
     },
   };
 };

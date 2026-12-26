@@ -129,6 +129,12 @@ export interface BuildingTierCaps {
   polygonWaterMaxVertices: number;
   /** #1602 FR2 / D1 — blade-ripple height field cells a side (32 m patch); 0 = off (puddle decals stay). */
   rippleGridSize: number;
+  /**
+   * `water-spectrum` — texels a side of the summed wave tile: 256 (0.25 m)
+   * at high and up, 128 (0.5 m, still over two texels to the shortest wave)
+   * below.
+   */
+  waterSpectrumSize: number;
   /** #1601 FR1 — shoreline distance + canopy field texels a side; 0 = per-vertex distance only. */
   shoreFieldSize: number;
   /** #1600 FR1 / FR5 / D1 — the horizon panorama the water reflects (texels); 0 = sky only. Medium and up. */
@@ -152,6 +158,12 @@ export interface BuildingTierCaps {
   maxBuildingsPerKm: number;
   /** #765 FR3 / FR8 — `f47-skyline-strip` instances; none at `basic`. */
   maxSkylineInstances: number;
+  /**
+   * `regional-roofs` — how many of the climate's roof forms a route uses
+   * (`roofFormFor`): each form is more kit models (single homes, rows) to
+   * draw, 0.18 ms on Cambridge's phone shot for the full mix.
+   */
+  maxRoofForms: number;
   /** #765 FR4 / FR8 — landmark kit instances; none at `basic`. */
   maxLandmarks: number;
   /**
@@ -229,10 +241,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 0,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
     maxSkylineInstances: 0,
+    maxRoofForms: 1,
     maxLandmarks: 0,
     fleetCount: 0,
     castFleetShadows: false,
@@ -275,10 +289,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
     maxSkylineInstances: 20,
+    maxRoofForms: 2,
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
@@ -321,10 +337,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 1024,
     panoramaHeight: 128,
     rippleGridSize: 128,
+    waterSpectrumSize: 128,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
     maxSkylineInstances: 40,
+    maxRoofForms: 2,
     maxLandmarks: 12,
     fleetCount: 4,
     castFleetShadows: true,
@@ -367,10 +385,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
     maxSkylineInstances: 60,
+    maxRoofForms: Infinity,
     maxLandmarks: 20,
     fleetCount: 6,
     castFleetShadows: true,
@@ -413,10 +433,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
     maxSkylineInstances: 80,
+    maxRoofForms: Infinity,
     maxLandmarks: 30,
     fleetCount: 8,
     castFleetShadows: true,
@@ -440,6 +462,14 @@ export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => {
  * #732: chromatic aberration is off at every tier; a reviewer turns it on
  * with `window.__VIRTUALROW_CHROMATIC_ABERRATION = true` before the ride starts.
  */
+/**
+ * `low-clouds` (docs/graphics-roadmap.md phase 1) — the cloud deck on the
+ * low tier too: its sky was a flat grey. One full-screen triangle with two
+ * octaves of value noise (0.07 ms on the lab's GPU, pass1). Never on basic.
+ */
+export const cloudsDrawn = (tier: string | undefined, graphics: { readonly 'low-clouds'?: boolean } | undefined): boolean =>
+  tierCapsFor(tier).drawClouds || (graphics?.['low-clouds'] === true && resolvedTier(tier) === 'low');
+
 export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChromaticAberration'>): boolean =>
   caps.drawChromaticAberration ||
   !!(globalThis as unknown as { window?: { __VIRTUALROW_CHROMATIC_ABERRATION?: boolean } }).window
@@ -457,3 +487,11 @@ export const hasLowerTier = (tier: string | undefined): boolean => {
   const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
   return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
 };
+
+/**
+ * `water-ssr-low` — the tier's caps with the water's screen-space reflections
+ * on wherever the flag is: basic and low drew the water with the sky alone,
+ * no bank, bridge or building in it. The same caps object when it is off. Pure.
+ */
+export const withWaterSsr = <T extends { drawWaterSsr: boolean }>(caps: T, flags: Readonly<Partial<Record<string, boolean>>> | undefined): T =>
+  flags?.['water-ssr-low'] === true && !caps.drawWaterSsr ? { ...caps, drawWaterSsr: true } : caps;

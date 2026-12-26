@@ -80,6 +80,18 @@ export interface PoolInput {
   bounds: PoolBounds;
 }
 
+/**
+ * `sprite-trees-off` — the pools the scene draws: on the flag, the pre-kit
+ * sprite flora (the `foliage` pools: billboards past 120 m, reeds and rocks
+ * collapsed to nothing) is left out. It drew pale ghost lumps on the canal
+ * banks (course 277) and cost ~0.2 ms a frame for a few dozen sprites
+ * (reports/gfx/sk1); the kit trees and their far rungs stand there already.
+ */
+export const drawnScenePools = <P extends Pick<PoolInput, 'kind'>>(
+  pools: P[],
+  graphics: { readonly 'sprite-trees-off'?: boolean } | undefined,
+): P[] => (graphics?.['sprite-trees-off'] === true ? pools.filter((p) => p.kind !== 'foliage') : pools);
+
 export interface InstancePool {
   kind: SceneryKind;
   speciesIndex: number;

@@ -25,6 +25,8 @@ const fakeScenery = () => {
     instanceSize: 112 * 4,
     instanceCount: 4,
     castsShadow: true,
+    uvBuffer: null,
+    cutoutTexture: null,
   } satisfies SceneryMeshSnapshot;
   return {
     staticCasterVersion: 1,

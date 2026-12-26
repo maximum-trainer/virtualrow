@@ -52,3 +52,18 @@ describe('composite.wgsl conditions exposure (#730 VP-12)', () => {
     expect(SHADER).toMatch(/if \(u\.exposureBias != 0\.0\)\s*\{\s*combined = combined \* exp2\(u\.exposureBias\);/);
   });
 });
+
+describe('composite.wgsl TAA sharpen (taa-sharpen)', () => {
+  it('names the spare uniform slot `sharpen`', () => {
+    expect(SHADER).toMatch(/sharpen\s*:\s*f32/);
+    expect(SHADER).not.toMatch(/_pad1/);
+  });
+
+  it('sharpens only when the strength is above zero', () => {
+    expect(SHADER).toMatch(/if\s*\(\s*u\.sharpen\s*>\s*0\.0\s*\)/);
+  });
+
+  it('clamps the sharpened colour to its neighbourhood, so edges get no halo', () => {
+    expect(SHADER).toMatch(/clamp\(\s*sharpened\s*,\s*lo\s*,\s*hi\s*\)/);
+  });
+});

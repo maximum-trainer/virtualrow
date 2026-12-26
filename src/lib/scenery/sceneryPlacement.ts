@@ -26,13 +26,16 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
-import { marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
+import { BANK_STAND_M, standSpecies } from './woodlandTreePlan';
+import { BERM_ID, BERM_TOE_M, BERM_WATER_REACH_M, bermHeightAt, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
+import { townFurnitureItems } from './townFurniture';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
+  footprintReachFor,
   type FootprintLookup,
 } from './sceneryFootprints';
 
@@ -164,7 +167,19 @@ export const CATEGORY_EVERY_METRES = {
  */
 export const RING_RIDGE_ID: SceneryModelId = 'f46-hill-ridge-far';
 export const RING_SKYLINE_ID: SceneryModelId = 'f47-skyline-strip';
-export const RING_IDS: ReadonlySet<string> = new Set([RING_RIDGE_ID, RING_SKYLINE_ID]);
+/** `ring-townscape` — the low town (two-storey houses, gable roofs, trees) the ring puts behind a village or suburb. */
+export const RING_TOWNSCAPE_ID: SceneryModelId = 'f50-townscape-strip';
+export const RING_IDS: ReadonlySet<string> = new Set([RING_RIDGE_ID, RING_SKYLINE_ID, RING_TOWNSCAPE_ID]);
+/**
+ * The ring's built strip for a shore of `profile`: with `townscape` on,
+ * only a city front keeps the high-rise skyline (12-35 m blocks); a
+ * residential, village, town or commercial shore gets the low town. The
+ * ring draws either only where the course has no real built form, and
+ * `commercial` is any industrial yard or lone building the shore samples
+ * met first (the boat depot on Brno's Prygl reservoir, course 13).
+ */
+export const ringSkylineIdFor = (profile: SceneryProfile, townscape: boolean): SceneryModelId =>
+  townscape && profile !== 'small-city' ? RING_TOWNSCAPE_ID : RING_SKYLINE_ID;
 /** Metres along the bank between ridges (each about 260 m long, so they overlap). */
 export const RING_RIDGE_EVERY_METRES = 120;
 /** Metres along the bank between skyline strips (each about 94 m long). */
@@ -212,6 +227,16 @@ export interface PlacementInput {
   resolvedByProfile: Map<SceneryProfile, ResolvedScenery>;
   budget: number;
   side: 'left' | 'right';
+  /** `bank-grass` — the grass margin along each bare run of the waterline margin. */
+  grassMargin?: boolean;
+  /** `bank-berm` — a low earth bank along each bare and wooded run of the waterline margin. */
+  bankBerm?: boolean;
+  /** `town-furniture` — lamps, benches and bins along each town reach. */
+  townFurniture?: boolean;
+  /** `woodland-stands` — the bank's trees in stands of a species ({@link standSpecies}), not one of each in turn. */
+  woodlandStands?: boolean;
+  /** `ring-townscape` — the ring's low town behind residential and village shores ({@link ringSkylineIdFor}). */
+  townscapeRing?: boolean;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -292,7 +317,9 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     px: number, pz: number, perpX: number, perpZ: number, py: number,
     baseRot: number, seed: number, resolved: ResolvedScenery,
   ) => {
-    const id = pick(resolved[cat] as SceneryModelId[], seed);
+    const id = cat === 'trees' && input.woodlandStands === true
+      ? (standSpecies(resolved.trees, px, pz, seededRandom(seed + 7), seededRandom(seed), BANK_STAND_M) ?? null)
+      : pick(resolved[cat] as SceneryModelId[], seed);
     if (!id) return;
     const halfWidth = waterHalfWidthAt(enrichment, t, sideOfOffset(sign));
     const radius = footprintRadiusFor(id, footprintLookup);
@@ -408,7 +435,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
           ring(RING_RIDGE_ID, dueEvery(sign, 'ring', RING_RIDGE_EVERY_METRES), RING_NEAR_METRES + RING_DEPTH_METRES * 0.5);
           // A second row behind, past a meander belt that thins the first.
           ring(RING_RIDGE_ID, dueEvery(sign, 'ring-far', RING_FAR_ROW_EVERY_METRES), RING_FAR_ROW_METRES);
-          if (recipe.buildingsEveryMetres <= 600) ring(RING_SKYLINE_ID, dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
+          if (recipe.buildingsEveryMetres <= 600) ring(ringSkylineIdFor(profile, input.townscapeRing === true), dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
         }
       }
     }
@@ -439,6 +466,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     // #1184 FR3 — the waterline margin, kept out of the ceiling's thinning
     // so the reed fringe stays continuous.
     margin.push(...marginPlacements(input, terrain, fallback));
+    if (input.townFurniture === true) margin.push(...townFurniturePlacements(input, terrain));
   } else if (fallback) {
     const sign = side === 'left' ? -1 : 1;
     let seed = side === 'left' ? 1000 : 5000;
@@ -558,7 +586,7 @@ const marginPlacements = (
     kitTrees ? ((resolvedByProfile.get(profileAt(along)) ?? fallback)?.trees ?? []) : [];
   const out: Placement[] = [];
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-  for (const item of marginItems(runs, treeIdsAt, seed + 11)) {
+  for (const item of marginItems(runs, treeIdsAt, seed + 11, { grassOnBare: input.grassMargin === true, bermOnBare: input.bankBerm === true })) {
     // A run that strays across into a built reach stops at its wall.
     if (marginKindFor(profileAt(item.alongMetres), 0) === 'wall') continue;
     const t = tAt(item.alongMetres);
@@ -569,13 +597,22 @@ const marginPlacements = (
     const px = -tz! / tl;
     const pz = tx! / tl;
     const halfWidth = waterHalfWidthAt(enrichment, t, side);
-    const radius = footprintRadiusFor(item.id as SceneryModelId, footprintLookup);
+    // `bank-grass` — a strip laid along the bank keeps off the water by its
+    // depth, not by its length.
+    const radius = footprintReachFor(item.id, footprintLookup);
     const range = placementOffsetRange('bankEdge', halfWidth, radius, bandsClearOf(halfWidth).bankEdge[1]);
     if (!range) continue;
-    const offset = sign * (range.inner + item.inset * Math.min(2, range.outer - range.inner));
+    // `bank-berm` — the berm's toe runs just under the water at the
+    // waterline, not a footing margin back from it.
+    const berm = item.id === BERM_ID;
+    const offset = sign * (berm
+      ? halfWidth + BERM_WATER_REACH_M - BERM_TOE_M
+      : range.inner + item.inset * Math.min(2, range.outer - range.inner));
     const x = sample.position[0]! + px * offset;
     const z = sample.position[2]! + pz * offset;
-    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
+    // Grass along a bermed run stands on the berm's crest.
+    const onBerm = item.id === GRASS_MARGIN_ID && input.bankBerm === true ? bermHeightAt(Math.abs(offset) - halfWidth) : 0;
+    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth) + onBerm;
     const tree = item.leanRad > 0;
     // Toward the water from this bank is −sign × perp.
     const towardWater = Math.atan2(-sign * px, -sign * pz);
@@ -584,20 +621,82 @@ const marginPlacements = (
     // every 8 m fringe piece across the bank, pointing at the water. Fringe
     // pieces lie square at one size so neighbours overlap without a step at
     // each joint (laptop review, 12-12); clumps and trees keep their jitter.
-    const fringe = item.id === REED_MARGIN_ID;
+    const fringe = item.id === REED_MARGIN_ID || item.id === GRASS_MARGIN_ID || berm;
     const rotationY = tree
       ? towardWater
       : towardWater + (fringe ? 0 : (seededRandom(item.seed + 2) - 0.5) * 0.3);
     const scale = ASSET_SCALE * (tree ? bankTreeScale(seededRandom(item.seed + 3)) : fringe ? 1 : 0.9 + seededRandom(item.seed + 3) * 0.3);
+    // `woodland-stands` — a leaning tree joins the stand its bank is in.
+    const id = tree && input.woodlandStands === true
+      ? (standSpecies(treeIdsAt(item.alongMetres), sample.position[0]!, sample.position[2]!, seededRandom(item.seed + 7), seededRandom(item.seed), BANK_STAND_M) ?? item.id)
+      : item.id;
     out.push({
-      id: item.id as SceneryModelId,
+      id: id as SceneryModelId,
       position: [x, y, z],
       rotationY,
       scale,
       progress: t,
       footing: 'bank',
-      category: tree ? 'trees' : 'bankEdge',
+      // The berm is ground, not a bank object: the density floor does not count it.
+      category: tree ? 'trees' : berm ? 'landform' : 'bankEdge',
       ...(tree ? { leanRad: item.leanRad } : {}),
+    });
+  }
+  return out;
+};
+
+/**
+ * `town-furniture` — one bank's lamps, benches and bins (`townFurniture.ts`)
+ * as placements in the furniture band, kept out of the ceiling's thinning
+ * like the waterline margin so a promenade's lamps stay evenly spaced.
+ */
+/** Metres along the course kept clear of town furniture either side of a bridge. */
+const TOWN_BRIDGE_CLEAR_M = 20;
+
+const townFurniturePlacements = (
+  input: PlacementInput,
+  terrain: ReturnType<typeof buildTerrainProfile>,
+): Placement[] => {
+  const { curve, enrichment, side, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP } = input;
+  if (!curve) return [];
+  const lengthMetres = curve.lengthMeters;
+  if (!(lengthMetres > 0)) return [];
+  const sign = side === 'left' ? -1 : 1;
+  const tAt = (along: number): number => Math.min(0.999, Math.max(0, along / lengthMetres));
+  const profileAt = (along: number) => getSegmentSceneryProfile(enrichment, tAt(along), side);
+  // A bridge's abutments and approach ramps meet the bank here.
+  const bridgesAt = (enrichment?.crossings ?? []).map((c) => c.progress * lengthMetres);
+  const out: Placement[] = [];
+  const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  for (const item of townFurnitureItems(lengthMetres, profileAt, side === 'left' ? 4100 : 6700)) {
+    if (bridgesAt.some((b) => Math.abs(b - item.alongMetres) < TOWN_BRIDGE_CLEAR_M)) continue;
+    const t = tAt(item.alongMetres);
+    curve.sample(t, sample);
+    const tl = Math.hypot(sample.tangent[0]!, sample.tangent[2]!) || 1;
+    const px = -sample.tangent[2]! / tl;
+    const pz = sample.tangent[0]! / tl;
+    const halfWidth = waterHalfWidthAt(enrichment, t, side);
+    const radius = footprintReachFor(item.id, footprintLookup);
+    const band = bandsClearOf(halfWidth).furniture;
+    const range = placementOffsetRange('furniture', halfWidth, radius, band[1]);
+    if (!range) continue;
+    // Behind the bank-edge band (walls, steps), from the furniture band's own edge.
+    const inner = Math.max(range.inner, band[0]);
+    const offset = sign * Math.min(range.outer, inner + item.insetMetres);
+    const x = sample.position[0]! + px * offset;
+    const z = sample.position[2]! + pz * offset;
+    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
+    // Toward the water from this bank is −sign × perp; a yaw of it turns a
+    // model's +Z there. The bench's seat is its −Z, so it turns half round.
+    const towardWater = Math.atan2(-sign * px, -sign * pz);
+    out.push({
+      id: item.id,
+      position: [x, y, z],
+      rotationY: towardWater + (item.facesWater ? Math.PI : 0),
+      scale: ASSET_SCALE,
+      progress: t,
+      footing: 'bank',
+      category: 'furniture',
     });
   }
   return out;

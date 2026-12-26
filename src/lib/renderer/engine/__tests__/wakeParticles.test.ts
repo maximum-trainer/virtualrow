@@ -228,3 +228,86 @@ describe('wakeParticles (#571 water-wake slice)', () => {
     }
   });
 });
+
+describe('wake-natural (graphics roadmap, phase 4)', () => {
+  it('keeps today\'s wake with the flag off, and shortens the foam\'s life with it on', async () => {
+    const { wakeLifetimeSec, WAKE_NATURAL_LIFETIME_SEC } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeLifetimeSec(undefined)).toBe(WAKE_LIFETIME_SEC_DEFAULT);
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags;
+    expect(wakeLifetimeSec(on)).toBe(WAKE_NATURAL_LIFETIME_SEC);
+    // A racing shell's foam is gone a few metres behind the stern (~2:00 pace, 4.2 m/s).
+    expect(WAKE_NATURAL_LIFETIME_SEC * 4.2).toBeLessThan(9);
+    expect(WAKE_NATURAL_LIFETIME_SEC).toBeLessThan(WAKE_LIFETIME_SEC_DEFAULT);
+  });
+
+  it('pulls the stern pair in to the hull with the flag on: one narrow streak, not two lines', async () => {
+    // A single scull's stern is about 0.1 m wide; at ±0.45 m the pair drew
+    // two pale lines 0.9 m apart behind it (reports/gfx/pd-*, phone-chase-medium).
+    const { wakeHalfWidthMetres, WAKE_HALF_WIDTH_METRES, WAKE_NATURAL_HALF_WIDTH_METRES } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags;
+    expect(wakeHalfWidthMetres(undefined)).toBe(WAKE_HALF_WIDTH_METRES);
+    expect(wakeHalfWidthMetres(on)).toBe(WAKE_NATURAL_HALF_WIDTH_METRES);
+    expect(WAKE_NATURAL_HALF_WIDTH_METRES).toBeLessThanOrEqual(0.1);
+    const s = createWakeState(undefined, 1, undefined, WAKE_NATURAL_HALF_WIDTH_METRES);
+    updateWake(s, 0, 0, 0, true, s.spawnIntervalSec);
+    const xs = live(s).map((p) => p.x).sort((a, b) => a - b);
+    expect(xs).toHaveLength(2);
+    expect(xs[1]! - xs[0]!).toBeCloseTo(2 * WAKE_NATURAL_HALF_WIDTH_METRES, 5);
+    const wide = createWakeState();
+    updateWake(wide, 0, 0, 0, true, wide.spawnIntervalSec);
+    const wx = live(wide).map((p) => p.x).sort((a, b) => a - b);
+    expect(wx[1]! - wx[0]!).toBeCloseTo(2 * WAKE_HALF_WIDTH_METRES, 5);
+  });
+
+  it('compiles the flag into the wake shader, which thins each patch when it is on', async () => {
+    const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeFeatureWgsl(undefined)).toBe('const WAKE_NATURAL: bool = false;\nconst WAKE_WORLD_NOISE: bool = false;\n');
+    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural').flags)).toBe('const WAKE_NATURAL: bool = true;\nconst WAKE_WORLD_NOISE: bool = false;\n');
+    const thin = wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_ALPHA');
+    expect(thin).toBeGreaterThan(0);
+    expect(thin).toBeLessThan(1);
+    expect(wgslSource('wakeParticles.wgsl')).toContain('* select(1.0, WAKE_NATURAL_ALPHA, WAKE_NATURAL)');
+  });
+
+  // `wake-world-noise` — each patch drew its own rotated noise layout, so a
+  // moving wake read as a string of round blobs (reports/gfx/pm1). With the
+  // flag the break-up comes from one field fixed on the water, so the
+  // overlapping patches show one continuous streak.
+  it('wake-world-noise: the foam break-up is sampled on the water, not per patch', async () => {
+    const { wakeFeatureWgsl } = await import('../../passes/wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-world-noise').flags)).toContain('const WAKE_WORLD_NOISE: bool = true;');
+    const src = wgslSource('wakeParticles.wgsl');
+    expect(src).toContain('let p = select(local, in.world.xz * WAKE_WORLD_NOISE_PER_M, WAKE_WORLD_NOISE);');
+    expect(wgslConst('wakeParticles.wgsl', 'WAKE_WORLD_NOISE_PER_M')).toBeGreaterThan(2);
+  });
+
+  // The blobs were also spacing: at 4.5 m/s a pair every 0.07 s is 0.32 m
+  // apart, and a young natural patch's soft core is about 0.1 m across.
+  it('wake-world-noise: spawns twice as often, so the young patches overlap, within the pool', async () => {
+    const { wakeSpawnIntervalSec, WAKE_SPAWN_INTERVAL_SEC_DEFAULT, WAKE_POOL_SIZE_DEFAULT, WAKE_NATURAL_LIFETIME_SEC } = await import('../wakeParticles');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(wakeSpawnIntervalSec(undefined)).toBe(WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
+    const dense = wakeSpawnIntervalSec(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-natural,wake-world-noise').flags);
+    expect(dense).toBeCloseTo(WAKE_SPAWN_INTERVAL_SEC_DEFAULT / 2, 6);
+    // Stern and bow pairs, each living the natural lifetime, fit the pool.
+    expect((4 * WAKE_NATURAL_LIFETIME_SEC) / dense).toBeLessThan(WAKE_POOL_SIZE_DEFAULT);
+    // Only with the natural wake's short life: the launch trail would overflow.
+    expect(wakeSpawnIntervalSec(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wake-world-noise').flags)).toBe(WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
+  });
+
+  // Lab mo1 (GFX_MOTION): with only the alpha thinned, the launch-sized
+  // patches (to 0.85 m radius either side of the stern) still laid a 2.6 m
+  // band of white blots behind a single. A shell's wake is a narrow line.
+  it('narrows each patch to a shell\'s width and thins it to a trace', () => {
+    const spread = wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_SPREAD');
+    expect(spread).toBeGreaterThan(0);
+    // The widest patch stays under 0.4 m in radius.
+    expect(spread * wgslConst('wakeParticles.wgsl', 'END_RADIUS')).toBeLessThan(0.4);
+    expect(wgslSource('wakeParticles.wgsl')).toContain('let liveRadius = size * mix(START_RADIUS, END_RADIUS, lifeFrac) * select(1.0, WAKE_NATURAL_SPREAD, WAKE_NATURAL);');
+    expect(wgslConst('wakeParticles.wgsl', 'WAKE_NATURAL_ALPHA')).toBeLessThanOrEqual(0.3);
+  });
+});

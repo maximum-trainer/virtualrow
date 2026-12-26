@@ -9,6 +9,10 @@ import {
   sceneryShadowDistanceFor,
   TREE_SHADOW_METRES,
   sceneryDrawDistanceFor,
+  SCRUB_TREE_IDS,
+  LOW_FAR_TREE_METRES,
+  farTreeCapFor,
+  treeDistancesFor,
   TREE_DRAW_METRES,
 } from '../sceneryDrawDistance';
 import { buildCellLayout, visibleRuns } from '../instanceCells';
@@ -71,5 +75,41 @@ describe('scenery draw distance (#725 FR7)', () => {
     expect(Array.from(packRevealUniform(0, undefined, 250))[3]).toBe(250);
     expect(Array.from(packRevealUniform(0))[3]).toBe(0);
     expect(sceneryMeshWgsl).toMatch(/reveal\.w/);
+  });
+});
+
+describe('`scrub-far` — the alder scrub', () => {
+  it('is listed by id; the draw rules leave it as detail', () => {
+    for (const id of ['e09-alder-scrub', 'e09-alder-scrub-autumn']) {
+      expect(SCRUB_TREE_IDS.has(id)).toBe(true);
+      expect(sceneryDrawDistanceFor(id)).toBe(DETAIL_DRAW_METRES);
+    }
+    expect(SCRUB_TREE_IDS.has('f25-bramble-scrub')).toBe(false);
+  });
+});
+
+describe('`low-far-trees` — a far band on the tiers that had none', () => {
+  it('gives a 0 cap the low band with the flag, and leaves every other cap', () => {
+    expect(farTreeCapFor(0, true)).toBe(LOW_FAR_TREE_METRES);
+    expect(farTreeCapFor(0, false)).toBe(0);
+    for (const cap of [1500, 2000]) {
+      expect(farTreeCapFor(cap, true)).toBe(cap);
+      expect(farTreeCapFor(cap, false)).toBe(cap);
+    }
+  });
+
+  it('hands over where the low mesh fades: 192 m, out to 540 m at the low View distance', () => {
+    expect(treeDistancesFor(farTreeCapFor(0, true), 'low')).toEqual({ meshMetres: 240, farMetres: 540, farStartMetres: 192 });
+  });
+});
+
+describe('isGroundDetail (governor-detail)', () => {
+  it('names the small ground detail the governor may draw nearer, and no tree, building or backdrop', async () => {
+    const { isGroundDetail } = await import('../sceneryDrawDistance');
+    expect(isGroundDetail('e09-alder-scrub')).toBe(true);
+    expect(isGroundDetail('f03-bank-reed-margin')).toBe(true);
+    expect(isGroundDetail('e04-english-oak')).toBe(false);
+    expect(isGroundDetail('f45-treeline-strip')).toBe(false);
+    expect(isGroundDetail('d-osm-house-small')).toBe(false);
   });
 });

@@ -404,6 +404,38 @@ describe('an offline load from a baked record (#1203)', () => {
     expect(offline.built.data).toEqual(online.built.data);
   });
 
+  // The Charles demo's record is offline, not a bundle; its scenery file has the parks.
+  it('adds the parks of a scenery answer handed in with the record', async () => {
+    const { record } = await bake();
+    const park: OverpassElement = { type: 'way', tags: { leisure: 'park' }, geometry: WOOD.geometry };
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }));
+    const offline = await s.load(COURSE, { offline: true, record, sceneryElements: [park] });
+    expect((offline.landCover.data ?? []).filter((f) => f.kind === 'park')).toHaveLength(1);
+  });
+
+  // The Charles demo's record is static data on the app's own origin, like a
+  // bundle: e2e builds (and the gfx lab) used to row the demo with none.
+  it('draws the demo\'s baked record in e2e builds too', async () => {
+    const { record } = await bake();
+    const landscape = await offlineLandscape.load(COURSE, { offline: true, record });
+    expect(landscape.elevation.source).toBe('cache');
+    expect(landscape.landCover.count).toBeGreaterThan(0);
+    expect(landscape.built.count).toBeGreaterThan(0);
+  });
+
+  it('still draws the fixture a spec asks for over the demo\'s record', async () => {
+    const { record } = await bake();
+    const w = window as unknown as { __E2E_LANDSCAPE_FIXTURE?: string };
+    w.__E2E_LANDSCAPE_FIXTURE = 'dense';
+    try {
+      const landscape = await offlineLandscape.load(COURSE, { offline: true, record });
+      const fromRecord = await new LandscapeService({ cache: null, publish: false }).load(COURSE, { offline: true, record });
+      expect(landscape.landCover.count).not.toBe(fromRecord.landCover.count);
+    } finally {
+      delete w.__E2E_LANDSCAPE_FIXTURE;
+    }
+  });
+
   it('asks nothing without a record, or with one baked for another course', async () => {
     const { record } = await bake();
     const calls: Calls = { elevation: [], overpass: [] };
@@ -449,6 +481,29 @@ describe('a load from a course\'s landscape bundle (#1181)', () => {
     expect(calls.overpass.length).toBeGreaterThan(0);
     expect(landscape.landCover.source).toBe('bundle');
     expect(landscape.built.source).toBe('network');
+  });
+
+  // Bundles baked before parks were asked for still carry them in their
+  // scenery answer: the load takes them from there.
+  it('adds the parks and cemeteries of the bundle\'s scenery answer to its land cover', async () => {
+    const record = await bake();
+    const park: OverpassElement = { type: 'way', tags: { leisure: 'park' }, geometry: WOOD.geometry };
+    const pitch: OverpassElement = { type: 'way', tags: { leisure: 'pitch' }, geometry: WOOD.geometry };
+    const cemetery: OverpassElement = { type: 'way', tags: { landuse: 'cemetery' }, geometry: WOOD.geometry };
+    const landscape = await offlineLandscape.load(COURSE, { record, bundled: true, sceneryElements: [park, pitch, cemetery] });
+    const kinds = (landscape.landCover.data ?? []).map((f) => f.kind);
+    expect(kinds.filter((k) => k === 'park')).toHaveLength(1);
+    expect(kinds.filter((k) => k === 'cemetery')).toHaveLength(1);
+    expect(landscape.landCover.count).toBe(landscape.landCover.data!.length);
+  });
+
+  it('takes no parks from the scenery answer when the bundle has its own', async () => {
+    const record = await bake();
+    const park: OverpassElement = { type: 'way', tags: { leisure: 'park' }, geometry: WOOD.geometry };
+    const first = await offlineLandscape.load(COURSE, { record, bundled: true, sceneryElements: [park] });
+    const rebaked = { ...record, landCover: first.landCover.data! };
+    const again = await offlineLandscape.load(COURSE, { record: rebaked, bundled: true, sceneryElements: [park] });
+    expect((again.landCover.data ?? []).filter((f) => f.kind === 'park')).toHaveLength(1);
   });
 
   it('draws the bundle in e2e builds, which never touch the network', async () => {
@@ -582,10 +637,19 @@ describe('land cover (FR4)', () => {
     expect(landCoverKindOf(undefined)).toBeNull();
   });
 
+  it('reads parks and cemeteries, behind natural and landuse', () => {
+    expect(landCoverKindOf({ leisure: 'park' })).toBe('park');
+    expect(landCoverKindOf({ leisure: 'garden' })).toBe('park');
+    expect(landCoverKindOf({ landuse: 'cemetery' })).toBe('cemetery');
+    expect(landCoverKindOf({ amenity: 'grave_yard' })).toBe('cemetery');
+    expect(landCoverKindOf({ leisure: 'park', natural: 'wood' })).toBe('wood');
+    expect(landCoverKindOf({ leisure: 'pitch' })).toBeNull();
+  });
+
   it('asks once for every kind, 2 km around the course', () => {
     const q = buildLandCoverQuery(COURSE);
     expect(q).toContain('around:2000,');
-    for (const word of ['wood', 'tree_row', 'coastline', 'forest', 'farmland', 'retail', 'hedge']) expect(q).toContain(word);
+    for (const word of ['wood', 'tree_row', 'coastline', 'forest', 'farmland', 'retail', 'hedge', 'park', 'garden', 'cemetery', 'grave_yard']) expect(q).toContain(word);
   });
 
   it('returns polygons and lines in scene XZ, simplified to 20 m, with relations joined', () => {

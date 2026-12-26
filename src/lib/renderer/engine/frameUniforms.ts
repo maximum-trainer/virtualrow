@@ -42,6 +42,7 @@ import { createShadowAtlas } from './shadowAtlas';
 import { shadowConfigFor } from './shadowConfig';
 import type { ShadowStage } from './shadowStage';
 import type { TelemetryHandles } from './telemetry';
+import { lowSunLiftEv } from './postFxMath';
 import type { BuildingTierCaps } from './tierCaps';
 import {
   createFrameUniformBuffer,
@@ -63,8 +64,8 @@ import { WAKE_MAX_INTERPOLATION_METRES } from './wakeParticles';
 export interface FrameUniformsDeps {
   device: GPUDevice;
   telemetry: TelemetryHandles;
-  opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun'>;
-  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawShadows'>;
+  opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun' | 'graphicsFeatures'>;
+  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawAutoExposure' | 'drawShadows'>;
 }
 
 /** The passes the lighting and the cascades reach, bound once they are built. */
@@ -96,7 +97,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   const waterTypeFx: WaterTypeFx = ((): WaterTypeFx => {
     const type = isSceneryRoute(opts.route) ? opts.route.waterType : undefined;
     if (!type) return { tint: [1, 1, 1], still: 0 };
-    const look = waterTypeLook(type);
+    const look = waterTypeLook(type, { canalOlive: opts.graphicsFeatures?.['water-canal-olive'] === true });
     return { tint: look.tint, still: look.still };
   })();
   const waterWakeTrail = createWakeTrail();
@@ -203,9 +204,12 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     frame.sunDir[2] = l.sunDir[2];
     frame.fog[0] = baseFogNear * fogScale * l.fogDensityScale;
     frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
-    packFrameLighting(l, lightingScratch);
+    packFrameLighting(l, lightingScratch, opts.graphicsFeatures?.['sky-chroma'] === true);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
-    targets?.postFx.setExposureBias(l.exposureBias);
+    // `low-sun-lift` — a low sun's shadows lifted on the tiers that do not
+    // meter; the sky, already bright, is left alone (`shadowLiftScale`).
+    const lift = opts.graphicsFeatures?.['low-sun-lift'] === true ? lowSunLiftEv(l.sunElevationDeg, tierCaps.drawAutoExposure) : 0;
+    targets?.postFx.setExposureBias(l.exposureBias, lift);
     // #846 FR9 — windows light up toward evening. Routed through the kit
     // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
     // whose vertices carry the kit's sentinel glass colour.
@@ -252,13 +256,21 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     wakeBx: number,
     wakeBz: number,
     time: number,
-    ssr: boolean,
+    ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
     kelvin: Parameters<typeof packWaterFx>[8] = null,
     ripple: Parameters<typeof packWaterFx>[9] = null,
     shoreField: Parameters<typeof packWaterFx>[10] = null,
     panorama: Parameters<typeof packWaterFx>[11] = null,
+    /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz) unless `hullAt` says. */
+    hullHeading?: number,
+    /**
+     * `hull-contact` — where the hull is drawn: the wake's point is the mean
+     * path, without the stroke's surge, which put the shade up to a metre
+     * behind the stern mid-stroke.
+     */
+    hullAt?: { x: number; z: number },
   ): void => {
   // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
   if (tierCaps.drawWaterWake) {
@@ -271,7 +283,11 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   device.queue.writeBuffer(
     waterFxUniforms,
     0,
-    packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx, tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama) as BufferSource,
+    packWaterFx(
+      waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
+      tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama,
+      hullHeading === undefined ? null : { x: hullAt?.x ?? wakeBx, z: hullAt?.z ?? wakeBz, heading: hullHeading },
+    ) as BufferSource,
   );
   };
 
