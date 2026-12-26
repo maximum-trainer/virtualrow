@@ -100,6 +100,55 @@ describe('attach', () => {
     renderer.dispose();
   });
 
+  /**
+   * #1658 — a second attach on the same canvas (a late route rebuilt in
+   * place while the first is still warming up) reconfigures the canvas's one
+   * context for its own device. The first scene must not then draw the
+   * canvas's texture with its old device: Chrome rejects the composite pass
+   * ("cannot be used with [Device]") and drops the frame's command buffer.
+   *
+   * Scenario: No cross-device texture use
+   *   Given a scene is attached to a canvas
+   *   And a second scene is attached to the same canvas
+   *   When both draw frames
+   *   Then no render pass uses a canvas view from another device
+   *   And the newer scene keeps drawing
+   */
+  it('a scene whose canvas a newer attach reconfigured stops drawing to it (#1658)', async () => {
+    // One context per canvas, as in a browser; its views name the device
+    // the context was last configured with.
+    let configured: unknown;
+    const context = {
+      configure: (c: GPUCanvasConfiguration) => {
+        configured = c.device;
+      },
+      unconfigure: () => {
+        configured = undefined;
+      },
+      getCurrentTexture: () => ({ createView: () => ({ __device: configured }) }),
+    };
+    const canvas = makeMockCanvas();
+    (canvas as unknown as { getContext: () => unknown }).getContext = () => context;
+
+    type Live = WithTest & { _liveDevice: { __log: { crossDeviceAttachments: string[] } } };
+    const [first, second] = (await Promise.all([
+      attach(canvas, { testMode: true }),
+      attach(canvas, { testMode: true }),
+    ])) as unknown as [Live, Live];
+    // The older scene draws on after the newer one configured the canvas.
+    first._frameOnce();
+    first._frameOnce();
+    const before = second._telemetry.frameStats.frame;
+    second._frameOnce();
+
+    expect(first._liveDevice.__log.crossDeviceAttachments).toEqual([]);
+    expect(second._liveDevice.__log.crossDeviceAttachments).toEqual([]);
+    expect(second._telemetry.frameStats.frame).toBeGreaterThan(before);
+    first.dispose();
+    second.dispose();
+    // Two full attaches: allow for a loaded machine (pre-push runs the whole suite).
+  }, 20_000);
+
   it('leaves vr:attach measures for the pipelines and the crew (#729 FR5)', async () => {
     // `vr:attach:atlas` is recorded around the atlas paint + upload, which
     // the mock queue (no writeTexture) skips; foliageAtlasUpload.test.ts
