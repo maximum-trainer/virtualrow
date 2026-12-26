@@ -115,7 +115,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
 
   /** The MSAA resolve pass, where the tier draws 4x MSAA. */
   const createResolvePass = async (): Promise<MsaaResolvePass | null> => {
-    msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device) : null;
+    msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device, !surfaceCaps.leanPasses || surfaceCaps.drawSsao || surfaceCaps.drawDof) : null;
     msaaResolvePass?.setTargets({
       sceneView: sceneTexture.createView(),
       msaaDepthTexture: msaaTargets!.depth,

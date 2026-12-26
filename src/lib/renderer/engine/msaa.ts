@@ -84,8 +84,9 @@ export interface MsaaResolvePass extends Pass {
  * The pass that resolves the 4-sample scene into the single-sample HDR and
  * depth textures. It reads the 4-sample targets from the frame context
  * (`swapView` / `depthView`), and writes the targets given to `setTargets`.
+ * `resolveDepth` false leaves the depth alone, for a tier with no SSAO or DOF to read it.
  */
-export const createMsaaResolvePass = async (device: GPUDevice): Promise<MsaaResolvePass> => {
+export const createMsaaResolvePass = async (device: GPUDevice, resolveDepth = true): Promise<MsaaResolvePass> => {
   const module = device.createShaderModule({ label: 'msaa-depth-resolve', code: DEPTH_RESOLVE_WGSL });
   const pipeline = await renderPipelineAsync(device, {
     label: 'msaa-depth-resolve',
@@ -115,6 +116,7 @@ export const createMsaaResolvePass = async (device: GPUDevice): Promise<MsaaReso
         colorAttachments: [{ view: ctx.swapView, resolveTarget: targets.sceneView, loadOp: 'load', storeOp: 'discard' }],
       });
       colour.end();
+      if (!resolveDepth) return;
       const depth = ctx.encoder.beginRenderPass({
         label: 'msaa-depth-resolve',
         colorAttachments: [],

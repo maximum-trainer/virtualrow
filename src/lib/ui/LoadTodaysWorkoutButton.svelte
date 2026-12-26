@@ -35,7 +35,13 @@
   /** ±14 days per the issue's search window (D2(a)). */
   const SEARCH_WINDOW_DAYS = 14;
 
-  const formatDate = (date: Date): string => date.toISOString().slice(0, 10);
+  /**
+   * The local calendar date, YYYY-MM-DD. Not `toISOString()`: that is UTC,
+   * and east of UTC local midnight is still the day before there, so
+   * "today" came out as yesterday.
+   */
+  const formatDate = (date: Date): string =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
   const startOfDay = (date: Date): Date => {
     const d = new Date(date);

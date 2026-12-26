@@ -88,6 +88,28 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  it('writes no cascades at a tier where nothing casts, once', () => {
+    const { uniforms, writes, telemetry } = build('low');
+    const shadowStage = stage();
+    uniforms.bind({
+      postFx: { setExposureBias: () => undefined },
+      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
+      shadowStage,
+    });
+    writes.mockClear();
+    const shoot = (): void => uniforms.writeShadows(vec3(0, 3, 6), vec3(0, 0, -10), vec3(0, 1, 0), 1, 800, 600, NO_INSETS, 0);
+    shoot();
+    shoot();
+    expect(shadowStage.payload.cascadeCount).toBe(0);
+    expect(telemetry.shadows.cascades).toBe(0);
+    const shadowWrites = writes.mock.calls.filter(([buffer]) => buffer === uniforms.shadowUniformsBuf);
+    expect(shadowWrites).toHaveLength(1);
+    // The water's canopy shade still starts at the shadow distance, not at the camera.
+    expect(new Float32Array(shadowWrites[0]![2] as unknown as ArrayLike<number>)[64]).toBe(400);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
   it('keeps a static cascade cache through a caster change it cannot reach (#1149)', () => {
     const { uniforms } = build('extra-high');
     const shadowStage = stage();

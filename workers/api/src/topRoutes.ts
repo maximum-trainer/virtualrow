@@ -1,7 +1,11 @@
 // #1194 FR4: the week's most-rowed routes, read from the #1086 session rows.
 // A week runs Sunday 00:00 to the next Sunday 00:00 UTC. Only aggregate counts
 // leave the Worker, so the endpoint is public, like /api/presence/counts.
-// Demo rows and local builds are left out: they are not real rowing.
+// Local builds are left out. Guest rows count, demo rows included (Dan,
+// 26 Dec 2026): a signed-out visitor rowing the demo course is real use. A
+// signed-in demo row still does not count. Rows from before the #1612 guest
+// flag carry no account; a demo row then came from a signed-out visitor, so
+// it counts as a guest row.
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -52,7 +56,7 @@ export async function getTopRoutes(db: D1Database, url: URL, now: number): Promi
        FROM game_sessions
        WHERE started_at >= ? AND started_at < ?
          AND route_id IS NOT NULL AND route_id <> ''
-         AND device_kind <> 'demo'
+         AND (device_kind <> 'demo' OR COALESCE(account, 'guest') = 'guest')
          AND COALESCE(deploy_env, '') <> 'local'
        GROUP BY route_id
        ORDER BY riders DESC, sessions DESC, route_id ASC
