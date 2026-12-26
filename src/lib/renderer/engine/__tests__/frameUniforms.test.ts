@@ -54,6 +54,23 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  it('uploads the whole lighting block, the dawn mist included (#1133 FR3)', async () => {
+    // The scratch was 32 floats for a 36-float block: the mist lane (32-35)
+    // fell off the end, so the dawn ground mist's density never reached the GPU.
+    const { LIGHTING_UNIFORMS_FLOATS } = await import('../uniforms');
+    const { uniforms, writes } = build();
+    const dawn = conditionsToFrameLighting('dawn');
+    expect(dawn.mistDensity).toBeGreaterThan(0);
+    writes.mockClear();
+    uniforms.applyLighting(dawn);
+    const lighting = writes.mock.calls.filter((c) => c[0] === uniforms.lightingUniforms).map((c) => c[2]).at(-1);
+    expect(lighting).toBeInstanceOf(Float32Array);
+    expect((lighting as Float32Array).length).toBe(LIGHTING_UNIFORMS_FLOATS);
+    expect((lighting as Float32Array)[32]).toBeCloseTo(dawn.mistDensity, 6);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
   it('writes the frame block with the eye as its camera position', () => {
     const { uniforms, writes } = build();
     writes.mockClear();

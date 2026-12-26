@@ -50,6 +50,7 @@ import {
   createSproutUniformBuffer,
   fogDistanceScaleFor,
   FRAME_UNIFORMS_FLOATS,
+  LIGHTING_UNIFORMS_FLOATS,
   packFrameLighting,
   packFrameUniforms,
   packShadowUniforms,
@@ -180,7 +181,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   // the shadow cascades read from `frame.sunDir` each frame, FR3), the fog
   // density, the lighting block the sky / clouds / water / bank read, the
   // post-fx exposure, and the `__ROWER3D_CONDITIONS` telemetry (FR5).
-  const lightingScratch = new Float32Array(32);
+  // The whole block: at 32 floats the mist lane (#1133 FR3) fell off the end.
+  const lightingScratch = new Float32Array(LIGHTING_UNIFORMS_FLOATS);
   const applyLighting = (chosen: FrameLighting): void => {
     // #893 FR3 — the preset under the real sun, when the shell knows it.
     const preset = opts.sun ? withRealSun(chosen, opts.sun) : chosen;
