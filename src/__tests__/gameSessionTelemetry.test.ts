@@ -98,6 +98,44 @@ describe('shipGameSession (#1086)', () => {
     expect(init.method).toBe('POST');
   });
 
+  // Production's game_sessions table never held a row (26 Dec 2026): a beacon
+  // is credentialed, so an application/json beacon to the cross-origin Worker
+  // needs a preflight the Worker does not grant, and the browser drops it
+  // silently while sendBeacon still reports it queued. text/plain is
+  // CORS-safelisted (no preflight), like the telemetry shipper's beacon.
+  it('sends the default beacon as text/plain so the cross-origin Worker gets it without a preflight', async () => {
+    const beacon = vi.fn((_url: string, _data?: BodyInit | null) => true);
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true, writable: true });
+    try {
+      expect(shipGameSession(INPUT, { prefs: PREFS, apiBaseUrl: 'https://api.test' })).toBe(true);
+      expect(beacon).toHaveBeenCalledTimes(1);
+      const data = beacon.mock.calls[0]?.[1];
+      expect(data).toBeInstanceOf(Blob);
+      const blob = data as Blob;
+      expect(blob.type.split(';')[0]).toBe('text/plain');
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(blob);
+      });
+      expect(JSON.parse(text)).toMatchObject({ id: INPUT.id, routeId: 'charles' });
+    } finally {
+      Reflect.deleteProperty(navigator, 'sendBeacon');
+    }
+  });
+
+  it('sends the fetch fallback as text/plain too, so it needs no preflight', () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(new Response(null, { status: 202 })));
+    shipGameSession(INPUT, {
+      prefs: PREFS,
+      apiBaseUrl: 'https://api.test',
+      sendBeacon: () => false,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(new Headers(init.headers).get('Content-Type')?.split(';')[0]).toBe('text/plain');
+  });
+
   it('reuses the same anon user id across calls', () => {
     const sendBeacon = vi.fn(() => true);
     shipGameSession(INPUT, { prefs: PREFS, apiBaseUrl: 'https://api.test', sendBeacon });
