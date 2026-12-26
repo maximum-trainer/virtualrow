@@ -112,6 +112,7 @@ import { createSceneryPass } from './sceneryPass';
 import { recordClearance } from './clearance';
 import { createPixelProbe } from './pixelProbe';
 import { createFrameGrab } from './frameGrab';
+import { claimCanvas } from './canvasOwner';
 import { clearRenderStats } from '../renderStats';
 
 import { FOLIAGE_SHAPES, FOLIAGE_VARIANT_COUNT } from '../../scenery/foliageTexture';
@@ -207,6 +208,8 @@ export const createRideScene = async (
     alphaMode: 'opaque',
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
+  // #1658 — draw only while no newer scene has configured this canvas.
+  const canvasClaim = claimCanvas(canvas);
   const pixelProbe = opts.testMode ? createPixelProbe(device) : null;
   const frameGrab = createFrameGrab(device);
   // #573 P8 — the lit passes render into an HDR offscreen target; PostFxPass
@@ -958,7 +961,7 @@ export const createRideScene = async (
   let resumePending = false;
 
   const drawFrame = (): void => {
-    if (disposed) return;
+    if (disposed || !canvasClaim.owns()) return;
     const drawStartMs = now();
     const realDtMs = lastDrawMs < 0 ? 0 : drawStartMs - lastDrawMs;
     lastDrawMs = drawStartMs;
@@ -1448,6 +1451,7 @@ export const createRideScene = async (
     dispose() {
       if (disposed) return;
       disposed = true;
+      canvasClaim.release();
       streaming.dispose();
       graph.dispose();
       waterMotion.dispose();
