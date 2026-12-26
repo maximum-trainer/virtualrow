@@ -432,6 +432,8 @@
       challengeStandingLine={standing ? formatChallengeStandingLine(standing) : null}
       laps={ride.completedLaps}
       race={ride.completedRace}
+      routeOfTheWeekCourseId={routes.selectedRoute?.source === 'rownative' ? (routes.selectedRoute.externalId ?? null) : null}
+      graphicsTier={graphics.quality}
       onFullResults={(id) => {
         ride.sessionDone();
         openRaceResults(id);

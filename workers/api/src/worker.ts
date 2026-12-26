@@ -19,6 +19,7 @@ import { refuseSocket } from './race/raceRoom';
 import { RACE_ID, createRace, getRace, joinRace, listMyRaces, listOpenRaces } from './race/races';
 import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent, listMyEvents, listOpenEvents } from './race/events';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
+import { DEFAULT_LANDSCAPE_INDEX_URL, ROTW_ROUTE, fetchIndexFrom, getArchive, getCurrent, getLeaderboard, postEntry, type FetchIndex } from './routeOfTheWeek';
 
 export interface Env {
   DB: D1Database;
@@ -77,6 +78,8 @@ export interface Env {
    * wrangler.toml environment sets it.
    */
   LOCAL_TEST_AUTH?: string;
+  /** #1654 — the published landscape bundle index the route-of-the-week pool reads. Defaults to the Pages URL. */
+  LANDSCAPE_INDEX_URL?: string;
 }
 
 export interface HealthResponse {
@@ -87,6 +90,8 @@ export interface HealthResponse {
 export interface HandlerDeps {
   fetchAthlete: FetchAthlete;
   now: () => number;
+  /** #1654 — reads the landscape bundle index; tests pass a stub. Defaults to fetching `LANDSCAPE_INDEX_URL`. */
+  fetchLandscapeIndex?: FetchIndex;
 }
 
 async function handleHealth(env: Env): Promise<Response> {
@@ -311,6 +316,34 @@ export function createHandler(deps: HandlerDeps) {
       if (request.method === 'PUT') return putMembership(env.DB, userId, request, now);
       if (request.method === 'DELETE') return deleteMembership(env.DB, userId);
       return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // #1654 — route of the week: the week, the archive and the leaderboard are
+    // public; posting a time needs a sign-in (D4-a).
+    const rotw = ROTW_ROUTE.exec(url.pathname);
+    if (rotw) {
+      const [, weekParam, sub] = rotw;
+      const now = deps.now();
+      const fetchIndex = deps.fetchLandscapeIndex ?? fetchIndexFrom(env.LANDSCAPE_INDEX_URL ?? DEFAULT_LANDSCAPE_INDEX_URL);
+      if (!weekParam && !sub) {
+        return request.method === 'GET' ? getCurrent(env.DB, now, fetchIndex) : new Response('Method Not Allowed', { status: 405 });
+      }
+      if (weekParam === 'weeks' && !sub) {
+        return request.method === 'GET' ? getArchive(env.DB, now) : new Response('Method Not Allowed', { status: 405 });
+      }
+      if (weekParam && weekParam !== 'weeks' && sub === '/leaderboard' && request.method === 'GET') {
+        const athlete = request.headers.has('Authorization') ? await verify(request) : null;
+        const userId = athlete ? await upsertUser(env.DB, athlete, now) : null;
+        return getLeaderboard(env.DB, weekParam, now, userId);
+      }
+      if (weekParam && weekParam !== 'weeks' && sub === '/entries') {
+        if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
+        const athlete = await verify(request);
+        if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+        const userId = await upsertUser(env.DB, athlete, now);
+        return postEntry(env.DB, userId, weekParam, request, now);
+      }
+      return new Response('Not Found', { status: 404 });
     }
 
     // #999 Phase 4 — Concept2 Logbook OAuth proxy. Injects client_secret

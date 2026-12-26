@@ -46,6 +46,8 @@
   import { rowScreenshotFor } from './rowScreenshot';
   import { roundedMean } from '../domain/rowSoFar';
   import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
+  import RouteOfTheWeekPost from './RouteOfTheWeekPost.svelte';
+  import { RouteOfTheWeekService } from '../adapters/routeOfTheWeekService';
   import './SessionSummary.css';
 
   interface Props {
@@ -90,6 +92,15 @@
     race?: RaceRowRecord | null;
     /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
     onFullResults?: ((raceId: string) => void) | undefined;
+    /**
+     * #1654 — the rownative course id of the route rowed (null otherwise), so a
+     * row on this week's Route of the week can be posted to its leaderboard.
+     */
+    routeOfTheWeekCourseId?: string | null;
+    /** #1654 FR5 — the graphics tier the row ran at, stored with the entry. */
+    graphicsTier?: string | null;
+    /** #1654 — the Worker client; tests pass a stub. */
+    routeOfTheWeek?: Pick<RouteOfTheWeekService, 'available' | 'current' | 'post'>;
     /** Injected in tests to stub the Concept2 preference. */
     c2Preference?: C2PushPreferenceStore;
     /** Injected in tests to stub the Concept2 auth service. */
@@ -146,6 +157,9 @@
     laps = null,
     race = null,
     onFullResults,
+    routeOfTheWeekCourseId = null,
+    graphicsTier = null,
+    routeOfTheWeek,
     c2Preference = c2PushPreferenceStore,
     c2Auth = sharedC2Auth(),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
@@ -196,6 +210,8 @@
   }
 
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
+  // svelte-ignore state_referenced_locally
+  const rotwService = routeOfTheWeek ?? new RouteOfTheWeekService({ getAccessToken: () => authService.getAccessToken() });
   const hasSamples = $derived(session.samples.length > 0);
   // #1608 AC1 — the pause card reads the same helper.
   const averagePower = $derived(roundedMean(session.samples, (s) => s.power));
@@ -417,6 +433,16 @@
         {challengeStandingLine}
       </p>
     {/if}
+
+    <RouteOfTheWeekPost
+      service={rotwService}
+      {session}
+      courseId={routeOfTheWeekCourseId}
+      isDemo={isDemo ?? false}
+      signedIn={auth.isAuthenticated && !session.isGuest}
+      defaultName={auth.user?.name ?? ''}
+      tier={graphicsTier}
+    />
 
     <RowBreakdown {session} {personalBest} />
 
