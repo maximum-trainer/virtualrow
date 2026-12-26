@@ -127,7 +127,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor, withWaterSsr } from './tierCaps';
+import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import { createTaa, withoutTaa } from './taa';
@@ -266,7 +266,7 @@ export const createRideScene = async (
     isLand: islandLand(isSceneryRoute(opts.route) ? opts.route.lakePolygons : undefined),
   });
   const stripEdgesForProgress = parallelLegs.edgesForProgress;
-  const tierCaps = withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures);
+  const tierCaps = tierCapsFor(opts.tier);
   const polygonLakesRaw =
     isSceneryRoute(opts.route) && opts.route.lakePolygons ? opts.route.lakePolygons : [];
   // #493 Phase 5 / FR9 / AC7 — decimate each outer ring to the tier's
@@ -637,7 +637,7 @@ export const createRideScene = async (
       }),
   );
   // #890 FR3 — buildings draw as kit meshes in `sceneryMeshPass`.
-  const cloudsPassPending = cloudsDrawn(opts.tier, opts.graphicsFeatures)
+  const cloudsPassPending = tierCaps.drawClouds
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #574 rain overlay: on only when the tier allows it AND the dev has

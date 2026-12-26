@@ -5,6 +5,7 @@ import {
   GRAPHICS_FEATURES,
   GRAPHICS_FEATURE_IDS,
   GRAPHICS_FEATURES_STORAGE_KEY,
+  OVERHAUL_MIN_TIER,
   applyGraphicsFeatureSpec,
   enabledGraphicsFeatures,
   graphicsFeaturesForTier,
@@ -16,6 +17,7 @@ import {
   writeStoredGraphicsFeatures,
   type GraphicsFeatureFlags,
 } from '../lib/scene/graphicsFeatures';
+import { ALL_PERFORMANCE_MODES, tierAtLeast } from '../lib/domain/performanceTier';
 import { publishGraphicsFeatures, readGraphicsFeatures } from '../lib/adapters/graphicsFeatureSource';
 
 const flagsArb: fc.Arbitrary<GraphicsFeatureFlags> = fc
@@ -116,22 +118,38 @@ describe('formatGraphicsFeatureSpec', () => {
 });
 
 describe('graphicsFeaturesForTier', () => {
-  const tierArb = fc.constantFrom('basic', 'low', 'medium', 'high', 'extra-high', 'auto', undefined);
+  const tierArb = fc.constantFrom<string | undefined>(...ALL_PERFORMANCE_MODES, 'auto', undefined);
 
-  it('law: a tier only ever turns on ready features at or above their minTier', () => {
-    const order = ['basic', 'low', 'medium', 'high', 'extra-high'];
+  it('law: a tier only ever turns on ready features, and only from high up', () => {
     fc.assert(
       fc.property(tierArb, (tier) => {
-        for (const id of enabledGraphicsFeatures(graphicsFeaturesForTier(tier))) {
+        const enabled = enabledGraphicsFeatures(graphicsFeaturesForTier(tier));
+        for (const id of enabled) {
           expect(GRAPHICS_FEATURES[id].status).toBe('ready');
-          expect(order.indexOf(GRAPHICS_FEATURES[id].minTier)).toBeLessThanOrEqual(order.indexOf(tier ?? ''));
+          const floor = GRAPHICS_FEATURES[id].minTier ?? OVERHAUL_MIN_TIER;
+          expect(tierAtLeast(tier, floor)).toBe(true);
+          expect(tierAtLeast(tier, OVERHAUL_MIN_TIER)).toBe(true);
         }
       }),
     );
   });
 
+  it('leaves basic, low and medium exactly as they were before the overhaul', () => {
+    for (const tier of ['basic', 'low', 'medium'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual([]);
+    }
+  });
+
+  it('turns every ready feature on at high, extra-high and ultra', () => {
+    const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
+    expect(ready.length).toBeGreaterThan(100);
+    for (const tier of ['high', 'extra-high', 'ultra'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(ready);
+    }
+  });
+
   it('law: raising the tier never turns a feature off', () => {
-    const order = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+    const order = ALL_PERFORMANCE_MODES;
     for (let i = 1; i < order.length; i += 1) {
       const lower = graphicsFeaturesForTier(order[i - 1]);
       const higher = graphicsFeaturesForTier(order[i]);
@@ -185,7 +203,7 @@ describe('resolveGraphicsFeatures', () => {
 });
 
 describe('graduated defaults (group 1 of the proposal)', () => {
-  it('turns each ready flag on from its minTier and never below it', () => {
+  it('turns each ready flag on from high and never below it', () => {
     const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
     // regional group (2026-12-24): building-variety, regional-roofs, regional-reeds, regional-trees, regional-hedgerows, garden-boundaries.
     // landscape variety group (2026-12-24): treeline-ridge, treeline-variants, townscape-variants, woodland-stands, margin-variants, card-core-shade, card-ground.
@@ -203,14 +221,11 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // ground-late (owner's decision, 2026-12-25).
     // embankment-scrub from medium (owner's decision, 2026-12-25).
     // governor-detail (owner's decision, 2026-12-25).
-    expect(ready.length).toBe(106);
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic'))).toEqual(
-      ready.filter((id) => GRAPHICS_FEATURES[id].minTier === 'basic'),
-    );
-    for (const id of ready) {
-      expect(graphicsFeaturesForTier('extra-high')[id]).toBe(true);
-      expect(graphicsFeaturesForTier(GRAPHICS_FEATURES[id].minTier)[id]).toBe(true);
-    }
+    // Gated to high and up (Dan, 2026-12-26): low-clouds, water-ssr-low and
+    // low-far-trees, which only changed basic and low, are gone.
+    expect(ready.length).toBe(103);
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual([]);
+    for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
 });
 
@@ -280,29 +295,3 @@ describe('browser access', () => {
   });
 });
 
-// `osm-terraces` costs up to 0.3 ms in building-heavy frames on desktop
-// high, but only 0.03-0.07 ms on the medium phone (it draws fewer buildings
-// there) and 0.12-0.22 ms on the low: it comes on from medium, not below.
-describe('osm-terraces tier', () => {
-  it('turns on from medium, not below', () => {
-    expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('medium');
-  });
-});
-
-// `foliage-cards` costs +0.23 ms on desktop high near a bridge, 0-0.05 ms on
-// the medium phone, nothing measurable on the low (lab fc-171): it comes on
-// from medium, where the leafy crowns read best for what they cost.
-describe('foliage-cards tier', () => {
-  it('turns on from medium', () => {
-    expect(GRAPHICS_FEATURES['foliage-cards'].minTier).toBe('medium');
-  });
-});
-
-// `sky-ibl` and `scenery-pbr` cost nothing measurable on the low phone
-// (lab mt-171, si-61) and turn its grey facades to brick: from low.
-describe('sky-ibl and scenery-pbr tier', () => {
-  it('turn on from low', () => {
-    expect(GRAPHICS_FEATURES['sky-ibl'].minTier).toBe('low');
-    expect(GRAPHICS_FEATURES['scenery-pbr'].minTier).toBe('low');
-  });
-});

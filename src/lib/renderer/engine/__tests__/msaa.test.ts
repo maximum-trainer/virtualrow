@@ -101,17 +101,15 @@ describe('attach builds the scene at the tier sample count', () => {
     return log;
   };
 
-  it('medium by default: taa (graduated) in place of MSAA, single-sample scene', async () => {
-    const log = await ride('medium');
+  it('high by default: taa (graduated) in place of MSAA, single-sample scene', async () => {
+    const log = await ride('high');
     expect(log.createdTextures.filter((t) => t.sampleCount !== 1)).toEqual([]);
     expect(log.encoderPasses).not.toContain('msaa-depth-resolve');
   });
 
   it('medium: 4-sample scene targets and pipelines, resolved before post-FX', async () => {
-    // The MSAA path, with the graduated taa pinned off.
-    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa');
+    // Medium keeps its MSAA path: the overhaul's taa starts at high.
     const log = await ride('medium');
-    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
     const msaa = log.createdTextures.filter((t) => t.sampleCount === 4).map((t) => t.label);
     expect(msaa).toEqual(expect.arrayContaining(['scene-hdr-msaa', 'depth-msaa']));
     for (const label of SCENE_PIPELINES) {

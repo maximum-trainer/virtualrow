@@ -39,7 +39,6 @@ export type SceneryLoaderFeatureOptions = Pick<
   | 'treelineFarNear'
   | 'treelineRidge'
   | 'scrubFar'
-  | 'lowFarTrees'
   | 'lifeLod'
   | 'buildingFar'
   | 'kitTextured'
@@ -69,7 +68,6 @@ export const sceneryLoaderFeatures = (flags: Flags): SceneryLoaderFeatureOptions
   treelineFarNear: on(flags, 'treeline-far-near'),
   treelineRidge: on(flags, 'treeline-ridge'),
   scrubFar: on(flags, 'scrub-far'),
-  lowFarTrees: on(flags, 'low-far-trees'),
   lifeLod: on(flags, 'life-lod'),
   buildingFar: on(flags, 'building-far'),
   kitTextured: on(flags, 'kit-textured'),
