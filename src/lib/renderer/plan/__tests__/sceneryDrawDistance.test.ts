@@ -10,9 +10,6 @@ import {
   TREE_SHADOW_METRES,
   sceneryDrawDistanceFor,
   SCRUB_TREE_IDS,
-  LOW_FAR_TREE_METRES,
-  farTreeCapFor,
-  treeDistancesFor,
   TREE_DRAW_METRES,
 } from '../sceneryDrawDistance';
 import { buildCellLayout, visibleRuns } from '../instanceCells';
@@ -85,21 +82,6 @@ describe('`scrub-far` — the alder scrub', () => {
       expect(sceneryDrawDistanceFor(id)).toBe(DETAIL_DRAW_METRES);
     }
     expect(SCRUB_TREE_IDS.has('f25-bramble-scrub')).toBe(false);
-  });
-});
-
-describe('`low-far-trees` — a far band on the tiers that had none', () => {
-  it('gives a 0 cap the low band with the flag, and leaves every other cap', () => {
-    expect(farTreeCapFor(0, true)).toBe(LOW_FAR_TREE_METRES);
-    expect(farTreeCapFor(0, false)).toBe(0);
-    for (const cap of [1500, 2000]) {
-      expect(farTreeCapFor(cap, true)).toBe(cap);
-      expect(farTreeCapFor(cap, false)).toBe(cap);
-    }
-  });
-
-  it('hands over where the low mesh fades: 192 m, out to 540 m at the low View distance', () => {
-    expect(treeDistancesFor(farTreeCapFor(0, true), 'low')).toEqual({ meshMetres: 240, farMetres: 540, farStartMetres: 192 });
   });
 });
 

@@ -508,14 +508,6 @@ export const resolvedTier = (tier: string | undefined): PerformanceTier => (isPe
 export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => CAPS[resolvedTier(tier)];
 
 /**
- * `low-clouds` (docs/graphics-roadmap.md phase 1) — the cloud deck on the
- * low tier too: its sky was a flat grey. One full-screen triangle with two
- * octaves of value noise (0.07 ms on the lab's GPU, pass1). Never on basic.
- */
-export const cloudsDrawn = (tier: string | undefined, graphics: { readonly 'low-clouds'?: boolean } | undefined): boolean =>
-  tierCapsFor(tier).drawClouds || (graphics?.['low-clouds'] === true && resolvedTier(tier) === 'low');
-
-/**
  * #732: chromatic aberration is off at every tier; a reviewer turns it on
  * with `window.__VIRTUALROW_CHROMATIC_ABERRATION = true` before the ride starts.
  */
@@ -530,10 +522,3 @@ export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChr
  */
 export const hasLowerTier = (tier: string | undefined): boolean => tierBelow(resolvedTier(tier)) !== null;
 
-/**
- * `water-ssr-low` — the tier's caps with the water's screen-space reflections
- * on wherever the flag is: basic and low drew the water with the sky alone,
- * no bank, bridge or building in it. The same caps object when it is off. Pure.
- */
-export const withWaterSsr = <T extends { drawWaterSsr: boolean }>(caps: T, flags: Readonly<Partial<Record<string, boolean>>> | undefined): T =>
-  flags?.['water-ssr-low'] === true && !caps.drawWaterSsr ? { ...caps, drawWaterSsr: true } : caps;
