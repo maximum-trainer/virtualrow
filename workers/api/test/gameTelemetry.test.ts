@@ -140,6 +140,13 @@ describe('POST /api/telemetry/session (#1086)', () => {
     expect(row).toEqual({ route_id: null, tier: null, anon_user_id: null });
   });
 
+  it('keeps the ultra tier', async () => {
+    const res = await post('/api/telemetry/session', session({ tier: 'ultra' }));
+    expect(res.status).toBe(202);
+    const row = raw.prepare('SELECT tier FROM game_sessions').get() as Record<string, unknown>;
+    expect(row).toEqual({ tier: 'ultra' });
+  });
+
   // #1187 FR7 — what the row cost to draw, so real devices replace guesswork.
   it('stores the row\'s render scale, governor steps and frame times', async () => {
     const res = await post(

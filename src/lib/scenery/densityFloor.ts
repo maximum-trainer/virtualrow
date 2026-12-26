@@ -25,6 +25,7 @@ export interface DensityFloor {
 }
 
 export const DENSITY_FLOOR: Readonly<Record<PerformanceMode, DensityFloor>> = {
+  ultra: { treeEveryM: 6, bankEveryM: 4 },
   'extra-high': { treeEveryM: 8, bankEveryM: 6 },
   high: { treeEveryM: 12, bankEveryM: 10 },
   medium: { treeEveryM: 20, bankEveryM: 16 },

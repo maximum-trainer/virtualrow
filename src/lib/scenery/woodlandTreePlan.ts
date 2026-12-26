@@ -35,6 +35,7 @@ export const WOODLAND_TREE_BUDGET: Record<PerformanceMode, number> = {
   medium: 250,
   high: 500,
   'extra-high': 800,
+  ultra: 1200,
 };
 
 /** The kit trees each leaf type stands for. */

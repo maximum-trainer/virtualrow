@@ -107,6 +107,10 @@ export const RENDER_BUDGET: Record<PerformanceMode, RenderBudget> = {
   // `high`. Neither figure has been through the frame-pacing spec on a GPU.
   high: { drawCalls: 900, shadowDrawCalls: 300, triangles: 1_200_000, p95Ms: 28, gpuMs: 18 },
   'extra-high': { drawCalls: 1100, shadowDrawCalls: 400, triangles: 2_000_000, p95Ms: 33, gpuMs: 24 },
+  // `ultra` is for a desktop GPU with room to spare: a pinned choice, never
+  // auto's pick (PROBE_TIERS stops at extra-high). Its frame may take the
+  // whole of a 30 fps frame on the GPU.
+  ultra: { drawCalls: 1600, shadowDrawCalls: 600, triangles: 3_500_000, p95Ms: 33, gpuMs: 33 },
 };
 
 /**
@@ -134,6 +138,7 @@ export const CPU_BUDGET_BY_TIER: Record<PerformanceMode, CpuBudget> = {
   medium: { p95CpuMs: 14, maxFrameMs: 50, maxLongTaskMs: 100 },
   high: { p95CpuMs: 18, maxFrameMs: 50, maxLongTaskMs: 100 },
   'extra-high': { p95CpuMs: 22, maxFrameMs: 50, maxLongTaskMs: 100 },
+  ultra: { p95CpuMs: 26, maxFrameMs: 50, maxLongTaskMs: 100 },
 };
 
 /** The measured CPU cost of a run. Omitted fields are not checked. */

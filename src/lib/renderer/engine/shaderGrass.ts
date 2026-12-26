@@ -18,6 +18,7 @@ const SHADER_GRASS_STRENGTH: Readonly<Record<PerformanceMode, number>> = {
   medium: 0.6,
   high: 0.85,
   'extra-high': 1,
+  ultra: 1,
 };
 
 /** Which tiers run the biome-density grass contribution at all. */

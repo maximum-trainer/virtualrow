@@ -141,7 +141,7 @@ describe('graphicsFeaturesForTier', () => {
 
   it('turns nothing on for an unknown or missing tier', () => {
     expect(graphicsFeaturesForTier(undefined)).toEqual(DEFAULT_GRAPHICS_FEATURES);
-    expect(graphicsFeaturesForTier('ultra')).toEqual(DEFAULT_GRAPHICS_FEATURES);
+    expect(graphicsFeaturesForTier('hyper')).toEqual(DEFAULT_GRAPHICS_FEATURES);
   });
 });
 

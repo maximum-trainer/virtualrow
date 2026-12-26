@@ -24,12 +24,17 @@ const onBank = (_s: number, side: 'left' | 'right', offset: number) => ({ d: sid
 const at = (m: Float32Array, i: number): number => m[i] ?? Number.NaN;
 
 describe('figures scene (#1146 FR3)', () => {
+  it('every tier, ultra included, fits the figure buffers', () => {
+    for (const cap of Object.values(FIGURE_CAP_BY_TIER)) expect(cap).toBeLessThanOrEqual(FIGURE_MAX_DRAWN);
+    expect(FIGURE_CAP_BY_TIER.ultra).toBe(FIGURE_CAP_BY_TIER['extra-high']);
+  });
+
   it('Scenario: walkers on a route with a towpath, at tier medium and above', () => {
     const scene = createFiguresScene({ curve: straight(), totalMetres: 2000, routeKey: 'r1', towpathAt: bothBanks, placeOnBank: onBank, tier: 'medium' });
     expect(scene.figures.length).toBeGreaterThan(5);
     const out = scene.update(0, 1 / 60);
     expect(scene.telemetry.drawn).toBeGreaterThan(0);
-    expect(scene.telemetry.drawn).toBeLessThanOrEqual(FIGURE_CAP_BY_TIER['medium']!);
+    expect(scene.telemetry.drawn).toBeLessThanOrEqual(FIGURE_CAP_BY_TIER.medium);
     // Every drawn figure is a whole body: one torso and one head each, two of each limb.
     const count = (id: string) => out.get(id as never)?.length ?? 0;
     const torsos = count(FIGURE_KIT_IDS.torsoWalker) + count(FIGURE_KIT_IDS.torsoRower) + count(FIGURE_KIT_IDS.torsoCyclist);

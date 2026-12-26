@@ -133,6 +133,7 @@ const VIEW_DISTANCE_SCALE: Readonly<Record<PerformanceMode, number>> = {
   medium: 1,
   high: 1.4,
   'extra-high': 1.4,
+  ultra: 1.8,
 };
 
 export const viewDistanceScaleFor = (distanceTier?: string): number =>

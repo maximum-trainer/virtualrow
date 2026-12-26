@@ -47,6 +47,7 @@ export const RELIEF_BUDGET: Record<PerformanceMode, number> = {
   medium: 24,
   high: 36,
   'extra-high': 48,
+  ultra: 64,
 };
 
 /**

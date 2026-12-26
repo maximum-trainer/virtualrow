@@ -36,6 +36,7 @@ export const WOODLAND_BLOCK_BUDGET: Record<PerformanceMode, number> = {
   medium: 100,
   high: 200,
   'extra-high': 320,
+  ultra: 480,
 };
 
 export const WOODLAND_BLOCK_MODELS = {

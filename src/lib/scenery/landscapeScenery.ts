@@ -17,6 +17,7 @@ export const TREELINE_BUDGET: Record<PerformanceMode, number> = {
   medium: TREELINE_BUDGET_MEDIUM,
   high: TREELINE_BUDGET_MEDIUM * 1.5,
   'extra-high': TREELINE_BUDGET_MEDIUM * 2,
+  ultra: TREELINE_BUDGET_MEDIUM * 3,
 };
 
 /** FR10 — `__ROWER3D_SCENERY.landCover`. */

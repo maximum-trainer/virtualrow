@@ -12,7 +12,8 @@ describe('GraphicsQualityPicker', () => {
     const group = screen.getByRole('radiogroup', { name: /graphics quality/i });
     expect(group).toBeTruthy();
     // #455 FR6: six options — auto plus the five tiers.
-    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    expect(screen.getAllByRole('radio')).toHaveLength(7);
+    expect(screen.getByRole('radio', { name: 'Ultra' })).toBeTruthy();
   });
 
   it('marks the current choice as checked, and only that one', () => {

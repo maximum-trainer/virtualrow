@@ -28,6 +28,7 @@
     "src/lib/deployEnv.ts",
     "src/lib/adapters/autoTierStore.ts",
     "src/lib/adapters/overpassEndpoints.ts",
-    "src/lib/domain/tierProbeSearch.ts"
+    "src/lib/domain/tierProbeSearch.ts",
+    "src/lib/domain/performanceTier.ts"
   ]
 }

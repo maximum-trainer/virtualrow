@@ -11,7 +11,7 @@
  * Pure and framework-free.
  */
 
-export const ALL_PERFORMANCE_MODES = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+export const ALL_PERFORMANCE_MODES = ['basic', 'low', 'medium', 'high', 'extra-high', 'ultra'] as const;
 
 /** A rendering tier (#455). `auto` is a picker choice, not a tier: it resolves to one of these. */
 export type PerformanceMode = (typeof ALL_PERFORMANCE_MODES)[number];
@@ -36,4 +36,5 @@ export const TIER_LABELS: Readonly<Record<PerformanceMode, string>> = {
   medium: 'Medium',
   high: 'High',
   'extra-high': 'Extra High',
+  ultra: 'Ultra',
 };

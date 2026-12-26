@@ -270,6 +270,25 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     expect(tierCapsFor('extra-high')).toEqual(extraHigh);
   });
 
+  it('ultra keeps everything extra-high draws, and draws no less of it (law)', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    for (const [key, value] of Object.entries(xh)) {
+      const mine: unknown = Reflect.get(ultra, key);
+      if (typeof value === 'boolean') expect(mine, key).toBe(value);
+      else if (typeof value === 'number') expect(mine, key).toBeGreaterThanOrEqual(value);
+      else expect(mine, key).toEqual(value);
+    }
+  });
+
+  it('ultra draws trees, water and towns further and denser than extra-high', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    expect(ultra.farTreeMetres).toBeGreaterThan(xh.farTreeMetres);
+    expect(ultra.maxBuildingsPerKm).toBeGreaterThan(xh.maxBuildingsPerKm);
+    expect(ultra.maxBackingPixels).toBeGreaterThan(xh.maxBackingPixels);
+  });
+
   it('an unknown tier string falls back to the default (medium) caps', () => {
     expect(tierCapsFor('fancy')).toEqual(tierCapsFor('medium'));
   });
@@ -386,7 +405,7 @@ describe('hasLowerTier (#1187)', () => {
 
   it('reads an unknown or missing tier as the default', () => {
     expect(hasLowerTier(undefined)).toBe(true);
-    expect(hasLowerTier('ultra')).toBe(true);
+    expect(hasLowerTier('hyper')).toBe(true);
   });
 });
 
@@ -397,7 +416,7 @@ describe('resolvedTier (#1149)', () => {
     expect(resolvedTier('high')).toBe('high');
     expect(resolvedTier('basic')).toBe('basic');
     expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
-    expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
+    expect(resolvedTier('hyper')).toBe(DEFAULT_TIER);
   });
 });
 
