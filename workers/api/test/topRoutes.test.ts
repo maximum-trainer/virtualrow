@@ -101,14 +101,38 @@ describe('GET /api/routes/top', () => {
     expect(body.routes.map((r) => r.routeId).sort()).toEqual(['first-ms', 'last-ms']);
   });
 
-  it('leaves out demo rows, local builds and sessions with no route', async () => {
-    await row({ routeId: 'demo-route', deviceKind: 'demo' });
+  it('leaves out signed-in demo rows, local builds and sessions with no route', async () => {
+    await row({ routeId: 'demo-route', deviceKind: 'demo', account: 'signed-in' });
     await row({ routeId: 'local-route', deployEnv: 'local' });
+    await row({ routeId: 'local-guest-demo', deviceKind: 'demo', account: 'guest', deployEnv: 'local' });
     await row({ routeId: null });
     await row({ routeId: 'real' });
 
     const body = (await (await get('/api/routes/top')).json()) as TopRoutesBody;
     expect(body.routes.map((r) => r.routeId)).toEqual(['real']);
+  });
+
+  it('counts guest rows, demo rows included (Dan, 26 Dec 2026)', async () => {
+    await row({ routeId: 'rownative-142', deviceKind: 'demo', account: 'guest' });
+    await row({ routeId: 'rownative-142', deviceKind: 'demo', account: 'guest' });
+    await row({ routeId: 'rownative-61', deviceKind: 'pm5-ble', account: 'guest' });
+    await row({ routeId: 'rownative-61', deviceKind: 'ftms-ble', account: 'guest', outcome: 'abandoned' });
+    await row({ routeId: 'rownative-180', deviceKind: 'pm5-ble', account: 'signed-in' });
+
+    const body = (await (await get('/api/routes/top')).json()) as TopRoutesBody;
+    expect(body.routes.map((r) => [r.routeId, r.sessions])).toEqual([
+      ['rownative-142', 2],
+      ['rownative-61', 2],
+      ['rownative-180', 1],
+    ]);
+  });
+
+  it('counts a demo row from before the guest flag (#1612) as a guest row', async () => {
+    // Rows sent before 22 Dec 2026 carry no account; signed-out demo was their source.
+    await row({ routeId: 'rownative-142', deviceKind: 'demo' });
+
+    const body = (await (await get('/api/routes/top')).json()) as TopRoutesBody;
+    expect(body.routes.map((r) => r.routeId)).toEqual(['rownative-142']);
   });
 
   it(`returns at most ${TOP_ROUTES_LIMIT} routes`, async () => {

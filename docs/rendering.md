@@ -20,9 +20,9 @@ Passes under `src/lib/renderer/passes/` run in a fixed order each frame, compose
 
 1. **Shadow cascades** (`cascadedShadows.ts` + depth passes) — bind group 1 is reserved for shadow resources; see [agents.md §8](../agents.md#8-rendering-webgpu-on-the-linux-gpu-runner--the-three-traps).
 2. **Opaque geometry** — `bank.ts`, `boat.ts`, `sceneryMesh.ts` (every authored GLB instance), `scenery.ts` (geographic strips only — see below), `clouds.ts`.
-3. **Water** — `water.ts` (default) or `waterPolygon.ts` (OSM polygon water, [#641](https://github.com/maximum-trainer/virtualrow/issues/641)), with SSR capture at extra-high.
+3. **Water** — `water.ts` (default) or `waterPolygon.ts` (OSM polygon water, [#641](https://github.com/maximum-trainer/virtualrow/issues/641)), with SSR capture at high and extra-high. At basic, low and medium (`tierCaps.leanPasses`) the far ground is a pass of its own after the water, and fills only the pixels nothing else drew.
 4. **Translucents and particles** — `oarSplashParticles.ts`, `wakeParticles.ts`, `rainOverlay.ts`.
-5. **Post** — luminance → bloom (down/up) → DOF (extra-high only) → SSAO (extra-high only) → composite (ACES tone map, FXAA).
+5. **Post** — luminance → bloom (down/up) → DOF (extra-high only) → SSAO (high and extra-high) → composite (ACES tone map, FXAA).
 
 The WGSL `Frame` uniform is 272 bytes ([#657](https://github.com/maximum-trainer/virtualrow/issues/657)). Depth sampling uses `textureSampleLevel` with an integer mip (`0i`).
 
@@ -83,11 +83,13 @@ With graphics on Auto, the ride page measures the engine itself (#1187 FR6, #162
 
 | Tier | Typical hardware | Post | Shadow cascades | GPU budget (ms/frame) |
 |---|---|---|---|---|
-| `basic` | Low-end integrated GPU, mobile | FXAA only | 1 | ≤ 6 |
-| `low` | Integrated GPU | FXAA + bloom | 2 | ≤ 8 |
-| `medium` | Discrete GPU, older | + luminance autoexposure | 3 | ≤ 12 |
-| `high` | Modern discrete, laptops | + HQ near scenery | 3 | ≤ 18 |
-| `extra-high` | Modern discrete, desktop | + SSAO + DOF + SSR water | 4 | ≤ 24 |
+| `basic` | Low-end integrated GPU, mobile | auto-exposure, bloom, FXAA | none | ≤ 6 |
+| `low` | Integrated GPU | as basic | none | ≤ 8 |
+| `medium` | Discrete GPU, older | MSAA in place of FXAA | 3 | ≤ 12 |
+| `high` | Modern discrete, laptops | + SSAO, SSR water, HQ near scenery | 3 | ≤ 18 |
+| `extra-high` | Modern discrete, desktop | + DOF, FXAA over MSAA | 4 | ≤ 24 |
+
+The same at every tier: the sky model, auto-exposure, and up to three ghosts. `engine/tierCaps.ts` is the authority for each switch.
 
 `RENDER_BUDGET[tier].p95Ms` is checked per-frame by `webgpu-frame-pacing.spec.ts` (needs a hardware GPU; declines elsewhere). Stalls over 100 ms and frames over 50 ms fail the gate.
 

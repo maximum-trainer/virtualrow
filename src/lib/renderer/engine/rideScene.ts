@@ -237,7 +237,7 @@ export const createRideScene = async (
     applyLighting,
   } = uniforms;
   // #1141 FR1 — the GPU-time governor and the frame record (`frameStats.ts`).
-  const stats = createFrameStats({ telemetry, opts, canShedCascades: atlas.cascades > 1 });
+  const stats = createFrameStats({ telemetry, opts, canShedCascades: tierCapsFor(opts.tier).drawShadows && atlas.cascades > 1 });
   const { governor } = stats;
 
   // Build the water/bank curve + edges fn FIRST so every geometry pass
@@ -580,6 +580,7 @@ export const createRideScene = async (
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
     season,
+    groundLast: tierCaps.leanPasses,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
@@ -734,7 +735,7 @@ export const createRideScene = async (
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
-    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms }),
+    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms, lean: tierCaps.leanPasses }),
     bankPassPending,
     waterDebugPassPending,
     waterPassPending,
@@ -749,7 +750,7 @@ export const createRideScene = async (
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
 
-  // #894 FR4 / #1134 — from medium up the water (river and, #1599, lakes) reflects a
+  // #894 FR4 / #1134 — at high and up the water (river and, #1599, lakes) reflects a
   // capture of what is drawn before it; #1602 its ripple patch is connected after.
   const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
   const waterSsrCapture =
@@ -766,10 +767,12 @@ export const createRideScene = async (
     skyPass,
     ...(cloudsPass ? [cloudsPass] : []),
     bankPass,
-    sceneryPass,
+    // The far ground after the water, then the sprites that stand on it; first and before it at `high` and up.
+    ...(bankPass.groundPass ? [] : [sceneryPass]),
     ...(waterSsrCapture ? [waterSsrCapture] : []),
     ...waterMotion.passes,
     waterPass,
+    ...(bankPass.groundPass ? [bankPass.groundPass, sceneryPass] : []),
     ...(waterDebugPass ? [waterDebugPass] : []),
     boatPass,
     sceneryMeshPass,

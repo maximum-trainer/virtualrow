@@ -32,7 +32,7 @@ export const GRAPHICS_QUALITY_OPTIONS: ReadonlyArray<{
 }> = [
   { value: 'auto', label: 'Auto', hint: 'Match the graphics card' },
   { value: 'basic', label: 'Basic', hint: 'No shadows or effects' },
-  { value: 'low', label: 'Low', hint: 'Shadows on, no post-processing' },
+  { value: 'low', label: 'Low', hint: 'No shadows, simpler water' },
   { value: 'medium', label: 'Medium', hint: 'Shadows, normal maps and colour grade' },
   { value: 'high', label: 'High', hint: 'SSAO and depth of field' },
   { value: 'extra-high', label: 'Extra High', hint: 'Everything on' },
