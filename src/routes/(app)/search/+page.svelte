@@ -56,6 +56,7 @@
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
+  import { routeOfTheWeekStore } from '$lib/ui/routeOfTheWeekStore.svelte';
   import { courseClickFor } from '$lib/ui/guestCourses';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
@@ -162,6 +163,7 @@
   // Route status: how much of each course's scenery is real-world (#1181 bundles).
   $effect(() => {
     void sceneryStatusStore.load();
+    void routeOfTheWeekStore.load();
   });
 
   // #822 phase 1 — rownative previews on the world map.
@@ -498,6 +500,9 @@
                       {badge.label}
                     </span>
                   {/if}
+                  {#if routeOfTheWeekStore.isCurrent(route)}
+                    <span class="badge badge-rotw" data-testid="route-item-rotw">Route of the week</span>
+                  {/if}
                   {#if scenery}
                     <SceneryStatusBadge status={scenery} />
                   {/if}
@@ -586,6 +591,9 @@
                     {#if showAuthFeatures}
                       <!-- FR3 — a click here adds the course. -->
                       <span class="badge" data-testid="route-item-add">Add</span>
+                    {/if}
+                    {#if routeOfTheWeekStore.isCurrent(preview.id)}
+                      <span class="badge badge-rotw" data-testid="route-item-rotw">Route of the week</span>
                     {/if}
                     {#if previewScenery}
                       <SceneryStatusBadge status={previewScenery} />

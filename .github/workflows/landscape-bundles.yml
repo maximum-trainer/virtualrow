@@ -37,6 +37,9 @@ on:
   schedule:
     # Daily 00:00 UTC (Dan 12-12), clear of the nightly rownative index refresh (04:47).
     - cron: '0 0 * * *'
+    # #1654 FR2 — Thursday 00:15 UTC: force a full re-bake of next week's Route
+    # of the week, three days before it goes live on Sunday 00:00 UTC (D2-a).
+    - cron: '15 0 * * 4'
   workflow_dispatch:
     inputs:
       courses:
@@ -64,6 +67,7 @@ on:
       - 'scripts/landscapeCatalogue.mjs'
       - 'scripts/landscape-bundle-index.mjs'
       - 'scripts/landscape-catalogue-diff.mjs'
+      - 'scripts/route-of-the-week-bake.mjs'
 
 permissions:
   contents: read
@@ -194,6 +198,18 @@ jobs:
           fi
           echo "courses=$(node scripts/landscape-catalogue-diff.mjs catalogue-before.json public/assets/rownative/rownative-index.json)" >> "$GITHUB_OUTPUT"
 
+      # #1654 FR2 — on the Thursday run, bake only next week's Route of the week, forced.
+      - name: Route of the week course
+        id: rotw
+        if: github.event_name == 'schedule' && github.event.schedule == '15 0 * * 4'
+        env:
+          ROTW_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          set -eu
+          course="$(node scripts/route-of-the-week-bake.mjs course "${ROTW_API_BASE_URL:-}")"
+          if [ -z "$course" ]; then echo "The Worker named no course for next week: nothing to bake."; fi
+          echo "course=$course" >> "$GITHUB_OUTPUT"
+
       - name: Bake
         env:
           # An area cut from a city's extract is held in memory while its queries run.
@@ -203,6 +219,10 @@ jobs:
         run: |
           set -eu
           args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --report out/report-${{ matrix.shard }}.json --osm-cache $RUNNER_TEMP/osm"
+          if [ "${{ github.event.schedule }}" = "15 0 * * 4" ]; then
+            if [ -z "${{ steps.rotw.outputs.course }}" ]; then exit 0; fi
+            args="$args --courses ${{ steps.rotw.outputs.course }} --force"
+          fi
           if [ "${{ github.event_name }}" = "push" ]; then
             if [ -z "${{ steps.changed.outputs.courses }}" ]; then echo "The catalogue change added or edited no course: nothing to bake."; exit 0; fi
             args="$args --courses ${{ steps.changed.outputs.courses }}"
@@ -210,6 +230,11 @@ jobs:
           if [ -n "${{ inputs.courses }}" ]; then args="$args --courses ${{ inputs.courses }}"; fi
           if [ "${{ inputs.force }}" = "true" ]; then args="$args --force"; fi
           npx vite-node scripts/bake-landscape-bundles.ts -- $args
+
+      # #1654 — a re-bake never replaces a complete published bundle with a
+      # partial one (an outage mid-bake); the published one stays.
+      - name: Keep complete bundles
+        run: node scripts/route-of-the-week-bake.mjs keep-complete out/${BUNDLE_SCHEMA} existing/${BUNDLE_SCHEMA}
 
       - uses: actions/upload-artifact@v7
         if: always()
