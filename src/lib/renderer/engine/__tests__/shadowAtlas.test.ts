@@ -19,14 +19,11 @@ describe('shadowConfigFor', () => {
       const cfg = shadowConfigFor(t);
       expect(cfg.cascades).toBeGreaterThanOrEqual(2);
       expect(cfg.cascades).toBeLessThanOrEqual(4);
-      // Every tier CI draws stays inside SwiftShader's 2048; `ultra`, which CI
-      // never pins, inside WebGPU's default maxTextureDimension2D.
-      expect(cfg.atlasSize).toBeLessThanOrEqual(t === 'ultra' ? 8192 : 2048);
+      expect(cfg.atlasSize).toBeLessThanOrEqual(2048);
+      // The cascades sit side by side in one texture: it must fit WebGPU's
+      // default maxTextureDimension2D, or the shadow atlas is invalid.
+      expect(cfg.cascades * cfg.atlasSize).toBeLessThanOrEqual(8192);
     }
-  });
-
-  it('gives ultra four cascades on twice extra-high\'s atlas, redrawn every frame', () => {
-    expect(shadowConfigFor('ultra')).toEqual({ cascades: 4, atlasSize: 4096, farCascadeCadence: false });
   });
 });
 
