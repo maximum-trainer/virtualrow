@@ -272,6 +272,47 @@ describe('Canvas3DHost', () => {
       expect(disposes[2]).toHaveBeenCalledTimes(1);
     });
 
+    // #1658 — a canvas's WebGPU context is configured by the attach that
+    // took it. A second attach on the same element reconfigures it with a
+    // second GPUDevice while the first scene still draws (its warm-up or its
+    // loop), and Chrome rejects every such frame: "TextureView … is
+    // associated with [Device], and cannot be used with [Device]",
+    // "Invalid CommandBuffer". Each attach gets its own canvas element.
+    it('never attaches twice to one canvas while an attach is in flight (#1658)', async () => {
+      const resolvers: Array<() => void> = [];
+      const attach = vi.fn<RideAttach>(
+        () => new Promise((resolve) => {
+          resolvers.push(() => resolve({ dispose: vi.fn() }));
+        }),
+      );
+
+      const { rerender, container } = render(Canvas3DHost, {
+        attach,
+        route: { id: 'a' },
+        rebuildOnRouteChange: true,
+      });
+      await flush();
+      // Nothing on screen yet: the first attach is still building.
+      await rerender({ attach, route: { id: 'b' }, rebuildOnRouteChange: true });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(2);
+      expect(attach.mock.calls[1]![0]).not.toBe(attach.mock.calls[0]![0]);
+      // The stale canvas has left the page; the live one is the only one.
+      expect(container.querySelectorAll('canvas.rower3d-canvas')).toHaveLength(1);
+      expect(container.querySelector('canvas.rower3d-canvas')).toBe(attach.mock.calls[1]![0]);
+
+      resolvers[1]!();
+      await flush();
+      // A crossfade starts; a newer route lands before it resolves.
+      await rerender({ attach, route: { id: 'c' }, rebuildOnRouteChange: true });
+      await flush();
+      await rerender({ attach, route: { id: 'd' }, rebuildOnRouteChange: true });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(4);
+      const targets = attach.mock.calls.map((c) => c[0]);
+      expect(new Set(targets).size).toBe(targets.length);
+    });
+
     it('keeps the old scene when the rebuilt one is declined (#741 FR5)', async () => {
       const disposeA = vi.fn();
       const attach = vi
