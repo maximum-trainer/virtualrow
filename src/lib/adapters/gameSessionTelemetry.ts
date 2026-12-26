@@ -105,6 +105,16 @@ export interface ShipDeps {
  * Best-effort send. Returns `true` when a beacon or fetch was attempted.
  * Opt-out and a missing API base URL return `false` silently.
  */
+/**
+ * The body goes as `text/plain`, a CORS-safelisted type, so neither the
+ * beacon nor the fetch needs a preflight. A beacon is credentialed: an
+ * `application/json` one to the cross-origin Worker was preflighted, refused
+ * (no `Access-Control-Allow-Credentials`) and dropped without a trace while
+ * `sendBeacon` still returned true, so production's game_sessions never got a
+ * row (26 Dec 2026). The Worker reads the body as text either way.
+ */
+const BODY_TYPE = 'text/plain;charset=UTF-8';
+
 export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps = {}): boolean {
   const prefs = deps.prefs ?? gameTelemetryPreferenceStore;
   if (!prefs.isEnabled()) return false;
@@ -117,7 +127,7 @@ export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps
   const body = JSON.stringify(payload);
 
   const sendBeacon = deps.sendBeacon ?? (typeof navigator !== 'undefined' && 'sendBeacon' in navigator
-    ? (u: string, b: string) => navigator.sendBeacon(u, new Blob([b], { type: 'application/json' }))
+    ? (u: string, b: string) => navigator.sendBeacon(u, new Blob([b], { type: BODY_TYPE }))
     : null);
   if (sendBeacon) {
     try {
@@ -132,7 +142,7 @@ export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps
   // keepalive lets the request survive page-unload when sendBeacon didn't exist.
   fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': BODY_TYPE },
     body,
     keepalive: true,
   }).catch(() => {

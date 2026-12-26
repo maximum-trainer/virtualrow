@@ -21,7 +21,7 @@
     request.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { getServices } from './servicesContext';
   import {
     isRaceable,
@@ -44,9 +44,15 @@
       challenge: Challenge,
       result: ChallengeResult,
     ) => Promise<boolean> | boolean | void;
+    /**
+     * #1654 FR8 — VirtualRow's weekly challenge for the tab showing, drawn
+     * first in that tab, above the rownative Speed Orders and independent of
+     * whether rownative answers.
+     */
+    lead?: Snippet<[ChallengeStatus]>;
   }
 
-  let { onRowChallenge, onRaceResult }: Props = $props();
+  let { onRowChallenge, onRaceResult, lead }: Props = $props();
 
   /** Which card currently reports "the mirror lacks this course" (AC3.3). */
   let missingCourseFor: string | null = $state(null);
@@ -126,7 +132,12 @@
   <header class="challenges__header">
     <h1>Challenges</h1>
     <p class="challenges__subtitle">
-      Browse rownative Speed Orders. Row the course — your time is yours, nothing is submitted.
+      {#if lead}
+        VirtualRow's weekly Route of the week, posted to its own leaderboard, and rownative Speed Orders,
+        which you row for your own time (nothing is submitted to rownative).
+      {:else}
+        Browse rownative Speed Orders. Row the course — your time is yours, nothing is submitted.
+      {/if}
     </p>
   </header>
 
@@ -144,6 +155,11 @@
       </button>
     {/each}
   </nav>
+
+  {#if lead}
+    {@render lead(status)}
+    <h2 class="challenges__section" data-testid="challenges-rownative-heading">rownative Speed Orders</h2>
+  {/if}
 
   {#if challenges === null}
     <p class="challenges__state" data-testid="challenges-loading">Loading challenges…</p>
@@ -337,6 +353,12 @@
   .challenges__subtitle {
     margin: 0 0 1.25rem;
     color: #9aa6b8;
+  }
+  .challenges__section {
+    margin: 0.5rem 0 0.75rem;
+    font-size: 1rem;
+    color: #9aa6b8;
+    font-weight: 600;
   }
   .challenges__filters {
     display: flex;
