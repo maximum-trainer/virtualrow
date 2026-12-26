@@ -35,16 +35,16 @@ const cardService = (overrides: Partial<Record<'current' | 'leaderboard' | 'arch
 });
 
 describe('RouteOfTheWeekCard (#1654 FR8)', () => {
-  it('shows the route, time left, leader, your best and next week', async () => {
+  it('Active: the route, time left, leader and your best', async () => {
     render(RouteOfTheWeekCard, { service: cardService() as never, now: () => NOW });
     expect((await screen.findByTestId('rotw-route'))?.textContent).toContain('Charles Rev F');
     expect((screen.getByTestId('rotw-countdown'))?.textContent).toContain('2d 22h left');
     expect((screen.getByTestId('rotw-leader'))?.textContent).toContain('Leader: Bo, 7:32.3');
     expect((await screen.findByTestId('rotw-mine'))?.textContent).toContain('Your best: 7:50.0 (2nd of 2 this week)');
-    expect((screen.getByTestId('rotw-next'))?.textContent).toContain('Next week: Thames Tideway');
+    expect(screen.queryByTestId('rotw-next')).toBeNull();
   });
 
-  it('opens the leaderboard with the collected rower details (FR5/FR6)', async () => {
+  it('Active: opens the leaderboard with the collected rower details (FR5/FR6)', async () => {
     render(RouteOfTheWeekCard, { service: cardService() as never, now: () => NOW });
     await fireEvent.click(await screen.findByTestId('rotw-board-toggle'));
     const table = await screen.findByTestId('rotw-leaderboard');
@@ -54,11 +54,28 @@ describe('RouteOfTheWeekCard (#1654 FR8)', () => {
     expect(table.textContent).toContain('FTMS');
   });
 
-  it('lists past weeks with their winner (D9-a)', async () => {
-    render(RouteOfTheWeekCard, { service: cardService() as never, now: () => NOW });
-    await fireEvent.click(await screen.findByTestId('rotw-archive-toggle'));
-    expect((await screen.findByTestId('rotw-archive'))?.textContent).toContain('2026-12-27: Henley');
-    expect((screen.getByTestId('rotw-archive'))?.textContent).toContain('won by Cy, 6:40.0');
+  it('Upcoming: next week once revealed, or when it will be', async () => {
+    render(RouteOfTheWeekCard, { service: cardService() as never, view: 'upcoming', now: () => NOW });
+    expect((await screen.findByTestId('rotw-next'))?.textContent).toContain('Thames Tideway');
+    expect(screen.getByTestId('rotw-countdown').textContent).toContain('starts in 2d 22h');
+    expect(screen.queryByTestId('rotw-row')).toBeNull();
+  });
+
+  it('Upcoming before Thursday says when the route is revealed', async () => {
+    const service = cardService({ current: vi.fn(() => Effect.succeed({ ...CURRENT, next: null })) });
+    render(RouteOfTheWeekCard, { service: service as never, view: 'upcoming', now: () => NOW });
+    expect((await screen.findByTestId('rotw-next'))?.textContent).toContain('revealed on Thursday');
+  });
+
+  it('Past: every finished week with its winner and final board (D9-a)', async () => {
+    const service = cardService();
+    render(RouteOfTheWeekCard, { service: service as never, view: 'past', now: () => NOW });
+    const list = await screen.findByTestId('rotw-archive');
+    expect(list.textContent).toContain('2026-12-27: Henley');
+    expect(list.textContent).toContain('won by Cy, 6:40.0');
+    await fireEvent.click(screen.getByText('2026-12-27: Henley'));
+    await screen.findByTestId('rotw-leaderboard');
+    expect(service.leaderboard).toHaveBeenCalledWith('2026-12-27');
   });
 
   it('Row it hands over this week and reports a course that would not load', async () => {

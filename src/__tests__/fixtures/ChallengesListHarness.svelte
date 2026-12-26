@@ -16,13 +16,23 @@
     overrides: Partial<Services>;
     onRowChallenge?: (challenge: Challenge) => void;
     onRaceResult?: (challenge: Challenge, result: ChallengeResult) => void;
+    /** #1654 — render a weekly-challenge marker for each tab. */
+    withLead?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
   setServices(props.overrides);
 </script>
 
-<ChallengesList
-  onRowChallenge={props.onRowChallenge}
-  onRaceResult={props.onRaceResult}
-/>
+{#if props.withLead}
+  <ChallengesList onRowChallenge={props.onRowChallenge} onRaceResult={props.onRaceResult}>
+    {#snippet lead(view: string)}
+      <p data-testid="weekly-lead">weekly:{view}</p>
+    {/snippet}
+  </ChallengesList>
+{:else}
+  <ChallengesList
+    onRowChallenge={props.onRowChallenge}
+    onRaceResult={props.onRaceResult}
+  />
+{/if}
