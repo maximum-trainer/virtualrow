@@ -47,6 +47,18 @@
       "binding": 5,
       "name": "landCover",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 6,
+      "name": "groundDetail",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 7,
+      "name": "groundDetailSampler",
+      "resourceType": 4
     }
   ],
   "bankDepth.wgsl": [
@@ -451,6 +463,18 @@
       "binding": 0,
       "name": "instances",
       "resourceType": 1
+    },
+    {
+      "group": 2,
+      "binding": 0,
+      "name": "cutoutTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 1,
+      "name": "cutoutSampler",
+      "resourceType": 4
     }
   ],
   "sky.wgsl": [
@@ -505,6 +529,58 @@
       "binding": 1,
       "name": "depthTex",
       "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "u",
+      "resourceType": 0
+    }
+  ],
+  "taa.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "sceneTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 1,
+      "name": "depthTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "historyTex",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 3,
+      "name": "historySampler",
+      "resourceType": 4
+    },
+    {
+      "group": 0,
+      "binding": 4,
+      "name": "taa",
+      "resourceType": 0
+    }
+  ],
+  "upscale.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "src",
+      "resourceType": 3
+    },
+    {
+      "group": 0,
+      "binding": 1,
+      "name": "samp",
+      "resourceType": 4
     },
     {
       "group": 0,
@@ -587,6 +663,18 @@
       "binding": 6,
       "name": "panoTex",
       "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 7,
+      "name": "spectrumTex",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 8,
+      "name": "spectrumSampler",
+      "resourceType": 4
     }
   ],
   "waterDebug.wgsl": [

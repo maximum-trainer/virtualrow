@@ -16,6 +16,7 @@
  */
 
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 
 /** How much state each particle carries. The GPU-side storage buffer
  *  reads particles as pairs of `vec4<f32>` (vertex shader indexes
@@ -40,13 +41,41 @@ export const WAKE_POOL_SIZE_DEFAULT = 256;
  *  patches build a trail that reads on a GPU (~12 m behind at 2:00 pace). */
 export const WAKE_LIFETIME_SEC_DEFAULT = 3;
 
+/**
+ * `wake-natural` — a racing shell leaves almost no foam: a faint turbulent
+ * line off the stern that is gone a few metres behind, not a trail of white
+ * like a launch's. Shorter-lived patches overlap less, so the trail no
+ * longer saturates to white (the shader thins each one too).
+ */
+export const WAKE_NATURAL_LIFETIME_SEC = 1.0;
+
+/** How long a wake patch lives under the graphics flags. */
+export const wakeLifetimeSec = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-natural'] === true ? WAKE_NATURAL_LIFETIME_SEC : WAKE_LIFETIME_SEC_DEFAULT;
+
 /** Shortest interval between spawns. Each spawn drops two particles —
  *  one for the port side of the stern, one for starboard — so the real
  *  spawn rate is 2 / spawnInterval. */
 export const WAKE_SPAWN_INTERVAL_SEC_DEFAULT = 0.07;
 
+/**
+ * `wake-world-noise` (with `wake-natural`) — twice as often, so a young
+ * natural patch (~0.1 m soft core) overlaps the next at racing speed
+ * instead of leaving a string of blobs. The short natural life keeps the
+ * live count (~115) inside the pool; the 3 s launch trail would not fit.
+ */
+export const wakeSpawnIntervalSec = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-world-noise'] === true && graphics['wake-natural'] === true ? WAKE_SPAWN_INTERVAL_SEC_DEFAULT / 2 : WAKE_SPAWN_INTERVAL_SEC_DEFAULT;
+
 /** Lateral offset either side of the stern where particles emerge. */
 export const WAKE_HALF_WIDTH_METRES = 0.45;
+
+/** `wake-natural` — a single scull's stern is about 0.1 m wide, so its
+ *  wash is one narrow streak; at ±0.45 m the pair drew two pale lines. */
+export const WAKE_NATURAL_HALF_WIDTH_METRES = 0.08;
+
+export const wakeHalfWidthMetres = (graphics: GraphicsFeatureFlags | undefined): number =>
+  graphics?.['wake-natural'] === true ? WAKE_NATURAL_HALF_WIDTH_METRES : WAKE_HALF_WIDTH_METRES;
 
 /** How far behind the boat origin the stern sits (hull is ~8 m long;
  *  origin is at the midship line in the loaded shell GLB). */
@@ -154,6 +183,8 @@ export interface WakeState {
   readonly size: number;
   readonly lifetimeSec: number;
   readonly spawnIntervalSec: number;
+  /** Lateral offset of the stern pair either side of the keel (m). */
+  readonly halfWidthMetres: number;
   /** Ring-buffer write cursor (0..size-1). */
   cursor: number;
   /** Emission-clock seconds remaining before the next spawn. The clock
@@ -170,11 +201,13 @@ export const createWakeState = (
   size = WAKE_POOL_SIZE_DEFAULT,
   lifetimeSec = WAKE_LIFETIME_SEC_DEFAULT,
   spawnIntervalSec = WAKE_SPAWN_INTERVAL_SEC_DEFAULT,
+  halfWidthMetres = WAKE_HALF_WIDTH_METRES,
 ): WakeState => ({
   pool: new Float32Array(size * WAKE_FLOATS_PER_PARTICLE),
   size,
   lifetimeSec,
   spawnIntervalSec,
+  halfWidthMetres,
   cursor: 0,
   // Prime the clock to the full interval so the first `updateWake` with
   // `dt = spawnIntervalSec` fires exactly one spawn (2 particles), not two.
@@ -281,8 +314,8 @@ export const updateWake = (
   const cosH = Math.cos(boatHeadingRadians);
   const sternDx = WAKE_STERN_OFFSET_METRES * sinH;
   const sternDz = WAKE_STERN_OFFSET_METRES * cosH;
-  const sideDx = WAKE_HALF_WIDTH_METRES * cosH;
-  const sideDz = -WAKE_HALF_WIDTH_METRES * sinH;
+  const sideDx = state.halfWidthMetres * cosH;
+  const sideDz = -state.halfWidthMetres * sinH;
   const bowDx = WAKE_BOW_OFFSET_METRES * sinH;
   const bowDz = WAKE_BOW_OFFSET_METRES * cosH;
   const bowSideDx = WAKE_BOW_HALF_WIDTH_METRES * cosH;

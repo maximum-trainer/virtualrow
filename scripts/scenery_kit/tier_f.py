@@ -341,7 +341,9 @@ def f10():  # rolling meadow ridge 60x40x12
     p=[]
     p.append((ellipsoid(20000,22000,12000,(-14000,0,-4000)), GRASS))
     p.append((ellipsoid(18000,20000,11000,(16000,0,-3000)), GRASS))
-    p.append((box(60000,1500,2500,(0,0,10500)), HEDGE))            # hedge line on crest
+    # No hedge line on the crest: a straight 60 m bar at 10.5 m cannot follow
+    # two domes that peak at 8 m and dip between them, and it floated over
+    # the hill wherever real terrain set one down (gfx lab, course 1).
     return "f","60000 x 40000 x 12000mm (tiles)",p
 
 def f11():  # wooded hillside 80x50x30
@@ -515,6 +517,223 @@ def f32():  # moored cabin cruiser 8x2.6x2.8
         p.append((ellipsoid(200,150,300,(x,1350,900)), CRUISER_TRIM))
     return "f","8000 x 2600 x 2800mm (on water)",p
 
+# `kit-moored-hulls`: the moored dinghy and cabin cruiser were boxes with
+# rounded corners sitting on the water, crates in the margin (silhouette,
+# 2026-12-23). With SCENERY_MOORED=1 they are lofted hulls, the coach
+# launch's stations (`kit-launch-hull`) scaled to each boat: a transom, a
+# V bottom, flared sides and a sheer rising to a raked stem, with some hull
+# below the waterline. Served from backdrop/moored/ behind the flag.
+MOORED_NATURAL = os.environ.get("SCENERY_MOORED") == "1"
+
+
+def _scaled_hull(sx, sy, sz, grow=0.0, lift=0.0):
+    from .tier_a import _LAUNCH_STATIONS
+    wp = None
+    prev = 0.0
+    for x, hb, shz, cb, cz, kz in _LAUNCH_STATIONS:
+        x, hb, cb = x * sx, hb * sy, cb * sy
+        shz, cz, kz = shz * sz, cz * sz, kz * sz
+        hb2 = hb + grow if hb > 100 else hb
+        pts = [(-hb2, shz + lift), (-(cb + grow * 0.6), cz), (0, kz), (cb + grow * 0.6, cz), (hb2, shz + lift)]
+        wp = (cq.Workplane("YZ").workplane(offset=x) if wp is None else wp.workplane(offset=x - prev))
+        wp = wp.polyline(pts).close()
+        prev = x
+    return wp.loft(ruled=False, combine=True)
+
+
+def _f31_natural():  # moored dinghy 3.6x1.4, an open boat
+    p=[]
+    S=(3600/5200, 1400/1740, 0.62)
+    open_top=cq.Workplane("XY").box(2500,1100,800).translate((-350,0,620))   # floor at 220, clear of the fine bow
+    p.append((_scaled_hull(*S).cut(open_top), HULL_WHITE))
+    gun=(_scaled_hull(*S, grow=25, lift=10)
+         .cut(_scaled_hull(*S, grow=25, lift=10).translate((0,0,-90)))
+         .cut(_scaled_hull(*S, grow=-70, lift=200)).cut(open_top))
+    p.append((gun, DINGHY_GUN))                                      # gunwale rubbing strake
+    p.append((box(2400,700,40,(-150,0,240)), DINGHY_INT))           # floorboards
+    p.append((box(220,1080,40,(300,0,430)), DINGHY_INT))            # thwart
+    p.append((box(220,1000,40,(-1300,0,430)), DINGHY_INT))          # stern sheets
+    p.append((strut((-1000,-200,470),(1400,250,560),45), DINGHY_INT)) # shipped oar
+    p.append((ellipsoid(200,200,180,(2400,0,150)), BUOY_YEL))        # mooring buoy
+    return "f","3600 x 1400 x 900mm (on water)",p
+
+
+def _f32_natural():  # moored cabin cruiser 8x2.6x2.8
+    p=[]
+    S=(8000/5200, 2600/1740, 1.35)
+    p.append((_scaled_hull(*S), HULL_WHITE))
+    strake=(_scaled_hull(*S, grow=35, lift=15)
+            .cut(_scaled_hull(*S, grow=35, lift=15).translate((0,0,-140)))
+            .cut(_scaled_hull(*S, grow=-120, lift=400)))
+    p.append((strake, CRUISER_TRIM))                                  # rubbing strake
+    cabin=cq.Workplane("XY").rect(4000,2000).workplane(offset=900).rect(3700,1700).loft().translate((-700,0,1200))
+    p.append((cabin, HULL_WHITE))                                     # cabin, tumbled-home sides
+    p.append((box(3000,1740,320,(-600,0,1650)), CRUISER_CAN))         # window band
+    p.append((box(3200,1500,120,(-1100,0,2160)), CRUISER_CAN))        # canopy roof
+    for x in (-2400,600):                                             # fenders
+        # An eight-sided cylinder: an ellipsoid tessellated to ~25k triangles on HQ.
+        p.append((cq.Workplane("XY").polygon(8,300).extrude(520).translate((x,1240,600)).val(), CRUISER_TRIM))
+    return "f","8000 x 2600 x 2800mm (on water)",p
+
+
+if MOORED_NATURAL:
+    f31 = _f31_natural
+    f32 = _f32_natural
+
+
+# `kit-bank-plants`: the fern clump was eight straight slabs in an X, the
+# bramble a smooth ellipsoid half sunk, and the hedgerow a smooth filleted box (silhouette, 2026-12-23). With
+# SCENERY_PLANTS=1 the fern is a crown of arching fronds and the hedge a
+# block with a lumpy, uneven top. Faceted lofts, not ellipsoids, which
+# tessellate to tens of thousands of triangles on HQ. Served from
+# backdrop/plants/ behind the flag.
+PLANTS_NATURAL = os.environ.get("SCENERY_PLANTS") == "1"
+
+
+def _f26_natural():  # fern clump 0.9x0.9x0.7
+    # Each frond one ruled loft through four sections along an arching path
+    # (broad in the middle, tapering to the tip): flat facets, ~30 triangles
+    # a frond (a smooth loft tessellated to ~220).
+    random.seed(26)
+    fronds=[]
+    for i in range(11):
+        az=i*360.0/11+random.uniform(-10,10)
+        rise=random.uniform(62,74); k=random.uniform(0.85,1.1)
+        pts=[(30.0,0.0)]; dirs=[]
+        for L,elev in ((240*k,rise),(230*k,rise-35),(200*k,rise-80)):
+            x,z=pts[-1]; dirs.append(elev)
+            pts.append((x+L*math.cos(math.radians(elev)), z+L*math.sin(math.radians(elev))))
+        elevs=[dirs[0], (dirs[0]+dirs[1])/2, (dirs[1]+dirs[2])/2, dirs[2]]
+        wires=[]
+        for (x,z),e,w,t in zip(pts,elevs,(45,110,95,22),(10,10,9,6)):
+            nx,nz=-math.sin(math.radians(e)),math.cos(math.radians(e))
+            corners=[(x+sy*0+sn*nx*t/2, sy*w/2, z+sn*nz*t/2) for sy,sn in ((-1,-1),(1,-1),(1,1),(-1,1))]
+            wires.append(cq.Wire.makePolygon([cq.Vector(*c) for c in corners], close=True))
+        frond=cq.Solid.makeLoft(wires, True)
+        fronds.append(frond.rotate(cq.Vector(0,0,0),cq.Vector(0,0,1),az))
+    p=[(cq.Compound.makeCompound(fronds), FERN)]
+    return "f","900 x 900 x 700mm",p
+
+
+def _f25_natural():  # bramble scrub mound 2x2x1.4
+    # A tangle of uneven lumps with canes arching out of it to the ground.
+    # Was a smooth ellipsoid sunk 0.4 m into the ground with ten upright
+    # sticks. Faceted lofts, as the hedge's crown.
+    random.seed(25)
+    lumps=[]
+    for cx,cy,w,h in ((0,0,1500,1000),(-520,260,1050,820),(480,-300,1100,880),(250,480,900,700),(-380,-430,850,620)):
+        w*=random.uniform(0.92,1.08); h*=random.uniform(0.9,1.1)
+        # four sections closing to a near point: a rounded dome, not a plateau
+        lump=(cq.Workplane("XY").polygon(7,w).workplane(offset=h*0.4).polygon(7,w*0.92)
+              .workplane(offset=h*0.35).polygon(7,w*0.62).workplane(offset=h*0.25).polygon(7,w*0.12)
+              .loft(ruled=True).val())
+        lumps.append(lump.rotate((0,0,0),(0,0,1),random.uniform(0,50)).translate((cx,cy,0)))
+    canes=[]
+    for i in range(14):
+        az=i*360.0/14+random.uniform(-12,12)
+        r0=random.uniform(250,550); up=random.uniform(900,1250); out=random.uniform(950,1150)
+        # rises out of the tangle, arches over and comes down at the edge
+        pts=[(r0,0,up*0.55),(r0+out*0.45,0,up),(out,0,30)]
+        for (x0,_,z0),(x1,_,z1) in zip(pts,pts[1:]):
+            L=math.hypot(x1-x0,z1-z0); e=math.degrees(math.atan2(z1-z0,x1-x0))
+            cane=box(L,30,30,(L/2,0,0)).rotate((0,0,0),(0,1,0),-e).translate((x0,0,z0))
+            canes.append(cane.rotate((0,0,0),(0,0,1),az))
+    p=[(cq.Compound.makeCompound(lumps), BRAMBLE), (cq.Compound.makeCompound(canes), BR_STEM)]
+    return "f","2000 x 2000 x 1400mm",p
+
+
+def _rock(cx, cy, w, h, seed, sink=60, z0=0):
+    """An irregular faceted stone: a ruled loft through four jittered
+    polygons, sunk `sink` below `z0`, widest a third of the way up and
+    narrowing to a small crown."""
+    rnd=random.Random(seed)
+    n=rnd.choice((7,8,9))
+    base=[rnd.uniform(0.8,1.1) for _ in range(n)]
+    spin=rnd.uniform(0,math.pi)
+    def ring(scale, z, jitter, dx=0, dy=0):
+        pts=[]
+        for i in range(n):
+            a=spin+i*2*math.pi/n
+            r=w*0.5*scale*base[i]*rnd.uniform(1-jitter,1+jitter)
+            pts.append(cq.Vector(cx+dx+r*math.cos(a), cy+dy+r*math.sin(a)*0.8, z))
+        return cq.Wire.makePolygon(pts, close=True)
+    wires=[ring(0.9,z0-sink,0.05), ring(1.0,z0+h*0.35,0.08,w*0.04,0), ring(0.78,z0+h*0.72,0.1,w*0.06,w*0.03), ring(0.3,z0+h,0.15,w*0.08,w*0.04)]
+    return cq.Solid.makeLoft(wires, True)
+
+
+def _f21_natural():  # boulder cluster 1.8x1.4x0.9
+    # Five faceted stones of uneven size, settled into the ground, with a
+    # patch of moss on the largest. Were three filleted boxes, which read as
+    # crates.
+    # Flat facets gain nothing from a finer mesh: the build's .glb ships as
+    # the lod1 and lod0_hq rungs too (backdrop/plants).
+    stones=[_rock(-300,-200,880,560,211),_rock(420,120,640,420,212),_rock(0,430,440,320,213),
+            _rock(-720,260,300,200,214),_rock(650,-380,260,170,215)]
+    # A low cap on the big stone's crown, a little wider than the stone at
+    # that height so it shows as a lid of moss.
+    moss=_rock(-270,-200,560,140,211,sink=0,z0=450)
+    return "f","1800 x 1400 x 900mm",[(cq.Compound.makeCompound(stones), ROCK),(moss, MOSS)]
+
+
+def _lily_pad(x, y, r, notch_deg, seed):
+    """A thin round leaf with the V slit to its stalk, 15 mm thick."""
+    rnd=random.Random(seed)
+    a0=rnd.uniform(0,2*math.pi); half=math.radians(notch_deg)/2
+    pts=[(x,y)]
+    n=9
+    for i in range(n+1):
+        a=a0+half+i*(2*math.pi-2*half)/n
+        rr=r*rnd.uniform(0.96,1.03)
+        pts.append((x+rr*math.cos(a), y+rr*math.sin(a)))
+    return cq.Workplane("XY").polyline(pts).close().extrude(15)
+
+
+def _lily_flower(x, y, r):
+    """An open flower: two flat eight-pointed stars of petals, the upper
+    smaller and turned half a petal, on a short stem."""
+    def star(rr, z, h, turn):
+        pts=[]
+        for k in range(16):
+            a=turn+k*math.pi/8; q=rr if k%2==0 else rr*0.42
+            pts.append((x+q*math.cos(a), y+q*math.sin(a)))
+        return cq.Workplane("XY").polyline(pts).close().extrude(h).translate((0,0,z))
+    return star(r,15,30,0).union(star(r*0.65,45,30,math.pi/8)).val()
+
+
+def _f27_natural():  # lily-pad raft 3x2.5x0.1
+    # Eighteen thin leaves of mixed size, each with its narrow slit,
+    # touching and overlapping a little as a raft does,
+    # and two open flowers. Were fused discs 80 mm thick (pucks) with two
+    # 0.4 m ellipsoid buds.
+    rnd=random.Random(51); pads=[]; placed=[]
+    while len(pads)<18:
+        x=rnd.uniform(-1300,1300); y=rnd.uniform(-1050,1050)
+        if (x/1300)**2+(y/1050)**2>1: continue            # an oval raft
+        r=rnd.uniform(120,300)
+        if any((x-px)**2+(y-py)**2<(0.75*(r+pr))**2 for px,py,pr in placed): continue
+        placed.append((x,y,r))
+        pads.append(_lily_pad(x,y,r,rnd.uniform(12,20),510+len(pads)).val())
+    flowers=[_lily_flower(300,200,120),_lily_flower(-500,-300,100)]
+    return "f","3000 x 2500 x 100mm (on water)",[(cq.Compound.makeCompound(pads), LILY),(cq.Compound.makeCompound(flowers), LILY_FL)]
+
+
+def _f35_natural():  # hedgerow section 6x1.2x1.8
+    random.seed(35)
+    body=cq.Workplane("XY").box(6000,1150,1450).edges("|X").chamfer(200).translate((0,0,725))
+    lumps=[]
+    for k in range(10):
+        x=-2700+k*600+random.uniform(-80,80)
+        if 1600 < x < 2800: continue                                  # the stile gap
+        w=min(random.uniform(900,1150), 2*(2980-abs(x)))               # inside the 6 m tile, so tiles meet cleanly
+        h=random.uniform(280,480)
+        lump=(cq.Workplane("XY").polygon(7,w).workplane(offset=h*0.55).polygon(7,w*0.82)
+              .workplane(offset=h*0.45).polygon(7,w*0.35).loft(ruled=True).val())  # a rounded crown
+        lumps.append(lump.rotate((0,0,0),(0,0,1),random.uniform(0,50)).translate((x,random.uniform(-60,60),1380)))
+    body=body.union(cq.Workplane("XY").add(cq.Compound.makeCompound(lumps)))
+    body=body.cut(cq.Workplane("XY").box(1000,1400,2400).translate((2200,0,1000)))  # stile gap
+    return "f","6000 x 1200 x 1800mm (tiles)",[(body, HEDGEROW)]
+
+
 # --- Tier F5 universal infrastructure ---
 def f34():  # wire stock fence 3x0.05x1.1
     p=[]
@@ -539,17 +758,41 @@ def f36():  # towpath section 8x2.5x0.1
         p.append((box(8000,700,120,(0,yo,60)), VERGE))             # mown verge either side
     return "f","8000 x 2500 x 100mm (tiles)",p
 
-def f38():  # lamp post 0.25x1x6
-    p=[(cone(140,90,5200,(0,0,0)), LAMP_COL)]                      # tapered column
-    p.append((strut((0,0,5200),(0,700,5600),80), LAMP_COL))        # curved arm
-    p.append((box(400,300,180,(0,700,5550)), LANTERN))             # shallow lantern
-    return "f","250 x 1000 x 6000mm",p
+def f38():  # riverside lamp post 0.5x0.5x4.6
+    # A period embankment lamp: an octagonal plinth, a tapered column with a
+    # collar, and a four-sided lantern under a pyramid cap and finial. Was a
+    # plain cone with a box on a strut. Placed by town-furniture.
+    def octo(r, z0, h, r_top=None):
+        lo=[cq.Vector(r*math.cos(i*math.pi/4+math.pi/8), r*math.sin(i*math.pi/4+math.pi/8), z0) for i in range(8)]
+        rt=r if r_top is None else r_top
+        hi=[cq.Vector(rt*math.cos(i*math.pi/4+math.pi/8), rt*math.sin(i*math.pi/4+math.pi/8), z0+h) for i in range(8)]
+        return cq.Solid.makeLoft([cq.Wire.makePolygon(lo, close=True), cq.Wire.makePolygon(hi, close=True)], True)
+    def square(r_lo, r_hi, z0, h):
+        w=lambda r,z: cq.Wire.makePolygon([cq.Vector(sx*r, sy*r, z) for sx,sy in ((1,1),(-1,1),(-1,-1),(1,-1))], close=True)
+        return cq.Solid.makeLoft([w(r_lo,z0), w(r_hi,z0+h)], True)
+    iron=[octo(230,0,250,190), octo(190,250,120,90), octo(90,370,3350,55),   # plinth, shoulder, column
+          octo(95,3720,60), octo(60,3780,80),                                 # collar, neck
+          square(150,190,4100,40), square(200,15,4140,300), octo(18,4440,120)] # lantern cap, roof, finial
+    glass=[square(110,165,3860,240)]                                          # the lantern's panes
+    return "f","500 x 500 x 4600mm",[(cq.Compound.makeCompound(iron), LAMP_COL),(cq.Compound.makeCompound(glass), LANTERN)]
 
-def f39():  # litter bin dia0.4x1
-    p=[(cyl(200,800,(0,0,150)), BIN)]
-    p.append((ellipsoid(220,220,120,(0,0,950)), BIN))              # domed lid
-    p.append((cyl(60,180,(0,0,0)), BIN))                           # post
-    return "f","dia 400 x 1000mm",p
+def f39():  # litter bin dia0.5x1.05
+    # A cast-iron street bin: a slightly tapered octagonal body with two hoop
+    # bands and a rim, and a pointed lid raised on four short posts so the
+    # slot for litter shows beneath it. Was a cylinder under an ellipsoid on
+    # a post. Placed by town-furniture.
+    def octo(r, z0, h, r_top=None):
+        rt=r if r_top is None else r_top
+        ring=lambda q,z: cq.Wire.makePolygon([cq.Vector(q*math.cos(k*math.pi/4+math.pi/8), q*math.sin(k*math.pi/4+math.pi/8), z) for k in range(8)], close=True)
+        return cq.Solid.makeLoft([ring(r,z0), ring(rt,z0+h)], True)
+    parts=[octo(215,0,860,240), octo(235,140,45), octo(250,700,45), octo(258,860,40)]  # body, bands, rim
+    for k in range(4):
+        a=k*math.pi/2+math.pi/4
+        parts.append(cq.Solid.makeBox(30,30,90,cq.Vector(200*math.cos(a)-15, 200*math.sin(a)-15, 900)))
+    parts.append(octo(262,990,30))                     # lid's edge
+    parts.append(octo(262,1020,110,45))                # its pointed top
+    parts.append(octo(40,1130,30))                     # knob
+    return "f","dia 520 x 1160mm",[(cq.Compound.makeCompound(parts), BIN)]
 
 def f40():  # lattice electricity pylon 8x8x40
     p=[]; H=40000
@@ -568,6 +811,77 @@ def f40():  # lattice electricity pylon 8x8x40
         for xo in (-arm,arm):
             p.append((strut((xo,0,z),(xo,0,z-1500),80), INSUL))    # insulator strings
     return "f","8000 x 8000 x 40000mm",p
+
+# `kit-pylon` (docs/graphics-roadmap.md) — the lattice pylon read as
+# scaffolding at range: four straight legs, horizontal rings only (the
+# "X-braces" of its comment were never drawn) and two thin box arms. With
+# SCENERY_PYLON=1 it is a transmission tower: legs that pull in hard to a
+# waist and run on as a narrow body, X-bracing in every panel of every
+# face, three tiers of truss cross-arms (top and bottom chords meeting at
+# the tip, the middle tier widest), insulator strings at each tip and an
+# earth-wire peak. Square bars, not round tubes: steel angle, and a third
+# of the triangles a round strut costs. Same 8 x 8 x 40 m envelope.
+PYLON_BRACED = os.environ.get("SCENERY_PYLON") in ("1", "lod1")
+# The far rung (SCENERY_PYLON=lod1, written by hand as `.lod1.glb`): the
+# arms' centre ties go, which no one sees at that range, so it stays under
+# the kit LOD1's triangles (the square bars leave the simplifier nothing).
+PYLON_FAR = os.environ.get("SCENERY_PYLON") == "lod1"
+
+
+def _bar(p1, p2, w=160):
+    """A square steel bar from p1 to p2 (mm): six faces, twelve triangles."""
+    v = np.array(p2, float) - np.array(p1, float)
+    L = float(np.linalg.norm(v))
+    d = v / L
+    side = np.cross(d, [0.0, 0.0, 1.0])
+    if np.linalg.norm(side) < 1e-6:
+        side = np.array([1.0, 0.0, 0.0])
+    side = side / np.linalg.norm(side)
+    plane = cq.Plane(origin=tuple(float(c) for c in p1), xDir=tuple(float(c) for c in side), normal=tuple(float(c) for c in d))
+    return cq.Workplane(plane).rect(w, w).extrude(L).val()
+
+
+def _f40_braced():
+    p = []
+    H = 36000                                    # top of the body
+    WAIST = 22000                                # where the legs stop pulling in
+    def half(z):                                 # body half-width at height z
+        if z <= WAIST:
+            f = z / WAIST
+            return 4000 + (1300 - 4000) * (f ** 0.8)
+        return 1300 + (900 - 1300) * (z - WAIST) / (H - WAIST)
+    levels = [0, 4500, 9000, 13000, 17000, 22000, 26000, 31000, 36000]
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    for sx, sy in corners:                       # legs, segment by segment
+        for z0, z1 in zip(levels, levels[1:]):
+            p.append((_bar((sx * half(z0), sy * half(z0), z0), (sx * half(z1), sy * half(z1), z1), 260), PYLON))
+    for z0, z1 in zip(levels, levels[1:]):       # every panel of every face: a ring and an X
+        h0, h1 = half(z0), half(z1)
+        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+            a0, b0 = (ax * h0, ay * h0, z0), (bx * h0, by * h0, z0)
+            a1, b1 = (ax * h1, ay * h1, z1), (bx * h1, by * h1, z1)
+            p.append((_bar(a1, b1, 140), PYLON))
+            p.append((_bar(a0, b1, 110), PYLON))
+            p.append((_bar(b0, a1, 110), PYLON))
+    for z, reach in ((26000, 5600), (31000, 6600), (36000, 5600)):   # truss cross-arms
+        h = half(z)
+        for sx in (-1, 1):
+            tip = (sx * reach, 0, z)
+            for sy in (-1, 1):
+                p.append((_bar((sx * h, sy * h, z), tip, 150), PYLON))          # bottom chords
+                p.append((_bar((sx * h, sy * h, z + 1600), tip, 120), PYLON))   # top chords
+            if not PYLON_FAR:
+                p.append((_bar((sx * h, 0, z), tip, 110), PYLON))               # centre tie
+            p.append((_bar(tip, (sx * reach, 0, z - 2200), 140), INSUL))         # insulator string
+    hp = half(H)                                 # earth-wire peak
+    for sx, sy in corners:
+        p.append((_bar((sx * hp, sy * hp, H), (0, 0, 40000), 140), PYLON))
+    return "f", "8000 x 8000 x 40000mm", p
+
+
+if PYLON_BRACED:
+    f40 = _f40_braced
+
 
 def f41():  # telegraph pole dia0.3x9
     p=[(cyl(150,9000,(0,0,0)), TELE)]
@@ -613,9 +927,364 @@ def f46():  # far hill ridge 200x60x45
     p.append((ellipsoid(80000,30000,38000,(60000,0,-12000)), HILLFAR))
     return "f","200000 x 60000 x 45000mm (backdrop, tiles)",p
 
+def f48():
+    # grass margin (`bank-grass`): the uncut fringe a towpath keeps along
+    # the waterline, as the f03 reed margin is laid: a 4.2 m strip, so 3.6 m
+    # spacing overlaps every joint. Blades only, the f18 tuft's 16 x 7 mm
+    # sticks, 300 to 900 mm, leaning; the leaf-card build turns each into
+    # a blade card. Denser and taller toward the water (+Y).
+    parts=[]
+    import random; random.seed(48)
+    blades=None
+    for i in range(48):
+        x=random.uniform(-2100,2100); y=random.uniform(-500,450)
+        h=random.uniform(300,600)+(y+500)/950*random.uniform(0,300)
+        b=cq.Workplane("XY").rect(16,7).extrude(h).translate((x,y,0))
+        tilt=random.uniform(-14,14)
+        if abs(tilt)>3:
+            b=b.rotate((x,y,0),(1,0,0),tilt)
+        blades=b if blades is None else blades.union(b)
+    parts.append((blades, GRASS))
+    return "f", "4200 x 1000 x 900mm (tiles)", parts
+
+def _grass_margin_variant(seed, tussocks, low):
+    # `margin-variants`: the grass margin's strip with another lie, so a run
+    # of bank is not one 4.2 m strip repeated every 3.6 m. `tussocks` blades
+    # gather round a few uneven centres (gaps between); `low` keeps them
+    # short with a handful of tall stalks. Same blade sticks and extent as f48.
+    import random
+    rng = random.Random(seed)
+    centres = [(rng.uniform(-1900, 1900), rng.uniform(-350, 300), rng.uniform(0.6, 1.3)) for _ in range(tussocks)]
+    blades = None
+    for i in range(48):
+        cx, cy, k = centres[i % len(centres)]
+        x = max(-2100, min(2100, cx + rng.gauss(0, 380)))
+        y = max(-500, min(450, cy + rng.gauss(0, 160)))
+        if low:
+            h = rng.uniform(220, 420) if i % 9 else rng.uniform(650, 880)
+        else:
+            h = min(880, (rng.uniform(300, 600) + (y + 500) / 950 * rng.uniform(0, 300)) * k)
+        b = cq.Workplane("XY").rect(16, 7).extrude(h).translate((x, y, 0))
+        tilt = rng.uniform(-14, 14)
+        if abs(tilt) > 3:
+            b = b.rotate((x, y, 0), (1, 0, 0), tilt)
+        blades = b if blades is None else blades.union(b)
+    return [(blades, GRASS)]
+
+
+def f48_grass_margin_b():
+    return "f", "4200 x 1000 x 900mm (tiles)", _grass_margin_variant(4801, 6, False)
+
+
+def f48_grass_margin_c():
+    return "f", "4200 x 1000 x 900mm (tiles)", _grass_margin_variant(4802, 9, True)
+
+
+def f49():
+    # grassy berm (`bank-berm`): the low grass bank a river keeps at its
+    # edge, so flat land does not meet the water flush. An 8 m tile laid end
+    # to end (7.6 m spacing overlaps the joints). The water side is -Y (the
+    # axis swap turns it to +Z, which placement faces at the water): a toe
+    # 0.25 m under the water, a wet-earth band to 0.15 m, a grass slope to a
+    # rounded 0.6 m crest and a long back slope sinking under the ground.
+    # Keep the profile in step with BERM_PROFILE_M in waterlineMargin.ts.
+    parts=[]
+    earth=[(-1500,-250),(-1100,150),(-1000,150),(-800,-250)]
+    grass=[(-1000,150),(-700,420),(-350,560),(0,600),(400,570),
+           (1100,380),(2000,120),(2600,-100),(2600,-250),(-800,-250)]
+    def strip(pts):
+        return (cq.Workplane("YZ").polyline(pts).close().extrude(8000)
+                .translate((-4000,0,0)))
+    parts.append((strip(earth), WETBAND))
+    parts.append((strip(grass), GRASSLIP))
+    return "f", "8000 x 4100 x 600mm (tiles)", parts
+
 def f47():  # distant town skyline 100x20x35
     p=[]; random.seed(62)
     for i in range(16):
         x=-46000+i*6000; h=random.uniform(12000,35000); w=random.uniform(3500,5500)
         p.append((box(w,8000,h,(x,0,h/2)), SKYLINE))
     return "f","100000 x 20000 x 35000mm (backdrop, tiles)",p
+
+
+# `kit-ridges` (docs/graphics-roadmap.md) — the mid-row backdrop hills were
+# ellipsoids: from two kilometres a rower saw smooth grey domes. With
+# SCENERY_RIDGES=1 they are ruled lofts through jagged cross-sections
+# instead: a fractal crest line (midpoint displacement, seeded) that is
+# highest at the middle section and falls away to the front and back, so the
+# silhouette is a ridgeline and the faceted slopes catch the light. Without
+# the variable the build is unchanged.
+RIDGES = os.environ.get("SCENERY_RIDGES") == "1"
+
+
+CREST_TAPER = 0.15
+
+
+def _crest(n, seed, rough, peaks):
+    """A crest line of n + 1 heights in [0, 1]: peaks (x in [0, 1], height) shaped by midpoint displacement."""
+    rng = random.Random(seed)
+    xs = [i / n for i in range(n + 1)]
+    # Rounded peaks (a raised cosine), so the hills roll rather than spike.
+    base = [max(h * 0.5 * (1.0 + math.cos(math.pi * min(1.0, abs(x - px) / w))) for px, h, w in peaks) for x in xs]
+    noise = [0.0] * (n + 1)
+    step, amp = n, rough
+    while step > 1:
+        half = step // 2
+        for i in range(half, n, step):
+            noise[i] = (noise[i - half] + noise[i + half]) / 2 + rng.uniform(-amp, amp)
+        step, amp = half, amp * 0.55
+    # Both ends fall to the ground over the outer CREST_TAPER of the crest
+    # (a raised cosine): a crest that stopped at half its height ended in a
+    # vertical cliff, a streaked grey slab on the horizon (reports/gfx/surv10).
+    taper = [0.5 * (1.0 - math.cos(math.pi * min(1.0, min(x, 1.0 - x) / CREST_TAPER))) for x in xs]
+    return [max(0.02, min(1.0, b + d * (0.25 + b)) * t) for b, d, t in zip(base, noise, taper)]
+
+
+def _ridge(width, depth, height, seed, peaks, rough=0.22, n=48, sections=((-1.0, 0.06), (-0.45, 0.62), (0.0, 1.0), (0.5, 0.55), (1.0, 0.05))):
+    """A ridge `width` x `depth` x `height` mm, crest along x, lofted through `sections` (y as a share of depth / 2, height share)."""
+    crest = _crest(n, seed, rough, peaks)
+    wires = []
+    for k, (ys, hs) in enumerate(sections):
+        y = ys * depth / 2
+        # Each section wanders a little along the crest, so the slopes are not ruled planes.
+        jitter = random.Random(seed * 31 + k)
+        top = [cq.Vector(-width / 2 + width * i / n, y, max(1.0, height * hs * c * jitter.uniform(0.85, 1.1)))
+               for i, c in enumerate(crest)]
+        pts = [cq.Vector(width / 2, y, 0.0), cq.Vector(-width / 2, y, 0.0)] + top
+        wires.append(cq.Wire.makePolygon(pts, close=True))
+    return cq.Workplane().add(cq.Solid.makeLoft(wires, ruled=True))
+
+
+# A ridge keeps its kit model's size (the ellipsoid it replaces): it is a
+# change of shape, not of height. The far row falls back to these hills where
+# there is no relief data, and a ridge built half again as tall and narrower
+# stood as an alpine range over a flat Dutch canal (gfx lab, course 277).
+# The loft's section jitter lifts the crest up to 10 %, so the nominal
+# heights sit that far under the kit's tops (30 m and 8 m);
+# `src/__tests__/ridgeBuildEnvelope.test.ts` holds the shipped rungs to them.
+def _f46_ridges():  # far hill ridge 250x60x27, a crest line
+    p = []
+    p.append((_ridge(250000, 60000, 27000, 46, ((0.22, 0.8, 0.6), (0.58, 1.0, 0.6), (0.9, 0.62, 0.5)), rough=0.05, n=40), HILLFAR))
+    return "f", "250000 x 60000 x 27000mm (backdrop, tiles)", p
+
+
+def _f10_ridges():  # rolling meadow ridge 66x40x7, a gentle crest line
+    p = []
+    p.append((_ridge(66000, 40000, 7000, 10, ((0.3, 0.9, 0.8), (0.72, 1.0, 0.8)), rough=0.05, n=24), GRASS))
+    return "f", "66000 x 40000 x 7000mm (tiles)", p
+
+
+if RIDGES:
+    f46 = _f46_ridges
+    f10 = _f10_ridges
+
+
+# After every recipe it replaces: f35 is defined below the plant recipes.
+if PLANTS_NATURAL:
+    f21 = _f21_natural
+    f27 = _f27_natural
+    f25 = _f25_natural
+    f26 = _f26_natural
+    f35 = _f35_natural
+
+
+def f50():  # distant townscape strip 100x20x14 (`ring-townscape`)
+    # A village or suburb seen across the water: two staggered rows of
+    # two-storey houses under red-brown gable roofs, tree crowns between and
+    # behind them. The far ring put the f47 high-rise skyline (12-35 m
+    # blocks) behind every residential or village shore; this is the low
+    # town for those. Light: the ring places one every 90 m on both banks.
+    return "f", "100000 x 20000 x 14000mm (backdrop, tiles)", _townscape(49, ((-4000, 8), (5000, 6)), (7000, 10000), (5500, 7000), 16)
+
+
+def f50_townscape_strip_b():
+    # `townscape-variants`: a leafy suburb, fewer and wider houses among more trees.
+    return "f", "100000 x 20000 x 14000mm (backdrop, tiles)", _townscape(149, ((-4000, 6), (5000, 5)), (9000, 12000), (5200, 6400), 24)
+
+
+def f50_townscape_strip_c():
+    # `townscape-variants`: a close-built terrace, narrow three-storey houses, few trees.
+    return "f", "100000 x 20000 x 14000mm (backdrop, tiles)", _townscape(249, ((-4000, 11), (5000, 9)), (5500, 7500), (8000, 9500), 8)
+
+
+def _townscape(seed, rows, width, wall, crowns_n):
+    from .core import _frustum, gable
+    from .tier_r import _compound
+    p = []
+    rng = random.Random(seed)
+    walls = ["#d8d4cc", "#a89e8e", "#c8bc9a"]
+    roofs = ["#8a4a2e", "#6e5a42"]
+    crowns = ["#3e6b32", "#3a5238"]
+    wall_parts = {c: [] for c in walls}
+    roof_parts = {c: [] for c in roofs}
+    crown_parts = {c: [] for c in crowns}
+    for row, (y0, n) in enumerate(rows):
+        xs = [-46000 + (92000 / (n - 1)) * i + rng.uniform(-1500, 1500) for i in range(n)]
+        for x in xs:
+            w, d = rng.uniform(*width), rng.uniform(7000, 9000)
+            wall_h = rng.uniform(*wall) + row * 600
+            rise = rng.uniform(2800, 3800)
+            y = y0 + rng.uniform(-800, 800)
+            wall_parts[rng.choice(walls)].append(box(w, d, wall_h, (x, y, wall_h / 2)))
+            # Ridge along the strip or across it, as a street's houses turn.
+            roof = gable(w + 600, d + 600, wall_h, wall_h + rise, x, y, 0)
+            if rng.random() < 0.35:
+                roof = roof.rotate((x, y, 0), (x, y, 1), 90)
+            roof_parts[rng.choice(roofs)].append(roof)
+    step = 102400 / crowns_n
+    for i in range(crowns_n):                             # crowns between and behind the houses
+        x = -48000 + i * step + rng.uniform(-1500, 1500)
+        y = rng.choice((1000, 9500)) + rng.uniform(-1000, 1000)
+        r, h = rng.uniform(3000, 4500), rng.uniform(9000, 13000)
+        c = rng.choice(crowns)
+        crown_parts[c].append(_frustum(r, r * 0.35, h * 0.45, (x, y, h * 0.55), n=6))
+        crown_parts[c].append(_frustum(r, r * 0.6, h * 0.3, (x, y, h * 0.55), direction=(0, 0, -1), n=6))
+    for group in (wall_parts, roof_parts, crown_parts):
+        for colour, solids in group.items():
+            if solids:
+                p.append((_compound(solids), colour))
+    return p
+
+
+# --- `regional-reeds`: the waterline fringe by climate ---------------------
+# f03 is a northern Phragmites fringe, and it lined every course in the world.
+# These keep its 8.4 m sedge mat, so pieces still overlap at every joint, and
+# change what stands in it: giant cane in the Mediterranean and the deserts,
+# cattails in North America, papyrus in the tropics, tussock sedge in
+# Australia (src/lib/scenery/regionalReeds.ts). Kit colours only.
+
+def _fringe_mat():
+    return (cq.Workplane("YZ").polyline([(-2500,0),(-1500,120),(1500,150),(2500,0)]).close()
+            .extrude(8400).translate((-4200,0,0)))
+
+def _stem(x, y, h, w, tilt, base=60):
+    r = cq.Workplane("XY").rect(w, w).extrude(h).translate((x, y, base))
+    return r.rotate((x, y, base), (1, 0, 0), tilt) if abs(tilt) > 4 else r
+
+def _join(a, b):
+    return b if a is None else a.union(b)
+
+def f03_cane():
+    """Giant cane (Arundo): tall sage stems in a dense wall, a strap leaf off
+    each, a buff plume on a few."""
+    from .palette import MARRAM
+    import random; random.seed(31)
+    parts = [(_fringe_mat(), MOSS)]
+    stems = leaves = plumes = None
+    for i in range(36):
+        x = random.uniform(-4000, 4000); y = random.uniform(-1800, 1400)
+        h = random.uniform(2400, 3800); tilt = random.uniform(-8, 8)
+        stems = _join(stems, _stem(x, y, h, 70, tilt))
+        z = 60 + h * random.uniform(0.45, 0.8); side = random.choice((-1, 1))
+        leaf = (cq.Workplane("XY").box(90, 700, 20).translate((x, y + side * 330, z))
+                .rotate((x, y, z), (1, 0, 0), side * 25))
+        leaves = _join(leaves, leaf)
+        if i % 4 == 0:
+            plumes = _join(plumes, cq.Workplane("XY").rect(160, 160).workplane(offset=600).rect(20, 20).loft()
+                           .translate((x, y, 60 + h)))
+    parts += [(stems, MARRAM), (leaves, GRASS), (plumes, REED_HEAD)]
+    return "f", "8400 x 5000 x 4400mm (tiles)", parts
+
+def f03_cattail():
+    """Cattails (Typha): flat green blades, and brown cigar heads on stalks."""
+    from .palette import MUDWET
+    import random; random.seed(37)
+    parts = [(_fringe_mat(), MOSS)]
+    blades = stalks = heads = None
+    for i in range(60):
+        x = random.uniform(-4000, 4000); y = random.uniform(-2200, 1800)
+        h = random.uniform(1000, 1900); tilt = random.uniform(-14, 14)
+        blades = _join(blades, (cq.Workplane("XY").rect(70, 18).extrude(h).translate((x, y, 60))
+                                .rotate((x, y, 60), (1, 0, 0), tilt)))
+        if i % 3 == 0:
+            sh = h + random.uniform(-100, 250)
+            stalks = _join(stalks, _stem(x + 60, y, sh, 30, 0))
+            heads = _join(heads, cq.Workplane("XY").box(90, 90, 300).translate((x + 60, y, 60 + sh - 260)))
+    parts += [(blades, GRASS), (stalks, REED), (heads, MUDWET)]
+    return "f", "8400 x 5000 x 2200mm (tiles)", parts
+
+def f03_papyrus():
+    """Papyrus: bare green stems, each crowned with a flat umbel."""
+    from .palette import HEDGE
+    import random; random.seed(41)
+    parts = [(_fringe_mat(), MOSS)]
+    stems = umbels = None
+    for i in range(32):
+        x = random.uniform(-4000, 4000); y = random.uniform(-1800, 1500)
+        h = random.uniform(1500, 2700); tilt = random.uniform(-10, 10)
+        stems = _join(stems, _stem(x, y, h, 45, tilt))
+        umbel = (cq.Workplane("XY").rect(60, 60).workplane(offset=260).rect(620, 620).loft()
+                 .translate((x, y, 60 + h - 40)))
+        if abs(tilt) > 4:
+            umbel = umbel.rotate((x, y, 60), (1, 0, 0), tilt)
+        umbels = _join(umbels, umbel)
+    parts += [(stems, GRASS), (umbels, HEDGE)]
+    return "f", "8400 x 5000 x 3000mm (tiles)", parts
+
+def f03_tussock():
+    """Tussock sedge (Lomandra, Carex): low fountains of fine leaves, sage
+    and straw, in clumps along the water. Each clump is three crossed fans
+    with a ragged, spiky top edge."""
+    from .palette import MARRAM
+    import math, random; random.seed(43)
+    parts = [(_fringe_mat(), MOSS)]
+    sage, straw = [], []
+    for i in range(18):
+        x = random.uniform(-3500, 3500); y = random.uniform(-1900, 1500)
+        h = random.uniform(600, 1100); w = random.uniform(450, 700)
+        spikes = [(0, 0), (-w, h * 0.75), (-w * 0.35, h * 0.8), (0, h), (w * 0.35, h * 0.8), (w, h * 0.75)]
+        turn = random.uniform(0, 60)
+        for k in range(3):
+            fan = (cq.Workplane("XZ").polyline(spikes).close().extrude(20).translate((0, 10, 0))
+                   .rotate((0, 0, 0), (0, 0, 1), turn + k * 60).translate((x, y, 40)).val())
+            (straw if i % 3 == 0 else sage).append(fan)
+    # A compound, not a union: crossed fans fused cut each other into slivers.
+    parts += [(cq.Compound.makeCompound(sage), MARRAM), (cq.Compound.makeCompound(straw), REED)]
+    return "f", "8400 x 5000 x 1200mm (tiles)", parts
+
+
+# ---------------------------------------------------------------------------
+# `garden-boundaries` — what stands between a riverside home and the water,
+# by region (src/lib/scenery/gardenBoundaries.ts). One 6 m tile each, along
+# X, in the tier's own swatches.
+# ---------------------------------------------------------------------------
+
+def f51():  # clipped garden hedge 6x0.8x1.3
+    p = []
+    body = cq.Workplane("XY").box(6000, 800, 1300).edges("|X").chamfer(220).translate((0, 0, 650))
+    p.append((body, "#3E6B32"))
+    # A darker crown along the top: clipped hedges are lit on the top, shaded beneath.
+    p.append((box(5960, 520, 120, (0, 0, 1240)), "#3a5238"))
+    return "f", "6000 x 800 x 1300mm (tiles)", p
+
+
+def f52():  # white picket fence 6x0.1x1.0
+    p = []
+    for xo in (-2950, 0, 2950):
+        p.append((box(100, 100, 1050, (xo, 0, 525)), "#F2F2F0"))
+    for z in (300, 750):
+        p.append((box(6000, 30, 90, (0, 30, z)), "#F2F2F0"))
+    for i in range(24):
+        x = -2875 + i * 250
+        picket = cq.Workplane("XZ").polyline([(-40, 80), (40, 80), (40, 880), (0, 980), (-40, 880)]).close().extrude(-22).translate((x, 45, 0))
+        p.append((picket.val(), "#F2F2F0"))
+    return "f", "6000 x 100 x 1050mm (tiles)", p
+
+
+def f53():  # rendered garden wall with stone coping 6x0.4x1.1
+    p = []
+    p.append((box(6000, 300, 950, (0, 0, 475)), "#d8d4cc"))
+    p.append((box(6000, 400, 120, (0, 0, 1010)), "#a89e8e"))
+    for xo in (-2850, 2850):
+        p.append((box(400, 400, 1150, (xo, 0, 575)), "#a89e8e"))
+    return "f", "6000 x 400 x 1150mm (tiles)", p
+
+
+def f54():  # timber paling fence 6x0.1x1.8
+    p = []
+    p.append((box(6000, 40, 1700, (0, 30, 950)), "#8B7355"))
+    for xo in (-2950, 0, 2950):
+        p.append((box(100, 100, 1850, (xo, -40, 925)), "#6e5a42"))
+    for z in (400, 1500):
+        p.append((box(6000, 50, 90, (0, -15, z)), "#6e5a42"))
+    return "f", "6000 x 100 x 1850mm (tiles)", p

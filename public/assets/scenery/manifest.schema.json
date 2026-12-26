@@ -117,14 +117,14 @@
       }
     },
     "far": {
-      "description": "The far tree rung (#1184 FR1): a ~26-triangle crown + trunk baked by `scripts/build-scenery-far.mjs` beside a tier-e tree, drawn from where the mesh fades out to 1 500 m (medium) / 2 000 m (high, extra-high).",
+      "description": "The far tree rung (#1184 FR1): a ~26-triangle crown + trunk baked by `scripts/build-scenery-far.mjs` beside a tier-e tree, drawn from where the mesh fades out to 1 500 m (medium) / 2 000 m (high, extra-high). A tier-f treeline strip's (`treeline-far`) is a row of crowns, one per 8 m; an OSM building's (`building-far`) its walls and roof.",
       "type": "object",
       "required": ["path", "bytes", "triangles"],
       "additionalProperties": false,
       "properties": {
         "path": {
           "type": "string",
-          "pattern": "^assets/scenery/tier-e/[a-z0-9-]+\\.far\\.glb$"
+          "pattern": "^assets/scenery/tier-(d-osm|[ef])/[a-z0-9-]+\\.far\\.glb$"
         },
         "bytes": { "type": "integer", "minimum": 1 },
         "triangles": { "type": "integer", "minimum": 1 }

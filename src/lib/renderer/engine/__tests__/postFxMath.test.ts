@@ -9,6 +9,10 @@ import {
   vignette,
   type Lut3D,
 } from '../postFxMath';
+import { bloomPyramid } from '../postFxMath';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
 
 const neutralLut: Lut3D = { pixels: buildNeutralLutPixels(32), size: 32 };
 
@@ -105,5 +109,140 @@ describe('postFxMath', () => {
   it('gtaoLite returns 1 on a flat depth plane (AC5 negative)', () => {
     const ao = gtaoLite(() => 0.5, 0.5);
     expect(ao).toBeCloseTo(1, 4);
+  });
+});
+
+describe('low-sun-lift', () => {
+  it('lifts a low sun on a tier that does not meter, and nothing else', async () => {
+    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
+    expect(LOW_SUN_LIFT_EV).toBeCloseTo(0.35);
+    expect(lowSunLiftEv(8, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // golden
+    expect(lowSunLiftEv(2, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // dusk
+    expect(lowSunLiftEv(55, false)).toBe(0); // midday
+    expect(lowSunLiftEv(40, false)).toBe(0); // overcast
+    expect(lowSunLiftEv(8, true)).toBe(0); // high meters already
+  });
+
+  it('law: never negative, never past the cap, and a lower sun is never lifted less', async () => {
+    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
+    const fc = (await import('fast-check')).default;
+    fc.assert(
+      fc.property(fc.double({ min: -10, max: 90, noNaN: true }), fc.double({ min: -10, max: 90, noNaN: true }), (a, b) => {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        expect(lowSunLiftEv(lo, false)).toBeGreaterThanOrEqual(lowSunLiftEv(hi, false));
+        expect(lowSunLiftEv(a, false)).toBeGreaterThanOrEqual(0);
+        expect(lowSunLiftEv(a, false)).toBeLessThanOrEqual(LOW_SUN_LIFT_EV);
+      }),
+    );
+  });
+});
+
+describe('exposure key under water-body', () => {
+  it('keeps the authored key without water-body', async () => {
+    const { exposureKeyFor, EXPOSURE_KEY } = await import('../postFxMath');
+    expect(exposureKeyFor(undefined)).toBe(EXPOSURE_KEY);
+    expect(exposureKeyFor({ 'water-body': false })).toBe(EXPOSURE_KEY);
+  });
+
+  it('follows the darker natural water down: less lift than the old key', async () => {
+    const { exposureKeyFor, EXPOSURE_KEY, WATER_BODY_KEY_SCALE, autoExposureScale } = await import('../postFxMath');
+    expect(exposureKeyFor({ 'water-body': true })).toBeCloseTo(EXPOSURE_KEY * WATER_BODY_KEY_SCALE, 9);
+    expect(WATER_BODY_KEY_SCALE).toBeGreaterThan(0.44);
+    expect(WATER_BODY_KEY_SCALE).toBeLessThan(1);
+    // A lower key asks for less lift: on the darker scene the meter now
+    // lifts less than it did, toward the plain engine's exposure.
+    const darker = EXPOSURE_KEY * 0.44;
+    expect(exposureKeyFor({ 'water-body': true }) / darker).toBeLessThan(EXPOSURE_KEY / darker);
+    expect(autoExposureScale(darker)).toBeGreaterThan(1);
+  });
+});
+
+// `low-sun-lift` — the lift is for the dark water a phone looks down at; a
+// flat exposure bias also pushed the bright golden sky into the tone curve's
+// shoulder, where it went grey (reports/gfx/gl7: sky chroma 8.8 -> 0.6).
+// The lift is weighted by the pixel's luminance: whole in the shadows, none
+// in the highlights, and the tone stays monotonic.
+describe('shadow lift (low-sun-lift)', async () => {
+  const fc = (await import('fast-check')).default;
+  const { shadowLiftScale, SHADOW_LIFT_KNEE } = await import('../postFxMath');
+
+  it('lifts black by the whole stops and leaves a highlight alone', () => {
+    expect(shadowLiftScale(0, 0.35)).toBeCloseTo(2 ** 0.35, 9);
+    expect(shadowLiftScale(SHADOW_LIFT_KNEE.to, 0.35)).toBe(1);
+    expect(shadowLiftScale(4, 0.35)).toBe(1);
+    expect(shadowLiftScale(0.05, 0)).toBe(1);
+  });
+
+  it('keeps the tone monotonic: a brighter pixel never ends darker', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 3, noNaN: true }), fc.double({ min: 0, max: 0.05, noNaN: true }), fc.double({ min: 0, max: 0.5, noNaN: true }), (l, dl, stops) => {
+        const a = l * shadowLiftScale(l, stops);
+        const b = (l + dl) * shadowLiftScale(l + dl, stops);
+        expect(b).toBeGreaterThanOrEqual(a - 1e-12);
+      }),
+    );
+  });
+});
+
+// `bloom-quarter` — the pyramid starts at a quarter of the frame: the first
+// down-pass's four bilinear taps cover a 4x4 box instead of point-sampling a
+// 2x2 one, one level fewer keeps the widest glow's reach, and the strength
+// takes back the copy the dropped level added (phone bloom 0.12-0.14 ms, pfx2).
+describe('bloomPyramid', () => {
+  it('is the half-resolution pyramid as before without the flag', () => {
+    expect(bloomPyramid(6, false)).toEqual({ firstDivisor: 2, firstTapScale: 1, levels: 6, strengthScale: 1 });
+  });
+
+  it('starts at a quarter with taps one texel out, a level fewer and the energy kept', () => {
+    const p = bloomPyramid(6, true);
+    expect(p).toEqual({ firstDivisor: 4, firstTapScale: 2, levels: 5, strengthScale: 6 / 5 });
+    // The smallest level is the same size as before: the glow reaches as far.
+    expect(p.firstDivisor * 2 ** (p.levels - 1)).toBe(2 * 2 ** 5);
+  });
+
+  it('reaches the down shader and postFx, which size the first level by it', () => {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const shader = fs.readFileSync(path.join(dir, '../../passes/bloomDown.wgsl'), 'utf8');
+    expect(shader).toContain('vec2<f32>(0.5, 0.5) * max(uBloom.tapScale, 1.0) / dims');
+    const post = fs.readFileSync(path.join(dir, '../postFx.ts'), 'utf8');
+    expect(post).toContain("const d = i === 0 ? pyramid.firstDivisor : 2;");
+    expect(post).toContain('b[3] = bright ? pyramid.firstTapScale : 1;');
+  });
+
+  it('keeps at least two levels', () => {
+    expect(bloomPyramid(2, true).levels).toBe(2);
+  });
+});
+
+describe('gradeContrastScale (grade-contrast)', () => {
+  it('leaves middle grey, black and every pixel at strength 0 alone', async () => {
+    const { gradeContrastScale, GRADE_PIVOT } = await import('../postFxMath');
+    expect(gradeContrastScale(GRADE_PIVOT, 0.15)).toBeCloseTo(1, 9);
+    expect(gradeContrastScale(0.05, 0)).toBe(1);
+    expect(gradeContrastScale(0, 0.15)).toBe(1);
+  });
+
+  it('darkens below middle grey and brightens above it, keeping the order of luminances', async () => {
+    const fc = (await import('fast-check')).default;
+    const { gradeContrastScale, GRADE_PIVOT } = await import('../postFxMath');
+    fc.assert(
+      fc.property(fc.double({ min: 1e-3, max: 8, noNaN: true }), fc.double({ min: 1e-3, max: 8, noNaN: true }), fc.double({ min: 0.01, max: 0.4, noNaN: true }), (a, b, k) => {
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        if (lo < GRADE_PIVOT) expect(gradeContrastScale(lo, k)).toBeLessThanOrEqual(1);
+        if (lo > GRADE_PIVOT) expect(gradeContrastScale(lo, k)).toBeGreaterThanOrEqual(1);
+        expect(lo * gradeContrastScale(lo, k)).toBeLessThanOrEqual(hi * gradeContrastScale(hi, k) + 1e-12);
+      }),
+    );
+  });
+});
+
+describe('gradeContrastFor (grade-contrast)', () => {
+  it('gives the strength only with the flag on', async () => {
+    const { gradeContrastFor, GRADE_CONTRAST } = await import('../postFxMath');
+    expect(gradeContrastFor(undefined)).toBe(0);
+    expect(gradeContrastFor({ 'grade-contrast': false })).toBe(0);
+    expect(gradeContrastFor({ 'grade-contrast': true })).toBe(GRADE_CONTRAST);
+    expect(GRADE_CONTRAST).toBeGreaterThan(0);
   });
 });

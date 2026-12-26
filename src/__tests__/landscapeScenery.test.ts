@@ -94,3 +94,19 @@ describe('coastLandSide (#764 FR6)', () => {
     expect(coastLandSide(landscape([coast([[300, 3000], [300, -3000]])]), [[0, 0, 0], [0, 0, 0]])).toBeUndefined();
   });
 });
+
+// `shore-treeline` — the lakes' far shores join the treelines only on the flag.
+describe('landscapeScenery with shore treelines', () => {
+  const turned = (half: number): ScenePoint[] =>
+    square(0, 0, half).map(([x, z]) => [x * Math.cos(0.15) - z * Math.sin(0.15), x * Math.sin(0.15) + z * Math.cos(0.15)] as ScenePoint);
+
+  it('adds strips along a lake\'s far shores with the flag, none without', () => {
+    const lake = [turned(600)];
+    const off = landscapeScenery(landscape([]), CURVE, 'medium', lake)!;
+    const on = landscapeScenery(landscape([]), CURVE, 'medium', lake, true)!;
+    expect(off.treelines).toHaveLength(0);
+    expect(on.treelines.length).toBeGreaterThan(0);
+    expect(on.summary.treelineInstances).toBe(on.treelines.length);
+    expect(on.treelines.length).toBeLessThanOrEqual(Math.round(TREELINE_BUDGET.medium * 0.5));
+  });
+});

@@ -8,8 +8,30 @@
  * kept when the tier's budget (FR8) is smaller than the woods ask for.
  */
 import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
+import { visitNearSegments } from './courseIndex';
 
 export const TREELINE_MODEL_ID = 'f45-treeline-strip';
+
+/**
+ * `treeline-variants` — the card strip's other two (scripts/build-treeline-cards.mjs:
+ * a taller, raggeder edge and a lower one with gaps), served only from
+ * `backdrop/treeline-cards/`. Same extent and rungs as the first.
+ */
+export const TREELINE_VARIANT_IDS = [`${TREELINE_MODEL_ID}-b`, `${TREELINE_MODEL_ID}-c`] as const;
+
+/** `treeline-variants` — the strip a variant stands in for (its footprint, rungs and draw distances); any other id itself. */
+export const treelineBaseId = (id: string): string =>
+  TREELINE_VARIANT_IDS.some((v) => v === id) ? TREELINE_MODEL_ID : id;
+
+/**
+ * `treeline-variants` — the strip that stands at (x, z): one of the three,
+ * by position, so a far shore is not one 100 m run repeated. Pure.
+ */
+export const treelineVariantAt = (x: number, z: number): string => {
+  const s = Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233) * 43758.5453;
+  const k = Math.floor((s - Math.floor(s)) * 3);
+  return k === 0 ? TREELINE_MODEL_ID : TREELINE_VARIANT_IDS[k - 1] ?? TREELINE_MODEL_ID;
+};
 /** The strip's authored length along its local X, metres. */
 export const TREELINE_STRIP_M = 100;
 /** A last piece shorter than this along a chain gets no strip of its own. */
@@ -48,10 +70,16 @@ export const signedArea = (ring: ScenePoint[]): number => {
   return sum / 2;
 };
 
-export const nearestOnCourse = (course: ScenePoint[], x: number, z: number): { point: ScenePoint; distance: number } => {
+/**
+ * The course point nearest (x, z). Visits only the segments near it
+ * (`visitNearSegments`, #729 FR6); the first strict minimum, as a scan of
+ * every segment finds it.
+ */
+export const nearestOnCourse = (course: readonly ScenePoint[], x: number, z: number): { point: ScenePoint; distance: number } => {
   let best: ScenePoint = course[0]!;
   let bestD = Infinity;
-  for (let i = 0; i < course.length; i += 1) {
+  let bestI = -1;
+  visitNearSegments(course, x, z, (i) => {
     const a = course[i];
     const b = course[Math.min(i + 1, course.length - 1)];
     const dx = b![0] - a![0];
@@ -61,11 +89,13 @@ export const nearestOnCourse = (course: ScenePoint[], x: number, z: number): { p
     const px = a![0] + t * dx;
     const pz = a![1] + t * dz;
     const d = Math.hypot(x - px, z - pz);
-    if (d < bestD) {
+    if (d < bestD || (d === bestD && i < bestI)) {
       bestD = d;
+      bestI = i;
       best = [px, pz];
     }
-  }
+    return bestD;
+  });
   return { point: best, distance: bestD };
 };
 
@@ -124,10 +154,17 @@ export const stripsOnFacingEdges = (
   open: ScenePoint[],
   course: ScenePoint[],
   layout: StripLayout = TREELINE_LAYOUT,
+  /**
+   * `shore-treeline` — the course is inside the ring (a lake): an edge faces
+   * it from within, and its strips stand outside, on the land.
+   */
+  fromInside = false,
+  /** An edge that takes no strips, breaking its chain (a lake's clip edge). */
+  skipEdge: (a: ScenePoint, b: ScenePoint) => boolean = () => false,
 ): TreelineInstance[] => {
   const instances: TreelineInstance[] = [];
   if (open.length < 3 || course.length === 0) return instances;
-  const ccw = signedArea(open) > 0;
+  const ccw = (signedArea(open) > 0) !== fromInside;
 
   // Each edge, with its inward unit normal, and whether it faces the course.
   const edges = open.map((a, i) => {
@@ -140,7 +177,7 @@ export const stripsOnFacingEdges = (
     const mx = (a[0] + b![0]) / 2;
     const mz = (a[1] + b![1]) / 2;
     const c = nearestOnCourse(course, mx, mz).point;
-    const faces = out[0] * (c[0] - mx) + out[1] * (c[1] - mz) > 0;
+    const faces = out[0] * (c[0] - mx) + out[1] * (c[1] - mz) > 0 && !skipEdge(a, b!);
     return { a, b: b!, inward: [-out[0], -out[1]] as ScenePoint, faces };
   });
 
@@ -184,4 +221,76 @@ export const planTreelines = (
 
   instances.sort((p, q) => p.distance - q.distance);
   return { instances: instances.slice(0, Math.max(0, maxInstances)), woodlandPolygons: woods.length };
+};
+
+// ---------------------------------------------------------------------------
+// `shore-treeline` — the far shores of a lake course
+// ---------------------------------------------------------------------------
+
+/** Nearer than this the route's own bank dressing lines the shore. */
+export const SHORE_TREELINE_MIN_M = 250;
+/** How far up the land from the waterline a strip's centre stands. */
+export const SHORE_TREELINE_SETBACK_M = 8;
+/** Resident shore strips, as a share of the tier's treeline budget. */
+export const SHORE_TREELINE_BUDGET_SHARE = 0.5;
+const SHORE_LAYOUT: StripLayout = { stripM: TREELINE_STRIP_M, minPieceM: TREELINE_MIN_PIECE_M, insetM: SHORE_TREELINE_SETBACK_M };
+/** Metres within which a coordinate counts as on an axis or a bound. */
+const CLIP_EPSILON_M = 1e-3;
+
+const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]!;
+    const [xj, zj] = ring[j]!;
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+  }
+  return hit;
+};
+
+const openRing = (ring: ScenePoint[]): ScenePoint[] => {
+  const last = ring[ring.length - 1];
+  return ring.length > 1 && last![0] === ring[0]![0] && last![1] === ring[0]![1] ? ring.slice(0, -1) : ring;
+};
+
+/**
+ * Treeline strips along the shores of the lakes a course is rowed on: the
+ * edges that face the course from across the water, `SHORE_TREELINE_MIN_M`
+ * to `TREELINE_REACH_M` away, set back onto the land. None where the land
+ * side is water too (lakes that meet), inside a mapped wood (its own
+ * treeline lines it), or along an edge the lake was clipped at: clipping to
+ * the route's box leaves edges exactly north-south or east-west on the
+ * bounds of all the lakes together (`ringToSceneXZ` is linear in each axis),
+ * which are open water. Nearest first, at most `maxInstances`.
+ */
+export const planShoreTreelines = (
+  lakes: ScenePoint[][],
+  course: ScenePoint[],
+  features: LandCoverFeature[],
+  maxInstances = Math.round(TREELINE_BUDGET_MEDIUM * SHORE_TREELINE_BUDGET_SHARE),
+): TreelineInstance[] => {
+  const rings = lakes.map(openRing).filter((r) => r.length >= 3);
+  if (rings.length === 0 || course.length === 0) return [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const ring of rings) {
+    for (const [x, z] of ring) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+  }
+  const on = (v: number, bound: number) => Math.abs(v - bound) < CLIP_EPSILON_M;
+  const clipEdge = (a: ScenePoint, b: ScenePoint) =>
+    (Math.abs(a[0] - b[0]) < CLIP_EPSILON_M && (on(a[0], minX) || on(a[0], maxX)))
+    || (Math.abs(a[1] - b[1]) < CLIP_EPSILON_M && (on(a[1], minZ) || on(a[1], maxZ)));
+  const woods = features.filter((f) => f.shape === 'polygon' && WOODLAND.has(f.kind)).map((f) => openRing(f.points));
+  const out: TreelineInstance[] = [];
+  for (const ring of rings) {
+    for (const strip of stripsOnFacingEdges(ring, course, SHORE_LAYOUT, true, clipEdge)) {
+      if (strip.distance < SHORE_TREELINE_MIN_M || strip.distance > TREELINE_REACH_M) continue;
+      if (rings.some((r) => insideRing(r, strip.x, strip.z))) continue;
+      if (woods.some((w) => insideRing(w, strip.x, strip.z))) continue;
+      out.push(strip);
+    }
+  }
+  out.sort((p, q) => p.distance - q.distance);
+  return out.slice(0, Math.max(0, maxInstances));
 };

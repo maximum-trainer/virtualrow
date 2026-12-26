@@ -77,8 +77,27 @@ fn valueNoise(p: vec2<f32>) -> f32 {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// `sky-world` — the world ray through this pixel (as in `sky.wgsl`).
+fn viewRay(ndc: vec2<f32>) -> vec3<f32> {
+  let right = vec3<f32>(frame.view[0][0], frame.view[1][0], frame.view[2][0]);
+  let up = vec3<f32>(frame.view[0][1], frame.view[1][1], frame.view[2][1]);
+  let back = vec3<f32>(frame.view[0][2], frame.view[1][2], frame.view[2][2]);
+  return normalize(right * (ndc.x / frame.proj[0][0]) + up * (ndc.y / frame.proj[1][1]) - back);
+}
+
+// `sky-world` — the deck itself is `WORLD_CLOUDS_WGSL` (shared with the
+// water, which mirrors it).
+fn worldClouds(ndc: vec2<f32>) -> vec4<f32> {
+  // `sky-offcentre-ray` — with the projection's off-centre shift, as the sky's.
+  return worldCloudsToward(viewRay(select(ndc, ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]), SKY_OFFCENTRE_RAY)), frame.camPos, frame.wind.xy, frame.time);
+}
+
 @fragment
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
+  // `sky-world` — the clouds lie on a deck in the world, not on the screen.
+  if (SKY_WORLD) {
+    return worldClouds(in.ndc);
+  }
   // Push samples toward the horizon in Y so clouds thin out near the top.
   // ndc.y goes -1 (bottom) → +1 (top); we only render clouds for y > 0.
   let altitude = clamp(in.ndc.y, 0.0, 1.0);

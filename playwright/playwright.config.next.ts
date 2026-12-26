@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import ciConfig from './playwright.config.ci';
-import { ENDURANCE_SPEC, HEAVY_SPEC, RESPONSIVE_SPEC, VISUAL_SPEC } from './viewports';
+import { ENDURANCE_SPEC, GFX_SPEC, HEAVY_SPEC, RESPONSIVE_SPEC, VISUAL_SPEC } from './viewports';
 
 // #542 AC2 — Playwright config for the `next/svelte-webgpu` branch's CI.
 //
@@ -126,7 +126,7 @@ const EXTRA_IGNORE = [
 // Compose the usual responsive matrix's `default`-project ignore list with
 // EXTRA_IGNORE. The viewport projects (phone-portrait, …) only match the
 // one responsive spec, so leave them as-is.
-const DEFAULT_IGNORE = [RESPONSIVE_SPEC, ENDURANCE_SPEC, HEAVY_SPEC, VISUAL_SPEC, ...EXTRA_IGNORE];
+const DEFAULT_IGNORE = [RESPONSIVE_SPEC, ENDURANCE_SPEC, HEAVY_SPEC, VISUAL_SPEC, GFX_SPEC, ...EXTRA_IGNORE];
 
 // Responsive specs mount the workout scene via `expectSceneAlive`, so they're
 // off this job too. Drop the per-viewport projects — the shards job runs the

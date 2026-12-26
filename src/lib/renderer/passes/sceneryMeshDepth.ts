@@ -12,6 +12,13 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 
 export interface SceneryMeshDepthPipeline {
   pipeline: GPURenderPipeline;
+  /**
+   * `foliage-cards` — the same depth write for a mesh with leaf cards, which
+   * drops the texels its albedo's alpha cuts away (group 2: that texture).
+   */
+  cutoutPipeline: GPURenderPipeline;
+  textureLayout: GPUBindGroupLayout;
+  sampler: GPUSampler;
   cascadeLayout: GPUBindGroupLayout;
   meshLayout: GPUBindGroupLayout;
   dispose(): void;
@@ -51,9 +58,40 @@ export const createSceneryMeshDepthPipeline = async (
     primitive: { topology: 'triangle-list', cullMode: 'back' },
     depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth32float' },
   });
+  const textureLayout = device.createBindGroupLayout({
+    label: 'sceneryMeshDepth:cutout',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+    ],
+  });
+  const cutoutPipeline = await renderPipelineAsync(device, {
+    label: 'sceneryMeshDepth-cutout',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [cascadeLayout, meshLayout, textureLayout] }),
+    vertex: {
+      module,
+      entryPoint: 'vs_cutout',
+      buffers: [
+        { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+        { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
+      ],
+    },
+    fragment: { module, entryPoint: 'fs_cutout', targets: [] },
+    primitive: { topology: 'triangle-list', cullMode: 'back' },
+    depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth32float' },
+  });
+  const sampler = device.createSampler({
+    label: 'sceneryMeshDepth:cutout',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+  });
   let disposed = false;
   return {
     pipeline,
+    cutoutPipeline,
+    textureLayout,
+    sampler,
     cascadeLayout,
     meshLayout,
     dispose() {
@@ -86,4 +124,20 @@ export const createSceneryMeshDepthMeshBindGroup = (
     label,
     layout,
     entries: [{ binding: 0, resource: range ? { buffer: instanceBuffer, ...range } : { buffer: instanceBuffer } }],
+  });
+
+/** `foliage-cards` — group 2 of the cutout pipeline: the mesh's albedo (the leaf atlas). */
+export const createSceneryMeshDepthCutoutBindGroup = (
+  device: GPUDevice,
+  depth: Pick<SceneryMeshDepthPipeline, 'textureLayout' | 'sampler'>,
+  texture: GPUTexture,
+  label = 'sceneryMeshDepth:cutout',
+): GPUBindGroup =>
+  device.createBindGroup({
+    label,
+    layout: depth.textureLayout,
+    entries: [
+      { binding: 0, resource: texture.createView() },
+      { binding: 1, resource: depth.sampler },
+    ],
   });

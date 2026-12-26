@@ -18,8 +18,26 @@ struct CompositeUniforms {
   // #730 VP-12: stops added for the rower's conditions (a dim Dusk is
   // lifted a little). 0 at Midday and with no conditions.
   exposureBias: f32,
-  _pad1: f32,
+  // `taa-sharpen`: strength of the clamped sharpen on the resolved scene,
+  // 0 = off. Only set with TAA, whose blend of jittered frames softens a
+  // still frame a little.
+  sharpen: f32,
+  // `low-sun-lift`: stops added to the shadows only, weighted by luminance
+  // (SHADOW_LIFT_KNEE), so a bright sky keeps its colour. 0 = off.
+  shadowLift: f32,
+  // `grade-contrast`: the exponent added to a power curve on luminance
+  // about GRADE_PIVOT (middle grey). 0 = off.
+  contrast: f32,
+  // Rounds the struct to 48 bytes; unused.
+  reserved1: f32,
+  reserved2: f32,
 };
+
+// `low-sun-lift` — the lift is whole below .x (linear luminance before the
+// tone curve) and gone above .y. Mirrors `SHADOW_LIFT_KNEE` in postFxMath.ts.
+const SHADOW_LIFT_KNEE = vec2<f32>(0.08, 0.30);
+// `grade-contrast` — the curve's pivot. Mirrors `GRADE_PIVOT` in postFxMath.ts.
+const GRADE_PIVOT: f32 = 0.18;
 
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -67,6 +85,22 @@ fn sampleLut(c: vec3<f32>) -> vec3<f32> {
   let lo = textureSample(lut, samp, vec2<f32>(uLo, v)).rgb;
   let hi = textureSample(lut, samp, vec2<f32>(uHi, v)).rgb;
   return mix(lo, hi, tz);
+}
+
+// `highlight-hue` — sampleLut clamps each channel to [0, 1]: a colour
+// brighter than 1 clipped toward white channel by channel and lost its
+// hue. Ease the brightest channel under 1 above the knee and scale the
+// others with it (CPU twin: postFxMath `highlightCompress`).
+const HIGHLIGHT_HUE: bool = false;
+const HIGHLIGHT_KNEE: f32 = 0.8;
+fn highlightCompress(c: vec3<f32>) -> vec3<f32> {
+  let m = max(max(c.r, c.g), c.b);
+  if (m <= HIGHLIGHT_KNEE) {
+    return c;
+  }
+  let room = 1.0 - HIGHLIGHT_KNEE;
+  let eased = HIGHLIGHT_KNEE + room * (1.0 - exp(-(m - HIGHLIGHT_KNEE) / room));
+  return c * (eased / m);
 }
 
 fn acesFilmic(x: vec3<f32>) -> vec3<f32> {
@@ -139,7 +173,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let sR = textureSample(scene, samp, in.uv + caShift).r;
   let sG = textureSample(scene, samp, in.uv).g;
   let sB = textureSample(scene, samp, in.uv - caShift).b;
-  let s = vec3<f32>(sR, sG, sB);
+  var s = vec3<f32>(sR, sG, sB);
+  if (u.sharpen > 0.0) {
+    // Unsharp mask on a five-tap cross, clamped to the cross's own min and
+    // max: detail gains contrast, and an edge cannot overshoot into a halo.
+    // HDR-safe, since nothing leaves the range the neighbours already span.
+    let t = 1.0 / vec2<f32>(textureDimensions(scene));
+    let n = textureSampleLevel(scene, samp, in.uv + vec2<f32>(0.0, -t.y), 0.0).rgb;
+    let so = textureSampleLevel(scene, samp, in.uv + vec2<f32>(0.0, t.y), 0.0).rgb;
+    let e = textureSampleLevel(scene, samp, in.uv + vec2<f32>(t.x, 0.0), 0.0).rgb;
+    let w = textureSampleLevel(scene, samp, in.uv + vec2<f32>(-t.x, 0.0), 0.0).rgb;
+    let lo = min(min(min(n, so), min(e, w)), s);
+    let hi = max(max(max(n, so), max(e, w)), s);
+    let sharpened = s + u.sharpen * (s - (n + so + e + w) * 0.25);
+    s = clamp(sharpened, lo, hi);
+  }
   // #574 lens-dirt: modulate the bloom by a procedural dirt pattern.
   let bl = textureSample(bloom, samp, in.uv).rgb * lensDirtMul(in.uv);
   var combined = s + bl * u.bloomStrength;
@@ -163,7 +211,18 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (u.exposureBias != 0.0) {
     combined = combined * exp2(u.exposureBias);
   }
-  let graded = sampleLut(combined);
+  if (u.shadowLift != 0.0) {
+    combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));
+  }
+  if (u.contrast != 0.0) {
+    // Luminance only: the three channels scale together, so hue and
+    // saturation stay where they are.
+    let lum = dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722));
+    if (lum > 0.0) {
+      combined = combined * pow(lum / GRADE_PIVOT, u.contrast);
+    }
+  }
+  let graded = sampleLut(select(combined, highlightCompress(combined), HIGHLIGHT_HUE));
   let v = vignetteStrength(in.uv);
   let dimmed = graded * v;
   let tm = acesFilmic(dimmed);

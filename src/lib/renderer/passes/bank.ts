@@ -1,5 +1,8 @@
 /// <reference types="@webgpu/types" />
 
+import { GROUND_DETAIL_GAIN, GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN } from '../../scenery/groundDetail';
+import { loadGroundDetail as loadGroundDetailTexture } from '../engine/groundDetailLoader';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import { basinsForCurve } from '../plan/basinFootprint';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
@@ -13,7 +16,7 @@ import {
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
 import { buildGroundPlane } from '../plan/groundPlane';
-import { buildBankStrips, indexUpload } from '../plan/bankStrip';
+import { BANK_LIP_METRES, buildBankStrips, indexUpload } from '../plan/bankStrip';
 import type { LakeOutline, WaterFootprint } from '../plan/waterFootprint';
 import { buildLakeShore } from '../plan/lakeShore';
 import type { WaterEdges } from '../plan/waterStrip';
@@ -49,8 +52,23 @@ export interface BankGrassConfig {
   tileSize?: number;
 }
 
+/** The WGSL constants the `bank-detail` and `bank-fringe` flags compile to in `bank.wgsl`. */
+export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n` +
+  `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n` +
+  `const GROUND_PHOTO: bool = ${graphics?.['ground-photo'] === true};\n` +
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
+  `const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};\n` +
+  `const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};\n` +
+  `const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};\n` +
+  `const GROUND_GAIN: f32 = ${GROUND_DETAIL_GAIN};\n`;
+
 export interface BankPassOptions {
   device: GPUDevice;
+  /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
+  graphics?: GraphicsFeatureFlags | undefined;
+  /** `ground-photo` — loads the detail map; default `loadGroundDetail` (a test seam). */
+  loadGroundDetail?: ((device: GPUDevice) => Promise<GPUTexture | null>) | undefined;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
   /** #730 VP-12 — the conditions lighting block (`packFrameLighting`). */
@@ -93,6 +111,8 @@ export interface BankPassOptions {
   landCover?: LandCoverMask | null | undefined;
   /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
   season?: number;
+  /** `ground-climate` — the route's summer dryness (0 lush .. 1 straw), `groundDrynessFor`; 0 when absent. */
+  dryness?: number;
   /**
    * Draw the land beyond the strips from its own pass, {@link BankPass.groundPass},
    * after the water and only where nothing nearer was drawn. Drawn first, as
@@ -168,10 +188,13 @@ export const createBankPass = async ({
   lakeShoreOnWater,
   landCover,
   season = 1,
+  dryness = 0,
   groundLast = false,
+  graphics,
+  loadGroundDetail = loadGroundDetailTexture,
 }: BankPassOptions): Promise<BankPass> => {
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
+  const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
     + bankBiomeWgsl() + bankShoreWgsl() + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
@@ -298,14 +321,15 @@ export const createBankPass = async ({
   // #591-fu P0b: shared grass+earth albedo atlas (left half grass, right
   // half earth). One tile per pass, `rgba8unorm-srgb`. Sampled twice in the
   // fragment and mixed by shore distance.
-  const bankAtlasPixels = paintBankAtlas();
+  // `bank-atlas-soft` — smooth, seamless tiles instead of hard 1.2 m tone blocks.
+  const bankAtlasPixels = paintBankAtlas(undefined, graphics?.['bank-atlas-soft'] === true);
   // strength, tileMetres, pad, pad, then the grass half's linear-space mean
   // (the far ground's stand-in for the tile, which has no mips).
   const grassMean = meanLinearGrass(bankAtlasPixels);
   device.queue.writeBuffer(
     grassUniforms,
     0,
-    new Float32Array([grassStrength, grassTileMetres, season, 0, grassMean[0], grassMean[1], grassMean[2], 0]),
+    new Float32Array([grassStrength, grassTileMetres, season, dryness, grassMean[0], grassMean[1], grassMean[2], 0]),
   );
   const bankAtlasTexture = device.createTexture({
     label: 'bank-atlas',
@@ -344,17 +368,33 @@ export const createBankPass = async ({
   );
   device.queue.writeBuffer(grassUniforms, LAND_COVER_MASK_OFFSET, packLandCoverUniform(landCover) as BufferSource);
 
-  const grassBindGroup = device.createBindGroup({
+  // `ground-photo` — the photo grain map, mipmapped and repeating. Until it
+  // loads (and always with the flag off) the bank atlas stands in: the
+  // shader's `GROUND_PHOTO` branch never reads it then.
+  const groundDetailSampler = device.createSampler({
+    label: 'bank-ground-detail-sampler',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+    maxAnisotropy: 4,
+  });
+  const grassEntries = (detail: GPUTextureView): GPUBindGroupEntry[] => [
+    { binding: 0, resource: { buffer: grassUniforms } },
+    { binding: 1, resource: grassTexture.createView() },
+    { binding: 2, resource: grassSampler },
+    { binding: 3, resource: bankAtlasTexture.createView() },
+    { binding: 4, resource: bankAtlasSampler },
+    { binding: 5, resource: landCoverTexture.createView() },
+    { binding: 6, resource: detail },
+    { binding: 7, resource: groundDetailSampler },
+  ];
+  const standIn = bankAtlasTexture.createView();
+  let grassBindGroup = device.createBindGroup({
     label: 'bank-grass',
     layout: pipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
 
   const ground = buildGroundPlane();
@@ -389,24 +429,34 @@ export const createBankPass = async ({
       { binding: 2, resource: shadow.cmpSampler },
     ],
   });
-  const groundGrassBindGroup = device.createBindGroup({
+  let groundGrassBindGroup = device.createBindGroup({
     label: 'bank-ground-grass',
     layout: groundPipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
+  let groundDetailTexture: GPUTexture | null = null;
+  let detailDisposed = false;
+  if (graphics?.['ground-photo'] === true) {
+    void loadGroundDetail(device).then((texture) => {
+      if (!texture) return;
+      if (detailDisposed) {
+        texture.destroy();
+        return;
+      }
+      groundDetailTexture = texture;
+      const view = texture.createView();
+      grassBindGroup = device.createBindGroup({ label: 'bank-grass', layout: pipeline.getBindGroupLayout(2), entries: grassEntries(view) });
+      groundGrassBindGroup = device.createBindGroup({ label: 'bank-ground-grass', layout: groundPipeline.getBindGroupLayout(2), entries: grassEntries(view) });
+    }, () => undefined);
+  }
 
   const profileAt = profileForProgress ?? ((): SceneryProfile => 'fallback');
   const geom = buildBankStrips({
     curve, edgesForProgress, footprint, landSide, profileForProgress: profileAt, reliefForProgress,
     basins: basinsForCurve(curve ?? null, edgesForProgress ? { edgesForProgress } : {}),
     ...(shoreForProgress ? { shoreForProgress } : {}),
+    // `bank-lip` — a short face down into the water along the shore, for the water to mirror.
+    ...(graphics?.['bank-lip'] === true ? { lipMetres: BANK_LIP_METRES } : {}),
   });
   // #725 FR10 — the shoreline weights; all grass (zeros) without shore data.
   const shoreWeights = geom.shores ?? new Float32Array((geom.positions.length / 3) * SHORE_WEIGHTS);
@@ -594,6 +644,8 @@ export const createBankPass = async ({
       indexBuffer.destroy();
       grassTexture.destroy();
       grassUniforms.destroy();
+      detailDisposed = true;
+      groundDetailTexture?.destroy();
       bankAtlasTexture.destroy();
       landCoverTexture.destroy();
     },

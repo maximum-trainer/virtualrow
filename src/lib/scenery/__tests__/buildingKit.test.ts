@@ -12,7 +12,9 @@ import {
   applyMaxBuildingsPerSegment,
   buildingKitKeyForSpec,
   buildingSpecToKitInstance,
+  buildingSpecToKitInstances,
   buildingSpecsToSceneryGlbs,
+  courseDistance,
   HEIGHT_RATIO_MAX,
   HEIGHT_RATIO_MIN,
   longAxisYaw,
@@ -21,6 +23,8 @@ import {
   type BuildingSpec,
 } from '../buildingKit';
 import type { FootprintLookup } from '../sceneryFootprints';
+import { buildingStyleFor, regionalLookFor } from '../regionalBuildings';
+import { REPEAT_OVERLAP } from '../osmTerraces';
 import { kitMaterialFor, packKitMaterial } from '../buildingMaterials';
 import { buildingIdFor } from '../buildingPalette';
 import type { SceneryModelFootprint } from '../../utils/sceneryManifest';
@@ -47,6 +51,7 @@ const KIT_LOOKUP: FootprintLookup = (id) => {
     'd-osm-house-medium': fp(12, 9),
     'd-osm-church-large': fp(24, 16),
     'd-osm-apartments-large': fp(30, 15),
+    'd-osm-commercial-medium': fp(20, 14),
   };
   return map[id] ?? null;
 };
@@ -238,5 +243,212 @@ describe('OSM look on the kit pick (#1194 FR3)', () => {
     const brick = buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', material: 'brick' }, KIT_LOOKUP);
     expect(brick.instance.materialCode).toBe(packKitMaterial(kitMaterialFor({ profile: 'house', id: buildingIdFor({ x: 0, z: 0 }), material: 'brick' })));
     expect((brick.instance.materialCode! % 32) - 1).toBe(0);
+  });
+});
+
+// `osm-terraces`: a 21 x 6 m house footprint drew the 7 m kit house three
+// times as wide, its windows as slots. With the flag it is three houses in a
+// row, each at its own width; a footprint long in depth turns the row.
+describe('buildingSpecToKitInstance (osm-terraces)', () => {
+  const long = { x: 0, z: 0, halfWidth: 10.5, halfDepth: 3, height: 5.5, tagKind: 'house', yaw: 0.25 } satisfies BuildingSpec;
+
+  it('stands a row of the kit building in a long footprint, each house unstretched', () => {
+    const { assetId, instance } = buildingSpecToKitInstance(long, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3');
+    expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
+    expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
+    expect(instance.rotationY).toBe(0.25);
+  });
+
+  it('turns the row a quarter where the footprint is long in depth', () => {
+    const { assetId, instance } = buildingSpecToKitInstance({ ...long, halfWidth: 3, halfDepth: 10.5 }, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3');
+    expect(instance.rotationY).toBeCloseTo(0.25 + Math.PI / 2, 9);
+    expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
+    expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
+  });
+
+  it('stands two rows back to back where the footprint is deep as well', () => {
+    const { assetId, instance } = buildingSpecToKitInstance({ ...long, halfDepth: 6 }, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-house-small-x3-d2');
+    expect(instance.scaleXZ[1]).toBeCloseTo(6 / (3 * 2), 6);
+  });
+
+  it('keeps today\'s stretched model with the flag off, and for a kit building with no terraces', () => {
+    expect(buildingSpecToKitInstance(long, KIT_LOOKUP).assetId).toBe('d-osm-house-small');
+    expect(buildingSpecToKitInstance({ ...long, tagKind: 'church', height: 40 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-church-large');
+  });
+});
+
+// `osm-terraces` for the flat-roofed and shed kit buildings: no built row,
+// the kit building itself repeated, which is the same geometry. A 120 x 15 m
+// slab was one 30 m block drawn four times as wide.
+describe('buildingSpecToKitInstances (osm-terraces, repeated kit buildings)', () => {
+  const slab = { x: 100, z: 50, halfWidth: 60, halfDepth: 7.5, height: 26, tagKind: 'apartments', yaw: 0.4 } satisfies BuildingSpec;
+  const block = { ...slab, halfWidth: 30, halfDepth: 3, height: 12, tagKind: 'commercial' } satisfies BuildingSpec;
+
+  it('stands four of a block in a row along its long axis, each at its own width', () => {
+    const { assetId, instances } = buildingSpecToKitInstances(block, KIT_LOOKUP, { terraces: true });
+    expect(assetId).toBe('d-osm-commercial-medium');
+    expect(instances).toHaveLength(3);
+    const along: number[] = [];
+    for (const i of instances) {
+      // Each copy its share, and a little more so the walls meet (no crack of sky).
+      expect(i.scaleXZ[0]).toBeCloseTo((30 / (10 * 3)) * REPEAT_OVERLAP, 6);
+      expect(i.rotationY).toBe(0.4);
+      const dx = i.position[0] - 100;
+      const dz = i.position[2] - 50;
+      // On the model's x axis as the engine turns it: (cos r, -sin r).
+      expect(dx * Math.sin(0.4) + dz * Math.cos(0.4)).toBeCloseTo(0, 9);
+      along.push(dx * Math.cos(0.4) - dz * Math.sin(0.4));
+    }
+    expect(along.sort((a, b) => a - b).map((a) => Number(a.toFixed(6)))).toEqual([-20, 0, 20]);
+  });
+
+  it('stands at most two by two of a large-band building, each a thousand triangles and more', () => {
+    const { instances } = buildingSpecToKitInstances(slab, KIT_LOOKUP, { terraces: true });
+    expect(instances).toHaveLength(2);
+    for (const i of instances) expect(i.scaleXZ[0]).toBeCloseTo((60 / (15 * 2)) * REPEAT_OVERLAP, 6);
+  });
+
+  it('keeps one instance with the flag off, and the built rows for the kit buildings that have them', () => {
+    expect(buildingSpecToKitInstances(slab, KIT_LOOKUP).instances).toHaveLength(1);
+    const house = buildingSpecToKitInstances({ ...slab, halfWidth: 10.5, halfDepth: 3, height: 5.5, tagKind: 'house' }, KIT_LOOKUP, { terraces: true });
+    expect(house.assetId).toBe('d-osm-house-small-x3');
+    expect(house.instances).toHaveLength(1);
+  });
+
+  it('repeats the hipped three-storey block too, a row of hipped houses where one roof was stretched', () => {
+    const { assetId, instances } = buildingSpecToKitInstances(
+      { x: 0, z: 0, halfWidth: 28, halfDepth: 5, height: 13, tagKind: 'residential', yaw: 0 },
+      KIT_LOOKUP,
+      { terraces: true },
+    );
+    expect(assetId).toBe('d-osm-residential-medium');
+    expect(instances).toHaveLength(4);
+  });
+
+  it('groups the repeated instances under their kit building', () => {
+    const groups = buildingSpecsToSceneryGlbs([block], KIT_LOOKUP, { terraces: true });
+    expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);
+    expect(groups[0]!.instances).toHaveLength(3);
+  });
+});
+
+// `regional-buildings` — a house wears its region's wall and roof, carried
+// to the shader as packed multipliers (`regionalBuildings.ts`).
+describe('regional-buildings', () => {
+  const house: BuildingSpec = { x: 10, z: -40, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', id: 1234 };
+
+  it('gives a house its region look: the material code and both multipliers', () => {
+    const style = buildingStyleFor('oceanic');
+    const { instance } = buildingSpecToKitInstance(house, KIT_LOOKUP, { style });
+    const look = regionalLookFor({ style, profile: 'house', id: 1234, pitched: true });
+    expect(instance.regionPaint).toEqual([look.roofMul, look.wall]);
+    expect(look.wall).toBeGreaterThan(0);
+    expect(instance.materialCode).toBe(packKitMaterial(kitMaterialFor({ profile: 'house', id: 1234, material: look.facade, roofMaterial: look.roof })));
+  });
+
+  it('changes nothing without a style, nor for a shop', () => {
+    expect(buildingSpecToKitInstance(house, KIT_LOOKUP).instance.regionPaint).toBeUndefined();
+    const shop: BuildingSpec = { ...house, tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 };
+    expect(buildingSpecToKitInstance(shop, KIT_LOOKUP, { style: buildingStyleFor('oceanic') }).instance.regionPaint).toBeUndefined();
+  });
+
+  it('leaves a tagged colour to the osmTint path, and a large flat block its roof', () => {
+    const style = buildingStyleFor('continental');
+    const tagged = buildingSpecToKitInstance({ ...house, colour: 'yellow' }, KIT_LOOKUP, { style }).instance;
+    expect(tagged.regionPaint?.[1] ?? 0).toBe(0);
+    expect(tagged.osmTint).toBeDefined();
+    const block = buildingSpecToKitInstance({ ...house, tagKind: 'residential', height: 26, halfWidth: 9, halfDepth: 7 }, KIT_LOOKUP, { style }).instance;
+    expect(block.regionPaint?.[0] ?? 0).toBe(0);
+  });
+});
+
+// `building-variety` — neighbours of one kit model no longer stand as
+// clones: about half are turned end for end (the footprint is symmetric,
+// so only the chimney and door move), and an untagged height varies.
+describe('building-variety', () => {
+  const at = (i: number): BuildingSpec => ({ x: i * 13, z: -40, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', yaw: 0.3 });
+
+  it('turns about half end for end, in place, and varies untagged heights within ±12 %', () => {
+    const plain = Array.from({ length: 200 }, (_, i) => buildingSpecToKitInstance(at(i), KIT_LOOKUP).instance);
+    const varied = Array.from({ length: 200 }, (_, i) => buildingSpecToKitInstance(at(i), KIT_LOOKUP, { variety: true }).instance);
+    const turned = varied.filter((v, i) => Math.abs(v.rotationY - plain[i]!.rotationY - Math.PI) < 1e-9).length;
+    expect(turned).toBeGreaterThan(70);
+    expect(turned).toBeLessThan(130);
+    varied.forEach((v, i) => {
+      expect(v.position).toEqual(plain[i]!.position);
+      const d = (v.rotationY - plain[i]!.rotationY) % Math.PI;
+      expect(Math.min(Math.abs(d), Math.PI - Math.abs(d))).toBeLessThan(1e-9);
+      expect(v.scaleY / plain[i]!.scaleY).toBeGreaterThanOrEqual(0.88 - 1e-9);
+      expect(v.scaleY / plain[i]!.scaleY).toBeLessThanOrEqual(1.12 + 1e-9);
+    });
+    expect(new Set(varied.map((v) => v.scaleY.toFixed(3))).size).toBeGreaterThan(10);
+  });
+
+  it('keeps a mapped height, and is the same building every ride', () => {
+    const tagged = { ...at(3), heightTagged: true };
+    expect(buildingSpecToKitInstance(tagged, KIT_LOOKUP, { variety: true }).instance.scaleY).toBe(buildingSpecToKitInstance(tagged, KIT_LOOKUP).instance.scaleY);
+    expect(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true })).toEqual(buildingSpecToKitInstance(at(5), KIT_LOOKUP, { variety: true }));
+  });
+});
+
+// `regional-roofs` — a single small home takes its region's roof form.
+describe('regional-roofs', () => {
+  const at = (i: number): BuildingSpec => ({ x: i * 13, z: -40, halfWidth: 3.5, halfDepth: 3, height: 5, tagKind: 'house' });
+
+  it('draws a Mediterranean home under a low or hipped roof, at the base model\'s footprint scale', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 60; i += 1) {
+      const plain = buildingSpecToKitInstance(at(i), KIT_LOOKUP);
+      const roofed = buildingSpecToKitInstance(at(i), KIT_LOOKUP, { roofs: 'mediterranean' });
+      expect(plain.assetId).toBe('d-osm-house-small');
+      ids.add(roofed.assetId);
+      expect(roofed.instance.scaleXZ).toEqual(plain.instance.scaleXZ);
+    }
+    expect([...ids].sort()).toEqual(['d-osm-house-small-hip', 'd-osm-house-small-low']);
+  });
+
+  it('puts a terrace row under one roof of its region, and leaves other profiles alone', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 40; i += 1) ids.add(buildingSpecToKitInstances({ ...at(i), halfWidth: 10 }, KIT_LOOKUP, { terraces: true, roofs: 'mediterranean' }).assetId);
+    expect([...ids].sort()).toEqual(['d-osm-house-small-x3-hip', 'd-osm-house-small-x3-low']);
+    expect(buildingSpecToKitInstances({ ...at(0), halfWidth: 10 }, KIT_LOOKUP, { terraces: true }).assetId).toBe('d-osm-house-small-x3');
+    const block = buildingSpecToKitInstances({ ...at(0), tagKind: 'residential', height: 13, halfWidth: 7, halfDepth: 5 }, KIT_LOOKUP, { terraces: true, roofs: 'arid' });
+    expect(block.assetId).toBe('d-osm-residential-medium-flat');
+    const shop = buildingSpecToKitInstance({ ...at(0), tagKind: 'commercial', height: 14, halfWidth: 10, halfDepth: 7 }, KIT_LOOKUP, { roofs: 'mediterranean' });
+    expect(shop.assetId).toBe('d-osm-commercial-medium');
+  });
+});
+
+// `terraces-near` — a repeated kit building costs a copy a cell (+0.63 ms on
+// Cambridge's golden shot, sc1); far off, a row and one stretched block look
+// alike. Copies only where `repeatNear` says the building is near the water.
+describe('buildingSpecsToSceneryGlbs (terraces-near)', () => {
+  const near = { x: 100, z: 50, halfWidth: 15, halfDepth: 7, height: 13, tagKind: 'commercial', yaw: 0.4 };
+  const far = { ...near, x: 900 };
+
+  it('repeats a block near the water and keeps one stretched block far off', () => {
+    const copies = buildingSpecsToSceneryGlbs([near], KIT_LOOKUP, { terraces: true })[0]!.instances.length;
+    expect(copies).toBeGreaterThan(1);
+    const groups = buildingSpecsToSceneryGlbs([near, far], KIT_LOOKUP, { terraces: true, repeatNear: (x) => x < 500 });
+    expect(groups).toEqual([expect.objectContaining({ id: 'd-osm-commercial-medium' })]);
+    expect(groups[0]!.instances).toHaveLength(copies + 1);
+    expect(groups[0]!.instances.filter((i) => i.position[0] > 500)).toHaveLength(1);
+  });
+
+  it('repeats every block without it', () => {
+    const copies = buildingSpecsToSceneryGlbs([near], KIT_LOOKUP, { terraces: true })[0]!.instances.length;
+    const groups = buildingSpecsToSceneryGlbs([near, far], KIT_LOOKUP, { terraces: true });
+    expect(groups[0]!.instances).toHaveLength(2 * copies);
+  });
+});
+
+describe('courseDistance', () => {
+  it('measures the distance to the nearest course segment', () => {
+    const d = courseDistance([[0, 0], [100, 0], [100, 100]]);
+    expect(d(50, 30)).toBeCloseTo(30, 9);
+    expect(d(130, 50)).toBeCloseTo(30, 9);
   });
 });

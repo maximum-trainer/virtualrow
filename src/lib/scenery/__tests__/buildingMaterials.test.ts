@@ -133,3 +133,23 @@ describe('kit material atlas (#1194 FR5)', () => {
     expect(KIT_MATERIAL_WGSL).toContain('fn kitAtlasUv');
   });
 });
+
+// `kit-textured` — the authored kit buildings (boathouses, quays, the
+// regional tier-d set, masonry landmarks) wear the material atlas too,
+// each in the material its recipe paints it as.
+describe('kit-textured: the authored kit buildings', () => {
+  it('clads each listed building, and only with the flag; the bridges always', async () => {
+    const { kitModelMaterial, KIT_MODEL_MATERIAL } = await import('../buildingMaterials');
+    expect(kitModelMaterial('d-gb-01-terrace-brick', true)).toEqual({ facade: 'brick', roof: 'slate' });
+    expect(kitModelMaterial('b05-quay-wall-stone', true)).toEqual({ facade: 'stone', roof: null });
+    expect(kitModelMaterial('d-gb-01-terrace-brick', false)).toBeNull();
+    expect(kitModelMaterial('c01-bridge-arch-masonry', false)).toEqual({ facade: 'stone', roof: null });
+    expect(kitModelMaterial('c03-bridge-truss-steel', true)).toBeNull();
+    expect(kitModelMaterial('e04-english-oak', true)).toBeNull();
+    // Every listed id is a model the kit ships.
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const shipped = new Set(['a', 'b', 'c', 'd', 'g'].flatMap((t) => readdirSync(join(process.cwd(), 'public/assets/scenery', `tier-${t}`)).map((f) => f.replace(/\..*$/, ''))));
+    for (const id of Object.keys(KIT_MODEL_MATERIAL)) expect(shipped, id).toContain(id);
+  });
+});

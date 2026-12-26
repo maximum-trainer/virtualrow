@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LEAF_TYPE_MODELS,
+  PARKLAND_SPACING_FACTOR,
   WOODLAND_TREE_BUDGET,
   WOODLAND_TREE_CLEAR_M,
   WOODLAND_TREE_REACH_M,
@@ -15,6 +16,33 @@ const plan = (features: LandCoverFeature[], over: Partial<Parameters<typeof plan
   planWoodlandTrees({ features, course: COURSE, density: 0.5, regionTrees: ['e04-english-oak'], max: 10_000, ...over });
 
 describe('planWoodlandTrees (#764 FR5)', () => {
+  // #729 FR6 — a wood wholly past the reach plants nothing, so its lattice
+  // is not walked: an 18 x 18 km forest 2 km off was most of the layout's
+  // point-in-ring tests on a ride start.
+  it('skips a wood out of reach without walking its lattice', () => {
+    const far = wood(rect(2000, 20000, -9000, 9000));
+    const t0 = performance.now();
+    expect(plan([far])).toEqual([]);
+    expect(performance.now() - t0).toBeLessThan(50);
+    // One corner within reach still plants there, and only there.
+    const reaching = plan([wood(rect(WOODLAND_TREE_REACH_M - 50, 8000, -3000, 3000))]);
+    expect(reaching.length).toBeGreaterThan(0);
+    for (const t of reaching) expect(t.distance).toBeLessThanOrEqual(WOODLAND_TREE_REACH_M);
+  });
+
+  // Parkland: a park or cemetery is open grass under scattered trees, not a wood.
+  it('plants a park or cemetery with scattered trees, far sparser than a wood', () => {
+    const area = rect(100, 300, -200, 200);
+    const woods = plan([wood(area)]).length;
+    for (const kind of ['park', 'cemetery'] as const) {
+      const scattered = plan([wood(area, { kind })]).length;
+      expect(scattered).toBeGreaterThan(0);
+      const expected = woods / (PARKLAND_SPACING_FACTOR * PARKLAND_SPACING_FACTOR);
+      expect(scattered).toBeGreaterThan(expected * 0.6);
+      expect(scattered).toBeLessThan(expected * 1.6);
+    }
+  });
+
   it('fills a wood inside its outline, out to 400 m from the course and no nearer than the bank', () => {
     const trees = plan([wood(rect(20, 800, -200, 200))]);
     expect(trees.length).toBeGreaterThan(100);
@@ -43,6 +71,20 @@ describe('planWoodlandTrees (#764 FR5)', () => {
     expect(new Set(region.map((t) => t.id))).toEqual(new Set(['e04-english-oak']));
     const none = plan([wood(rect(100, 300, -100, 100))], { regionTrees: [] });
     for (const t of none) expect(LEAF_TYPE_MODELS.mixed).toContain(t.id);
+  });
+
+  // `regional-trees` — with a climate, a wood plants that place's trees,
+  // whether its species came from the leaf type or the region.
+  it('plants the climate\'s trees when given one, and the generic ones without', () => {
+    const broad = [wood(rect(100, 300, -100, 100), { leafType: 'broadleaved' })];
+    const rome = new Set(plan(broad, { climate: 'mediterranean' }).map((t) => t.id));
+    expect(rome.has('e29-olive') || rome.has('e28-mediterranean-stone-pine')).toBe(true);
+    const pines = new Set(plan([wood(rect(100, 300, -100, 100), { leafType: 'needleleaved' })], { climate: 'mediterranean' }).map((t) => t.id));
+    expect(pines).toEqual(new Set(['e28-mediterranean-stone-pine']));
+    const texas = new Set(plan([wood(rect(100, 300, -100, 100))], { climate: 'na-south' }).map((t) => t.id));
+    expect(texas.has('e27-live-oak')).toBe(true);
+    expect(texas.has('e04-english-oak')).toBe(false);
+    expect(plan(broad, { climate: 'other' })).toEqual(plan(broad));
   });
 
   it('plants the same trees whatever else is on the map, and skips what is not a wood', () => {
@@ -93,5 +135,55 @@ describe('planWoodlandTrees (#764 FR5)', () => {
     expect(plan([wood(rect(50, 400, -100, 100))], { max: WOODLAND_TREE_BUDGET.basic })).toEqual([]);
     expect(plan([wood(rect(50, 400, -100, 100))], { course: COURSE.slice(0, 1) })).toEqual([]);
     expect(plan([wood(rect(50, 400, -100, 100))], { density: 0 })).toEqual([]);
+  });
+});
+
+// `woodland-stands` — a wood grows its species in stands, not one tree of
+// each in turn; a park's trees stand in groups with open lawn between.
+describe('planWoodlandTrees (woodland-stands)', () => {
+  const species = ['e04-english-oak', 'e16-european-beech', 'e06-white-birch', 'e18-lime-linden'];
+  // How often a tree's nearest neighbour is the same species.
+  const sameNeighbour = (trees: ReturnType<typeof planWoodlandTrees>): number => {
+    let same = 0;
+    for (const t of trees) {
+      let best = Infinity;
+      let id = '';
+      for (const u of trees) {
+        if (u === t) continue;
+        const d = (u.x - t.x) ** 2 + (u.z - t.z) ** 2;
+        if (d < best) { best = d; id = u.id; }
+      }
+      if (id === t.id) same += 1;
+    }
+    return same / trees.length;
+  };
+  // Mean distance to the nearest neighbour.
+  const nearest = (trees: ReturnType<typeof planWoodlandTrees>): number =>
+    trees.reduce((s, t) => s + Math.min(...trees.filter((u) => u !== t).map((u) => Math.hypot(u.x - t.x, u.z - t.z))), 0) / trees.length;
+
+  it('plants a wood\'s species in stands, as many trees and every species still there', () => {
+    const area = [wood(rect(100, 500, -600, 600))];
+    const mixed = plan(area, { regionTrees: species });
+    const stands = plan(area, { regionTrees: species, woodlandStands: true });
+    expect(stands.length).toBe(mixed.length);
+    expect(sameNeighbour(mixed)).toBeLessThan(0.4);
+    expect(sameNeighbour(stands)).toBeGreaterThan(0.55);
+    expect(new Set(stands.map((t) => t.id)).size).toBe(species.length);
+  });
+
+  it('groups a park\'s trees, as many of them, with glades between', () => {
+    const area = [wood(rect(100, 600, -800, 800), { kind: 'park' })];
+    const even = plan(area, { regionTrees: species });
+    const grouped = plan(area, { regionTrees: species, woodlandStands: true });
+    expect(grouped.length).toBeGreaterThan(0.9 * even.length);
+    expect(grouped.length).toBeLessThanOrEqual(1.05 * even.length);
+    expect(nearest(grouped)).toBeLessThan(0.75 * nearest(even));
+    // Not on top of one another.
+    expect(Math.min(...grouped.map((t) => Math.min(...grouped.filter((u) => u !== t).map((u) => Math.hypot(u.x - t.x, u.z - t.z)))))).toBeGreaterThan(4);
+  });
+
+  it('is the same plan for the same wood', () => {
+    const area = [wood(rect(100, 500, -600, 600), { kind: 'park' })];
+    expect(plan(area, { regionTrees: species, woodlandStands: true })).toEqual(plan(area, { regionTrees: species, woodlandStands: true }));
   });
 });

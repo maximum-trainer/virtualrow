@@ -18,7 +18,7 @@
 /// <reference types="@webgpu/types" />
 
 import { cameraSnaps, frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
-import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
+import { CAMERA_FAR_M, cameraNearFor } from './cameraRange';
 import {
   mat4LookAt,
   mat4Multiply,
@@ -26,6 +26,7 @@ import {
 import { vec3, vec3Copy, vec3Scale } from '../math/vec3';
 import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
 import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
+import { aimCamera } from './cameraAim';
 import { bendAheadProgress, orientWaterEdges, startCameraSample } from './cameraTravel';
 import { type StartPose } from './startVisibility';
 import {
@@ -47,7 +48,7 @@ import {
 import { createCloudsPass } from '../passes/clouds';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
+import { createWakeState, updateWake, wakeHalfWidthMetres, wakeLifetimeSec, wakeSpawnIntervalSec, wakeSpeedMps } from './wakeParticles';
 import { bowWaveIntensity } from '../plan/oarBlade';
 import { createWaterMotion } from './waterMotion';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
@@ -79,7 +80,7 @@ import {
   fetchRoutePlacementsRegistry,
 } from '../../scenery/placementsForRoute';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
-import { createInstancePool, type InstancePool, type PoolInput } from '../plan/instancePools';
+import { createInstancePool, drawnScenePools, type InstancePool, type PoolInput } from '../plan/instancePools';
 // #890 FR3 — the buildings pool/pass has been retired; the kit-mesh pass
 // draws every building. The segment cap and visibility rank run in
 // `sceneryRoute.ts` and the resolved kit entries arrive on the engine
@@ -105,6 +106,7 @@ import {
   fleetWaterHalfWidth,
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
+import { createStripSurface } from '../plan/waterSwell';
 import { lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
 import { basinBuoyPosition, basinTurnFor, basinsForCurve } from '../plan/basinFootprint';
 import { assetUrl } from '../../utils/assetUrl';
@@ -114,29 +116,28 @@ import { createPixelProbe } from './pixelProbe';
 import { createFrameGrab } from './frameGrab';
 import { clearRenderStats } from '../renderStats';
 
-import { FOLIAGE_SHAPES, FOLIAGE_VARIANT_COUNT } from '../../scenery/foliageTexture';
-import { createFoliageAtlasPainter } from '../../scenery/foliageAtlasPaint';
-import FoliageAtlasWorker from '../../scenery/foliageAtlasWorker?worker';
-import { uploadFoliageAtlas } from './foliageAtlasUpload';
-import { loadFloraAtlas } from './textureLoader';
-import { mipLevelCountFor, textureBytes, warmMipPipelines } from './textures';
+import { warmMipPipelines } from './textures';
+import { createSpriteLeafAtlas, loadSpriteFloraAtlas } from './spriteLeafAtlas';
 import { createFrameGraph, type FrameGraph, type Pass } from './frameGraph';
 import { createGpuFrameTimer } from './gpuFrameTimer';
 import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
-import { postFxaaFor } from './msaa';
+import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, cloudsDrawn, resolvedTier, tierCapsFor, withWaterSsr } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
+import { createTaa, withoutTaa } from './taa';
 import {
   conditionsToFrameLighting,
   isLightingConditions,
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
+import { coursePlacementFeatures, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
+import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
 import { createFrameUniforms } from './frameUniforms';
@@ -217,7 +218,7 @@ export const createRideScene = async (
 
   // #1141 FR1 — the canvas's CSS and backing sizes and the render targets
   // (`renderTargets.ts`). `width`/`height` mirror its CSS size each frame.
-  const targets = createRenderTargets({ canvas, device, format, telemetry, opts });
+  const targets = createRenderTargets({ canvas, device, format, outputFormat, telemetry, opts });
   let width = targets.width;
   let height = targets.height;
 
@@ -237,7 +238,7 @@ export const createRideScene = async (
     applyLighting,
   } = uniforms;
   // #1141 FR1 — the GPU-time governor and the frame record (`frameStats.ts`).
-  const stats = createFrameStats({ telemetry, opts, canShedCascades: tierCapsFor(opts.tier).drawShadows && atlas.cascades > 1 });
+  const stats = createFrameStats({ telemetry, opts, canShedCascades: tierCapsFor(opts.tier).drawShadows && atlas.cascades > 1, canShedDetail: opts.graphicsFeatures?.['governor-detail'] === true });
   const { governor } = stats;
 
   // Build the water/bank curve + edges fn FIRST so every geometry pass
@@ -262,7 +263,7 @@ export const createRideScene = async (
     isLand: islandLand(isSceneryRoute(opts.route) ? opts.route.lakePolygons : undefined),
   });
   const stripEdgesForProgress = parallelLegs.edgesForProgress;
-  const tierCaps = tierCapsFor(opts.tier);
+  const tierCaps = withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures);
   const polygonLakesRaw =
     isSceneryRoute(opts.route) && opts.route.lakePolygons ? opts.route.lakePolygons : [];
   // #493 Phase 5 / FR9 / AC7 — decimate each outer ring to the tier's
@@ -276,7 +277,11 @@ export const createRideScene = async (
   // A smoke page with no route lays its scenery out around the fallback
   // ribbon: nothing is taken out there.
   const hasRouteCurve = waterCurveSource !== fallbackCurveSource;
-  const routeWater = routeWaterFootprint(buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress }));
+  const routeStrip = buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress });
+  const routeWater = routeWaterFootprint(routeStrip);
+  // `boat-waterline` — the player's boat floats on the strip the water draws (`plan/waterSwell.ts`).
+  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
+  const floatOnWater = floatOn ? (x: number, z: number) => floatOn.at(x, z, frame.time) : undefined;
   // #748 FR2 — the two turning-basin discs are water too: scenery and bank
   // triangles over them give way to the water pass that draws the discs
   // (#929). On the fallback smoke-page curve we still add them so smoke
@@ -319,10 +324,11 @@ export const createRideScene = async (
   // #1323 — the bridge approach ramps, before the pools so trees keep off them.
   const ramps = planCourseRamps({
     opts, routeCurve, totalDistanceMeters, waterEdgesForProgress, reliefForProgress: routeRelief, water: rejectOnWater, placementsRegistry,
+    scrub: opts.graphicsFeatures?.['embankment-scrub'] === true, climate: opts.graphicsFeatures?.['regional-hedgerows'] === true && isSceneryRoute(opts.route) ? opts.route.treeClimate : undefined,
   });
   const offPools = { contains: (x: number, z: number, m?: number) => rejectOnWater.contains(x, z, m) || ramps.footprint.contains(x, z, m) };
   // D7-a of #555: wire the scenery pass unconditionally.
-  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], offPools);
+  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? drawnScenePools(opts.route.pools, opts.graphicsFeatures) : [], offPools);
   rejectedOnWater += offWater.rejected;
   const sceneryPoolInputs: PoolInput[] = offWater.pools;
   // Scenery pool telemetry starts fresh on each scene build so a reattach
@@ -368,53 +374,8 @@ export const createRideScene = async (
   telemetry.buildings.skylineInstances = builtSummary?.skylineInstances ?? 0;
   telemetry.buildings.landmarks = builtSummary?.landmarks ?? 0;
   telemetry.buildings.source = builtSummary?.source ?? 'unavailable';
-  // Per-species leaf atlas (#549 slice 3). #917 FR1 lays each species
-  // out as one 512×512 RGBA layer that holds the four variants as a
-  // 2×2 grid of 256×256 tiles — the shader picks a layer from the
-  // species and a quadrant from the per-instance seed so two
-  // neighbouring broadleaves read as "the same species, different
-  // tree". One species per layer shrinks the array from 18 layers at
-  // 256² to 8 layers at 512² for the same per-silhouette budget.
-  const foliageAtlasSize = 512;
-  // FOLIAGE_VARIANT_COUNT is encoded in the 2×2 tile grid inside each
-  // layer; see `src/lib/scenery/foliageAtlasPaint.ts`.
-  void FOLIAGE_VARIANT_COUNT;
-  const foliageAtlasLayers = FOLIAGE_SHAPES.length;
-  // #719 VP-01 FR3 — full mip chain so the sprite sampler's linear
-  // mipmapFilter doesn't fall back to the top level at distance and
-  // alias against the painted leaf-texture grain.
-  const foliageAtlasMips = mipLevelCountFor(foliageAtlasSize, foliageAtlasSize);
-  const foliageAtlasTex = device.createTexture({
-    label: 'foliage-atlas',
-    size: { width: foliageAtlasSize, height: foliageAtlasSize, depthOrArrayLayers: foliageAtlasLayers },
-    format: 'rgba8unorm-srgb',
-    mipLevelCount: foliageAtlasMips,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  // #729 FR2 — painted in a worker (inline under SSR / jsdom) while the
-  // boat and the crew load, then uploaded in one write per mip level.
-  // Awaited before the passes are built, below. Timed as `vr:attach:atlas`.
-  const foliagePainter = createFoliageAtlasPainter(
-    typeof Worker === 'undefined' ? {} : { workerFactory: () => new FoliageAtlasWorker({ name: 'foliage-atlas' }) },
-  );
-  // A queue without writeTexture (the attach-test mock) gets no upload, so
-  // there is nothing to paint either.
-  const foliageAtlasReady =
-    typeof device.queue.writeTexture === 'function'
-      ? measureAttachAsync('atlas', async () => {
-          const atlas = await foliagePainter.paint(foliageAtlasSize);
-          uploadFoliageAtlas(device.queue, foliageAtlasTex, atlas);
-        }).finally(() => foliagePainter.dispose())
-      : Promise.resolve();
-  const foliageAtlasView = foliageAtlasTex.createView({ dimension: '2d-array' });
-  const foliageSampler = device.createSampler({
-    label: 'foliage',
-    magFilter: 'linear',
-    minFilter: 'linear',
-    mipmapFilter: 'linear',
-    addressModeU: 'clamp-to-edge',
-    addressModeV: 'clamp-to-edge',
-  });
+  // The sprite flora's leaf atlas: only when a sprite pool is drawn (none with `sprite-trees-off`).
+  const leafAtlas = createSpriteLeafAtlas(device, scenePools.length > 0);
 
   // #623 Phase 1 — the solid-flora stage (procedural low-poly tree pool)
   // is retired. Near-camera trees now draw from the tier-E GLB kit via
@@ -468,11 +429,11 @@ export const createRideScene = async (
   // Chrome compiles them off the GPU process's main thread, in parallel,
   // and the ride only reports ready once they are all compiled. The
   // passes are therefore created together and awaited as one batch.
-  await foliageAtlasReady;
+  await leafAtlas.ready;
   // #847 FR4 — the season: a test override, the route's own, the caller's, else summer.
   const seasonOverride = (globalThis as unknown as { window?: { __ROWER3D_SEASON?: Season } }).window?.__ROWER3D_SEASON;
   const routeSeason = (opts.route as { scenery?: { season?: Season } } | undefined)?.scenery?.season;
-  const season = seasonIndex(seasonOverride ?? routeSeason ?? opts.season);
+  const season = seasonIndex(seasonOverride ?? routeSeason ?? opts.season), groundDryness = opts.graphicsFeatures?.['ground-climate'] === true && isSceneryRoute(opts.route) ? opts.route.groundDryness ?? 0 : 0;
   const [sceneryPass, boatPass, sceneryMeshPass] = await measureAttachAsync('pipelines', () => Promise.all([
     createSceneryPass({
       device,
@@ -482,14 +443,13 @@ export const createRideScene = async (
       lightingUniforms,
       pools: scenePools,
       telemetry: telemetry.scenery,
-      foliageAtlasView,
-      foliageSampler,
+      ...leafAtlas.bindings,
       season,
     }),
     createBoatPass({ device, format, frameUniforms, lightingUniforms, mesh: boatMesh }),
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
-    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season }),
+    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season, dryness: groundDryness, graphics: opts.graphicsFeatures }),
     // #1222 (#1189 FR5) — the mip-generation pipelines every streamed kit
     // texture uses, compiled off the GPU process's main thread now rather
     // than synchronously at the first upload mid-row.
@@ -503,6 +463,8 @@ export const createRideScene = async (
     sceneryMeshPass,
     tierCaps,
     distanceTier: opts.distanceTier,
+    instanceCountFor: (id: string) => course.sceneryInstanceMats.get(id)?.length ?? 0,
+    ...sceneryLoaderFeatures(opts.graphicsFeatures),
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
@@ -570,7 +532,7 @@ export const createRideScene = async (
   const bankGrassProfile: SceneryProfile = explicitProfile ?? dominantGrassProfile(null);
   const bankGrassStrength = shaderGrassStrengthFor((opts.tier ?? 'medium') as PerformanceMode);
   const bankPassPending = createBankPass({
-    device,
+    device, graphics: opts.graphicsFeatures,
     format,
     frameUniforms,
     lightingUniforms,
@@ -579,8 +541,8 @@ export const createRideScene = async (
     edgesForProgress: stripEdgesForProgress,
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
-    season,
-    groundLast: tierCaps.leanPasses,
+    season, dryness: groundDryness,
+    groundLast: tierCaps.leanPasses || opts.graphicsFeatures?.['ground-late'] === true,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
@@ -611,6 +573,7 @@ export const createRideScene = async (
         lightingUniforms,
         fxUniforms: waterFxUniforms,
         shadow: shadowResources,
+        graphics: opts.graphicsFeatures,
         polygons: polygonLakes,
         refineMaxTriangles: polygonRefineTriangleBudget(tierCaps.polygonWaterMaxVertices),
       })
@@ -667,12 +630,12 @@ export const createRideScene = async (
         fxUniforms: waterFxUniforms,
         shadow: shadowResources,
         curve: waterCurve,
-        edgesForProgress: stripEdgesForProgress,
+        edgesForProgress: stripEdgesForProgress, graphics: opts.graphicsFeatures, ...(opts.graphicsFeatures?.['water-open-edges'] === true ? { openWater: (x: number, z: number) => routeWaterWithBasins.contains(x, z) } : {}),
       }),
   );
   // #890 FR3 — buildings draw as kit meshes in `sceneryMeshPass`.
-  const cloudsPassPending = tierCaps.drawClouds
-    ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })
+  const cloudsPassPending = cloudsDrawn(opts.tier, opts.graphicsFeatures)
+    ? createCloudsPass({ device, format, frameUniforms, lightingUniforms, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #574 rain overlay: on only when the tier allows it AND the dev has
   // flipped `window.__VIRTUALROW_RAIN=true` (so a mobile ride isn't
@@ -687,9 +650,9 @@ export const createRideScene = async (
   // #571 — hull wake foam. Shared state lives here; the ride loop below
   // calls `updateWake` each frame, and the pass uploads the pool to its
   // storage buffer before drawing.
-  const wakeState = createWakeState();
+  const wakeState = createWakeState(undefined, wakeLifetimeSec(opts.graphicsFeatures), wakeSpawnIntervalSec(opts.graphicsFeatures), wakeHalfWidthMetres(opts.graphicsFeatures));
   const wakePassPending = tierCaps.drawWakeParticles
-    ? createWakeParticlesPass({ device, format, frameUniforms, wakeState })
+    ? createWakeParticlesPass({ device, format, frameUniforms, wakeState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
   // #571 oar-blade splash: shared CPU state + a billboard pass. The
   // update loop below detects the catch (phase 0) and finish (phase 0.5)
@@ -701,7 +664,7 @@ export const createRideScene = async (
   // #1164 — puddle decals at each extraction, every boat; #1602 FR4: only where the ripple field (FR2) is off.
   const puddleState = createPuddleDecalState();
   const puddlePassPending = tierCaps.drawOarSplash && tierCaps.rippleGridSize === 0
-    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
+    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState, graphics: opts.graphicsFeatures })
     : Promise.resolve(null);
 
   const postCaps: PostFxCaps = {
@@ -718,7 +681,7 @@ export const createRideScene = async (
     chromaticAberration: chromaticAberrationEnabled(tierCaps),
     // #731 FR3 / FR6 — FXAA on basic and low; MSAA on medium and high;
     // both on extra-high.
-    fxaa: postFxaaFor(tierCaps.antialias),
+    fxaa: postFxaaFor(antialiasWithTaa(tierCaps.antialias, taaOn(opts.graphicsFeatures))),
   };
   const [
     shadowStage,
@@ -735,7 +698,7 @@ export const createRideScene = async (
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
-    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms, lean: tierCaps.leanPasses }),
+    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms, graphics: opts.graphicsFeatures, lean: tierCaps.leanPasses }),
     bankPassPending,
     waterDebugPassPending,
     waterPassPending,
@@ -744,8 +707,10 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
-    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }),
-    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
+    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }, opts.graphicsFeatures?.['water-spectrum'] === true),
+    // `taa` — the resolve runs ahead of post-FX, in the same pass.
+    createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, ...postFxFeatures(opts.graphicsFeatures) })
+      .then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
   ]));
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
@@ -762,27 +727,12 @@ export const createRideScene = async (
   targets.connectSsr(waterSsrCapture);
   waterMotion.connect(waterPass);
 
-  const passes: Pass[] = [
-    shadowStage,
-    skyPass,
-    ...(cloudsPass ? [cloudsPass] : []),
-    bankPass,
-    // The far ground after the water, then the sprites that stand on it; first and before it at `high` and up.
-    ...(bankPass.groundPass ? [] : [sceneryPass]),
-    ...(waterSsrCapture ? [waterSsrCapture] : []),
-    ...waterMotion.passes,
-    waterPass,
-    ...(bankPass.groundPass ? [bankPass.groundPass, sceneryPass] : []),
-    ...(waterDebugPass ? [waterDebugPass] : []),
-    boatPass,
-    sceneryMeshPass,
-    ...(rainPass ? [rainPass] : []),
-    ...(wakePass ? [wakePass] : []),
-    ...(oarSplashPass ? [oarSplashPass] : []),
-    ...(puddlePass ? [puddlePass] : []),
-    ...(msaaResolvePass ? [msaaResolvePass] : []),
-    postFx.pass,
-  ];
+  // `water-reflections` — the opaque kit ahead of the SSR capture (`framePasses.ts`).
+  const passSet = { shadowStage, skyPass, cloudsPass, bankPass, sceneryPass, waterSsrCapture, waterMotionPasses: waterMotion.passes, waterPass, waterDebugPass, boatPass, groundPass: bankPass.groundPass, sceneryMeshPass, rainPass, wakePass, oarSplashPass, puddlePass, msaaResolvePass, postFx: postFx.pass, upscalePass: targets.upscalePass };
+  const waterReflections = opts.graphicsFeatures?.['water-reflections'] === true;
+  const reflectKit = kitReflects(waterReflections, passSet);
+  sceneryMeshPass.setTranslucentDeferred(reflectKit);
+  const passes: Pass[] = framePasses(passSet, waterReflections);
   // #584 AC3: GPU frame-time timer. null on adapters without `timestamp-query`
   // (CI's SwiftShader among them), where gpuMs stays 0 and the frame is
   // unchanged.
@@ -820,7 +770,7 @@ export const createRideScene = async (
     routeCurve,
     totalDistanceMeters,
     routeKey: opts.routeId ?? 'route',
-    tier: resolvedTier(opts.tier),
+    tier: resolvedTier(opts.tier), lifeLod: opts.graphicsFeatures?.['life-lod'] === true,
     waterEdgesForProgress,
     reliefForProgress: routeRelief,
     towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
@@ -846,6 +796,7 @@ export const createRideScene = async (
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
     extraFurniture: (composed) => sceneLife.startVenueFurniture(composed),
+    ...coursePlacementFeatures(opts.graphicsFeatures, drawnLakeWater),
   });
   rejectedOnWater = course.rejectedOnWater;
   const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;
@@ -857,6 +808,8 @@ export const createRideScene = async (
   let cameraBendSign = 0;
   const cameraWater = { left: 0, right: 0 };
   const bendAhead = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  // Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off.
+  const cameraFraming = opts.graphicsFeatures?.['camera-framing'] === true;
   const reducedMotionQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -877,7 +830,7 @@ export const createRideScene = async (
     cameraRig,
     frame,
     viewSize: () => ({ width, height }),
-    testMode: !!opts.testMode,
+    testMode: !!opts.testMode, frozen: readSceneFreeze() !== null,
     waterCurveSource,
   });
   const profileForProgressAtBoat = isSceneryRoute(opts.route) ? opts.route.profileForProgress : undefined;
@@ -1034,7 +987,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       smoothedFrame?.laneOffsetM ?? 0, // #1404 FR1 — a regatta boat rows in its own lane
-      { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
+      { reversible: !!opts.reversible, motion: playerMotion, basinTurn, surface: floatOnWater },
     );
     // #1146 — the birds, the coach launch and the people on the bank.
     sceneLife.update(
@@ -1078,7 +1031,11 @@ export const createRideScene = async (
     lastWakeTime = frame.time;
     // #894 FR1 wake rings; #1602 the Kelvin wedge and the blade-ripple patch.
     const motion = waterMotion.update({ boatX: wakeBx!, boatZ: wakeBz!, heading: boatPlacement.heading, speedMps: wakeSpeed, intensity: wakeIntensity, moving: wakeMoving, dt: wakeDt });
-    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity, motion.kelvin, motion.ripple, motion.shore, motion.panorama);
+    uniforms.writeWaterFx(
+      wakeMoving, wakeBx!, wakeBz!, frame.time, waterSsrCapture ? (reflectKit ? 'kit' : true) : false, finishLineFx, wakeIntensity,
+      motion.kelvin, motion.ripple, motion.shore, motion.panorama, boatPlacement.heading,
+      { x: boatPlacement.modelMatrix[12]!, z: boatPlacement.modelMatrix[14]! },
+    );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
@@ -1189,24 +1146,27 @@ export const createRideScene = async (
       // #1136 FR3 — the cockpit view couples a small head bob to the
       // sculler's slide; other views ignore the field.
       strokePhase: phase,
+      framing: cameraFraming,
       // A spec's seek teleports the boat; the camera goes with it.
       snap: cameraSnaps(freeze, seekMeters !== null),
     });
+    aimCamera(cameraRig.applied, camBoat); // the gfx lab's GFX_AIM, test seams only
     const eye = cameraRig.applied.position;
     const target = cameraRig.applied.lookAt;
     mat4LookAt(frame.view, eye, target, up);
     const fovY = (cameraRig.applied.fov * Math.PI) / 180;
-    projectionWithInsets(frame.proj, fovY, width, height, viewportInsets, CAMERA_NEAR_M, CAMERA_FAR_M);
+    projectionWithInsets(frame.proj, fovY, width, height, viewportInsets, cameraNearFor(cameraRig.view ?? 'chase', opts.graphicsFeatures), CAMERA_FAR_M);
     mat4Multiply(frame.viewProj, frame.proj, frame.view);
     // #727 FR1 — kit scenery draws only the cells inside this view.
     sceneryMeshPass.setView(frame.viewProj, eye);
     overlays.update(rideFrame, ghostInfo, ghostSuppressed, extraGhostsActive, frame.viewProj, width, height, viewportInsets);
+    postFx.prepareFrame({ ...frame, camPos: eye }, targets.pixelWidth, targets.pixelHeight);
     uniforms.writeFrame(eye);
     // #1187 FR5 — the governor may shed the farthest cascade.
     uniforms.writeShadows(eye, target, up, fovY, width, height, viewportInsets, governor.cascadesShed);
 
     const outputTexture = context.getCurrentTexture();
-    const outputView = outputTexture.createView();
+    const outputView = targets.presentView(outputTexture.createView());
     const sceneView = targets.colourTarget.createView();
     const depthView = targets.depthTarget.createView();
     graph.run(device, sceneView, depthView, targets.pixelWidth, targets.pixelHeight, frame, outputView);
@@ -1231,41 +1191,10 @@ export const createRideScene = async (
     }
   };
 
-  // Lazy flora atlas load (#562 FR2 / FR3). The decoder lives in its own
-  // chunk — the engine's main chunk doesn't pull it unless a KTX2 asset is
-  // actually fetched. The texture itself is published to telemetry so the
-  // smoke can read atlasKind + atlasBytes without a GPU readback.
-  type AtlasHandle = Awaited<ReturnType<typeof loadFloraAtlas>>;
-  let atlasHandle: AtlasHandle | null = null;
-  void loadFloraAtlas(device, opts.tier, {
-    url: assetUrl('/assets/flora/atlas'),
-    // #917 FR1 — 8 species slices × 2×2 variant tiles of 256²; the atlas
-    // is a 4×2 grid of 512² slices.
-    pngWidth: 2048,
-    pngHeight: 1024,
-  })
-    .then((handle) => {
-      if (disposed) {
-        handle.texture.dispose();
-        return;
-      }
-      atlasHandle = handle;
-      opts.onLoadPhase?.('atlas', 'done');
-      telemetry.textures.atlasKind = handle.kind;
-      telemetry.textures.transcodedMs = handle.transcodedMs;
-      telemetry.textures.mipsGenerated = handle.texture.mipLevelCount;
-      const bytesFmt = handle.kind === 'ktx2' ? 'bc7-rgba-unorm-srgb' : 'rgba8unorm-srgb';
-      telemetry.textures.atlasBytes = textureBytes(
-        handle.texture.width,
-        handle.texture.height,
-        bytesFmt,
-        handle.texture.mipLevelCount,
-      );
-    })
-    .catch(() => {
-      telemetry.textures.atlasKind = 'placeholder';
-      if (!disposed) opts.onLoadPhase?.('atlas', 'failed');
-    });
+  // Lazy flora atlas load (#562 FR2 / FR3), skipped with no sprite pool drawn.
+  const disposeFloraAtlas = loadSpriteFloraAtlas(device, {
+    drawn: scenePools.length > 0, tier: opts.tier, url: assetUrl('/assets/flora/atlas'), textures: telemetry.textures, onLoadPhase: opts.onLoadPhase, disposed: () => disposed,
+  });
 
   const setAppearance = (palette: CrewPalette): void => {
     currentAppearance = palette;
@@ -1388,6 +1317,7 @@ export const createRideScene = async (
         ceilingAt,
         aspect,
         stageAspect,
+        framing: cameraFraming,
       },
       createRigTarget(),
     );
@@ -1458,7 +1388,7 @@ export const createRideScene = async (
       postFx.dispose();
       targets.dispose();
       uniforms.dispose();
-      atlasHandle?.texture.dispose();
+      disposeFloraAtlas();
       try {
         delete (globalThis as unknown as Record<string, unknown>)[SET_APPEARANCE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY];

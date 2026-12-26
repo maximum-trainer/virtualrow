@@ -53,6 +53,13 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e20-field-maple': 'deciduous',
   'e24-american-sycamore': 'deciduous',
   'e27-live-oak': 'deciduous',
+  'e32-rain-tree': 'deciduous',
+  'e34-river-red-gum': 'deciduous',
+  'e35-japanese-zelkova': 'deciduous',
+  'e36-umbrella-thorn': 'deciduous',
+  'e33-douglas-fir': 'coniferous',
+  'e37-norway-spruce': 'coniferous',
+  'e38-bald-cypress': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
   // The woodland blocks: flat-coloured trunks, so their far form is drawn (a
@@ -82,6 +89,20 @@ export const barkFamilyFor = (kitId: string): BarkFamily | null => {
   const found = KIT_TREE_BARK[kitId];
   return found ?? null;
 };
+
+/**
+ * `bark-natural` — each family's texture, averaged in linear light over the
+ * PNG's texels (`barkMaterials.test.ts` recomputes it from the file). A
+ * textured trunk's colour is multiplied by its texel in the shader, so the
+ * vertex colour divides by this mean: the trunk then averages its authored
+ * colour and the texture adds only its grain, not a second tint.
+ */
+export const BARK_TEXTURE_MEAN: Readonly<Record<BarkFamily, readonly [number, number, number]>> = Object.freeze({
+  deciduous: [0.2056, 0.1328, 0.0718],
+  coniferous: [0.175, 0.0703, 0.0269],
+  birch: [0.4346, 0.4142, 0.3754],
+  palm: [0.141, 0.0696, 0.0264],
+});
 
 /** #847 NFR2 — the bark set's total KTX2 budget. */
 export const BARK_SET_BUDGET_BYTES = 1024 * 1024;

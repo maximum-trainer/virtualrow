@@ -16,6 +16,19 @@ import type { PerformanceMode } from '../../scene/constants';
 /** #727 FR4 — metres from the eye beyond which a cell draws LOD1. */
 export const SCENERY_LOD1_METRES = 120;
 
+/** `lod-by-size` — the crown radius (an oak's, metres) that takes LOD1 at {@link SCENERY_LOD1_METRES}. */
+export const LOD1_REFERENCE_RADIUS_M = 8.5;
+/** `lod-by-size` — no LOD1 nearer than this: the HQ rung holds to 40 m. */
+export const LOD1_NEAREST_METRES = 45;
+
+/**
+ * `lod-by-size` — where a model of footprint radius `radiusM` takes its LOD1:
+ * as far as an oak-sized crown covers the same share of the screen, so a
+ * 3.4 m shrub switches at ~48 m instead of 120. Within [45, 120].
+ */
+export const lod1MetresBySize = (radiusM: number): number =>
+  Math.min(SCENERY_LOD1_METRES, Math.max(LOD1_NEAREST_METRES, (SCENERY_LOD1_METRES * radiusM) / LOD1_REFERENCE_RADIUS_M));
+
 /** #973 FR1 — metres inside which a cell on high / extra-high draws HQ. */
 export const SCENERY_LOD0_HQ_METRES = 40;
 
@@ -64,4 +77,14 @@ export const pickSceneryLod = (
     return 'lod0_hq';
   }
   return 'lod0';
+};
+
+/**
+ * `lod-by-size` — the registration fields for a card tree of radius `radiusM`:
+ * its LOD1 distance, and cull cells a third of it wide when that is under
+ * 120 m (the near/far split is decided per cell).
+ */
+export const lodBySizeInput = (radiusM: number): { lod1Metres: number; cullCellMetres?: number } => {
+  const lod1Metres = lod1MetresBySize(radiusM);
+  return lod1Metres < SCENERY_LOD1_METRES ? { lod1Metres, cullCellMetres: Math.round(lod1Metres / 3) } : { lod1Metres };
 };

@@ -5,6 +5,7 @@
  *   uv.z 4  a blade: (u, v) along the spoon from throat 0 to tip 1, and
  *           across it from the lower edge 0 to the upper 1 (FR3 patterns)
  *   uv.z 5  a loom: (along, around) the shaft in carbon-weave cells (FR1)
+ *   uv.z -1 the hull's gelcoat: glossy under `scenery-pbr` (no (u, v))
  *
  * The GLB stores each node's vertices quantised in a local box, so every
  * rule works in scull space (vertex × the node's world matrix). Pure and
@@ -13,6 +14,11 @@
 
 export const UV_BLADE = 4;
 export const UV_CARBON = 5;
+/**
+ * `scenery-pbr` — a glossy gelcoat. Negative, so every other code test in
+ * the shader (textured, leaf, card, blade, loom) reads it as flat colour.
+ */
+export const UV_GLOSS = -1;
 
 /** One carbon-weave cell, in metres along and around the loom. */
 export const CARBON_CELL_METRES = 0.012;
@@ -107,4 +113,30 @@ export const carbonUvs = (positions: Float32Array, nodeWorld: ArrayLike<number>,
     out[i * 3 + 2] = UV_CARBON;
   }
   return out;
+};
+
+/** The hull's gelcoat: every vertex {@link UV_GLOSS}. */
+export const glossUvs = (vertexCount: number): Float32Array => {
+  const out = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < vertexCount; i += 1) out[i * 3 + 2] = UV_GLOSS;
+  return out;
+};
+
+/**
+ * The surface coordinates a scull part takes, by its paint slot: blade,
+ * loom, the glossy hull, or none (flat colour).
+ * A part with no node matrix, or an oar part with no gate pivot, stays flat.
+ */
+export const scullPartUvs = (part: {
+  slot?: string | undefined;
+  positions: Float32Array;
+  nodeWorld?: ArrayLike<number> | undefined;
+  pivot?: Vec3 | undefined;
+}): Float32Array | undefined => {
+  const { slot, positions, nodeWorld, pivot } = part;
+  if (!nodeWorld) return undefined;
+  if (slot === 'oarBlade') return pivot ? bladeUvs(positions, nodeWorld, pivot) : undefined;
+  if (slot === 'oarShaft') return pivot ? carbonUvs(positions, nodeWorld, pivot) : undefined;
+  if (slot === 'hull' || slot === 'hullUnderside') return glossUvs(positions.length / 3);
+  return undefined;
 };

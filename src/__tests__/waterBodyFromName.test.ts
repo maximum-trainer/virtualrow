@@ -155,4 +155,18 @@ describe('waterBodyFromName: sea and regatta courses (#756)', () => {
     expect(waterBodyFromName('Not CCRC - Stonehaven')).toBe('unknown');
     expect(waterBodyFromName('CCRC - River Dee')).toBe('river');
   });
+
+  // Course 179 is the club's row up the Clyde through Glasgow: read as sea,
+  // it got no waterway walk and was drawn as a straight canal across the
+  // river's bends. The club is coastal only at its coastal places.
+  it.each([
+    ['CCRC - Castle to Crane', 'unknown'],
+    ['CCRC - Catterline to Stonehaven', 'open_water'],
+    ['CCRC - Stonehaven to Catterline', 'open_water'],
+    ['CCRC - Stonehaven Return', 'open_water'],
+    ['CCRC - Catterline Return', 'open_water'],
+    ['CCRC - Loch Ness - Ft Augustus', 'lake'],
+  ])('the club\'s course %s is %s', (name, type) => {
+    expect(waterBodyFromName(name)).toBe(type);
+  });
 });

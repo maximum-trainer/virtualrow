@@ -90,19 +90,40 @@ export const normaliseName = (s) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-/** `r-142-weeks-footbridge` → { tokens, distinctive: ['weeks'], structural: true }. */
+/**
+ * Road numbers a slug carries: `route-9` → 9, `i290` / `a12` → 290 / 12.
+ * A highway bridge is often mapped with its `ref` and no name.
+ */
+const roadRefs = (tokens) =>
+  tokens.flatMap((t, i) => {
+    if (/^\d{1,4}$/.test(t) && (tokens[i - 1] === 'route' || tokens[i - 1] === 'highway')) return [t];
+    const m = /^[a-z]{1,2}(\d{1,4})$/.exec(t);
+    return m ? [m[1]] : [];
+  });
+
+/** `r-142-weeks-footbridge` → { tokens, distinctive: ['weeks'], refs: [], structural: true }. */
 export const slugTerms = (modelId) => {
   const tokens = modelId.replace(/^r-[A-Za-z0-9]+-/, '').split('-').map(normaliseName).filter(Boolean);
   return {
     tokens,
     distinctive: tokens.filter((t) => !GENERIC.has(t) && /^[a-z]{3,}$/.test(t)),
+    refs: roadRefs(tokens),
     structural: tokens.some((t) => STRUCTURES.has(t)),
   };
 };
 
+/** A kit the snap can look for: a named structure, or a bridge known by its road number. */
+const nameable = (anchor) => {
+  const t = slugTerms(anchor.modelId);
+  return t.structural && (t.distinctive.length > 0 || (anchor.kind === 'span' && t.refs.length > 0));
+};
+
+/** `MA 9`, `US 20;MA 9` carry 9; `MA 90` does not. */
+const refCarries = (ref, n) => String(ref ?? '').split(/[;,]/).some((r) => (r.match(/\d+/g) ?? []).includes(n));
+
 /** Overpass element → { id, name, lat, lng, tags }, from `center`, a node, or a geometry. */
 export const featureOf = (el) => {
-  const name = el.tags?.name;
+  const name = el.tags?.name ?? el.tags?.ref;
   if (!name) return null;
   let lat = el.center?.lat ?? el.lat;
   let lng = el.center?.lon ?? el.lon;
@@ -163,9 +184,10 @@ const corroborated = (terms, feature, kind) => {
  * fewest words the kit does not have ("Dunster House" over "Dunster House
  * Mail Center"); a tie after that is left alone.
  */
-export const matchAnchor = (anchor, features) => {
+export const matchAnchor = (anchor, features, chains = []) => {
   const terms = slugTerms(anchor.modelId);
   if (!terms.structural) return { skip: 'generic dressing' };
+  if (terms.distinctive.length === 0 && anchor.kind === 'span' && terms.refs.length > 0) return matchByRef(anchor, terms, features, chains);
   if (terms.distinctive.length === 0) return { skip: 'no name to match' };
   const candidates = [];
   for (const f of features) {
@@ -179,14 +201,44 @@ export const matchAnchor = (anchor, features) => {
     const extra = name.trim().split(/\s+/).filter((w) => !terms.tokens.some((t) => w.startsWith(t))).length;
     candidates.push({ f, d, score, extra });
   }
+  // A numbered span whose place word names no bridge ("Route 29" at
+  // Schuylerville is mapped as NY 29): its road number still finds it.
+  if (candidates.length === 0 && anchor.kind === 'span' && terms.refs.length > 0) return matchByRef(anchor, terms, features, chains);
   if (candidates.length === 0) return { skip: 'no OSM match' };
   const top = Math.max(...candidates.map((c) => c.score));
   const leanest = Math.min(...candidates.filter((c) => c.score === top).map((c) => c.extra));
   const best = candidates.filter((c) => c.score === top && c.extra === leanest);
   const names = new Set(best.map((c) => normaliseName(c.f.name)));
+  if (names.size > 1 && anchor.kind === 'span' && oneStructure(best.map((c) => c.f))) {
+    // The road on a bridge and the bridge's outline ("Krugkoppel" and
+    // "Krugkoppelbrücke"): one structure, drawn from the outline.
+    best.sort((a, b) => Number(b.f.tags.man_made === 'bridge') - Number(a.f.tags.man_made === 'bridge') || a.d - b.d);
+    return { feature: best[0].f, distance: best[0].d };
+  }
   if (names.size > 1) return { skip: `ambiguous: ${[...names].slice(0, 3).join(' / ')}` };
   best.sort((a, b) => a.d - b.d);
   return { feature: best[0].f, distance: best[0].d };
+};
+
+/** Bridge features this close together are one crossing mapped twice (its road and its outline). */
+export const SAME_STRUCTURE_M = 120;
+const oneStructure = (features) =>
+  features.every((a) => features.every((b) => metresBetween(a, b) <= SAME_STRUCTURE_M));
+
+/**
+ * A span known only by its road number: a bridge carrying that road within
+ * {@link MAX_SNAP_M}, the one nearest the course lines (the crossing over the
+ * water, not an overpass on the same road ashore), else nearest the anchor.
+ */
+const matchByRef = (anchor, terms, features, chains) => {
+  const candidates = features
+    .filter((f) => isBridge(f.tags) && terms.refs.some((n) => refCarries(f.tags.ref, n)) && spanAgrees(terms.tokens, f.tags))
+    .map((f) => ({ f, d: metresBetween(anchor, f) }))
+    .filter((c) => c.d <= MAX_SNAP_M)
+    .map((c) => ({ ...c, rank: chains.length > 0 ? distanceToChains(c.f, chains) : c.d }));
+  if (candidates.length === 0) return { skip: 'no OSM match' };
+  candidates.sort((a, b) => a.rank - b.rank || a.d - b.d);
+  return { feature: candidates[0].f, distance: candidates[0].d };
 };
 
 /** Shortest distance from a point to any of the venue's course lines, metres. */
@@ -223,11 +275,11 @@ export const snapVenues = async (venues, { featuresFor, chainsFor }) => {
   const rows = [];
   for (const [venueId, venue] of Object.entries(next)) {
     if (venue.anchors.length === 0) continue;
-    const wanted = venue.anchors.filter((a) => slugTerms(a.modelId).structural && slugTerms(a.modelId).distinctive.length > 0);
+    const wanted = venue.anchors.filter(nameable);
     const features = wanted.length > 0 ? await featuresFor(venueId, venue) : [];
     const chains = wanted.length > 0 ? await chainsFor(venue) : [];
     venue.anchors = venue.anchors.map((anchor) => {
-      const m = features === null ? { skip: 'Overpass did not answer for this venue' } : matchAnchor(anchor, features);
+      const m = features === null ? { skip: 'Overpass did not answer for this venue' } : matchAnchor(anchor, features, chains);
       if (!m.feature) {
         rows.push({ venueId, modelId: anchor.modelId, skip: m.skip });
         return anchor;
@@ -316,10 +368,21 @@ export const namePattern = (words) =>
  * box already selected (`nwr.all[...]`): a value regex as the first filter
  * makes Overpass scan every name on the planet, which is what timed out.
  */
-export const overpassQuery = (bbox, words) => {
+export const overpassQuery = (bbox, words, refs = []) => {
   const pick = `${[...BANK_KEYS, 'bridge'].map((k) => `nwr["name"]["${k}"](${bbox});`).join('')}way["name"]["waterway"="dam"](${bbox});`;
-  if (!words || words.length === 0) return `[out:json][timeout:180];(${pick});out center tags;`;
-  return `[out:json][timeout:180];(${pick})->.all;nwr.all["name"~"${namePattern(words)}",i];out center tags;`;
+  // Bridges by road number: the same box-first order, the value regex on the box's set.
+  const numbered = refs.length > 0
+    ? `way["bridge"]["ref"](${bbox})->.r;way.r["ref"~"(^|[^0-9])(${[...new Set(refs)].join('|')})([^0-9]|$)"];`
+    : '';
+  if (!words || words.length === 0) {
+    return numbered
+      ? `[out:json][timeout:180];(${pick})->.all;${numbered.replace(/;$/, '->.n;')}(.all;.n;);out center tags;`
+      : `[out:json][timeout:180];(${pick});out center tags;`;
+  }
+  const named = `nwr.all["name"~"${namePattern(words)}",i]`;
+  return numbered
+    ? `[out:json][timeout:180];(${pick})->.all;${numbered.replace(/;$/, '->.n;')}${named}->.m;(.m;.n;);out center tags;`
+    : `[out:json][timeout:180];(${pick})->.all;${named};out center tags;`;
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -381,7 +444,8 @@ const main = async () => {
     console.log(`[snap-osm] ${venueId}: querying ${bbox}`);
     try {
       const words = venue.anchors.flatMap((a) => (slugTerms(a.modelId).structural ? slugTerms(a.modelId).distinctive : []));
-      const elements = await fetchOverpass(overpassQuery(bbox, words));
+      const refs = venue.anchors.flatMap((a) => (a.kind === 'span' && slugTerms(a.modelId).structural ? slugTerms(a.modelId).refs : []));
+      const elements = await fetchOverpass(overpassQuery(bbox, words, refs));
       return elements.map(featureOf).filter(Boolean);
     } catch (err) {
       // One venue Overpass could not answer keeps its kits where they are.

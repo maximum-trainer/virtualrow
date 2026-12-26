@@ -136,3 +136,27 @@ export const SHORE_FILL_IDS: Readonly<Record<ShoreBiome, readonly SceneryModelId
   sand: ['f06-bank-sand-shelf', 'f23-driftwood-log'] as SceneryModelId[],
   gravel: ['f02-bank-shingle-shelf', 'f21-boulder-cluster'] as SceneryModelId[],
 };
+
+/**
+ * `shore-fill-edge` — shore objects that belong on the waterline only: a
+ * shelf or a reed margin scattered up the bank lies as a flat slab on the
+ * grass, metres from the water.
+ */
+export const WATERLINE_ONLY_IDS: ReadonlySet<string> = new Set([
+  'f02-bank-shingle-shelf',
+  'f06-bank-sand-shelf',
+  'f07-bank-boulder-shore',
+  'f03-bank-reed-margin',
+]);
+
+/**
+ * The shore fill's models for a placement category. With `edgeOnly`
+ * (`shore-fill-edge`), a `scatter` item takes only the shore's objects that
+ * stand anywhere on a bank; the bank edge keeps them all.
+ */
+export const shoreFillIds = (shore: ShoreBiome, cat: 'bankEdge' | 'scatter', edgeOnly: boolean): readonly SceneryModelId[] => {
+  const all = SHORE_FILL_IDS[shore];
+  if (!edgeOnly || cat === 'bankEdge') return all;
+  const loose = all.filter((id) => !WATERLINE_ONLY_IDS.has(id));
+  return loose.length > 0 ? loose : all;
+};

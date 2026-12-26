@@ -9,6 +9,8 @@
 
 /// <reference types="@webgpu/types" />
 
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+import type { TreeClimate } from '../../scenery/treeClimate';
 import type { RaceCourse } from '../../scenery/courseFurniture';
 import type { TowpathSample } from '../../utils/towpaths';
 import type { RowingClub } from '../../utils/rowingClubs';
@@ -44,6 +46,10 @@ export interface SceneryRoute {
   pools: PoolInput[];
   /** #764 FR1 — the map's land-cover class mask; the ground samples it. Absent → biome bands only (FR9). */
   landCover?: LandCoverMask;
+  /** `ground-climate` — the route's summer dryness (`groundDrynessFor`), set only above 0. */
+  groundDryness?: number;
+  /** `regional-hedgerows` — the route's tree climate (`treeClimateFor`), for the trees the engine plants itself. */
+  treeClimate?: TreeClimate;
   /** #764 FR10 — what the land cover put in the scene, for `__ROWER3D_SCENERY.landCover`. */
   landCoverSummary?: Rower3DScenery['landCover'];
   /** #763 FR9 — what the terrain put on the horizon, for `__ROWER3D_SCENERY.relief`. */
@@ -105,6 +111,7 @@ export interface SceneryRoute {
       leanRad?: number;
       osmTint?: [number, number, number, number];
       materialCode?: number;
+      regionPaint?: [number, number];
     }>;
   }>;
   /**
@@ -180,6 +187,12 @@ export const turnBuoysOf = (route: unknown): ReadonlyArray<{ x: number; z: numbe
 
 export interface RideSceneOpts {
   tier?: string;
+  /**
+   * Graphics-overhaul flags (docs/graphics-roadmap.md), resolved by `attach`
+   * from the tier and the developer overrides. Omitted = every flag off,
+   * today's look. A pass reads its own flag at creation.
+   */
+  graphicsFeatures?: GraphicsFeatureFlags;
   /**
    * #591-fu P2c: a separate "view distance" tier that caps LOD / fog /
    * sprout window / scenery stream look-ahead independently of the main

@@ -24,10 +24,29 @@
  * (CI's SwiftShader among them).
  */
 
+import { testSeamsEnabled } from '../../deployEnv';
+
 /** Bytes per timestamp query result (u64 nanoseconds). */
 const TIMESTAMP_BYTES = 8;
 /** One timestamp at frame start, one at frame end. */
 const QUERY_COUNT = 2;
+/**
+ * Gfx lab (docs/graphics-quality-lab.md): with per-pass timing, one more
+ * stamp after each pass, up to this many passes a frame.
+ */
+const MAX_PASS_MARKS = 62;
+
+/**
+ * Per-pass timing is asked for by the lab through a test seam,
+ * `window.__ROWER3D_PASS_TIMING = true` before the engine starts. Each mark
+ * is an empty render pass, which a phone's tiler pays for: never on for a
+ * rower.
+ */
+export const passTimingRequested = (): boolean => {
+  const w: unknown = Reflect.get(globalThis, 'window');
+  if (typeof w !== 'object' || w === null || !testSeamsEnabled(w)) return false;
+  return Reflect.get(w, '__ROWER3D_PASS_TIMING') === true;
+};
 
 export interface GpuFrameTimer {
   /** Stamp the GPU clock at the start of the frame (query index 0). */
@@ -40,6 +59,12 @@ export interface GpuFrameTimer {
   readback(): void;
   /** Most recently read GPU frame time in milliseconds (0 until the first read). */
   readonly gpuMs: number;
+  /** Whether this timer stamps after each pass (`writeMark`). */
+  readonly perPass: boolean;
+  /** Per-pass timing: stamp the GPU clock after the pass `name`. A no-op without it. */
+  writeMark(encoder: GPUCommandEncoder, view: GPUTextureView, name: string): void;
+  /** Per-pass timing: each pass's GPU time in the last frame read, ms, by name. */
+  readonly passMs: Readonly<Record<string, number>>;
   dispose(): void;
 }
 
@@ -47,8 +72,20 @@ export interface GpuFrameTimer {
  * Build a frame timer, or `null` when the device has no `timestamp-query`
  * feature (the engine then leaves `gpuMs` at 0).
  */
-export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => {
+export const createGpuFrameTimer = (
+  device: GPUDevice,
+  opts: { perPass?: boolean } = { perPass: passTimingRequested() },
+): GpuFrameTimer | null => {
   if (!device.features.has('timestamp-query')) return null;
+  const perPass = opts.perPass === true;
+  const capacity = perPass ? QUERY_COUNT + MAX_PASS_MARKS : QUERY_COUNT;
+  // The next stamp's index this frame, the names of the marks written, and
+  // the stamps resolved (and their names) for the frame being read back.
+  let next = 1;
+  let names: string[] = [];
+  let used = QUERY_COUNT;
+  let resolvedNames: string[] = [];
+  let passMs: Record<string, number> = {};
 
   let disposed = false;
   // True while an async map is in flight; the readback buffer may not be
@@ -56,15 +93,15 @@ export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => 
   let mapping = false;
   let gpuMs = 0;
 
-  const querySet = device.createQuerySet({ type: 'timestamp', count: QUERY_COUNT });
+  const querySet = device.createQuerySet({ type: 'timestamp', count: capacity });
   const resolveBuffer = device.createBuffer({
     label: 'gpu-frame-timer-resolve',
-    size: TIMESTAMP_BYTES * QUERY_COUNT,
+    size: TIMESTAMP_BYTES * capacity,
     usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
   });
   const readBuffer = device.createBuffer({
     label: 'gpu-frame-timer-read',
-    size: TIMESTAMP_BYTES * QUERY_COUNT,
+    size: TIMESTAMP_BYTES * capacity,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   });
 
@@ -84,20 +121,30 @@ export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => 
 
   return {
     writeBegin(encoder, view) {
+      next = 1;
+      names = [];
       if (!disposed) bracket(encoder, view, { querySet, beginningOfPassWriteIndex: 0 });
     },
+    writeMark(encoder, view, name) {
+      if (disposed || !perPass || next >= capacity - 1) return;
+      names.push(name);
+      bracket(encoder, view, { querySet, endOfPassWriteIndex: next });
+      next += 1;
+    },
     writeEnd(encoder, view) {
-      if (!disposed) bracket(encoder, view, { querySet, endOfPassWriteIndex: 1 });
+      used = next + 1;
+      if (!disposed) bracket(encoder, view, { querySet, endOfPassWriteIndex: next });
     },
     resolve(encoder) {
       if (disposed || mapping) return;
-      encoder.resolveQuerySet(querySet, 0, QUERY_COUNT, resolveBuffer, 0);
+      resolvedNames = names;
+      encoder.resolveQuerySet(querySet, 0, used, resolveBuffer, 0);
       encoder.copyBufferToBuffer(
         resolveBuffer,
         0,
         readBuffer,
         0,
-        TIMESTAMP_BYTES * QUERY_COUNT,
+        TIMESTAMP_BYTES * used,
       );
     },
     readback() {
@@ -109,10 +156,19 @@ export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => 
           try {
             // Copy out before unmap; the mapped range is detached on unmap.
             const stamps = new BigUint64Array(readBuffer.getMappedRange().slice(0));
-            const delta = stamps[1]! - stamps[0]!;
+            const last = Math.min(used, stamps.length) - 1;
+            const delta = stamps[last]! - stamps[0]!;
             // Timestamps are nanoseconds. Guard against a zero/negative delta
             // from an unwritten query or counter wrap.
             if (delta > 0n) gpuMs = Number(delta) / 1e6;
+            if (perPass) {
+              const byPass: Record<string, number> = {};
+              resolvedNames.forEach((name, i) => {
+                const step = stamps[i + 1]! - stamps[i]!;
+                if (step >= 0n) byPass[name] = (byPass[name] ?? 0) + Number(step) / 1e6;
+              });
+              passMs = byPass;
+            }
           } finally {
             readBuffer.unmap();
             mapping = false;
@@ -126,6 +182,10 @@ export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => 
     },
     get gpuMs() {
       return gpuMs;
+    },
+    perPass,
+    get passMs() {
+      return passMs;
     },
     dispose() {
       if (disposed) return;

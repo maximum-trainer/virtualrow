@@ -36,6 +36,16 @@ export const sceneSampleCountFor = (mode: AntialiasMode): 1 | 4 =>
   mode === 'msaa' || mode === 'msaa+fxaa' ? WEBGPU_MAX_SAMPLE_COUNT : 1;
 
 /** Whether post-FX runs FXAA for an anti-aliasing mode. */
+/**
+ * `taa` — where temporal anti-aliasing runs it replaces the tier's MSAA and
+ * FXAA: its jittered history does their job, and a phone saves the 4×
+ * multisampled targets' bandwidth.
+ */
+export const antialiasWithTaa = (mode: AntialiasMode, taa: boolean): AntialiasMode => (taa ? 'none' : mode);
+
+/** Whether the graphics flags turn TAA on. */
+export const taaOn = (graphics: { readonly taa?: boolean } | undefined): boolean => graphics?.taa === true;
+
 export const postFxaaFor = (mode: AntialiasMode): boolean => mode === 'fxaa' || mode === 'msaa+fxaa';
 
 const sampleCounts = new WeakMap<GPUDevice, number>();

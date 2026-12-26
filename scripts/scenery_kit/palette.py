@@ -114,6 +114,26 @@ FMAP_BARK="#5A3C24"; FMAP_FOL="#6A903E"
 SYCA_BARK="#E2D6C0"; SYCA_FOL="#6A9040"
 
 LOAK_BARK="#3E2C1A"; LOAK_FOL="#4E7A32"
+# Rain tree (e32): glossy dark tropical canopy, grey-brown furrowed bark.
+RAIN_BARK="#5C5046"; RAIN_FOL="#3E6A2A"
+# River red gum (e34): Australia's riverbank eucalypt: smooth pale cream-grey
+# bark, sparse grey-green (glaucous) leaves.
+GUM_BARK="#C2B8A6"; GUM_FOL="#62704E"
+# Japanese zelkova (e35): East Asia's riverside and avenue tree: smooth grey
+# bark, fresh mid-green leaves on a vase of upswept limbs.
+ZEL_BARK="#8A8478"; ZEL_FOL="#4F7A34"
+# Umbrella thorn (e36): southern Africa's flat-topped acacia: dark fissured
+# bark, a thin olive-green canopy.
+ACA_BARK="#4E4038"; ACA_FOL="#5E7438"
+# Douglas fir (e33): the Pacific Northwest's riverbank conifer: dark
+# blue-green needles, thick red-brown furrowed bark.
+DGF_BARK="#6A4A38"; DGF_NDL="#2F4F2C"
+# Norway spruce (e37): the conifer of Scandinavia's and central Europe's
+# lakes and hill rivers: grey-brown scaly bark, near-black green needles.
+SPR_BARK="#5C4636"; SPR_NDL="#2B4A2A"
+# Bald cypress (e38): the US South's river and bayou tree: fibrous
+# red-brown bark, a light feathery yellow-green crown.
+BCY_BARK="#7A5E4A"; BCY_FOL="#5E7A3A"
 
 STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E3D"  # #1185 FR4
 
@@ -373,3 +393,8 @@ WEEKS_STAIN = "#585149"
 WEEKS_GRANITE = "#A29F9B"
 WEEKS_IRON = "#585149"
 WEEKS_GLOBE = "#F8F7F3"
+# Dunster House (r-142): tier R holds 24 colours, so every one is a swatch it
+# already has: Harvard brick as on Weeks, limestone trim, white paint, slate.
+DUN_BRICK = "#956256"; DUN_STONE = "#CCC7BE"; DUN_WHITE = "#F8F7F3"
+DUN_SLATE = "#838991"; DUN_GLASS = "#71838D"; DUN_DARK = "#585149"
+DUN_GOLD = "#C3B39C"

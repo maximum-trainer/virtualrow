@@ -24,6 +24,14 @@ export interface KitTextureDeps {
 export const resolveBeside = (glbUrl: string, uri: string): string =>
   /^[a-z]+:|^\//i.test(uri) ? uri : glbUrl.slice(0, glbUrl.lastIndexOf('/') + 1) + uri;
 
+/**
+ * `leaf-photo` — the card trees' leaf atlas (`leaf-cards.png`) swapped for
+ * its twin stamped with photographed leaves (`leaf-cards-photo.png`, built
+ * beside it by `build-tree-cards.mjs`). Any other image is returned as is.
+ */
+export const withLeafPhotoAtlas = (ref: GlbTextureRef): GlbTextureRef =>
+  ref.uri !== undefined && /(^|\/)leaf-cards\.png$/.test(ref.uri) ? { ...ref, uri: ref.uri.replace(/leaf-cards\.png$/, 'leaf-cards-photo.png') } : ref;
+
 const isKtx2 = (ref: GlbTextureRef): boolean => ref.mimeType === 'image/ktx2' || /\.ktx2$/i.test(ref.uri ?? '');
 
 const defaultBitmapFromUrl = async (url: string): Promise<ImageBitmap | null> => {
@@ -74,4 +82,50 @@ export const loadKitAlbedo = async (
   }
   const bitmap = await fromUrl(url);
   return bitmap ? uploadFromImageBitmap(device, bitmap, { label, srgb: true }).texture : null;
+};
+
+/** Collapse `a/../` and `./` so two GLBs naming one image by different paths share it. */
+const normalisePath = (url: string): string => {
+  const out: string[] = [];
+  for (const part of url.split('/')) {
+    if (part === '..' && out.length > 0 && out[out.length - 1] !== '..' && out[out.length - 1] !== '') out.pop();
+    else if (part !== '.') out.push(part);
+  }
+  return out.join('/');
+};
+
+export interface KitAlbedoCache {
+  /** The texture for `ref`, loaded once per image URL however many models name it. */
+  load(glbUrl: string, ref: GlbTextureRef): Promise<GPUTexture | null>;
+  /** Every texture that loaded, each once: the scene destroys these. */
+  textures(): GPUTexture[];
+}
+
+/**
+ * Share one GPU texture between the kit models that point at the same image
+ * (the tier-e bark families, the `foliage-cards` leaf atlas), instead of a
+ * copy per model. An embedded image is the model's own and is not shared.
+ */
+export const createKitAlbedoCache = (
+  load: (glbUrl: string, ref: GlbTextureRef) => Promise<GPUTexture | null>,
+): KitAlbedoCache => {
+  const byUrl = new Map<string, Promise<GPUTexture | null>>();
+  const loaded: GPUTexture[] = [];
+  const track = (pending: Promise<GPUTexture | null>): Promise<GPUTexture | null> =>
+    pending.then((texture) => {
+      if (texture) loaded.push(texture);
+      return texture;
+    });
+  return {
+    load(glbUrl, ref) {
+      if (!ref.uri) return track(load(glbUrl, ref));
+      const key = normalisePath(resolveBeside(glbUrl, ref.uri));
+      const hit = byUrl.get(key);
+      if (hit) return hit;
+      const pending = track(load(glbUrl, ref));
+      byUrl.set(key, pending);
+      return pending;
+    },
+    textures: () => [...loaded],
+  };
 };

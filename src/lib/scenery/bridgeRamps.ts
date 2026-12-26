@@ -29,6 +29,40 @@ import type { ApproachKind, BridgeApproach, RampCarriage } from '../utils/bridge
 import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { spanAxisWorld, type BridgeSpanProfile } from './bridgeSpan';
+import { regionalTreeIds, type TreeClimate } from './treeClimate';
+
+/**
+ * `ramp-turf` — the embankment wedge (`c26`) is authored in the kit's
+ * `ALGAE` (#4A5E3E), the waterline-slime green, and its batter faces the
+ * river as one dark wall. Under the flag its colours scale per channel to the
+ * kit's bank `GRASS` (#5E8A46), keeping any baked shading.
+ */
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** The kit stores this tier's colours in linear light (the GLB's `mat_0` is ALGAE decoded). */
+const KIT_ALGAE = [0x4a, 0x5e, 0x3e].map((c) => srgbToLinear(c / 255));
+const KIT_GRASS = [0x5e, 0x8a, 0x46].map((c) => srgbToLinear(c / 255));
+export const RAMP_TURF_GAIN: readonly [number, number, number] = [
+  KIT_GRASS[0]! / KIT_ALGAE[0]!,
+  KIT_GRASS[1]! / KIT_ALGAE[1]!,
+  KIT_GRASS[2]! / KIT_ALGAE[2]!,
+];
+
+/**
+ * The turf gain, on the algae-green vertices alone (within 3 % a channel):
+ * under `kit-bridge-detail` the embankment's end is a stone wing wall,
+ * which keeps its authored colour.
+ */
+export const regrassColours = (colors: Float32Array): Float32Array => {
+  const out = new Float32Array(colors);
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.03 * k;
+  for (let i = 0; i + 3 < colors.length; i += 4) {
+    if (!near(colors[i]!, KIT_ALGAE[0]!) || !near(colors[i + 1]!, KIT_ALGAE[1]!) || !near(colors[i + 2]!, KIT_ALGAE[2]!)) continue;
+    out[i] = colors[i]! * RAMP_TURF_GAIN[0];
+    out[i + 1] = colors[i + 1]! * RAMP_TURF_GAIN[1];
+    out[i + 2] = colors[i + 2]! * RAMP_TURF_GAIN[2];
+  }
+  return out;
+};
 
 /** Design gradients (rise over run) by what the deck carries. */
 export const RAMP_GRADIENT: Readonly<Record<RampCarriage, number>> = {
@@ -331,7 +365,10 @@ const planEnd = (input: EndPlanInput): RampPlan => {
   let halfWidth = W / 2 + 1;
   const kind: ApproachKind = kindWanted === 'viaduct' ? 'viaduct' : 'embankment';
   if (kind === 'viaduct') {
-    for (let s = PIER_SPACING_METRES / 2; s < length; s += PIER_SPACING_METRES) {
+    // Half a spacing as `0.5 *`, not `/ 2`: the minifier may name the constant
+    // `of`, and Vite's import scanner (es-module-lexer 1.7) reads `of/2;…/` in a
+    // `for (let s = of/2; …)` head as a regex and fails the build (2026-12-22).
+    for (let s = 0.5 * PIER_SPACING_METRES; s < length; s += PIER_SPACING_METRES) {
       const [px, pz] = at(s);
       const top = H - gradient * s - deck.slab;
       const g = groundAt(px, pz);
@@ -433,6 +470,120 @@ export const planBridgeRamps = (
 };
 
 /** #1323 FR6 — the ground the ramps stand on, which other scenery keeps off. */
+/** The kit shrub the embankment scrub plants (`embankment-scrub`). */
+export const HEDGE_MODEL = 'e09-alder-scrub';
+/** The embankment's authored half width at its crest (its 10 m top). */
+const EMBANKMENT_CREST_HALF = 5;
+
+export interface HedgePlant {
+  id: string;
+  position: [number, number, number];
+  rotationY: number;
+  /** On top of the authored size. */
+  scale: number;
+}
+
+const hedgeHash = (a: number, b: number): number => {
+  const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+
+/**
+ * `embankment-scrub` (docs/graphics-roadmap.md) — the kit embankment is one
+ * green wedge, and by the bridge, where it stands tallest, its slope read
+ * from the water as a plain wall either side of the abutments
+ * (chase-bridge-dusk, phone-chase-low). Bridge-end batters are scrubbed over
+ * to the top: two rows of scrub, on the mid slope and the upper slope up to
+ * the crest's road, over the half of each wedge by the bridge; a birch now
+ * and then. (A hedgerow along the foot, `embankment-hedges`, barely showed
+ * and was removed on 2026-12-25.)
+ */
+export const SCRUB_MODELS: readonly string[] = [HEDGE_MODEL, 'e06-white-birch'];
+// 8 m, the plants a third larger (was 5 m): the ~300 plants by a far bridge
+// were 240k triangles of LOD1 for a band of texture (docs/graphics-roadmap.md, es).
+export const SCRUB_SPACING_METRES = 8;
+/** How much larger each plant stands at the wider spacing, so the slope stays covered. */
+export const SCRUB_GROW = 1.3;
+/** Where each row grows, as a share of the slope up from the toe, plus up to SCRUB_JITTER. */
+const SCRUB_ROWS: readonly number[] = [0.3, 0.62];
+const SCRUB_JITTER = 0.3;
+/** Kept this far off the crest's edge (the road's verge). */
+const SCRUB_CREST_CLEAR_M = 0.6;
+const SCRUB_GAP_SHARE = 0.2;
+const SCRUB_TREE_SHARE = 0.15;
+
+/** The scrub's kin for `regional-hedgerows`: where a region has its own oak, its trees replace the birch. */
+const SCRUB_KIN = 'e04-english-oak';
+/**
+ * `regional-hedgerows` — the scrub's tree as `climate` grows it. Where the
+ * region keeps the English oak as its own (its first swap), the birch stays;
+ * elsewhere one of the region's swaps for the oak (olive and stone pine, red
+ * gum, live oak, ...), picked by `pick` in [0, 1). The birch itself has a
+ * swap only in the tropics.
+ */
+const scrubTree = (climate: TreeClimate | undefined, pick: number): { id: string; native: boolean } => {
+  const birch = SCRUB_MODELS[1]!;
+  if (!climate) return { id: birch, native: true };
+  const own = regionalTreeIds([birch], climate);
+  if (own[0] !== birch) return { id: own[Math.min(own.length - 1, Math.floor(pick * own.length))] ?? birch, native: false };
+  const local = regionalTreeIds([SCRUB_KIN], climate);
+  if (local[0] === SCRUB_KIN) return { id: birch, native: true };
+  return { id: local[Math.min(local.length - 1, Math.floor(pick * local.length))] ?? birch, native: false };
+};
+
+export const embankmentScrub = (
+  plans: readonly RampPlan[],
+  onWater: (x: number, z: number) => boolean,
+  climate?: TreeClimate,
+): HedgePlant[] => {
+  const out: HedgePlant[] = [];
+  for (const plan of plans) {
+    for (const piece of plan.pieces) {
+      if (piece.role !== 'embankment') continue;
+      const ux = Math.cos(piece.rotationY);
+      const uz = -Math.sin(piece.rotationY);
+      const length = PIECE_LENGTH * piece.scaleX;
+      const toe = EMBANKMENT_TOE_HALF * piece.scaleZ;
+      const top = piece.position[1];
+      const ground = top - UNIT_HEIGHT * piece.scaleY;
+      const crest = EMBANKMENT_CREST_HALF * piece.scaleZ;
+      // The half by the bridge: `along` from -length / 2 (the bridge end) to 0.
+      const half = length / 2;
+      const count = Math.floor(half / SCRUB_SPACING_METRES);
+      for (const side of [-1, 1]) {
+        for (const [row, climb] of SCRUB_ROWS.entries()) for (let i = 0; i < count; i += 1) {
+          const s = hedgeHash(piece.position[0] * 0.37 + i * 2.9 + row * 13.1, piece.position[2] * 0.53 + side * 7.7);
+          if (hedgeHash(s * 4.3, i + side) < SCRUB_GAP_SHARE) continue;
+          const along = Math.min(0, Math.max(-half, -half + (i + 0.5) * (half / count) + (s - 0.5) * 0.6 * SCRUB_SPACING_METRES));
+          const down = along / length + 0.5;
+          const toeHere = toe - down * (toe - crest);
+          const up = climb + SCRUB_JITTER * hedgeHash(s, i * 1.3);
+          const off = Math.max(SCRUB_CREST_CLEAR_M, (1 - up) * (toeHere - crest));
+          const across = side * (crest + off);
+          const x = piece.position[0] + ux * along - uz * across;
+          const z = piece.position[2] + uz * along + ux * across;
+          if (onWater(x, z)) continue;
+          // Each batter is one plane through the crest at the bridge end, its
+          // toe there and the wedge's foot.
+          const t = Math.min(1, Math.max(0, 1 - down - off / (toe - crest)));
+          const size = hedgeHash(i, s);
+          const isTree = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          const tree = isTree ? scrubTree(climate, hedgeHash(s * 4.7, i + 2 * side)) : null;
+          out.push({
+            id: tree ? tree.id : SCRUB_MODELS[0]!,
+            position: [x, ground + t * (top - ground), z],
+            rotationY: s * 2 * Math.PI,
+            // A regional tree stands at the hedgerow oak's scale: its models are taller than the birch.
+            scale: SCRUB_GROW * (tree ? (tree.native ? 0.45 + 0.4 * size : 0.38 + 0.3 * size) : 0.9 + 0.5 * size),
+          });
+        }
+      }
+    }
+  }
+  return out;
+};
+
 export const rampFootprint = (plans: readonly RampPlan[]) => ({
   contains: (x: number, z: number, margin = 0): boolean => {
     for (const { footprint: f } of plans) {

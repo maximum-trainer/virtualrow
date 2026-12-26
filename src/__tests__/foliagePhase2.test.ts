@@ -288,8 +288,10 @@ describe('#1185 GPU check fixes', () => {
   it('the shaders use the world-cell thinning and the foliage shade', () => {
     const mesh = readFileSync(resolve(__dirname, '../lib/renderer/passes/sceneryMesh.wgsl'), 'utf8');
     const sprite = readFileSync(resolve(__dirname, '../lib/renderer/passes/scenery.wgsl'), 'utf8');
-    expect(mesh).toMatch(/winterLeafKept\(in\.worldPos, in\.worldDist\)/);
-    expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunLit\)/);
+    // `winter-bare` routes both cuts through winterCrownKept, which is the world-cell test off the flag.
+    expect(mesh).toMatch(/winterCrownKept\(in\.worldPos, in\.worldDist\)/);
+    expect(mesh).toMatch(/if \(!WINTER_BARE\) \{ return winterLeafKept\(p, dist\); \}/);
+    expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunVis\)/);
     expect(mesh).toMatch(/let bare = leaf && season == 3u && !evergreen;/);
     expect(mesh).toMatch(/if \(leaf && !bare\) \{/);
     for (const src of [mesh, sprite]) expect(src).not.toMatch(/0\.06711056[^\n]*WINTER_LEAF_SHARE/);

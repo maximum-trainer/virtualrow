@@ -265,3 +265,10 @@
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   }
 }
+
+/* Graphics-overhaul flags (docs/graphics-roadmap.md). */
+.debug-gfx-note {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}

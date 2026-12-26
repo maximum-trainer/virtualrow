@@ -1,20 +1,69 @@
 // #1141 FR1 — the canvas sizing and render targets split out of
 // `rideScene.ts`: CSS vs backing size, the MSAA pair, and the rebuild when
 // the governor's scale or the CSS box changes.
-import { describe, expect, it, vi } from 'vitest';
-import { makeMockCanvas, makeMockDevice } from '../../__tests__/_mockWebGPU';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyGraphicsFeatureSpec, DEFAULT_GRAPHICS_FEATURES, type GraphicsFeatureFlags } from '../../../scene/graphicsFeatures';
 import type { FrameContext } from '../frameGraph';
+import { makeMockCanvas, makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createRenderTargets } from '../renderTargets';
 import type { PerformanceTier } from '../shadowConfig';
 import { createTelemetry, releaseTelemetry } from '../telemetry';
 
-const build = (tier: PerformanceTier = 'medium') => {
+const build = (tier: PerformanceTier = 'medium', graphicsFeatures?: GraphicsFeatureFlags) => {
   const device = makeMockDevice();
   const canvas = makeMockCanvas(device);
   const telemetry = createTelemetry(() => undefined);
-  const targets = createRenderTargets({ canvas, device, format: 'rgba16float', telemetry, opts: { tier } });
+  const targets = createRenderTargets({
+    canvas, device, format: 'rgba16float', outputFormat: 'bgra8unorm', telemetry,
+    opts: graphicsFeatures ? { tier, graphicsFeatures } : { tier },
+  });
   return { device, canvas, telemetry, targets };
 };
+
+describe('upscale-sharp: the tier\'s pixels, upscaled to the screen\'s', () => {
+  const upscale = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'upscale-sharp').flags;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    releaseTelemetry();
+  });
+
+  it('sizes the canvas at the screen\'s pixels and the scene at the tier\'s, and upscales between them', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    const { canvas, targets, device, telemetry } = build('medium', upscale);
+    expect(canvas.width).toBe(960);
+    expect(targets.pixelWidth).toBe(480);
+    expect(telemetry.surface.outputWidth).toBe(960);
+    await targets.createResolvePass();
+    const pass = targets.upscalePass;
+    expect(pass?.name).toBe('upscale');
+    const screen = {} as GPUTextureView;
+    const view = targets.presentView(screen);
+    expect(view).not.toBe(screen);
+    pass?.encode({ encoder: device.createCommandEncoder() } as unknown as FrameContext);
+    expect(device.__log.encoderPasses).toContain('upscale');
+    targets.dispose();
+  });
+
+  it('changes nothing without the flag', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    const { canvas, targets } = build('medium');
+    expect(canvas.width).toBe(targets.pixelWidth);
+    await targets.createResolvePass();
+    expect(targets.upscalePass).toBeNull();
+    const screen = {} as GPUTextureView;
+    expect(targets.presentView(screen)).toBe(screen);
+    targets.dispose();
+  });
+
+  it('keeps the canvas at the screen\'s size when the governor lowers the render scale', () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    const { canvas, targets } = build('medium', upscale);
+    targets.resize(0.5, () => undefined);
+    expect(canvas.width).toBe(960);
+    expect(targets.pixelWidth).toBe(240);
+    targets.dispose();
+  });
+});
 
 describe('createRenderTargets', () => {
   it('takes the canvas’s CSS size, and sizes its backing store from it', () => {

@@ -4,8 +4,8 @@
 // its scenery answer (buildings and land use, the bulk of a bundle) in 5 km
 // chunks beside it, `<courseId>.c<index>.json`, which the client streams in
 // as the row goes (Dan, 11 Dec: "Chunk by 5 km and stream"). Every file
-// stays inside the 400 kB gzipped budget (test case 6): over it, the
-// buildings farthest from the route go first.
+// stays inside the 400 kB gzipped budget (test case 6): over it, what is
+// farthest from the route goes first, buildings and land alike.
 
 import { gzipSync } from 'node:zlib';
 import {
@@ -31,10 +31,25 @@ const metres = (a: Coordinate, b: Coordinate) =>
   Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 
 const elementCentre = (element: OverpassElement): Coordinate | null => {
+  // A node is where it is: without this every tree node measured 0 m from the route.
+  if (typeof element.lat === 'number' && typeof element.lon === 'number') return { lat: element.lat, lng: element.lon };
   const points = element.geometry ?? element.members?.flatMap((m) => m.geometry ?? []) ?? [];
   if (points.length === 0) return null;
   const sum = points.reduce((acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lon }), { lat: 0, lng: 0 });
   return { lat: sum.lat / points.length, lng: sum.lng / points.length };
+};
+
+/**
+ * What the budget may leave out, farthest first: buildings, and the land
+ * around them (natural, land use, leisure). Never what the course itself
+ * needs, however far: bridges, the water, paths and roads, railways, rowing
+ * clubs.
+ */
+const droppable = (element: OverpassElement): boolean => {
+  const t = element.tags ?? {};
+  if (t['bridge'] !== undefined || t['waterway'] !== undefined || t['highway'] !== undefined || t['railway'] !== undefined) return false;
+  if (t['sport'] === 'rowing' || t['leisure'] === 'boathouse') return false;
+  return t['building'] !== undefined || t['natural'] !== undefined || t['landuse'] !== undefined || t['leisure'] !== undefined;
 };
 
 type Footprint = NonNullable<SerializedLandscapeRecord['built']>['footprints'][number];
@@ -47,6 +62,13 @@ type Fittable = { readonly scenery: OverpassElement[]; readonly landscape?: Seri
  * built-form query finish, the landscape record's footprints. The record's
  * scene XZ is metres from the route's first point (`routeFrame`).
  */
+/** Buildings (scenery ones and footprints) and the rest of what was left out. */
+const trimCounts = (dropped: ReadonlySet<object>): { buildings: number; scenery: number } => {
+  let buildings = 0;
+  for (const item of dropped) if (!('tags' in item) || (item as OverpassElement).tags?.['building'] !== undefined) buildings += 1;
+  return { buildings, scenery: dropped.size - buildings };
+};
+
 export const withinBudget = <T extends Fittable>(
   doc: T,
   route: readonly Coordinate[],
@@ -74,7 +96,7 @@ export const withinBudget = <T extends Fittable>(
   };
   const built = doc.landscape?.built;
   const candidates: Array<object> = [
-    ...doc.scenery.filter((e) => e.tags?.['building'] !== undefined).map((e) => ({ item: e as object, d: distance(e) })),
+    ...doc.scenery.filter(droppable).map((e) => ({ item: e as object, d: distance(e) })),
     ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: footprintDistance(f) })),
   ]
     .sort((a, b) => b.d - a.d)
@@ -90,11 +112,116 @@ export const withinBudget = <T extends Fittable>(
       ...(doc.landscape && built
         ? { landscape: { ...doc.landscape, built: { ...built, footprints: built.footprints.filter((f) => !dropped.has(f)) } } }
         : {}),
-      trimmed: { buildings: dropped.size },
+      trimmed: trimCounts(dropped),
     };
     text = serializeBundleFile(current);
   }
-  return { doc: current, trimmed: dropped.size };
+  return { doc: current, trimmed: trimCounts(dropped).buildings };
+};
+
+/** Water within this of the course is packed exactly: water detection reads it. */
+export const FAR_WATER_NEAR_M = 1_000;
+/** Farther out a coast is an outline to this tolerance, metres. */
+export const FAR_WATER_TOLERANCE_M = 40;
+
+type GeoPoint = { lat: number; lon: number };
+
+/**
+ * Course 179's water answer was 366 kB gzipped of its 400 kB budget, nearly
+ * all one natural=bay relation (the Firth of Clyde, 33,399 points) reaching
+ * kilometres from the course. Every point within {@link FAR_WATER_NEAR_M}
+ * of the line stays; a run of points beyond it is simplified
+ * (Douglas-Peucker) between the near points either side, and every way
+ * keeps both ends, so a relation's rings still join.
+ */
+export const slimFarWater = (water: readonly OverpassElement[], route: readonly Coordinate[]): OverpassElement[] => {
+  if (route.length === 0) return [...water];
+  const lat0 = route[0]!.lat;
+  const kx = 111_320 * Math.cos((lat0 * Math.PI) / 180);
+  const ky = 110_574;
+  const line = route.filter((_, i) => i % 2 === 0 || i === route.length - 1).map((c) => [c.lng * kx, c.lat * ky] as const);
+  const xs = line.map(([x]) => x);
+  const ys = line.map(([, y]) => y);
+  const box = { minX: Math.min(...xs) - FAR_WATER_NEAR_M, maxX: Math.max(...xs) + FAR_WATER_NEAR_M, minY: Math.min(...ys) - FAR_WATER_NEAR_M, maxY: Math.max(...ys) + FAR_WATER_NEAR_M };
+  const near = (p: GeoPoint): boolean => {
+    const x = p.lon * kx;
+    const y = p.lat * ky;
+    if (x < box.minX || x > box.maxX || y < box.minY || y > box.maxY) return false;
+    for (let i = 0; i < Math.max(1, line.length - 1); i += 1) {
+      const [ax, ay] = line[i]!;
+      const [bx, by] = line[Math.min(i + 1, line.length - 1)]!;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= FAR_WATER_NEAR_M) return true;
+    }
+    return false;
+  };
+  const offLine = (p: GeoPoint, a: GeoPoint, b: GeoPoint): number => {
+    const [px, py, ax, ay, bx, by] = [p.lon * kx, p.lat * ky, a.lon * kx, a.lat * ky, b.lon * kx, b.lat * ky];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  };
+  const simplify = (points: readonly GeoPoint[], keep: boolean[], from: number, to: number) => {
+    const stack: Array<[number, number]> = [[from, to]];
+    while (stack.length > 0) {
+      const [a, b] = stack.pop()!;
+      let worst = -1;
+      let at = -1;
+      for (let i = a + 1; i < b; i += 1) {
+        const d = offLine(points[i]!, points[a]!, points[b]!);
+        if (d > worst) {
+          worst = d;
+          at = i;
+        }
+      }
+      if (at >= 0 && worst > FAR_WATER_TOLERANCE_M) {
+        keep[at] = true;
+        stack.push([a, at], [at, b]);
+      }
+    }
+  };
+  const slim = (points: GeoPoint[] | undefined): GeoPoint[] | undefined => {
+    if (!points || points.length < 3) return points;
+    const isNear = points.map(near);
+    if (isNear.every(Boolean)) return points;
+    const keep = isNear.slice();
+    keep[0] = true;
+    keep[points.length - 1] = true;
+    let i = 0;
+    while (i < points.length) {
+      if (isNear[i]) {
+        i += 1;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < points.length && !isNear[j + 1]) j += 1;
+      simplify(points, keep, Math.max(0, i - 1), Math.min(points.length - 1, j + 1));
+      i = j + 1;
+    }
+    return points.filter((_, k) => keep[k]);
+  };
+  return water.map((element) => {
+    if (element.geometry) {
+      const geometry = slim(element.geometry);
+      return geometry === element.geometry ? element : { ...element, geometry: geometry ?? [] };
+    }
+    if (element.members) {
+      let changed = false;
+      const members = element.members.map((m) => {
+        const geometry = slim(m.geometry);
+        if (geometry === m.geometry) return m;
+        changed = true;
+        return { ...m, geometry: geometry ?? [] };
+      });
+      return changed ? { ...element, members } : element;
+    }
+    return element;
+  });
 };
 
 export interface PackedBundle {
@@ -107,11 +234,12 @@ export interface PackedBundle {
 }
 
 export const packBundle = (
-  baked: LandscapeBundleV1,
+  bakedIn: LandscapeBundleV1,
   route: readonly Coordinate[],
   options: { budget?: number; chunkedOverM?: number; chunkM?: number } = {},
 ): PackedBundle => {
   const budget = options.budget ?? LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES;
+  const baked: LandscapeBundleV1 = { ...bakedIn, water: slimFarWater(bakedIn.water, route) };
   const along = distancesAlong(route);
   const lengthM = along[along.length - 1] ?? 0;
   if (lengthM <= (options.chunkedOverM ?? LANDSCAPE_BUNDLE_CHUNKED_OVER_M)) {

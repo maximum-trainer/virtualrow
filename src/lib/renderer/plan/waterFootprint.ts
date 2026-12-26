@@ -10,6 +10,7 @@
  */
 
 import type { WaterStripGeometry } from './waterStrip';
+import { distanceToSegment } from '../../utils/segmentDistance';
 
 export interface WaterFootprint {
   /**
@@ -31,16 +32,6 @@ const DEFAULT_CELL_METRES = 25;
 export const FOOTPRINT_EDGE_MARGIN_METRES = 0.5;
 /** #742 FR3 — how far inside the water a route GLB must stand to be taken out. */
 export const GLB_WATER_MARGIN_METRES = 3;
-
-const distanceToSegment = (
-  px: number, pz: number, ax: number, az: number, bx: number, bz: number,
-): number => {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len2 = dx * dx + dz * dz;
-  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-};
 
 /** Even-odd test against a closed ring given as flat [x0, z0, x1, z1, …]. */
 const insideRing = (px: number, pz: number, ring: readonly number[]): boolean => {

@@ -171,12 +171,116 @@ describe('exposure bias (#730 VP-12)', () => {
       outputFormat: 'bgra8unorm',
       caps: DEFAULT_POSTFX_CAPS,
     });
-    const composite = () => writes.filter((w) => w.length === 8).at(-1);
+    const composite = () => writes.filter((w) => w.length === 12).at(-1);
     expect(composite()?.[6]).toBe(0);
     handle.setExposureBias(0.25);
     expect(composite()?.[6]).toBeCloseTo(0.25, 6);
+    // `low-sun-lift` — the shadow lift rides beside the bias, 0 unless given.
+    expect(composite()?.[8]).toBe(0);
+    handle.setExposureBias(0.25, 0.35);
+    expect(composite()?.[6]).toBeCloseTo(0.25, 6);
+    expect(composite()?.[8]).toBeCloseTo(0.35, 6);
     // The other composite fields survive the update.
     expect(composite()?.[2]).toBe(32);
     handle.dispose();
+  });
+});
+
+describe('TAA sharpen (taa-sharpen)', () => {
+  const compositeWrites = async (sharpen?: number) => {
+    const device = makeMockDevice();
+    const writes: Float32Array[] = [];
+    (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (
+      _b,
+      _o,
+      d,
+    ) => {
+      writes.push(new Float32Array(d));
+    };
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+      ...(sharpen === undefined ? {} : { sharpen }),
+    });
+    const last = writes.filter((w) => w.length === 12).at(-1);
+    handle.dispose();
+    return last;
+  };
+
+  it('leaves the composite unsharpened by default (slot 7 is 0)', async () => {
+    expect((await compositeWrites())?.[7]).toBe(0);
+  });
+
+  it('writes the sharpen strength into composite slot 7', async () => {
+    expect((await compositeWrites(0.4))?.[7]).toBeCloseTo(0.4, 6);
+  });
+
+  it('treats a strength that is not a finite non-negative number as 0', async () => {
+    expect((await compositeWrites(Number.NaN))?.[7]).toBe(0);
+    expect((await compositeWrites(-1))?.[7]).toBe(0);
+  });
+});
+
+describe('composite exposure key (water-body)', () => {
+  it('writes the key into the composite shader', async () => {
+    const { compositeWgslFor } = await import('../postFx');
+    expect(compositeWgslFor(0.3)).toContain('const EXPOSURE_KEY: f32 = 0.3;');
+    expect(compositeWgslFor(0.132)).toContain('const EXPOSURE_KEY: f32 = 0.132;');
+    expect(compositeWgslFor(0.132)).not.toContain('const EXPOSURE_KEY: f32 = 0.30;');
+  });
+});
+
+describe('composite shadow lift (low-sun-lift)', () => {
+  it('weights the lift by luminance before the tone curve, with the CPU twin\'s knee', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { SHADOW_LIFT_KNEE } = await import('../postFxMath');
+    const wgsl = readFileSync(join(__dirname, '..', '..', 'passes', 'composite.wgsl'), 'utf8');
+    expect(wgsl).toContain('shadowLift: f32,');
+    expect(wgsl).toContain(`const SHADOW_LIFT_KNEE = vec2<f32>(${SHADOW_LIFT_KNEE.from.toFixed(2)}, ${SHADOW_LIFT_KNEE.to.toFixed(2)});`);
+    expect(wgsl).toContain('combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));');
+  });
+});
+
+
+describe('composite contrast (grade-contrast)', () => {
+  const compositeWrites = async (contrast?: number) => {
+    const device = makeMockDevice();
+    const writes: Float32Array[] = [];
+    (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (
+      _b,
+      _o,
+      d,
+    ) => {
+      writes.push(new Float32Array(d));
+    };
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+      ...(contrast === undefined ? {} : { contrast }),
+    });
+    const last = writes.filter((w) => w.length === 12).at(-1);
+    handle.dispose();
+    return last;
+  };
+
+  it('is off by default (slot 9 is 0) and writes the strength when given', async () => {
+    expect((await compositeWrites())?.[9]).toBe(0);
+    expect((await compositeWrites(0.15))?.[9]).toBeCloseTo(0.15, 6);
+    expect((await compositeWrites(Number.NaN))?.[9]).toBe(0);
+  });
+
+  it('curves luminance about the CPU twin\'s pivot, before the LUT', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { GRADE_PIVOT } = await import('../postFxMath');
+    const wgsl = readFileSync(join(__dirname, '..', '..', 'passes', 'composite.wgsl'), 'utf8');
+    expect(wgsl).toContain('contrast: f32,');
+    expect(wgsl).toContain(`const GRADE_PIVOT: f32 = ${GRADE_PIVOT};`);
+    expect(wgsl.indexOf('u.contrast')).toBeLessThan(wgsl.indexOf('let graded = sampleLut('));
   });
 });

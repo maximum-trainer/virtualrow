@@ -29,6 +29,12 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
+import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
+import { regionalReedAt } from '../scenery/regionalReeds';
+import { marginVariantId } from '../scenery/marginVariants';
+import { treelineVariantAt } from '../scenery/treelinePlan';
+import { townscapeVariantId } from '../scenery/townscapeVariants';
+import { bankFootingAt } from '../scenery/bankFooting';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
@@ -52,7 +58,6 @@ import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverM
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
 import {
   RELIEF_BUDGET,
-  heightAt,
   landformSurfaceAt,
   planHorizonRelief,
   reliefClearanceMargin,
@@ -60,9 +65,11 @@ import {
   type ReliefPlan,
 } from '../scenery/horizonRelief';
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
-import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from '../scenery/woodlandTreePlan';
-import { WOODLAND_BLOCK_BUDGET, WOODLAND_BLOCK_M, WOODLAND_BLOCK_MAX_FALL_M, planWoodlandBlocks } from '../scenery/woodlandBlockPlan';
-import { SKYLINE_MODEL_ID, planBuiltForm, type BuiltFormPlan } from '../scenery/builtFormPlan';
+import { plantWoodland } from '../scenery/woodlandPlanting';
+import { placeOsmBuildings } from '../scenery/osmBuildingPlacement';
+import { WOODLAND_TREE_BUDGET } from '../scenery/woodlandTreePlan';
+import { WOODLAND_BLOCK_BUDGET } from '../scenery/woodlandBlockPlan';
+import { planBuiltForm, skylineModelFor, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
 import { SCENE_SCALE } from '../utils/worldScale';
@@ -81,14 +88,7 @@ import { layoutReeds, layoutRocks, ROCK_SPECIES } from '../scenery/reedRockPlan'
 import { layoutLandscape, layoutToBuildingSpecs } from '../scenery/landscapeLayout';
 import { SCENERY_PROFILES } from '../scene/sceneryConfig';
 import { getSegmentSceneryProfile } from '../scene/segmentScenery';
-import {
-  applyMaxBuildingsPerSegment,
-  buildingSpecsToSceneryGlbs,
-  longAxisYaw,
-  rankBuildingsByVisibility,
-  type BuildingSpec,
-} from '../scenery/buildingKit';
-import { ROUTE_SEGMENT_LENGTH_METERS } from '../adapters/routeEnrichmentService';
+import { longAxisYaw, type BuildingSpec } from '../scenery/buildingKit';
 import {
   budgetFor,
   stationSpacingFor,
@@ -99,6 +99,7 @@ import {
   keepsKitTrees,
   RING_RIDGE_ID,
   RING_SKYLINE_ID,
+  RING_TOWNSCAPE_ID,
   type PerformanceMode,
   type Placement,
 } from '../scenery/sceneryPlacement';
@@ -122,7 +123,7 @@ import type { RowingClub } from '../utils/rowingClubs';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
 import { planDistantSilhouettes, realReliefMeters } from '../scenery/distantSilhouettes';
-import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
+import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, fillProgress, shoreFillIds, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
   waterDetectionSummaryOf,
@@ -204,6 +205,8 @@ export interface SceneryInstance {
   osmTint?: [number, number, number, number];
   /** #1194 FR5 — a kit building's facade/roof atlas tiles (`packKitMaterial`). */
   materialCode?: number;
+  /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`). */
+  regionPaint?: [number, number];
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -231,6 +234,20 @@ export interface EngineRoute {
   landCoverSummary?: LandCoverSummary;
   /** #763 FR9 — what the real terrain put on the horizon. */
   reliefSummary?: ReliefPlan['summary'];
+  /**
+   * #1181 FR6 — how far the real land around the route rises, metres
+   * (`realReliefMeters`), or null without data. The `flat-horizon` flag
+   * reads it (`scenery/flatHorizon.ts`).
+   */
+  horizonReliefM?: number | null;
+  /** `regional-hedgerows` — the route's tree climate, for the trees the engine plants itself. */
+  treeClimate?: TreeClimate;
+  /**
+   * #725 VP-07 FR4 — whether the backdrop ring's ridges (`RING_RIDGE_ID`)
+   * are invented: true without real terrain, when any `f46` on the route is
+   * the ring's and not a hill the elevation data put there.
+   */
+  ringRidgesInvented?: boolean;
   /** #765 FR10 — what the map's built form put in the scene. */
   builtSummary?: BuiltFormPlan['summary'] & { source: 'network' | 'cache' | 'bundle' | 'unavailable' };
   /** #885 FR6 — the tier budget each real-map layer was planned to. */
@@ -443,15 +460,82 @@ export const routeWaterEdgesMetres = (
   };
 };
 
-export const toEngineRoute = (
+/** Graphics flags that change the route's layout, not only how it is drawn. */
+export interface EngineRouteOptions {
+  /** `relief-wooded` — see `HorizonReliefInput.woodedWhereUnmapped`. */
+  reliefWooded?: boolean;
+  /** `osm-terraces` — a long OSM footprint takes a row of the kit building. */
+  osmTerraces?: boolean;
+  /**
+   * `wood-drawn-ground` — woodland and park trees stand on the ground the
+   * scene draws (the kit landform, else the bank's relief at the nearest
+   * point of the course), not on the DEM, which nothing draws past the bank.
+   */
+  woodDrawnGround?: boolean;
+  /** `bank-grass` — the grass margin (`f48`) along each bare run of the waterline margin (`scenery/waterlineMargin.ts`). */
+  bankGrass?: boolean;
+  /** `town-furniture` — lamps, benches and bins along each town reach. */
+  townFurniture?: boolean;
+  /** `ring-townscape` — the ring's low town behind residential and village shores. */
+  townscapeRing?: boolean;
+  /** `skyline-heights` — the settlement skylines as the low town where the map's buildings are low. */
+  skylineHeights?: boolean;
+  /** `landmark-kit` — chimneys and radio masts from their own kit models. */
+  landmarkKit?: boolean;
+  /** `regional-buildings` — OSM-kit houses in their region's walls and roofs (`scenery/regionalBuildings.ts`). */
+  regionalBuildings?: boolean;
+  /** `building-variety` — OSM-kit buildings turned end for end and their untagged heights varied. */
+  buildingVariety?: boolean;
+  /** `terraces-near` — `osm-terraces` repeats a kit block only within `REPEAT_NEAR_METRES` of the course. */
+  terracesNear?: boolean;
+  /** `regional-roofs` — the commonest OSM-kit homes under their region's roof forms (`scenery/regionalRoofs.ts`). */
+  regionalRoofs?: boolean;
+  /** `regional-reeds` — the waterline fringe by climate: cane, cattail, papyrus, tussock (`scenery/regionalReeds.ts`). */
+  regionalReeds?: boolean;
+  /** `garden-boundaries` — a hedge, fence or wall between each riverside home and the water (`scenery/gardenBoundaries.ts`). */
+  gardenBoundaries?: boolean;
+  /** `bank-footing` — buildings on the drawn bank stand on its relief (`scenery/bankFooting.ts`). */
+  bankFooting?: boolean;
+  /** `margin-variants` — the grass margin in three lies, not one strip repeated (`scenery/marginVariants.ts`). */
+  marginVariants?: boolean;
+  /** `woodland-stands` — woods in stands of a species, park trees in groups (`scenery/woodlandTreePlan.ts`). */
+  woodlandStands?: boolean;
+  /** `treeline-variants` — the treeline strips one of three by position (`scenery/treelinePlan.ts`); needs `treeline-cards`, which serves them. */
+  treelineVariants?: boolean;
+  /** `townscape-variants` — the low town across the water in three streets (`scenery/townscapeVariants.ts`). */
+  townscapeVariants?: boolean;
+  /** `shore-fill-edge` — the shore fill scatters no waterline piece up the bank (`scenery/densityFloor.ts`). */
+  shoreFillEdge?: boolean;
+  /** `shore-treeline` — treelines along a lake course's far shores. */
+  shoreTreeline?: boolean;
+  /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
+  regionalTrees?: boolean;
+  /** `bank-berm` — a low earth bank along the bare waterline (`scenery/waterlineMargin.ts`). */
+  bankBerm?: boolean;
+}
+
+/**
+ * `layout-steps` — the layout as a generator that yields between its big
+ * stages (the bank and its placements; the map's land and hills; the woods;
+ * the built form), so a caller can run each in a task of its own
+ * (`prepareEngineRouteCached`). At the ride start it was one 130-170 ms task
+ * with no stage dominating (webgpu-ride-start-jank, 2026-12-22).
+ */
+export function* engineRouteSteps(
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
-): EngineRoute | null => {
+  options: EngineRouteOptions = {},
+): Generator<void, EngineRoute | null, void> {
   if (!route) return null;
 
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
+  // `regional-trees` — the climate whose trees the kit plants; none without the flag.
+  // The lab's GFX_CLIMATE overrides the map (a test seam, `climateOverride`).
+  const routeClimate = climateOverride() ?? treeClimateFor(route.coordinates ?? null);
+  const climate = options.regionalTrees === true ? routeClimate : undefined;
+  const groundDryness = groundDrynessFor(routeClimate);
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 
@@ -629,7 +713,8 @@ export const toEngineRoute = (
     for (const profile of profiles) {
       const waterType = resolvedWater.waterType;
       const treeSpecies = SCENERY_PROFILES[profile]?.trees.species ?? [];
-      resolvedByProfile.set(profile, resolveSceneryModels(profile, waterType, treeSpecies, region));
+      const resolved = resolveSceneryModels(profile, waterType, treeSpecies, region);
+      resolvedByProfile.set(profile, climate ? { ...resolved, trees: regionalTreeIds(resolved.trees, climate) } : resolved);
     }
     const kitTrees = keepsKitTrees(mode);
     // #725 FR8 — the sprite trees and the reed and rock sprites on each bank
@@ -650,8 +735,8 @@ export const toEngineRoute = (
       return { trees, bankObjects };
     };
     const shoreStrip = layoutEnrichment?.shoreBiomes;
-    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
-    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
+    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true, townscapeRing: options.townscapeRing === true, woodlandStands: options.woodlandStands === true });
+    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode), grassMargin: options.bankGrass === true, bankBerm: options.bankBerm === true, townFurniture: options.townFurniture === true, townscapeRing: options.townscapeRing === true, woodlandStands: options.woodlandStands === true });
     const requests = routeStructures({
       side: 'left',
       hasCurve: true,
@@ -675,7 +760,10 @@ export const toEngineRoute = (
       invented.add(RING_RIDGE_ID);
       for (const resolved of resolvedByProfile.values()) for (const id of resolved.landform) invented.add(id);
     }
-    if (realBuilt) invented.add(RING_SKYLINE_ID);
+    if (realBuilt) {
+      invented.add(RING_SKYLINE_ID);
+      invented.add(RING_TOWNSCAPE_ID);
+    }
     const bank = onShore(
       [...clearOfEveryLeg(left, everyLeg), ...clearOfEveryLeg(right, everyLeg)].filter((p) => !invented.has(p.id)),
       (p) => [p.position[0], p.position[2]],
@@ -767,7 +855,8 @@ export const toEngineRoute = (
             // The shoreline's own objects where it is known (#725 FR10).
             const shore = shoreAt?.(t) ?? 'grass';
             // Only models the route already draws, so the floor fetches nothing new (#870 FR5).
-            const ids = SHORE_FILL_IDS[shore].filter((id) => drawnIds.has(id));
+            // `shore-fill-edge` — a scattered item takes no waterline piece.
+            const ids = shoreFillIds(shore, cat, options.shoreFillEdge === true).filter((id) => drawnIds.has(id));
             const p = placeAtProgress({ curve, enrichment: layoutEnrichment, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
             if (!attempt(w, p) || !p) {
               misses += 1;
@@ -804,14 +893,20 @@ export const toEngineRoute = (
       grouped.set(p.id as SceneryModelId, list);
     }
     for (const p of [...bank, ...structures]) {
-      const list = grouped.get(p.id) ?? [];
+      // `margin-variants` — the grass margin's piece in one of its three lies;
+      // `regional-reeds` — the reed fringe's piece, one of its climate's mix.
+      const varied = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
+      const reeds = options.regionalReeds === true ? regionalReedAt(varied, routeClimate, p.position[0], p.position[2]) : varied;
+      // `townscape-variants` — the low town's piece, one of three streets.
+      const id = options.townscapeVariants === true ? townscapeVariantId(reeds, p.position[0], p.position[2]) : reeds;
+      const list = grouped.get(id) ?? [];
       list.push({
         position: p.position,
         rotationY: p.rotationY,
         scale: p.scale,
         ...(p.leanRad ? { leanRad: p.leanRad } : {}),
       });
-      grouped.set(p.id, list);
+      grouped.set(id, list);
     }
     sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
   }
@@ -820,6 +915,7 @@ export const toEngineRoute = (
   // (#496) will key its density tile off. A route may cover several profiles;
   // one tile per route is good enough for the current single-mesh bank, and
   // matches the single `fallback` the pass used before this change.
+  yield;
   const routeProfiles = distinctProfiles(enrichment ?? null);
   const dominantProfile: SceneryProfile = routeProfiles[0] ?? 'fallback';
 
@@ -850,16 +946,20 @@ export const toEngineRoute = (
     curvePoints,
     tier,
     lakePolygons.map((lake) => lake.outer.map(({ x, z }) => [x, z] as [number, number])),
+    options.shoreTreeline === true,
   );
   if (fromLandscape && fromLandscape.treelines.length > 0) {
-    const strips: SceneryInstance[] = fromLandscape.treelines.map((t) => ({
-      position: [t.x, 0, t.z],
-      rotationY: t.yaw,
-      scale: ASSET_SCALE,
-    }));
-    const existing = sceneryGlbsResult.find((g) => g.id === fromLandscape.treelineModelId);
-    if (existing) existing.instances = [...existing.instances, ...strips];
-    else sceneryGlbsResult = [...sceneryGlbsResult, { id: fromLandscape.treelineModelId, instances: strips }];
+    // `treeline-variants` — each strip one of the card strip's three, by where it stands.
+    const byId = new Map<string, SceneryInstance[]>();
+    for (const t of fromLandscape.treelines) {
+      const id = options.treelineVariants === true ? treelineVariantAt(t.x, t.z) : fromLandscape.treelineModelId;
+      byId.set(id, [...(byId.get(id) ?? []), { position: [t.x, 0, t.z], rotationY: t.yaw, scale: ASSET_SCALE }]);
+    }
+    for (const [id, strips] of byId) {
+      const existing = sceneryGlbsResult.find((g) => g.id === id);
+      if (existing) existing.instances = [...existing.instances, ...strips];
+      else sceneryGlbsResult = [...sceneryGlbsResult, { id, instances: strips }];
+    }
   }
   // #763 — hills on the horizon where the real terrain has them (none without
   // elevation data, FR8).
@@ -869,11 +969,12 @@ export const toEngineRoute = (
   }
   // #886 FR1, FR2 — hills only on a one-sided course's land, and back from
   // the water by its own half-width on that bank.
+  const waterHalfWidthAt = (along: number, side: 'left' | 'right'): number =>
+    waterEdgesForProgress(courseLengthM > 0 ? Math.min(1, along / courseLengthM) : 0)[side] / SCENE_SCALE;
   const reliefClearance: Pick<HorizonReliefInput, 'course' | 'landSide' | 'halfWidthAt'> = {
     course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
     ...(landSide ? { landSide } : {}),
-    halfWidthAt: (along: number, side: 'left' | 'right') =>
-      waterEdgesForProgress(courseLengthM > 0 ? Math.min(1, along / courseLengthM) : 0)[side] / SCENE_SCALE,
+    halfWidthAt: waterHalfWidthAt,
   };
   const relief =
     landscape?.elevation.source !== 'unavailable' && landscape?.elevation.data
@@ -883,6 +984,7 @@ export const toEngineRoute = (
           landCover: fromLandscape?.landCover ?? null,
           water: lakePolygons.map((lake) => lake.outer.map(({ x, z }) => [x, z] as [number, number])),
           ...reliefClearance,
+          woodedWhereUnmapped: options.reliefWooded === true,
         })
       : null;
   // The real-map plans (treelines, woods, landforms, skylines, landmarks,
@@ -899,69 +1001,32 @@ export const toEngineRoute = (
   for (const p of relief?.placements ?? []) addKit(p.id, { position: [p.x, 0, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
   // #764 FR5 — kit trees inside the real woods near the course, at the
   // route profile's density, in the wood's leaf type or the route's species.
+  yield;
   let woodlandTrees = 0;
   let woodlandBlocks = 0;
   if (fromLandscape && landscape?.landCover.data) {
     const profileTrees = SCENERY_PROFILES[dominantProfile]?.trees;
-    const woodTrees = planWoodlandTrees({
+    const planted = plantWoodland({
       features: landscape.landCover.data,
       course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
       density: profileTrees?.density ?? 0,
       regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
-      max: WOODLAND_TREE_BUDGET[tier],
-      // #965 FR4/FR5 — one route plants the same stand every session;
-      // two routes plant visibly different ones (seeded jitter + density).
+      tier,
       routeId: route.id,
+      climate,
+      woodlandStands: options.woodlandStands === true,
+      grid: landscape.elevation.source !== 'unavailable' ? landscape.elevation.data ?? null : null,
+      reliefPlacements: relief?.placements ?? [],
+      // wood-drawn-ground — the bank's relief, the ground the scene draws where no landform stands.
+      drawnTerrain: options.woodDrawnGround === true ? buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres) : null,
     });
-    // #886 FR3 — stand each tree on the real ground: the DEM sample at (x, z),
-    // raised to any kit landform the plan put over that spot so a tree on a
-    // hill stands on it rather than inside it. `heightAt` returns NaN off the
-    // grid, falling back to the landform surface (0 where none stands).
-    const grid = landscape?.elevation.source !== 'unavailable' ? landscape?.elevation.data ?? null : null;
-    const reliefPlacements = relief?.placements ?? [];
-    for (const t of woodTrees) {
-      const dem = grid ? heightAt(grid, t.x, t.z) : NaN;
-      const landform = landformSurfaceAt(reliefPlacements, t.x, t.z);
-      const demOrZero = Number.isFinite(dem) ? Math.max(0, dem) : 0;
-      const y = Math.max(demOrZero, landform);
-      addKit(t.id, { position: [t.x, y, t.z], rotationY: t.yaw, scale: t.scale * ASSET_SCALE });
-    }
-    woodlandTrees = woodTrees.length;
-    // The body of each wood, out to the haze: whole blocks of trees that
-    // draw as single trees near the boat and as one canopy at range. A
-    // block stands on the lowest ground under it, so no trunk hangs in air.
-    const woodBlocks = planWoodlandBlocks({
-      features: landscape.landCover.data,
-      course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
-      regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
-      max: profileTrees && profileTrees.density > 0 ? WOODLAND_BLOCK_BUDGET[tier] : 0,
-      trees: woodTrees,
-    });
-    const reachM = WOODLAND_BLOCK_M / 2;
-    const groundAt = (x: number, z: number): number => {
-      const dem = grid ? heightAt(grid, x, z) : NaN;
-      return Math.max(Number.isFinite(dem) ? Math.max(0, dem) : 0, landformSurfaceAt(reliefPlacements, x, z));
-    };
-    let stood = 0;
-    for (const b of woodBlocks) {
-      const ground = [
-        groundAt(b.x, b.z),
-        groundAt(b.x - reachM, b.z - reachM),
-        groundAt(b.x + reachM, b.z - reachM),
-        groundAt(b.x + reachM, b.z + reachM),
-        groundAt(b.x - reachM, b.z + reachM),
-      ];
-      const y = Math.min(...ground);
-      // One rigid model cannot follow a slope: past this fall across it,
-      // its trees would be buried on one side, so the slope keeps its treeline.
-      if (Math.max(...ground) - y > WOODLAND_BLOCK_MAX_FALL_M) continue;
-      addKit(b.id, { position: [b.x, y, b.z], rotationY: b.yaw, scale: b.scale * ASSET_SCALE });
-      stood += 1;
-    }
-    woodlandBlocks = stood;
+    for (const p of planted.placements) addKit(p.id, { position: [p.x, p.y, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
+    woodlandTrees = planted.trees;
+    woodlandBlocks = planted.blocks;
   }
   // #765 — the map's buildings by distance band, town skylines and landmarks
   // (none of it without built-form data, FR9).
+  yield;
   const caps = tierCapsFor(tier);
   const built =
     landscape?.built.source !== 'unavailable' && landscape?.built.data && curvePoints.length >= 2
@@ -975,11 +1040,13 @@ export const toEngineRoute = (
           relief: relief?.placements ?? [],
           maxSkylines: caps.maxSkylineInstances,
           maxLandmarks: caps.maxLandmarks,
+          landmarkKit: options.landmarkKit === true,
         })
       : null;
   if (built) {
     buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
-    for (const s of built.skylines) addKit(SKYLINE_MODEL_ID, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
+    const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
+    for (const s of built.skylines) addKit(options.townscapeVariants === true ? townscapeVariantId(skylineId, s.x, s.z) : skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
     for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
   }
   // #890 FR3 — the engine draws every building from the generic OSM-building
@@ -993,15 +1060,25 @@ export const toEngineRoute = (
     const course = curvePoints.length >= 2
       ? curvePoints.map(([x, , z]) => [x, z] as [number, number])
       : null;
-    const kept = course
-      ? rankBuildingsByVisibility(buildings, course, caps.maxBuildingsPerKm)
-      : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
-    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP);
-    for (const group of kitGroups) {
+    const placed = placeOsmBuildings({
+      buildings,
+      course,
+      caps,
+      climate: routeClimate,
+      options,
+      footing: course
+        ? bankFootingAt({ course, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) })
+        : null,
+      halfWidthAt: waterHalfWidthAt,
+    });
+    for (const group of placed.groups) {
       const instances = group.instances.map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
       if (existing) existing.instances.push(...instances);
       else sceneryGlbsResult.push({ ...group, instances });
+    }
+    for (const b of placed.gardens) {
+      addKit(b.id, kitInstanceInModelUnits({ position: [b.x, b.y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
     }
   }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
@@ -1032,6 +1109,11 @@ export const toEngineRoute = (
       ? { landCover: fromLandscape.landCover, landCoverSummary: { ...fromLandscape.summary, woodlandTrees, woodlandBlocks } }
       : {}),
     ...(relief ? { reliefSummary: relief.summary } : {}),
+    // `ground-climate` — the bank dries by it when the flag is on.
+    ...(groundDryness > 0 ? { groundDryness } : {}),
+    treeClimate: routeClimate,
+    horizonReliefM: reliefMeters,
+    ringRidgesInvented: !realTerrain,
     // #885 FR6 — the budgets above, so a browser spec holds each layer to
     // the number the plan used rather than a copy of it.
     layerBudgets: {
@@ -1096,6 +1178,20 @@ export const toEngineRoute = (
       ? { reliefForProgress: (progress: number): number => getTerrainReliefForProgress(routeTerrain, progress) }
       : {}),
   };
+}
+
+/** The layout, all at once: `engineRouteSteps` run to the end. */
+export const toEngineRoute = (
+  route: WaterRoute | null | undefined,
+  enrichment?: RouteEnrichmentData | null,
+  tier: PerformanceMode = DEFAULT_SCENERY_TIER,
+  landscape?: Landscape | null,
+  options: EngineRouteOptions = {},
+): EngineRoute | null => {
+  const steps = engineRouteSteps(route, enrichment, tier, landscape, options);
+  let next = steps.next();
+  while (next.done !== true) next = steps.next();
+  return next.value;
 };
 
 /**
@@ -1109,46 +1205,115 @@ export const toEngineRoute = (
  * The last few layouts are kept, so switching tier and back is free too.
  */
 const ENGINE_ROUTE_CACHE_SIZE = 4;
-interface EngineRouteCacheEntry {
+interface EngineRouteKey {
   routeId: string;
   distance: number;
   coordinates: WaterRoute['coordinates'];
   enrichment: RouteEnrichmentData | null;
   tier: PerformanceMode;
   landscape: Landscape | null;
+  /** The options that are on, sorted: every option is a switch, off when absent. */
+  optionsOn: string;
+  options: EngineRouteOptions;
+}
+interface EngineRouteCacheEntry extends EngineRouteKey {
   result: EngineRoute | null;
 }
 const engineRouteCache: EngineRouteCacheEntry[] = [];
+
+/** The options that are on, as a stable signature: `{ b: true, a: true, c: false }` is `a,b`. */
+export const engineRouteOptionsOn = (options: EngineRouteOptions): string =>
+  Object.entries(options)
+    .filter(([, on]) => on === true)
+    .map(([name]) => name)
+    .sort()
+    .join(',');
+
+const engineRouteKey = (
+  route: WaterRoute,
+  enrichment: RouteEnrichmentData | null | undefined,
+  tier: PerformanceMode,
+  landscape: Landscape | null | undefined,
+  options: EngineRouteOptions,
+): EngineRouteKey => ({
+  routeId: route.id,
+  distance: route.distance,
+  coordinates: route.coordinates,
+  enrichment: enrichment ?? null,
+  tier,
+  landscape: landscape ?? null,
+  optionsOn: engineRouteOptionsOn(options),
+  options: { ...options },
+});
+
+const cachedEngineRoute = (key: EngineRouteKey): EngineRouteCacheEntry | undefined =>
+  engineRouteCache.find(
+    (e) =>
+      e.routeId === key.routeId &&
+      e.distance === key.distance &&
+      e.coordinates === key.coordinates &&
+      e.enrichment === key.enrichment &&
+      e.tier === key.tier &&
+      e.landscape === key.landscape &&
+      e.optionsOn === key.optionsOn,
+  );
+
+const cacheEngineRoute = (key: EngineRouteKey, result: EngineRoute | null): void => {
+  engineRouteCache.unshift({ ...key, result });
+  engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);
+};
 
 export const toEngineRouteCached = (
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
+  options: EngineRouteOptions = {},
 ): EngineRoute | null => {
   if (!route) return null;
-  const enr = enrichment ?? null;
-  const land = landscape ?? null;
-  const hit = engineRouteCache.find(
-    (e) =>
-      e.routeId === route.id &&
-      e.distance === route.distance &&
-      e.coordinates === route.coordinates &&
-      e.enrichment === enr &&
-      e.tier === tier &&
-      e.landscape === land,
-  );
+  const key = engineRouteKey(route, enrichment, tier, landscape, options);
+  const hit = cachedEngineRoute(key);
   if (hit) return hit.result;
-  const result = toEngineRoute(route, enr, tier, land);
-  engineRouteCache.unshift({
-    routeId: route.id,
-    distance: route.distance,
-    coordinates: route.coordinates,
-    enrichment: enr,
-    tier,
-    landscape: land,
-    result,
-  });
-  engineRouteCache.length = Math.min(engineRouteCache.length, ENGINE_ROUTE_CACHE_SIZE);
+  const result = toEngineRoute(route, key.enrichment, tier, key.landscape, key.options);
+  cacheEngineRoute(key, result);
   return result;
+};
+
+/**
+ * `layout-steps` — lay the course out into the cache `toEngineRouteCached`
+ * reads, one stage per task: `schedule` runs a step later (in a task of its
+ * own) and returns a cancel; `done` runs once the layout is cached, at once
+ * when it already was. Returns a cancel; a cancelled layout caches nothing.
+ */
+export const prepareEngineRouteCached = (
+  route: WaterRoute | null | undefined,
+  enrichment: RouteEnrichmentData | null | undefined,
+  tier: PerformanceMode,
+  landscape: Landscape | null | undefined,
+  options: EngineRouteOptions,
+  schedule: (step: () => void) => () => void,
+  done: () => void,
+): (() => void) => {
+  if (!route) {
+    done();
+    return () => undefined;
+  }
+  const key = engineRouteKey(route, enrichment, tier, landscape, options);
+  if (cachedEngineRoute(key)) {
+    done();
+    return () => undefined;
+  }
+  const steps = engineRouteSteps(route, key.enrichment, tier, key.landscape, key.options);
+  let cancel = (): void => undefined;
+  const step = (): void => {
+    const next = steps.next();
+    if (next.done === true) {
+      if (!cachedEngineRoute(key)) cacheEngineRoute(key, next.value);
+      done();
+    } else {
+      cancel = schedule(step);
+    }
+  };
+  cancel = schedule(step);
+  return () => cancel();
 };

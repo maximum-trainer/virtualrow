@@ -27,7 +27,8 @@ struct Grass {
   tileMetres: f32,
   // #1185 FR6 — the row's season (0 spring .. 3 winter), as the trees take it.
   season: f32,
-  _pad: f32,
+  // `ground-climate` — the route's summer dryness, 0 lush .. 1 straw.
+  dryness: f32,
   // Linear-space mean of the grass half of the atlas. Far ground uses it in
   // place of the tile, which has no mips and would shimmer at distance.
   grassMean: vec3<f32>,
@@ -76,6 +77,16 @@ struct Lighting {
 // #764 FR1 — one class per texel (low 4 bits, `plan`'s LandCoverClass; 11 is
 // the sea, FR6), bit 7 set where a real hedge lies within 500 m (FR3).
 @group(2) @binding(5) var landCover: texture_2d<u32>;
+// `ground-photo` — the photographic grain map (scenery/groundDetail.ts):
+// R grass, G earth, each about 0.5; mipmapped, repeating.
+@group(2) @binding(6) var groundDetail: texture_2d<f32>;
+@group(2) @binding(7) var groundDetailSampler: sampler;
+
+// `ground-photo` — the factor the ground colour takes from the two samples'
+// detail: 1 where they average 0.5. Twin of `groundGrain` in groundDetail.ts.
+fn groundGrain(fine: f32, coarse: f32) -> f32 {
+  return 1.0 + GROUND_GAIN * (fine + coarse - 1.0);
+}
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -126,9 +137,17 @@ const BIOME_BLEND_START_M: f32 = 10.0;
 
 @vertex
 fn vs_ground(@location(0) position: vec3<f32>) -> VSOut {
+  return groundVertex(position);
+}
+
+fn groundVertex(position: vec3<f32>) -> VSOut {
   var out: VSOut;
   let world = vec3<f32>(position.x + frame.camPos.x, position.y + grass.groundLift, position.z + frame.camPos.z);
-  out.pos = frame.viewProj * vec4<f32>(world, 1.0);
+  // From below, the land's top cannot be seen; with no depth test it would
+  // cover the sky. Every corner off screen: nothing is drawn
+  // (`groundPlaneVisible`, `GROUND_EYE_CLEARANCE_M` 0.05).
+  let seen = frame.camPos.y > world.y + 0.05;
+  out.pos = select(vec4<f32>(2.0, 2.0, 2.0, 1.0), frame.viewProj * vec4<f32>(world, 1.0), seen);
   out.worldXZ = world.xz;
   out.side = vec2<f32>(0.0, GROUND_SHORE_DIST_M);
   out.biome = grass.groundBiome;
@@ -198,6 +217,22 @@ fn fieldPattern(worldXZ: vec2<f32>, dist: f32, inventedHedges: f32) -> vec4<f32>
 }
 
 // Smooth value noise, 0..1, one lattice cell per unit.
+// `bank-detail` — straw-dry grass (a multiplier on green), how far a dry
+// patch goes towards it, and the saturation kept.
+const BANK_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
+const BANK_DRY_SHARE = 0.65;
+
+// `ground-climate` — a dry climate's grass: toward the dry tint by the
+// route's dryness, and less green. The long fringe takes it too.
+const CLIMATE_STRAW = vec3<f32>(0.58, 0.5, 0.3);
+fn climateDry(c: vec3<f32>, dryness: f32) -> vec3<f32> {
+  // Straw at the grass's own brightness, so the ground does not light up.
+  let l = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let straw = CLIMATE_STRAW * (l / dot(CLIMATE_STRAW, vec3<f32>(0.2126, 0.7152, 0.0722)));
+  return mix(c, straw, dryness);
+}
+const BANK_SATURATION = 0.7;
+
 fn valueNoise(p: vec2<f32>) -> f32 {
   let i = floor(p);
   let f = fract(p);
@@ -207,6 +242,24 @@ fn valueNoise(p: vec2<f32>) -> f32 {
   let c = hash12(i + vec2<f32>(0.0, 1.0));
   let d = hash12(i + vec2<f32>(1.0, 1.0));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// `bank-fringe` — the uncut grass a towpath keeps along the water: a band
+// from just above the waterline over the wet-earth strip, about
+// FRINGE_TOP_M up the bank, its
+// top edge ragged (a 2.6 m wander plus, near, a per-20 cm jag), with mown
+// or trodden gaps. Painted, not geometry: a blade card is sub-pixel at bank
+// distance (see the roadmap's `bank-grass`).
+const FRINGE_FOOT_M: f32 = 0.15;
+const FRINGE_TOP_M: f32 = 2.4;
+const FRINGE_MOWN_FROM: f32 = 0.74;
+const FRINGE_TINT: vec3<f32> = vec3<f32>(0.5, 0.64, 0.34);
+const FRINGE_STRAW: vec3<f32> = vec3<f32>(1.9, 1.6, 1.05);
+fn bankFringe(xz: vec2<f32>, d: f32, farTex: f32) -> f32 {
+  let top = FRINGE_TOP_M * (0.55 + 0.8 * valueNoise(xz / 2.6)) + 0.35 * (hash12(floor(xz * 5.0)) - 0.5) * (1.0 - farTex);
+  let mown = smoothstep(FRINGE_MOWN_FROM, FRINGE_MOWN_FROM + 0.06, valueNoise(xz / 23.0 + vec2<f32>(5.3, 1.7)));
+  let band = smoothstep(FRINGE_FOOT_M, FRINGE_FOOT_M + 0.25, d) * (1.0 - smoothstep(top - 0.05, top + 0.05, d));
+  return band * (1.0 - mown);
 }
 
 // Stripes `periodM` apart along `dir`, faded out before they would alias.
@@ -456,6 +509,46 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   col = col * boost;
   // #1185 FR6 — the grass and bank follow the season the trees are in.
   col = seasonalGround(col, u32(grass.season + 0.5));
+  // `ground-climate` — a dry climate's grass is straw and olive, not lawn:
+  // the whole ground turns toward the dry tint by the route's dryness and
+  // loses some green, and the bank-detail patches below spread wider.
+  if (GROUND_CLIMATE) {
+    col = climateDry(col, grass.dryness);
+  }
+  // `bank-detail` — real grass is not one green: it dries to straw in
+  // patches, grows in darker clumps and is less saturated than a lawn
+  // swatch. Three scales of value noise: dry patches (~20 m), clumps
+  // (~2 m, near only: they fade with the texture past the middle
+  // distance) and a tone wander (~60 m). Then pull the saturation back.
+  if (BANK_FRINGE) {
+    let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);
+    var long = seasonalGround(grass.grassMean * paletteTint * 1.6 * FRINGE_TINT, u32(grass.season + 0.5));
+    if (GROUND_CLIMATE) {
+      long = climateDry(long, grass.dryness);
+    }
+    let stalk = mix(0.5, hash12(floor(in.worldXZ * 11.0)), 1.0 - farTex);
+    let tipped = mix(long, long * FRINGE_STRAW, step(0.78, stalk));
+    col = mix(col, tipped * (0.6 + 0.8 * stalk), fringeW);
+  }
+  if (BANK_DETAIL) {
+    let patchN = valueNoise(in.worldXZ / 19.0) * 0.7 + valueNoise(in.worldXZ / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
+    let dry = smoothstep(0.4, 0.66, patchN);
+    col = mix(col, col * BANK_DRY_TINT, dry * select(BANK_DRY_SHARE, mix(BANK_DRY_SHARE, 0.9, grass.dryness), GROUND_CLIMATE));
+    let clumps = mix(1.0, 0.7 + 0.5 * valueNoise(in.worldXZ / 1.8 + vec2<f32>(2.7, 0.4)), 1.0 - farTex);
+    let wander = 0.9 + 0.2 * valueNoise(in.worldXZ / 61.0 + vec2<f32>(8.8, 3.3));
+    col = col * clumps * wander;
+    col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);
+  }
+  // `ground-photo` — photographed grain, grass inland and wet earth at the
+  // water, at two scales (the coarse one turned) so neither tile repeats in
+  // step. Its mips average to 0.5, so it fades out by itself with distance.
+  if (GROUND_PHOTO) {
+    let turn = vec2<f32>(cos(GROUND_TURN), sin(GROUND_TURN));
+    let turned = vec2<f32>(in.worldXZ.x * turn.x - in.worldXZ.y * turn.y, in.worldXZ.x * turn.y + in.worldXZ.y * turn.x);
+    let fine = textureSample(groundDetail, groundDetailSampler, in.worldXZ / GROUND_TILE_FINE_M).rg;
+    let coarse = textureSample(groundDetail, groundDetailSampler, turned / GROUND_TILE_COARSE_M).rg;
+    col = col * groundGrain(mix(fine.y, fine.x, shoreMix), mix(coarse.y, coarse.x, shoreMix));
+  }
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring
   // the term `floraSolid.wgsl` and `sceneryMesh.wgsl` already use. The

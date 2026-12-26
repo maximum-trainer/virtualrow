@@ -32,7 +32,8 @@ export interface BuildingAtlasDeps {
 /** Quadrant origin of slice `s`, in texels of a slice `size` wide. */
 export const sliceOrigin = (s: number, size: number): { x: number; y: number } => ({ x: (s & 1) * size, y: (s >> 1) * size });
 
-const bitmapOf = async (url: string): Promise<ImageBitmap | null> => {
+/** The image at `url`, decoded without premultiplying or colour conversion; null when it fails. */
+export const bitmapOf = async (url: string): Promise<ImageBitmap | null> => {
   const fetchFn = (globalThis as unknown as { fetch?: typeof fetch }).fetch;
   const createBitmap = (globalThis as unknown as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
   if (!fetchFn || !createBitmap) return null;

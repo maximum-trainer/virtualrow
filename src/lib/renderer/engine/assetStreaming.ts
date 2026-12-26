@@ -12,8 +12,13 @@
 
 /// <reference types="@webgpu/types" />
 
+import { lod1Wanted } from '../plan/lifeLod';
+import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
+import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
+import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
+import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
-import { BRIDGE_MATERIAL } from '../../scenery/buildingMaterials';
+import { kitModelMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
@@ -39,11 +44,17 @@ import {
   sceneryCastsShadowFor,
   sceneryDrawDistanceAt,
   sceneryDrawDistanceFor,
+  isGroundDetail,
   sceneryShadowDistanceFor,
+  SCRUB_TREE_IDS,
+  TREE_CROSSFADE_SHARE,
   treeDistancesFor,
+  farTreeCapFor,
+  treelineFarDistances,
+  buildingFarDistances,
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
-import { bladeUvs, carbonUvs } from '../plan/scullSurfaceUvs';
+import { scullPartUvs } from '../plan/scullSurfaceUvs';
 import {
   createGlbDecoderPool,
   type GlbDecoderPool,
@@ -53,16 +64,18 @@ import GlbDecodeWorker from '../../scenery/glbDecodeWorker?worker';
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
 import { silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
+import { terraceOf } from '../../scenery/osmTerraces';
 import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
 import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { createDecodeReuse } from './decodeReuse';
-import { loadKitAlbedo } from './kitTextureLoader';
+import { createKitAlbedoCache, loadKitAlbedo, withLeafPhotoAtlas } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { sceneryFolderFor } from './sceneryFolder';
+import { farRungSuffix, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
+import { TREE_CARD_IDS } from '../../scenery/treeCardIds';
 import {
   createRegistrationQueue,
   FIRST_FRAME_LOOKAHEAD_METERS,
@@ -95,6 +108,12 @@ export const BOAT_SCULL_PREFIX = 'boat-scull';
 /** #713 D2a — the other crew's scull, drawn only for fleet members. */
 export const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
 export const COURSE_FURNITURE_MAX_INSTANCES = 1024;
+/**
+ * Instance slots for a route model the route places `count` of. At a flat
+ * 1024, `setInstances` drew only the first 1024 of a longer list: on a 20 km
+ * course the reed margin (2868 pieces) stopped about 7 km in.
+ */
+export const routeModelSlots = (count: number): number => Math.max(COURSE_FURNITURE_MAX_INSTANCES, Math.ceil(count));
 
 /**
  * #688 — the sceneryMeshPass's shadow-depth loop iterates every
@@ -134,6 +153,15 @@ export const scullInstanceCount = (fleetCount: number): number =>
   2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0) + REMOTE_FLEET_CAPACITY;
 
 export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
+/**
+ * Whether a rung's UVs reach the pass: when the rung carries the atlas
+ * (a textured model, or a tier-F model drawn as leaf cards: `treeline-cards`)
+ * or it is a kit tree, whose UV lane holds the leaf codes. Without them a
+ * card rung draws its cards as solid squares. Pure.
+ */
+export const rungKeepsUvs = (id: string, rung: Pick<DecodedScenery, 'albedo'>): boolean =>
+  !!rung.albedo || sceneryFolderFor(id) === 'tier-e';
+
 export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };
 
 export interface SceneryLoaderDeps {
@@ -142,6 +170,60 @@ export interface SceneryLoaderDeps {
   tierCaps: Pick<BuildingTierCaps, 'fleetCount' | 'drawSceneryHq' | 'shadowSceneryHq' | 'farTreeMetres'>;
   /** #1184 FR7 — the View distance tier, which scales how far kit trees draw. */
   distanceTier?: string | undefined;
+  /** `foliage-cards` — load the trees that have one from their leaf-card build. */
+  foliageCards?: boolean | undefined;
+  /** `kit-facades` — load the OSM buildings from their facade build. */
+  facades?: boolean | undefined;
+  /** `kit-ridges` — load the backdrop hills from their ridge build. */
+  ridges?: boolean | undefined;
+  /** `'cards'` (`treeline-cards`) — load the distant treeline strip from its leaf-card build. */
+  treeline?: 'cards' | false | undefined;
+  /** `'cards'` (`woodhill-cards`) — load the wooded hillside from its leaf-card build. */
+  woodhill?: 'cards' | false | undefined;
+  /** `kit-bridge-detail` — load the concrete road bridge from its detailed build. */
+  bridgeDetail?: boolean | undefined;
+  /** `kit-launch-hull` — the umpire / coach launch from its hull build. */
+  launchHull?: boolean | undefined;
+  /** `kit-pylon` — load the electricity pylon from its braced build. */
+  pylon?: boolean | undefined;
+  /** `kit-moored-hulls` — load the moored dinghy and cruiser from their hull builds. */
+  mooredHulls?: boolean | undefined;
+  /** `kit-bank-plants` — load the fern clump and hedgerow from their builds. */
+  bankPlants?: boolean | undefined;
+  /** `far-cards` — a card tree's far rung from its card build. */
+  farCards?: boolean | undefined;
+  /** `treeline-far` — treeline strips draw a row of crowns past 400 m (`treelineFarDistances`). */
+  treelineFar?: boolean | undefined;
+  /** `treeline-ridge` — the strips' far rung is one wood edge, not a row of crowns (`ownFarSuffix`). */
+  treelineRidge?: boolean;
+  /** `treeline-far-near` — the strips' crowns from 250 m (`TREELINE_NEAR_MESH_METRES`). */
+  treelineFarNear?: boolean | undefined;
+  /** `scrub-far` — the alder scrub draws and hands over like a kit tree. */
+  scrubFar?: boolean | undefined;
+  /** `low-far-trees` — tiers with no far tree rung draw one to 900 m. */
+  lowFarTrees?: boolean | undefined;
+  /** `life-lod` — fetch the figures' and birds' LOD1s (`lod1Wanted`). */
+  lifeLod?: boolean | undefined;
+  /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
+  buildingFar?: boolean | undefined;
+  /** `lod-by-size` — a small card tree takes its LOD1 nearer (`lod1MetresBySize`). */
+  lodBySize?: boolean | undefined;
+  /** `leaf-photo` — the card trees read the leaf atlas stamped with photographed leaves. */
+  leafPhoto?: boolean | undefined;
+  /** How many instances the route places of a model, for its slots (`routeModelSlots`). */
+  instanceCountFor?: ((id: string) => number) | undefined;
+  /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
+  barkNatural?: boolean | undefined;
+  /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
+  rampTurf?: boolean | undefined;
+  /** `card-ground` — the reed fringe's sedge mat lit as ground. */
+  cardGround?: boolean | undefined;
+  /** `card-core-shade` — a card strip's core darker than its cards. */
+  coreShade?: boolean | undefined;
+  /** `baked-ao` — hand the kit's baked per-vertex AO (#1040) to the pass. */
+  bakedAo?: boolean | undefined;
+  /** `kit-textured` — the authored kit buildings sample the material atlas. */
+  kitTextured?: boolean | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -151,16 +233,60 @@ export interface SceneryLoaderDeps {
   onBuildingMaterials?: (kind: BuildingAtlas['kind']) => void;
 }
 
-/** #1194 FR5 — the models that sample the building material atlas. */
-export const usesBuildingAtlas = (id: string): boolean => id.startsWith('d-osm-') || id in BRIDGE_MATERIAL;
+/**
+ * `baked-ao` — a rung's baked AO for the pass, only with the flag on. Every
+ * kit GLB carries `_AO` (#1040), but the decode used to leave it behind, so
+ * the kit has always drawn as if fully open; off keeps that look exactly.
+ */
+export const rungAo = (rung: Pick<DecodedScenery, 'ao'>, on: boolean): { ao: Float32Array } | Record<string, never> =>
+  on && rung.ao ? { ao: rung.ao } : {};
+
+/** #1194 FR5 — the models that sample the building material atlas; `kit-textured` adds the authored buildings. */
+export const usesBuildingAtlas = (id: string, kitTextured = false): boolean =>
+  id.startsWith('d-osm-') || kitModelMaterial(id, kitTextured) !== null;
 
 export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
+
+/**
+ * The loader's distance rules in one place: how far a model's mesh draws,
+ * how far it shows at all, and the band its far rung covers (null: none).
+ * A kit tree takes the tier's band; with `scrubFar` (`scrub-far`) the alder
+ * scrub keeps its 250 m mesh and its far rung takes over from where that
+ * mesh starts to fade. Pure.
+ */
+export const loaderDistanceRules = (
+  scrubFar: boolean,
+  trees: { meshMetres: number; farMetres: number; farStartMetres: number },
+  distanceTier?: string,
+) => {
+  const drawFor = (id: string): number => sceneryDrawDistanceAt(id, distanceTier);
+  const farBand = (id: string): { startMetres: number; drawMetres: number } | null => {
+    if (trees.farMetres <= 0) return null;
+    if (sceneryDrawDistanceFor(id) === TREE_DRAW_METRES) return { startMetres: trees.farStartMetres, drawMetres: trees.farMetres };
+    if (scrubFar && SCRUB_TREE_IDS.has(id)) return { startMetres: drawFor(id) * (1 - TREE_CROSSFADE_SHARE), drawMetres: trees.farMetres };
+    return null;
+  };
+  return { drawFor, farBand, visibleFor: (id: string): number => farBand(id)?.drawMetres ?? drawFor(id) };
+};
 
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
-  const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
-  const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
+  const treeDistances = treeDistancesFor(farTreeCapFor(tierCaps.farTreeMetres, deps.lowFarTrees === true), deps.distanceTier);
+  const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier);
+  const drawDistanceFor = rules.drawFor;
+  /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
+  const ownFarWanted = (id: string, dir: string): boolean =>
+    (deps.treelineFar === true && treelineBaseId(id) === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
+  /** Where such a model's mesh hands over to its far rung, once the rung has loaded. */
+  const ownFarDistances = (id: string, decoded: { far?: unknown }): { meshMetres: number; farMetres: number; farStartMetres: number } | null =>
+    decoded.far === undefined || !(treelineBaseId(id) === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
+      ? null
+      : treelineBaseId(id) === TREELINE_MODEL_ID
+        ? treelineFarDistances(deps.treelineFarNear === true)
+        : // A terrace row switches where one of its houses would.
+          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
@@ -231,14 +357,13 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           ? [prim.pivotWorldMatrix[12] ?? 0, prim.pivotWorldMatrix[13] ?? 0, prim.pivotWorldMatrix[14] ?? 0]
           : undefined;
         const surface: BoatScullPrimitive['surface'] = slot === 'oarBlade' ? 'blade' : undefined;
-        const nodeMatrix = prim.nodeWorldMatrix;
-        const surfaceUvs = !nodeMatrix
-          ? undefined
-          : surface === 'blade' && pivotPoint
-            ? bladeUvs(merged.positions, nodeMatrix, pivotPoint)
-            : slot === 'oarShaft' && pivotPoint
-              ? carbonUvs(merged.positions, nodeMatrix, pivotPoint)
-              : undefined;
+        // `scenery-pbr` — blade, loom, and the hull's glossy gelcoat.
+        const surfaceUvs = scullPartUvs({
+          slot,
+          positions: merged.positions,
+          nodeWorld: prim.nodeWorldMatrix,
+          pivot: pivotPoint,
+        });
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer
         // so a palette change can rewrite the same bytes. Cached so a reset
@@ -307,9 +432,10 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const loadSceneryModel = async (id: string, opts: { hq?: boolean } = {}): Promise<DecodedSceneryLods> => {
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
-    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
+    const dir = assetDirFor(base);
+    const url = assetUrl(`/assets/${dir}/${base}.glb`);
     const folder = sceneryFolderFor(base);
-    const look: SceneryLook = folder === 'tier-e' ? 'vegetation' : folder === 'tier-f' ? 'tier-f' : 'none';
+    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true, deps.cardGround === true, deps.coreShade === true);
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
     // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf
@@ -321,8 +447,10 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // two of the start loader's in-flight slots, pushing a short row past
     // the #287 host cap of ~20 to 503s and failed ids.
     const manifest = await loadSceneryManifest();
-    const entry = manifest?.models[base];
-    const hasLod = !!entry?.lod1;
+    // `osm-terraces` — a row of a kit building has the rungs its building has.
+    const entry = manifest?.models[treelineBaseId(base)] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
+    // `life-lod` — the figures and birds draw an LOD1 only with the flag on (`lod1Wanted`).
+    const hasLod = !!entry?.lod1 && lod1Wanted(dir, deps.lifeLod === true);
     // #973 FR4 — HQ is loaded only on tiers whose cap enables it
     // (`drawSceneryHq`, high / extra-high), only for models the manifest
     // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
@@ -332,20 +460,24 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq && opts.hq !== false;
     const decoded = await decodeOnce(id, url, look);
     const lod1 = hasLod
-      ? await decodeOnce(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
+      ? await decodeOnce(`${id}.lod1`, assetUrl(`/assets/${dir}/${base}.lod1.glb`), look)
           .catch(() => undefined)
       : undefined;
     const lod0_hq = hasHq
-      ? await decodeOnce(`${id}.lod0_hq`, assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`), look).catch(
+      ? await decodeOnce(`${id}.lod0_hq`, assetUrl(`/assets/${dir}/${base}.lod0_hq.glb`), look).catch(
           () => undefined,
         )
       : undefined;
     // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
     // last (it is a couple of KB) so the first frame is unchanged.
-    const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
+    const hasFar = !!entry?.far && rules.farBand(base) !== null;
+    // `treeline-far` / `building-far` — a strip's row of crowns, a building's box.
+    const stripFar = ownFarWanted(base, dir);
     const far = hasFar
-      ? await decodeOnce(`${id}.far`, assetUrl(`/assets/scenery/${folder}/${base}.far.glb`), look).catch(() => undefined)
-      : undefined;
+      ? await decodeOnce(`${id}${farRungSuffix(dir, deps.farCards === true)}`, assetUrl(`/assets/${dir}/${base}${farRungSuffix(dir, deps.farCards === true)}.glb`), look).catch(() => undefined)
+      : stripFar
+        ? await decodeOnce(`${id}${ownFarSuffix(base, dir, deps.treelineRidge === true)}`, assetUrl(`/assets/${dir}/${base}${ownFarSuffix(base, dir, deps.treelineRidge === true)}.glb`), look).catch(() => undefined)
+        : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
     if (lod0_hq) out.lod0_hq = lod0_hq;
@@ -370,20 +502,22 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     return atlasPromise;
   };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
-  const kitTextures: GPUTexture[] = [];
+  // Shared by image URL: every tree of a bark family, and every card tree's
+  // leaf atlas, is one texture.
+  const kitAlbedos = createKitAlbedoCache((glbUrl, ref) => loadKitAlbedo(device, glbUrl, deps.leafPhoto === true ? withLeafPhotoAtlas(ref) : ref));
   let kitTexturesReleased = false;
   const registerSceneryModel = (id: string, decoded: DecodedSceneryLods, revealAt?: number): void => {
     // #846 FR5 — a model whose material points at a texture draws with it
     // once it has loaded; until then (and if it never does) its flat colour.
     if (decoded.albedo) {
-      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
-      void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
+      const glbUrl = assetUrl(`/assets/${assetDirFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
+      void kitAlbedos.load(glbUrl, decoded.albedo).then((texture) => {
         if (!texture) return;
+        // Landed after the scene went: free it (a second destroy is a no-op).
         if (kitTexturesReleased) {
           texture.destroy();
           return;
         }
-        kitTextures.push(texture);
         sceneryMeshPass.setAlbedo(id, texture);
       });
     }
@@ -394,20 +528,23 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       indices: decoded.indices,
       colors: decoded.colors,
       // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
-      ...(decoded.albedo || sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.uvs } : {}),
+      ...(rungKeepsUvs(id, decoded) ? { uvs: decoded.uvs } : {}),
+      ...rungAo(decoded, deps.bakedAo === true),
       ...(decoded.albedo ? { textured: true } : {}),
       baseColor: decoded.baseColor,
-      maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
+      maxInstances: routeModelSlots(deps.instanceCountFor?.(id) ?? 0),
       castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
       // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
       cullCellMetres: INSTANCE_CELL_METRES,
       // #725 FR7 — small detail and kit trees only near the camera.
-      drawDistanceMetres: drawDistanceFor(id),
+      drawDistanceMetres: ownFarDistances(id, decoded)?.meshMetres ?? drawDistanceFor(id),
+      // `governor-detail` — ground detail the GPU governor may draw nearer.
+      ...(isGroundDetail(id) ? { detail: true } : {}),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
       // #1358 — a long bridge splits its LOD rungs at its centre.
       ...lodReachInput(id),
       // #1184 FR1 — the far rung, from where the mesh fades out to the tier's far distance.
-      ...(decoded.far && treeDistances.farMetres > 0
+      ...(decoded.far && (treeDistances.farMetres > 0 || ownFarDistances(id, decoded))
         ? {
             far: {
               positions: decoded.far.positions,
@@ -415,12 +552,18 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               indices: decoded.far.indices,
               colors: decoded.far.colors,
               uvs: decoded.far.uvs,
-              startMetres: treeDistances.farStartMetres,
-              drawMetres: treeDistances.farMetres,
+              startMetres: ownFarDistances(id, decoded)?.farStartMetres ?? rules.farBand(id)?.startMetres ?? treeDistances.farStartMetres,
+              drawMetres: ownFarDistances(id, decoded)?.farMetres ?? rules.farBand(id)?.drawMetres ?? treeDistances.farMetres,
             },
           }
         : {}),
       ...(revealAt !== undefined ? { revealAt } : {}),
+      // `lod-by-size` — a card shrub takes its LOD1 where an oak at 120 m would.
+      // The split is decided per cull cell, so the cells shrink with it (a
+      // 120 m cell reaches nearly to the eye from 60 m away).
+      ...(deps.lodBySize === true && assetDirFor(silhouetteBaseId(id)) === 'flora/tree-cards'
+        ? lodBySizeInput(SCENERY_FOOTPRINTS[silhouetteBaseId(id)]?.radius ?? LOD1_REFERENCE_RADIUS_M)
+        : {}),
       // #727 FR4 — drawn for the cells beyond 120 m.
       ...(decoded.lod1
         ? {
@@ -429,7 +572,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               normals: decoded.lod1.normals,
               indices: decoded.lod1.indices,
               colors: decoded.lod1.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
+              ...(rungKeepsUvs(id, decoded.lod1) ? { uvs: decoded.lod1.uvs } : {}),
+              ...rungAo(decoded.lod1, deps.bakedAo === true),
             },
           }
         : {}),
@@ -442,13 +586,14 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
               normals: decoded.lod0_hq.normals,
               indices: decoded.lod0_hq.indices,
               colors: decoded.lod0_hq.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod0_hq.uvs } : {}),
+              ...(rungKeepsUvs(id, decoded.lod0_hq) ? { uvs: decoded.lod0_hq.uvs } : {}),
+              ...rungAo(decoded.lod0_hq, deps.bakedAo === true),
             },
           }
         : {}),
     });
     // #1194 FR5 — kit buildings and masonry bridges wear the material atlas.
-    if (usesBuildingAtlas(id)) {
+    if (usesBuildingAtlas(id, deps.kitTextured === true)) {
       void buildingAtlas().then((atlas) => {
         if (atlas && !kitTexturesReleased) sceneryMeshPass.setAlbedo(id, atlas.texture);
       });
@@ -457,12 +602,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const dispose = (): void => {
     decoderPool.dispose();
     kitTexturesReleased = true;
-    for (const texture of kitTextures) texture.destroy();
+    for (const texture of kitAlbedos.textures()) texture.destroy();
     void atlasPromise?.then((atlas) => atlas?.texture.destroy());
   };
   /** #1184 FR1 — how far a model draws at all: a kit tree to its far rung on tiers that draw one. */
   const visibleDistanceFor = (id: string): number =>
-    treeDistances.farMetres > 0 && sceneryDrawDistanceFor(id) === TREE_DRAW_METRES ? treeDistances.farMetres : drawDistanceFor(id);
+    rules.visibleFor(id);
   return {
     drawDistanceFor,
     visibleDistanceFor,
@@ -494,6 +639,11 @@ export interface SceneryStreamingDeps {
   /** The canvas's CSS size now. */
   viewSize: () => { width: number; height: number };
   testMode: boolean;
+  /**
+   * `__ROWER3D_FREEZE` is set: the clock stands still, so a model streamed
+   * in registers revealed; a fade from a time that never moves stays at 0.
+   */
+  frozen?: boolean | undefined;
   /** The route's racing-line points, for the scenery-clearance seam. */
   waterCurveSource: ReadonlyArray<readonly [number, number, number]>;
 }
@@ -546,6 +696,21 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   // Populated from the plan so the registration path is O(1) per model.
   const entryById = new Map<string, SceneryStreamEntry>();
   for (const entry of sceneryPlan) entryById.set(entry.id, entry);
+  // Where the boat passes closest to each model: the gfx lab frames one there.
+  const focus: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }> = {};
+  for (const entry of sceneryPlan) {
+    const along = entry.nearestLateralAlongMeters;
+    const lateral = entry.nearestLateralMeters;
+    if (along === undefined || lateral === undefined || !Number.isFinite(along) || totalDistanceMeters <= 0) continue;
+    const at = entry.nearestXZ;
+    focus[entry.id] = {
+      progress: Math.min(1, along / totalDistanceMeters),
+      lateralM: lateral,
+      ...(at ? { x: at[0], z: at[1] } : {}),
+      count: entry.instanceDistances?.length ?? 0,
+    };
+  }
+  telemetry.scenery.focus = focus;
   // #870 FR4 — fetch a model's HQ rung only where the HQ ring can reach it.
   const loadModel = (id: string): Promise<DecodedScenery> => loadSceneryModel(id, { hq: wantsHqRung(id, entryById.get(id)) });
   // #761 — scenery clearance from the centreline, re-measured whenever a
@@ -654,7 +819,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   const registerNextScenery = (): void => {
     sceneryRegistrations.drainBudget(({ id, decoded }) => {
       // #726 FR3 — fade it in from this frame rather than pop it in.
-      registerSceneryModel(id, decoded, frame.time);
+      registerSceneryModel(id, decoded, deps.frozen === true ? undefined : frame.time);
       const vis = revealVisibilityFor(entryById.get(id));
       const reveal = {
         id,

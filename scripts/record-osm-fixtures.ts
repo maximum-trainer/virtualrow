@@ -19,22 +19,27 @@
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Coordinate } from '../src/types/index';
+import type { Coordinate } from '../src/lib/types/index';
 import { JSDOM } from 'jsdom';
-import { classifyPolygons, resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/services/rownativeGeometry';
-import { OVERPASS_API_URL, SHORE_QUERY_MARGIN_METERS, buildBoundingBox, buildOverpassQuery, type OverpassElement } from '../src/services/routeEnrichmentService';
-import { buildLandAreas, landAt } from '../src/utils/bankLand';
-import { buildWaterMask, isLandInWaterArea, isWaterArea, type MaskBounds } from '../src/utils/osmWaterMask';
-import { detectRoute } from '../src/utils/shoreDetection';
-import { mapOsmTagsToSceneryProfile } from '../src/utils/sceneryFromTags';
-import { parseTrackFile } from '../src/utils/trackParsers';
+import { classifyPolygons, resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/adapters/rownativeGeometry';
+import { SHORE_QUERY_MARGIN_METERS, buildBoundingBox, buildOverpassSceneryQuery, buildOverpassWaterQuery, type OverpassElement } from '../src/lib/adapters/routeEnrichmentService';
+import { OVERPASS_API_URL } from '../src/lib/adapters/overpassEndpoints';
+import { buildLandAreas, landAt } from '../src/lib/utils/bankLand';
+import { buildWaterMask, isLandInWaterArea, isWaterArea, type MaskBounds } from '../src/lib/utils/osmWaterMask';
+import { detectRoute } from '../src/lib/utils/shoreDetection';
+import { mapOsmTagsToSceneryProfile } from '../src/lib/utils/sceneryFromTags';
 
-// The track parsers read GPX with the browser's DOMParser.
-globalThis.DOMParser ??= new JSDOM().window.DOMParser;
+// 179's shipped GPX track, read with jsdom's DOMParser (the app's own GPX
+// parser went with the pre-#542 stack).
+const gpxTrack = (xml: string): Coordinate[] =>
+  [...new (new JSDOM().window.DOMParser)().parseFromString(xml, 'application/xml').getElementsByTagName('trkpt')].map((p) => ({
+    lat: Number(p.getAttribute('lat')),
+    lng: Number(p.getAttribute('lon')),
+  }));
 
 const ROWNATIVE = join(process.cwd(), 'src/__tests__/fixtures/rownative');
 const OUT = join(process.cwd(), 'src/__tests__/fixtures/osm');
-const COURSES = [1, 61, 153, 175, 179, 237, 257, 277];
+const COURSES = [1, 13, 14, 17, 61, 72, 104, 114, 124, 146, 153, 171, 175, 179, 237, 243, 257, 277];
 
 const keep = (element: OverpassElement) => {
   const tags = element.tags ?? {};
@@ -57,7 +62,7 @@ const routeFor = async (id: number) => {
   const course = JSON.parse(readFileSync(join(ROWNATIVE, `${id}.json`), 'utf8')) as RownativeCourseGeometryInput & { name?: string };
   // 179's gates sit mid-estuary; the shipped Clyde track is its supported route (#194 R-8).
   const attachedTrack = id === 179
-    ? parseTrackFile('179.gpx', readFileSync(join(ROWNATIVE, '179.gpx'), 'utf8')).coordinates
+    ? gpxTrack(readFileSync(join(ROWNATIVE, '179.gpx'), 'utf8'))
     : id === 175 ? stonehavenTrack(course) : undefined;
   const resolved = await resolveCourseGeometry(course, { attachedTrack });
   return { name: course.name ?? `course ${id}`, source: resolved.source, coordinates: resolved.coordinates };
@@ -132,7 +137,8 @@ const recordLand = async (id: number) => {
   const target = join(OUT, 'land', `${id}.json`);
   if (!force && existsSync(target)) return console.log(`${id}: land already recorded`);
   const water = JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')) as WaterFixture;
-  const all = await fetchElements(buildOverpassQuery(water.route));
+  // #741 FR4 split the one query in two: the land areas come with the scenery query.
+  const all = await fetchElements(buildOverpassSceneryQuery(water.route));
   const elements = trimLand(water, all.filter((element) => mapOsmTagsToSceneryProfile(element.tags) !== 'fallback'));
   writeFileSync(target, `${JSON.stringify({ courseId: id, recordedAt: new Date().toISOString(), totalElements: all.length, elements })}\n`);
   console.log(`${id} land: kept ${elements.length} of ${all.length} elements`);
@@ -161,7 +167,7 @@ for (const id of ids.length > 0 ? ids : COURSES) {
   }
   try {
     const route = await routeFor(id);
-    const query = buildOverpassQuery(route.coordinates);
+    const query = buildOverpassWaterQuery(route.coordinates);
     const all = await fetchElements(query);
     const elements = all.filter(keep);
     writeFileSync(

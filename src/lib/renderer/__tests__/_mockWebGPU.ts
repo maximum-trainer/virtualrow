@@ -68,6 +68,8 @@ export interface MockGPULog {
   shaderModules: { label: string; code: string }[];
   /** #731 — render passes that resolve a colour attachment, by label. */
   resolvingPasses: string[];
+  /** `taa` — texture-to-texture copies encoded. */
+  textureCopies: number;
   /** #1599 — every render pipeline descriptor, as passed. */
   renderPipelineDescriptors: GPURenderPipelineDescriptor[];
   /** #1599 — every bind group: its label, the group index of its auto layout and its binding numbers. */
@@ -94,6 +96,7 @@ export const makeMockDevice = (): MockDevice => {
     pipelineSampleCounts: [],
     shaderModules: [],
     resolvingPasses: [],
+    textureCopies: 0,
     renderPipelineDescriptors: [],
     bindGroups: [],
   };
@@ -173,6 +176,9 @@ export const makeMockDevice = (): MockDevice => {
     beginComputePass: (desc?: GPUComputePassDescriptor) =>
       makeComputePassEncoder((desc?.label ?? 'compute') as string),
     copyBufferToBuffer: () => undefined,
+    copyTextureToTexture: () => {
+      log.textureCopies += 1;
+    },
     finish: () => ({} as GPUCommandBuffer),
     label: '',
   } as unknown as GPUCommandEncoder;

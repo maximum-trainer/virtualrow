@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { mat4 } from '../../math/mat4';
 import { BOAT_BONE_ARMS, BOAT_BONE_HEAD, BOAT_BONE_HULL, BOAT_BONE_TORSO } from '../../plan/boatMesh';
-import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
+import { DEFAULT_CREW_PALETTE, srgbToLinear } from '../../plan/crewPalette';
 import { crewStrokePose } from '../../plan/crewStroke';
 import {
   MAX_EXTRA_GHOSTS,
@@ -45,7 +45,10 @@ describe('fleetPrimitiveTint', () => {
 
   it('paints a crew slot in the member’s kit, never the player’s', () => {
     const kit = { ...DEFAULT_CREW_PALETTE, top: [0.9, 0.1, 0.2, 1] as const };
-    expect(fleetPrimitiveTint({ nodeName: 'Torso', slot: 'top' }, hull, kit, undefined)).toEqual([0.9, 0.1, 0.2, 1]);
+    // The kit holds the picker's sRGB; the tint is linear, like the vertex colours.
+    const tint = fleetPrimitiveTint({ nodeName: 'Torso', slot: 'top' }, hull, kit, undefined)!;
+    const expected = [srgbToLinear(0.9), srgbToLinear(0.1), srgbToLinear(0.2)];
+    for (let c = 0; c < 3; c += 1) expect(tint[c]).toBeCloseTo(expected[c]!, 6);
   });
 
   it('leaves an unpainted primitive (oar) to its authored colours', () => {

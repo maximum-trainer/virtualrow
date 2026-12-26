@@ -243,6 +243,14 @@ describe('withRealSun (#893 FR3)', () => {
 });
 
 describe('#1133 FR3 dawn ground mist', () => {
+  it('is about half-opaque by 100 m, as documented, before the cap', () => {
+    // 0.02 /m was 86 % at 100 m; once the mist reached the GPU (the lighting
+    // scratch fix) it hid the whole dawn scene (reports/gfx/mist1).
+    const at100 = 1 - Math.exp(-100 * conditionsToFrameLighting('dawn').mistDensity);
+    expect(at100).toBeGreaterThan(0.4);
+    expect(at100).toBeLessThan(0.6);
+  });
+
   it('only Dawn lays mist on the water', () => {
     expect(conditionsToFrameLighting('dawn').mistDensity).toBeGreaterThan(0);
     for (const c of ['midday', 'golden', 'overcast', 'dusk'] as const) {

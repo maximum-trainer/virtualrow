@@ -10,9 +10,11 @@ import {
   hasTowpath,
   nearestAlongRay,
   towpathAt,
+  towpathSegments,
   towpathsAlong,
   type TowpathSample,
 } from '../lib/utils/towpaths';
+import { localProjection, pointAlong, routeLength } from '../lib/utils/shoreDetection';
 
 // A straight route heading north from (51.5, -0.1), 1 km long.
 const LAT0 = 51.5;
@@ -123,5 +125,75 @@ describe('nearestAlongRay', () => {
         expect(hit?.offsetMeters).toBeCloseTo(near, 6);
       }),
     );
+  });
+});
+
+// The ride start on dev (2026-12-22): every 25 m step cast two rays against
+// every path segment of the course, ~30 ms on the demo route. The rays now
+// test only the segments in the grid cells within their reach; the strip must
+// be exactly what the brute force gives.
+describe('towpathsAlong with a segment grid', () => {
+  /** A wandering way near the course, from a seed. */
+  const wander = (seed: number, highway: string): OverpassElement => {
+    const pts: { lat: number; lon: number }[] = [];
+    let east = ((seed * 37) % 300) - 150;
+    let north = (seed * 53) % 900;
+    for (let i = 0; i < 12; i += 1) {
+      pts.push({ lat: LAT0 + north / M_PER_DEG, lon: LNG0 + east * lngPerM });
+      east += ((seed * (i + 3)) % 41) - 20;
+      north += ((seed * (i + 7)) % 61) - 10;
+    }
+    return { type: 'way', tags: { highway }, geometry: pts };
+  };
+  /** The strip from every segment, as before the grid. */
+  const brute = (elements: OverpassElement[]) => {
+    const step = 25;
+    const { toMetres } = localProjection(route[0]!);
+    const segments = towpathSegments(elements, toMetres);
+    const points = route.map(toMetres);
+    const length = routeLength(points);
+    let left = '';
+    let right = '';
+    for (let d = 0; d <= length + 1e-6; d += step) {
+      const { position, heading } = pointAlong(points, Math.min(length, d + step / 2));
+      left += encodeTowpath(segments.length ? nearestAlongRay(position, { x: -heading.y, y: heading.x }, heading, segments) : null);
+      right += encodeTowpath(segments.length ? nearestAlongRay(position, { x: heading.y, y: -heading.x }, heading, segments) : null);
+    }
+    return { stepMeters: step, offsetQuantumMeters: TOWPATH_OFFSET_QUANTUM_METERS, left, right };
+  };
+
+  it('law: the same strip as testing every segment', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 1, max: 5000 }), { minLength: 1, maxLength: 25 }), (seeds) => {
+        const elements = seeds.map((s, i) => wander(s, i % 3 === 0 ? 'cycleway' : 'footway'));
+        expect(towpathsAlong(route, elements, { stepMeters: 25 })).toEqual(brute(elements));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('the wandering ways do reach the rays (the law above is not vacuous)', () => {
+    const strip = brute([1, 2, 3, 4, 5, 6, 7, 8].map((s) => wander(s * 97, 'footway')));
+    expect(hasTowpath(strip)).toBe(true);
+  });
+
+  it('is quick with thousands of path segments along a long course', () => {
+    const long = [
+      { lat: LAT0, lng: LNG0 },
+      { lat: LAT0 + 10000 / M_PER_DEG, lng: LNG0 },
+    ];
+    const elements = Array.from({ length: 400 }, (_, i) => ({
+      type: 'way' as const,
+      tags: { highway: 'footway' },
+      geometry: Array.from({ length: 11 }, (_, k) => ({ lat: LAT0 + (i * 25 + k * 2) / M_PER_DEG, lon: LNG0 + (k % 2 ? 40 : -40) * lngPerM })),
+    }));
+    // Best of five: the grid is what keeps this quick; one run on a loaded
+    // machine (the full suite in parallel) measured 58 ms.
+    const best = Math.min(...Array.from({ length: 5 }, () => {
+      const started = performance.now();
+      towpathsAlong(long, elements);
+      return performance.now() - started;
+    }));
+    expect(best).toBeLessThan(40);
   });
 });

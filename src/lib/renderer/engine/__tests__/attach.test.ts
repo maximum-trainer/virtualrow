@@ -9,6 +9,7 @@ import {
 } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
 import { buildSmokeFoliagePools } from '../../plan/instancePools';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 import { fleetStrokeOffsetFor } from '../../plan/fleetKit';
 import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
 
@@ -162,6 +163,37 @@ describe('attach', () => {
     expect(without._telemetry.scenery.grounding).toBeNull();
     expect(without._telemetry.buildings).toMatchObject({ near: 0, mid: 0, skylineInstances: 0, landmarks: 0, source: 'unavailable' });
     without.dispose();
+  });
+
+  // `sprite-trees-off` (ready from basic) leaves no sprite pool to draw: the
+  // leaf atlas they sample is neither painted nor fetched, and the loading
+  // bar's "trees" phase settles at once.
+  it('builds no sprite leaf atlas when no sprite pool is drawn (sprite-trees-off)', async () => {
+    const pools = buildSmokeFoliagePools({ speciesCount: 1, chunkCount: 1, perChunk: 1 });
+    type Live = WithTest & {
+      _liveDevice: { __log: { createdTextures: { label: string }[] } };
+      _telemetry: { textures: { atlasKind: string } };
+    };
+    const atlasMade = (r: Live) => r._liveDevice.__log.createdTextures.some((t) => t.label === 'foliage-atlas');
+    const sprites = (await attach(makeMockCanvas(), { testMode: true, route: { pools } })) as unknown as Live;
+    expect(atlasMade(sprites)).toBe(true);
+    expect(sprites._telemetry.textures.atlasKind).not.toBe('none');
+    sprites.dispose();
+    const phases: [string, string][] = [];
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, 'sprite-trees-off');
+    try {
+      const off = (await attach(makeMockCanvas(), {
+        testMode: true,
+        route: { pools },
+        onLoadPhase: (phase: string, status: string) => phases.push([phase, status]),
+      })) as unknown as Live;
+      expect(atlasMade(off)).toBe(false);
+      expect(off._telemetry.textures.atlasKind).toBe('none');
+      expect(phases).toContainEqual(['atlas', 'done']);
+      off.dispose();
+    } finally {
+      localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    }
   });
 
   it('wires scenery pools from a SceneryRoute', async () => {
@@ -1782,12 +1814,16 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
+  it('sheds the ground detail, then the far cascade after the scale steps, then asks for a tier on the next row', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 40;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
-    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the cascade goes.
-    rowFor(renderer, 8_000);
+    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the ground
+    // detail is drawn nearer (governor-detail, on by default) and, the frame
+    // still over budget, the cascade goes a quarter second after it.
+    rowFor(renderer, 7_000);
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    rowFor(renderer, 1_500);
     expect(renderer._telemetry.surface.cascadesShed).toBe(1);
     expect(renderer._telemetry.shadows.cascades).toBe(2);
     rowFor(renderer, 5_200);

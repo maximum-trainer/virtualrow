@@ -49,3 +49,34 @@ describe('sceneryFootprints.generated mirrors manifest.json', () => {
     expect(SCENERY_FOOTPRINTS).toHaveProperty('e22-weeping-willow-bare-winter');
   });
 });
+
+describe('footprintHalfDepthFor (bank-grass)', () => {
+  it('is the farther of the footprint edges across the model (Z), not its radius', async () => {
+    const { footprintHalfDepthFor, footprintRadiusFor, BUILT_IN_FOOTPRINT_LOOKUP } = await import('../sceneryFootprints');
+    const lookup = (id: string) => (id === 'strip' ? { minX: -2, maxX: 2, minZ: -0.4, maxZ: 0.6, extentX: 4, extentZ: 1, radius: 2, centreX: 0, centreZ: 0.1 } : null);
+    expect(footprintHalfDepthFor('strip', lookup)).toBe(0.6);
+    // With no footprint it falls back to the radius rule.
+    expect(footprintHalfDepthFor('nothing', lookup)).toBe(footprintRadiusFor('nothing', lookup));
+    expect(footprintHalfDepthFor('f48-grass-margin', BUILT_IN_FOOTPRINT_LOOKUP)).toBeLessThan(0.6);
+  });
+});
+
+describe('footprintReachFor (bank-grass)', () => {
+  it('is the half-depth for a strip along the bank and the radius for everything else', async () => {
+    const { footprintReachFor, footprintHalfDepthFor, footprintRadiusFor, ALONG_BANK_STRIP_IDS, BUILT_IN_FOOTPRINT_LOOKUP } = await import('../sceneryFootprints');
+    for (const id of ALONG_BANK_STRIP_IDS) expect(footprintReachFor(id, BUILT_IN_FOOTPRINT_LOOKUP)).toBe(footprintHalfDepthFor(id, BUILT_IN_FOOTPRINT_LOOKUP));
+    for (const id of ['f03-bank-reed-margin', 'e04-english-oak', 'a11-bank-railing']) {
+      expect(footprintReachFor(id, BUILT_IN_FOOTPRINT_LOOKUP)).toBe(footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP));
+    }
+  });
+});
+
+describe('footprintReachFor (bank-berm)', () => {
+  it('is the water-side extent (maxZ) for a water-facing strip, its half-depth without a footprint', async () => {
+    const { footprintReachFor, footprintHalfDepthFor, WATER_FACING_STRIP_IDS, BUILT_IN_FOOTPRINT_LOOKUP } = await import('../sceneryFootprints');
+    expect([...WATER_FACING_STRIP_IDS]).toContain('f49-grassy-berm');
+    expect(footprintReachFor('f49-grassy-berm', BUILT_IN_FOOTPRINT_LOOKUP)).toBeCloseTo(1.5, 3);
+    expect(footprintHalfDepthFor('f49-grassy-berm', BUILT_IN_FOOTPRINT_LOOKUP)).toBeGreaterThan(2.5);
+    expect(footprintReachFor('f49-grassy-berm', () => null)).toBe(footprintHalfDepthFor('f49-grassy-berm', () => null));
+  });
+});

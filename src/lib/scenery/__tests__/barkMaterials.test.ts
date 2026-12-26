@@ -102,3 +102,21 @@ describe('bark assets on disk (#916 FR2, #847 NFR2)', () => {
     }
   });
 });
+
+describe('BARK_TEXTURE_MEAN (bark-natural)', () => {
+  it('is each family texture averaged in linear light', async () => {
+    const { BARK_FAMILIES, BARK_TEXTURE_MEAN, barkPngPath } = await import('../barkMaterials');
+    const sharp = (await import('sharp')).default;
+    const lin = (c: number): number => {
+      const x = c / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    for (const family of BARK_FAMILIES) {
+      const { data, info } = await sharp(`public/${barkPngPath(family)}`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const n = info.width * info.height;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < n; i += 1) for (let c = 0; c < 3; c += 1) sum[c]! += lin(data[i * 3 + c]!);
+      for (let c = 0; c < 3; c += 1) expect(BARK_TEXTURE_MEAN[family][c]).toBeCloseTo(sum[c]! / n, 3);
+    }
+  });
+});

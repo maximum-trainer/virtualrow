@@ -187,3 +187,56 @@ def g12():  # low sandy lagoon islet
         x=_r.uniform(-11000,11000); y=_r.uniform(-4500,4500)
         p.append((ellipsoid(_r.uniform(1500,2600),_r.uniform(1200,2000),_r.uniform(900,1500),(x,y,1200)), ISLET_SCRUB))
     return "g","30 x 15 x 3m (sits in water)",p
+
+
+def g13():  # free-standing industrial chimney, brick, 60 m (`chimney` landmarks)
+    # The built form's `chimney` landmarks were drawn with the observation
+    # tower (a viewing deck on top). A works chimney: a tapered round brick
+    # shaft, a plinth, dark iron bands every 12 m and a corbelled cap,
+    # 16-sided (a round shaft's silhouette at a fraction of the triangles).
+    from .core import _frustum
+    p = []
+    H = 60000
+    N = 16
+    p.append((_frustum(3200, 3200, 3000, (0, 0, 0), n=N), WT_BRK))              # plinth
+    p.append((_frustum(2600, 1500, H - 3000, (0, 0, 3000), n=N), WT_BRK))        # tapered shaft
+    for z in range(12000, H - 3000, 12000):                                      # iron bands
+        r = 2600 - (2600 - 1500) * (z - 3000) / (H - 3000)
+        p.append((_frustum(r + 80, r + 80, 400, (0, 0, z), n=N), OT_RAIL))
+    p.append((_frustum(1800, 1800, 1200, (0, 0, H - 1200), n=N), WT_BRK))        # corbelled cap
+    p.append((_frustum(1850, 1850, 250, (0, 0, H - 250), n=N), OT_RAIL))         # cap band
+    return "g", "dia 6.4 x 60m", p
+
+
+def g14():  # guyed radio mast, 80 m (`mast` landmarks)
+    # `mast` landmarks borrowed the power pylon, cross-arms and all. A radio
+    # or TV mast: a slim triangular lattice in red and white bands, guyed at
+    # three levels to three anchors. Thin parts: at a distance a line.
+    from .core import _frustum
+    p = []
+    H = 80000
+    R = 700                                  # leg circle radius (1.2 m face)
+    legs = [(R * math.cos(math.radians(a)), R * math.sin(math.radians(a))) for a in (90, 210, 330)]
+    band = 10000
+    for i, z0 in enumerate(range(0, H, band)):
+        colour = "#C8102E" if i % 2 == 0 else "#F2F2F0"
+        for (x, y) in legs:
+            p.append((box(160, 160, band, (x, y, z0 + band / 2)), colour))
+        for z in range(z0 + 2500, z0 + band, 2500):                     # horizontal ties
+            for k in range(3):
+                (x1, y1), (x2, y2) = legs[k], legs[(k + 1) % 3]
+                mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                L = math.hypot(x2 - x1, y2 - y1)
+                ang = math.degrees(math.atan2(y2 - y1, x2 - x1))
+                p.append((box(L, 80, 80, (mx, my, z)).rotate((mx, my, z), (mx, my, z + 1), ang), colour))
+    p.append((_frustum(250, 250, 4000, (0, 0, H), n=6), "#F2F2F0"))       # antenna
+    for level in (25000, 50000, 75000):                                # guys to three anchors 40 m out
+        for a in (90, 210, 330):
+            ax, ay = 40000 * math.cos(math.radians(a)), 40000 * math.sin(math.radians(a))
+            sx, sy = R * math.cos(math.radians(a)), R * math.sin(math.radians(a))
+            dx, dy, dz = ax - sx, ay - sy, -level
+            L = math.sqrt(dx * dx + dy * dy + dz * dz)
+            p.append((_frustum(40, 40, L, (sx, sy, level), (dx / L, dy / L, dz / L), n=4), "#8A9096"))
+    for a in (90, 210, 330):                                           # anchor blocks
+        p.append((box(1500, 1500, 600, (40000 * math.cos(math.radians(a)), 40000 * math.sin(math.radians(a)), 300)), "#B0ACA4"))
+    return "g", "lattice 1.2 x 80m, guys 40m out", p

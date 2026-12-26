@@ -1,7 +1,10 @@
 // #731 VP-13 — the canvas backing store follows the device pixel ratio.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap } from '../surface';
+import fc from 'fast-check';
+import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, UPSCALE_MAX_DPR, UPSCALE_MAX_PIXELS, withDprCap } from '../surface';
 import { tierCapsFor } from '../tierCaps';
+import { antialiasWithTaa, taaOn } from '../msaa';
+import { graphicsFeaturesForTier } from '../../../scene/graphicsFeatures';
 import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
@@ -37,6 +40,36 @@ describe('backingSizeFor (FR1)', () => {
   it('follows a dpr below 1 (zoomed out) and ignores a bad one', () => {
     expect(backingSizeFor(800, 400, 0.5, tierCapsFor('high'))).toMatchObject({ width: 400, height: 200 });
     expect(backingSizeFor(800, 400, Number.NaN, tierCapsFor('high'))).toMatchObject({ width: 800, height: 400 });
+  });
+});
+
+describe('outputSizeFor (upscale-sharp)', () => {
+  it('presents a phone at its own pixels when the tier renders fewer', () => {
+    // 412×915 CSS at dpr 2.625: medium renders ~552×1145, the screen has 1082×2402.
+    const out = outputSizeFor(412, 915, 2.625, { width: 552, height: 1145 });
+    expect(out).toEqual({ width: 1082, height: 2402 });
+  });
+
+  it('law: never under the render size, never over the screen, the dpr cap or the pixel ceiling', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 4000 }),
+        fc.integer({ min: 1, max: 4000 }),
+        fc.double({ min: 0.5, max: 4, noNaN: true }),
+        fc.double({ min: 0.1, max: 1, noNaN: true }),
+        (w, h, dpr, share) => {
+          const internal = { width: Math.max(1, Math.round(w * dpr * share)), height: Math.max(1, Math.round(h * dpr * share)) };
+          const out = outputSizeFor(w, h, dpr, internal);
+          expect(out.width).toBeGreaterThanOrEqual(internal.width);
+          expect(out.height).toBeGreaterThanOrEqual(internal.height);
+          const ratio = Math.min(dpr, UPSCALE_MAX_DPR);
+          if (out.width > internal.width) {
+            expect(out.width).toBeLessThanOrEqual(Math.round(w * ratio));
+            expect(out.width * out.height).toBeLessThanOrEqual(Math.max(UPSCALE_MAX_PIXELS, internal.width * internal.height));
+          }
+        },
+      ),
+    );
   });
 });
 
@@ -159,11 +192,16 @@ describe('the engine sizes its canvas by the dpr (FR1, FR4)', () => {
       scale: 2,
       width: 640,
       height: 480,
-      antialias: tierCapsFor('high').antialias,
+      // The canvas's own size: the same as the scene's without upscale-sharp.
+      outputWidth: 640,
+      outputHeight: 480,
+      // `taa` is graduated from medium up: it stands in for the tier's MSAA.
+      antialias: antialiasWithTaa(tierCapsFor('high').antialias, taaOn(graphicsFeaturesForTier('high'))),
       // #1187 FR5 — the governor has taken no step yet.
       renderScale: 1,
       governorSteps: 0,
       cascadesShed: 0,
+      detailScale: 1,
       tierDropDue: false,
     });
     // The window grows: the backing store follows, from the CSS size.

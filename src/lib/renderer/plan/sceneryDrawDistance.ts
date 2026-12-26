@@ -32,6 +32,15 @@ export const BACKDROP_DRAW_METRES = 1200;
  */
 export const WOODLAND_BLOCK_DRAW_METRES = 1700;
 
+/**
+ * `scrub-far` — the alder scrub is named scrub but stands 7 m across: drawn
+ * as detail it dissolved into a screen door of dots at 200-250 m with no
+ * rung to take over (reports/gfx/dot5). With the flag its mesh keeps the
+ * detail distance and the far rung `build-scenery-far.mjs` bakes for it
+ * takes over from where the mesh fades, as a tree's does.
+ */
+export const SCRUB_TREE_IDS: ReadonlySet<string> = new Set(['e09-alder-scrub', 'e09-alder-scrub-autumn']);
+
 /** Metres from the camera beyond which `id` is not drawn; 0 draws it at any distance. */
 export const sceneryDrawDistanceFor = (id: string): number => {
   // #725 FR9 — a distant silhouette is drawn wherever the camera can see.
@@ -44,12 +53,22 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   if (/^e\d\d-/.test(id) && !/reed|grass|litter|scrub/.test(id)) return TREE_DRAW_METRES;
   if (/scrub/.test(id)) return DETAIL_DRAW_METRES;
   // #1184 FR3 — the waterline reed fringe is long but low: ground detail.
-  if (id === 'f03-bank-reed-margin') return DETAIL_DRAW_METRES;
+  // `regional-reeds`: its regional fringes (`-cane`, `-cattail`, ...) too.
+  if (id.startsWith('f03-bank-reed-margin')) return DETAIL_DRAW_METRES;
+  // `garden-boundaries` — a 6 m tile of fence or hedge, a line a pixel high past 250 m.
+  if (/^f5[1-4]-garden-/.test(id)) return DETAIL_DRAW_METRES;
   return footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) <= DETAIL_MAX_RADIUS_METRES ? DETAIL_DRAW_METRES : 0;
 };
 
 /** Detail narrower than this casts no shadow at all, metres: its shadow is a smudge under it. */
 export const NO_SHADOW_RADIUS_METRES = 1;
+
+/**
+ * `governor-detail` — whether `id` is small ground detail (scrub, reed
+ * margin, garden boundaries, flower patches, boulders), which the GPU
+ * governor may draw nearer (`setDetailDistanceScale`).
+ */
+export const isGroundDetail = (id: string): boolean => sceneryDrawDistanceFor(id) === DETAIL_DRAW_METRES;
 
 /** Shadow-casting distance of small ground detail, metres. */
 export const DETAIL_SHADOW_METRES = 40;
@@ -85,8 +104,15 @@ export const sceneryShadowDistanceFor = (id: string): number => {
  */
 export const BACKDROP_STRIP_IDS: ReadonlySet<string> = new Set([
   'f45-treeline-strip',
+  // `treeline-variants`
+  'f45-treeline-strip-b',
+  'f45-treeline-strip-c',
   'f46-hill-ridge-far',
   'f47-skyline-strip',
+  'f50-townscape-strip',
+  // `townscape-variants`
+  'f50-townscape-strip-b',
+  'f50-townscape-strip-c',
 ]);
 
 /** Whether `id` casts a shadow; tiny ground detail (flower patches, boulder clusters) and backdrop strips do not. */
@@ -133,8 +159,56 @@ export const treeDistancesFor = (
   return { meshMetres, farMetres, farStartMetres: farMetres > 0 ? meshMetres * (1 - TREE_CROSSFADE_SHARE) : 0 };
 };
 
+/**
+ * `low-far-trees` — basic and low draw no far tree rung, so every tree is
+ * gone past 240 m and the far banks stand bare (reports/gfx/fcs1). The far
+ * rung is 26 triangles; with the flag those tiers draw it to this far
+ * (540 m at their View distance).
+ */
+export const LOW_FAR_TREE_METRES = 900;
+
+/** The tier's far-tree cap, or {@link LOW_FAR_TREE_METRES} where it has none and `lowFarTrees` is on. */
+export const farTreeCapFor = (capMetres: number, lowFarTrees: boolean): number =>
+  capMetres <= 0 && lowFarTrees ? LOW_FAR_TREE_METRES : capMetres;
+
 /** #1184 FR7 — `sceneryDrawDistanceFor`, with kit trees at the View distance's mesh distance. */
 export const sceneryDrawDistanceAt = (id: string, distanceTier?: string): number => {
   const base = sceneryDrawDistanceFor(id);
   return base === TREE_DRAW_METRES ? treeDistancesFor(0, distanceTier).meshMetres : base;
+};
+
+/** `treeline-far` — metres a treeline strip draws its mesh to; its far rung beyond. */
+export const TREELINE_MESH_METRES = 400;
+/**
+ * `treeline-far-near` — the row of crowns holds up from here: the strips were
+ * 17 % of the phone's kit triangles (tri5), and at 250 m no change shows (tl250).
+ */
+export const TREELINE_NEAR_MESH_METRES = 250;
+
+/**
+ * `treeline-far` — a treeline strip (`f45`) draws its ~10 k-triangle mesh to
+ * {@link TREELINE_MESH_METRES} and its row of crowns (`.far.glb`) from where
+ * the mesh begins to fade out to the strip's own {@link BACKDROP_DRAW_METRES}.
+ */
+export const treelineFarDistances = (near = false): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const meshMetres = near ? TREELINE_NEAR_MESH_METRES : TREELINE_MESH_METRES;
+  return { meshMetres, farMetres: BACKDROP_DRAW_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
+};
+
+/** `building-far` — how far a building's far box draws: as far as the camera sees. */
+export const BUILDING_FAR_METRES = 20_000;
+
+/**
+ * `building-far` — an OSM kit building of footprint radius `radius` m draws
+ * its mesh until it is about 14 px wide on a phone (150 × its radius, in
+ * [600, 1500] m: a 1 m window is under 2 px there; scaled by the View
+ * distance as the trees are, `viewDistanceScaleFor`), then its far box (`<id>.far.glb`, 10-14 triangles) out to
+ * {@link BUILDING_FAR_METRES}, the two crossfaded as a tree's are. Pure.
+ */
+export const buildingFarDistances = (
+  radius: number,
+  distanceTier?: string,
+): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const meshMetres = Math.round(Math.min(1500, Math.max(600, 150 * radius)) * viewDistanceScaleFor(distanceTier));
+  return { meshMetres, farMetres: BUILDING_FAR_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
 };

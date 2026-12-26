@@ -38,6 +38,20 @@ from .palette import (  # noqa: F401
     LIME_FOL,
     LOAK_BARK,
     LOAK_FOL,
+    RAIN_BARK,
+    RAIN_FOL,
+    GUM_BARK,
+    GUM_FOL,
+    ZEL_BARK,
+    ZEL_FOL,
+    ACA_BARK,
+    ACA_FOL,
+    DGF_BARK,
+    DGF_NDL,
+    SPR_BARK,
+    SPR_NDL,
+    BCY_BARK,
+    BCY_FOL,
     MAP_BARK,
     MAP_FOL,
     NL_REED,
@@ -105,10 +119,38 @@ def e01():  # london plane 22m
     p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_FOL))
     return "e","H 22000mm (London plane)",p
 
+def _willow_trunk(bark):
+    # A twelve-sided tapered prism: the round cone tessellated to 650-950
+    # triangles, more than the whole crown, and kept the bare e22 over the
+    # LOD1 threshold with no LOD1 the builder could accept.
+    taper=math.degrees(math.atan((600-450)/4200))
+    return (cq.Workplane("XY").polygon(12,2*600).extrude(4200,taper=taper).val(), bark)
+
+def _willow_crown(colour):
+    # A weeping willow is a dome with a curtain hanging from its rim almost
+    # to the water; the two ellipsoids it was read as a round blob
+    # (silhouette, 2026-12-23). Sixteen overlapping tapered eight-sided
+    # drapes, wide at the rim and flaring a little outward, alternate in
+    # length for a scalloped hem; ~30 triangles each, against ~800 for an
+    # ellipsoid.
+    parts=[]
+    n=16
+    for i in range(n):
+        az=i*360.0/n
+        length=6800 if i%2==0 else 6000
+        taper=math.degrees(math.atan((1300-750)/length))
+        drape=cq.Workplane("XY").polygon(8,2600).extrude(length,taper=taper).val()
+        drape=drape.rotate((0,0,0),(1,0,0),180)                          # wide end up, hanging down
+        drape=drape.rotate((0,0,0),(0,1,0),-4)                           # flare the hem a little outward (+X)
+        drape=drape.translate((4700,0,8400)).rotate((0,0,0),(0,0,1),az)
+        parts.append(drape)
+    # The dome on its own: inside one compound with the drapes it was
+    # tessellated as coarsely as the whole crown.
+    return [(ellipsoid(5600,5600,3000,(0,0,8400)), colour), (cq.Compound.makeCompound(parts), colour)]
+
 def e02():  # weeping willow 14m
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: trunk top meets crown bottom
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_FOL))       # broad crown
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_FOL))       # drooping skirt
+    p=[_willow_trunk(WIL_BARK)]  # #1036: trunk top meets crown bottom
+    p.extend(_willow_crown(WIL_FOL))
     return "e","H 14000mm (weeping willow)",p
 
 def e03():  # lombardy poplar 26m
@@ -164,30 +206,55 @@ def e10():  # italian cypress 15m
     return "e","H 15000mm (Italian cypress)",p
 
 def e11():  # reed bed clump 2.5m
-    p=[]; random.seed(7); stems=None
+    # A fan of stems leaning out from a tight base, leaf blades arching off
+    # them and a buff plume nodding at each tip. Was sixteen 20 mm upright
+    # sticks: invisible past a few metres (silhouette, 2026-12-23). Stems
+    # and blades are one part, the plumes another, so the clump stays two
+    # meshes; tapered four-sided stems and flat blades keep it cheap.
+    random.seed(7)
+    def place(solid, bx, by, az, tilt):
+        return solid.rotate((0,0,0),(0,1,0),tilt).rotate((0,0,0),(0,0,1),az).translate((bx,by,0))
+    stems=[]; plumes=[]
     for i in range(16):
-        x=random.uniform(-500,500); y=random.uniform(-500,500)
-        r=cq.Workplane("XY").rect(20,20).extrude(random.uniform(2000,2500)).translate((x,y,0))
-        stems=r if stems is None else stems.union(r)
-    p.append((stems, NL_REED))
-    heads=None; random.seed(7)
-    for i in range(16):
-        x=random.uniform(-500,500); y=random.uniform(-500,500)
-        h=random.uniform(2000,2500)
-        hd=cq.Workplane("XY").rect(45,45).workplane(offset=350).rect(8,8).loft().translate((x,y,h))
-        heads=hd if heads is None else heads.union(hd)
-    p.append((heads, REED_HEAD))
+        az=random.uniform(0,360); rb=random.uniform(0,320)
+        bx=rb*math.cos(math.radians(az)); by=rb*math.sin(math.radians(az))
+        tilt=3+14*rb/320+random.uniform(-3,3)                           # outer stems lean further
+        L=random.uniform(1900,2550)
+        stem=cq.Workplane("XY").rect(36,36).workplane(offset=L).rect(12,12).loft().val()
+        stems.append(place(stem,bx,by,az,tilt))
+        plume=cq.Workplane("XY").rect(95,50).workplane(offset=480).rect(16,12).loft().val()
+        plume=plume.rotate((0,0,0),(0,1,0),35).translate((0,0,L-40))      # nods outward
+        plumes.append(place(plume,bx,by,az,tilt))
+        if i%4!=3:                                                      # a blade off three stems in four
+            h=random.uniform(450,1300); rise=random.uniform(55,70); spin=random.uniform(-60,60)
+            ex,ez=0.0,h
+            for seg,(bl,w,elev) in enumerate([(450,55,rise),(420,40,rise-75)]):  # rises, then arches over
+                blade=box(bl,w,8,(bl/2,0,0)).rotate((0,0,0),(0,1,0),-elev).translate((ex,0,ez))
+                ex+=bl*math.cos(math.radians(elev)); ez+=bl*math.sin(math.radians(elev))
+                stems.append(place(blade.rotate((0,0,0),(0,0,1),spin),bx,by,az,tilt))
+    p=[(cq.Compound.makeCompound(stems), NL_REED), (cq.Compound.makeCompound(plumes), REED_HEAD)]
     return "e","H 2500mm (reed bed clump)",p
 
 def e12():  # pollarded willow 5m
-    p=[(cone(600,500,2500,(0,0,0)), POLL_TR)]                      # stumpy trunk
+    # A stout trunk, a swollen knuckle where it is cut back each year, and a
+    # broom of whips fanning up and out from it. The whips were 60 mm
+    # sticks standing straight up, lost from the bank (silhouette,
+    # 2026-12-23); now 22 tapered six-sided whips leaning out 8-38 degrees,
+    # fused into one part so they cost one mesh.
+    trunk=cq.Workplane("XY").polygon(10,2*560).extrude(2300,taper=math.degrees(math.atan(110/2300))).val()
+    p=[(trunk, POLL_TR)]                                                 # stumpy trunk
+    p.append((ellipsoid(780,780,480,(0,0,2380)), POLL_TR))               # knuckle head
     random.seed(8)
-    for i in range(14):
-        a=math.radians(i*26); r=random.uniform(200,500)
-        x=r*math.cos(a); y=r*math.sin(a)
-        whip=box(60,60,random.uniform(1800,2500),(x,y,2500))
-        whip=whip.rotate((x,y,2500),(1,0,0),random.uniform(-30,30))
-        p.append((whip, POLL_WH))
+    whips=[]
+    for i in range(22):
+        az=i*360.0/22+random.uniform(-6,6)
+        r=random.uniform(150,520)
+        tilt=8+30*(r-150)/370+random.uniform(-4,4)                      # outer whips lean further
+        length=random.uniform(2000,2700)
+        whip=cq.Workplane("XY").polygon(6,2*75).extrude(length,taper=math.degrees(math.atan(45/length))).val()
+        whip=whip.rotate((0,0,0),(0,1,0),tilt).translate((r,0,2550)).rotate((0,0,0),(0,0,1),az)
+        whips.append(whip)
+    p.append((cq.Compound.makeCompound(whips), POLL_WH))
     return "e","H 5000mm (pollarded willow)",p
 
 def e13():  # mown bank grass patch (tile 8m)
@@ -205,14 +272,36 @@ def e14():  # autumn leaf litter scatter
     return "e","3000 x 3000mm scatter (autumn leaves)",p
 
 def e15():  # palm tree ~12m
-    p=[(cone(350,220,11000,(0,0,0)), PALM_TR)]                 # ringed trunk
-    for i in range(9):                                          # radiating drooping fronds
-        deg=i*40
-        frond=box(5000,140,250,(2500,0,0))                      # frond along +X from crown
-        frond=frond.rotate((0,0,0),(0,1,0),28)                  # droop down about +Y axis
-        frond=frond.rotate((0,0,0),(0,0,1),deg)                 # fan around the trunk (+Z axis)
-        frond=frond.translate((0,0,11000))                      # lift to the crown
-        p.append((frond, PALM_FR))
+    # A leaning, tapering trunk, a frond boss, and twelve
+    # fronds in two whorls. Each frond is three broad blades that rise, arch
+    # over and droop, so the crown reads as a palm's fountain rather than the
+    # six stiff sticks it was (silhouette, 2026-12-23).
+    import math
+    H,LEAN=10800,3.0
+    # A tapered ten-sided prism: a palm's ringed trunk reads faceted, and a
+    # round cone tessellated to ~1,000 triangles, most of the model, too many
+    # to simplify into an LOD1 without losing the frond tips.
+    taper=math.degrees(math.atan((380-230)/H))
+    trunk=cq.Workplane("XY").polygon(10,2*380).extrude(H,taper=taper).val()
+    p=[(trunk.rotate((0,0,0),(0,1,0),LEAN), PALM_TR)]                    # one leaning, tapering trunk
+    x=H*math.sin(math.radians(LEAN)); z=H*math.cos(math.radians(LEAN))
+    top=(x,0,z)
+    p.append((ellipsoid(650,650,800,(x,0,z+150)), PALM_FR))       # frond boss
+    fronds=[]
+    for whorl,(count,rise,phase) in enumerate([(7,45.0,0.0),(5,15.0,36.0)]):
+        for i in range(count):
+            az=phase+i*360.0/count+(7.0 if i%2 else -7.0)
+            ex,ez=0.0,0.0
+            for seg,(L,w,drop) in enumerate([(2200,850,0.0),(2000,780,38.0),(1700,520,78.0)]):
+                elev=rise-drop
+                blade=box(L,w,60,(L/2,0,0))
+                blade=blade.rotate((0,0,0),(0,1,0),-elev)               # +Y rotation droops; up is negative
+                blade=blade.translate((ex,0,ez))
+                ex+=L*math.cos(math.radians(elev)); ez+=L*math.sin(math.radians(elev))
+                blade=blade.rotate((0,0,0),(0,0,1),az).translate((top[0],top[1],top[2]+200))
+                fronds.append(blade)
+    # One part for the 36 blades: as separate meshes they cost 3.6x the bytes.
+    p.append((cq.Compound.makeCompound(fronds), PALM_FR))
     return "e","H 12000mm (palm)",p
 
 # #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
@@ -279,10 +368,87 @@ def e29():  # olive 7m — silvered rounded (evergreen)
     p.append((ellipsoid(1800,1800,1400,(1200,700,4200)), OLIVE_FOL))
     return "e","H 7000mm (olive)",p
 
+def e32():  # rain tree 18m — tropical umbrella, far wider than tall (evergreen)
+    # Samanea saman, the shade tree of tropical riverbanks: a short trunk
+    # forking low into a domed, flat-bottomed crown about 28 m across.
+    p=[_trunk(6000,1000,700,RAIN_BARK)]
+    p.append((ellipsoid(13000,13000,3600,(0,0,13800)), RAIN_FOL))
+    p.append((ellipsoid(7000,7000,2600,(6200,2400,12000)), RAIN_FOL))
+    p.append((ellipsoid(7000,7000,2600,(-6000,-2800,12300)), RAIN_FOL))
+    return "e","H 18000mm (rain tree)",p
+
+def e34():  # river red gum 24m — Australian riverbank eucalypt (evergreen)
+    # Eucalyptus camaldulensis: a thick pale trunk that forks into a few
+    # heavy limbs, and an open crown of separate leaf clumps with sky
+    # between them, unlike the dense domes of the European broadleaves.
+    p=[_trunk(15000,800,360,GUM_BARK)]
+    for x,y,z,rx,rz in [(0,0,20500,3600,2000),(4300,1600,17500,3000,1700),(-3900,-1900,18200,3200,1800),
+                        (1200,-4300,15800,2600,1500),(-2000,3800,21500,2400,1400)]:
+        p.append((ellipsoid(rx,rx*0.85,rz,(x,y,z)), GUM_FOL))
+    return "e","H 24000mm (river red gum)",p
+
+def e35():  # Japanese zelkova 20m — East Asian riverside tree, vase-shaped
+    # Zelkova serrata (keyaki): a short trunk splitting into many upswept
+    # limbs, so the crown is a vase, narrow below and broad and rounded on
+    # top, unlike the round European domes.
+    p=[_trunk(9000,600,380,ZEL_BARK)]
+    p.append((ellipsoid(6200,6200,3000,(0,0,16500)), ZEL_FOL))
+    p.append((ellipsoid(4200,4200,2600,(0,0,12500)), ZEL_FOL))
+    p.append((ellipsoid(2400,2400,2200,(0,0,9800)), ZEL_FOL))
+    for a in range(4):
+        x=3800*math.cos(math.radians(a*90+30)); y=3800*math.sin(math.radians(a*90+30))
+        p.append((ellipsoid(2600,2600,1900,(x,y,17200)), ZEL_FOL))
+    return "e","H 20000mm (Japanese zelkova)",p
+
+def e36():  # umbrella thorn 10m — southern African acacia, flat-topped
+    # Vachellia tortilis: a short trunk that forks low into a few spreading
+    # limbs under one thin, flat canopy far wider than the tree is tall.
+    p=[_trunk(5600,380,220,ACA_BARK)]
+    p.append((ellipsoid(7200,7200,1100,(0,0,8600)), ACA_FOL))
+    p.append((ellipsoid(4200,4200,800,(3600,1500,8000)), ACA_FOL))
+    p.append((ellipsoid(4000,4000,800,(-3500,-1800,8200)), ACA_FOL))
+    return "e","H 10000mm (umbrella thorn)",p
+
+def e33():  # douglas fir 36m — Pacific Northwest riverbank conifer
+    # A clear lower trunk, then a narrow cone of drooping tiers: each tier a
+    # cone whose skirt hangs below the next one's, so the outline is ragged
+    # rather than one smooth spike (as e07's whorls, but taller and slimmer).
+    p=[_trunk(30000,800,260,DGF_BARK)]
+    z=7000
+    for r in (4300,4000,3600,3200,2700,2200,1700,1200):
+        p.append((cone(r,0,5600,(0,0,z)), DGF_NDL))
+        z+=3500
+    p.append((cone(600,0,3600,(0,0,z)), DGF_NDL))  # the leader
+    return "e","H 36000mm (Douglas fir)",p
+
+def e37():  # norway spruce 30m — Scandinavian / central European conifer
+    # Branches from near the ground: thirteen drooping tiers, each skirt
+    # hanging over the next, narrowing to a slim spire. Lower and denser
+    # than the Douglas fir (e33), whose trunk is clear for 7 m.
+    p=[_trunk(26000,550,180,SPR_BARK)]
+    z=1800
+    r=3300
+    for k in range(13):
+        p.append((cone(r,0,3800,(0,0,z)), SPR_NDL))
+        z+=1900; r*=0.875
+    p.append((cone(450,0,3200,(0,0,z)), SPR_NDL))  # the leader
+    return "e","H 30000mm (Norway spruce)",p
+
+def e38():  # bald cypress 25m — US South river and bayou tree
+    # A buttressed, flaring foot and a straight trunk under a flat-topped,
+    # irregular crown of feathery layers spread to one side and the other.
+    # The trunk first: the build hangs the crown's limbs off the first part.
+    p=[_trunk(20000,420,220,BCY_BARK)]
+    p.append((cone(1700,420,2600,(0,0,0)), BCY_BARK))  # the flared buttress
+    random.seed(38)
+    for (x,y,z,rx,rz) in ((0,0,21500,5200,1500),(2600,-1400,18800,3600,1300),(-2900,1200,17600,3700,1300),(1000,2600,15600,3000,1100),(-1500,-2600,14600,2800,1000),(3400,1600,13200,2200,900)):
+        ry=rx*random.uniform(0.75,0.95)
+        p.append((ellipsoid(rx,ry,rz,(x,y,z)), BCY_FOL))
+    return "e","H 25000mm (bald cypress)",p
+
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_TWIG))
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_TWIG))
+    p=[_willow_trunk(WIL_BARK)]  # #1036: match e02
+    p.extend(_willow_crown(WIL_TWIG))
     return "e","H 14000mm (weeping willow, bare winter)",p
 
 def e01_autumn():  # London plane 22m (autumn)
@@ -293,9 +459,8 @@ def e01_autumn():  # London plane 22m (autumn)
     return "e","H 22000mm (London plane, autumn)",p
 
 def e02_autumn():  # Weeping willow 14m (autumn)
-    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
-    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_AUT))
-    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_AUT))
+    p=[_willow_trunk(WIL_BARK)]  # #1036: match e02
+    p.extend(_willow_crown(WIL_AUT))
     return "e","H 14000mm (weeping willow, autumn)",p
 
 def e03_autumn():  # Lombardy poplar 26m (autumn)

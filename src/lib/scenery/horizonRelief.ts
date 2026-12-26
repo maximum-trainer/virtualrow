@@ -11,6 +11,7 @@
  * the water; FR7 a resident budget per tier; FR8 nothing without data.
  */
 import type { ElevationGrid, ScenePoint } from '../adapters/landscapeService';
+import { visitNearSegments } from './courseIndex';
 import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import type { PerformanceMode } from './sceneryPlacement';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
@@ -176,27 +177,49 @@ export const ridgeRuns = (profile: readonly HorizonSample[]): HorizonSample[][] 
  * course, and which bank (x, z) is on. The left bank is where the bank
  * strip's perp (-tz, tx) is negative, as in `sceneryRoute.ts`.
  */
-const nearestOnCourse = (
+/** Metres along `course` to the start of each segment, summed in course order. */
+const alongStarts = new WeakMap<readonly ScenePoint[], Float64Array>();
+const alongStartsOf = (course: readonly ScenePoint[]): Float64Array => {
+  const held = alongStarts.get(course);
+  if (held && held.length === course.length) return held;
+  const starts = new Float64Array(course.length);
+  let along = 0;
+  for (let k = 1; k < course.length; k += 1) {
+    starts[k - 1] = along;
+    along += Math.hypot(course[k]![0] - course[k - 1]![0], course[k]![1] - course[k - 1]![1]);
+  }
+  alongStarts.set(course, starts);
+  return starts;
+};
+
+/** The nearest point of the course to (x, z): its distance, metres along the course, and the side. */
+export const nearestAlongCourse = (
   course: readonly ScenePoint[],
   x: number,
   z: number,
 ): { distance: number; along: number; side: 'left' | 'right' } => {
   let best = { distance: Infinity, along: 0, side: 'left' as 'left' | 'right' };
-  let along = 0;
-  for (let k = 1; k < course.length; k += 1) {
-    const [x0, z0] = course[k - 1]!;
-    const [x1, z1] = course[k]!;
+  let bestJ = -1;
+  const starts = alongStartsOf(course);
+  // Segment j runs from course[j] to course[j + 1]; the index's last
+  // (the end point alone) is no segment here. Only the near ones are
+  // visited (#729 FR6); the first strict minimum, as the scan found it.
+  visitNearSegments(course, x, z, (j) => {
+    if (j >= course.length - 1) return best.distance;
+    const [x0, z0] = course[j]!;
+    const [x1, z1] = course[j + 1]!;
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
     const t = len > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (len * len))) : 0;
     const distance = Math.hypot(x - x0 - t * dx, z - z0 - t * dz);
-    if (distance < best.distance) {
+    if (distance < best.distance || (distance === best.distance && j < bestJ)) {
       const s = len > 0 ? ((x - x0) * -dz + (z - z0) * dx) / len : 0;
-      best = { distance, along: along + t * len, side: s < 0 ? 'left' : 'right' };
+      best = { distance, along: starts[j]! + t * len, side: s < 0 ? 'left' : 'right' };
+      bestJ = j;
     }
-    along += len;
-  }
+    return best.distance;
+  });
   return best;
 };
 
@@ -210,9 +233,43 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
   return inside;
 };
 
-const chooseModel = (grid: ElevationGrid, x: number, z: number, distance: number, landCover: LandCoverMask | null): ReliefModelId => {
+/**
+ * `relief-wooded` — the share of the mapped land around a route that is
+ * woodland or built (water, sea and unmapped cells left out), or null with
+ * no mapped land.
+ */
+export const woodedShare = (mask: LandCoverMask | null): number | null => {
+  if (!mask) return null;
+  let wooded = 0;
+  let mapped = 0;
+  for (let i = 0; i < mask.data.length; i += 1) {
+    const c = mask.data[i]! & 0x0f;
+    if (c === LandCoverClass.unknown || c === LandCoverClass.water || c === LandCoverClass.sea) continue;
+    mapped += 1;
+    if (c === LandCoverClass.woodland || c === LandCoverClass.built) wooded += 1;
+  }
+  return mapped > 0 ? wooded / mapped : null;
+};
+
+/** `relief-wooded` — above this share, an unmapped hill takes the wooded form. */
+export const RELIEF_WOODED_SHARE = 0.5;
+
+const chooseModel = (
+  grid: ElevationGrid,
+  x: number,
+  z: number,
+  distance: number,
+  landCover: LandCoverMask | null,
+  unmappedWooded = false,
+): ReliefModelId => {
   if (distance > RELIEF_FAR_M) return 'f46-hill-ridge-far';
-  if (landCover && classAt(landCover, x, z) === LandCoverClass.woodland) return 'f11-hillside-wooded';
+  // A hill under a town is roofs among street trees from the water, not a
+  // mown meadow (course 61, the Brookline hills): it takes the wooded form.
+  const cover = landCover ? classAt(landCover, x, z) : null;
+  if (cover === LandCoverClass.woodland || cover === LandCoverClass.built) return 'f11-hillside-wooded';
+  // `relief-wooded`: past the land cover's reach, a hill in wooded or built
+  // country is wooded too, not a bright mown meadow (course 1, Worcester).
+  if (unmappedWooded && (cover === null || cover === LandCoverClass.unknown)) return 'f11-hillside-wooded';
   const d = grid.spacingM / 2;
   const sx = (heightAt(grid, x + d, z) - heightAt(grid, x - d, z)) / (2 * d);
   const sz = (heightAt(grid, x, z + d) - heightAt(grid, x, z - d)) / (2 * d);
@@ -264,11 +321,11 @@ export const reliefClearanceMargin = (
     halfWidthAt,
   }: Pick<HorizonReliefInput, 'course' | 'landSide' | 'halfWidthAt'>,
 ): number => {
-  const centre = nearestOnCourse(course, p.x, p.z);
+  const centre = nearestAlongCourse(course, p.x, p.z);
   const clear = Math.max(RELIEF_WATER_CLEAR_M, (halfWidthAt?.(centre.along, centre.side) ?? 0) + RELIEF_BANK_MARGIN_M);
   let margin = Infinity;
   for (const [x, z] of reliefFootprint(p)) {
-    const near = nearestOnCourse(course, x, z);
+    const near = nearestAlongCourse(course, x, z);
     if (landSide !== undefined && near.side !== landSide) return -Infinity;
     margin = Math.min(margin, near.distance - clear);
   }
@@ -290,6 +347,12 @@ export interface HorizonReliefInput {
    * canal keeps its hills close and a lake pushes them out to the horizon.
    */
   halfWidthAt?: ((along: number, side: 'left' | 'right') => number) | undefined;
+  /**
+   * The `relief-wooded` graphics flag: a hill the land cover does not reach
+   * takes the wooded form where most of the mapped land is woodland or built
+   * ({@link woodedShare} over {@link RELIEF_WOODED_SHARE}).
+   */
+  woodedWhereUnmapped?: boolean | undefined;
 }
 
 /** FR1-FR4, FR6, FR7 — the landforms the route's horizon calls for; null with no elevation data (FR8). */
@@ -301,8 +364,10 @@ export const planHorizonRelief = ({
   water = [],
   landSide,
   halfWidthAt,
+  woodedWhereUnmapped = false,
 }: HorizonReliefInput): ReliefPlan | null => {
   if (!grid || course.length < 2) return null;
+  const unmappedWooded = woodedWhereUnmapped && (woodedShare(landCover) ?? 0) > RELIEF_WOODED_SHARE;
   const candidates: ReliefPlacement[] = [];
   let runs = 0;
   let maxElevationDeg = 0;
@@ -330,7 +395,7 @@ export const planHorizonRelief = ({
       for (let distance = peak.distance, tries = 0; tries < 4 && distance <= LANDSCAPE_REACH_M; tries += 1) {
         const x = station.x + dx * distance;
         const z = station.z + dz * distance;
-        const id = chooseModel(grid, x, z, distance, landCover);
+        const id = chooseModel(grid, x, z, distance, landCover, unmappedWooded);
         const p: ReliefPlacement = {
           id,
           x,

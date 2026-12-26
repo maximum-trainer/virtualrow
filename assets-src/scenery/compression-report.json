@@ -121,10 +121,10 @@
     },
     "a08-umpire-launch": {
       "path": "public/assets/scenery/tier-a/a08-umpire-launch.glb",
-      "bytesBefore": 239920,
-      "bytesAfter": 70544,
-      "trianglesBefore": 10080,
-      "trianglesAfter": 6277,
+      "bytesBefore": 99480,
+      "bytesAfter": 56400,
+      "trianglesBefore": 3044,
+      "trianglesAfter": 2741,
       "bounds": [
         -2600,
         -1.9984014443252818e-13,
@@ -202,7 +202,7 @@
         59.981349945068345
       ],
       "simplified": true,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "b01-boathouse-new-england": {
       "path": "public/assets/scenery/tier-b/b01-boathouse-new-england.glb",
@@ -920,17 +920,17 @@
     },
     "e02-weeping-willow": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytesBefore": 62952,
-      "bytesAfter": 92764,
-      "trianglesBefore": 2182,
-      "trianglesAfter": 1672,
+      "bytesBefore": 37484,
+      "bytesAfter": 88576,
+      "trianglesBefore": 1244,
+      "trianglesAfter": 1000,
       "bounds": [
-        -7308.4091796875,
+        -6476.52587890625,
         0,
-        -7026.85107421875,
-        6826.1279296875,
-        12583.2666015625,
-        7194.19775390625
+        -6323.4091796875,
+        6683.75244140625,
+        12413.1044921875,
+        6476.080078125
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -1073,34 +1073,34 @@
     },
     "e11-reed-bed-clump": {
       "path": "public/assets/scenery/tier-e/e11-reed-bed-clump.glb",
-      "bytesBefore": 107260,
-      "bytesAfter": 105232,
-      "trianglesBefore": 396,
-      "trianglesAfter": 396,
+      "bytesBefore": 189048,
+      "bytesAfter": 12972,
+      "trianglesBefore": 672,
+      "trianglesAfter": 672,
       "bounds": [
-        -475.9173278808594,
-        -1.0000863120496542e-13,
-        -380.96844482421824,
-        338.6263732910156,
-        2838.1274414062495,
-        462.89883422851597
+        -1232.5098876953125,
+        -5.599666595458935,
+        -996.9880981445306,
+        1060.2066650390625,
+        2820.7976074218745,
+        1146.9155273437505
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e12-pollarded-willow": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.glb",
-      "bytesBefore": 38452,
-      "bytesAfter": 95016,
-      "trianglesBefore": 928,
-      "trianglesAfter": 624,
+      "bytesBefore": 35408,
+      "bytesAfter": 86548,
+      "trianglesBefore": 1174,
+      "trianglesAfter": 1108,
       "bounds": [
-        -599.254150390625,
+        -1815.3277587890625,
         0,
-        -599.8135375976562,
-        600,
-        3737.203369140625,
-        599.8135375976562
+        -1482.2149658203125,
+        1911.9649658203125,
+        5211.1318359375,
+        1717.971435546875
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -1141,17 +1141,17 @@
     },
     "e15-palm": {
       "path": "public/assets/scenery/tier-e/e15-palm.glb",
-      "bytesBefore": 82316,
-      "bytesAfter": 90268,
-      "trianglesBefore": 2596,
-      "trianglesAfter": 1600,
+      "bytesBefore": 32616,
+      "bytesAfter": 81692,
+      "trianglesBefore": 994,
+      "trianglesAfter": 924,
       "bounds": [
-        -4227.5830078125,
-        0,
-        -4417.61572265625,
-        4473.421875,
-        11110.3681640625,
-        4417.61572265625
+        -4237.5595703125,
+        -19.887662887573242,
+        -4983.32568359375,
+        5542.57958984375,
+        12814.3486328125,
+        4983.32568359375
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -1273,7 +1273,7 @@
         2899.9999999999995
       ],
       "simplified": true,
-      "boundsDrift": 8e-05
+      "boundsDrift": 0.00008
     },
     "f08-bank-pile-revetment": {
       "path": "public/assets/scenery/tier-f/f08-bank-pile-revetment.glb",
@@ -1311,20 +1311,20 @@
     },
     "f10-ridge-rolling-meadow": {
       "path": "public/assets/scenery/tier-f/f10-ridge-rolling-meadow.glb",
-      "bytesBefore": 104996,
-      "bytesAfter": 28880,
-      "trianglesBefore": 5366,
-      "trianglesAfter": 4308,
+      "bytesBefore": 29084,
+      "bytesAfter": 10344,
+      "trianglesBefore": 1410,
+      "trianglesAfter": 1324,
       "bounds": [
         -34000,
         -15999.999999999996,
         -21983.722656249996,
-        33999.95703125,
-        11749.999999999998,
+        33997.66796875,
+        7999.999999999998,
         21983.722656249996
       ],
       "simplified": true,
-      "boundsDrift": 0
+      "boundsDrift": 0.00013
     },
     "f11-hillside-wooded": {
       "path": "public/assets/scenery/tier-f/f11-hillside-wooded.glb",
@@ -1341,7 +1341,7 @@
         26852.666015624993
       ],
       "simplified": true,
-      "boundsDrift": 7e-05
+      "boundsDrift": 0.00007
     },
     "f12-bluff-steep": {
       "path": "public/assets/scenery/tier-f/f12-bluff-steep.glb",
@@ -1358,7 +1358,7 @@
         12500.000000000002
       ],
       "simplified": true,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "f13-cliff-face": {
       "path": "public/assets/scenery/tier-f/f13-cliff-face.glb",
@@ -1409,7 +1409,7 @@
         3999.715576171874
       ],
       "simplified": true,
-      "boundsDrift": 3e-05
+      "boundsDrift": 0.00003
     },
     "f16-island-wooded": {
       "path": "public/assets/scenery/tier-f/f16-island-wooded.glb",
@@ -1528,7 +1528,7 @@
         1001.8375854492185
       ],
       "simplified": true,
-      "boundsDrift": 4e-05
+      "boundsDrift": 0.00004
     },
     "f23-driftwood-log": {
       "path": "public/assets/scenery/tier-f/f23-driftwood-log.glb",
@@ -1545,7 +1545,7 @@
         548.7359008789062
       ],
       "simplified": true,
-      "boundsDrift": 8e-05
+      "boundsDrift": 0.00008
     },
     "f24-deadfall-branch-pile": {
       "path": "public/assets/scenery/tier-f/f24-deadfall-branch-pile.glb",
@@ -1562,7 +1562,7 @@
         981.6242675781249
       ],
       "simplified": true,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "f25-bramble-scrub": {
       "path": "public/assets/scenery/tier-f/f25-bramble-scrub.glb",
@@ -1787,34 +1787,34 @@
     },
     "f38-lamp-post": {
       "path": "public/assets/scenery/tier-f/f38-lamp-post.glb",
-      "bytesBefore": 188164,
-      "bytesAfter": 36820,
-      "trianglesBefore": 9328,
-      "trianglesAfter": 5599,
+      "bytesBefore": 43352,
+      "bytesAfter": 60104,
+      "trianglesBefore": 220,
+      "trianglesAfter": 204,
       "bounds": [
-        -200,
-        -3.1076581737642106e-14,
-        -849.9999999999985,
-        200,
-        5669.459472656249,
-        139.95648193359372
+        -212.49229431152344,
+        -4.71827675400157e-14,
+        -212.49229431152338,
+        212.49229431152344,
+        4559.999999999999,
+        212.49229431152338
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "f39-litter-bin": {
       "path": "public/assets/scenery/tier-f/f39-litter-bin.glb",
-      "bytesBefore": 86544,
-      "bytesAfter": 21904,
-      "trianglesBefore": 3812,
-      "trianglesAfter": 3002,
+      "bytesBefore": 52896,
+      "bytesAfter": 61024,
+      "trianglesBefore": 260,
+      "trianglesAfter": 244,
       "bounds": [
-        -220,
-        -1.3318535151422752e-14,
-        -219.837219238281,
-        219.99880981445312,
-        1069.9999999999998,
-        219.8372192382814
+        -242.0564422607422,
+        -4.41056289797806e-14,
+        -242.0564422607419,
+        242.0564422607422,
+        1159.9999999999998,
+        242.05644226074236
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -1919,7 +1919,7 @@
         2998.8195800781255
       ],
       "simplified": true,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "f46-hill-ridge-far": {
       "path": "public/assets/scenery/tier-f/f46-hill-ridge-far.glb",
@@ -2212,10 +2212,10 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 1249024,
-      "bytesAfter": 296688,
-      "trianglesBefore": 52980,
-      "trianglesAfter": 41340,
+      "bytesBefore": 1238064,
+      "bytesAfter": 296852,
+      "trianglesBefore": 52876,
+      "trianglesAfter": 41336,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2229,9 +2229,9 @@
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 1281464,
-      "bytesAfter": 298788,
-      "trianglesBefore": 54832,
+      "bytesBefore": 1270532,
+      "bytesAfter": 298536,
+      "trianglesBefore": 54728,
       "trianglesAfter": 41678,
       "bounds": [
         -2.7568652966993117,
@@ -2293,7 +2293,7 @@
         1598.8161621093752
       ],
       "simplified": true,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "d-us-07-mid-rise-office": {
       "path": "public/assets/scenery/tier-d/d-us-07-mid-rise-office.glb",
@@ -2331,17 +2331,17 @@
     },
     "r-1-route-9-arch-bridge": {
       "path": "public/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-      "bytesBefore": 17164,
-      "bytesAfter": 4584,
-      "trianglesBefore": 524,
-      "trianglesAfter": 412,
+      "bytesBefore": 822420,
+      "bytesAfter": 32380,
+      "trianglesBefore": 3064,
+      "trianglesAfter": 3064,
       "bounds": [
-        -30000,
-        0,
-        -7000,
-        30000,
-        16600,
-        7000
+        -125000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        125000,
+        14199.999999999998,
+        8000
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2382,17 +2382,17 @@
     },
     "r-102-fish-creek-rowing-boathouse": {
       "path": "public/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
-      "bytesBefore": 42816,
-      "bytesAfter": 8152,
-      "trianglesBefore": 1496,
-      "trianglesAfter": 992,
+      "bytesBefore": 1003808,
+      "bytesAfter": 41648,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        -600,
-        -11000,
+        -749.9999999999983,
+        -10999.999999999998,
         15500,
-        10800,
-        7600
+        10799.999999999998,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2416,17 +2416,17 @@
     },
     "r-104-seekonk-boat-club-boathouse": {
       "path": "public/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
-      "bytesBefore": 36788,
-      "bytesAfter": 9224,
-      "trianglesBefore": 1192,
-      "trianglesAfter": 808,
+      "bytesBefore": 869996,
+      "bytesAfter": 37872,
+      "trianglesBefore": 2980,
+      "trianglesAfter": 2976,
       "bounds": [
         -12500,
-        -300,
-        -11000,
+        -749.9999999999983,
+        -10999.999999999998,
         12500,
-        16000,
-        7600
+        15999.999999999996,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2484,17 +2484,17 @@
     },
     "r-106-narragansett-boat-club": {
       "path": "public/assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
-      "bytesBefore": 8528,
-      "bytesAfter": 5340,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 864188,
+      "bytesAfter": 36968,
+      "trianglesBefore": 2956,
+      "trianglesAfter": 2952,
       "bounds": [
         -12500,
-        0,
-        -13000,
+        -749.9999999999981,
+        -12999.999999999996,
         12500,
-        13000,
-        7800
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2535,17 +2535,17 @@
     },
     "r-107-kelly-drive-stone-wall": {
       "path": "public/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
-      "bytesBefore": 8260,
-      "bytesAfter": 3744,
-      "trianglesBefore": 196,
-      "trianglesAfter": 190,
+      "bytesBefore": 433280,
+      "bytesAfter": 17588,
+      "trianglesBefore": 1452,
+      "trianglesAfter": 1452,
       "bounds": [
         -20000,
-        0,
-        -250,
+        -1.9984014443252818e-12,
+        -278.5436706542966,
         20000,
-        1700,
-        9000
+        1699.9999999999995,
+        8999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2569,34 +2569,34 @@
     },
     "r-109-narragansett-boat-club": {
       "path": "public/assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
-      "bytesBefore": 27340,
-      "bytesAfter": 7832,
-      "trianglesBefore": 748,
-      "trianglesAfter": 664,
+      "bytesBefore": 1006196,
+      "bytesAfter": 41400,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        0,
-        -13000,
+        -749.9999999999981,
+        -12999.999999999996,
         15500,
-        13000,
-        7800
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-109-seekonk-riprap-bank": {
       "path": "public/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
-      "bytesBefore": 7912,
-      "bytesAfter": 3040,
-      "trianglesBefore": 208,
-      "trianglesAfter": 194,
+      "bytesBefore": 381744,
+      "bytesAfter": 19000,
+      "trianglesBefore": 1464,
+      "trianglesAfter": 1464,
       "bounds": [
         -10000,
-        0,
-        -2500,
+        -4.440892098500626e-13,
+        -2637.1372070312495,
         10000,
-        1600,
-        6000
+        1794.6524658203118,
+        5999.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2722,17 +2722,17 @@
     },
     "r-115-donahue-rowing-center": {
       "path": "public/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-      "bytesBefore": 17680,
-      "bytesAfter": 7108,
-      "trianglesBefore": 388,
-      "trianglesAfter": 388,
+      "bytesBefore": 1529192,
+      "bytesAfter": 55000,
+      "trianglesBefore": 5164,
+      "trianglesAfter": 5160,
       "bounds": [
         -20500,
-        0,
-        -29500,
+        -749.9999999999977,
+        -29499.999999999993,
         20500,
-        13500,
-        9800
+        13499.999999999996,
+        9560
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2773,15 +2773,15 @@
     },
     "r-116-i290-lake-bridge": {
       "path": "public/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-      "bytesBefore": 21060,
-      "bytesAfter": 3944,
-      "trianglesBefore": 748,
-      "trianglesAfter": 476,
+      "bytesBefore": 1023516,
+      "bytesAfter": 38328,
+      "trianglesBefore": 3936,
+      "trianglesAfter": 3936,
       "bounds": [
-        -30000,
-        0,
-        -14000,
-        30000,
+        -130000,
+        -3.1086244689504383e-12,
+        -13999.999999999996,
+        130000,
         13400,
         14000
       ],
@@ -2807,34 +2807,34 @@
     },
     "r-116-regatta-point-finish-tower": {
       "path": "public/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
-      "bytesBefore": 13804,
-      "bytesAfter": 7260,
-      "trianglesBefore": 308,
-      "trianglesAfter": 268,
+      "bytesBefore": 523276,
+      "bytesAfter": 26544,
+      "trianglesBefore": 1796,
+      "trianglesAfter": 1796,
       "bounds": [
         -3400,
-        0,
-        -3400,
+        -177.11940002441472,
+        -3399.9999999999964,
         4350,
-        17500,
-        3400
+        17499.999999999996,
+        3400.0000000000023
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-117-donahue-rowing-center": {
       "path": "public/assets/scenery/tier-r/117/r-117-donahue-rowing-center.glb",
-      "bytesBefore": 8556,
-      "bytesAfter": 5356,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 1002404,
+      "bytesAfter": 41844,
+      "trianglesBefore": 3460,
+      "trianglesAfter": 3456,
       "bounds": [
         -15500,
-        0,
-        -8800,
+        -749.9999999999985,
+        -8799.999999999998,
         15500,
-        11500,
-        7600
+        11499.999999999998,
+        7359.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2926,68 +2926,68 @@
     },
     "r-123-alster-brick-quay-lawn": {
       "path": "public/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
-      "bytesBefore": 2908,
-      "bytesAfter": 3040,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 812244,
+      "bytesAfter": 31236,
+      "trianglesBefore": 2676,
+      "trianglesAfter": 2676,
       "bounds": [
         -15000,
-        -500,
-        -100,
+        -500.00000000000017,
+        -99.99999999999974,
         15000,
-        1200,
-        10200
+        1199.9999999999998,
+        10199.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-123-krugkoppel-bridge": {
       "path": "public/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-      "bytesBefore": 12680,
-      "bytesAfter": 5040,
-      "trianglesBefore": 328,
-      "trianglesAfter": 328,
+      "bytesBefore": 233204,
+      "bytesAfter": 16016,
+      "trianglesBefore": 2156,
+      "trianglesAfter": 1384,
       "bounds": [
-        -30000,
-        -2.9194779926910996e-10,
-        -7150,
-        30000,
-        8500,
-        7150
+        -30200,
+        -600.0000000000019,
+        -11299.999999999996,
+        30200,
+        12999.999999999998,
+        11300
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-123-white-alster-villa": {
       "path": "public/assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-      "bytesBefore": 7864,
-      "bytesAfter": 4508,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 751032,
+      "bytesAfter": 35532,
+      "trianglesBefore": 2732,
+      "trianglesAfter": 2716,
       "bounds": [
         -8400,
-        0,
-        -6600,
+        -1.354472090042691e-12,
+        -8199.999999999996,
         8400,
-        13500,
-        6600
+        13499.999999999996,
+        6400
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-124-alster-brick-arch-bridge": {
       "path": "public/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
-      "bytesBefore": 32496,
-      "bytesAfter": 6088,
-      "trianglesBefore": 1096,
-      "trianglesAfter": 894,
+      "bytesBefore": 723744,
+      "bytesAfter": 31204,
+      "trianglesBefore": 3724,
+      "trianglesAfter": 3076,
       "bounds": [
-        -22200,
-        0,
-        -6350,
-        22200,
-        12700,
-        6350
+        -35200,
+        -700.0000000000015,
+        -8636.373046874998,
+        35250,
+        11675,
+        8636.373046874998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3011,68 +3011,68 @@
     },
     "r-124-white-alster-villa": {
       "path": "public/assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-      "bytesBefore": 7864,
-      "bytesAfter": 4508,
-      "trianglesBefore": 140,
-      "trianglesAfter": 140,
+      "bytesBefore": 751032,
+      "bytesAfter": 35532,
+      "trianglesBefore": 2732,
+      "trianglesAfter": 2716,
       "bounds": [
-        -8500,
-        0,
-        -6600,
-        8500,
-        13500,
-        6600
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13499.999999999996,
+        6400
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-125-charles-brick-arch-bridge": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
-      "bytesBefore": 10056,
-      "bytesAfter": 3380,
-      "trianglesBefore": 280,
-      "trianglesAfter": 280,
+      "bytesBefore": 214620,
+      "bytesAfter": 15356,
+      "trianglesBefore": 2048,
+      "trianglesAfter": 1330,
       "bounds": [
         -30300,
-        -1000,
-        -6300,
+        -1000.0000000000011,
+        -6972.791992187498,
         30300,
-        8400,
-        6300
+        11650,
+        6972.791992187499
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-125-charles-granite-seawall": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-granite-seawall.glb",
-      "bytesBefore": 3212,
-      "bytesAfter": 3180,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 242700,
+      "bytesAfter": 13280,
+      "trianglesBefore": 816,
+      "trianglesAfter": 816,
       "bounds": [
         -10000,
         -600,
-        -850,
+        -849.9999999999995,
         10000,
         1400,
-        8750
+        8749.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-125-harvard-house-bell-tower": {
       "path": "public/assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.glb",
-      "bytesBefore": 20304,
-      "bytesAfter": 5780,
-      "trianglesBefore": 549,
-      "trianglesAfter": 494,
+      "bytesBefore": 3047836,
+      "bytesAfter": 113388,
+      "trianglesBefore": 11044,
+      "trianglesAfter": 11024,
       "bounds": [
         -20000,
-        0,
-        -7150,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
         20000,
-        39000,
-        7000
+        38999.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3198,34 +3198,34 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytesBefore": 5896,
-      "bytesAfter": 3560,
-      "trianglesBefore": 112,
-      "trianglesAfter": 112,
+      "bytesBefore": 169760,
+      "bytesAfter": 13628,
+      "trianglesBefore": 720,
+      "trianglesAfter": 720,
       "bounds": [
         -25000,
-        0,
-        -19000,
+        -4.3298697960381105e-12,
+        -18775.693359374996,
         25000,
-        43000,
-        21000
+        42999.99999999999,
+        21900
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-14-vysehrad-railway-bridge": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
-      "bytesBefore": 43608,
-      "bytesAfter": 6696,
-      "trianglesBefore": 1442,
-      "trianglesAfter": 1032,
+      "bytesBefore": 869508,
+      "bytesAfter": 35972,
+      "trianglesBefore": 3380,
+      "trianglesAfter": 3188,
       "bounds": [
-        -30300,
-        0,
-        -2950,
-        30300,
-        6800,
-        2950
+        -118500,
+        -1500.0000000000014,
+        -7099.999999999998,
+        118500,
+        17351.177734374996,
+        7099.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3249,17 +3249,17 @@
     },
     "r-140-aarlanderveen-polder-mill": {
       "path": "public/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
-      "bytesBefore": 7264,
-      "bytesAfter": 5164,
-      "trianglesBefore": 124,
-      "trianglesAfter": 124,
+      "bytesBefore": 240980,
+      "bytesAfter": 17312,
+      "trianglesBefore": 892,
+      "trianglesAfter": 892,
       "bounds": [
-        -12472.51953125,
-        0,
-        -5000,
-        12472.51953125,
-        32472.51953125,
-        5000
+        -12460,
+        -1.354472090042691e-12,
+        -6199.999999999996,
+        12460,
+        32459.999999999993,
+        6200
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3317,17 +3317,17 @@
     },
     "r-142-dunster-house-tower": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytesBefore": 30752,
-      "bytesAfter": 7252,
-      "trianglesBefore": 963,
-      "trianglesAfter": 874,
+      "bytesBefore": 3066692,
+      "bytesAfter": 113212,
+      "trianglesBefore": 11060,
+      "trianglesAfter": 11040,
       "bounds": [
-        -20000,
-        0,
-        -8600,
-        20000,
-        40500,
-        7500
+        -20250,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
+        20250,
+        40499.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3385,34 +3385,34 @@
     },
     "r-143-saratoga-monument": {
       "path": "public/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-      "bytesBefore": 6856,
-      "bytesAfter": 2852,
-      "trianglesBefore": 156,
-      "trianglesAfter": 144,
+      "bytesBefore": 123436,
+      "bytesAfter": 127352,
+      "trianglesBefore": 524,
+      "trianglesAfter": 516,
       "bounds": [
         -8000,
-        0,
-        -8000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
         8000,
-        46900,
-        8000
+        46899.99999999999,
+        7999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-146-thyro-boathouse": {
       "path": "public/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-      "bytesBefore": 8292,
-      "bytesAfter": 6128,
-      "trianglesBefore": 120,
-      "trianglesAfter": 120,
+      "bytesBefore": 385960,
+      "bytesAfter": 21664,
+      "trianglesBefore": 1360,
+      "trianglesAfter": 1356,
       "bounds": [
         -12400,
-        0,
-        -11000,
+        -749.9999999999982,
+        -10999.999999999998,
         12400,
-        7400,
-        6400
+        7399.999999999998,
+        6159.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3504,34 +3504,34 @@
     },
     "r-149-canal-riprap-revetment": {
       "path": "public/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
-      "bytesBefore": 3460,
-      "bytesAfter": 3264,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 794140,
+      "bytesAfter": 35984,
+      "trianglesBefore": 3036,
+      "trianglesAfter": 3036,
       "bounds": [
         -20000,
-        -900,
-        -2500,
+        -900.0000000000001,
+        -2779.5441894531245,
         20000,
-        1000,
-        6100
+        999.9999999999994,
+        6099.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-149-thyro-boathouse": {
       "path": "public/assets/scenery/tier-r/149/r-149-thyro-boathouse.glb",
-      "bytesBefore": 8368,
-      "bytesAfter": 5228,
-      "trianglesBefore": 144,
-      "trianglesAfter": 144,
+      "bytesBefore": 324132,
+      "bytesAfter": 19540,
+      "trianglesBefore": 1132,
+      "trianglesAfter": 1128,
       "bounds": [
         -10400,
-        0,
-        -9100,
+        -749.9999999999984,
+        -9099.999999999998,
         10400,
-        6900,
-        6400
+        6899.999999999998,
+        6159.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3555,17 +3555,17 @@
     },
     "r-15-canal-towpath-stone-wall": {
       "path": "public/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
-      "bytesBefore": 7896,
-      "bytesAfter": 4436,
-      "trianglesBefore": 160,
-      "trianglesAfter": 160,
+      "bytesBefore": 589760,
+      "bytesAfter": 23220,
+      "trianglesBefore": 1968,
+      "trianglesAfter": 1968,
       "bounds": [
         -20000,
-        0,
-        -1100,
+        -1.7208456881689926e-12,
+        -1129.1876220703118,
         20000,
-        2750,
-        7750
+        2749.9999999999995,
+        7749.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3606,17 +3606,17 @@
     },
     "r-150-thyro-boathouse-vlot": {
       "path": "public/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-      "bytesBefore": 14124,
-      "bytesAfter": 6716,
-      "trianglesBefore": 288,
-      "trianglesAfter": 288,
+      "bytesBefore": 386536,
+      "bytesAfter": 21528,
+      "trianglesBefore": 1360,
+      "trianglesAfter": 1356,
       "bounds": [
         -12000,
-        -400,
-        -11600,
+        -749.9999999999981,
+        -11599.999999999998,
         12000,
-        9200,
-        6600
+        9199.999999999998,
+        6359.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3674,34 +3674,34 @@
     },
     "r-153-harvard-house-tower": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytesBefore": 20588,
-      "bytesAfter": 5784,
-      "trianglesBefore": 540,
-      "trianglesAfter": 496,
+      "bytesBefore": 2497756,
+      "bytesAfter": 97292,
+      "trianglesBefore": 9124,
+      "trianglesAfter": 9104,
       "bounds": [
-        -15300,
-        0,
-        -7300,
-        15300,
-        41100,
-        7300
+        -15250,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        15250,
+        40699.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "r-153-newell-boathouse": {
       "path": "public/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-      "bytesBefore": 20172,
-      "bytesAfter": 6584,
-      "trianglesBefore": 484,
-      "trianglesAfter": 484,
+      "bytesBefore": 1081980,
+      "bytesAfter": 45868,
+      "trianglesBefore": 3828,
+      "trianglesAfter": 3824,
       "bounds": [
-        -18600,
-        -800,
-        -13000,
-        18600,
-        16500,
-        9055.8388671875
+        -18300,
+        -949.999999999998,
+        -12999.999999999996,
+        18300,
+        16499.999999999996,
+        8300
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -3980,7 +3980,7 @@
     },
     "d-osm-house-medium": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-house-medium.glb",
-      "bytesBefore": 23944,
+      "bytesBefore": 26732,
       "bytesAfter": 27784,
       "trianglesBefore": 88,
       "trianglesAfter": 88,
@@ -3997,8 +3997,8 @@
     },
     "d-osm-house-small": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-house-small.glb",
-      "bytesBefore": 18520,
-      "bytesAfter": 21300,
+      "bytesBefore": 20604,
+      "bytesAfter": 21304,
       "trianglesBefore": 68,
       "trianglesAfter": 68,
       "bounds": [
@@ -4099,8 +4099,8 @@
     },
     "d-osm-residential-small": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small.glb",
-      "bytesBefore": 18520,
-      "bytesAfter": 21304,
+      "bytesBefore": 20604,
+      "bytesAfter": 21308,
       "trianglesBefore": 68,
       "trianglesAfter": 68,
       "bounds": [
@@ -4388,17 +4388,17 @@
     },
     "r-166-harvard-house-tower": {
       "path": "public/assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
-      "bytesBefore": 27568,
-      "bytesAfter": 11672,
-      "trianglesBefore": 580,
-      "trianglesAfter": 580,
+      "bytesBefore": 2003100,
+      "bytesAfter": 80704,
+      "trianglesBefore": 7400,
+      "trianglesAfter": 7376,
       "bounds": [
         -12700,
-        0,
-        -7300,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
         12700,
-        40000,
-        7300
+        39999.99999999999,
+        7250.000000000002
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4456,17 +4456,17 @@
     },
     "r-168-sra-fish-creek-boathouse": {
       "path": "public/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
-      "bytesBefore": 49424,
-      "bytesAfter": 18340,
-      "trianglesBefore": 1224,
-      "trianglesAfter": 1224,
+      "bytesBefore": 858316,
+      "bytesAfter": 37348,
+      "trianglesBefore": 2956,
+      "trianglesAfter": 2952,
       "bounds": [
         -12600,
-        -700,
-        -11500,
+        -749.9999999999982,
+        -11499.999999999998,
         12600,
-        10800,
-        7500
+        10799.999999999998,
+        7259.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4507,17 +4507,17 @@
     },
     "r-17-vah-stone-revetment": {
       "path": "public/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
-      "bytesBefore": 3620,
-      "bytesAfter": 4244,
-      "trianglesBefore": 36,
-      "trianglesAfter": 36,
+      "bytesBefore": 555972,
+      "bytesAfter": 23348,
+      "trianglesBefore": 1848,
+      "trianglesAfter": 1848,
       "bounds": [
         -15000,
-        -800,
-        -2000,
+        -800.0000000000005,
+        -2029.4403076171873,
         15000,
-        2800,
-        9800
+        2799.999999999999,
+        9799.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4694,17 +4694,17 @@
     },
     "e02-weeping-willow-autumn": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytesBefore": 63236,
-      "bytesAfter": 92940,
-      "trianglesBefore": 2174,
-      "trianglesAfter": 1672,
+      "bytesBefore": 37300,
+      "bytesAfter": 88624,
+      "trianglesBefore": 1238,
+      "trianglesAfter": 1000,
       "bounds": [
-        -6996.30908203125,
+        -6486.15087890625,
         0,
-        -6891.83837890625,
-        7185.13720703125,
-        12311.9091796875,
-        6751.65673828125
+        -6273.4013671875,
+        6628.76123046875,
+        12198.8759765625,
+        6248.677734375
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -4898,20 +4898,20 @@
     },
     "e22-weeping-willow-bare-winter": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytesBefore": 65408,
-      "bytesAfter": 90372,
-      "trianglesBefore": 2406,
-      "trianglesAfter": 1900,
+      "bytesBefore": 33108,
+      "bytesAfter": 85680,
+      "trianglesBefore": 1200,
+      "trianglesAfter": 1154,
       "bounds": [
-        -6800,
+        -5996.83349609375,
         0,
-        -6794.96875,
-        6799.9970703125,
-        11300,
-        6794.96875
+        -5996.83349609375,
+        5996.83349609375,
+        11400,
+        5996.83349609375
       ],
       "simplified": true,
-      "boundsDrift": 0.00038
+      "boundsDrift": 0
     },
     "e01-london-plane.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
@@ -4933,17 +4933,17 @@
     },
     "e02-weeping-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-      "bytesBefore": 454492,
-      "bytesAfter": 176100,
-      "trianglesBefore": 16920,
-      "trianglesAfter": 16920,
+      "bytesBefore": 185916,
+      "bytesAfter": 117708,
+      "trianglesBefore": 7278,
+      "trianglesAfter": 7278,
       "bounds": [
-        -7275.3359375,
+        -6517.6357421875,
         -273.6004333496094,
-        -7060.7001953125,
-        6854.94921875,
-        12583.2666015625,
-        7307.6953125
+        -6372.798828125,
+        6634.8017578125,
+        12413.1044921875,
+        6508.78759765625
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5089,34 +5089,34 @@
     },
     "e12-pollarded-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
-      "bytesBefore": 194568,
-      "bytesAfter": 120844,
-      "trianglesBefore": 6464,
-      "trianglesAfter": 6464,
+      "bytesBefore": 315516,
+      "bytesAfter": 149420,
+      "trianglesBefore": 11128,
+      "trianglesAfter": 11128,
       "bounds": [
-        -600,
+        -1815.3277587890625,
         0,
-        -600,
-        600,
-        3737.203369140625,
-        600
+        -1482.2149658203125,
+        1911.9649658203125,
+        5211.1318359375,
+        1717.971435546875
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e15-palm.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-      "bytesBefore": 762940,
-      "bytesAfter": 226568,
-      "trianglesBefore": 26816,
-      "trianglesAfter": 26816,
+      "bytesBefore": 90040,
+      "bytesAfter": 91396,
+      "trianglesBefore": 3278,
+      "trianglesAfter": 3278,
       "bounds": [
-        -4227.5830078125,
-        0,
-        -4417.61572265625,
-        4473.421875,
-        11110.3681640625,
-        4417.61572265625
+        -4237.5595703125,
+        -137.39125061035156,
+        -4983.32568359375,
+        5542.57958984375,
+        12814.3486328125,
+        4983.32568359375
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5210,17 +5210,17 @@
     },
     "e22-weeping-willow-bare-winter.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-      "bytesBefore": 760212,
-      "bytesAfter": 218172,
-      "trianglesBefore": 30072,
-      "trianglesAfter": 30072,
+      "bytesBefore": 283208,
+      "bytesAfter": 126216,
+      "trianglesBefore": 11620,
+      "trianglesAfter": 11620,
       "bounds": [
-        -6800,
+        -5996.83349609375,
         0,
-        -6799.498046875,
-        6799.98291015625,
-        11300,
-        6799.498046875
+        -5996.83349609375,
+        5996.83349609375,
+        11400,
+        5996.83349609375
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5313,9 +5313,9 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2898696,
-      "bytesAfter": 662664,
-      "trianglesBefore": 140176,
+      "bytesBefore": 2887640,
+      "bytesAfter": 662856,
+      "trianglesBefore": 140072,
       "trianglesAfter": 140072,
       "bounds": [
         -2.7568652966993117,
@@ -5330,9 +5330,9 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2931132,
-      "bytesAfter": 674944,
-      "trianglesBefore": 142028,
+      "bytesBefore": 2920104,
+      "bytesAfter": 674916,
+      "trianglesBefore": 141924,
       "trianglesAfter": 141924,
       "bounds": [
         -2.7568652966993117,
@@ -5364,17 +5364,17 @@
     },
     "r-170-basalt-riprap-canal-bank": {
       "path": "public/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
-      "bytesBefore": 11504,
-      "bytesAfter": 5280,
-      "trianglesBefore": 216,
-      "trianglesAfter": 216,
+      "bytesBefore": 464860,
+      "bytesAfter": 22392,
+      "trianglesBefore": 1780,
+      "trianglesAfter": 1780,
       "bounds": [
         -10000,
-        -900,
-        -2500,
+        -900.0000000000005,
+        -2795.0266113281245,
         10000,
-        1500,
-        8000
+        1670.1971435546866,
+        7999.999999999998
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -5751,7 +5751,7 @@
         1009.9999999999999
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "a09-gazebo-hexagonal.lod0_hq": {
       "path": "public/assets/scenery/tier-a/a09-gazebo-hexagonal.lod0_hq.glb",
@@ -5819,7 +5819,7 @@
         300
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "b01-boathouse-new-england.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b01-boathouse-new-england.lod0_hq.glb",
@@ -5887,7 +5887,7 @@
         1499.9999999999998
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "b05-quay-wall-stone.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b05-quay-wall-stone.lod0_hq.glb",
@@ -5904,7 +5904,7 @@
         700.0000000000006
       ],
       "simplified": false,
-      "boundsDrift": 6e-05
+      "boundsDrift": 0.00006
     },
     "b06-wharf-warehouse.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b06-wharf-warehouse.lod0_hq.glb",
@@ -5955,7 +5955,7 @@
         12249.999999999998
       ],
       "simplified": false,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "c01-bridge-arch-masonry.lod0_hq": {
       "path": "public/assets/scenery/tier-c/c01-bridge-arch-masonry.lod0_hq.glb",
@@ -6006,7 +6006,7 @@
         4250.000000000001
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "c04-bridge-rail-girder.lod0_hq": {
       "path": "public/assets/scenery/tier-c/c04-bridge-rail-girder.lod0_hq.glb",
@@ -6265,8 +6265,8 @@
     },
     "d-osm-house-medium.lod0_hq": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-house-medium.lod0_hq.glb",
-      "bytesBefore": 551996,
-      "bytesAfter": 31680,
+      "bytesBefore": 627460,
+      "bytesAfter": 31704,
       "trianglesBefore": 2224,
       "trianglesAfter": 2224,
       "bounds": [
@@ -6282,8 +6282,8 @@
     },
     "d-osm-house-small.lod0_hq": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-house-small.lod0_hq.glb",
-      "bytesBefore": 171872,
-      "bytesAfter": 14528,
+      "bytesBefore": 195016,
+      "bytesAfter": 14552,
       "trianglesBefore": 692,
       "trianglesAfter": 692,
       "bounds": [
@@ -6384,8 +6384,8 @@
     },
     "d-osm-residential-small.lod0_hq": {
       "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small.lod0_hq.glb",
-      "bytesBefore": 194572,
-      "bytesAfter": 15468,
+      "bytesBefore": 220856,
+      "bytesAfter": 15496,
       "trianglesBefore": 776,
       "trianglesAfter": 776,
       "bounds": [
@@ -6394,6 +6394,448 @@
         -3664.9999999999986,
         4150,
         6999.999999999998,
+        3649.999999999999
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-veranda": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-veranda.glb",
+      "bytesBefore": 42340,
+      "bytesAfter": 33928,
+      "trianglesBefore": 168,
+      "trianglesAfter": 152,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -5199.999999999999,
+        3650,
+        5569.999999999999,
+        3149.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-veranda.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-veranda.lod0_hq.glb",
+      "bytesBefore": 218436,
+      "bytesAfter": 16076,
+      "trianglesBefore": 872,
+      "trianglesAfter": 872,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -5199.999999999999,
+        3650,
+        5569.999999999999,
+        3149.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-veranda": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-veranda.glb",
+      "bytesBefore": 42340,
+      "bytesAfter": 34020,
+      "trianglesBefore": 168,
+      "trianglesAfter": 152,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -5699.999999999999,
+        4150,
+        6479.999999999998,
+        3650
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-veranda.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-veranda.lod0_hq.glb",
+      "bytesBefore": 244424,
+      "bytesAfter": 17044,
+      "trianglesBefore": 964,
+      "trianglesAfter": 964,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -5699.999999999999,
+        4150,
+        6479.999999999998,
+        3650
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-gable": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-gable.glb",
+      "bytesBefore": 61452,
+      "bytesAfter": 30864,
+      "trianglesBefore": 212,
+      "trianglesAfter": 212,
+      "bounds": [
+        -7300,
+        -1.1102230246251565e-12,
+        -5299.999999999997,
+        7300,
+        14899.999999999996,
+        5300.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-gable.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-gable.lod0_hq.glb",
+      "bytesBefore": 1131628,
+      "bytesAfter": 48564,
+      "trianglesBefore": 3872,
+      "trianglesAfter": 3872,
+      "bounds": [
+        -7300,
+        -1.1102230246251565e-12,
+        -5299.999999999997,
+        7300,
+        14899.999999999996,
+        5300.000000000001
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-flat": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-flat.glb",
+      "bytesBefore": 116612,
+      "bytesAfter": 54100,
+      "trianglesBefore": 408,
+      "trianglesAfter": 408,
+      "bounds": [
+        -7200,
+        -1.1102230246251565e-12,
+        -6199.999999999997,
+        7200,
+        12599.999999999996,
+        5200.000000000002
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-flat.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-flat.lod0_hq.glb",
+      "bytesBefore": 1255488,
+      "bytesAfter": 52540,
+      "trianglesBefore": 4308,
+      "trianglesAfter": 4308,
+      "bounds": [
+        -7200,
+        -1.1102230246251565e-12,
+        -6199.999999999997,
+        7200,
+        12599.999999999996,
+        5200.000000000002
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-mansard": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-mansard.glb",
+      "bytesBefore": 151628,
+      "bytesAfter": 14180,
+      "trianglesBefore": 724,
+      "trianglesAfter": 592,
+      "bounds": [
+        -7100,
+        -1.1102230246251565e-12,
+        -5249.999999999999,
+        7100,
+        14299.999999999996,
+        5200.000000000002
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium-mansard.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium-mansard.lod0_hq.glb",
+      "bytesBefore": 1371628,
+      "bytesAfter": 60548,
+      "trianglesBefore": 5500,
+      "trianglesAfter": 5500,
+      "bounds": [
+        -7150,
+        -1.1102230246251565e-12,
+        -5249.999999999999,
+        7150,
+        14299.999999999996,
+        5205.000000000002
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-hip": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-hip.glb",
+      "bytesBefore": 21636,
+      "bytesAfter": 21940,
+      "trianglesBefore": 96,
+      "trianglesAfter": 80,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -3149.999999999999,
+        3650,
+        5569.999999999999,
+        3149.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-hip.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-hip.lod0_hq.glb",
+      "bytesBefore": 197572,
+      "bytesAfter": 15184,
+      "trianglesBefore": 800,
+      "trianglesAfter": 800,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -3164.9999999999986,
+        3650,
+        5569.999999999999,
+        3149.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-hip": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-hip.glb",
+      "bytesBefore": 21636,
+      "bytesAfter": 22060,
+      "trianglesBefore": 96,
+      "trianglesAfter": 80,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -3649.999999999999,
+        4150,
+        6479.999999999998,
+        3650
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-hip.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-hip.lod0_hq.glb",
+      "bytesBefore": 223564,
+      "bytesAfter": 16216,
+      "trianglesBefore": 892,
+      "trianglesAfter": 892,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -3664.9999999999986,
+        4150,
+        6479.999999999998,
+        3650
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-low": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-low.glb",
+      "bytesBefore": 18144,
+      "bytesAfter": 18920,
+      "trianglesBefore": 84,
+      "trianglesAfter": 68,
+      "bounds": [
+        -4100,
+        -6.661338147750939e-13,
+        -3599.999999999998,
+        4100,
+        4123.999999999999,
+        3600
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-low.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-low.lod0_hq.glb",
+      "bytesBefore": 194172,
+      "bytesAfter": 14360,
+      "trianglesBefore": 796,
+      "trianglesAfter": 796,
+      "bounds": [
+        -4100,
+        -6.661338147750939e-13,
+        -3599.999999999998,
+        4100,
+        4123.999999999999,
+        3600
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-low": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-low.glb",
+      "bytesBefore": 18144,
+      "bytesAfter": 18704,
+      "trianglesBefore": 84,
+      "trianglesAfter": 68,
+      "bounds": [
+        -4600,
+        -7.771561172376096e-13,
+        -4099.999999999998,
+        4600,
+        4775.999999999999,
+        4100
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-low.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-low.lod0_hq.glb",
+      "bytesBefore": 220224,
+      "bytesAfter": 15252,
+      "trianglesBefore": 880,
+      "trianglesAfter": 880,
+      "bounds": [
+        -4600,
+        -7.771561172376096e-13,
+        -4099.999999999998,
+        4600,
+        4775.999999999999,
+        4100
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-steep": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-steep.glb",
+      "bytesBefore": 42640,
+      "bytesAfter": 34308,
+      "trianglesBefore": 188,
+      "trianglesAfter": 156,
+      "bounds": [
+        -3500,
+        -6.661338147750939e-13,
+        -3149.999999999999,
+        3500,
+        7109.999999999998,
+        3000.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-steep.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-steep.lod0_hq.glb",
+      "bytesBefore": 255164,
+      "bytesAfter": 18152,
+      "trianglesBefore": 1076,
+      "trianglesAfter": 1076,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -3164.9999999999986,
+        3650,
+        7109.999999999998,
+        3149.999999999999
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-steep": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-steep.glb",
+      "bytesBefore": 41916,
+      "bytesAfter": 34244,
+      "trianglesBefore": 188,
+      "trianglesAfter": 156,
+      "bounds": [
+        -4000,
+        -7.771561172376096e-13,
+        -3649.999999999999,
+        4000,
+        8439.999999999998,
+        3500.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-steep.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-steep.lod0_hq.glb",
+      "bytesBefore": 279032,
+      "bytesAfter": 18988,
+      "trianglesBefore": 1160,
+      "trianglesAfter": 1160,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -3664.9999999999986,
+        4150,
+        8439.999999999998,
+        3649.999999999999
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-gambrel": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-gambrel.glb",
+      "bytesBefore": 21832,
+      "bytesAfter": 23184,
+      "trianglesBefore": 76,
+      "trianglesAfter": 76,
+      "bounds": [
+        -3500,
+        -6.661338147750939e-13,
+        -3149.999999999999,
+        3500,
+        5899.999999999999,
+        3000.0000000000005
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small-gambrel.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small-gambrel.lod0_hq.glb",
+      "bytesBefore": 196264,
+      "bytesAfter": 14632,
+      "trianglesBefore": 700,
+      "trianglesAfter": 700,
+      "bounds": [
+        -3650,
+        -6.661338147750939e-13,
+        -3164.9999999999986,
+        3650,
+        5899.999999999999,
+        3149.999999999999
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-gambrel": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-gambrel.glb",
+      "bytesBefore": 21832,
+      "bytesAfter": 23188,
+      "trianglesBefore": 76,
+      "trianglesAfter": 76,
+      "bounds": [
+        -4000,
+        -7.771561172376096e-13,
+        -3649.999999999999,
+        4000,
+        6899.999999999998,
+        3500.0000000000005
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small-gambrel.lod0_hq": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small-gambrel.lod0_hq.glb",
+      "bytesBefore": 222104,
+      "bytesAfter": 15628,
+      "trianglesBefore": 784,
+      "trianglesAfter": 784,
+      "bounds": [
+        -4150,
+        -7.771561172376096e-13,
+        -3664.9999999999986,
+        4150,
+        6899.999999999998,
         3649.999999999999
       ],
       "simplified": false,
@@ -6414,7 +6856,7 @@
         8150.000000000001
       ],
       "simplified": false,
-      "boundsDrift": 3e-05
+      "boundsDrift": 0.00003
     },
     "d-ce-02-panelak-block.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-ce-02-panelak-block.lod0_hq.glb",
@@ -6499,7 +6941,7 @@
         7150
       ],
       "simplified": false,
-      "boundsDrift": 3e-05
+      "boundsDrift": 0.00003
     },
     "d-gb-03-riverside-pub.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-gb-03-riverside-pub.lod0_hq.glb",
@@ -6806,7 +7248,7 @@
         15150
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "d-us-04-collegiate-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-us-04-collegiate-tower.lod0_hq.glb",
@@ -6823,7 +7265,7 @@
         6400.000000000006
       ],
       "simplified": false,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "d-us-05-water-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-us-05-water-tower.lod0_hq.glb",
@@ -6896,17 +7338,17 @@
     },
     "e02-weeping-willow-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-      "bytesBefore": 453616,
-      "bytesAfter": 176108,
-      "trianglesBefore": 16854,
-      "trianglesAfter": 16854,
+      "bytesBefore": 184100,
+      "bytesAfter": 117464,
+      "trianglesBefore": 7204,
+      "trianglesAfter": 7204,
       "bounds": [
-        -7143.77685546875,
+        -6559.00439453125,
         -273.53692626953125,
-        -6877.96533203125,
-        7185.13720703125,
-        12311.9091796875,
-        6915.05859375
+        -6370.24462890625,
+        6631.4306640625,
+        12198.8759765625,
+        6452.3203125
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -7000,17 +7442,17 @@
     },
     "e11-reed-bed-clump.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
-      "bytesBefore": 109560,
-      "bytesAfter": 105648,
-      "trianglesBefore": 520,
-      "trianglesAfter": 520,
+      "bytesBefore": 190752,
+      "bytesAfter": 13348,
+      "trianglesBefore": 764,
+      "trianglesAfter": 764,
       "bounds": [
-        -475.9173278808594,
-        -1.0000863120496542e-13,
-        -380.96844482421824,
-        338.6263732910156,
-        2838.1274414062495,
-        462.89883422851597
+        -1232.5098876953125,
+        -5.599666595458935,
+        -996.9880981445306,
+        1060.2066650390625,
+        2820.7976074218745,
+        1146.9155273437505
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -7187,6 +7629,142 @@
       "simplified": false,
       "boundsDrift": 0
     },
+    "f03-bank-reed-margin-cane": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cane.glb",
+      "bytesBefore": 316896,
+      "bytesAfter": 19168,
+      "trianglesBefore": 1044,
+      "trianglesAfter": 1044,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        4374.948730468749,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cane.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cane.lod0_hq.glb",
+      "bytesBefore": 318264,
+      "bytesAfter": 19424,
+      "trianglesBefore": 1116,
+      "trianglesAfter": 1116,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        4374.948730468749,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cattail": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cattail.glb",
+      "bytesBefore": 386576,
+      "bytesAfter": 20620,
+      "trianglesBefore": 1232,
+      "trianglesAfter": 1232,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2033.471557617187,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-cattail.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-cattail.lod0_hq.glb",
+      "bytesBefore": 386576,
+      "bytesAfter": 20620,
+      "trianglesBefore": 1232,
+      "trianglesAfter": 1232,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2033.471557617187,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-papyrus": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-papyrus.glb",
+      "bytesBefore": 257224,
+      "bytesAfter": 15780,
+      "trianglesBefore": 1108,
+      "trianglesAfter": 864,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2972.0666503906245,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-papyrus.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-papyrus.lod0_hq.glb",
+      "bytesBefore": 288956,
+      "bytesAfter": 22896,
+      "trianglesBefore": 2830,
+      "trianglesAfter": 2830,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        2972.0666503906245,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-tussock": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-tussock.glb",
+      "bytesBefore": 282028,
+      "bytesAfter": 18700,
+      "trianglesBefore": 1092,
+      "trianglesAfter": 1092,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        1123.2774658203118,
+        2499.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f03-bank-reed-margin-tussock.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f03-bank-reed-margin-tussock.lod0_hq.glb",
+      "bytesBefore": 282028,
+      "bytesAfter": 18700,
+      "trianglesBefore": 1092,
+      "trianglesAfter": 1092,
+      "bounds": [
+        -4200,
+        -5.551115123125783e-13,
+        -2499.9999999999995,
+        4200,
+        1123.2774658203118,
+        2499.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
     "f04-bank-masonry-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f04-bank-masonry-wall.lod0_hq.glb",
       "bytesBefore": 229980,
@@ -7253,7 +7831,7 @@
         2899.9999999999995
       ],
       "simplified": false,
-      "boundsDrift": 3e-05
+      "boundsDrift": 0.00003
     },
     "f08-bank-pile-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f08-bank-pile-revetment.lod0_hq.glb",
@@ -7291,16 +7869,16 @@
     },
     "f10-ridge-rolling-meadow.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f10-ridge-rolling-meadow.lod0_hq.glb",
-      "bytesBefore": 402704,
-      "bytesAfter": 98352,
-      "trianglesBefore": 21684,
-      "trianglesAfter": 21684,
+      "bytesBefore": 398992,
+      "bytesAfter": 88032,
+      "trianglesBefore": 21642,
+      "trianglesAfter": 21642,
       "bounds": [
         -34000,
         -15999.999999999996,
         -21994.304687499996,
         34000,
-        11749.999999999998,
+        7999.999999999998,
         21994.304687499996
       ],
       "simplified": false,
@@ -7491,7 +8069,7 @@
         499.99999999999994
       ],
       "simplified": false,
-      "boundsDrift": 4e-05
+      "boundsDrift": 0.00004
     },
     "f22-shingle-scatter.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f22-shingle-scatter.lod0_hq.glb",
@@ -7593,7 +8171,7 @@
         1114.6126708984373
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "f28-floating-weed-mat.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f28-floating-weed-mat.lod0_hq.glb",
@@ -7661,7 +8239,7 @@
         700.0000000000001
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "f32-moored-cruiser.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f32-moored-cruiser.lod0_hq.glb",
@@ -7678,7 +8256,7 @@
         1300
       ],
       "simplified": false,
-      "boundsDrift": 4e-05
+      "boundsDrift": 0.00004
     },
     "f33-post-rail-fence.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f33-post-rail-fence.lod0_hq.glb",
@@ -7767,34 +8345,34 @@
     },
     "f38-lamp-post.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f38-lamp-post.lod0_hq.glb",
-      "bytesBefore": 600568,
-      "bytesAfter": 129864,
-      "trianglesBefore": 31504,
-      "trianglesAfter": 31504,
+      "bytesBefore": 45248,
+      "bytesAfter": 5840,
+      "trianglesBefore": 324,
+      "trianglesAfter": 324,
       "bounds": [
-        -200,
-        -3.108624468950438e-14,
-        -849.9999999999985,
-        200,
-        5669.459472656249,
-        139.99999999999997
+        -212.49229431152344,
+        -4.71827675400157e-14,
+        -212.49229431152338,
+        212.49229431152344,
+        4559.999999999999,
+        212.49229431152338
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "f39-litter-bin.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f39-litter-bin.lod0_hq.glb",
-      "bytesBefore": 266348,
-      "bytesAfter": 62012,
-      "trianglesBefore": 13032,
-      "trianglesAfter": 13032,
+      "bytesBefore": 53760,
+      "bytesAfter": 5044,
+      "trianglesBefore": 308,
+      "trianglesAfter": 308,
       "bounds": [
-        -220,
-        -1.3322676295501878e-14,
-        -219.94303894042943,
-        219.99801635742188,
-        1069.9999999999998,
-        219.94303894042983
+        -242.0564422607422,
+        -4.41056289797806e-14,
+        -242.0564422607419,
+        242.0564422607422,
+        1159.9999999999998,
+        242.05644226074236
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -7814,7 +8392,7 @@
         4199.442871093749
       ],
       "simplified": false,
-      "boundsDrift": 2e-05
+      "boundsDrift": 0.00002
     },
     "f41-telegraph-pole.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f41-telegraph-pole.lod0_hq.glb",
@@ -7899,7 +8477,7 @@
         2999.6198730468755
       ],
       "simplified": false,
-      "boundsDrift": 6e-05
+      "boundsDrift": 0.00006
     },
     "f46-hill-ridge-far.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f46-hill-ridge-far.lod0_hq.glb",
@@ -7916,7 +8494,7 @@
         29977.80273437499
       ],
       "simplified": false,
-      "boundsDrift": 1e-05
+      "boundsDrift": 0.00001
     },
     "f47-skyline-strip.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
@@ -8137,7 +8715,75 @@
         7899.987792968748
       ],
       "simplified": false,
-      "boundsDrift": 6e-05
+      "boundsDrift": 0.00006
+    },
+    "g13-industrial-chimney": {
+      "path": "public/assets/scenery/tier-g/g13-industrial-chimney.glb",
+      "bytesBefore": 93728,
+      "bytesAfter": 91432,
+      "trianglesBefore": 480,
+      "trianglesAfter": 480,
+      "bounds": [
+        -3200,
+        -7.105427357601002e-13,
+        -3199.999999999999,
+        3200,
+        59999.999999999985,
+        3199.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "g13-industrial-chimney.lod0_hq": {
+      "path": "public/assets/scenery/tier-g/g13-industrial-chimney.lod0_hq.glb",
+      "bytesBefore": 93728,
+      "bytesAfter": 7832,
+      "trianglesBefore": 480,
+      "trianglesAfter": 480,
+      "bounds": [
+        -3200,
+        -7.105427357601002e-13,
+        -3199.999999999999,
+        3200,
+        59999.999999999985,
+        3199.9999999999995
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "g14-radio-mast": {
+      "path": "public/assets/scenery/tier-g/g14-radio-mast.glb",
+      "bytesBefore": 390724,
+      "bytesAfter": 19444,
+      "trianglesBefore": 1316,
+      "trianglesAfter": 1316,
+      "bounds": [
+        -35391.015625,
+        -33.74999618529385,
+        -40749.99999999999,
+        35391.015625,
+        83999.99999999999,
+        20749.999999999996
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "g14-radio-mast.lod0_hq": {
+      "path": "public/assets/scenery/tier-g/g14-radio-mast.lod0_hq.glb",
+      "bytesBefore": 390724,
+      "bytesAfter": 19444,
+      "trianglesBefore": 1316,
+      "trianglesAfter": 1316,
+      "bounds": [
+        -35391.015625,
+        -33.74999618529385,
+        -40749.99999999999,
+        35391.015625,
+        83999.99999999999,
+        20749.999999999996
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     },
     "l-barnes-railway-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-l/l-barnes-railway-bridge.lod0_hq.glb",
@@ -8362,17 +9008,17 @@
     },
     "r-102-fish-creek-rowing-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.lod0_hq.glb",
-      "bytesBefore": 676628,
-      "bytesAfter": 133588,
-      "trianglesBefore": 9132,
-      "trianglesAfter": 9132,
+      "bytesBefore": 1004432,
+      "bytesAfter": 41840,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        -599.9552001953125,
-        -11044.138671875,
-        15522,
-        10832.7236328125,
-        7624.43896484375
+        -15500,
+        -749.9999999999983,
+        -10999.999999999998,
+        15500,
+        10799.999999999998,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8396,17 +9042,17 @@
     },
     "r-104-seekonk-boat-club-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.lod0_hq.glb",
-      "bytesBefore": 466568,
-      "bytesAfter": 94996,
-      "trianglesBefore": 6228,
-      "trianglesAfter": 6228,
+      "bytesBefore": 870772,
+      "bytesAfter": 38096,
+      "trianglesBefore": 3020,
+      "trianglesAfter": 3020,
       "bounds": [
-        -12522,
-        -300.50128173828125,
-        -10999.5732421875,
-        12522,
-        16000.0029296875,
-        7622.880859375
+        -12500,
+        -749.9999999999983,
+        -10999.999999999998,
+        12500,
+        15999.999999999996,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8498,17 +9144,17 @@
     },
     "r-107-kelly-drive-stone-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.lod0_hq.glb",
-      "bytesBefore": 168304,
-      "bytesAfter": 50396,
-      "trianglesBefore": 2208,
-      "trianglesAfter": 2208,
+      "bytesBefore": 433280,
+      "bytesAfter": 17588,
+      "trianglesBefore": 1452,
+      "trianglesAfter": 1452,
       "bounds": [
-        -20115.80859375,
-        -0.7049769163131714,
-        -250.01907348632812,
-        20022.619140625,
-        1949.1322021484375,
-        9189.8154296875
+        -20000,
+        -1.9984014443252818e-12,
+        -278.5436706542966,
+        20000,
+        1699.9999999999995,
+        8999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8532,34 +9178,34 @@
     },
     "r-109-narragansett-boat-club.lod0_hq": {
       "path": "public/assets/scenery/tier-r/109/r-109-narragansett-boat-club.lod0_hq.glb",
-      "bytesBefore": 393052,
-      "bytesAfter": 78552,
-      "trianglesBefore": 5238,
-      "trianglesAfter": 5238,
+      "bytesBefore": 1006820,
+      "bytesAfter": 41576,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        -0.6787293553352356,
-        -12999.6337890625,
-        15522,
-        13000.0537109375,
-        7827.8603515625
+        -15500,
+        -749.9999999999981,
+        -12999.999999999996,
+        15500,
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-109-seekonk-riprap-bank.lod0_hq": {
       "path": "public/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.lod0_hq.glb",
-      "bytesBefore": 231608,
-      "bytesAfter": 75472,
-      "trianglesBefore": 3033,
-      "trianglesAfter": 3033,
+      "bytesBefore": 398372,
+      "bytesAfter": 22140,
+      "trianglesBefore": 2328,
+      "trianglesAfter": 2328,
       "bounds": [
-        -10268.34765625,
-        -227.07733154296875,
-        -2638.3212890625,
-        10288.33203125,
-        2148.75,
-        6129.34423828125
+        -10000,
+        -4.440892098500626e-13,
+        -2637.1372070312495,
+        10000,
+        1794.6524658203118,
+        5999.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8668,17 +9314,17 @@
     },
     "r-116-i290-lake-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/116/r-116-i290-lake-bridge.lod0_hq.glb",
-      "bytesBefore": 672972,
-      "bytesAfter": 111672,
-      "trianglesBefore": 9214,
-      "trianglesAfter": 9214,
+      "bytesBefore": 1023516,
+      "bytesAfter": 38328,
+      "trianglesBefore": 3936,
+      "trianglesAfter": 3936,
       "bounds": [
-        -30000,
-        1.6722694635391235,
-        -14036.626953125,
-        30000,
-        13398.2021484375,
-        14036.716796875
+        -130000,
+        -3.1086244689504383e-12,
+        -13999.999999999996,
+        130000,
+        13400,
+        14000
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8702,17 +9348,17 @@
     },
     "r-116-regatta-point-finish-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.lod0_hq.glb",
-      "bytesBefore": 80776,
-      "bytesAfter": 25028,
-      "trianglesBefore": 980,
-      "trianglesAfter": 980,
+      "bytesBefore": 523276,
+      "bytesAfter": 26544,
+      "trianglesBefore": 1796,
+      "trianglesAfter": 1796,
       "bounds": [
         -3400,
-        -2.7284841053187847e-12,
-        -3400,
+        -177.11940002441472,
+        -3399.9999999999964,
         4350,
-        17500,
-        3400
+        17499.999999999996,
+        3400.0000000000023
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8787,34 +9433,34 @@
     },
     "r-123-krugkoppel-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.lod0_hq.glb",
-      "bytesBefore": 68112,
-      "bytesAfter": 17536,
-      "trianglesBefore": 840,
-      "trianglesAfter": 840,
+      "bytesBefore": 368084,
+      "bytesAfter": 40328,
+      "trianglesBefore": 6728,
+      "trianglesAfter": 6728,
       "bounds": [
-        -30070,
-        -608.3670043945312,
-        -7148.65576171875,
-        30070,
-        8500.7548828125,
-        7148.65576171875
+        -30200,
+        -600.0000000000019,
+        -11299.999999999996,
+        30200,
+        12999.999999999998,
+        11300
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-124-alster-brick-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 284512,
-      "bytesAfter": 53736,
-      "trianglesBefore": 3754,
-      "trianglesAfter": 3754,
+      "bytesBefore": 831512,
+      "bytesAfter": 50340,
+      "trianglesBefore": 7400,
+      "trianglesAfter": 7400,
       "bounds": [
-        -22200,
-        0.3889501094818115,
-        -6350.31005859375,
-        22200,
-        12699.408203125,
-        6350.31005859375
+        -35200,
+        -700.0000000000015,
+        -8636.373046874998,
+        35250,
+        11675,
+        8636.373046874998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -8838,34 +9484,34 @@
     },
     "r-125-charles-brick-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 361168,
-      "bytesAfter": 63864,
-      "trianglesBefore": 4904,
-      "trianglesAfter": 4904,
+      "bytesBefore": 346716,
+      "bytesAfter": 38364,
+      "trianglesBefore": 6524,
+      "trianglesAfter": 6524,
       "bounds": [
         -30300,
-        -999.1455078125,
-        -6337.85546875,
+        -1000.0000000000011,
+        -6972.791992187498,
         30300,
-        8400.3642578125,
-        6337.849609375
+        11650,
+        6972.791992187499
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-125-harvard-house-bell-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.lod0_hq.glb",
-      "bytesBefore": 452448,
-      "bytesAfter": 84836,
-      "trianglesBefore": 6122,
-      "trianglesAfter": 6122,
+      "bytesBefore": 3052796,
+      "bytesAfter": 114508,
+      "trianglesBefore": 11300,
+      "trianglesAfter": 11300,
       "bounds": [
-        -20070,
-        0.33545494079589844,
-        -7239.392578125,
-        20070,
-        39001.09765625,
-        7070.33544921875
+        -20000,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        20000,
+        38999.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9042,17 +9688,17 @@
     },
     "r-142-dunster-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-      "bytesBefore": 899784,
-      "bytesAfter": 176840,
-      "trianglesBefore": 12272,
-      "trianglesAfter": 12272,
+      "bytesBefore": 3071344,
+      "bytesAfter": 114296,
+      "trianglesBefore": 11300,
+      "trianglesAfter": 11300,
       "bounds": [
-        -20070,
-        0.762939453125,
-        -8600,
-        20070,
-        40501.19140625,
-        7531.201171875
+        -20250,
+        -1.5765166949677223e-12,
+        -8499.999999999993,
+        20250,
+        40499.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9110,17 +9756,17 @@
     },
     "r-143-saratoga-monument.lod0_hq": {
       "path": "public/assets/scenery/tier-r/143/r-143-saratoga-monument.lod0_hq.glb",
-      "bytesBefore": 100528,
-      "bytesAfter": 23416,
-      "trianglesBefore": 1322,
-      "trianglesAfter": 1322,
+      "bytesBefore": 124632,
+      "bytesAfter": 8864,
+      "trianglesBefore": 588,
+      "trianglesAfter": 588,
       "bounds": [
-        -8037.13427734375,
-        -3.637978807091713e-12,
-        -8037.3095703125,
-        8035.82470703125,
-        46906.07421875,
-        8037.18701171875
+        -8000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        8000,
+        46899.99999999999,
+        7999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9229,17 +9875,17 @@
     },
     "r-14-vysehrad-railway-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.lod0_hq.glb",
-      "bytesBefore": 564120,
-      "bytesAfter": 107860,
-      "trianglesBefore": 7628,
-      "trianglesAfter": 7628,
+      "bytesBefore": 879076,
+      "bytesAfter": 38264,
+      "trianglesBefore": 3892,
+      "trianglesAfter": 3892,
       "bounds": [
-        -30300,
-        0.3158681094646454,
-        -2947.978271484375,
-        30300,
-        6799.658203125,
-        2947.978271484375
+        -118500,
+        -1500.0000000000014,
+        -7099.999999999998,
+        118500,
+        17351.177734374996,
+        7099.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9280,17 +9926,17 @@
     },
     "r-153-harvard-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-      "bytesBefore": 432992,
-      "bytesAfter": 80112,
-      "trianglesBefore": 5856,
-      "trianglesAfter": 5856,
+      "bytesBefore": 2502712,
+      "bytesAfter": 98404,
+      "trianglesBefore": 9380,
+      "trianglesAfter": 9380,
       "bounds": [
-        -15322,
-        -5.4569682106375694e-12,
-        -7330.6396484375,
-        15322,
-        41100.015625,
-        7330.6396484375
+        -15250,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        15250,
+        40699.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9518,17 +10164,17 @@
     },
     "r-166-harvard-house-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-r/166/r-166-harvard-house-tower.lod0_hq.glb",
-      "bytesBefore": 455684,
-      "bytesAfter": 84816,
-      "trianglesBefore": 6172,
-      "trianglesAfter": 6172,
+      "bytesBefore": 2008364,
+      "bytesAfter": 81908,
+      "trianglesBefore": 7672,
+      "trianglesAfter": 7672,
       "bounds": [
-        -12722,
-        -5.4569682106375694e-12,
-        -7330.85009765625,
-        12722,
-        40000,
-        7330.85009765625
+        -12700,
+        -1.5765166949677223e-12,
+        -7249.9999999999945,
+        12700,
+        39999.99999999999,
+        7250.000000000002
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9586,17 +10232,17 @@
     },
     "r-168-sra-fish-creek-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.lod0_hq.glb",
-      "bytesBefore": 645944,
-      "bytesAfter": 112684,
-      "trianglesBefore": 8718,
-      "trianglesAfter": 8718,
+      "bytesBefore": 859092,
+      "bytesAfter": 37576,
+      "trianglesBefore": 2996,
+      "trianglesAfter": 2996,
       "bounds": [
-        -12621.169921875,
-        -700.5715942382812,
-        -11499.2138671875,
-        12621.169921875,
-        10799.59375,
-        7522.705078125
+        -12600,
+        -749.9999999999982,
+        -11499.999999999998,
+        12600,
+        10799.999999999998,
+        7259.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9790,17 +10436,17 @@
     },
     "r-1-route-9-arch-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.lod0_hq.glb",
-      "bytesBefore": 82768,
-      "bytesAfter": 17328,
-      "trianglesBefore": 1068,
-      "trianglesAfter": 1068,
+      "bytesBefore": 822420,
+      "bytesAfter": 32380,
+      "trianglesBefore": 3064,
+      "trianglesAfter": 3064,
       "bounds": [
-        -30000,
-        2.037227153778076,
-        -6998.5048828125,
-        30000,
-        16600.3359375,
-        6998.5048828125
+        -125000,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        125000,
+        14199.999999999998,
+        8000
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9824,51 +10470,51 @@
     },
     "r-106-narragansett-boat-club.lod0_hq": {
       "path": "public/assets/scenery/tier-r/106/r-106-narragansett-boat-club.lod0_hq.glb",
-      "bytesBefore": 216596,
-      "bytesAfter": 50648,
-      "trianglesBefore": 2860,
-      "trianglesAfter": 2860,
+      "bytesBefore": 865120,
+      "bytesAfter": 37224,
+      "trianglesBefore": 3004,
+      "trianglesAfter": 3004,
       "bounds": [
-        -12522,
-        0.4884004592895508,
-        -13000.1826171875,
-        12522,
-        13031.458984375,
-        7829.4453125
+        -12500,
+        -749.9999999999981,
+        -12999.999999999996,
+        12500,
+        12999.999999999996,
+        7559.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-115-donahue-rowing-center.lod0_hq": {
       "path": "public/assets/scenery/tier-r/115/r-115-donahue-rowing-center.lod0_hq.glb",
-      "bytesBefore": 416500,
-      "bytesAfter": 82348,
-      "trianglesBefore": 5588,
-      "trianglesAfter": 5588,
+      "bytesBefore": 1529816,
+      "bytesAfter": 55184,
+      "trianglesBefore": 5196,
+      "trianglesAfter": 5196,
       "bounds": [
-        -20522,
-        0.4058271646499634,
-        -29500.740234375,
-        20522,
-        13533.865234375,
-        9825.48046875
+        -20500,
+        -749.9999999999977,
+        -29499.999999999993,
+        20500,
+        13499.999999999996,
+        9560
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-117-donahue-rowing-center.lod0_hq": {
       "path": "public/assets/scenery/tier-r/117/r-117-donahue-rowing-center.lod0_hq.glb",
-      "bytesBefore": 254220,
-      "bytesAfter": 56688,
-      "trianglesBefore": 3380,
-      "trianglesAfter": 3380,
+      "bytesBefore": 1003028,
+      "bytesAfter": 42024,
+      "trianglesBefore": 3492,
+      "trianglesAfter": 3492,
       "bounds": [
-        -15522,
-        0.38443803787231445,
-        -8799.0751953125,
-        15522,
-        11534.7509765625,
-        7622.3486328125
+        -15500,
+        -749.9999999999985,
+        -8799.999999999998,
+        15500,
+        11499.999999999998,
+        7359.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9892,68 +10538,68 @@
     },
     "r-123-alster-brick-quay-lawn.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.lod0_hq.glb",
-      "bytesBefore": 201676,
-      "bytesAfter": 58096,
-      "trianglesBefore": 2666,
-      "trianglesAfter": 2666,
+      "bytesBefore": 812244,
+      "bytesAfter": 31236,
+      "trianglesBefore": 2676,
+      "trianglesAfter": 2676,
       "bounds": [
-        -15011.8330078125,
-        -500.7553405761719,
-        -99.48423767089844,
-        15055.3955078125,
-        1449.92431640625,
-        10375.4697265625
+        -15000,
+        -500.00000000000017,
+        -99.99999999999974,
+        15000,
+        1199.9999999999998,
+        10199.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-123-white-alster-villa.lod0_hq": {
       "path": "public/assets/scenery/tier-r/123/r-123-white-alster-villa.lod0_hq.glb",
-      "bytesBefore": 173456,
-      "bytesAfter": 42644,
-      "trianglesBefore": 2270,
-      "trianglesAfter": 2270,
+      "bytesBefore": 752080,
+      "bytesAfter": 35844,
+      "trianglesBefore": 2788,
+      "trianglesAfter": 2788,
       "bounds": [
-        -8422,
-        -2.2737367544323206e-13,
-        -6631.36669921875,
-        8422,
-        13531.4296875,
-        6631.36669921875
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13499.999999999996,
+        6400
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-124-white-alster-villa.lod0_hq": {
       "path": "public/assets/scenery/tier-r/124/r-124-white-alster-villa.lod0_hq.glb",
-      "bytesBefore": 173488,
-      "bytesAfter": 42632,
-      "trianglesBefore": 2270,
-      "trianglesAfter": 2270,
+      "bytesBefore": 752080,
+      "bytesAfter": 35844,
+      "trianglesBefore": 2788,
+      "trianglesAfter": 2788,
       "bounds": [
-        -8522,
-        -2.2737367544323206e-13,
-        -6631.0830078125,
-        8522,
-        13531.2373046875,
-        6631.0830078125
+        -8400,
+        -1.354472090042691e-12,
+        -8199.999999999996,
+        8400,
+        13499.999999999996,
+        6400
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-125-charles-granite-seawall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/125/r-125-charles-granite-seawall.lod0_hq.glb",
-      "bytesBefore": 189596,
-      "bytesAfter": 56468,
-      "trianglesBefore": 2498,
-      "trianglesAfter": 2498,
+      "bytesBefore": 242700,
+      "bytesAfter": 13280,
+      "trianglesBefore": 816,
+      "trianglesAfter": 816,
       "bounds": [
-        -10029.0166015625,
-        -599.6856689453125,
-        -849.6353149414062,
-        10192.771484375,
-        1746.36474609375,
-        8845.0537109375
+        -10000,
+        -600,
+        -849.9999999999995,
+        10000,
+        1400,
+        8749.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -9977,17 +10623,17 @@
     },
     "r-140-aarlanderveen-polder-mill.lod0_hq": {
       "path": "public/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.lod0_hq.glb",
-      "bytesBefore": 33148,
-      "bytesAfter": 15256,
-      "trianglesBefore": 354,
-      "trianglesAfter": 354,
+      "bytesBefore": 241292,
+      "bytesAfter": 17408,
+      "trianglesBefore": 908,
+      "trianglesAfter": 908,
       "bounds": [
-        -12472.51953125,
-        -2.2737367544323206e-13,
-        -5064.671875,
-        12472.51953125,
-        32472.51953125,
-        5064.671875
+        -12460,
+        -1.354472090042691e-12,
+        -6199.999999999996,
+        12460,
+        32459.999999999993,
+        6200
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10011,17 +10657,17 @@
     },
     "r-146-thyro-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/146/r-146-thyro-boathouse.lod0_hq.glb",
-      "bytesBefore": 134792,
-      "bytesAfter": 35232,
-      "trianglesBefore": 1720,
-      "trianglesAfter": 1720,
+      "bytesBefore": 386564,
+      "bytesAfter": 21844,
+      "trianglesBefore": 1392,
+      "trianglesAfter": 1392,
       "bounds": [
         -12400,
-        0.03972053527832031,
-        -10999.099609375,
+        -749.9999999999982,
+        -10999.999999999998,
         12400,
-        7399.810546875,
-        6400.7568359375
+        7399.999999999998,
+        6159.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10045,68 +10691,68 @@
     },
     "r-149-canal-riprap-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.lod0_hq.glb",
-      "bytesBefore": 252508,
-      "bytesAfter": 79796,
-      "trianglesBefore": 3338,
-      "trianglesAfter": 3338,
+      "bytesBefore": 828748,
+      "bytesAfter": 42184,
+      "trianglesBefore": 4836,
+      "trianglesAfter": 4836,
       "bounds": [
-        -20310.693359375,
-        -1052.0091552734375,
-        -2874.377197265625,
-        20370.74609375,
-        1443.5438232421875,
-        6170.11083984375
+        -20000,
+        -900.0000000000001,
+        -2779.5441894531245,
+        20000,
+        999.9999999999994,
+        6099.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-149-thyro-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/149/r-149-thyro-boathouse.lod0_hq.glb",
-      "bytesBefore": 151852,
-      "bytesAfter": 35424,
-      "trianglesBefore": 1974,
-      "trianglesAfter": 1974,
+      "bytesBefore": 324736,
+      "bytesAfter": 19720,
+      "trianglesBefore": 1164,
+      "trianglesAfter": 1164,
       "bounds": [
         -10400,
-        0.08386373519897461,
-        -9099.6796875,
+        -749.9999999999984,
+        -9099.999999999998,
         10400,
-        6900.59228515625,
-        6400.537109375
+        6899.999999999998,
+        6159.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-14-vysehrad-basilica-on-rock.lod0_hq": {
       "path": "public/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
-      "bytesBefore": 174580,
-      "bytesAfter": 51612,
-      "trianglesBefore": 2292,
-      "trianglesAfter": 2292,
+      "bytesBefore": 173436,
+      "bytesAfter": 14404,
+      "trianglesBefore": 912,
+      "trianglesAfter": 912,
       "bounds": [
-        -25353.724609375,
-        -278.4086608886719,
-        -19368.2421875,
-        25305.951171875,
-        43000.47265625,
-        21070
+        -25000,
+        -4.3298697960381105e-12,
+        -18775.693359374996,
+        25000,
+        42999.99999999999,
+        21900
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-150-thyro-boathouse-vlot.lod0_hq": {
       "path": "public/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.lod0_hq.glb",
-      "bytesBefore": 257480,
-      "bytesAfter": 57280,
-      "trianglesBefore": 3398,
-      "trianglesAfter": 3398,
+      "bytesBefore": 387292,
+      "bytesAfter": 21760,
+      "trianglesBefore": 1400,
+      "trianglesAfter": 1400,
       "bounds": [
         -12000,
-        -400.2166748046875,
-        -11599.658203125,
+        -749.9999999999981,
+        -11599.999999999998,
         12000,
-        9233.853515625,
-        6624.501953125
+        9199.999999999998,
+        6359.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10130,34 +10776,34 @@
     },
     "r-153-newell-boathouse.lod0_hq": {
       "path": "public/assets/scenery/tier-r/153/r-153-newell-boathouse.lod0_hq.glb",
-      "bytesBefore": 416452,
-      "bytesAfter": 80428,
-      "trianglesBefore": 5584,
-      "trianglesAfter": 5584,
+      "bytesBefore": 1082616,
+      "bytesAfter": 46036,
+      "trianglesBefore": 3860,
+      "trianglesAfter": 3860,
       "bounds": [
-        -18622,
-        -800.4104614257812,
-        -13000.076171875,
-        18622,
-        16499.3359375,
-        9094.513671875
+        -18300,
+        -949.999999999998,
+        -12999.999999999996,
+        18300,
+        16499.999999999996,
+        8300
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "r-15-canal-towpath-stone-wall.lod0_hq": {
       "path": "public/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.lod0_hq.glb",
-      "bytesBefore": 118044,
-      "bytesAfter": 39560,
-      "trianglesBefore": 1497,
-      "trianglesAfter": 1497,
+      "bytesBefore": 589760,
+      "bytesAfter": 23220,
+      "trianglesBefore": 1968,
+      "trianglesAfter": 1968,
       "bounds": [
-        -20160.529296875,
-        -0.138932466506958,
-        -1100.3211669921875,
+        -20000,
+        -1.7208456881689926e-12,
+        -1129.1876220703118,
         20000,
-        3248.3935546875,
-        7901.091796875
+        2749.9999999999995,
+        7749.999999999999
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10198,17 +10844,17 @@
     },
     "r-170-basalt-riprap-canal-bank.lod0_hq": {
       "path": "public/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.lod0_hq.glb",
-      "bytesBefore": 222376,
-      "bytesAfter": 73932,
-      "trianglesBefore": 2915,
-      "trianglesAfter": 2915,
+      "bytesBefore": 485168,
+      "bytesAfter": 26204,
+      "trianglesBefore": 2834,
+      "trianglesAfter": 2834,
       "bounds": [
-        -10293.529296875,
-        -1403.1790771484375,
-        -2864.412109375,
-        10333.8203125,
-        2047.631103515625,
-        8124.02978515625
+        -10000,
+        -900.0000000000005,
+        -2795.0266113281245,
+        10000,
+        1670.1971435546866,
+        7999.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10317,17 +10963,17 @@
     },
     "r-17-vah-stone-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-r/17/r-17-vah-stone-revetment.lod0_hq.glb",
-      "bytesBefore": 236884,
-      "bytesAfter": 63016,
-      "trianglesBefore": 3156,
-      "trianglesAfter": 3156,
+      "bytesBefore": 555972,
+      "bytesAfter": 23348,
+      "trianglesBefore": 1848,
+      "trianglesAfter": 1848,
       "bounds": [
-        -15177.8046875,
-        -799.8306884765625,
-        -1999.4658203125,
-        15139.4111328125,
-        3050.0751953125,
-        9979.9619140625
+        -15000,
+        -800.0000000000005,
+        -2029.4403076171873,
+        15000,
+        2799.999999999999,
+        9799.999999999998
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10635,6 +11281,589 @@
         60000,
         33999.99999999999,
         6400.0000000000055
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin.lod0_hq.glb",
+      "bytesBefore": 161452,
+      "bytesAfter": 9404,
+      "trianglesBefore": 576,
+      "trianglesAfter": 576,
+      "bounds": [
+        -1812.8389892578125,
+        -2.0763175487519336,
+        -519.8762207031248,
+        2078.765380859375,
+        780.2724609374998,
+        484.60842895507807
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f49-grassy-berm": {
+      "path": "public/assets/scenery/tier-f/f49-grassy-berm.glb",
+      "bytesBefore": 10036,
+      "bytesAfter": 17132,
+      "trianglesBefore": 48,
+      "trianglesAfter": 48,
+      "bounds": [
+        -4000,
+        -250.00000000000028,
+        -2599.9999999999995,
+        4000,
+        599.9999999999999,
+        1499.9999999999998
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip.glb",
+      "bytesBefore": 259620,
+      "bytesAfter": 20848,
+      "trianglesBefore": 920,
+      "trianglesAfter": 920,
+      "bounds": [
+        -52590.296875,
+        -1.940682640630409e-12,
+        -14294.757812499995,
+        51390.96875,
+        12871.208007812498,
+        9171.95703125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip.lod0_hq.glb",
+      "bytesBefore": 267204,
+      "bytesAfter": 22272,
+      "trianglesBefore": 1320,
+      "trianglesAfter": 1320,
+      "bounds": [
+        -52590.296875,
+        -1.940682640630409e-12,
+        -14294.757812499995,
+        51390.96875,
+        12871.208007812498,
+        9171.95703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f51-garden-hedge": {
+      "path": "public/assets/scenery/tier-f/f51-garden-hedge.glb",
+      "bytesBefore": 9792,
+      "bytesAfter": 14108,
+      "trianglesBefore": 40,
+      "trianglesAfter": 40,
+      "bounds": [
+        -3000,
+        -3.9968028886505635e-14,
+        -399.99999999999983,
+        3000,
+        1299.9999999999998,
+        400.0000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f51-garden-hedge.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f51-garden-hedge.lod0_hq.glb",
+      "bytesBefore": 9792,
+      "bytesAfter": 3588,
+      "trianglesBefore": 40,
+      "trianglesAfter": 40,
+      "bounds": [
+        -3000,
+        -3.9968028886505635e-14,
+        -399.99999999999983,
+        3000,
+        1299.9999999999998,
+        400.0000000000001
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f52-garden-picket": {
+      "path": "public/assets/scenery/tier-f/f52-garden-picket.glb",
+      "bytesBefore": 112448,
+      "bytesAfter": 31576,
+      "trianglesBefore": 444,
+      "trianglesAfter": 444,
+      "bounds": [
+        -3000,
+        -1.1102230246251565e-14,
+        -66.99999999999997,
+        3000,
+        1049.9999999999998,
+        50.00000000000022
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f52-garden-picket.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f52-garden-picket.lod0_hq.glb",
+      "bytesBefore": 112448,
+      "bytesAfter": 6580,
+      "trianglesBefore": 444,
+      "trianglesAfter": 444,
+      "bounds": [
+        -3000,
+        -1.1102230246251565e-14,
+        -66.99999999999997,
+        3000,
+        1049.9999999999998,
+        50.00000000000022
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f53-garden-wall": {
+      "path": "public/assets/scenery/tier-f/f53-garden-wall.glb",
+      "bytesBefore": 14004,
+      "bytesAfter": 13508,
+      "trianglesBefore": 48,
+      "trianglesAfter": 48,
+      "bounds": [
+        -3050,
+        -4.440892098500626e-14,
+        -199.99999999999994,
+        3050,
+        1149.9999999999998,
+        200.0000000000002
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f53-garden-wall.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f53-garden-wall.lod0_hq.glb",
+      "bytesBefore": 14004,
+      "bytesAfter": 3736,
+      "trianglesBefore": 48,
+      "trianglesAfter": 48,
+      "bounds": [
+        -3050,
+        -4.440892098500626e-14,
+        -199.99999999999994,
+        3050,
+        1149.9999999999998,
+        200.0000000000002
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f54-garden-paling": {
+      "path": "public/assets/scenery/tier-f/f54-garden-paling.glb",
+      "bytesBefore": 20616,
+      "bytesAfter": 14592,
+      "trianglesBefore": 72,
+      "trianglesAfter": 72,
+      "bounds": [
+        -3000,
+        -1.9984014443252818e-14,
+        -49.999999999999964,
+        3000,
+        1849.9999999999995,
+        90.0000000000004
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f54-garden-paling.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f54-garden-paling.lod0_hq.glb",
+      "bytesBefore": 20616,
+      "bytesAfter": 3936,
+      "trianglesBefore": 72,
+      "trianglesAfter": 72,
+      "bounds": [
+        -3000,
+        -1.9984014443252818e-14,
+        -49.999999999999964,
+        3000,
+        1849.9999999999995,
+        90.0000000000004
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-b": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-b.glb",
+      "bytesBefore": 321516,
+      "bytesAfter": 23428,
+      "trianglesBefore": 1180,
+      "trianglesAfter": 1180,
+      "bounds": [
+        -52386.8125,
+        -1.929595155533703e-12,
+        -14180.259765624995,
+        52968.828125,
+        12970.616210937498,
+        9981.11328125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-b.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-b.lod0_hq.glb",
+      "bytesBefore": 332484,
+      "bytesAfter": 25436,
+      "trianglesBefore": 1756,
+      "trianglesAfter": 1756,
+      "bounds": [
+        -52386.8125,
+        -1.929595155533703e-12,
+        -14180.259765624995,
+        52968.828125,
+        12970.616210937498,
+        9981.11328125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-c": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-c.glb",
+      "bytesBefore": 217664,
+      "bytesAfter": 18760,
+      "trianglesBefore": 720,
+      "trianglesAfter": 720,
+      "bounds": [
+        -52784.51171875,
+        -1.9712126896054283e-12,
+        -13229.322265624995,
+        51640.08984375,
+        13787.519531249998,
+        8877.552734375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f50-townscape-strip-c.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f50-townscape-strip-c.lod0_hq.glb",
+      "bytesBefore": 221600,
+      "bytesAfter": 19528,
+      "trianglesBefore": 928,
+      "trianglesAfter": 928,
+      "bounds": [
+        -52784.51171875,
+        -1.9712126896054283e-12,
+        -13229.322265624995,
+        51640.08984375,
+        13787.519531249998,
+        8877.552734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-b": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-b.glb",
+      "bytesBefore": 195156,
+      "bytesAfter": 10420,
+      "trianglesBefore": 704,
+      "trianglesAfter": 704,
+      "bounds": [
+        -2125.481201171875,
+        -1.8625471591948908,
+        -517.597961425781,
+        1284.4276123046875,
+        851.4804077148435,
+        459.2151794433593
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-b.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-b.lod0_hq.glb",
+      "bytesBefore": 195156,
+      "bytesAfter": 10420,
+      "trianglesBefore": 704,
+      "trianglesAfter": 704,
+      "bounds": [
+        -2125.481201171875,
+        -1.8625471591948908,
+        -517.597961425781,
+        1284.4276123046875,
+        851.4804077148435,
+        459.2151794433593
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-c": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-c.glb",
+      "bytesBefore": 183200,
+      "bytesAfter": 9220,
+      "trianglesBefore": 576,
+      "trianglesAfter": 576,
+      "bounds": [
+        -2112.89208984375,
+        -1.8150011301041749,
+        -518.0500488281248,
+        2117.96875,
+        869.6608886718748,
+        503.53289794921864
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f48-grass-margin-c.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f48-grass-margin-c.lod0_hq.glb",
+      "bytesBefore": 183200,
+      "bytesAfter": 9220,
+      "trianglesBefore": 576,
+      "trianglesAfter": 576,
+      "bounds": [
+        -2112.89208984375,
+        -1.8150011301041749,
+        -518.0500488281248,
+        2117.96875,
+        869.6608886718748,
+        503.53289794921864
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e32-rain-tree": {
+      "path": "public/assets/scenery/tier-e/e32-rain-tree.glb",
+      "bytesBefore": 83680,
+      "bytesAfter": 97344,
+      "trianglesBefore": 2968,
+      "trianglesAfter": 2322,
+      "bounds": [
+        -12972.994140625,
+        0,
+        -12972.994140625,
+        13170.7392578125,
+        18368.294921875,
+        12972.994140625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e32-rain-tree.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e32-rain-tree.lod0_hq.glb",
+      "bytesBefore": 530164,
+      "bytesAfter": 187568,
+      "trianglesBefore": 20066,
+      "trianglesAfter": 20066,
+      "bounds": [
+        -13195.7978515625,
+        -480.3345947265625,
+        -12948.662109375,
+        13601.6513671875,
+        18368.294921875,
+        12834.09765625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e33-douglas-fir": {
+      "path": "public/assets/scenery/tier-e/e33-douglas-fir.glb",
+      "bytesBefore": 150164,
+      "bytesAfter": 108988,
+      "trianglesBefore": 5326,
+      "trianglesAfter": 3500,
+      "bounds": [
+        -4724.72607421875,
+        0,
+        -4417.27734375,
+        4792.42529296875,
+        38600,
+        4413.8271484375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e33-douglas-fir.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e33-douglas-fir.lod0_hq.glb",
+      "bytesBefore": 1523372,
+      "bytesAfter": 254068,
+      "trianglesBefore": 57186,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -4797.43701171875,
+        -256.09423828125,
+        -4640.25244140625,
+        4754.47705078125,
+        38600,
+        4443.91748046875
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "e34-river-red-gum": {
+      "path": "public/assets/scenery/tier-e/e34-river-red-gum.glb",
+      "bytesBefore": 113276,
+      "bytesAfter": 103044,
+      "trianglesBefore": 4010,
+      "trianglesAfter": 3080,
+      "bounds": [
+        -7790.2607421875,
+        0,
+        -6419.89697265625,
+        7733.97998046875,
+        23305.576171875,
+        6814.60693359375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e34-river-red-gum.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e34-river-red-gum.lod0_hq.glb",
+      "bytesBefore": 867268,
+      "bytesAfter": 252552,
+      "trianglesBefore": 32280,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -7905.42822265625,
+        -256.75238037109375,
+        -6451.416015625,
+        7818.9990234375,
+        23305.576171875,
+        6873.42041015625
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "e35-japanese-zelkova": {
+      "path": "public/assets/scenery/tier-e/e35-japanese-zelkova.glb",
+      "bytesBefore": 144156,
+      "bytesAfter": 111044,
+      "trianglesBefore": 5222,
+      "trianglesAfter": 4088,
+      "bounds": [
+        -6600.140625,
+        0,
+        -6891.1123046875,
+        6381.3515625,
+        20212.052734375,
+        7048.294921875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e35-japanese-zelkova.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e35-japanese-zelkova.lod0_hq.glb",
+      "bytesBefore": 952696,
+      "bytesAfter": 249784,
+      "trianglesBefore": 36154,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -6575.48583984375,
+        -156.21124267578125,
+        -6875.66552734375,
+        6921.53076171875,
+        20212.052734375,
+        7085.78955078125
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "e36-umbrella-thorn": {
+      "path": "public/assets/scenery/tier-e/e36-umbrella-thorn.glb",
+      "bytesBefore": 92532,
+      "bytesAfter": 97960,
+      "trianglesBefore": 3276,
+      "trianglesAfter": 2524,
+      "bounds": [
+        -7432.76220703125,
+        0,
+        -7031.498046875,
+        7799.1015625,
+        9894.0625,
+        7031.498046875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e36-umbrella-thorn.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e36-umbrella-thorn.lod0_hq.glb",
+      "bytesBefore": 720904,
+      "bytesAfter": 224080,
+      "trianglesBefore": 26830,
+      "trianglesAfter": 26830,
+      "bounds": [
+        -7451.00927734375,
+        -101.3811264038086,
+        -7199.79052734375,
+        7762.97314453125,
+        9894.0625,
+        7199.79052734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e37-norway-spruce": {
+      "path": "public/assets/scenery/tier-e/e37-norway-spruce.glb",
+      "bytesBefore": 223708,
+      "bytesAfter": 123612,
+      "trianglesBefore": 8093,
+      "trianglesAfter": 5358,
+      "bounds": [
+        -3655.39697265625,
+        0,
+        -3454.637939453125,
+        3431.318359375,
+        29700,
+        3635.56884765625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e37-norway-spruce.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e37-norway-spruce.lod0_hq.glb",
+      "bytesBefore": 2180336,
+      "bytesAfter": 252260,
+      "trianglesBefore": 83121,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -3686.708984375,
+        -100.31851959228516,
+        -3633.5380859375,
+        3431.318359375,
+        29700,
+        3602.147216796875
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "e38-bald-cypress": {
+      "path": "public/assets/scenery/tier-e/e38-bald-cypress.glb",
+      "bytesBefore": 174724,
+      "bytesAfter": 115576,
+      "trianglesBefore": 6242,
+      "trianglesAfter": 4684,
+      "bounds": [
+        -6465.97900390625,
+        0,
+        -5121.041015625,
+        6122.29248046875,
+        23284.6171875,
+        5351.05908203125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e38-bald-cypress.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e38-bald-cypress.lod0_hq.glb",
+      "bytesBefore": 1649468,
+      "bytesAfter": 268848,
+      "trianglesBefore": 60682,
+      "trianglesAfter": 31996,
+      "bounds": [
+        -6484.5634765625,
+        -1002.5651245117188,
+        -5116.162109375,
+        6408.28125,
+        23284.6171875,
+        5363.8779296875
       ],
       "simplified": false,
       "hqCapped": true,

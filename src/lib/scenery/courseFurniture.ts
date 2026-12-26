@@ -178,6 +178,14 @@ export const LINE_BUOY_SHORE_MARGIN_METRES = 1.5;
 export const MAX_LINE_BUOYS_PER_SIDE = 24;
 /** #1183 FR4 — length of one gantry beam tile (`a14`) along its axis, metres. */
 export const GANTRY_TILE_METRES = 5;
+/**
+ * The widest water a finish gantry spans, leg to leg, metres. A regatta
+ * gantry spans the lanes (six of 13.5 m and their margins, ~80-130 m);
+ * where a course finishes on open water (course 124, the Außenalster) the
+ * beam tiled bank to bank, hundreds of metres, a red-and-white line across
+ * the sky. Wider than this, no gantry; the finish towers stay.
+ */
+export const GANTRY_MAX_SPAN_METRES = 160;
 /** Clearance between an item and the one it stands `beyond`, metres. */
 const BEYOND_GAP_METRES = 1;
 
@@ -603,6 +611,12 @@ export const placeFurniture = ({
       const right = placedAt.get(slotKey(GANTRY_LEG, 'right', f.progress));
       if (!left || !right) continue;
       const span = left.offset + right.offset;
+      if (span > GANTRY_MAX_SPAN_METRES) {
+        for (let k = out.length - 1; k >= 0; k -= 1) {
+          if (out[k]!.id === GANTRY_LEG && out[k]!.progress === f.progress) out.splice(k, 1);
+        }
+        continue;
+      }
       const tiles = Math.max(1, Math.round(span / GANTRY_TILE_METRES));
       const scaleX = span / (tiles * GANTRY_TILE_METRES);
       for (let i = 0; i < tiles; i += 1) {

@@ -57,3 +57,13 @@ describe('buildGroundPlane', () => {
     expect(GROUND_HAZE_START_M).toBeGreaterThanOrEqual(300);
   });
 });
+
+describe('groundPlaneVisible: no green ceiling from below', () => {
+  it('shows the land to an eye above it and hides it from an eye below', async () => {
+    const { groundPlaneVisible } = await import('../groundPlane');
+    expect(groundPlaneVisible(2.9, 0.1)).toBe(true);
+    // Course 277: chase camera 2.63 m, land lifted to about 2.7 m.
+    expect(groundPlaneVisible(2.63, 2.7)).toBe(false);
+    expect(groundPlaneVisible(2.7, 2.7)).toBe(false);
+  });
+});

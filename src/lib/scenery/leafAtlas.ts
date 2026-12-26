@@ -24,6 +24,8 @@
  * foliage still writes depth and the fade is a smooth blend.
  */
 
+import { hash01 as h } from './seededRandom';
+
 export const LEAF_ATLAS_SIZE = 128;
 export const LEAF_ATLAS_SPECIES_COUNT = 3;
 export const LEAF_ATLAS_COLUMN_WIDTH = Math.floor(LEAF_ATLAS_SIZE / LEAF_ATLAS_SPECIES_COUNT);
@@ -35,10 +37,6 @@ const put = (p: Uint8Array, size: number, x: number, y: number, r: number, g: nu
   p[i] = clamp8(r); p[i + 1] = clamp8(g); p[i + 2] = clamp8(b); p[i + 3] = clamp8(a);
 };
 
-const h = (n: number): number => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 /**
  * Build one species's leaf column. `kind` selects the leaf-cluster shape:

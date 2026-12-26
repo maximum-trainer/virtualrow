@@ -264,3 +264,52 @@ describe('glbDecodeWorker trees (#847 FR3, FR4)', () => {
     expect(codes(oak.uvs).has(3)).toBe(false);
   });
 });
+
+describe('baked AO (#1040 FR1, `baked-ao`)', () => {
+  const TREE = 'tier-e/e01-london-plane.glb';
+
+  it('hands back the merged mesh\'s per-vertex AO on the inline path: one value a vertex, in [0, 1], not all open', async () => {
+    const pool = createGlbDecoderPool({ fetchImpl: fetchFromDisk });
+    const decoded = await pool.decode('e01-london-plane', `/assets/scenery/${TREE}`, 'vegetation');
+    expect(decoded.ao).toBeInstanceOf(Float32Array);
+    expect(decoded.ao!.length).toBe(decoded.positions.length / 3);
+    expect(Math.min(...decoded.ao!)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...decoded.ao!)).toBeLessThanOrEqual(1);
+    expect(Math.min(...decoded.ao!)).toBeLessThan(0.9);
+  });
+
+  it('the worker posts the AO across, in its transfer list', async () => {
+    const { decodeSceneryGlb, decodeOkPayload } = await import('../glbDecodeWorker');
+    const decoded = await decodeSceneryGlb(readAsset(TREE), 'vegetation', 'e01-london-plane');
+    const { payload, transfers } = decodeOkPayload(7, 'e01-london-plane', decoded);
+    expect(payload.type).toBe('ok');
+    expect(payload.requestId).toBe(7);
+    expect(payload.ao).toBe(decoded.ao.buffer);
+    expect(transfers).toContain(decoded.ao.buffer);
+    expect(new Set(transfers).size).toBe(transfers.length);
+  });
+
+  it('the pool rebuilds the AO a worker posts, and leaves it out when none came', async () => {
+    const { decodeSceneryGlb, decodeOkPayload } = await import('../glbDecodeWorker');
+    const decoded = await decodeSceneryGlb(readAsset(TREE), 'vegetation', 'e01-london-plane');
+    const expected = Array.from(decoded.ao);
+    let handler: ((e: MessageEvent) => void) | null = null;
+    let withAo = true;
+    const fakeWorker = {
+      addEventListener: (type: string, h: (e: MessageEvent) => void) => {
+        if (type === 'message') handler = h;
+      },
+      postMessage: (req: { requestId: number; id: string }) => {
+        const { payload } = decodeOkPayload(req.requestId, req.id, { ...decoded, ao: new Float32Array(expected) });
+        if (!withAo) delete (payload as { ao?: unknown }).ao;
+        handler!({ data: payload } as MessageEvent);
+      },
+      terminate: () => undefined,
+    } as unknown as Worker;
+    const pool = createGlbDecoderPool({ workerFactory: () => fakeWorker });
+    expect(Array.from((await pool.decode('a', '/x.glb', 'vegetation')).ao!)).toEqual(expected);
+    withAo = false;
+    expect((await pool.decode('b', '/y.glb', 'vegetation')).ao).toBeUndefined();
+    pool.dispose();
+  });
+});

@@ -15,6 +15,7 @@ import {
 import type { ShadowResources } from './bank';
 import type { WaterPass } from './water';
 import { createWaterBindings, createWaterPipeline } from './waterProgram';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 
 /**
  * Polygon-water pass (#493 Phase 3b / FR4). Draws the OSM polygon water
@@ -53,6 +54,8 @@ export interface WaterPolygonPassOptions {
    * (`polygonRefineTriangleBudget` of the tier). Defaults to the ceiling.
    */
   refineMaxTriangles?: number;
+  /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
+  graphics?: GraphicsFeatureFlags | undefined;
 }
 
 /** Join every polygon's tessellated mesh into one position / index buffer. */
@@ -143,13 +146,14 @@ export const createWaterPolygonPass = async ({
   discCentre,
   discRadius,
   refineMaxTriangles,
+  graphics,
 }: WaterPolygonPassOptions): Promise<WaterPass | null> => {
   const mesh = tessellateAll(polygons, discCentre, discRadius, refineMaxTriangles);
   if (mesh.indices.length === 0) return null;
 
   // #1599 FR1 / FR3 — the strip's program and bindings: fx (wake, glitter,
   // finish band) and the SSR capture, with 1×1 stand-ins until one binds.
-  const pipeline = await createWaterPipeline(device, format, 'water-polygon');
+  const pipeline = await createWaterPipeline(device, format, 'water-polygon', graphics);
   const bindings = createWaterBindings(device, pipeline, 'water-polygon', { frameUniforms, lightingUniforms, fxUniforms, shadow });
 
   const positionBuffer = device.createBuffer({
@@ -184,6 +188,9 @@ export const createWaterPolygonPass = async ({
     },
     setPanorama(view: GPUTextureView) {
       bindings.setPanorama(view);
+    },
+    setSpectrum(view: GPUTextureView) {
+      bindings.setSpectrum(view);
     },
     footprint: { positions: mesh.positions, indices: mesh.indices },
     name: 'water-polygon',

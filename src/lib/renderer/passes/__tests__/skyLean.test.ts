@@ -7,9 +7,10 @@ import { SKY_COLOUR_WGSL } from '../../engine/shaderSnippets';
 import { mat4 } from '../../math/mat4';
 import { NO_INSETS, projectionWithInsets } from '../../math/projectionWithInsets';
 import { SKY_MODEL_WGSL } from '../../plan/skyModel';
-import { createSkyPass, leanSkyWgsl } from '../sky';
+import { createSkyPass, leanSkyWgsl, skyFeatureWgsl } from '../sky';
 
-const sky = SKY_COLOUR_WGSL + SKY_MODEL_WGSL + readFileSync(resolve(__dirname, '../sky.wgsl'), 'utf8');
+// The overhaul's flag constants come first (`skyFeatureWgsl`, all off here).
+const sky = skyFeatureWgsl(undefined) + SKY_COLOUR_WGSL + SKY_MODEL_WGSL + readFileSync(resolve(__dirname, '../sky.wgsl'), 'utf8');
 
 const compiled = async (lean?: boolean): Promise<string> => {
   const device = makeMockDevice();
@@ -46,8 +47,8 @@ describe('the sky pass', () => {
     // the water whenever the HUD's insets shift the camera.
     const lean = leanSkyWgsl(sky);
     expect(lean).toContain('let ray = skyRay;');
-    expect(lean).not.toContain('let ray = viewRay(in.ndc);');
-    expect(() => leanSkyWgsl(sky.replace('let ray = viewRay(in.ndc);', ''))).toThrow(/viewRay/);
+    expect(lean).not.toContain('let ray = skyRayAt(in.ndc);');
+    expect(() => leanSkyWgsl(sky.replace('let ray = skyRayAt(in.ndc);', ''))).toThrow(/skyRayAt/);
   });
 
   it('lean: the cut is measured from the drawn horizon, HUD insets or not', () => {

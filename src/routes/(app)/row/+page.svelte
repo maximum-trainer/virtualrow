@@ -14,7 +14,11 @@
   finish lands with the next slice.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { afterFirstPaint } from '$lib/ui/afterFirstPaint';
+  import { landscapeForParkland } from '$lib/scenery/parkland';
+  import { routeForFlatHorizon } from '$lib/scenery/flatHorizon';
+  import { readGraphicsFeatures } from '$lib/adapters/graphicsFeatureSource';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { beforeNavigate, goto } from '$app/navigation';
@@ -24,7 +28,7 @@
   import { AUTO_TIER_PROBE_POLICY, RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
-  import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
+  import { prepareEngineRouteCached, toEngineRouteCached } from '$lib/ui/sceneryRoute';
   import { measureAttach } from '$lib/renderer/engine/attachMeasure';
   import { holdForTierProbe, progressFromReports, withPhaseCounts, type PhaseCount } from '$lib/utils/loadingProgress';
   import { getSessionStore } from '$lib/ui/sessionContext';
@@ -292,7 +296,15 @@
     });
   });
   const sceneEnrichment = $derived(scene.route ? routes.routeEnrichments[scene.route.id] ?? null : null);
-  const sceneLandscape = $derived(scene.route ? routes.routeLandscapes[scene.route.id] ?? null : null);
+  const sceneLandscapeRaw = $derived(scene.route ? routes.routeLandscapes[scene.route.id] ?? null : null);
+  // The `parkland` graphics flag: off, the route is laid out without the
+  // map's parks and cemeteries (landscapeForParkland).
+  const sceneLandscape = $derived(
+    landscapeForParkland(
+      sceneLandscapeRaw,
+      readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags.parkland,
+    ),
+  );
   const resolvedTier = $derived.by(() => {
     if (typeof window === 'undefined') return undefined;
     return graphics?.performanceMode ?? tierProbe.tier ?? resolvePerformanceMode();
@@ -301,10 +313,81 @@
     if (typeof window === 'undefined') return undefined;
     return graphics?.distanceMode ?? resolvedTier;
   });
+  // `ride-start-split` (#729 FR6): the click's task mounted the page and
+  // laid the course out (~200 ms against 150). On the flag the scene host,
+  // which reads `engineRoute` and so runs the layout, mounts only after the
+  // page's first paint, in a task of its own. Off, it mounts at once.
+  let sceneHostReady = $state(
+    untrack(() => !readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['ride-start-split']),
+  );
+  $effect(() => {
+    if (sceneHostReady) return;
+    let cancelMount = (): void => undefined;
+    // First the layout, alone (it fills the engine-route cache), then the
+    // host's mount, in the task after.
+    const mount = (): void => {
+      void engineRoute;
+      cancelMount = afterFirstPaint(() => (sceneHostReady = true));
+    };
+    // `layout-steps` — the layout itself in stages, a task each.
+    const cancelLayout = graphicsFlags()['layout-steps']
+      ? prepareEngineRouteCached(scene.route, sceneEnrichment, resolvedTier, sceneLandscape, layoutOptions(), layoutStep(), mount)
+      : afterFirstPaint(mount);
+    return () => {
+      cancelLayout();
+      cancelMount();
+    };
+  });
+  /** The graphics flags, as the layout reads them. */
+  const graphicsFlags = () => readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags;
+  const layoutOptions = () => ({
+    reliefWooded: graphicsFlags()['relief-wooded'],
+    osmTerraces: graphicsFlags()['osm-terraces'],
+    woodDrawnGround: graphicsFlags()['wood-drawn-ground'],
+    bankGrass: graphicsFlags()['bank-grass'],
+    shoreTreeline: graphicsFlags()['shore-treeline'],
+    regionalTrees: graphicsFlags()['regional-trees'],
+    bankBerm: graphicsFlags()['bank-berm'],
+    townFurniture: graphicsFlags()['town-furniture'],
+    townscapeRing: graphicsFlags()['ring-townscape'],
+    skylineHeights: graphicsFlags()['skyline-heights'],
+    landmarkKit: graphicsFlags()['landmark-kit'],
+    regionalBuildings: graphicsFlags()['regional-buildings'],
+    buildingVariety: graphicsFlags()['building-variety'],
+    terracesNear: graphicsFlags()['terraces-near'],
+    regionalRoofs: graphicsFlags()['regional-roofs'],
+    regionalReeds: graphicsFlags()['regional-reeds'],
+    gardenBoundaries: graphicsFlags()['garden-boundaries'],
+    bankFooting: graphicsFlags()['bank-footing'],
+    marginVariants: graphicsFlags()['margin-variants'],
+    woodlandStands: graphicsFlags()['woodland-stands'],
+    // Served only from the card treeline's folder.
+    treelineVariants: graphicsFlags()['treeline-variants'] && graphicsFlags()['treeline-cards'],
+    townscapeVariants: graphicsFlags()['townscape-variants'],
+    shoreFillEdge: graphicsFlags()['shore-fill-edge'],
+  });
+  /** The first stage after the page's first paint, each later one in the next task. */
+  const layoutStep = () => {
+    let first = true;
+    return (step: () => void): (() => void) => {
+      if (first) {
+        first = false;
+        return afterFirstPaint(step);
+      }
+      const id = setTimeout(step, 0);
+      return () => clearTimeout(id);
+    };
+  };
+
   // #729 FR5 — the route layout is timed as `vr:attach:route`.
   const engineRoute = $derived(
     measureAttach('route', () =>
-      toEngineRouteCached(scene.route, sceneEnrichment, resolvedTier, sceneLandscape),
+      // The `flat-horizon` graphics flag: on land the map shows is flat, the
+      // distant rows' hills become tree lines (routeForFlatHorizon).
+      routeForFlatHorizon(
+        toEngineRouteCached(scene.route, sceneEnrichment, resolvedTier, sceneLandscape, layoutOptions()),
+        readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['flat-horizon'],
+      ),
     ),
   );
 
@@ -716,6 +799,7 @@
             onRetry={() => routes.selectedRoute && routes.retryEnrichment(routes.selectedRoute)}
           />
 
+          {#if sceneHostReady}
           <Canvas3DHost
             {attach}
             tier={resolvedTier}
@@ -745,6 +829,7 @@
             {remoteRowersSource}
             raceCourse={race.course ?? undefined}
           />
+          {/if}
 
           {#if workout.current && workout.progress && !racePlan.hideWorkout}
             <WorkoutBlockPanel

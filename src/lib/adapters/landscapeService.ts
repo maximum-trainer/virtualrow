@@ -17,6 +17,7 @@
 import type { Coordinate } from '../types/index';
 import { OVERPASS_SERVERS, createOverpassRotation, type OverpassRotation, type OverpassServer } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
+import { DEBUG_TOOLS } from '../deployEnv';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
 import { joinIntoRings } from '../utils/osmWaterMask';
 import {
@@ -121,7 +122,11 @@ export type LandCoverKind =
   | 'bare_rock'
   | 'beach'
   | 'sand'
-  | 'coastline';
+  | 'coastline'
+  /** Mown grass under scattered trees: `leisure=park|garden`. */
+  | 'park'
+  /** `landuse=cemetery`, `amenity=grave_yard`. */
+  | 'cemetery';
 
 /** Scene XZ, metres. */
 export type ScenePoint = [x: number, z: number];
@@ -197,6 +202,75 @@ export interface LandscapeTelemetry {
   built: { source: LandscapeSource; ms: number; count: number };
 }
 
+declare global {
+  interface Window {
+    __ROWER3D_LANDSCAPE?: LandscapeTelemetry;
+  }
+}
+
+/** FR9 — set `window.__ROWER3D_LANDSCAPE`: a diagnostic global, so never in a production build (#1047). */
+const setLandscapeGlobal = (telemetry: LandscapeTelemetry): void => {
+  if (DEBUG_TOOLS && typeof window !== 'undefined') window.__ROWER3D_LANDSCAPE = telemetry;
+};
+
+/**
+ * The same landscape seen from another origin: every layer moved by where
+ * its old origin lies from the new one. A course's line can be traced anew
+ * after its landscape landed (the waterway walk), starting a few metres
+ * away; the ground is the same, only the scene's (0, 0) moved.
+ */
+export const reoriginLandscape = (landscape: Landscape, origin: Coordinate): Landscape => {
+  if (!landscape.origin) return { ...landscape, origin };
+  const m = latLngToMeters(landscape.origin.lat, landscape.origin.lng, origin.lat, origin.lng);
+  const dx = m.x;
+  const dz = -m.y;
+  if (dx === 0 && dz === 0) return { ...landscape, origin };
+  const move = (points: ScenePoint[]): ScenePoint[] => points.map(([x, z]) => [x + dx, z + dz]);
+  const { elevation, landCover, built } = landscape;
+  return {
+    ...landscape,
+    origin,
+    elevation: elevation.data ? { ...elevation, data: { ...elevation.data, originX: elevation.data.originX + dx, originZ: elevation.data.originZ + dz } } : elevation,
+    landCover: landCover.data ? { ...landCover, data: landCover.data.map((f) => ({ ...f, points: move(f.points) })) } : landCover,
+    built: built.data
+      ? {
+          ...built,
+          data: {
+            footprints: built.data.footprints.map((f) => ({ ...f, points: move(f.points) })),
+            places: built.data.places.map((p) => ({ ...p, x: p.x + dx, z: p.z + dz })),
+            landmarks: built.data.landmarks.map((l) => ({ ...l, x: l.x + dx, z: l.z + dz })),
+          },
+        }
+      : built,
+  };
+};
+
+const hasLayer = (landscape: Landscape): boolean =>
+  [landscape.elevation, landscape.landCover, landscape.built].some((l) => l.source !== 'unavailable');
+
+/**
+ * A landscape asked for again (a new line) that came back with nothing never
+ * replaces one that landed: the landed one is kept, moved to the new line's
+ * origin. Offline, or with the live services down, the second answer has no
+ * layer at all, and it took the bundle's terrain, land cover and skyline away.
+ */
+export const keepLandedLandscape = (previous: Landscape | undefined, next: Landscape): Landscape =>
+  previous && !hasLayer(next) && hasLayer(previous) && next.origin ? reoriginLandscape(previous, next.origin) : next;
+
+/**
+ * Publish `window.__ROWER3D_LANDSCAPE` for `landscape`. The service reports
+ * every load it answers; where the store keeps a landed landscape over a
+ * later empty answer, it reports the one kept, so the report is what draws.
+ */
+export const publishLandscapeTelemetry = (landscape: Landscape): void => {
+  const pick = ({ source, ms, count }: LandscapeLayer<unknown>) => ({ source, ms, count });
+  setLandscapeGlobal({
+    elevation: pick(landscape.elevation),
+    landCover: pick(landscape.landCover),
+    built: pick(landscape.built),
+  });
+};
+
 const unavailable = <T>(ms = 0): LandscapeLayer<T> => ({ source: 'unavailable', ms, count: 0, data: null });
 
 /** FNV-1a over the simplified course, to 5 decimals (about a metre). */
@@ -245,7 +319,29 @@ export const landCoverKindOf = (tags: Record<string, string> | undefined): LandC
   const landuse = tags['landuse'] as LandCoverKind | undefined;
   if (landuse && LANDUSE_COVER.has(landuse)) return landuse;
   if (tags['barrier'] === 'hedge') return 'hedge';
+  if (tags['landuse'] === 'cemetery' || tags['amenity'] === 'grave_yard') return 'cemetery';
+  if (tags['leisure'] === 'park' || tags['leisure'] === 'garden') return 'park';
   return null;
+};
+
+/** The kinds a park answer adds: open green land with scattered trees. */
+export const PARKLAND_KINDS: ReadonlySet<LandCoverKind> = new Set<LandCoverKind>(['park', 'cemetery']);
+
+/**
+ * A bundle's land cover plus the parks and cemeteries in its scenery answer,
+ * when it has none of its own (baked before they were asked for).
+ */
+const withBundleParkland = (
+  landCover: LandCoverFeature[],
+  scenery: readonly OverpassElement[] | undefined,
+  origin: Coordinate,
+): LandCoverFeature[] => {
+  if (!scenery || scenery.length === 0 || landCover.some((f) => PARKLAND_KINDS.has(f.kind))) return landCover;
+  const parks = scenery.filter((e) => {
+    const kind = landCoverKindOf(e.tags);
+    return kind !== null && PARKLAND_KINDS.has(kind);
+  });
+  return parks.length === 0 ? landCover : [...landCover, ...landCoverFromElements(parks, origin)];
 };
 
 const NATURAL_PATTERN = [...NATURAL_COVER].join('|');
@@ -262,6 +358,11 @@ export const buildLandCoverQuery = (coordinates: Coordinate[], timeoutS = OVERPA
   way["landuse"~"^(${LANDUSE_PATTERN})$"](${around});
   relation["landuse"~"^(${LANDUSE_PATTERN})$"](${around});
   way["barrier"="hedge"](${around});
+  way["leisure"~"^(park|garden)$"](${around});
+  relation["leisure"~"^(park|garden)$"](${around});
+  way["landuse"="cemetery"](${around});
+  relation["landuse"="cemetery"](${around});
+  way["amenity"="grave_yard"](${around});
 );
 out geom qt;
 `;
@@ -614,6 +715,12 @@ export interface LandscapeLoadOptions {
    * network as usual, and nothing the bundle supplied is asked for again.
    */
   bundled?: boolean;
+  /**
+   * The scenery answer baked with `record`. A record baked before parks and
+   * cemeteries were asked for (`buildLandCoverQuery`) still has them there:
+   * a bundled or offline load adds them to a land cover that has none.
+   */
+  sceneryElements?: readonly OverpassElement[] | undefined;
 }
 
 export class LandscapeService {
@@ -683,6 +790,11 @@ export class LandscapeService {
         fromBundle.add('built');
       }
     }
+    // A baked record (a bundle, or the demo's) that predates parks: they come
+    // from the scenery answer it shipped with.
+    if (supplied && stored.landCover && (options.bundled || offline)) {
+      stored.landCover = withBundleParkland(stored.landCover, options.sceneryElements, frame.origin);
+    }
     const kept = (layer: 'elevation' | 'landCover' | 'built'): LandscapeSource =>
       fromBundle.has(layer) ? 'bundle' : 'cache';
 
@@ -736,7 +848,7 @@ export class LandscapeService {
       landCover: pick(landscape.landCover),
       built: pick(landscape.built),
     };
-    (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = telemetry;
+    setLandscapeGlobal(telemetry);
   }
 
   private async overpassLayer<T>(
@@ -1002,15 +1114,17 @@ export const offlineLandscapeService = {
   load: async (routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> => {
     // #1181 — a course's pre-baked bundle is static data on the app's own
     // origin, so a spec that serves one sees it drawn, network or not.
-    if (options.bundled && options.record) {
-      return new LandscapeService({ cache: null }).load(routeCoordinates, { offline: true, bundled: true, record: options.record });
-    }
-    const key = landscapeKey(routeFrame(routeCoordinates ?? []));
-    const origin = routeCoordinates?.[0] ?? null;
+    // The Charles demo's baked record is the same kind of static same-origin
+    // data; a fixture a spec asks for still wins over it.
     const requested =
       typeof window !== 'undefined'
         ? (window as unknown as { __E2E_LANDSCAPE_FIXTURE?: unknown }).__E2E_LANDSCAPE_FIXTURE
         : undefined;
+    if (options.record && (options.bundled || (options.offline && requested === undefined))) {
+      return new LandscapeService({ cache: null }).load(routeCoordinates, { ...options, offline: true });
+    }
+    const key = landscapeKey(routeFrame(routeCoordinates ?? []));
+    const origin = routeCoordinates?.[0] ?? null;
     const fixture =
       requested === 'dense'
         ? (await import('./denseLandscapeFixture')).denseLandscapeFixture(routeCoordinates ?? [], key)
@@ -1024,13 +1138,11 @@ export const offlineLandscapeService = {
       landCover: unavailable(),
       built: unavailable(),
     };
-    if (typeof window !== 'undefined') {
-      (window as unknown as { __ROWER3D_LANDSCAPE?: LandscapeTelemetry }).__ROWER3D_LANDSCAPE = {
-        elevation: layerTelemetry(landscape.elevation),
-        landCover: layerTelemetry(landscape.landCover),
-        built: layerTelemetry(landscape.built),
-      };
-    }
+    setLandscapeGlobal({
+      elevation: layerTelemetry(landscape.elevation),
+      landCover: layerTelemetry(landscape.landCover),
+      built: layerTelemetry(landscape.built),
+    });
     return landscape;
   },
 };

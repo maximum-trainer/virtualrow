@@ -43,7 +43,53 @@ export const REED_PIECE_METRES = 7;
 export const REED_CLUMP_EVERY_METRES = 15;
 
 export const REED_MARGIN_ID = 'f03-bank-reed-margin';
+/**
+ * `bank-grass` — the uncut grass a towpath keeps at the water (a 4.2 m kit
+ * strip of blade cards, `f48`), laid end to end along bare and wooded runs.
+ */
+export const GRASS_MARGIN_ID = 'f48-grass-margin';
+/** One grass-margin piece covers about this much bank, metres. */
+export const GRASS_PIECE_METRES = 3.6;
+/** This share of the pieces is left out: mown or trodden stretches. */
+export const GRASS_GAP_SHARE = 0.2;
 export const REED_CLUMP_ID = 'e11-reed-bed-clump';
+/**
+ * `bank-berm` — a flat bank sits 0.1 m above the water (`BANK_LIFT_METRES`),
+ * so from a boat the land met the water with no edge at all. The kit's
+ * grassy berm (`f49`, an 8 m tile 0.6 m high), laid end to end along bare
+ * and wooded runs, gives the waterline a low grass bank with a wet-earth
+ * band at the water, whose back slope sinks under the ground.
+ */
+export const BERM_ID = 'f49-grassy-berm';
+/** One berm tile covers this much bank, metres: its 8 m with a little overlap. */
+export const BERM_PIECE_METRES = 7.6;
+/** How far the tile reaches from its origin toward the water (its footprint's maxZ), metres. */
+export const BERM_WATER_REACH_M = 1.5;
+/** How far the tile's toe runs under the water past the waterline, metres. */
+export const BERM_TOE_M = 0.25;
+/**
+ * The berm's crown, as (metres from the waterline, height above the water)
+ * — the f49 recipe's profile (scripts/scenery_kit/tier_f.py), moved so its
+ * surface crosses the water level at 0. Keep the two in step.
+ */
+export const BERM_PROFILE_M: readonly (readonly [number, number])[] = [
+  [-1500, -250], [-1100, 150], [-1000, 150], [-700, 420], [-350, 560],
+  [0, 600], [400, 570], [1100, 380], [2000, 120], [2600, -100],
+].map(([y, z]) => [(y! + 1500) / 1000 - BERM_TOE_M, z! / 1000] as const);
+
+/** The berm's height above the water `metresFromWater` in from the waterline; flat past its ends. */
+export const bermHeightAt = (metresFromWater: number): number => {
+  const p = BERM_PROFILE_M;
+  if (metresFromWater <= p[0]![0]) return p[0]![1];
+  for (let k = 1; k < p.length; k += 1) {
+    const [d1, h1] = p[k]!;
+    if (metresFromWater <= d1) {
+      const [d0, h0] = p[k - 1]!;
+      return h0 + ((metresFromWater - d0) / (d1 - d0)) * (h1 - h0);
+    }
+  }
+  return p[p.length - 1]![1];
+};
 
 /** What a run of `profile` bank becomes, from a uniform draw `u`. */
 export const marginKindFor = (profile: SceneryProfile, u: number): MarginKind => {
@@ -123,16 +169,32 @@ export interface MarginItem {
  * The pieces a planned margin puts on the bank: reed-margin pieces end to
  * end with clumps in front on `reed` runs, one leaning tree every 20–60 m on
  * `lean` runs (from the kit trees `treeIdsAt` names for that point, nothing
- * where it names none). Pure.
+ * where it names none); with `grassOnBare` (`bank-grass`), grass-margin
+ * pieces along `bare` and `lean` runs (long grass under the trees too). Pure.
  */
 export const marginItems = (
   runs: readonly MarginRun[],
   treeIdsAt: (alongMetres: number) => readonly string[],
   seed: number,
+  opts: { readonly grassOnBare?: boolean; readonly bermOnBare?: boolean } = {},
 ): MarginItem[] => {
   const out: MarginItem[] = [];
   let s = seed;
+  // Its own seed, so the other runs' pieces are the same with the option.
+  let g = seed + 7919;
   for (const r of runs) {
+    if ((r.kind === 'bare' || r.kind === 'lean') && opts.bermOnBare === true) {
+      for (let a = r.startMetres + BERM_PIECE_METRES / 2; a < r.endMetres; a += BERM_PIECE_METRES) {
+        out.push({ id: BERM_ID, alongMetres: a, inset: 0, leanRad: 0, seed: 0 });
+      }
+    }
+    if ((r.kind === 'bare' || r.kind === 'lean') && opts.grassOnBare === true) {
+      for (let a = r.startMetres + GRASS_PIECE_METRES / 2; a < r.endMetres; a += GRASS_PIECE_METRES) {
+        g += 5;
+        if (seededRandom(g) < GRASS_GAP_SHARE) continue;
+        out.push({ id: GRASS_MARGIN_ID, alongMetres: a, inset: 0, leanRad: 0, seed: g });
+      }
+    }
     if (r.kind === 'reed') {
       for (let a = r.startMetres + REED_PIECE_METRES / 2; a < r.endMetres; a += REED_PIECE_METRES) {
         s += 5;

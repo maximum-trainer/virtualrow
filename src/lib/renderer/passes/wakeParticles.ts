@@ -21,6 +21,12 @@ import {
 import wakeWgsl from './wakeParticles.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
+import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+
+/** The WGSL constant the `wake-natural` flag compiles to in `wakeParticles.wgsl`. */
+export const wakeFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  `const WAKE_NATURAL: bool = ${graphics?.['wake-natural'] === true};\n` +
+  `const WAKE_WORLD_NOISE: bool = ${graphics?.['wake-world-noise'] === true};\n`;
 
 export interface WakeParticlesPassOptions {
   device: GPUDevice;
@@ -29,6 +35,8 @@ export interface WakeParticlesPassOptions {
   /** Shared mutable wake state; the ride loop calls `updateWake` on this
    *  before `graph.run` so the storage buffer picks up fresh data. */
   wakeState: WakeState;
+  /** `wake-natural` thins the foam. */
+  graphics?: GraphicsFeatureFlags | undefined;
 }
 
 export const createWakeParticlesPass = async ({
@@ -36,8 +44,9 @@ export const createWakeParticlesPass = async ({
   format,
   frameUniforms,
   wakeState,
+  graphics,
 }: WakeParticlesPassOptions): Promise<Pass> => {
-  const module = device.createShaderModule({ label: 'wake', code: wakeWgsl });
+  const module = device.createShaderModule({ label: 'wake', code: wakeFeatureWgsl(graphics) + wakeWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'wake',
