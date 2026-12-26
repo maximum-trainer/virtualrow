@@ -97,7 +97,7 @@
 </script>
 
 <ChallengesList onRowChallenge={rowChallenge} onRaceResult={raceResult}>
-  {#snippet lead()}
-    <RouteOfTheWeekCard service={routeOfTheWeek} onRow={rowRouteOfTheWeek} />
+  {#snippet lead(view: 'active' | 'upcoming' | 'past')}
+    <RouteOfTheWeekCard service={routeOfTheWeek} {view} onRow={rowRouteOfTheWeek} />
   {/snippet}
 </ChallengesList>

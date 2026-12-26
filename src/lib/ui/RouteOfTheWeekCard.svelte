@@ -1,11 +1,13 @@
 <!--
-  #1654 FR8 — the pinned Route of the week card on the Challenges tab.
-
+  #1654 FR8 — VirtualRow's weekly Route of the week, shown inside the
+  Challenges tabs beside the rownative Speed Orders (Dan, 26 Dec: one page
+  for both):
+    - Active: this week's course, time left until Sunday 00:00 UTC, the
+      leader and your best, Row it and its leaderboard (FR6);
+    - Upcoming: next week's course once it is revealed (Thursday, D2-a);
+    - Past: every finished week with its winner and final board (D9-a).
   It reads VirtualRow's own Worker, not rownative, so it shows even when the
-  rownative list is unavailable (#1512). This week's course, the time left
-  until Sunday 00:00 UTC, the leader and your best, a Row it button, next
-  week's course once revealed (Thursday, D2-a), the leaderboard (FR6) and
-  every past week (D9-a). Hidden on a build without the Worker.
+  rownative list is unavailable (#1512). Hidden on a build without the Worker.
 -->
 <script lang="ts">
   import { Effect, Either } from 'effect';
@@ -20,29 +22,36 @@
   } from '../adapters/routeOfTheWeekService';
   import { formatCourseMetres, formatSplitTenths } from '../utils/formatters';
 
+  type View = 'active' | 'upcoming' | 'past';
+
   interface Props {
     service: Pick<RouteOfTheWeekService, 'available' | 'current' | 'leaderboard' | 'archive'>;
+    /** Which Challenges tab is showing. */
+    view?: View;
     /** Row this week's course. Resolves false when the course could not be loaded. */
     onRow?: (week: RouteOfTheWeekWeek) => Promise<boolean> | boolean;
     now?: () => number;
   }
 
-  let { service, onRow, now = () => Date.now() }: Props = $props();
+  let { service, view = 'active', onRow, now = () => Date.now() }: Props = $props();
 
   let phase = $state<'loading' | 'ready' | 'unavailable'>('loading');
   let data = $state<RouteOfTheWeekCurrent | null>(null);
-  let board = $state<RouteOfTheWeekBoard | null>(null);
-  let boardOpen = $state(false);
+  /** Leaderboards by week start; null while loading. */
+  const boards = $state<Record<string, RouteOfTheWeekBoard | null>>({});
+  let openWeek = $state<string | null>(null);
   let archive = $state<readonly RouteOfTheWeekArchived[] | null>(null);
-  let archiveOpen = $state(false);
   let rowMessage = $state<string | null>(null);
   let clock = $state(now());
 
   const run = <A,>(effect: Effect.Effect<A, RouteOfTheWeekError>) => Effect.runPromise(Effect.either(effect));
 
   async function loadBoard(weekStart: string): Promise<void> {
+    if (boards[weekStart] !== undefined) return;
+    boards[weekStart] = null;
     const out = await run(service.leaderboard(weekStart));
-    board = Either.isRight(out) ? out.right : null;
+    if (Either.isRight(out)) boards[weekStart] = out.right;
+    else delete boards[weekStart];
   }
 
   $effect(() => {
@@ -64,17 +73,16 @@
     return () => clearInterval(tick);
   });
 
-  async function toggleArchive(): Promise<void> {
-    archiveOpen = !archiveOpen;
-    if (archiveOpen && archive === null) {
-      const out = await run(service.archive());
+  $effect(() => {
+    if (view !== 'past' || archive !== null || !service.available) return;
+    void run(service.archive()).then((out) => {
       archive = Either.isRight(out) ? out.right : [];
-    }
-  }
+    });
+  });
 
-  async function showWeek(weekStart: string): Promise<void> {
-    boardOpen = true;
-    await loadBoard(weekStart);
+  function toggleBoard(weekStart: string): void {
+    openWeek = openWeek === weekStart ? null : weekStart;
+    if (openWeek) void loadBoard(weekStart);
   }
 
   async function row(): Promise<void> {
@@ -85,91 +93,108 @@
   }
 </script>
 
+{#snippet leaderboard(weekStart: string)}
+  {@const board = boards[weekStart]}
+  {#if board === null || board === undefined}
+    <p class="rotw__empty">Loading the leaderboard…</p>
+  {:else if board.entries.length > 0}
+    <div class="rotw__table-wrap">
+      <table class="rotw__table" data-testid="rotw-leaderboard">
+        <thead>
+          <tr><th>#</th><th>Rower</th><th>Time</th><th>/500 m</th><th>Rate</th><th>Watts</th><th>Machine</th></tr>
+        </thead>
+        <tbody>
+          {#each board.entries as e (e.rank)}
+            <tr class:rotw__mine={board.mine?.rank === e.rank}>
+              <td>{e.rank}</td>
+              <td>{e.displayName}{e.country ? ` (${e.country})` : ''}</td>
+              <td>{formatRowTime(e.seconds)}</td>
+              <td>{formatSplitTenths(e.avgSplitSeconds)}</td>
+              <td>{e.avgRate ?? '–'}</td>
+              <td>{e.avgWatts ?? '–'}</td>
+              <td>{e.machine === 'pm5' ? 'PM5' : 'FTMS'}{e.dragFactor ? ` · DF ${e.dragFactor}` : ''}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {:else}
+    <p class="rotw__empty" data-testid="rotw-board-empty">No times this week.</p>
+  {/if}
+{/snippet}
+
 {#if phase === 'ready' && data}
-  {@const week = data.current}
-  <section class="rotw" data-testid="route-of-the-week" aria-labelledby="rotw-title">
-    <div class="rotw__top">
-      <h2 id="rotw-title" class="rotw__title">Route of the week</h2>
-      <span class="rotw__countdown" data-testid="rotw-countdown">{timeLeft(week.endsAtMs, clock)}</span>
-    </div>
-    <p class="rotw__route" data-testid="rotw-route">
-      <strong>{week.routeName}</strong> · {formatCourseMetres(week.distanceMeters)}
-    </p>
-    <p class="rotw__meta">
-      {#if week.leader}
-        <span data-testid="rotw-leader">Leader: {week.leader.displayName}, {formatRowTime(week.leader.seconds)}</span>
+  {#if view === 'active'}
+    {@const week = data.current}
+    {@const board = boards[week.weekStart]}
+    <section class="rotw" data-testid="route-of-the-week" aria-labelledby="rotw-title">
+      <div class="rotw__top">
+        <h2 id="rotw-title" class="rotw__title">Route of the week</h2>
+        <span class="rotw__countdown" data-testid="rotw-countdown">{timeLeft(week.endsAtMs, clock)}</span>
+      </div>
+      <p class="rotw__route" data-testid="rotw-route">{week.routeName} · {formatCourseMetres(week.distanceMeters)}</p>
+      <p class="rotw__meta">
+        {#if week.leader}
+          <span data-testid="rotw-leader">Leader: {week.leader.displayName}, {formatRowTime(week.leader.seconds)}</span>
+        {:else}
+          <span data-testid="rotw-leader">No times yet this week. Be the first.</span>
+        {/if}
+        <span>{week.entries} {week.entries === 1 ? 'rower' : 'rowers'}</span>
+        {#if board?.mine}
+          <span data-testid="rotw-mine">Your best: {formatRowTime(board.mine.seconds)} ({rankLine(board.mine.rank, board.total)})</span>
+        {/if}
+      </p>
+      <p class="rotw__note">VirtualRow's weekly challenge. New route every Sunday at 00:00 UTC. Signed-in rows on a PM5 or FTMS rower post your time.</p>
+      <div class="rotw__actions">
+        {#if onRow}
+          <button type="button" class="rotw__row" data-testid="rotw-row" onclick={() => void row()}>Row it</button>
+        {/if}
+        <button type="button" class="rotw__link" data-testid="rotw-board-toggle" aria-expanded={openWeek === week.weekStart} onclick={() => toggleBoard(week.weekStart)}>
+          Leaderboard
+        </button>
+      </div>
+      {#if rowMessage}<p class="rotw__error" role="alert">{rowMessage}</p>{/if}
+      {#if openWeek === week.weekStart}{@render leaderboard(week.weekStart)}{/if}
+    </section>
+  {:else if view === 'upcoming'}
+    <section class="rotw rotw--quiet" data-testid="route-of-the-week" aria-labelledby="rotw-title">
+      <div class="rotw__top">
+        <h2 id="rotw-title" class="rotw__title">Next Route of the week</h2>
+        {#if data.next}
+          <span class="rotw__countdown" data-testid="rotw-countdown">starts in {timeLeft(data.next.weekStartMs, clock).replace(' left', '')}</span>
+        {/if}
+      </div>
+      {#if data.next}
+        <p class="rotw__route" data-testid="rotw-next">{data.next.routeName} · {formatCourseMetres(data.next.distanceMeters)}</p>
+        <p class="rotw__note">Goes live Sunday {data.next.weekStart} at 00:00 UTC.</p>
       {:else}
-        <span data-testid="rotw-leader">No times yet this week. Be the first.</span>
+        <p class="rotw__note" data-testid="rotw-next">Next week's route is revealed on Thursday at 00:00 UTC.</p>
       {/if}
-      <span>{week.entries} {week.entries === 1 ? 'rower' : 'rowers'}</span>
-      {#if board?.mine && board.week.weekStart === week.weekStart}
-        <span data-testid="rotw-mine">Your best: {formatRowTime(board.mine.seconds)} ({rankLine(board.mine.rank, board.total)})</span>
-      {/if}
-    </p>
-    <p class="rotw__note">New route every Sunday at 00:00 UTC. Signed-in rows on a PM5 or FTMS rower post your time.</p>
-    <div class="rotw__actions">
-      {#if onRow}
-        <button type="button" class="rotw__row" data-testid="rotw-row" onclick={() => void row()}>Row it</button>
-      {/if}
-      <button type="button" class="rotw__link" data-testid="rotw-board-toggle" aria-expanded={boardOpen} onclick={() => (boardOpen = !boardOpen)}>
-        Leaderboard
-      </button>
-      <button type="button" class="rotw__link" data-testid="rotw-archive-toggle" aria-expanded={archiveOpen} onclick={() => void toggleArchive()}>
-        Past weeks
-      </button>
-    </div>
-    {#if rowMessage}<p class="rotw__error" role="alert">{rowMessage}</p>{/if}
-    {#if data.next}
-      <p class="rotw__next" data-testid="rotw-next">Next week: {data.next.routeName} · {formatCourseMetres(data.next.distanceMeters)}</p>
-    {/if}
-
-    {#if boardOpen}
-      {#if board && board.entries.length > 0}
-        <p class="rotw__board-title">
-          {board.week.routeName}, week of {board.week.weekStart}{board.closed ? ' (final)' : ''}
-        </p>
-        <div class="rotw__table-wrap">
-          <table class="rotw__table" data-testid="rotw-leaderboard">
-            <thead>
-              <tr><th>#</th><th>Rower</th><th>Time</th><th>/500 m</th><th>Rate</th><th>Watts</th><th>Machine</th></tr>
-            </thead>
-            <tbody>
-              {#each board.entries as e (e.rank)}
-                <tr class:rotw__mine={board.mine?.rank === e.rank}>
-                  <td>{e.rank}</td>
-                  <td>{e.displayName}{e.country ? ` (${e.country})` : ''}</td>
-                  <td>{formatRowTime(e.seconds)}</td>
-                  <td>{formatSplitTenths(e.avgSplitSeconds)}</td>
-                  <td>{e.avgRate ?? '–'}</td>
-                  <td>{e.avgWatts ?? '–'}</td>
-                  <td>{e.machine === 'pm5' ? 'PM5' : 'FTMS'}{e.dragFactor ? ` · DF ${e.dragFactor}` : ''}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+    </section>
+  {:else}
+    <section class="rotw rotw--quiet" data-testid="route-of-the-week" aria-labelledby="rotw-title">
+      <h2 id="rotw-title" class="rotw__title">Past Routes of the week</h2>
+      {#if archive === null}
+        <p class="rotw__empty">Loading past weeks…</p>
+      {:else if archive.length === 0}
+        <p class="rotw__empty">No past weeks yet.</p>
       {:else}
-        <p class="rotw__empty" data-testid="rotw-board-empty">No times this week.</p>
-      {/if}
-    {/if}
-
-    {#if archiveOpen}
-      {#if archive && archive.length > 0}
         <ul class="rotw__archive" data-testid="rotw-archive">
           {#each archive as w (w.weekStart)}
             <li>
-              <button type="button" class="rotw__link" onclick={() => void showWeek(w.weekStart)}>
-                {w.weekStart}: {w.routeName}
-              </button>
-              <span>{w.winner ? `won by ${w.winner.displayName}, ${formatRowTime(w.winner.seconds)}` : 'No times this week'}</span>
+              <div class="rotw__archive-row">
+                <button type="button" class="rotw__link" aria-expanded={openWeek === w.weekStart} onclick={() => toggleBoard(w.weekStart)}>
+                  {w.weekStart}: {w.routeName}
+                </button>
+                <span>{w.winner ? `won by ${w.winner.displayName}, ${formatRowTime(w.winner.seconds)}` : 'No times this week'}</span>
+              </div>
+              {#if openWeek === w.weekStart}{@render leaderboard(w.weekStart)}{/if}
             </li>
           {/each}
         </ul>
-      {:else if archive}
-        <p class="rotw__empty">No past weeks yet.</p>
       {/if}
-    {/if}
-  </section>
+    </section>
+  {/if}
 {/if}
 
 <style>
@@ -190,6 +215,9 @@
   .rotw__title {
     margin: 0;
     font-size: 1.2rem;
+  }
+  .rotw--quiet {
+    border-color: #2a3345;
   }
   .rotw__countdown {
     font-size: 0.8rem;
@@ -278,7 +306,7 @@
     font-size: 0.88rem;
     color: #9aa6b8;
   }
-  .rotw__archive li {
+  .rotw__archive-row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
