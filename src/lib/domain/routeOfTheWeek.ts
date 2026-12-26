@@ -129,3 +129,112 @@ export function finishSeconds(samples: readonly { t: number; distance: number }[
   }
   return null;
 }
+
+/** What a finished row needs to be posted (a slice of `WorkoutSession`). */
+export interface RowForEntry {
+  readonly startTime: Date;
+  readonly samples: readonly { t: number; distance: number; power?: number | undefined; cadence?: number | undefined; strokeCount?: number | undefined }[];
+  readonly rowerType?: string | undefined;
+  readonly dragFactor?: number | undefined;
+  readonly isGuest?: boolean | undefined;
+  readonly startOffsetM?: number | undefined;
+}
+
+/** The Worker's entry body (`POST /api/route-of-the-week/:week/entries`). */
+export interface RouteOfTheWeekEntryBody {
+  readonly displayName: string;
+  readonly startedAt: number;
+  readonly seconds: number;
+  readonly strokeCount: number;
+  readonly avgRate: number | null;
+  readonly avgWatts: number | null;
+  readonly machine: 'pm5' | 'ftms';
+  readonly dragFactor: number | null;
+  readonly tier: string | null;
+  readonly simulated: false;
+  readonly stream: { t: number; d: number }[];
+}
+
+export type EntryRefusal = 'demo' | 'guest' | 'start-alongside' | 'machine' | 'short-of-course' | 'no-strokes' | 'other-week';
+
+const mean = (values: readonly (number | undefined)[]): number | null => {
+  let sum = 0;
+  let n = 0;
+  for (const v of values) {
+    if (v === undefined || !Number.isFinite(v)) continue;
+    sum += v;
+    n += 1;
+  }
+  return n > 0 ? Math.round((sum / n) * 10) / 10 : null;
+};
+
+/**
+ * FR4: the entry a finished row makes for the week starting `weekStart` on a
+ * course of `courseMetres`, or why it makes none. Demo, guest (D4-a) and
+ * start-alongside rows never count, nor does a row on a machine other than a
+ * PM5 or FTMS rower.
+ */
+export function entryFromRow(
+  row: RowForEntry,
+  week: { readonly weekStart: number; readonly courseMetres: number },
+  options: { readonly isDemo: boolean; readonly displayName: string; readonly tier: string | null },
+): { ok: true; body: RouteOfTheWeekEntryBody } | { ok: false; reason: EntryRefusal } {
+  if (options.isDemo) return { ok: false, reason: 'demo' };
+  if (row.isGuest) return { ok: false, reason: 'guest' };
+  if (row.startOffsetM !== undefined && row.startOffsetM > 0) return { ok: false, reason: 'start-alongside' };
+  const machine = row.rowerType;
+  if (machine !== 'pm5' && machine !== 'ftms') return { ok: false, reason: 'machine' };
+  const startedAt = row.startTime.getTime();
+  if (weekStartOf(startedAt) !== week.weekStart) return { ok: false, reason: 'other-week' };
+  const seconds = finishSeconds(row.samples, week.courseMetres);
+  if (seconds === null) return { ok: false, reason: 'short-of-course' };
+  const finished = row.samples.filter((s) => s.t <= Math.ceil(seconds));
+  let strokes = 0;
+  for (const s of finished) if (s.strokeCount !== undefined && s.strokeCount > strokes) strokes = s.strokeCount;
+  if (strokes < 1) return { ok: false, reason: 'no-strokes' };
+  return {
+    ok: true,
+    body: {
+      displayName: options.displayName.trim().slice(0, 40),
+      startedAt,
+      seconds,
+      strokeCount: strokes,
+      avgRate: mean(finished.map((s) => s.cadence)),
+      avgWatts: mean(finished.map((s) => s.power)),
+      machine,
+      dragFactor: row.dragFactor ?? null,
+      tier: options.tier,
+      simulated: false,
+      stream: row.samples.map((s) => ({ t: s.t, d: s.distance })),
+    },
+  };
+}
+
+/** "4th of 23 this week". */
+export function rankLine(rank: number, total: number): string {
+  const mod100 = rank % 100;
+  const mod10 = rank % 10;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th';
+  return `${rank}${suffix} of ${total} this week`;
+}
+
+/** "2d 4h left", "3h 12m left", "9m left" until `endsAtMs`. */
+export function timeLeft(endsAtMs: number, nowMs: number): string {
+  const ms = Math.max(0, endsAtMs - nowMs);
+  const days = Math.floor(ms / DAY_MS);
+  const hours = Math.floor((ms % DAY_MS) / 3600_000);
+  const minutes = Math.floor((ms % 3600_000) / 60_000);
+  if (days > 0) return `${days}d ${hours}h left`;
+  if (hours > 0) return `${hours}h ${minutes}m left`;
+  return `${minutes}m left`;
+}
+
+/** A row time as m:ss.t, or h:mm:ss.t past the hour. */
+export function formatRowTime(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  const h = Math.floor(tenths / 36000);
+  const m = Math.floor((tenths % 36000) / 600);
+  const s = (tenths % 600) / 10;
+  const ss = s < 10 ? `0${s.toFixed(1)}` : s.toFixed(1);
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}

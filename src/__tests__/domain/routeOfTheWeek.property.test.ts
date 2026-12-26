@@ -8,12 +8,16 @@ import {
   REPEAT_WINDOW,
   WEEK_MS,
   eligibleCourseIds,
+  entryFromRow,
   finishSeconds,
+  formatRowTime,
   isRevealed,
   nextWeekStart,
   pickCourse,
   pickHistory,
+  rankLine,
   revealAt,
+  timeLeft,
   weekStartOf,
   type CatalogueCourse,
 } from '../../lib/domain/routeOfTheWeek';
@@ -148,5 +152,50 @@ describe('#1654 finish time over the full course (D6-a)', () => {
 
   it('the split floor is 1:10 /500 m (D8-a)', () => {
     expect(MIN_SPLIT_SECONDS).toBe(70);
+  });
+});
+
+describe('#1654 an entry from a finished row (FR4)', () => {
+  const week = { weekStart: SUN_2027_01_03, courseMetres: 2000 };
+  const samples = Array.from({ length: 481 }, (_, t) => ({ t, distance: Math.min(2000, (2000 * t) / 480), power: 200, cadence: 24, strokeCount: Math.floor(t / 2.5) }));
+  const row = { startTime: new Date(SUN_2027_01_03 + DAY), samples, rowerType: 'pm5', dragFactor: 118 };
+  const opts = { isDemo: false, displayName: '  Ada  ', tier: 'medium' };
+
+  it('times the full course and carries the stroke data', () => {
+    const e = entryFromRow(row, week, opts);
+    expect(e.ok).toBe(true);
+    if (!e.ok) return;
+    expect(e.body).toMatchObject({ displayName: 'Ada', machine: 'pm5', dragFactor: 118, avgRate: 24, avgWatts: 200, tier: 'medium', simulated: false });
+    expect(e.body.seconds).toBeCloseTo(480, 6);
+    expect(e.body.strokeCount).toBe(192);
+    expect(e.body.stream).toHaveLength(481);
+  });
+
+  it('refuses demo, guest, start-alongside, other machines, short rows and other weeks', () => {
+    expect(entryFromRow(row, week, { ...opts, isDemo: true })).toEqual({ ok: false, reason: 'demo' });
+    expect(entryFromRow({ ...row, isGuest: true }, week, opts)).toEqual({ ok: false, reason: 'guest' });
+    expect(entryFromRow({ ...row, startOffsetM: 300 }, week, opts)).toEqual({ ok: false, reason: 'start-alongside' });
+    expect(entryFromRow({ ...row, rowerType: 'smartrow' }, week, opts)).toEqual({ ok: false, reason: 'machine' });
+    expect(entryFromRow(row, { ...week, courseMetres: 2500 }, opts)).toEqual({ ok: false, reason: 'short-of-course' });
+    expect(entryFromRow({ ...row, startTime: new Date(SUN_2027_01_03 - 1) }, week, opts)).toEqual({ ok: false, reason: 'other-week' });
+    expect(entryFromRow({ ...row, samples: samples.map(({ strokeCount: _s, ...s }) => s) }, week, opts)).toEqual({ ok: false, reason: 'no-strokes' });
+  });
+
+  it('reads rank and time left the way a rower says them', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map((r) => rankLine(r, 200))).toEqual([
+      '1st of 200 this week', '2nd of 200 this week', '3rd of 200 this week', '4th of 200 this week', '11th of 200 this week',
+      '12th of 200 this week', '13th of 200 this week', '21st of 200 this week', '22nd of 200 this week', '101st of 200 this week',
+    ]);
+    expect(timeLeft(SUN_2027_01_03, SUN_2027_01_03 - 2 * DAY - 4 * 3600_000)).toBe('2d 4h left');
+    expect(timeLeft(SUN_2027_01_03, SUN_2027_01_03 - 3 * 3600_000 - 12 * 60_000)).toBe('3h 12m left');
+    expect(timeLeft(SUN_2027_01_03, SUN_2027_01_03 + 5)).toBe('0m left');
+  });
+});
+
+describe('#1654 row time', () => {
+  it('reads m:ss.t and h:mm:ss.t', () => {
+    expect(formatRowTime(479.96)).toBe('8:00.0');
+    expect(formatRowTime(65.04)).toBe('1:05.0');
+    expect(formatRowTime(3725.26)).toBe('1:02:05.3');
   });
 });
