@@ -32,6 +32,7 @@ import {
   createSceneryMeshDepthPipeline,
   createSceneryMeshDepthCascadeBindGroup,
   createSceneryMeshDepthMeshBindGroup,
+  createSceneryMeshDepthCutoutBindGroup,
   type SceneryMeshDepthPipeline,
 } from '../passes/sceneryMeshDepth';
 import type { SceneryMeshPass, ShadowCasterKind } from '../passes/sceneryMesh';
@@ -318,6 +319,8 @@ export const createShadowStage = async (
       );
     }
   }
+  // `foliage-cards` — one cutout bind group per albedo (the shared leaf atlas).
+  const cutoutBindGroupCache = new WeakMap<GPUTexture, GPUBindGroup>();
   // Lazy per-mesh bind groups for the sceneryMesh depth pass — meshes
   // register asynchronously (GLBs load after attach), so the cache is
   // keyed by the instance-buffer identity and filled on first iteration.
@@ -480,8 +483,24 @@ export const createShadowStage = async (
         if (!sceneryMesh || !sceneryMeshPass || !sceneryMeshCascadeBindGroups[i]) return;
         pass.setPipeline(sceneryMesh.pipeline);
         pass.setBindGroup(0, sceneryMeshCascadeBindGroups[i]);
+        // `foliage-cards` — a leaf-card tree switches to the cutout pipeline
+        // (same cascade and mesh layouts, plus its atlas), and back after.
+        let cutout = false;
         // #727 FR2 — only the cells of each mesh inside this cascade.
         sceneryMeshPass.forEachShadowCasterIn(payload.cascades[i]!.viewProj, (m, runs, runCount) => {
+          const wantsCutout = m.cutoutTexture !== null && m.uvBuffer !== null;
+          if (wantsCutout !== cutout) {
+            pass.setPipeline(wantsCutout ? sceneryMesh.cutoutPipeline : sceneryMesh.pipeline);
+            cutout = wantsCutout;
+          }
+          if (wantsCutout) {
+            let textureGroup = cutoutBindGroupCache.get(m.cutoutTexture!);
+            if (!textureGroup) {
+              textureGroup = createSceneryMeshDepthCutoutBindGroup(device, sceneryMesh, m.cutoutTexture!, `sceneryMeshDepth:cutout:${m.id}`);
+              cutoutBindGroupCache.set(m.cutoutTexture!, textureGroup);
+            }
+            pass.setBindGroup(2, textureGroup);
+          }
           let cached = sceneryMeshBindGroupCache.get(m.id);
           if (!cached || cached.buffer !== m.instanceBuffer) {
             cached = {
@@ -498,6 +517,7 @@ export const createShadowStage = async (
           }
           pass.setBindGroup(1, cached.bindGroup);
           pass.setVertexBuffer(0, m.positionBuffer);
+          if (wantsCutout) pass.setVertexBuffer(1, m.uvBuffer);
           pass.setIndexBuffer(m.indexBuffer, m.indexFormat);
           for (let r = 0; r < runCount; r += 1) {
             const first = runs[r * 2];

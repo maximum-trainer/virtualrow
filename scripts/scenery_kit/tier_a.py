@@ -198,8 +198,9 @@ def a08():
     parts.append((trim, HULL_TRIM))
     for yo in (-350,350):
         parts.append((cq.Workplane("XY").box(900,300,120).translate((-400,yo,760)), TIMBER))
-    windscreen=cq.Workplane("XZ").box(1400,60,400).translate((1100,0,1050))
-    if not HQ: parts.append((windscreen, GLAZE))
+    # Upright across the beam: box(1400,60,400) on the XZ plane lay flat, a
+    # plank floating over the cockpit (silhouette, 2026-12-23).
+    if not HQ: parts.append((cq.Workplane("XY").box(40,1100,380).translate((1100,0,1090)), GLAZE))
     engine=cq.Workplane("XY").box(500,500,700).translate((-2300,0,700))
     parts.append((engine, ENGINE))
     flag=cq.Workplane("XY").circle(20).extrude(900).translate((-2500,0,850))
@@ -331,3 +332,71 @@ def a14():
     parts.append((cq.Compound.makeCompound(red), BUOY_RED))
     parts.append((_fused(white), WHITE))
     return "a", "5000 x 800 x 900mm", parts
+
+
+# `kit-launch-hull` (docs/graphics-roadmap.md) — the umpire / coach launch was
+# a 5.2 x 1.8 x 0.9 m box with rounded corners: upright sides, a flat bottom,
+# no bow, a crate on the water beside the crew. With SCENERY_LAUNCH=1 it is a
+# hull: a transom stern, a V bottom, sides that flare out to the gunwale, the
+# sheer and forefoot rising to a raked stem, and a rubbing strake in the trim
+# colour along the gunwale. The box stopped at the waterline; the hull goes
+# on 0.28 m below it, as a launch draws, so it sits in the water, not on it.
+# Cockpit, seats, windscreen, engine and flag stay where they were, the floor
+# 0.45 m up where the coach stands (`LAUNCH_COCKPIT_M`), so `_hq_a08` still
+# fits. Same footprint (5.2 x 1.8 m).
+LAUNCH_NATURAL = os.environ.get("SCENERY_LAUNCH") == "1"
+
+# Stations stern to bow (the strake's 30 mm brings the beam to the kit's
+# 1.8 m): x, gunwale half-beam, sheer height, chine half-beam,
+# chine height, keel height (mm).
+_LAUNCH_STATIONS = (
+    (-2600, 835, 900, 780, -20, -210),
+    (-1400, 868, 900, 815, -50, -280),
+    (300, 868, 915, 805, -40, -280),
+    (1400, 795, 960, 640, 40, -240),
+    (2150, 545, 1020, 350, 190, -90),
+    (2600, 50, 1090, 30, 480, 320),
+)
+
+
+def _launch_hull(grow=0.0, lift=0.0):
+    wp = None
+    prev = 0.0
+    for x, hb, sz, cb, cz, kz in _LAUNCH_STATIONS:
+        hb2 = hb + grow if hb > 100 else hb
+        pts = [(-hb2, sz + lift), (-(cb + grow * 0.6), cz), (0, kz), (cb + grow * 0.6, cz), (hb2, sz + lift)]
+        wp = (cq.Workplane("YZ").workplane(offset=x) if wp is None else wp.workplane(offset=x - prev))
+        wp = wp.polyline(pts).close()
+        prev = x
+    return wp.loft(ruled=False, combine=True)
+
+
+def _a08_natural():
+    parts = []
+    cockpit = cq.Workplane("XY").box(3700, 1300, 900).translate((-250, 0, 900))  # floor at 450
+    hull = _launch_hull().cut(cockpit)
+    parts.append((hull, HULL_WHITE))
+    strake = (_launch_hull(grow=30, lift=15)
+              .cut(_launch_hull(grow=30, lift=15).translate((0, 0, -120)))
+              .cut(_launch_hull(grow=-90, lift=300))
+              .cut(cockpit))
+    parts.append((strake, HULL_TRIM))
+    for yo in (-350, 350):
+        parts.append((cq.Workplane("XY").box(900, 300, 120).translate((-400, yo, 760)), TIMBER))
+    # An upright screen across the beam on a helm console, as the HQ rung
+    # has. box(1400, 60, 400) on the XZ plane lay flat: a plank floating
+    # above the cockpit (silhouette, 2026-12-23).
+    if not HQ:
+        parts.append((cq.Workplane("XY").box(300, 800, 560).translate((1150, 0, 730)), HULL_WHITE))
+        parts.append((cq.Workplane("XY").box(40, 1100, 380).translate((1310, 0, 1200)), GLAZE))
+    engine = cq.Workplane("XY").box(500, 500, 700).translate((-2300, 0, 700))
+    parts.append((engine, ENGINE))
+    flag = cq.Workplane("XY").circle(20).extrude(900).translate((-2500, 0, 850))
+    parts.append((flag, "#5A5A55"))
+    if HQ:
+        parts += _hq_a08()
+    return "a", "5200 x 1800 x 1500mm", parts
+
+
+if LAUNCH_NATURAL:
+    a08 = _a08_natural

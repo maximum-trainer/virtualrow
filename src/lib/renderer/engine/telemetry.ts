@@ -80,6 +80,11 @@ export interface Rower3DFrameStats {
    */
   gpuMs: number;
   /**
+   * Gfx lab — each pass's GPU time, ms, by pass name, when the lab asked for
+   * per-pass timing (`window.__ROWER3D_PASS_TIMING`). Absent otherwise.
+   */
+  passMs?: Readonly<Record<string, number>>;
+  /**
    * CPU-side frame-encode time measured via `performance.now()` around the
    * engine's command-buffer build + submit. Always populated — the fallback
    * for `gpuMs: 0` on an adapter without `timestamp-query` (D6-c of #584 FR3).
@@ -322,6 +327,12 @@ export interface Rower3DScenery {
    * within tolerance of its authored distance along the course.
    */
   composed: Rower3DComposedPlacement[];
+  /**
+   * Per kit model: the route progress where the boat passes closest to one
+   * of its instances, and how far off the line that instance stands. The
+   * gfx lab's `GFX_FOCUS=<id>` parks the boat there to frame the model.
+   */
+  focus?: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }>;
   /** #764 FR10 — what the map's land cover put in the scene; null without it. */
   landCover?: {
     classesPresent: number[];
@@ -409,7 +420,7 @@ export interface Rower3DLayerBudgets {
  * `__ROWER3D_TEXTURES`.
  */
 export interface Rower3DTextures {
-  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending';
+  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending' | 'none';
   atlasBytes: number;
   mipsGenerated: number;
   transcodedMs: number;
@@ -743,6 +754,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       renderScale: 1,
       governorSteps: 0,
       cascadesShed: 0,
+      detailScale: 1,
       tierDropDue: false,
     },
     pos: { x: 0, y: 0, z: 0, progress: 0 },

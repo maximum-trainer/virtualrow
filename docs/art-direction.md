@@ -94,7 +94,11 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
   surfaces (glass, varnished wood) use 0.4–0.6, matte surfaces 0.8–1.0.
   Metals use 0.2–0.5.
 - **No procedural halftone or dot texture on terrain or hills.** The lint
-  fails if any tier-f GLB carries a base-colour texture. The sky
+  fails if any tier-f GLB carries a base-colour texture, wherever it is
+  served from (`scenery/tier-f/` or a flag's `backdrop/` folder). The one
+  exception is a leaf card — a `leaf:` part drawn through the card atlas,
+  as the graduated `treeline-cards` tree lines do: foliage, not a pattern on
+  the ground. The sky
   dome's horizon stays a smooth vertical gradient driven by the condition
   preset; distant hills draw from `tier-f` GLB or `tier-m` kits, not from a
   patterned shader fallback. (The retained exceptions are the geographic
@@ -102,6 +106,14 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
 - **No outline pass.** Grounded-natural reads from material and shading,
   not from inked silhouettes. A tier-e tree's rim light (#847 FR10) is a
   soft lift, not a stroke.
+- **A model keeps its biome's rules in any folder.** Kit models served
+  from outside `scenery/` — the flag-gated variants under `backdrop/`, the
+  building sets under `buildings/`, the card trees under `flora/tree-cards/`
+  — are held to the palette, metalness and roughness rules of the biome
+  their kit id names (`f46-…` is tier-f). Tree parts (`leaf:` / `bark:` /
+  `trunk:`) keep their colours by role there, as tier-e's do.
+  `scripts/snap-scenery-palette.mjs` snaps them; `paletteConformance.test.ts`
+  holds them to it.
 - **Ambient occlusion is baked.** `scripts/bake-scenery-ao.mjs` writes
   vertex-colour AO into every GLB. No runtime SSAO on tier basic..medium;
   SSAO stays extra-high only.

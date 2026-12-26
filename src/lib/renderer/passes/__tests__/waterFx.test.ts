@@ -7,8 +7,8 @@ import { createWakeTrail } from '../../plan/waterEffects';
 
 describe('packWaterFx (#1134 FR3, FR4)', () => {
   it('lays out flags, then the per-type tint (rgb + still), then the wake trail', () => {
-    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) + 4 (ripple) + 4 (#1601 shore field) + 4 (#1600 panorama) = 68 floats.
-    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8 + 4 + 4 + 4);
+    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) + 8 (#1602 kelvin) + 4 (ripple) + 4 (#1601 shore field) + 4 (#1600 panorama) + 4 (hull-contact) = 72 floats.
+    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4 + 8 + 4 + 4 + 4 + 4);
   });
 
   it('packs the per-type tint into slots 4..7', () => {
@@ -22,6 +22,14 @@ describe('packWaterFx (#1134 FR3, FR4)', () => {
     expect(out[5]).toBeCloseTo(1.1, 6);
     expect(out[6]).toBeCloseTo(1.1, 6);
     expect(out[7]).toBe(1);
+  });
+
+  it('flags the kit reflections in slot 3 (water-reflections), reflections on with them', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, false, false, createWakeTrail(), 0, 'kit');
+    expect([out[2], out[3]]).toEqual([1, 1]);
+    packWaterFx(out, false, false, createWakeTrail(), 0, true);
+    expect([out[2], out[3]]).toEqual([1, 0]);
   });
 
   it('defaults to the river look (multiplier 1, moving water) when no type is given', () => {
@@ -74,6 +82,18 @@ describe('finish-line band (#1183 FR4, D2)', () => {
     expect(line.z).toBeCloseTo(-2000, 3);
     expect(finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -100)], false), 7)!.z).toBeCloseTo(-100, 3);
   });
+
+  it('hull-contact: packs the boat\'s waterline pose last, zero when there is none', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, false, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, null, null, null, null, null, { x: 12, z: -40, heading: Math.PI / 2 });
+    expect(out[68]).toBe(12);
+    expect(out[69]).toBe(-40);
+    // The hull's axis in world XZ, as the wake and the boat matrix use it.
+    expect(out[70]).toBeCloseTo(1, 6);
+    expect(out[71]).toBeCloseTo(0, 6);
+    packWaterFx(out, false, false, createWakeTrail(), 0);
+    expect(Array.from(out.slice(68, 72))).toEqual([0, 0, 0, 0]);
+  });
 });
 
 describe('#1602 FR1 — the Kelvin wake block', () => {
@@ -99,7 +119,7 @@ describe('#1602 FR1 — the Kelvin wake block', () => {
       intensity: 0.5,
       slopeScale: 3,
     });
-    expect(WATER_FX_FLOATS).toBe(68);
+    expect(WATER_FX_FLOATS).toBe(72);
     expect(Array.from(out.slice(48, 56))).toEqual([2, -7, 0, -1, 4, 0.5, 3, 1]);
   });
 

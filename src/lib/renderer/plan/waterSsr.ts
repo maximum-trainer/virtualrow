@@ -36,6 +36,52 @@ export const SSR_THICKNESS_M = 6;
 export const SSR_ORIGIN_GAP_M = 0.5;
 /** Share of the screen at each edge over which a hit fades out. */
 export const SSR_EDGE_FADE = 0.08;
+/**
+ * `water-ssr-sides` — the share at the left and right edges. A mirror ray
+ * off flat water climbs its own column, so a hit near a side edge is still
+ * on screen: the 8 % fade blanked the reflection of the trees standing
+ * there (reports/gfx). The top, where the rays leave, keeps the wide fade.
+ */
+export const SSR_SIDE_EDGE_FADE = 0.02;
+
+/** A hit's screen-edge weight at `(u, v)`; `sides` narrows the left and right fade. Pure, the shader's `ssrEdge`. */
+export const ssrEdgeWeight = (u: number, v: number, sides: boolean): number => {
+  const side = sides ? SSR_SIDE_EDGE_FADE : SSR_EDGE_FADE;
+  return Math.max(0, Math.min(1, Math.min(Math.min(u, 1 - u) / side, Math.min(v, 1 - v) / SSR_EDGE_FADE)));
+};
+
+/**
+ * `water-reflections` — once the kit (boats, oars, trees) is in the capture,
+ * a fixed 6 m slab reports a hit for a ray passing far behind a thin oar or
+ * under a hull: a speckle, or a boat floating in the wrong place. The tight
+ * march counts a hit only within twice the step that reached it.
+ */
+export const SSR_TIGHT_PER_STEP = 2;
+/**
+ * `water-ssr-reach` — the share of the march after which a hit starts to
+ * fade. The linear fade over every step left a bank or a bridge pillar,
+ * reached after many growing steps, at a third to a half of its strength
+ * (reports/gfx/rf1-rf3); the fade only has to hide the march running out.
+ */
+export const SSR_REACH_FADE_FROM = 0.75;
+/** A hit's weight for the step `i` that found it (the tight march's twin). */
+export const ssrStepWeight = (i: number, reach: boolean): number =>
+  reach ? 1 - smoothstep(SSR_REACH_FADE_FROM, 1, (i + 1) / SSR_STEPS) : 1 - i / SSR_STEPS;
+export const SSR_TIGHT_MIN_M = 0.25;
+export const ssrTightThickness = (step: number): number => Math.max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M);
+
+/**
+ * `water-reflections` — metres the first step adds per metre of the water's
+ * distance from the camera. Water 100 m out mirrors a bank or a bridge tens
+ * to hundreds of metres beyond it, past the reach of fixed steps (~143 m);
+ * steps in proportion to the distance stay about the same on screen.
+ */
+export const SSR_STEP_PER_M = 0.02;
+export const ssrFirstStep = (camDist: number): number => SSR_FIRST_STEP_M + camDist * SSR_STEP_PER_M;
+
+/** Distance along the ray of step `i` (0-based), from a first step of `first` metres. */
+export const ssrStepDistance = (i: number, first: number = SSR_FIRST_STEP_M): number =>
+  (first * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
 
 /**
  * #1615 FR1 / D1 — the reflected ray the SSR marches: `toEye` (unit, water
@@ -55,9 +101,6 @@ export const calmReflect = (toEye: Vec3, n: Vec3, share = PANORAMA_NORMAL_SHARE)
   return [r[0] / rl, r[1] / rl, r[2] / rl];
 };
 
-/** Distance along the ray of step `i` (0-based). */
-export const ssrStepDistance = (i: number): number =>
-  (SSR_FIRST_STEP_M * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
 
 const mulPoint = (m: Mat4, p: Vec3): [number, number, number, number] => [
   m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!,
@@ -146,6 +189,88 @@ export const ssrMarch = (
 };
 
 /**
+ * `water-reflections` — `ssrHitTight`'s twin: march from a first step of
+ * `firstStep` metres (`ssrFirstStep`), counting a hit only within
+ * `ssrTightThickness` of the step that reached it, weighted by
+ * `ssrStepWeight` (`reach`: `water-ssr-reach`).
+ */
+export const ssrMarchTight = (
+  origin: Vec3,
+  dir: Vec3,
+  viewProj: Mat4,
+  proj: Mat4,
+  sceneDepth: (u: number, v: number) => number,
+  firstStep: number = SSR_FIRST_STEP_M,
+  reach = false,
+): { u: number; v: number; weight: number } | null => {
+  for (let i = 0; i < SSR_STEPS; i += 1) {
+    const t = ssrStepDistance(i, firstStep);
+    const step = t - (i > 0 ? ssrStepDistance(i - 1, firstStep) : 0);
+    const q: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+    const c = mulPoint(viewProj, q);
+    if (c[3] <= 1e-4) return null;
+    const x = c[0] / c[3];
+    const y = c[1] / c[3];
+    const z = c[2] / c[3];
+    if (Math.abs(x) > 1 || Math.abs(y) > 1 || z > 1) return null;
+    const u = x * 0.5 + 0.5;
+    const v = 0.5 - y * 0.5;
+    const behind = linearDepth(proj, z) - linearDepth(proj, sceneDepth(u, v));
+    if (behind > 0 && behind < ssrTightThickness(step)) {
+      const edge = Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE;
+      return { u, v, weight: Math.max(0, Math.min(1, edge)) * ssrStepWeight(i, reach) };
+    }
+  }
+  return null;
+};
+
+/**
+ * `water-ssr-contact` — samples along the reflected ray before the tight
+ * march's first step, as fractions of it. With `boat-waterline` the hull
+ * stands 0-16 cm on the water, and from the side the ray passes it within
+ * that first step (0.6 m + 2 cm per metre of distance): its first sample is
+ * already above the hull, which had no reflection (reports/gfx/hr4, sc1).
+ * The hull's mirror image covers the water out to about one first step in
+ * front of it, so the probes fill the step, not only its start.
+ */
+export const SSR_PROBE_FRACTIONS = [0.2, 0.4, 0.6, 0.8] as const;
+/** Water further from the camera than this does not probe: the hull is a few pixels there. */
+export const SSR_PROBE_MAX_M = 60;
+/** The slab behind the depth buffer a probe counts, for a first step: twice the spacing, at least the tight minimum. */
+export const ssrProbeThickness = (firstStep: number): number => ssrTightThickness(firstStep * 0.2);
+
+/**
+ * The probes, CPU twin of `ssrProbe`: the first that lands behind the depth
+ * buffer within its slab is the hit, at full weight but for the screen edge.
+ */
+export const ssrProbe = (
+  origin: Vec3,
+  dir: Vec3,
+  viewProj: Mat4,
+  proj: Mat4,
+  sceneDepth: (u: number, v: number) => number,
+  firstStep: number,
+): { u: number; v: number; weight: number } | null => {
+  const slab = ssrProbeThickness(firstStep);
+  for (const f of SSR_PROBE_FRACTIONS) {
+    const t = f * firstStep;
+    const q: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+    const c = mulPoint(viewProj, q);
+    if (c[3] <= 1e-4) return null;
+    const ndc = [c[0] / c[3], c[1] / c[3], c[2] / c[3]];
+    if (Math.abs(ndc[0]!) > 1 || Math.abs(ndc[1]!) > 1 || ndc[2]! > 1) return null;
+    const u = ndc[0]! * 0.5 + 0.5;
+    const v = 0.5 - ndc[1]! * 0.5;
+    const behind = linearDepth(proj, ndc[2]!) - linearDepth(proj, sceneDepth(u, v));
+    if (behind > 0 && behind < slab) {
+      const edge = Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE;
+      return { u, v, weight: Math.max(0, Math.min(1, edge)) };
+    }
+  }
+  return null;
+};
+
+/**
  * The shader twin. Needs `frame` (viewProj, proj) and the capture bound at
  * `ssrColour` / `ssrDepth`; `ssrHit(p, r)` returns (rgb, weight).
  */
@@ -157,6 +282,12 @@ const SSR_THICKNESS_M: f32 = ${SSR_THICKNESS_M.toFixed(3)};
 const SSR_EDGE_FADE: f32 = ${SSR_EDGE_FADE.toFixed(3)};
 const SSR_ORIGIN_GAP_M: f32 = ${SSR_ORIGIN_GAP_M.toFixed(3)};
 const SSR_MARCH_END_M: f32 = ${SSR_MARCH_END_M.toFixed(3)};
+const SSR_SIDE_EDGE_FADE: f32 = ${SSR_SIDE_EDGE_FADE.toFixed(3)};
+
+fn ssrEdge(uv: vec2<f32>) -> f32 {
+  let side = select(SSR_EDGE_FADE, SSR_SIDE_EDGE_FADE, WATER_SSR_SIDES);
+  return clamp(min(min(uv.x, 1.0 - uv.x) / side, min(uv.y, 1.0 - uv.y) / SSR_EDGE_FADE), 0.0, 1.0);
+}
 fn ssrLinearDepth(ndcDepth: f32) -> f32 {
   return frame.proj[3][2] / (ndcDepth + frame.proj[2][2]);
 }
@@ -207,13 +338,65 @@ fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
       // (~0 on a surface, large behind a thin object), faded, not cut.
       let thick = abs(at.z);
       if (thick < SSR_THICKNESS_M) {
-        let edge = min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y)) / SSR_EDGE_FADE;
+        let edge = ssrEdge(at.xy);
         let w = clamp(edge, 0.0, 1.0) * ssrFade(thick, tHit);
         return vec4<f32>(ssrColourAt(at.xy, size), w);
       }
     }
     prevT = t;
     prevBehind = s.z;
+  }
+  return vec4<f32>(0.0);
+}
+const SSR_TIGHT_PER_STEP: f32 = ${SSR_TIGHT_PER_STEP.toFixed(3)};
+const SSR_REACH_FADE_FROM: f32 = ${SSR_REACH_FADE_FROM.toFixed(3)};
+const SSR_TIGHT_MIN_M: f32 = ${SSR_TIGHT_MIN_M.toFixed(3)};
+const SSR_STEP_PER_M: f32 = ${SSR_STEP_PER_M.toFixed(3)};
+fn ssrFirstStep(camDist: f32) -> f32 {
+  return SSR_FIRST_STEP_M + camDist * SSR_STEP_PER_M;
+}
+// \`water-reflections\` — \`ssrHit\` with a slab of twice the step (\`ssrTightThickness\`),
+// from a first step that grows with the water's distance (\`ssrFirstStep\`).
+fn ssrHitTight(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
+  let size = vec2<f32>(textureDimensions(ssrDepth));
+  var t = 0.0;
+  var step = firstStep;
+  for (var i = 0u; i < SSR_STEPS; i = i + 1u) {
+    t = t + step;
+    let c = frame.viewProj * vec4<f32>(p + r * t, 1.0);
+    if (c.w <= 1e-4) { break; }
+    let ndc = c.xyz / c.w;
+    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0 || ndc.z > 1.0) { break; }
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
+    let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
+    if (behind > 0.0 && behind < max(step * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M)) {
+      let edge = ssrEdge(uv);
+      let w = clamp(edge, 0.0, 1.0) * select(1.0 - f32(i) / f32(SSR_STEPS), 1.0 - smoothstep(SSR_REACH_FADE_FROM, 1.0, f32(i + 1u) / f32(SSR_STEPS)), WATER_SSR_REACH);
+      return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, w);
+    }
+    step = step * SSR_GROWTH;
+  }
+  return vec4<f32>(0.0);
+}
+const SSR_PROBE_MAX_M: f32 = ${SSR_PROBE_MAX_M.toFixed(3)};
+// \`water-ssr-contact\` — samples within the tight march's first step (\`ssrProbe\`).
+fn ssrProbe(p: vec3<f32>, r: vec3<f32>, firstStep: f32) -> vec4<f32> {
+  let size = vec2<f32>(textureDimensions(ssrDepth));
+  let slab = max(firstStep * 0.2 * SSR_TIGHT_PER_STEP, SSR_TIGHT_MIN_M);
+  for (var i = 1u; i <= ${SSR_PROBE_FRACTIONS.length}u; i = i + 1u) {
+    let t = firstStep * 0.2 * f32(i);
+    let c = frame.viewProj * vec4<f32>(p + r * t, 1.0);
+    if (c.w <= 1e-4) { break; }
+    let ndc = c.xyz / c.w;
+    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0 || ndc.z > 1.0) { break; }
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
+    let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
+    if (behind > 0.0 && behind < slab) {
+      let edge = ssrEdge(uv);
+      return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, clamp(edge, 0.0, 1.0));
+    }
   }
   return vec4<f32>(0.0);
 }

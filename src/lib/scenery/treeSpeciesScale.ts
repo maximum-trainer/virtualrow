@@ -63,10 +63,10 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   'e10-italian-cypress': { modelHeightM: 15, targetHeightM: 15, jitterPct: 0.08 },
   // Pollarded willow — Salix spp. pollarded. Hedgerow / riverside stump,
   // 3–5 m with a bushy crown. Source: Woodland Trust (management form).
-  'e12-pollarded-willow': { modelHeightM: 3.7, targetHeightM: 4, jitterPct: 0.2 },
+  'e12-pollarded-willow': { modelHeightM: 5.2, targetHeightM: 4, jitterPct: 0.2 },
   // Palm (date palm stand-in) — Phoenix dactylifera / canariensis, 10–20 m.
   // Source: RHS.
-  'e15-palm': { modelHeightM: 11.1, targetHeightM: 15, jitterPct: 0.18 },
+  'e15-palm': { modelHeightM: 12.8, targetHeightM: 15, jitterPct: 0.18 },
   // European beech — Fagus sylvatica. Native broadleaf, 25–35 m.
   // Source: Woodland Trust.
   'e16-european-beech': { modelHeightM: 20.5, targetHeightM: 28, jitterPct: 0.18 },
@@ -86,6 +86,13 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   // Live oak — Quercus virginiana. Low spreading crown, 15–20 m.
   // Source: USDA PLANTS.
   'e27-live-oak': { modelHeightM: 12.1, targetHeightM: 18, jitterPct: 0.18 },
+  'e32-rain-tree': { modelHeightM: 18.4, targetHeightM: 18, jitterPct: 0.2 },
+  'e33-douglas-fir': { modelHeightM: 38.6, targetHeightM: 34, jitterPct: 0.2 },
+  'e37-norway-spruce': { modelHeightM: 29.7, targetHeightM: 27, jitterPct: 0.2 },
+  'e38-bald-cypress': { modelHeightM: 23.3, targetHeightM: 22, jitterPct: 0.2 },
+  'e34-river-red-gum': { modelHeightM: 23.3, targetHeightM: 24, jitterPct: 0.2 },
+  'e35-japanese-zelkova': { modelHeightM: 20.2, targetHeightM: 20, jitterPct: 0.18 },
+  'e36-umbrella-thorn': { modelHeightM: 9.9, targetHeightM: 10, jitterPct: 0.2 },
   // Mediterranean stone pine — Pinus pinea. Umbrella conifer, 15–25 m.
   // Source: RHS.
   'e28-mediterranean-stone-pine': { modelHeightM: 16.2, targetHeightM: 20, jitterPct: 0.18 },

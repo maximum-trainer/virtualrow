@@ -945,6 +945,11 @@ declare global {
       sampledAt: number;
     };
     /**
+     * What the selected route's map data still waits on (test seams only,
+     * `RoutesStore.mapDataPending`): the gfx lab starts the ride at 0.
+     */
+    __ROUTE_MAP_DATA_PENDING?: () => number;
+    /**
      * The selected route's headline numbers, for Playwright assertions.
      *
      * Exposed so an E2E test can check that what the card says and what the

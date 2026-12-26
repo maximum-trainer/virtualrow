@@ -37,6 +37,7 @@ type Rect = { left: number; top: number; right: number; bottom: number };
 type Span = { id: string; ceiling: number | null };
 type W = Window & {
   __ROWER3D_ROUTE?: { totalDistance: number; spans?: Span[] };
+  __ROWER3D_CAMERA?: { ceiling?: number | null };
   __ROWER3D_BOAT?: { distanceMeters: number; screenBounds?: Rect | null };
   __ROWER3D_SEEK_METERS?: (metres: number | null) => void;
   __ROWER3D_HOLD_FRAME?: (on: boolean) => void;
@@ -166,12 +167,21 @@ test('Scenario: the rower is shaded under a bridge', async ({ page }) => {
   test.slow();
   if (!(await start(page, 'chase'))) return;
   const route = await page.evaluate(() => (window as W).__ROWER3D_ROUTE);
-  const arches = (route?.spans ?? []).filter((s) => s.id === 'c01-bridge-arch-masonry');
-  expect(arches.length, 'the Charles arches are placed').toBeGreaterThan(0);
-  // The first arch is at 15% of the route (webgpu-bridge-traverse.spec.ts).
-  // Walk the boat through it a metre at a time; the darkest hull is where
-  // it sits in the deck's shadow.
-  const at = 0.15 * (route?.totalDistance ?? 0);
+  expect((route?.spans ?? []).some((s) => s.ceiling !== null), 'the course has a bridge').toBe(true);
+  // The demo's bridges are its real crossings (the invented arches at 15 %
+  // are gone, 34754171): row on until the chase camera is first under a
+  // deck, as webgpu-bridge-traverse.spec.ts does. Then walk the boat
+  // through it a metre at a time; the darkest hull is where it sits in
+  // the deck's shadow.
+  let under = -1;
+  for (let m = 0; m <= (route?.totalDistance ?? 0) && under < 0; m += 6) {
+    await page.evaluate((metres) => (window as W).__ROWER3D_SEEK_METERS?.(metres), m);
+    await forceRender(page);
+    const ceiling = await page.evaluate(() => (window as W).__ROWER3D_CAMERA?.ceiling);
+    if (ceiling !== null && ceiling !== undefined) under = m;
+  }
+  expect(under, 'the camera reaches a bridge').toBeGreaterThanOrEqual(0);
+  const at = under;
   let darkest = { metres: at, luma: Infinity };
   for (let m = at - 20; m <= at + 20; m += 1) {
     await seek(page, m);

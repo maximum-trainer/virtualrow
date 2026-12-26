@@ -12,6 +12,7 @@ import { keepClearHalfWidth } from '../../scenery/laneClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { RAMP_MODELS } from '../../scenery/bridgeRamps';
+import { visitNearSegments } from '../../scenery/courseIndex';
 
 /**
  * Same allowance as the placement property test (`clearanceProperty.test.ts`):
@@ -59,31 +60,54 @@ export const emptySceneryClearance = (): SceneryClearance => ({
   thresholdM: sceneryClearanceThreshold(),
 });
 
-/** Nearest point on the XZ polyline: distance to it and arc length to it. */
-export const nearestOnPolyline = (
-  points: readonly (readonly [number, number, number])[],
-  x: number,
-  z: number,
-): { distance: number; progress: number } => {
+type Polyline3 = readonly (readonly [number, number, number])[];
+
+/** Per centreline: its XZ points and the arc length to each, for `visitNearSegments`. */
+const flattened = new WeakMap<Polyline3, { xz: [number, number][]; walked: Float64Array }>();
+const flatten = (points: Polyline3): { xz: [number, number][]; walked: Float64Array } => {
+  const held = flattened.get(points);
+  if (held && held.xz.length === points.length && held.xz[0]?.[0] === points[0]?.[0] && held.xz.at(-1)?.[1] === points.at(-1)?.[2]) {
+    return held;
+  }
+  const xz = points.map((p): [number, number] => [p[0], p[2]]);
+  const walked = new Float64Array(points.length);
+  for (let i = 1; i < points.length; i += 1) {
+    const dx = xz[i]![0] - xz[i - 1]![0];
+    const dz = xz[i]![1] - xz[i - 1]![1];
+    walked[i] = walked[i - 1]! + Math.sqrt(dx * dx + dz * dz);
+  }
+  const fresh = { xz, walked };
+  flattened.set(points, fresh);
+  return fresh;
+};
+
+/**
+ * Nearest point on the XZ polyline: distance to it and arc length to it.
+ * Only the segments near (x, z) are measured (#729 FR6); the first strict
+ * minimum, as a scan of every segment finds it.
+ */
+export const nearestOnPolyline = (points: Polyline3, x: number, z: number): { distance: number; progress: number } => {
+  if (points.length === 1) return { distance: Math.hypot(x - points[0]![0], z - points[0]![2]), progress: 0 };
   let best = Infinity;
   let bestProgress = 0;
-  let walked = 0;
-  for (let i = 0; i + 1 < points.length; i += 1) {
-    const ax = points[i]![0];
-    const az = points[i]![2];
-    const dx = points[i + 1]![0] - ax;
-    const dz = points[i + 1]![2] - az;
+  let bestI = -1;
+  const { xz, walked } = flatten(points);
+  visitNearSegments(xz, x, z, (i) => {
+    if (i + 1 >= xz.length) return best;
+    const [ax, az] = xz[i]!;
+    const dx = xz[i + 1]![0] - ax;
+    const dz = xz[i + 1]![1] - az;
     const len2 = dx * dx + dz * dz;
     const len = Math.sqrt(len2);
     const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
     const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
-    if (d < best) {
+    if (d < best || (d === best && i < bestI)) {
       best = d;
-      bestProgress = walked + t * len;
+      bestI = i;
+      bestProgress = walked[i]! + t * len;
     }
-    walked += len;
-  }
-  if (points.length === 1) return { distance: Math.hypot(x - points[0]![0], z - points[0]![2]), progress: 0 };
+    return best;
+  });
   return { distance: best, progress: bestProgress };
 };
 

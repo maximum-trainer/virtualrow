@@ -125,6 +125,25 @@ export const vignette = (uv: readonly [number, number], strength = 0.4): number 
   return Math.max(0, falloff);
 };
 
+/** `highlight-hue` — where the brightest channel starts to be eased under 1. */
+export const HIGHLIGHT_KNEE = 0.8;
+
+/**
+ * `highlight-hue` — CPU twin of the composite shader's `highlightCompress`.
+ * The grading LUT clamps each channel to [0, 1], so a colour brighter than
+ * 1 clipped channel by channel toward white and lost its hue. Above the
+ * knee the brightest channel is eased toward 1 (never reaching it) and the
+ * others scaled with it, so the colour keeps its ratios.
+ */
+export const highlightCompress = (c: Vec3): Vec3 => {
+  const m = Math.max(c[0], c[1], c[2]);
+  if (m <= HIGHLIGHT_KNEE) return c;
+  const room = 1 - HIGHLIGHT_KNEE;
+  const eased = HIGHLIGHT_KNEE + room * (1 - Math.exp(-(m - HIGHLIGHT_KNEE) / room));
+  const k = eased / m;
+  return [c[0] * k, c[1] * k, c[2] * k];
+};
+
 /**
  * Full composite: scene colour + bloom (additive) → LUT → vignette → ACES.
  * Returns the final linear-after-tone-map RGB; the sRGB encode is the
@@ -135,12 +154,12 @@ export const composite = (
   bloom: Vec3,
   lut: Lut3D,
   uv: readonly [number, number],
-  opts: { bloomStrength?: number; vignetteStrength?: number } = {},
+  opts: { bloomStrength?: number; vignetteStrength?: number; highlightHue?: boolean } = {},
 ): Vec3 => {
   const bs = opts.bloomStrength ?? 0.08;
   const vs = opts.vignetteStrength ?? 0.4;
   const added: Vec3 = [scene[0] + bloom[0] * bs, scene[1] + bloom[1] * bs, scene[2] + bloom[2] * bs];
-  const graded = sampleLut(lut, added);
+  const graded = sampleLut(lut, opts.highlightHue === true ? highlightCompress(added) : added);
   const v = vignette(uv, vs);
   const dimmed: Vec3 = [graded[0] * v, graded[1] * v, graded[2] * v];
   return acesFilmic(dimmed);
@@ -211,6 +230,23 @@ export const EXPOSURE_METER_TOP = 0.4;
 export const EXPOSURE_KEY = 0.3;
 
 /**
+ * `water-body` — the key's scale with the natural water body. The metered
+ * region is 0.39-0.45x as bright with it (tone-mapped, reports/gfx/key1;
+ * auto-exposure off): the key was set on the old bright water, so the meter
+ * sat at its +0.7 EV clamp and washed the sky and banks out, and a lake,
+ * nearly all water below the horizon, read as white haze. Chosen on the
+ * frames (key2-3, keys-0.6/0.75): 0.44 and 0.6 made the river frames darker
+ * than the plain engine (dusk 65-83 against 120); 0.75 gives the lake the
+ * plain engine's clarity (top-band contrast 20.8 against 21.9; it was 12.7)
+ * and takes the river frames 10-20 % down from the milky lift.
+ */
+export const WATER_BODY_KEY_SCALE = 0.75;
+
+/** The metered key for these flags: scaled down with `water-body`. */
+export const exposureKeyFor = (graphics: { readonly 'water-body'?: boolean } | undefined): number =>
+  graphics?.['water-body'] === true ? EXPOSURE_KEY * WATER_BODY_KEY_SCALE : EXPOSURE_KEY;
+
+/**
  * FR2 — the multiplier auto-exposure applies for a metered average
  * luminance: `EXPOSURE_KEY` over it, clamped to ±0.7 EV.
  * Mirrors the composite shader.
@@ -237,11 +273,56 @@ export const adaptLogLuminance = (previous: number, measured: number, dt: number
  * `EXPOSURE_METER_TOP` (sky), and centre-weighted across the rest.
  * Mirrors `luminance.wgsl`.
  */
-export const meteringWeight = (uv: readonly [number, number]): number => {
-  if (uv[1] < EXPOSURE_METER_TOP) return 0;
+export const meteringWeight = (uv: readonly [number, number], top = EXPOSURE_METER_TOP, bottom = 1): number => {
+  if (uv[1] < top || uv[1] > bottom) return 0;
   const dx = (uv[0] - 0.5) * 2;
-  const dy = ((uv[1] - EXPOSURE_METER_TOP) / (1 - EXPOSURE_METER_TOP) - 0.5) * 2;
+  const dy = ((uv[1] - top) / Math.max(bottom - top, 1e-6) - 0.5) * 2;
   return Math.max(0.1, 1 - 0.5 * (dx * dx + dy * dy));
+};
+
+/**
+ * `meter-horizon` — the metered band as view angles above the horizon,
+ * degrees: from just below it (the banks and the far water, no sky) to the
+ * water well short of the boat. A portrait frame puts the horizon a
+ * quarter of the way down, where the fixed band (`EXPOSURE_METER_TOP`
+ * down) meters only the water under the camera: with `water-body` the
+ * exposure rose to its clamp and the sky blew out (reports/gfx/sky3).
+ * Lab mh2: [3, -25] darkened the phone frames 0.6 EV; this keeps them
+ * nearer the old brightness with a blue sky.
+ */
+export const METER_BAND_DEG: readonly [number, number] = [-1, -35];
+
+/**
+ * `meter-horizon` — the band of the frame (uv.y, 0 at the top) between the
+ * {@link METER_BAND_DEG} angles, straight ahead of the camera, clamped to
+ * the frame. Only where the horizon sits high in the frame, so the band
+ * starts above the fixed one: a landscape frame keeps the fixed band its
+ * exposure was tuned on (lab mh2: the canal shot washed out otherwise).
+ * Falls back to the fixed band too where the band is under a tenth of the
+ * frame tall (a camera looking straight down or up).
+ */
+export const meterBand = (viewProj: Float32Array, view: Float32Array, camPos: Float32Array): [number, number] => {
+  const fallback: [number, number] = [EXPOSURE_METER_TOP, 1];
+  // The camera looks down view-space −Z: its world forward is −(row 2).
+  const fx = -view[2]!;
+  const fz = -view[10]!;
+  const fl = Math.hypot(fx, fz);
+  if (fl < 1e-6) return fallback;
+  const uvAt = (deg: number): number | null => {
+    const a = deg * (Math.PI / 180);
+    const px = camPos[0]! + (fx / fl) * Math.cos(a) * 100;
+    const py = camPos[1]! + Math.sin(a) * 100;
+    const pz = camPos[2]! + (fz / fl) * Math.cos(a) * 100;
+    const m = viewProj;
+    const y = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!;
+    const w = m[3]! * px + m[7]! * py + m[11]! * pz + m[15]!;
+    if (w <= 1e-6) return null;
+    return Math.min(1, Math.max(0, 0.5 - 0.5 * (y / w)));
+  };
+  const top = uvAt(METER_BAND_DEG[0]);
+  const bottom = uvAt(METER_BAND_DEG[1]);
+  if (top === null || bottom === null || bottom - top < 0.1 || top >= EXPOSURE_METER_TOP) return fallback;
+  return [top, bottom];
 };
 
 /** FR3 — SSAO may darken a pixel by at most this share. */
@@ -315,3 +396,80 @@ export const fxaa = (img: (x: number, y: number) => Vec3, x: number, y: number):
   const lB = luma(rgbB);
   return lB < lMin || lB > lMax ? rgbA : rgbB;
 };
+
+/**
+ * `low-sun-lift` (docs/graphics-roadmap.md): stops of exposure added for a
+ * low sun on a tier that does not meter (`drawAutoExposure` off: basic to
+ * medium). A phone looks down at the river, and in a low sun the water body
+ * is near black there (reports/gfx/dark1); half the high tiers' metered lift
+ * fixed the golden view but flattened a midday sky (ae5), so it follows the
+ * sun: all of it from LOW_SUN_FULL_DEG down, none from LOW_SUN_NONE_DEG up.
+ */
+export const LOW_SUN_LIFT_EV = 0.35;
+const LOW_SUN_FULL_DEG = 10;
+const LOW_SUN_NONE_DEG = 35;
+
+/**
+ * `low-sun-lift` — the lift is weighted by the pixel's luminance (linear,
+ * before the tone curve): whole below `from`, none above `to`. A flat bias
+ * also pushed the bright golden sky into the curve's shoulder, where it went
+ * grey (reports/gfx/gl7). The CPU twin of the composite shader's lift.
+ */
+export const SHADOW_LIFT_KNEE = { from: 0.08, to: 0.3 } as const;
+
+export const shadowLiftScale = (luminance: number, stops: number): number => {
+  if (stops === 0) return 1;
+  const t = Math.min(Math.max((luminance - SHADOW_LIFT_KNEE.from) / (SHADOW_LIFT_KNEE.to - SHADOW_LIFT_KNEE.from), 0), 1);
+  const w = 1 - t * t * (3 - 2 * t);
+  return w === 0 ? 1 : 2 ** (stops * w);
+};
+
+/**
+ * `grade-contrast` — a power curve on luminance about middle grey, before
+ * the LUT and the tone curve: L' = PIVOT * (L / PIVOT)^(1 + k). The frames
+ * measured 1.1 sd under real photographs' RMS contrast (reports/gfx-reference,
+ * fl1), with colourfulness already on theirs, so the curve scales the three
+ * channels together and leaves the hue and saturation alone. The CPU twin of
+ * the composite shader's curve.
+ */
+export const GRADE_PIVOT = 0.18;
+
+export const gradeContrastScale = (luminance: number, strength: number): number => {
+  if (strength === 0 || !(luminance > 0)) return 1;
+  return (luminance / GRADE_PIVOT) ** strength;
+};
+
+/** `grade-contrast` — the curve's strength: 0.12 and 0.25 measured (lab gc1), 0.25 kept. */
+export const GRADE_CONTRAST = 0.25;
+
+export const gradeContrastFor = (graphics: { readonly 'grade-contrast'?: boolean } | undefined): number =>
+  graphics?.['grade-contrast'] === true ? GRADE_CONTRAST : 0;
+
+export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number => {
+  if (metered) return 0;
+  const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);
+  return LOW_SUN_LIFT_EV * (1 - x * x * (3 - 2 * x));
+};
+
+/** The bloom pyramid's shape (`bloomPyramid`). */
+export interface BloomPyramid {
+  /** The first level's size is the frame's over this. */
+  readonly firstDivisor: 2 | 4;
+  /** The first down-pass's tap offset, in source texels over 0.5. */
+  readonly firstTapScale: 1 | 2;
+  readonly levels: number;
+  /** Multiplies the bloom strength: every level adds a copy of the bright image. */
+  readonly strengthScale: number;
+}
+
+/**
+ * `bloom-quarter` — the pyramid from a quarter of the frame. The four taps of
+ * the first down-pass sit a texel out, so each bilinear tap averages a 2x2
+ * block and the four cover a 4x4 box: nothing is skipped. One level fewer
+ * leaves the smallest level the size it was, and the strength takes back the
+ * dropped level's copy. Without the flag, the half-resolution pyramid. Pure.
+ */
+export const bloomPyramid = (levels: number, quarter: boolean): BloomPyramid =>
+  quarter && levels > 2
+    ? { firstDivisor: 4, firstTapScale: 2, levels: levels - 1, strengthScale: levels / (levels - 1) }
+    : { firstDivisor: 2, firstTapScale: 1, levels, strengthScale: 1 };

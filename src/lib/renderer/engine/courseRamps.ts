@@ -9,6 +9,7 @@
  * scenery can keep off the ramps (FR6) as they keep off the water.
  */
 
+import type { TreeClimate } from '../../scenery/treeClimate';
 import { mat4, type Mat4 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
 import type { RouteCurve } from '../math/curve';
@@ -17,6 +18,7 @@ import { placeFurniture } from '../../scenery/courseFurniture';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
+  embankmentScrub,
   planBridgeRamps,
   rampFootprint,
   type RampPiece,
@@ -63,6 +65,10 @@ export interface CourseRampsInput {
   /** All of the course's water: a ramp stops short of it. */
   water: Pick<WaterFootprint, 'contains'>;
   placementsRegistry: RoutePlacementsRegistry;
+  /** `embankment-scrub` — scrub over each embankment's tall upper slope by the bridge. */
+  scrub?: boolean | undefined;
+  /** `regional-hedgerows` — the climate whose trees the scrub plants; none keeps the English mix. */
+  climate?: TreeClimate | undefined;
 }
 
 export interface CourseRamps {
@@ -147,6 +153,17 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       const list = instanceMats.get(piece.id) ?? [];
       list.push(rampPieceMatrix(piece));
       instanceMats.set(piece.id, list);
+    }
+  }
+  const planted = input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z), input.climate) : [];
+  if (planted.length > 0) {
+    for (const h of planted) {
+      const list = instanceMats.get(h.id) ?? [];
+      list.push(rampPieceMatrix({
+        id: h.id, role: 'embankment', position: h.position, rotationY: h.rotationY,
+        scaleX: h.scale, scaleY: h.scale, scaleZ: h.scale, shear: 0,
+      }));
+      instanceMats.set(h.id, list);
     }
   }
   return { plans, footprint: rampFootprint(plans), instanceMats };

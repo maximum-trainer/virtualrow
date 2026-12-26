@@ -21,7 +21,7 @@
 import type { Services } from '../ports';
 import type { WaterRoute } from '../types/index';
 import type { EnrichmentPhase, RouteEnrichmentData } from '../adapters/routeEnrichmentService';
-import { keepLandedLandscape, type Landscape } from '../adapters/landscapeService';
+import { keepLandedLandscape, publishLandscapeTelemetry, type Landscape } from '../adapters/landscapeService';
 import type { RownativeGeometryEvent } from '../adapters/rownativeService';
 import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
 import { defaultServices } from './services';
@@ -31,7 +31,7 @@ import { testSeamsEnabled } from '../deployEnv';
 
 // The bundled demo route, selected when nothing else resolves.
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
-import { deserializeLandscapeRecord, loadDemoLandscapeRecord } from '../adapters/demoRouteBundle';
+import { deserializeLandscapeRecord, loadDemoLandscapeRecord, loadDemoRouteEnrichmentInputs } from '../adapters/demoRouteBundle';
 import { coordinatesKey } from '../adapters/landscapeBundle';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
@@ -172,6 +172,20 @@ export class RoutesStore {
     this.#bundles = services.landscapeBundles;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
     this.#rownative?.onGeometryEvent?.((event) => this.#onGeometryEvent(event));
+    if (testSeamsEnabled()) window.__ROUTE_MAP_DATA_PENDING = () => this.mapDataPending();
+  }
+
+  /**
+   * What the selected route's map data still waits on: its line being traced,
+   * its enrichment loading, and the chunk streams of a long course (#1181).
+   * The gfx lab starts the ride at 0, so the scene attaches once with all of
+   * it; test mode does not rebuild when it lands late (#753 FR5).
+   */
+  mapDataPending(): number {
+    const id = this.selectedRoute?.id;
+    const tracing = id !== undefined && (this.#awaitingLine.has(id) || this.#rownative?.isTracing?.(id) === true);
+    const enriching = id !== undefined && this.routeEnrichmentLoading[id] === true;
+    return this.#chunkStreams + (tracing ? 1 : 0) + (enriching ? 1 : 0);
   }
 
   /**
@@ -334,18 +348,23 @@ export class RoutesStore {
     };
     const loading =
       route.id === DEMO_ROUTE_ID
-        ? loadDemoLandscapeRecord().then((record) => port.load(coordinates, { offline: true, record }))
+        ? Promise.all([loadDemoLandscapeRecord(), loadDemoRouteEnrichmentInputs(coordinates)]).then(([record, inputs]) =>
+            // The scenery file carries the parks a record baked before them lacks.
+            port.load(coordinates, { offline: true, record, ...(inputs ? { sceneryElements: inputs.scenery } : {}) }))
         : bundles && courseId
           ? bundles.load(courseId).then(({ bundle }) =>
               bundle?.landscape && bundle.coordinatesKey === coordinatesKey(coordinates)
-                ? load({ record: deserializeLandscapeRecord(bundle.landscape), bundled: true })
+                ? load({ record: deserializeLandscapeRecord(bundle.landscape), bundled: true, sceneryElements: bundle.scenery })
                 : load(),
             )
           : load();
     // A reload for a new line (the waterway walk) that gets nothing keeps the
     // landscape that landed, moved to the new line (keepLandedLandscape).
     void loading.then((landscape) => {
-      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: keepLandedLandscape(this.routeLandscapes[route.id], landscape) };
+      const kept = keepLandedLandscape(this.routeLandscapes[route.id], landscape);
+      // The service reported the empty answer; report what is kept and drawn.
+      if (kept !== landscape) publishLandscapeTelemetry(kept);
+      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: kept };
     });
   }
 
@@ -474,6 +493,7 @@ export class RoutesStore {
     const key = `${route.id}|${coordinatesKey(route.coordinates ?? [])}`;
     if (this.#streamed.has(key)) return;
     this.#streamed.add(key);
+    this.#countChunkStream(1);
     void bundles
       .load(courseId)
       .then(async ({ bundle }) => {
@@ -485,7 +505,14 @@ export class RoutesStore {
         if (this.#lineChanged(route, sent)) return;
         this.#hold(route, full, sent);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => this.#countChunkStream(-1));
+  }
+
+  /** Chunk streams still open, for {@link mapDataPending}. */
+  #chunkStreams = 0;
+  #countChunkStream(step: 1 | -1): void {
+    this.#chunkStreams += step;
   }
 
   /** The key of the line map data is read for: take it when the request is sent. */

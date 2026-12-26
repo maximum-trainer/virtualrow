@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { flushSync } from 'svelte';
 
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
-import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import type { WaterRoute } from '../lib/types/index';
 
@@ -591,13 +591,13 @@ describe('RoutesStore landscape', () => {
   // #1181 — a catalogue course's landscape from its pre-baked bundle.
   const withBundle = (bundleKey: string) => {
     const base = withLandscape([route('7', { coordinates: coords, source: 'rownative', externalId: '142' })]);
-    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 } };
+    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 }, scenery: [{ type: 'way', tags: { leisure: 'park' } }] };
     const bundles = { load: vi.fn(async () => ({ bundle, status: 'bundle' })), forget: vi.fn() };
-    return { ...base, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
+    return { ...base, bundle, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
   };
 
   it('loads a catalogue course from its bundle when it was baked from this line (#1181)', async () => {
-    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const { services, load, bundles, bundle } = withBundle(coordinatesKey(coords));
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
@@ -608,6 +608,8 @@ describe('RoutesStore landscape', () => {
       coords,
       expect.objectContaining({ bundled: true, record: expect.objectContaining({ key: 'k' }) }),
     );
+    // Its parks come from the bundle's scenery answer when the bake predates them.
+    expect(load).toHaveBeenCalledWith(coords, expect.objectContaining({ sceneryElements: bundle.scenery }));
   });
 
   it('loads live when the bundle was baked from another line (#1181)', async () => {
@@ -646,6 +648,81 @@ describe('RoutesStore landscape', () => {
     await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
     expect(loadAllChunks).toHaveBeenCalledTimes(1);
     expect(enrichRoute).toHaveBeenCalledTimes(2);
+  });
+
+  // The gfx lab waits for 0 before it starts the ride, so the scene attaches
+  // once with the course's whole map data (test mode does not rebuild, #753).
+  it('counts a chunk stream as map data pending until it closes', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    let release = (): void => undefined;
+    const loadAllChunks = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    const full = { source: 'bundle', bundleChunksPending: 0 };
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 }).mockResolvedValueOnce(full);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(loadAllChunks).toHaveBeenCalledTimes(1));
+    expect(store.mapDataPending()).toBe(1);
+    release();
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
+    expect(store.mapDataPending()).toBe(0);
+  });
+
+  it('closes a chunk stream that fails', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => { throw new Error('offline'); });
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 });
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(loadAllChunks).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(store.mapDataPending()).toBe(0));
+  });
+
+  it('counts the selected route\'s enrichment while it loads', async () => {
+    const { services } = withBundle(coordinatesKey(coords));
+    let finish = (_: unknown): void => undefined;
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    expect(store.mapDataPending()).toBe(0);
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(enrichRoute).toHaveBeenCalledTimes(1));
+    expect(store.mapDataPending()).toBe(1);
+    finish({ source: 'bundle' });
+    await vi.waitFor(() => expect(store.mapDataPending()).toBe(0));
+  });
+
+  it('counts a line still being traced, and publishes the count only under test seams', () => {
+    const { services } = withBundle(coordinatesKey(coords));
+    const withRownative = {
+      ...services,
+      rownativeService: { isTracing: vi.fn(() => true), geometrySettled: vi.fn(() => new Promise(() => undefined)) },
+    } as unknown as Services;
+    const win = window as unknown as { __ROUTE_MAP_DATA_PENDING?: () => number; __PLAYWRIGHT_TESTING?: boolean };
+    const published = (): (() => number) | undefined => win.__ROUTE_MAP_DATA_PENDING;
+    delete win.__ROUTE_MAP_DATA_PENDING;
+    new RoutesStore(withRownative);
+    expect(published()).toBeUndefined();
+    win.__PLAYWRIGHT_TESTING = true;
+    onTestFinished(() => {
+      delete win.__PLAYWRIGHT_TESTING;
+      delete win.__ROUTE_MAP_DATA_PENDING;
+    });
+    const store = new RoutesStore(withRownative);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]!);
+    expect(store.mapDataPending()).toBeGreaterThanOrEqual(1);
+    expect(published()?.()).toBe(store.mapDataPending());
   });
 
   it('streams nothing when no chunk is pending (#1181)', async () => {
@@ -713,6 +790,34 @@ describe('RoutesStore landscape', () => {
         coords,
         expect.objectContaining({ offline: true, record: expect.objectContaining({ key: 'k' }) }),
       );
+    } finally {
+      globalThis.fetch = realFetch;
+      resetDemoRouteBundleCache();
+    }
+  });
+
+  it('hands the demo landscape the parks of its scenery file', async () => {
+    resetDemoRouteBundleCache();
+    const key = demoCoordinatesKey(coords);
+    const park = { type: 'way', tags: { leisure: 'park' } };
+    const files: Record<string, unknown> = {
+      landscape: { key: 'k' },
+      scenery: { coordinatesKey: key, elements: [park] },
+      water: { coordinatesKey: key, elements: [] },
+      elevation: { coordinatesKey: key, elevation: coords.map(() => 0) },
+    };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      const name = Object.keys(files).find((f) => String(url).includes(`-${f}.json`) || String(url).includes(`osm-${f}.json`))!;
+      return { ok: true, status: 200, json: async () => files[name] };
+    }) as unknown as typeof fetch;
+    try {
+      const demo = withLandscape([route('1', { coordinates: coords })]);
+      const demoStore = new RoutesStore(demo.services);
+      demoStore.load();
+      demoStore.selectRoute(demoStore.routes[0]!);
+      await vi.waitFor(() => expect(demo.load).toHaveBeenCalled());
+      expect(demo.load).toHaveBeenCalledWith(coords, expect.objectContaining({ offline: true, sceneryElements: [park] }));
     } finally {
       globalThis.fetch = realFetch;
       resetDemoRouteBundleCache();

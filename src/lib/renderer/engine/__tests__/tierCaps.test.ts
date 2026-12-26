@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MAX_GHOST_SLOTS } from '../../../ui/ghostSlotsStore';
-import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
+import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor, withWaterSsr } from '../tierCaps';
+import { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } from '../../../scene/graphicsFeatures';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
 // place rather than drifting between the implementation and the test.
@@ -36,10 +40,12 @@ const basic = {
   panoramaWidth: 0,
   panoramaHeight: 0,
   rippleGridSize: 0,
+  waterSpectrumSize: 128,
   shoreFieldSize: 0,
   maxBuildingsPerSegment: 0,
   maxBuildingsPerKm: 0,
   maxSkylineInstances: 0,
+  maxRoofForms: 1,
   maxLandmarks: 0,
   fleetCount: 0,
   castFleetShadows: false,
@@ -82,10 +88,12 @@ const low = {
   panoramaWidth: 0,
   panoramaHeight: 0,
   rippleGridSize: 0,
+  waterSpectrumSize: 128,
   shoreFieldSize: 512,
   maxBuildingsPerSegment: 8,
   maxBuildingsPerKm: 160,
   maxSkylineInstances: 20,
+  maxRoofForms: 2,
   maxLandmarks: 6,
   fleetCount: 2,
   castFleetShadows: false,
@@ -128,10 +136,12 @@ const medium = {
   panoramaWidth: 1024,
   panoramaHeight: 128,
   rippleGridSize: 128,
+  waterSpectrumSize: 128,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 16,
   maxBuildingsPerKm: 320,
   maxSkylineInstances: 40,
+  maxRoofForms: 2,
   maxLandmarks: 12,
   fleetCount: 4,
   castFleetShadows: true,
@@ -174,10 +184,12 @@ const high = {
   panoramaWidth: 2048,
   panoramaHeight: 256,
   rippleGridSize: 256,
+  waterSpectrumSize: 256,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 32,
   maxBuildingsPerKm: 640,
   maxSkylineInstances: 60,
+  maxRoofForms: Infinity,
   maxLandmarks: 20,
   fleetCount: 6,
   castFleetShadows: true,
@@ -220,10 +232,12 @@ const extraHigh = {
   panoramaWidth: 2048,
   panoramaHeight: 256,
   rippleGridSize: 256,
+  waterSpectrumSize: 256,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 64,
   maxBuildingsPerKm: 1280,
   maxSkylineInstances: 80,
+  maxRoofForms: Infinity,
   maxLandmarks: 30,
   fleetCount: 8,
   castFleetShadows: true,
@@ -384,5 +398,51 @@ describe('resolvedTier (#1149)', () => {
     expect(resolvedTier('basic')).toBe('basic');
     expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
     expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
+  });
+});
+
+// `low-clouds` (docs/graphics-roadmap.md phase 1): the low tier's sky was a
+// flat grey; the cloud deck is one full-screen triangle (0.07 ms, pass1).
+describe('cloudsDrawn (low-clouds)', () => {
+  it('follows the tier without the flag', async () => {
+    const { cloudsDrawn } = await import('../tierCaps');
+    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
+      expect(cloudsDrawn(tier, undefined)).toBe(tierCapsFor(tier).drawClouds);
+      expect(cloudsDrawn(tier, { 'low-clouds': false })).toBe(tierCapsFor(tier).drawClouds);
+    }
+  });
+
+  it('adds the deck on low with the flag, never on basic', async () => {
+    const { cloudsDrawn } = await import('../tierCaps');
+    expect(cloudsDrawn('low', { 'low-clouds': true })).toBe(true);
+    expect(cloudsDrawn('basic', { 'low-clouds': true })).toBe(false);
+    expect(cloudsDrawn('medium', { 'low-clouds': true })).toBe(true);
+  });
+});
+
+// `water-ssr-low` — the low tiers' water reflects only the sky: the bank,
+// bridges and buildings leave no trace in it (reports/gfx/all1 phone-chase-low).
+describe('withWaterSsr', () => {
+  it('turns the screen-space reflections on for every tier while the flag is on', () => {
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'water-ssr-low').flags;
+    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
+      expect(withWaterSsr(tierCapsFor(tier), on).drawWaterSsr).toBe(true);
+    }
+  });
+
+  it('is applied alike in renderTargets and the scene, so the capture texture can be sampled', () => {
+    // renderTargets gives the SSR target TEXTURE_BINDING only when its caps draw
+    // SSR; a scene that drew SSR with targets that did not would fail validation.
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    for (const file of ['../renderTargets.ts', '../rideScene.ts']) {
+      expect(fs.readFileSync(path.join(dir, file), 'utf8')).toContain('withWaterSsr(tierCapsFor(opts.tier), opts.graphicsFeatures)');
+    }
+  });
+
+  it('leaves the tier as it is with the flag off', () => {
+    for (const tier of ['basic', 'low', 'medium']) {
+      expect(withWaterSsr(tierCapsFor(tier), DEFAULT_GRAPHICS_FEATURES)).toBe(tierCapsFor(tier));
+      expect(withWaterSsr(tierCapsFor(tier), undefined)).toBe(tierCapsFor(tier));
+    }
   });
 });

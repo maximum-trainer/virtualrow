@@ -82,6 +82,13 @@ describe('#1323 planCourseRamps', () => {
     expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
   });
 
+  it('embankment-scrub: adds the upper-slope scrub as kit instances only when asked', () => {
+    const alone = planCourseRamps(input({ scrub: true })).instanceMats.get('e09-alder-scrub')!;
+    expect(alone.length).toBeGreaterThan(4);
+    for (const m of alone) expect(Math.abs(m[12]!)).toBeGreaterThanOrEqual(HALF_WIDTH);
+    expect(planCourseRamps(input()).instanceMats.has('e09-alder-scrub')).toBe(false);
+  });
+
   it('carries the crossing’s mapped approach through to the plan', () => {
     const ramps = planCourseRamps(input({
       opts: {

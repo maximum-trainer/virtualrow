@@ -220,7 +220,7 @@ export const packFrameUniforms = (
  *  20  sunDiscColour.rgb              exposureBias (read by postFx, not WGSL)
  *  24  cloudTint.rgb                  cloudCover
  *  28  waterTint.rgb                  fogDensityScale (applied to frame.fog)
- *  32  mist: density, bandTop, 0, 0   (#1133 FR3 ground mist)
+ *  32  mist: density, bandTop, 0, skyChroma (#1133 FR3 ground mist; `sky-chroma`)
  */
 export const LIGHTING_UNIFORMS_FLOATS = 36;
 export const LIGHTING_UNIFORMS_BYTES = LIGHTING_UNIFORMS_FLOATS * 4;
@@ -243,9 +243,13 @@ export const defaultLightingUniformBuffer = (device: GPUDevice): GPUBuffer => {
   return buffer;
 };
 
+/** `sky-chroma` — the switch rides in the mist row's free fourth lane (mist.w). */
+export const LIGHTING_SKY_CHROMA_LANE = 35;
+
 export const packFrameLighting = (
   l: FrameLighting,
   out = new Float32Array(LIGHTING_UNIFORMS_FLOATS),
+  skyChroma = false,
 ): Float32Array => {
   const put = (offset: number, rgb: readonly number[], w: number): void => {
     out[offset] = rgb[0]!;
@@ -261,6 +265,6 @@ export const packFrameLighting = (
   put(20, l.sunDiscColour, l.exposureBias);
   put(24, l.cloudTint, l.cloudCover);
   put(28, l.waterTint, l.fogDensityScale);
-  put(32, [l.mistDensity, MIST_BAND_TOP_M, 0], 0);
+  put(32, [l.mistDensity, MIST_BAND_TOP_M, 0], skyChroma ? 1 : 0);
   return out;
 };
