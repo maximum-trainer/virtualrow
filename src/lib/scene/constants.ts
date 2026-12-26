@@ -162,6 +162,7 @@ export const LAKE_VERTEX_CAP: Readonly<Record<PerformanceMode, number>> = {
   medium: 512,
   high: 1024,
   'extra-high': 2048,
+  ultra: 4096,
 };
 /** Metres of bank either side of the water. */
 export const RIVERBANK_WIDTH = 60;

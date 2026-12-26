@@ -25,7 +25,7 @@ describe('GraphicsQualityStore (#542 port of useGraphicsQuality)', () => {
     expect(hintFor('medium')).toMatch(/^Shadows/);
   });
 
-  it('offers auto plus the five tiers (#455 FR6)', () => {
+  it('offers auto plus every tier, ultra at the top (#455 FR6)', () => {
     expect(GRAPHICS_QUALITY_OPTIONS.map((o) => o.value)).toEqual([
       'auto',
       'basic',
@@ -33,7 +33,12 @@ describe('GraphicsQualityStore (#542 port of useGraphicsQuality)', () => {
       'medium',
       'high',
       'extra-high',
+      'ultra',
     ]);
+  });
+
+  it('keeps a stored ultra choice', () => {
+    expect(migrateLegacyQuality('ultra')).toBe('ultra');
   });
 
   it('migrates the legacy three-tier values on read (#455 D3)', () => {

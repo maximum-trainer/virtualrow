@@ -18,6 +18,7 @@ import { expect, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import type { PerformanceMode } from '../../../src/lib/domain/performanceTier';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // playwright/tests/helpers -> playwright/mock-bluetooth.js
@@ -122,7 +123,7 @@ type RideWindow = Window & typeof globalThis & {
   __ROWER3D_FORCE_RENDER?: () => void;
   __ROWER3D_FORCE_DEVICE_LOST?: () => void;
   __VIRTUALROW_WEBGPU_HEALTH?: RideHealth;
-  __VIRTUALROW_PERFORMANCE_MODE?: 'basic' | 'low' | 'medium' | 'high' | 'extra-high' | 'auto';
+  __VIRTUALROW_PERFORMANCE_MODE?: PerformanceMode | 'auto';
   __GPU_PROBE?: GpuProbe;
 };
 
@@ -131,7 +132,7 @@ type RideWindow = Window & typeof globalThis & {
  * so this must run as an init script (before navigation). */
 export async function pinTier(
   page: Page,
-  tier: 'basic' | 'low' | 'medium' | 'high' | 'extra-high',
+  tier: PerformanceMode,
 ): Promise<void> {
   await page.addInitScript((t) => {
     (window as RideWindow).__VIRTUALROW_PERFORMANCE_MODE = t;

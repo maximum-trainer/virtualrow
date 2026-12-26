@@ -35,7 +35,7 @@ describe('auto tier store (#1187 FR5, FR6)', () => {
   });
 
   it('ignores junk in storage', () => {
-    localStorage.setItem(AUTO_TIER_STORAGE_KEY, '{"tier":"ultra","storedAt":0}');
+    localStorage.setItem(AUTO_TIER_STORAGE_KEY, '{"tier":"hyper","storedAt":0}');
     expect(readAutoTier(1)).toBeNull();
     localStorage.setItem(AUTO_TIER_STORAGE_KEY, 'not json');
     expect(readAutoTier(1)).toBeNull();

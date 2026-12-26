@@ -27,6 +27,9 @@ const TIERS: Record<PerformanceTier, ShadowTierConfig> = {
   medium: { cascades: 3, atlasSize: 1024, farCascadeCadence: true },
   high: { cascades: 3, atlasSize: 2048, farCascadeCadence: true },
   'extra-high': { cascades: 4, atlasSize: 2048, farCascadeCadence: false },
+  // Twice the texels a side: sharper shadow edges on a big screen. Over
+  // SwiftShader's 2048 limit, so CI never draws `ultra`.
+  ultra: { cascades: 4, atlasSize: 4096, farCascadeCadence: false },
 };
 
 export const DEFAULT_TIER: PerformanceTier = 'medium';

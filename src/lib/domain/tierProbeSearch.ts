@@ -18,7 +18,14 @@
  * Pure: the ride page owns the state and the scene rebuilds.
  */
 
-export const PROBE_TIERS = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+import type { PerformanceMode } from './performanceTier';
+
+/**
+ * The tiers auto may settle on. `ultra` is left out on purpose: it is for a
+ * rower who chose it, and a probe that fits it on a quiet loading screen
+ * would hand a heavier row to someone who never asked for one.
+ */
+export const PROBE_TIERS = ['basic', 'low', 'medium', 'high', 'extra-high'] as const satisfies readonly PerformanceMode[];
 export type ProbeTier = (typeof PROBE_TIERS)[number];
 
 /** One candidate's warm-up cost. `p95Ms` is null when the GPU could not be timed. */

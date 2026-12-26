@@ -133,6 +133,7 @@ const SPROUT_FAR_METRES: Readonly<Record<PerformanceMode, number>> = {
   medium: 60,
   high: 100,
   'extra-high': 160,
+  ultra: 220,
 };
 
 export const sproutWindowFor = (tier?: string): { near: number; far: number } => ({
@@ -156,6 +157,7 @@ const FOG_DISTANCE_SCALE: Readonly<Record<PerformanceMode, number>> = {
   medium: 1.0,
   high: 0.7,
   'extra-high': 0.5,
+  ultra: 0.4,
 };
 
 export const fogDistanceScaleFor = (tier?: string): number => FOG_DISTANCE_SCALE[isPerformanceMode(tier) ? tier : 'medium'];
