@@ -115,6 +115,16 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
   180-day limit (`LANDSCAPE_BUNDLE_MAX_AGE_DAYS`). The run log prints the plan,
   and every course left out is in the shard report as `skipped` with its
   reason. `force` re-bakes everything in catalogue order.
+- **Thursday 00:15 UTC, Route of the week** (#1654 FR2): the run asks the
+  production Worker (`GET /api/route-of-the-week`, repo variable
+  `VITE_API_BASE_URL`) for next week's course, revealed from Thursday 00:00
+  UTC, and re-bakes only that course with `force`. It goes live on Sunday
+  00:00 UTC, so an outage has three days of daily runs to recover. With no
+  Worker or no course named, the run bakes nothing.
+- **Never a downgrade** (#1654): after every bake,
+  `scripts/route-of-the-week-bake.mjs keep-complete` drops a new bundle that
+  lacks a layer (water, landscape, elevation) the published one has, so an
+  outage mid-bake leaves the published bundle in place.
 - **On a catalogue change** (#1327 FR2): a push to `main` that changes
   `public/assets/rownative/rownative-index.json` bakes exactly the courses it
   added or edited (`scripts/landscape-catalogue-diff.mjs`), without waiting
