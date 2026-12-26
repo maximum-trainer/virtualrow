@@ -10,7 +10,8 @@
  *                     still *receive* via `sampleShadow`).
  */
 
-import { DEFAULT_TIER, KNOWN_TIERS, type PerformanceTier } from './shadowConfig';
+import { isPerformanceMode, tierBelow } from '../../domain/performanceTier';
+import { DEFAULT_TIER, type PerformanceTier } from './shadowConfig';
 import type { AntialiasMode } from './msaa';
 
 export interface BuildingTierCaps {
@@ -451,17 +452,11 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
   },
 };
 
-export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => {
-  if (tier && (KNOWN_TIERS as readonly string[]).includes(tier)) {
-    return CAPS[tier as PerformanceTier];
-  }
-  return CAPS[DEFAULT_TIER];
-};
+/** #1149 — the tier a scene draws at: a known tier as given, else the default. */
+export const resolvedTier = (tier: string | undefined): PerformanceTier => (isPerformanceMode(tier) ? tier : DEFAULT_TIER);
 
-/**
- * #732: chromatic aberration is off at every tier; a reviewer turns it on
- * with `window.__VIRTUALROW_CHROMATIC_ABERRATION = true` before the ride starts.
- */
+export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => CAPS[resolvedTier(tier)];
+
 /**
  * `low-clouds` (docs/graphics-roadmap.md phase 1) — the cloud deck on the
  * low tier too: its sky was a flat grey. One full-screen triangle with two
@@ -470,6 +465,10 @@ export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => {
 export const cloudsDrawn = (tier: string | undefined, graphics: { readonly 'low-clouds'?: boolean } | undefined): boolean =>
   tierCapsFor(tier).drawClouds || (graphics?.['low-clouds'] === true && resolvedTier(tier) === 'low');
 
+/**
+ * #732: chromatic aberration is off at every tier; a reviewer turns it on
+ * with `window.__VIRTUALROW_CHROMATIC_ABERRATION = true` before the ride starts.
+ */
 export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChromaticAberration'>): boolean =>
   caps.drawChromaticAberration ||
   !!(globalThis as unknown as { window?: { __VIRTUALROW_CHROMATIC_ABERRATION?: boolean } }).window
@@ -479,14 +478,7 @@ export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChr
  * #1187 — whether there is a tier below this one for the GPU governor to ask the
  * next row for. An unknown tier reads as the default, as {@link tierCapsFor} does.
  */
-/** #1149 — the tier a scene draws at: a known tier as given, else the default. */
-export const resolvedTier = (tier: string | undefined): PerformanceTier =>
-  tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier) ? (tier as PerformanceTier) : DEFAULT_TIER;
-
-export const hasLowerTier = (tier: string | undefined): boolean => {
-  const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
-  return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
-};
+export const hasLowerTier = (tier: string | undefined): boolean => tierBelow(resolvedTier(tier)) !== null;
 
 /**
  * `water-ssr-low` — the tier's caps with the water's screen-space reflections

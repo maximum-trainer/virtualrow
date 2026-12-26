@@ -28,6 +28,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
 import type { Mat4 } from '../math/mat4';
 import type { FrameUniforms } from './frameGraph';
 import { DEFAULT_FRAME_LIGHTING, MIST_BAND_TOP_M, type FrameLighting } from '../plan/conditionsLighting';
@@ -126,21 +127,18 @@ export const packSproutUniforms = (
  * fill in from `far` out to the fog. Solid rendering stays cheap: at ~1k
  * instances per pool × ~60 tri/tree that's ~60k tris, well inside the
  * engine's per-frame budget on Intel Gen-9. */
-export const sproutWindowFor = (tier?: string): { near: number; far: number } => {
-  switch (tier) {
-    case 'basic':
-      return { near: 0, far: 24 };
-    case 'low':
-      return { near: 0, far: 40 };
-    case 'high':
-      return { near: 0, far: 100 };
-    case 'extra-high':
-      return { near: 0, far: 160 };
-    case 'medium':
-    default:
-      return { near: 0, far: 60 };
-  }
+const SPROUT_FAR_METRES: Readonly<Record<PerformanceMode, number>> = {
+  basic: 24,
+  low: 40,
+  medium: 60,
+  high: 100,
+  'extra-high': 160,
 };
+
+export const sproutWindowFor = (tier?: string): { near: number; far: number } => ({
+  near: 0,
+  far: SPROUT_FAR_METRES[isPerformanceMode(tier) ? tier : 'medium'],
+});
 
 /** Per-tier multiplier on the exponential fog density (#596 follow-up).
  * The fog model is `density = fog.x + fog.y * worldDist`, so scaling both
@@ -152,21 +150,15 @@ export const sproutWindowFor = (tier?: string): { near: number; far: number } =>
  * the curtain in so the shorter window ends in fog rather than a hard pop.
  * Medium / undefined is the unscaled baseline (1.0) so a single-tier caller
  * keeps today's look. Monotonic-decreasing with tier. */
-export const fogDistanceScaleFor = (tier?: string): number => {
-  switch (tier) {
-    case 'basic':
-      return 1.6;
-    case 'low':
-      return 1.3;
-    case 'high':
-      return 0.7;
-    case 'extra-high':
-      return 0.5;
-    case 'medium':
-    default:
-      return 1.0;
-  }
+const FOG_DISTANCE_SCALE: Readonly<Record<PerformanceMode, number>> = {
+  basic: 1.6,
+  low: 1.3,
+  medium: 1.0,
+  high: 0.7,
+  'extra-high': 0.5,
 };
+
+export const fogDistanceScaleFor = (tier?: string): number => FOG_DISTANCE_SCALE[isPerformanceMode(tier) ? tier : 'medium'];
 
 export const packFrameUniforms = (
   frame: FrameUniforms,

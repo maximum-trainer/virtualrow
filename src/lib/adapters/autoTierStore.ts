@@ -7,14 +7,13 @@
  * left quality on `auto`. Kept per browser like the old probe cache, and
  * forgotten after 30 days so a driver update or a new GPU gets re-measured.
  */
-import type { PerformanceMode } from '../scene/constants';
+import { TIER_LABELS, isPerformanceMode, tierBelow, type PerformanceMode } from '../domain/performanceTier';
 
 export const AUTO_TIER_STORAGE_KEY = 'virtualrow:auto-tier:v1';
 export const AUTO_TIER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type AutoTierSource = 'governor' | 'probe';
 
-const ORDER: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
 
 interface Stored {
   tier: PerformanceMode;
@@ -22,8 +21,6 @@ interface Stored {
   storedAt: number;
 }
 
-const isTier = (v: unknown): v is PerformanceMode =>
-  typeof v === 'string' && (ORDER as readonly string[]).includes(v);
 
 export const readAutoTier = (now: number = Date.now()): PerformanceMode | null => {
   try {
@@ -31,7 +28,7 @@ export const readAutoTier = (now: number = Date.now()): PerformanceMode | null =
     const raw = localStorage.getItem(AUTO_TIER_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Stored> | null;
-    if (!parsed || !isTier(parsed.tier) || typeof parsed.storedAt !== 'number') return null;
+    if (!parsed || !isPerformanceMode(parsed.tier) || typeof parsed.storedAt !== 'number') return null;
     if (now - parsed.storedAt > AUTO_TIER_TTL_MS) return null;
     return parsed.tier;
   } catch {
@@ -51,8 +48,7 @@ export const writeAutoTier = (tier: PerformanceMode, source: AutoTierSource, now
 
 /** The governor's tier step: one below the tier the row ran at, never below `basic`. */
 export const demoteAutoTier = (from: PerformanceMode, now: number = Date.now()): void => {
-  const i = ORDER.indexOf(from);
-  writeAutoTier(ORDER[Math.max(0, i - 1)] ?? 'basic', 'governor', now);
+  writeAutoTier(tierBelow(from) ?? from, 'governor', now);
 };
 
 /** #1603 FR1 — the stored entry, with how it was arrived at, or null when Auto has nothing measured. */
@@ -76,13 +72,6 @@ export const readAutoTierEntry = (now: number = Date.now()): AutoTierEntry | nul
   }
 };
 
-const TIER_NAMES: Record<PerformanceMode, string> = {
-  basic: 'Basic',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  'extra-high': 'Extra High',
-};
 
 /**
  * #1603 FR1 — what the Graphics settings say under Auto: the tier it picked,
@@ -90,7 +79,7 @@ const TIER_NAMES: Record<PerformanceMode, string> = {
  */
 export const autoTierStatus = (entry: AutoTierEntry | null): string => {
   if (!entry) return 'Auto (checks this device on your next row)';
-  const name = TIER_NAMES[entry.tier];
+  const name = TIER_LABELS[entry.tier];
   return entry.source === 'governor' ? `Auto (now: ${name}, lowered to keep rows smooth)` : `Auto (now: ${name})`;
 };
 

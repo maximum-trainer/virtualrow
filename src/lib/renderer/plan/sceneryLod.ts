@@ -11,7 +11,7 @@
  * `lod0_hq`, everything else draws LOD0. Not every model has every rung; the
  * caller passes `availableRungs` and gets back a rung that is actually loaded.
  */
-import type { PerformanceMode } from '../../scene/constants';
+import { tierAtLeast, type PerformanceMode } from '../../domain/performanceTier';
 
 /** #727 FR4 — metres from the eye beyond which a cell draws LOD1. */
 export const SCENERY_LOD1_METRES = 120;
@@ -52,7 +52,7 @@ export type SceneryLodRung = 'lod0_hq' | 'lod0' | 'lod1';
  * once the HQ rung carried authored detail worth the cost and the `high`
  * budget was raised to hold it (see `RENDER_BUDGET`).
  */
-const HQ_TIERS: ReadonlySet<PerformanceMode> = new Set<PerformanceMode>(['high', 'extra-high']);
+const HQ_FLOOR: PerformanceMode = 'high';
 
 /**
  * The rung the scenery pass draws for a cell at `distanceM` from the eye.
@@ -71,7 +71,7 @@ export const pickSceneryLod = (
   }
   if (
     distanceM < SCENERY_LOD0_HQ_METRES &&
-    HQ_TIERS.has(tier) &&
+    tierAtLeast(tier, HQ_FLOOR) &&
     availableRungs.has('lod0_hq')
   ) {
     return 'lod0_hq';

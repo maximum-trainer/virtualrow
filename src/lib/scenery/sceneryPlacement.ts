@@ -14,6 +14,7 @@
  * rotation for a fixed route + seed.
  */
 
+import type { PerformanceMode } from '../domain/performanceTier';
 import { bankReliefRamp } from '../renderer/plan/bankRelief';
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
@@ -131,7 +132,7 @@ export const pick = (ids: SceneryModelId[], seed: number): SceneryModelId | null
   ids.length === 0 ? null : ids[Math.floor(seededRandom(seed) * ids.length)]!;
 
 /** Mirror of `src/lib/scene/sceneryPlacement.ts`'s `SCENERY_BUDGET`. */
-export type PerformanceMode = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
+export type { PerformanceMode };
 const SCENERY_BUDGET: Record<PerformanceMode, number> = {
   basic: 0.4, low: 0.5, medium: 0.7, high: 0.85, 'extra-high': 1,
 };

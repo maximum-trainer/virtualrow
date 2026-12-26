@@ -14,7 +14,7 @@
 // over as the DEFAULT for both axes on first boot.
 // ============================================================================
 
-import type { PerformanceMode } from '../scene/constants';
+import { isPerformanceMode, type PerformanceMode } from '../domain/performanceTier';
 
 /** The rower's graphics-quality choice: `auto`, or one of the five tiers. */
 export type GraphicsQuality = 'auto' | PerformanceMode;
@@ -39,12 +39,7 @@ export const GRAPHICS_QUALITY_OPTIONS: ReadonlyArray<{
 ];
 
 export const isGraphicsQuality = (value: unknown): value is GraphicsQuality =>
-  value === 'auto' ||
-  value === 'basic' ||
-  value === 'low' ||
-  value === 'medium' ||
-  value === 'high' ||
-  value === 'extra-high';
+  value === 'auto' || isPerformanceMode(value);
 
 /**
  * #455 D3 / FR5 storage migration.

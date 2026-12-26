@@ -10,6 +10,7 @@
  * last fifth of its distance (`sceneryMesh.wgsl`), so nothing pops.
  */
 
+import { isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import { silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { WOODLAND_BLOCK_IDS } from '../../scenery/woodlandBlockPlan';
@@ -126,18 +127,16 @@ export const sceneryCastsShadowFor = (id: string): boolean =>
  * #1184 FR7 — the View distance setting scales how far trees draw: × 0.6 on
  * basic / low, × 1 on medium (and unset), × 1.4 on high / extra-high.
  */
-export const viewDistanceScaleFor = (distanceTier?: string): number => {
-  switch (distanceTier) {
-    case 'basic':
-    case 'low':
-      return 0.6;
-    case 'high':
-    case 'extra-high':
-      return 1.4;
-    default:
-      return 1;
-  }
+const VIEW_DISTANCE_SCALE: Readonly<Record<PerformanceMode, number>> = {
+  basic: 0.6,
+  low: 0.6,
+  medium: 1,
+  high: 1.4,
+  'extra-high': 1.4,
 };
+
+export const viewDistanceScaleFor = (distanceTier?: string): number =>
+  isPerformanceMode(distanceTier) ? VIEW_DISTANCE_SCALE[distanceTier] : 1;
 
 /** #1184 FR1 — the share of the mesh distance over which a near tree cross-fades into its far rung (the shader's last fifth). */
 export const TREE_CROSSFADE_SHARE = 0.2;
