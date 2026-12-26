@@ -6,12 +6,10 @@
  * 2048 limit SwiftShader supports in CI.
  */
 
-export type PerformanceTier =
-  | 'basic'
-  | 'low'
-  | 'medium'
-  | 'high'
-  | 'extra-high';
+import { ALL_PERFORMANCE_MODES, isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
+
+/** The engine's name for a rendering tier: the same five tiers. */
+export type PerformanceTier = PerformanceMode;
 
 export interface ShadowTierConfig {
   cascades: number;
@@ -34,16 +32,7 @@ const TIERS: Record<PerformanceTier, ShadowTierConfig> = {
 export const DEFAULT_TIER: PerformanceTier = 'medium';
 
 export const shadowConfigFor = (tier: string | undefined): ShadowTierConfig => {
-  if (tier && tier in TIERS) {
-    return TIERS[tier as PerformanceTier];
-  }
-  return TIERS[DEFAULT_TIER];
+  return TIERS[isPerformanceMode(tier) ? tier : DEFAULT_TIER];
 };
 
-export const KNOWN_TIERS: readonly PerformanceTier[] = [
-  'basic',
-  'low',
-  'medium',
-  'high',
-  'extra-high',
-];
+export const KNOWN_TIERS: readonly PerformanceTier[] = ALL_PERFORMANCE_MODES;

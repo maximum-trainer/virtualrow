@@ -9,11 +9,19 @@
  * pre-#542 copy so the two engines can't drift. The predicate shape (medium+,
  * default on) matches the pre-#542 scene's Phase 2 state.
  */
-import type { PerformanceMode } from '../../scenery/sceneryPlacement';
+import type { PerformanceMode } from '../../domain/performanceTier';
+
+/** The biome tint's strength per tier; 0 where the tier runs no shader grass. */
+const SHADER_GRASS_STRENGTH: Readonly<Record<PerformanceMode, number>> = {
+  basic: 0,
+  low: 0,
+  medium: 0.6,
+  high: 0.85,
+  'extra-high': 1,
+};
 
 /** Which tiers run the biome-density grass contribution at all. */
-export const drawsShaderGrass = (mode: PerformanceMode): boolean =>
-  mode === 'medium' || mode === 'high' || mode === 'extra-high';
+export const drawsShaderGrass = (mode: PerformanceMode): boolean => SHADER_GRASS_STRENGTH[mode] > 0;
 
 /**
  * Whether this tier actually mounts shader grass right now. True unless the
@@ -36,11 +44,5 @@ export const isShaderGrassEnabled = (mode: PerformanceMode): boolean => {
  * `densityScale`.
  */
 export const shaderGrassStrengthFor = (mode: PerformanceMode): number => {
-  if (!isShaderGrassEnabled(mode)) return 0;
-  switch (mode) {
-    case 'medium': return 0.6;
-    case 'high': return 0.85;
-    case 'extra-high': return 1;
-    default: return 0;
-  }
+  return isShaderGrassEnabled(mode) ? SHADER_GRASS_STRENGTH[mode] : 0;
 };

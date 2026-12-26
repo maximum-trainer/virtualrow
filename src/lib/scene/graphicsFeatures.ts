@@ -26,7 +26,7 @@
  * left to right; unknown names are reported and change nothing.
  */
 
-import type { PerformanceMode } from './constants';
+import { isPerformanceMode, tierRank, type PerformanceMode } from '../domain/performanceTier';
 
 export type GraphicsFeatureStatus = 'experimental' | 'ready';
 
@@ -878,16 +878,13 @@ export const formatGraphicsFeatureSpec = (flags: GraphicsFeatureFlags): string =
 export const enabledGraphicsFeatures = (flags: GraphicsFeatureFlags): GraphicsFeature[] =>
   GRAPHICS_FEATURE_IDS.filter((id) => flags[id]);
 
-const TIER_ORDER: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
-
-const tierRank = (tier: string | undefined): number => TIER_ORDER.findIndex((t) => t === tier);
 
 /**
  * The defaults for a quality tier: each `ready` feature whose `minTier` is at
  * or below it. An unknown or missing tier gets no features.
  */
 export const graphicsFeaturesForTier = (tier: string | undefined): GraphicsFeatureFlags => {
-  const rank = tierRank(tier);
+  const rank = isPerformanceMode(tier) ? tierRank(tier) : -1;
   const flags: Record<string, boolean> = {};
   for (const id of GRAPHICS_FEATURE_IDS) {
     const info = GRAPHICS_FEATURES[id];
