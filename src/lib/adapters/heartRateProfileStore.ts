@@ -65,6 +65,14 @@ export class HeartRateProfileStore {
     return this.loaded;
   }
 
+  /**
+   * Resolves once the stored copy has been read and every change made so far
+   * is sealed and written (or dropped, with no key).
+   */
+  whenSaved(): Promise<void> {
+    return this.loaded.then(() => this.writes);
+  }
+
   /** Change part of the profile; the result is cleaned before it is kept. */
   set(change: Partial<HeartRateProfile>): void {
     this.changedLocally = true;
