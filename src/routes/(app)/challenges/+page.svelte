@@ -12,10 +12,15 @@
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import { getServices } from '$lib/ui/servicesContext';
   import { paceOf, type Challenge, type ChallengeResult } from '$lib/adapters/challengesService';
+  import RouteOfTheWeekCard from '$lib/ui/RouteOfTheWeekCard.svelte';
+  import { RouteOfTheWeekService, type RouteOfTheWeekWeek } from '$lib/adapters/routeOfTheWeekService';
+  import { authService } from '$lib/adapters/authService';
 
   const services = getServices();
   const routes = getRoutesStore();
   const ride = getRideSession();
+  // #1654 — VirtualRow's own weekly challenge, read from the Worker.
+  const routeOfTheWeek = new RouteOfTheWeekService({ getAccessToken: () => authService.getAccessToken() });
 
   /**
    * AC3.1 / AC3.2 / AC3.3 — "Row this course" imports the course the
@@ -24,7 +29,7 @@
    * next to the card; the rest of the challenge stays readable (AC3.3).
    * The window is never a gate on rowing (AC3.4): we don't check it here.
    */
-  async function selectCourseFor(challenge: Challenge): Promise<boolean> {
+  async function selectCourseFor(challenge: Pick<Challenge, 'courseId'>): Promise<boolean> {
     const existing = services.routeService.findRouteByRownativeId(challenge.courseId);
     if (existing) {
       routes.selectRoute(existing);
@@ -80,6 +85,19 @@
     if (ok) void goto(`${base}/`);
     return ok;
   }
+
+  /** #1654 FR8 — "Row it": a free row of this week's course (no ghost, no rownative standing). */
+  async function rowRouteOfTheWeek(week: RouteOfTheWeekWeek): Promise<boolean> {
+    ride.ghostChoice = { kind: 'none' };
+    ride.challengeInProgress = null;
+    const ok = await selectCourseFor({ courseId: week.routeId });
+    if (ok) void goto(`${base}/`);
+    return ok;
+  }
 </script>
 
-<ChallengesList onRowChallenge={rowChallenge} onRaceResult={raceResult} />
+<ChallengesList onRowChallenge={rowChallenge} onRaceResult={raceResult}>
+  {#snippet lead()}
+    <RouteOfTheWeekCard service={routeOfTheWeek} onRow={rowRouteOfTheWeek} />
+  {/snippet}
+</ChallengesList>

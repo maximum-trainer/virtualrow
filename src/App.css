@@ -749,6 +749,13 @@ body {
   color: var(--color-status-hard-text);
 }
 
+/* #1654 FR9 — this week's Route of the week. */
+.badge-rotw {
+  background: #1d3a66;
+  color: #cfe3ff;
+  font-weight: 600;
+}
+
 .route-item .badge-source {
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);

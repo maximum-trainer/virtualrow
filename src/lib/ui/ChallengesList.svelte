@@ -21,7 +21,7 @@
     request.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { getServices } from './servicesContext';
   import {
     isRaceable,
@@ -44,9 +44,11 @@
       challenge: Challenge,
       result: ChallengeResult,
     ) => Promise<boolean> | boolean | void;
+    /** #1654 FR8 — pinned above the rownative list (the Route of the week card). */
+    lead?: Snippet;
   }
 
-  let { onRowChallenge, onRaceResult }: Props = $props();
+  let { onRowChallenge, onRaceResult, lead }: Props = $props();
 
   /** Which card currently reports "the mirror lacks this course" (AC3.3). */
   let missingCourseFor: string | null = $state(null);
@@ -129,6 +131,8 @@
       Browse rownative Speed Orders. Row the course — your time is yours, nothing is submitted.
     </p>
   </header>
+
+  {@render lead?.()}
 
   <nav class="challenges__filters" aria-label="Challenge filter">
     {#each FILTERS as filter (filter.key)}
