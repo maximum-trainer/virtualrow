@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
 import { composePlacementsForRoute, type ComposedPlacement } from '../lib/scenery/placementsForRoute';
 import { parseRoutePlacements } from '../lib/scenery/routePlacements';
-import { venueOfCourse, type VenueAnchor } from '../lib/scenery/routeVenues';
+import { projectOntoCurve, venueOfCourse, type VenueAnchor } from '../lib/scenery/routeVenues';
 import { latLngToMeters } from '../lib/utils/geoUtils';
 import { routeCurvePoints } from '../lib/utils/routeWorldCurve';
 
@@ -109,14 +109,18 @@ describe('tier-r kits per route variation (real courses)', () => {
           expect(anchor, `${p.modelId} is not one of venue's anchors`).toBeDefined();
           const m = latLngToMeters(anchor!.lat, anchor!.lng, coords[0]!.lat, coords[0]!.lng);
           const at = worldOf(p, curvePoints);
+          // A kit up to END_SLACK_M past an end is pinned to that end, so it
+          // moves by its overshoot (#1567: course 150 is only 223 m long, and
+          // a riprap bank 38 m past its finish stands at the finish).
+          const overshoot = Math.abs(projectOntoCurve({ x: m.x, z: -m.y }, curvePoints)?.overshoot ?? 0);
           if (anchor!.kind === 'span') {
             // A bridge sits on the line; its anchor is within the span reach of it.
-            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(80);
+            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(80 + overshoot);
           } else {
             // Exact on a straight stretch; a kit in the outer wedge of a bend
             // projects onto the vertex, which moves it by a share of its
             // distance from the line (8 m for Donahue, 83 m out, on course 99).
-            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(Math.max(5, 0.15 * anchor!.authoredLateralMeters));
+            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(Math.max(5, 0.15 * anchor!.authoredLateralMeters) + overshoot);
           }
         }
       });
