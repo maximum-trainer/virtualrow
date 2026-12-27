@@ -122,6 +122,18 @@ export const maxFramesInFlight = (win: unknown = globalThis.window): number => {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : MAX_FRAMES_IN_FLIGHT;
 };
 
+/**
+ * Test seam (gfx lab): `window.__ROWER3D_SKIP_PASSES = ['water', ...]` leaves
+ * those passes out of every frame, to see which pass draws a stray shape.
+ * Read each frame, test seams only; production never skips.
+ */
+export const SKIP_PASSES_KEY = '__ROWER3D_SKIP_PASSES';
+export const skipsPass = (win: unknown, name: string): boolean => {
+  if (!testSeamsEnabled(win) || typeof win !== 'object' || win === null) return false;
+  const v: unknown = Reflect.get(win, SKIP_PASSES_KEY);
+  return Array.isArray(v) && v.includes(name);
+};
+
 export interface FrameGraph {
   readonly passes: readonly Pass[];
   /**
@@ -201,8 +213,12 @@ export const createFrameGraph = (
       // #584 AC3: stamp the GPU clock before the first pass and after the last,
       // so the resolved delta is the whole frame's GPU time.
       timer?.writeBegin(encoder, swapView);
+      const win = globalThis.window;
       for (const pass of passes) {
+        if (skipsPass(win, pass.name)) continue;
         pass.encode(ctx);
+        // Gfx lab: per-pass timing stamps after each pass (off for a rower).
+        if (timer?.perPass) timer.writeMark(encoder, swapView, pass.name);
       }
       timer?.writeEnd(encoder, swapView);
       timer?.resolve(encoder);

@@ -15,7 +15,7 @@ import {
   queryTagKeys,
 } from '../../scripts/osmLocal/overpassLocal';
 import { regionsFromIndex, smallestRegionFor } from '../../scripts/osmLocal/geofabrikRegions';
-import { LocalOsmSource, OSM_FILTER_EXPRESSIONS } from '../../scripts/osmLocal/localOsmSource';
+import { LocalOsmSource, courseBounds, courseGatePoints, OSM_FILTER_EXPRESSIONS } from '../../scripts/osmLocal/localOsmSource';
 import { buildOverpassSceneryQuery, buildOverpassWaterQuery } from '../lib/adapters/routeEnrichmentService';
 import { buildBuiltFootprintQuery, buildBuiltLandmarkQuery, buildLandCoverQuery } from '../lib/adapters/landscapeService';
 import { buildWaterQueryForBox } from '../lib/adapters/overpassWaterCache';
@@ -267,6 +267,40 @@ describe('LocalOsmSource failures', () => {
   });
 });
 
+// Course 179: the waterway walk was the region's first query, so its 180 s
+// budget ran out waiting on Scotland's 582 s download and the course baked
+// as a straight gate chain. The bake now loads the course's area first.
+describe('LocalOsmSource.prepare', () => {
+  it('loads the area once, ahead, so the queries that follow read it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'osm-local-prepare-'));
+    try {
+      const calls: string[] = [];
+      const opl = ['n6 v1 x-71.0004 y42.0', 'n7 v1 x-70.9996 y42.0', 'w101 v1 Tbridge=yes,highway=residential Nn6,n7'].join('\n');
+      const source = new LocalOsmSource({
+        cacheDir: dir,
+        indexUrl: 'https://geofabrik.test/index-v1.json',
+        fetchImpl: async (input) =>
+          String(input).endsWith('index-v1.json')
+            ? new Response(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { id: 'test/region', urls: { pbf: 'https://geofabrik.test/region.osm.pbf' } }, geometry: { type: 'Polygon', coordinates: [[[-72, 41], [-70, 41], [-70, 46], [-72, 46], [-72, 41]]] } }] }), { status: 200 })
+            : new Response('pbf', { status: 200 }),
+        run: async (_command, args) => {
+          calls.push(args[0]!);
+          const out = args[args.indexOf('-o') + 1]!;
+          writeFileSync(out, args[0] === 'cat' ? opl : 'pbf');
+        },
+        log: () => undefined,
+      });
+      expect(await source.prepare(courseBounds(course, 1_000))).toBe('test/region');
+      expect(calls).toEqual(['tags-filter', 'extract', 'cat']);
+      const answer = await source.answer(buildOverpassSceneryQuery(course));
+      expect(ids(answer.elements)).toContain('way/101');
+      expect(calls).toHaveLength(3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 // The whole path with the real osmium: a tiny region file served as the Geofabrik download.
 const hasOsmium = (() => {
   try {
@@ -318,4 +352,26 @@ describe.skipIf(!hasOsmium)('LocalOsmSource with osmium', () => {
     expect(requested.filter((u) => u.endsWith('.pbf'))).toHaveLength(1);
     expect(logs.filter((l) => l.includes('nodes,'))).toHaveLength(1);
   }, 60_000);
+});
+
+describe('courseGatePoints', () => {
+  it('reads every gate point of a rownative course file', () => {
+    const raw = JSON.stringify({ id: 179, polygons: [{ name: 'Start', points: [{ lat: 55.9, lon: -4.5 }, { lat: 55.91, lon: -4.51 }] }, { name: 'Finish', points: [{ lat: 55.8, lon: -4.3 }] }] });
+    expect(courseGatePoints(raw)).toEqual([{ lat: 55.9, lng: -4.5 }, { lat: 55.91, lng: -4.51 }, { lat: 55.8, lng: -4.3 }]);
+  });
+
+  it('is empty for a file it cannot read', () => {
+    expect(courseGatePoints('not json')).toEqual([]);
+    expect(courseGatePoints('{"polygons":[{"points":[{"lat":"x"}]}]}')).toEqual([]);
+  });
+});
+
+describe('courseBounds', () => {
+  it('is the box around the course, widened by the margin', () => {
+    const b = courseBounds([{ lat: 55.9, lng: -4.5 }, { lat: 55.8, lng: -4.3 }], 1_000);
+    expect(b.south).toBeCloseTo(55.8 - 1_000 / 111_320, 6);
+    expect(b.north).toBeCloseTo(55.9 + 1_000 / 111_320, 6);
+    expect(b.west).toBeLessThan(-4.5);
+    expect(b.east).toBeGreaterThan(-4.3);
+  });
 });

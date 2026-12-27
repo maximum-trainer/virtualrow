@@ -46,8 +46,8 @@ const countFor = (km: number, mode: PerformanceMode): number => {
 };
 
 describe('station spacing (#725 FR1)', () => {
-  it('is 60 / 45 / 35 / 28 / 22 m from basic to extra-high', () => {
-    expect(STATION_SPACING_METRES).toEqual({ basic: 60, low: 45, medium: 35, high: 28, 'extra-high': 22 });
+  it('is 60 / 45 / 35 / 28 / 22 / 18 m from basic to ultra', () => {
+    expect(STATION_SPACING_METRES).toEqual({ basic: 60, low: 45, medium: 35, high: 28, 'extra-high': 22, ultra: 18 });
     expect(stationSpacingFor('medium')).toBe(35);
   });
 

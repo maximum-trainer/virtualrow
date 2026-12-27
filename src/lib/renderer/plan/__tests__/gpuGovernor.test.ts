@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  DETAIL_SHED_SCALE,
   GOVERNOR_SETTLE_MS,
   PROBE_MS,
   GOVERNOR_WINDOW_MS,
@@ -458,5 +459,91 @@ describe('CPU overload drops a tier through the governor (#1149 FR5)', () => {
     const t = run(g, 0, GOVERNOR_SETTLE_MS + 9_000, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).end;
     g.beginRow(t);
     expect(run(g, t, 9_500, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).actions).toEqual([]);
+  });
+});
+
+// `governor-detail` — before the picture softens, small ground detail (scrub,
+// flower patches, boulders) is drawn to a shorter distance: the planted
+// slopes by a bridge cost 0.2 ms on the laptop and more on a phone.
+describe('GPU-time governor: shedding ground detail (governor-detail)', () => {
+  it('draws detail to its full distance until a step is needed, and only when asked', () => {
+    const off = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(off.detailScale).toBe(1);
+    expect(run(off, 0, 60_000, heavy).actions.map((a) => a.action)).not.toContain('shed-detail');
+    expect(off.detailScale).toBe(1);
+    const on = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    run(on, 0, 60_000, light);
+    expect(on.detailScale).toBe(1);
+  });
+
+  it('sheds detail first, then steps down as before: scale, scale, cascade, tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    const { actions } = run(g, 0, 80_000, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['shed-detail', 'scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.steps).toBe(5);
+  });
+
+  it('the detail step does not hold back the scale step a window', () => {
+    // The detail limit comes in no faster than the boat (27 s for 125 m in a
+    // real ride), so a 5 s window could never judge it: an over-budget frame
+    // gets its scale step at the next evaluation, not a window later.
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    const { actions } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 500, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['shed-detail', 'scale-down']);
+    expect(actions[1]!.at - actions[0]!.at).toBeLessThan(500);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.renderScale).toBe(0.85);
+  });
+
+  it('the render scale steps down when it would without governor-detail (a boat at rest sheds no detail)', () => {
+    const at = (canShedDetail: boolean): number => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail });
+      const first = run(g, 0, 20_000, heavy).actions.find((a) => a.action === 'scale-down');
+      return first!.at;
+    };
+    expect(at(true) - at(false)).toBeLessThan(500);
+  });
+
+  it('gives the scale back before the detail between rows, one step a row', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canShedDetail: true });
+    // Two steps, a quarter second apart; the heavy frames end inside the next settle.
+    let t = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 400, heavy).end;
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.renderScale).toBe(0.85);
+    const roomy = { dtMs: 16.7, gpuMs: 4, cpuMs: 2 };
+    t = run(g, t, 20_000, roomy).end;
+    g.beginRow(t);
+    expect(g.renderScale).toBe(1);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    t = run(g, t, 20_000, roomy).end;
+    g.beginRow(t);
+    expect(g.detailScale).toBe(1);
+  });
+
+  it('holds the shed detail between rows when the last row was near its budget', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canShedDetail: true });
+    const { end } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS, heavy);
+    const after = run(g, end, 20_000, { dtMs: 16.7, gpuMs: 12, cpuMs: 3 });
+    g.beginRow(after.end);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+  });
+
+  it('law: the detail scale is always full or shed, and never comes back mid-row', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 1, max: 60, noNaN: true }), { minLength: 50, maxLength: 400 }), (gpu) => {
+        const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+        let t = 0;
+        let shed = false;
+        for (const gpuMs of gpu) {
+          t += 50;
+          g.sample({ nowMs: t, dtMs: 16.7, gpuMs, cpuMs: 2 });
+          expect([1, DETAIL_SHED_SCALE]).toContain(g.detailScale);
+          if (shed) expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+          shed = g.detailScale !== 1;
+        }
+      }),
+      { numRuns: 60 },
+    );
   });
 });

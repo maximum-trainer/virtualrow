@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 // @ts-expect-error — build scripts, plain ESM with no types.
-import { ROLE_CAPPED_BIOMES } from '../../scripts/snap-scenery-palette.mjs';
+import { ROLE_CAPPED_BIOMES, keepsColourByRole, kitBiomeOf } from '../../scripts/snap-scenery-palette.mjs';
 // @ts-expect-error — build scripts, plain ESM with no types.
 import { NON_TREE_IDS } from '../../scripts/tag-leaf-materials.mjs';
 
@@ -26,6 +26,20 @@ const ROOT = path.resolve(__dirname, '../..');
 const SCENERY = path.join(ROOT, 'public/assets/scenery');
 const BOAT = path.join(ROOT, 'public/assets/boat');
 const PALETTE = path.join(SCENERY, 'palette.json');
+/**
+ * Kit models served from outside `scenery/`: the flag-gated variants under
+ * `backdrop/`, the building sets under `buildings/`, the card trees under
+ * `flora/tree-cards/`. Moving a model into another folder must not take it
+ * out of its biome's rules, so each is held to the biome its kit id names.
+ */
+const VARIANT_ROOTS = ['backdrop', 'buildings', 'flora/tree-cards'].map((d) => path.join(ROOT, 'public/assets', d));
+const variantFiles = (): { file: string; biome: string }[] =>
+  VARIANT_ROOTS.flatMap((dir) => walk(dir))
+    .map((file) => ({ file, biome: (kitBiomeOf as (f: string) => string | null)(file) ?? '' }))
+    .filter((v) => v.biome !== '');
+/** A leaf card: a leaf part drawn through the card atlas. Its colour is the crown's leaf tone, not a swatch. */
+const isLeafCard = (m: GltfMaterial): boolean => /^leaf:/.test(m.name ?? '') && m.pbrMetallicRoughness?.baseColorTexture !== undefined;
+const keepsByRole = keepsColourByRole as (name: string | undefined) => boolean;
 
 interface Swatch {
   readonly linear: readonly number[];
@@ -216,5 +230,68 @@ describe('scenery palette conformance (#1132 FR5)', () => {
       }
     }
     expect(bad.slice(0, 10)).toEqual([]);
+  });
+});
+
+describe('kit models served from outside scenery/ keep their biome rules', () => {
+  const nearestDeltaE = (biome: string, colour: readonly number[]): number => {
+    const entry = palette.biomes[biome];
+    if (!entry) return Infinity;
+    const lab = rgbLinearToLab(asVec3(colour.map((v) => Math.max(0, Math.min(1, v)))));
+    return Math.min(...entry.swatches.map((sw) => deltaE76(lab, rgbLinearToLab(asVec3(sw.linear)))));
+  };
+
+  it('finds the variants, each with the biome its kit id names', () => {
+    const found = variantFiles();
+    expect(found.length).toBeGreaterThan(400);
+    expect(new Set(found.map((v) => v.biome))).toEqual(new Set(['tier-a', 'tier-c', 'tier-d-osm', 'tier-e', 'tier-f']));
+  });
+
+  it('every colour but a tree part is within ΔE 3 of its biome palette', () => {
+    const misses: string[] = [];
+    for (const { file, biome } of variantFiles()) {
+      for (const [i, m] of (readGltfJson(fs.readFileSync(file))?.materials ?? []).entries()) {
+        const f = m.pbrMetallicRoughness?.baseColorFactor;
+        // Tree parts keep their species colours by role, as tier-e's do (Dan, 12-12).
+        if (!Array.isArray(f) || f.length < 3 || keepsByRole(m.name)) continue;
+        const de = nearestDeltaE(biome, f);
+        if (de > palette.deltaE) misses.push(`${path.relative(ROOT, file)} material[${i}] ${m.name ?? ''} ΔE ${de.toFixed(2)} (biome '${biome}')`);
+      }
+    }
+    expect(misses, 'run node scripts/snap-scenery-palette.mjs').toEqual([]);
+  });
+
+  it('a tier-f model carries no texture wherever it is served from, but for its leaf cards (#1132 FR3)', () => {
+    // The rule keeps halftone off the hills. A leaf card is foliage: the
+    // tree lines' cards (`treeline-cards`, `woodhill-cards`) draw their
+    // leaves through the card atlas, and nothing else may.
+    const textured: string[] = [];
+    for (const { file, biome } of variantFiles()) {
+      if (biome !== 'tier-f') continue;
+      for (const m of readGltfJson(fs.readFileSync(file))?.materials ?? []) {
+        if (m.pbrMetallicRoughness?.baseColorTexture && !isLeafCard(m)) textured.push(`${path.relative(ROOT, file)} ${m.name ?? ''}`);
+      }
+    }
+    expect(textured).toEqual([]);
+  });
+
+  it('their metalness is binary and dielectric roughness is in [0.4, 1] (#1132 guide)', () => {
+    const bad: string[] = [];
+    for (const { file } of variantFiles()) {
+      for (const m of readGltfJson(fs.readFileSync(file))?.materials ?? []) {
+        const pbr = m.pbrMetallicRoughness ?? {};
+        const metal = pbr.metallicFactor;
+        const rough = pbr.roughnessFactor ?? 1;
+        if (metal !== 0 && metal !== 1) bad.push(`${path.relative(ROOT, file)} ${m.name ?? ''} metallic ${String(metal)}`);
+        else if (metal === 0 && (rough < 0.4 || rough > 1)) bad.push(`${path.relative(ROOT, file)} ${m.name ?? ''} roughness ${rough}`);
+      }
+    }
+    expect(bad.slice(0, 10)).toEqual([]);
+  });
+
+  it('the leaf-card exception covers only textured leaf parts', () => {
+    expect(isLeafCard({ name: 'leaf:treeline-0', pbrMetallicRoughness: { baseColorTexture: {} } })).toBe(true);
+    expect(isLeafCard({ name: 'leaf:core', pbrMetallicRoughness: {} })).toBe(false);
+    expect(isLeafCard({ name: 'mat_0', pbrMetallicRoughness: { baseColorTexture: {} } })).toBe(false);
   });
 });

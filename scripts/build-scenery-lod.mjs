@@ -30,6 +30,15 @@ const SCENERY = path.join(ROOT, 'public', 'assets', 'scenery');
 
 /** Models above this many triangles get an LOD1 (#727 FR4). */
 export const LOD_MIN_TRIANGLES = 1500;
+/**
+ * The bank-side figures are built from parts (head, torso, two arms, thighs
+ * and shins), each under 1,500 triangles, so a whole figure drew ~7,700 at
+ * every distance: 7-10 % of the kit's triangles on the phone shots (tri5).
+ * Their parts get an LOD1 from 600; `lod-by-size` then switches a limb early.
+ */
+export const LOD_MIN_TRIANGLES_FIGURE = 600;
+/** The triangle count above which a model gets an LOD1. */
+export const lodMinTrianglesFor = (id) => (/^w\d\d-figure-/.test(id) ? LOD_MIN_TRIANGLES_FIGURE : LOD_MIN_TRIANGLES);
 /** LOD1 keeps at most this share of LOD0's triangles. */
 export const LOD_MAX_SHARE = 0.35;
 /** Bounding box movement LOD1 may show, as a share of the largest extent. */
@@ -82,6 +91,8 @@ const modelsUnder = (dir) =>
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
+  // `--only=<id prefix>`: rebuild just those models' LOD1s, leaving the rest of the kit's files untouched.
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length);
   await MeshoptDecoder.ready;
   await MeshoptEncoder.ready;
   await MeshoptSimplifier.ready;
@@ -93,6 +104,7 @@ async function main() {
   const declined = [];
   for (const file of modelsUnder(SCENERY)) {
     const id = path.basename(file, '.glb');
+    if (only && !id.startsWith(only)) continue;
     const lodFile = file.replace(/\.glb$/, LOD_SUFFIX);
     const authored = path.join(AUTHORED_LOD1, `${id}.glb`);
     if (fs.existsSync(authored)) {
@@ -108,7 +120,7 @@ async function main() {
     }
     const source = await io.read(file);
     const triangles = trianglesIn(source);
-    if (triangles <= LOD_MIN_TRIANGLES) {
+    if (triangles <= lodMinTrianglesFor(id)) {
       if (fs.existsSync(lodFile) && !dryRun) fs.rmSync(lodFile);
       continue;
     }
@@ -160,7 +172,7 @@ async function main() {
   console.log(`\n${kept.length} LOD1 models written.${declined.length ? ` No LOD1 for: ${declined.join(', ')}` : ''}`);
 
   // #916 FR1 — LOD1s go through NodeIO too, which re-inlines the bark bytes.
-  if (!dryRun) {
+  if (!dryRun && !only) {
     console.log('\nExternalising tier-E bark textures:');
     externaliseTierEBark();
   }

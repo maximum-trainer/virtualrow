@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANK_COLUMNS, BANK_SUNK_METRES, buildBankStrips, indexUpload } from '../bankStrip';
+import { BANK_COLUMNS, BANK_LIFT_METRES, BANK_SUNK_METRES, buildBankStrips, LIP_SETBACK_METRES, indexUpload } from '../bankStrip';
 import { buildWaterStrip } from '../waterStrip';
 import { routeWaterFootprint, withLakes } from '../waterFootprint';
 import { RouteCurve } from '../../math/curve';
@@ -238,5 +238,42 @@ describe('biome weights per bank (#725 FR5)', () => {
     expect(biomes[marsh]).toBeCloseTo(1);
     expect(biomes[(verts - 1) * BANK_BIOME_WEIGHTS + fields]).toBeCloseTo(1);
     expect(biomes[(verts - 1) * BANK_BIOME_WEIGHTS + marsh]).toBe(0);
+  });
+});
+
+// `bank-lip` — the bank's shore edge gets a short face down into the water:
+// the water mirrors it as a dark line, where the ray under the lifted bank's
+// lip found only sky (a pale kerb along the shore near the camera).
+describe('bank-lip', () => {
+  const straight = (lipMetres?: number) =>
+    buildBankStrips({ divisions: 2, length: 20, waterHalfWidth: 10, bankWidth: 60, footprint: null, ...(lipMetres ? { lipMetres } : {}) });
+
+  it('adds one column per row, under the first, at the lip depth below the water', () => {
+    const plain = straight();
+    const lip = straight(0.4);
+    const cols = BANK_COLUMNS.length + 1;
+    expect(lip.positions.length / 3).toBe((plain.positions.length / 3 / BANK_COLUMNS.length) * cols);
+    // Row 0 of the left strip: lip, then the old inner column at the same x, z.
+    // A hair further from the water than the old inner column.
+    expect(Math.abs(lip.positions[0]!)).toBeCloseTo(Math.abs(lip.positions[3]!) + LIP_SETBACK_METRES, 6);
+    expect(lip.positions[2]).toBeCloseTo(lip.positions[5]!, 6);
+    expect(lip.positions[1]).toBeCloseTo(WATER_SURFACE_Y - 0.4, 6);
+    expect(lip.positions[4]).toBeCloseTo(WATER_SURFACE_Y + BANK_LIFT_METRES, 6);
+    // Its shore distance is the waterline's.
+    expect(lip.sides[1]).toBe(0);
+    expect(lip.indices.length).toBe((plain.indices.length / (BANK_COLUMNS.length - 1)) * (cols - 1));
+  });
+
+  it('is the plain strip when not asked for', () => {
+    expect(Array.from(straight(0).positions)).toEqual(Array.from(straight().positions));
+  });
+});
+
+describe('bank-lip wiring', () => {
+  it('the bank pass asks for the lip only under the flag', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const src = readFileSync(resolve(__dirname, '../../passes/bank.ts'), 'utf8');
+    expect(src).toContain("...(graphics?.['bank-lip'] === true ? { lipMetres: BANK_LIP_METRES } : {}),");
   });
 });

@@ -20,7 +20,7 @@ import {
   type CrashErrorSummary,
   type CrashVerdictPayload,
 } from '../types/crashPayload';
-import type { PerformanceMode } from '../scene/constants';
+import { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../domain/performanceTier';
 
 /** Match "20+ characters of base64/url-safe id-ish" — the shape tokens have. */
 const TOKEN_PATTERN = /[A-Za-z0-9_-]{20,}/g;
@@ -38,13 +38,7 @@ const LATLNG_PATTERN = /-?\d{1,2}\.\d{4,}, ?-?\d{1,3}\.\d{4,}/g;
 /** Per-field cap, chosen so a worst-case telemetry log still fits one dispatch. */
 export const PER_FIELD_MAX_BYTES = 8 * 1024;
 
-const PERFORMANCE_MODES: readonly PerformanceMode[] = [
-  'basic',
-  'low',
-  'medium',
-  'high',
-  'extra-high',
-];
+const PERFORMANCE_MODES: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 const CRASH_KINDS: readonly CrashKind[] = [
   'crash',

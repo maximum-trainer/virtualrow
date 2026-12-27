@@ -23,6 +23,14 @@
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';
   import { RenderStatsReadingStore } from './renderStatsReading.svelte';
+  import {
+    GRAPHICS_FEATURES,
+    GRAPHICS_FEATURE_IDS,
+    readStoredGraphicsFeatureSpec,
+    writeStoredGraphicsFeatures,
+    type GraphicsFeature,
+  } from '../scene/graphicsFeatures';
+  import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
   import { getServices } from './servicesContext';
   import type { GraphicsQualityStore } from './graphicsQuality.svelte';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
@@ -99,6 +107,24 @@
         waterDebug;
     }
   });
+
+  // Graphics-overhaul flags (docs/graphics-roadmap.md). Unpinned, they follow
+  // the quality tier; a toggle pins the whole set in this browser. The engine
+  // reads them when it builds a scene, so a change applies from the next row.
+  const gfxHost = typeof window === 'undefined' ? undefined : window;
+  const gfxResolved = () => readGraphicsFeatures(gfxHost, graphics.performanceMode).flags;
+  let gfxFlags = $state(gfxResolved());
+  let gfxPinned = $state(readStoredGraphicsFeatureSpec(gfxHost) !== null);
+  function setGfxFeature(id: GraphicsFeature, on: boolean) {
+    gfxFlags = { ...gfxFlags, [id]: on };
+    writeStoredGraphicsFeatures(gfxHost, gfxFlags);
+    gfxPinned = true;
+  }
+  function followTierGfx() {
+    writeStoredGraphicsFeatures(gfxHost, null);
+    gfxPinned = false;
+    gfxFlags = gfxResolved();
+  }
 
   // Only polled while the panel is open (#232).
   const renderStore = new RenderStatsReadingStore();
@@ -209,6 +235,28 @@
     <div class="debug-section">
       <h5>View distance</h5>
       <GraphicsQualityPicker quality={graphics.distance} onChange={graphics.setDistance} />
+    </div>
+
+    <div class="debug-section" data-testid="debug-gfx-features">
+      <h5>Graphics features (roadmap)</h5>
+      <p class="debug-gfx-note">
+        {gfxPinned ? 'Pinned in this browser.' : 'Following the quality tier.'} Applies from the next row;
+        <code>?gfx=</code> overrides both.
+      </p>
+      {#each GRAPHICS_FEATURE_IDS as id (id)}
+        <label class="debug-toggle-row" title={GRAPHICS_FEATURES[id].summary}>
+          <input
+            type="checkbox"
+            data-testid="debug-gfx-{id}"
+            checked={gfxFlags[id]}
+            onchange={(e) => setGfxFeature(id, e.currentTarget.checked)}
+          />
+          <span>{id} <small>· P{GRAPHICS_FEATURES[id].phase} · {GRAPHICS_FEATURES[id].status}</small></span>
+        </label>
+      {/each}
+      {#if gfxPinned}
+        <button type="button" class="btn btn-debug-action" onclick={followTierGfx}>Follow the quality tier</button>
+      {/if}
     </div>
 
     <div class="debug-section debug-simulator-section">

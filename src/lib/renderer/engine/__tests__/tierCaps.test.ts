@@ -36,10 +36,12 @@ const basic = {
   panoramaWidth: 0,
   panoramaHeight: 0,
   rippleGridSize: 0,
+  waterSpectrumSize: 128,
   shoreFieldSize: 0,
   maxBuildingsPerSegment: 0,
   maxBuildingsPerKm: 0,
   maxSkylineInstances: 0,
+  maxRoofForms: 1,
   maxLandmarks: 0,
   fleetCount: 0,
   castFleetShadows: false,
@@ -82,10 +84,12 @@ const low = {
   panoramaWidth: 0,
   panoramaHeight: 0,
   rippleGridSize: 0,
+  waterSpectrumSize: 128,
   shoreFieldSize: 512,
   maxBuildingsPerSegment: 8,
   maxBuildingsPerKm: 160,
   maxSkylineInstances: 20,
+  maxRoofForms: 2,
   maxLandmarks: 6,
   fleetCount: 2,
   castFleetShadows: false,
@@ -128,10 +132,12 @@ const medium = {
   panoramaWidth: 1024,
   panoramaHeight: 128,
   rippleGridSize: 128,
+  waterSpectrumSize: 128,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 16,
   maxBuildingsPerKm: 320,
   maxSkylineInstances: 40,
+  maxRoofForms: 2,
   maxLandmarks: 12,
   fleetCount: 4,
   castFleetShadows: true,
@@ -174,10 +180,12 @@ const high = {
   panoramaWidth: 2048,
   panoramaHeight: 256,
   rippleGridSize: 256,
+  waterSpectrumSize: 256,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 32,
   maxBuildingsPerKm: 640,
   maxSkylineInstances: 60,
+  maxRoofForms: Infinity,
   maxLandmarks: 20,
   fleetCount: 6,
   castFleetShadows: true,
@@ -220,10 +228,12 @@ const extraHigh = {
   panoramaWidth: 2048,
   panoramaHeight: 256,
   rippleGridSize: 256,
+  waterSpectrumSize: 256,
   shoreFieldSize: 1024,
   maxBuildingsPerSegment: 64,
   maxBuildingsPerKm: 1280,
   maxSkylineInstances: 80,
+  maxRoofForms: Infinity,
   maxLandmarks: 30,
   fleetCount: 8,
   castFleetShadows: true,
@@ -254,6 +264,25 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
 
   it('extra-high: SSAO + DOF on', () => {
     expect(tierCapsFor('extra-high')).toEqual(extraHigh);
+  });
+
+  it('ultra keeps everything extra-high draws, and draws no less of it (law)', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    for (const [key, value] of Object.entries(xh)) {
+      const mine: unknown = Reflect.get(ultra, key);
+      if (typeof value === 'boolean') expect(mine, key).toBe(value);
+      else if (typeof value === 'number') expect(mine, key).toBeGreaterThanOrEqual(value);
+      else expect(mine, key).toEqual(value);
+    }
+  });
+
+  it('ultra draws trees, water and towns further and denser than extra-high', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    expect(ultra.farTreeMetres).toBeGreaterThan(xh.farTreeMetres);
+    expect(ultra.maxBuildingsPerKm).toBeGreaterThan(xh.maxBuildingsPerKm);
+    expect(ultra.maxBackingPixels).toBeGreaterThan(xh.maxBackingPixels);
   });
 
   it('an unknown tier string falls back to the default (medium) caps', () => {
@@ -372,7 +401,7 @@ describe('hasLowerTier (#1187)', () => {
 
   it('reads an unknown or missing tier as the default', () => {
     expect(hasLowerTier(undefined)).toBe(true);
-    expect(hasLowerTier('ultra')).toBe(true);
+    expect(hasLowerTier('hyper')).toBe(true);
   });
 });
 
@@ -383,6 +412,6 @@ describe('resolvedTier (#1149)', () => {
     expect(resolvedTier('high')).toBe('high');
     expect(resolvedTier('basic')).toBe('basic');
     expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
-    expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
+    expect(resolvedTier('hyper')).toBe(DEFAULT_TIER);
   });
 });

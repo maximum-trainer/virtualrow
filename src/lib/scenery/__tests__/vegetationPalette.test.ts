@@ -176,3 +176,47 @@ describe('shade and rim (#847 FR5, FR10)', () => {
     }
   });
 });
+
+describe('barkColour (`bark-natural`)', () => {
+  const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  const sat = (c: readonly number[]): number => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+
+  it('keeps oak bark darker than its crown instead of five times over it', async () => {
+    const { barkColour, CROWN_LUMINANCE } = await import('../vegetationPalette');
+    const oak = barkColour([0.352941, 0.290196, 0.227451]);
+    expect(luma(oak)).toBeGreaterThan(CROWN_LUMINANCE * 0.3);
+    expect(luma(oak)).toBeLessThan(CROWN_LUMINANCE);
+  });
+
+  it('keeps a pale plane bark paler than an oak, as authored', async () => {
+    const { barkColour } = await import('../vegetationPalette');
+    expect(luma(barkColour([0.604, 0.557, 0.439]))).toBeGreaterThan(luma(barkColour([0.353, 0.29, 0.227])) * 2);
+  });
+
+  it('keeps a pale bark (birch) pale, under the ceiling', async () => {
+    const { barkColour, BARK_LUMA_MAX } = await import('../vegetationPalette');
+    const birch = barkColour([0.929, 0.918, 0.878]);
+    expect(luma(birch)).toBeCloseTo(BARK_LUMA_MAX, 5);
+  });
+
+  it('keeps every bark inside its luminance band and its hue order', async () => {
+    const { barkColour, BARK_LUMA_MIN, BARK_LUMA_MAX } = await import('../vegetationPalette');
+    const fc = await import('fast-check');
+    fc.assert(
+      fc.property(fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true })), (c) => {
+        const out = barkColour(c);
+        const l = luma(out);
+        expect(l).toBeGreaterThanOrEqual(BARK_LUMA_MIN - 1e-9);
+        expect(l).toBeLessThanOrEqual(BARK_LUMA_MAX + 1e-9);
+        if (c[0] > c[2] + 1e-3) expect(out[0]).toBeGreaterThan(out[2]);
+      }),
+    );
+  });
+
+  it('is less saturated than the old 3.5x lift of the same hex once decoded', async () => {
+    const { barkColour } = await import('../vegetationPalette');
+    const hex = [0.352941, 0.290196, 0.227451];
+    const decoded = hex.map((c) => ((c + 0.055) / 1.055) ** 2.4);
+    expect(sat(barkColour([hex[0]!, hex[1]!, hex[2]!]))).toBeLessThan(sat(decoded));
+  });
+});

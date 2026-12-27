@@ -11,6 +11,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { DETAIL_DRAW_METRES } from '../plan/sceneryDrawDistance';
 import type { BoatPass } from '../passes/boat';
 import type { SceneryMeshPass } from '../passes/sceneryMesh';
 import { createDisplayInterval, createGpuGovernor, type GovernorAction } from '../plan/gpuGovernor';
@@ -35,6 +36,16 @@ export const GROUPED_PASSES: ReadonlySet<string> = new Set(['scenery', 'sceneryM
  */
 const RENDER_SCALE_RAMP_MS = 300;
 const RENDER_SCALE_RAMP_STEPS = 3;
+
+/**
+ * `governor-detail` — no hard removals (owner, 2026-12-25): the detail
+ * distance moves no faster than the boat does. Ahead, what is in view comes
+ * nearer faster than the limit falls back, so it stays; only detail that
+ * would come into view is held back, and what is passed leaves behind. A
+ * boat at rest changes nothing. The pass is told in steps of this much scale
+ * (a few small uniform writes each).
+ */
+const DETAIL_SEND_STEP = 0.02;
 
 /** #1187 FR5 — the test seam that stands in for the GPU timer (`__ROWER3D_FORCE_GPU_MS`). */
 const readForcedGpuMs = (): number | null => {
@@ -65,14 +76,16 @@ export interface FrameStatsDeps {
   opts: Pick<RideSceneOpts, 'tier' | 'onWarmupCost'>;
   /** The shadow atlas holds more than one cascade, so the governor may shed one. */
   canShedCascades: boolean;
+  /** `governor-detail` — the governor may draw ground detail nearer before the picture softens. */
+  canShedDetail?: boolean;
 }
 
 /** What the frame record counts, bound once the frame graph is built. */
 export interface FrameStatsTargets {
   graph: Pick<FrameGraph, 'passes'>;
-  gpuTimer: Pick<GpuFrameTimer, 'gpuMs'> | null;
+  gpuTimer: Pick<GpuFrameTimer, 'gpuMs'> & Partial<Pick<GpuFrameTimer, 'perPass' | 'passMs'>> | null;
   boatPass: Pick<BoatPass, 'boatVisible' | 'ghostVisible'>;
-  sceneryMeshPass: Pick<SceneryMeshPass, 'stats'>;
+  sceneryMeshPass: Pick<SceneryMeshPass, 'stats'> & Partial<Pick<SceneryMeshPass, 'setDetailDistanceScale'>>;
 }
 
 export type FrameStats = ReturnType<typeof createFrameStats>;
@@ -87,6 +100,7 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
   const governor = createGpuGovernor({
     nowMs: now(),
     canShedCascades: deps.canShedCascades,
+    canShedDetail: deps.canShedDetail === true,
     probe: true,
     // Basic is the floor: no tier below it to ask the next row for.
     canDropTier: hasLowerTier(opts.tier),
@@ -102,6 +116,30 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
   let rampFrom = drawnScale;
   let rampStartMs = 0;
   setRowRenderScale(drawnScale);
+  // `governor-detail` — the detail scale drawn now, moving toward the governor's
+  // as the boat moves (DETAIL_SEND_STEP).
+  let drawnDetail = governor.detailScale;
+  let detailSent = -1;
+  let lastX: number | null = null;
+  let lastZ = 0;
+  /** Move the drawn detail scale toward the governor's by the metres the boat moved, and hand it on. */
+  const stepDetailScale = (pass: FrameStatsTargets['sceneryMeshPass']): void => {
+    const { x, z } = telemetry.pos;
+    const moved = lastX === null ? 0 : Math.hypot(x - lastX, z - lastZ);
+    lastX = x;
+    lastZ = z;
+    const target = governor.detailScale;
+    if (drawnDetail !== target) {
+      // A jump (a reset, a new course) is no motion to pace by.
+      const reach = moved < DETAIL_DRAW_METRES ? moved / DETAIL_DRAW_METRES : 0;
+      drawnDetail = drawnDetail > target ? Math.max(target, drawnDetail - reach) : Math.min(target, drawnDetail + reach);
+    }
+    if (detailSent < 0 || drawnDetail === target ? drawnDetail !== detailSent : Math.abs(drawnDetail - detailSent) >= DETAIL_SEND_STEP) {
+      detailSent = drawnDetail;
+      pass.setDetailDistanceScale?.(drawnDetail);
+    }
+    telemetry.surface.detailScale = detailSent;
+  };
   const pacing = createFramePacing();
   // #1187 FR1 — the panel's GPU time: a median over the last ~2 s of frames,
   // re-summarised every few frames rather than sorted each one.
@@ -147,6 +185,7 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
     // #584 AC3: the GPU-side frame time, read back one frame behind by the
     // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
     telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
+    if (gpuTimer?.perPass && gpuTimer.passMs) telemetry.frameStats.passMs = gpuTimer.passMs;
     if (telemetry.frameStats.gpuMs > 0) recordFrameDt(gpuWindow, telemetry.frameStats.gpuMs);
     // #1187 FR5 — a new row gives the governor its chance to recover.
     const row = readRowGeneration();
@@ -172,6 +211,7 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
       }
     }
     setRowRenderScale(governor.renderScale);
+    stepDetailScale(sceneryMeshPass);
     telemetry.surface.governorSteps = governor.steps;
     telemetry.surface.cascadesShed = governor.cascadesShed;
     telemetry.surface.tierDropDue = governor.tierDropDue || governor.probeTierDrop;

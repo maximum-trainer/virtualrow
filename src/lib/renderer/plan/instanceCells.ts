@@ -164,11 +164,21 @@ export interface NearLimit {
    * has one. Near and far sides of one split must agree on this.
    */
   lodBox?: boolean | undefined;
+  /**
+   * #1184 FR1 — measure `minDistance` from each cell's farthest point, not
+   * its nearest: a fade band drawn per pixel keeps every cell that reaches
+   * into it, and drops only those wholly nearer.
+   */
+  minFromFarthest?: boolean | undefined;
 }
 
 /** Horizontal distance from (x, z) to a box, 0 inside it. */
 const boxGroundDistance = (x: number, z: number, min: readonly number[], max: readonly number[]): number =>
   Math.hypot(Math.max(min[0]! - x, 0, x - max[0]!), Math.max(min[2]! - z, 0, z - max[2]!));
+
+/** Horizontal distance from (x, z) to the farthest corner of a box. */
+const boxGroundFarthest = (x: number, z: number, min: readonly number[], max: readonly number[]): number =>
+  Math.hypot(Math.max(Math.abs(x - min[0]!), Math.abs(x - max[0]!)), Math.max(Math.abs(z - min[2]!), Math.abs(z - max[2]!)));
 
 export const visibleRuns = (
   layout: CellLayout,
@@ -189,7 +199,15 @@ export const visibleRuns = (
         near.lodBox && cell.lodMin && cell.lodMax
           ? boxGroundDistance(near.x, near.z, cell.lodMin, cell.lodMax)
           : boxGroundDistance(near.x, near.z, cell.min, cell.max);
-      if (d > maxDistance || d <= minDistance) continue;
+      if (d > maxDistance) continue;
+      if (minDistance >= 0) {
+        const m = near.minFromFarthest
+          ? near.lodBox && cell.lodMin && cell.lodMax
+            ? boxGroundFarthest(near.x, near.z, cell.lodMin, cell.lodMax)
+            : boxGroundFarthest(near.x, near.z, cell.min, cell.max)
+          : d;
+        if (m <= minDistance) continue;
+      }
     }
     const last = runs - 1;
     if (last >= 0 && out[last * 2]! + out[last * 2 + 1]! === cell.first) {

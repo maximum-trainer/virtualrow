@@ -82,6 +82,13 @@ describe('#1323 planCourseRamps', () => {
     expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
   });
 
+  it('embankment-scrub: adds the upper-slope scrub as kit instances only when asked', () => {
+    const alone = planCourseRamps(input({ scrub: true })).instanceMats.get('e09-alder-scrub')!;
+    expect(alone.length).toBeGreaterThan(4);
+    for (const m of alone) expect(Math.abs(m[12]!)).toBeGreaterThanOrEqual(HALF_WIDTH);
+    expect(planCourseRamps(input()).instanceMats.has('e09-alder-scrub')).toBe(false);
+  });
+
   it('carries the crossing’s mapped approach through to the plan', () => {
     const ramps = planCourseRamps(input({
       opts: {
@@ -135,5 +142,39 @@ describe('#1323 planCourseRamps', () => {
     expect(telemetry.route.ramps).toHaveLength(2);
     expect(telemetry.route.ramps![0]!.gradient).toBeCloseTo(0.06, 2);
     releaseTelemetry();
+  });
+
+  // A curated bridge and the generic kit span built from the same OSM
+  // crossing stood 0-1 m apart on the Charles, each with its embankments.
+  describe('a generic kit bridge on top of a curated one', () => {
+    const glbs = [
+      { id: 'r-142-weeks-footbridge', instances: [{ position: [0, 0, -1000] as [number, number, number], rotationY: 0, scale: 0.001 }] },
+      { id: 'c02-bridge-road-concrete', instances: [{ position: [0.5, 0, -1000.5] as [number, number, number], rotationY: 0, scale: 0.001 }] },
+    ];
+    const curated = input({ opts: { route: { ...route([]), sceneryGlbs: glbs }, routeId: 'ramp-test' } });
+
+    it('gets no ramps of its own: the curated bridge has its two', () => {
+      expect(planCourseRamps(curated).plans).toHaveLength(2);
+    });
+
+    it('is not drawn, and the span telemetry lists the curated bridge alone', () => {
+      const telemetry = createTelemetry(() => undefined);
+      const course = placeCourse({
+        opts: curated.opts,
+        routeCurve: straight(),
+        totalDistanceMeters: LENGTH,
+        waterEdgesForProgress: () => ({ left: HALF_WIDTH, right: HALF_WIDTH }),
+        rejectOnWater: water,
+        basinBuoyPlacements: [],
+        placementsRegistry: EMPTY_REGISTRY,
+        telemetry,
+        rejectedOnWater: 0,
+        ramps: planCourseRamps(curated),
+      });
+      expect(course.sceneryInstanceMats.get('c02-bridge-road-concrete') ?? []).toHaveLength(0);
+      expect(course.sceneryInstanceMats.get('r-142-weeks-footbridge')).toHaveLength(1);
+      expect(telemetry.route.spans?.map((sp) => sp.id)).toEqual(['r-142-weeks-footbridge']);
+      releaseTelemetry();
+    });
   });
 });

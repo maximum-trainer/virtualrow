@@ -199,7 +199,8 @@ test.describe('#1181 — landscape bundles', () => {
       const read = Storage.prototype.getItem;
       Storage.prototype.getItem = function (this: Storage, key: string) {
         const stored = read.call(this, key);
-        const id = /^virtualrow:route-enrichment:v5:(.+)$/.exec(key)?.[1];
+        // Any version: the planted record must reach whatever key the app reads.
+        const id = /^virtualrow:route-enrichment:v\d+:(.+)$/.exec(key)?.[1];
         if (stored !== null || !id) return stored;
         return JSON.stringify({
           savedAt: Date.now(),

@@ -204,3 +204,60 @@ def c10():  # cable-stayed 120x12x34 (#1194 FR2): one pylon per bank, fan stays
     for y in (-6000,6000):
         p.append((box(L,200,1100,(0,y,deckZ+1250)), BR_RAIL))
     return "c","120000 x 12000 x 34000mm",p
+
+
+# `kit-bridge-detail` (docs/graphics-roadmap.md) — the concrete road bridge's
+# LOD0 was 360 triangles: a bare slab on two wall piers, the rail a hairline
+# (its 'railposts' were never added). From the boat it is the frame's biggest
+# object. With SCENERY_BRIDGE=1 the rung gains what reads at that distance:
+# a cornice along each deck edge casting a shadow line, girders in the shade
+# under the deck, rounded piers under a cap with a waterline stain, and a
+# parapet of upstand, posts and rail. Same envelope (80 x 14 x ~11 m).
+BRIDGE_NATURAL = os.environ.get("SCENERY_BRIDGE") == "1"
+
+
+def _c02_natural():
+    from .palette import ALGAE2, CONC_DK, STEEL
+    parts = []
+    parts.append((box(80000, 13000, 1300, (0, 0, 9350)), BR_CONC))             # deck slab
+    for yo in (-6750, 6750):
+        parts.append((box(80000, 500, 1200, (0, yo, 9500)), BR_CONC))          # edge beam
+        parts.append((box(80000, 700, 250, (0, yo * 1.01, 10125)), BR_CONC))    # cornice, overhangs the beam
+        parts.append((box(80000, 280, 450, (0, yo, 10475)), CONC_DK))           # parapet upstand
+        parts.append((box(80000, 140, 140, (0, yo, 11400)), STEEL))             # top rail
+        parts.append((box(80000, 70, 70, (0, yo, 10950)), STEEL))               # mid rail
+        for xo in range(-38000, 38001, 2500):
+            parts.append((box(110, 110, 750, (xo, yo, 11025)), STEEL))          # posts
+    for yo in (-4200, -1400, 1400, 4200):
+        parts.append((box(80000, 550, 900, (0, yo, 8250)), CONC_DK))            # girders
+    for xo in (-20000, 20000):
+        pier = cq.Workplane("XY").box(2000, 12000, 7400).edges("|Z").fillet(950).translate((xo, 0, 3700))
+        parts.append((pier, BR_CONC))
+        parts.append((box(2800, 13600, 600, (xo, 0, 7700)), CONC_DK))           # pier cap
+        stain = cq.Workplane("XY").box(2060, 12060, 700).edges("|Z").fillet(970).translate((xo, 0, 350))
+        parts.append((stain, ALGAE2))                                         # waterline stain
+    if HQ:
+        parts += _hq_c02()
+    return "c", "80000 x 14000 x 11500mm", parts
+
+
+# `kit-bridge-detail` — the steel cantilever's deck was one 1.2 m box of
+# the near-black painted steel, so from the boat underneath it read as a
+# black slab. With SCENERY_BRIDGE=1 it is built as such bridges are: a
+# concrete deck slab on four steel girders, the soffit light between dark
+# girder strips. Towers and chords as before.
+def _c08_natural():
+    _, size, parts = _c08_plain()
+    deck = [q for q in parts if q[1] == CANT_STEEL][0]
+    parts = [q for q in parts if q is not deck]
+    L = 120000
+    parts.append((box(L, 12000, 450, (0, 0, 10375)), BR_CONC))                 # deck slab
+    for y in (-5400, -1800, 1800, 5400):
+        parts.append((box(L, 600, 750, (0, y, 9775)), CANT_STEEL))              # girders
+    return "c", size, parts
+
+
+_c08_plain = c08
+if BRIDGE_NATURAL:
+    c02 = _c02_natural
+    c08 = _c08_natural

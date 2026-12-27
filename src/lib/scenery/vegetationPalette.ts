@@ -71,7 +71,8 @@ export const isSeasonChoice = (v: unknown): v is SeasonChoice =>
 /**
  * Kit trees that keep their crowns in winter (conifers, cypress, palm, reeds,
  * and since #1185 the evergreen broadleaves and the stone pine, which used to
- * drop their leaves with the oaks).
+ * drop their leaves with the oaks), and the bank's reed margin, reed
+ * stands and grass tufts (as leaf cards they would otherwise thin to twigs).
  */
 export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e07-eastern-white-pine',
@@ -79,7 +80,21 @@ export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e10-italian-cypress',
   'e11-reed-bed-clump',
   'e15-palm',
+  'f03-bank-reed-margin',
+  'f03-bank-reed-margin-cane',
+  'f03-bank-reed-margin-cattail',
+  'f03-bank-reed-margin-papyrus',
+  'f03-bank-reed-margin-tussock',
+  'f18-grass-tuft-clump',
+  'f20-reed-stand',
+  'f48-grass-margin',
+  'f48-grass-margin-b',
+  'f48-grass-margin-c',
   'e27-live-oak',
+  'e32-rain-tree',
+  'e34-river-red-gum',
+  'e33-douglas-fir',
+  'e37-norway-spruce',
   'e28-mediterranean-stone-pine',
   'e29-olive',
   'e31-woodland-block-coniferous',
@@ -92,6 +107,8 @@ export const CONIFER_KIT_IDS: readonly string[] = [
   'e10-italian-cypress',
   'e28-mediterranean-stone-pine',
   'e31-woodland-block-coniferous',
+  'e33-douglas-fir',
+  'e37-norway-spruce',
 ];
 /** #1185 FR4 — blue/green ratio of a conifer's needles: a natural green, not teal. */
 export const CONIFER_BG_RANGE: readonly [number, number] = [0.45, 0.7];
@@ -117,6 +134,18 @@ export const materialLeafRole = (
 /** Per-vertex material code in the third UV lane (`sceneryMesh`): 2 a deciduous leaf, 3 an evergreen one. */
 export const LEAF_CODE_DECIDUOUS = 2;
 export const LEAF_CODE_EVERGREEN = 3;
+/**
+ * `foliage-cards` — a leaf-cluster card: an alpha-tested quad cut from the
+ * leaf atlas (`scripts/build-tree-cards.mjs`). The merge marks its vertices
+ * {@link LEAF_CARD_MARK}; the vegetation look then codes them the leaf code
+ * plus {@link LEAF_CARD_CODE_OFFSET} (6 deciduous, 7 evergreen), past the
+ * scull's blade (4) and loom (5).
+ */
+export const LEAF_CARD_CODE_OFFSET = 4;
+export const LEAF_CARD_MARK = 6;
+
+/** Whether a material is a leaf card (`extras.card`, set by the card-tree builder). */
+export const materialLeafCard = (extras: { readonly leaf?: unknown; readonly card?: unknown } | undefined): boolean => extras?.card === true;
 
 const lum = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
@@ -130,6 +159,34 @@ export const CROWN_LUMINANCE = 0.2;
 export const crownColour = (authored: Rgb): [number, number, number] => {
   const k = CROWN_LUMINANCE / Math.max(lum(authored), 1e-4);
   return [authored[0] * k, authored[1] * k, authored[2] * k];
+};
+
+/**
+ * `bark-natural` — a trunk's colour. The kit writes bark as its sRGB hex
+ * (oak `#5A4A3A` → 0.35), which the old {@link VEGETATION_ALBEDO_GAIN} path read
+ * as linear light and lifted 3.5×: a luminance near 1, five times its own crown,
+ * which the tone map turned into glowing orange poles. Here the hex is decoded
+ * to linear, desaturated by half (decoding raises the channel ratios), given a
+ * little gain and held in [{@link BARK_LUMA_MIN}, {@link BARK_LUMA_MAX}]: real
+ * bark albedos, oak dark under its crown, plane and birch pale. Tuned in the
+ * lab against the bank shots (reports/gfx/bark1-4). Pure.
+ */
+export const BARK_GAIN = 1.25;
+export const BARK_SATURATION = 0.5;
+export const BARK_LUMA_MIN = 0.06;
+export const BARK_LUMA_MAX = 0.45;
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+export const barkColour = (authored: Rgb): [number, number, number] => {
+  const linear: Rgb = [srgbToLinear(authored[0]), srgbToLinear(authored[1]), srgbToLinear(authored[2])];
+  const l = lum(linear);
+  const target = Math.min(BARK_LUMA_MAX, Math.max(BARK_LUMA_MIN, l * BARK_GAIN));
+  if (l < 1e-6) return [target, target, target];
+  const k = target / l;
+  return [
+    (l + (linear[0] - l) * BARK_SATURATION) * k,
+    (l + (linear[1] - l) * BARK_SATURATION) * k,
+    (l + (linear[2] - l) * BARK_SATURATION) * k,
+  ];
 };
 
 const hash = (x: number, z: number): number => {

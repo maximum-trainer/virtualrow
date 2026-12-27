@@ -46,10 +46,76 @@ describe('createFrameUniforms', () => {
     });
     const overcast = conditionsToFrameLighting('overcast');
     uniforms.applyLighting(overcast);
-    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias);
+    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias, 0);
     expect(setWindowGlow).toHaveBeenCalledTimes(1);
     expect(Array.from(uniforms.frame.sunDir)).toEqual(overcast.sunDir.map((v) => Math.fround(v)));
     expect(uniforms.frame.fog[1]).toBeCloseTo(fogBefore * overcast.fogDensityScale, 9);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('low-sun-lift: a low sun is lifted on a tier that does not meter, while the flag is on', async () => {
+    const { lowSunLiftEv } = await import('../postFxMath');
+    const golden = conditionsToFrameLighting('golden');
+    const biasFor = (tier: 'low' | 'high', on: boolean): [number, number] => {
+      const device = makeMockDevice();
+      const telemetry = createTelemetry(() => undefined);
+      const graphicsFeatures = on ? { 'low-sun-lift': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier, graphicsFeatures } as never, tierCaps: tierCapsFor(tier) });
+      const setExposureBias = vi.fn();
+      uniforms.bind({
+        postFx: { setExposureBias },
+        sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
+        shadowStage: stage(),
+      });
+      uniforms.applyLighting(golden);
+      uniforms.dispose();
+      releaseTelemetry();
+      const last = setExposureBias.mock.calls.at(-1)!;
+      return [last[0] as number, (last[1] as number | undefined) ?? 0];
+    };
+    // The conditions' bias is untouched; the lift rides as a shadow lift,
+    // so the bright sky is not pushed into the tone curve's shoulder.
+    // Since #1649 every tier meters (`drawAutoExposure`), so the flag lifts
+    // nothing; `lowSunLiftEv` itself still lifts a tier that would not.
+    expect(biasFor('low', false)).toEqual([golden.exposureBias, 0]);
+    expect(biasFor('low', true)).toEqual([golden.exposureBias, 0]);
+    expect(biasFor('high', true)).toEqual([golden.exposureBias, 0]);
+    expect(lowSunLiftEv(golden.sunElevationDeg, false)).toBeGreaterThan(0.3);
+  });
+
+  it('sky-chroma: switches the sky gradient by the lighting block\'s free mist.w lane', async () => {
+    const { LIGHTING_SKY_CHROMA_LANE } = await import('../uniforms');
+    const laneFor = (on: boolean): number => {
+      const device = makeMockDevice();
+      const writes = vi.spyOn(device.queue, 'writeBuffer');
+      const telemetry = createTelemetry(() => undefined);
+      const graphicsFeatures = on ? { 'sky-chroma': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier: 'medium', graphicsFeatures } as never, tierCaps: tierCapsFor('medium') });
+      uniforms.applyLighting(conditionsToFrameLighting('golden'));
+      const lighting = writes.mock.calls.filter((c) => c[0] === uniforms.lightingUniforms).map((c) => c[2]).at(-1) as Float32Array;
+      uniforms.dispose();
+      releaseTelemetry();
+      return lighting[LIGHTING_SKY_CHROMA_LANE]!;
+    };
+    expect(LIGHTING_SKY_CHROMA_LANE).toBe(35);
+    expect(laneFor(false)).toBe(0);
+    expect(laneFor(true)).toBe(1);
+  });
+
+  it('uploads the whole lighting block, the dawn mist included (#1133 FR3)', async () => {
+    // The scratch was 32 floats for a 36-float block: the mist lane (32-35)
+    // fell off the end, so the dawn ground mist's density never reached the GPU.
+    const { LIGHTING_UNIFORMS_FLOATS } = await import('../uniforms');
+    const { uniforms, writes } = build();
+    const dawn = conditionsToFrameLighting('dawn');
+    expect(dawn.mistDensity).toBeGreaterThan(0);
+    writes.mockClear();
+    uniforms.applyLighting(dawn);
+    const lighting = writes.mock.calls.filter((c) => c[0] === uniforms.lightingUniforms).map((c) => c[2]).at(-1);
+    expect(lighting).toBeInstanceOf(Float32Array);
+    expect((lighting as Float32Array).length).toBe(LIGHTING_UNIFORMS_FLOATS);
+    expect((lighting as Float32Array)[32]).toBeCloseTo(dawn.mistDensity, 6);
     uniforms.dispose();
     releaseTelemetry();
   });
@@ -172,6 +238,32 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
+  it('hull-contact: hands the boat\'s heading to the water, at the boat', () => {
+    const { uniforms, writes } = build('extra-high');
+    writes.mockClear();
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0);
+    const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+    const data = Array.from(call![2] as Float32Array);
+    expect(data.slice(68, 72)).toEqual([3, 4, 0, 1]);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  // The wake follows the boat's mean path (`placement.world`), the drawn hull
+  // its surge too: the shade lagged the hull by up to a metre mid-stroke, a
+  // dark blob past the stern from the chase camera (reports/gfx/sh4).
+  it('hull-contact: puts the shade where the hull is drawn, not on the wake\'s path', () => {
+    const { uniforms, writes } = build('extra-high');
+    writes.mockClear();
+    uniforms.writeWaterFx(true, 3, 4, 1, false, null, 1, null, null, null, null, 0, { x: 3.2, z: 4.9 });
+    const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+    const data = Array.from(call![2] as Float32Array);
+    expect(data[68]).toBeCloseTo(3.2, 5);
+    expect(data[69]).toBeCloseTo(4.9, 5);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
   it('stamps the wake ring with the speed-scaled strength it is given (#1166)', () => {
     const packed = (strength: number): number[] => {
       const { uniforms, writes } = build('extra-high');
@@ -199,5 +291,25 @@ describe('createFrameUniforms', () => {
     };
     expect(kelvinOn('medium')).toBe(1);
     expect(kelvinOn('low')).toBe(0);
+  });
+
+  it('water-canal-olive: a canal route takes the muted tint only with the flag on', async () => {
+    const { CANAL_OLIVE_TINT, WATER_TYPE_LOOKS } = await import('../../plan/waterTypeTint');
+    const tintFor = (on: boolean): number[] => {
+      const device = makeMockDevice();
+      const writes = vi.spyOn(device.queue, 'writeBuffer');
+      const telemetry = createTelemetry(() => undefined);
+      const route = { pools: [], waterType: 'canal' };
+      const graphicsFeatures = on ? { 'water-canal-olive': true } : {};
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier: 'medium', route, graphicsFeatures } as never, tierCaps: tierCapsFor('medium') });
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null);
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = Array.from(call![2] as Float32Array).slice(4, 7);
+      uniforms.dispose();
+      releaseTelemetry();
+      return data;
+    };
+    expect(tintFor(false)).toEqual(WATER_TYPE_LOOKS.canal.tint.map((v) => Math.fround(v)));
+    expect(tintFor(true)).toEqual(CANAL_OLIVE_TINT.map((v) => Math.fround(v)));
   });
 });

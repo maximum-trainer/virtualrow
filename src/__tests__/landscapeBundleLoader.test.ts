@@ -196,4 +196,29 @@ describe('bundledWaterwayProvider (#1181)', () => {
     const inner = live();
     expect(await bundledWaterwayProvider(inner, '142', withWaterway(null)).findPath(gates)).toEqual(gates);
   });
+
+  // A lake course takes a walked line only where its straight legs leave the
+  // water, judged from the water around the gates: from the bundle's own
+  // water when the bundle gave the line, and no live query was made.
+  it('gives the bundle\'s water around the gates when the bundle gave the line', async () => {
+    const water = [{ type: 'way', id: 1, tags: { natural: 'water' }, geometry: [{ lat: 42.36, lon: -71.1 }] }];
+    const bundles = {
+      load: vi.fn(async () => ({
+        bundle: { courseId: '142', waterway: { gatesKey: coordinatesKey(gates), path }, water } as unknown as LandscapeBundleV1,
+        status: 'bundle' as const,
+      })),
+    };
+    const provider = bundledWaterwayProvider(live(), '142', bundles);
+    expect(provider.waterAround?.(gates)).toBeNull();
+    await provider.findPath(gates);
+    expect(provider.waterAround?.(gates)).toEqual(water);
+  });
+
+  it('gives the live walk\'s water when the walk was live', async () => {
+    const water = [{ type: 'way', id: 2 }];
+    const inner = { ...live(), waterAround: () => water };
+    const provider = bundledWaterwayProvider(inner, '142', withWaterway(null));
+    await provider.findPath(gates);
+    expect(provider.waterAround?.(gates)).toEqual(water);
+  });
 });

@@ -3,6 +3,8 @@ import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import {
   createPlacement,
+  HULL_SIT_M,
+  hullOnSurface,
   placeBoat,
   placeGhost,
   strokeAmplitude,
@@ -714,4 +716,45 @@ describe('out-and-back: the hull faces its travel round both buoys', () => {
       expect(maxTurnPerStep).toBeLessThan((4 * Math.PI) / 180);
     });
   }
+});
+
+describe('boat-waterline — the hull floats on the drawn water', () => {
+  // The model matrix (column-major) applied to a local point.
+  const apply = (m: Float32Array, x: number, y: number, z: number): [number, number, number] => [
+    m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
+    m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
+    m[2]! * x + m[6]! * y + m[10]! * z + m[14]!,
+  ];
+  // A tilted plane of water: rises 6 cm per metre along x, falls 4 along z.
+  const plane = (x: number, z: number) => ({ y: 0.05 + 0.06 * x - 0.04 * z, gx: 0.06, gz: -0.04 });
+
+  it('sits its waterline origin on the surface, and pitches to its slope, level across', () => {
+    const out = placeBoat(createPlacement(), straightCurve(), makeFrame(), 200, 200, 0, { surface: plane });
+    const origin = apply(out.modelMatrix, 0, 0, 0);
+    expect(origin[1]).toBeCloseTo(plane(origin[0], origin[2]).y + HULL_SIT_M, 6);
+    // Bow and stern (the scull is ~8 m long along local z) lie on the plane too.
+    for (const z of [4, -4]) {
+      const p = apply(out.modelMatrix, 0, 0, z);
+      expect(p[1]).toBeCloseTo(plane(p[0], p[2]).y + HULL_SIT_M, 2);
+    }
+    // No roll: the sculler keeps the boat level, so both riggers stay level.
+    expect(apply(out.modelMatrix, 1.5, 0, 0)[1]).toBeCloseTo(apply(out.modelMatrix, -1.5, 0, 0)[1], 6);
+  });
+
+  it('rests on bow, middle and stern, so a crease in the drawn water leaves no end under it', () => {
+    // A roof: flat up to the middle, then rising 10 cm per metre (a strip
+    // triangle edge down the river).
+    const roof = (_x: number, z: number) => ({ y: Math.max(0, -z) * 0.1, gx: 0, gz: z < 0 ? -0.1 : 0 });
+    const rest = hullOnSurface(roof, 0, 0, Math.PI)!;
+    // Heading π points local +z down −z: the bow is up the slope at 0.35 m.
+    expect(rest.slope).toBeCloseTo(0.35 / 7, 6);
+    expect(rest.y).toBeCloseTo(0.35 / 4, 6);
+    expect(hullOnSurface((x, z) => (z < -3 ? null : roof(x, z)), 0, 0, Math.PI)).toBeNull();
+  });
+
+  it('keeps the old lift where there is no surface (off the strip, or the flag off)', () => {
+    const off = placeBoat(createPlacement(), straightCurve(), makeFrame(), 200, 200, 0, { surface: () => null });
+    const none = placeBoat(createPlacement(), straightCurve(), makeFrame(), 200, 200, 0);
+    expect(Array.from(off.modelMatrix)).toEqual(Array.from(none.modelMatrix));
+  });
 });
