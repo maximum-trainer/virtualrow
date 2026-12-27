@@ -178,10 +178,10 @@ with the others.
 | Flag | What | Notes |
 |---|---|---|
 | `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
-| `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
+| `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added; **removed 2026-12-27**: every tier meters) | Phones look down at dark water in golden light; no GPU cost |
 | `taa-sharpen` | A clamped sharpen after the TAA resolve (added) | TAA's blend of jittered frames softens a still frame; +0.03 ms |
 | `water-glint` | The near sun glint as sparkles from tilted facets (added) | A phone looking down into the glint saw one soft blob; +0.02 ms |
-| `sky-sun-world` | The low tiers' sun disc where the sun is (added) | A screen-space disc: same spot at any heading, stretched tall in portrait, at the horizon at midday; no cost |
+| `sky-sun-world` | The low tiers' sun disc where the sun is (added; **removed 2026-12-27**: every tier draws the sky model) | A screen-space disc: same spot at any heading, stretched tall in portrait, at the horizon at midday; no cost |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |

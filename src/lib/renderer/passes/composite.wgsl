@@ -22,9 +22,8 @@ struct CompositeUniforms {
   // 0 = off. Only set with TAA, whose blend of jittered frames softens a
   // still frame a little.
   sharpen: f32,
-  // `low-sun-lift`: stops added to the shadows only, weighted by luminance
-  // (SHADOW_LIFT_KNEE), so a bright sky keeps its colour. 0 = off.
-  shadowLift: f32,
+  // Once the shadow lift (`low-sun-lift`, retired); kept so the layout holds.
+  reserved0: f32,
   // `grade-contrast`: the exponent added to a power curve on luminance
   // about GRADE_PIVOT (middle grey). 0 = off.
   contrast: f32,
@@ -33,9 +32,6 @@ struct CompositeUniforms {
   reserved2: f32,
 };
 
-// `low-sun-lift` — the lift is whole below .x (linear luminance before the
-// tone curve) and gone above .y. Mirrors `SHADOW_LIFT_KNEE` in postFxMath.ts.
-const SHADOW_LIFT_KNEE = vec2<f32>(0.08, 0.30);
 // `grade-contrast` — the curve's pivot. Mirrors `GRADE_PIVOT` in postFxMath.ts.
 const GRADE_PIVOT: f32 = 0.18;
 
@@ -210,9 +206,6 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #730: after auto-exposure, so the bias survives its normalisation.
   if (u.exposureBias != 0.0) {
     combined = combined * exp2(u.exposureBias);
-  }
-  if (u.shadowLift != 0.0) {
-    combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));
   }
   if (u.contrast != 0.0) {
     // Luminance only: the three channels scale together, so hue and

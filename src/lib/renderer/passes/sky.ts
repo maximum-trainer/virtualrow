@@ -9,10 +9,9 @@ import { sceneMultisample } from '../engine/msaa';
 import { SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
 import { SKY_MODEL_FLOATS, SKY_MODEL_WGSL, packSkyModel, type SkyModelState } from '../plan/skyModel';
 
-/** The WGSL constants the `sky-world` and `sky-sun-world` flags compile to in `sky.wgsl` and `clouds.wgsl`. */
+/** The WGSL constants the `sky-world` and `sky-offcentre-ray` flags compile to in `sky.wgsl` and `clouds.wgsl`. */
 export const skyFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const SKY_WORLD: bool = ${graphics?.['sky-world'] === true};\n` +
-  `const SKY_SUN_WORLD: bool = ${graphics?.['sky-sun-world'] === true};\n` +
   `const SKY_OFFCENTRE_RAY: bool = ${graphics?.['sky-offcentre-ray'] === true};\n`;
 
 export interface SkyPassOptions {

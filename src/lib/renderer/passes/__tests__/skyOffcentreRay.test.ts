@@ -25,7 +25,6 @@ describe('sky-offcentre-ray', () => {
     expect(sky).toContain('return viewRay(select(ndc, ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]), SKY_OFFCENTRE_RAY));');
     expect(sky).toContain('col = skyColourToward(skyRayAt(in.ndc));');
     expect(sky).toContain('let ray = skyRayAt(in.ndc);');
-    expect(sky).toContain('let sunRay = skyRayAt(in.ndc);');
     expect(sky).not.toMatch(/= viewRay\(in\.ndc\)/);
   });
 

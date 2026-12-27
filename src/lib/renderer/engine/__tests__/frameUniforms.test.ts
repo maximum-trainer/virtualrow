@@ -46,7 +46,7 @@ describe('createFrameUniforms', () => {
     });
     const overcast = conditionsToFrameLighting('overcast');
     uniforms.applyLighting(overcast);
-    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias, 0);
+    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias);
     expect(setWindowGlow).toHaveBeenCalledTimes(1);
     expect(Array.from(uniforms.frame.sunDir)).toEqual(overcast.sunDir.map((v) => Math.fround(v)));
     expect(uniforms.frame.fog[1]).toBeCloseTo(fogBefore * overcast.fogDensityScale, 9);
@@ -54,14 +54,12 @@ describe('createFrameUniforms', () => {
     releaseTelemetry();
   });
 
-  it('low-sun-lift: a low sun is lifted on a tier that does not meter, while the flag is on', async () => {
-    const { lowSunLiftEv } = await import('../postFxMath');
+  it('hands post-FX the conditions\' exposure bias, and nothing more, at every tier', () => {
     const golden = conditionsToFrameLighting('golden');
-    const biasFor = (tier: 'low' | 'high', on: boolean): [number, number] => {
+    for (const tier of ['low', 'high'] as const) {
       const device = makeMockDevice();
       const telemetry = createTelemetry(() => undefined);
-      const graphicsFeatures = on ? { 'low-sun-lift': true } : {};
-      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier, graphicsFeatures } as never, tierCaps: tierCapsFor(tier) });
+      const uniforms = createFrameUniforms({ device, telemetry, opts: { tier } as never, tierCaps: tierCapsFor(tier) });
       const setExposureBias = vi.fn();
       uniforms.bind({
         postFx: { setExposureBias },
@@ -71,17 +69,8 @@ describe('createFrameUniforms', () => {
       uniforms.applyLighting(golden);
       uniforms.dispose();
       releaseTelemetry();
-      const last = setExposureBias.mock.calls.at(-1)!;
-      return [last[0] as number, (last[1] as number | undefined) ?? 0];
-    };
-    // The conditions' bias is untouched; the lift rides as a shadow lift,
-    // so the bright sky is not pushed into the tone curve's shoulder.
-    // Since #1649 every tier meters (`drawAutoExposure`), so the flag lifts
-    // nothing; `lowSunLiftEv` itself still lifts a tier that would not.
-    expect(biasFor('low', false)).toEqual([golden.exposureBias, 0]);
-    expect(biasFor('low', true)).toEqual([golden.exposureBias, 0]);
-    expect(biasFor('high', true)).toEqual([golden.exposureBias, 0]);
-    expect(lowSunLiftEv(golden.sunElevationDeg, false)).toBeGreaterThan(0.3);
+      expect(setExposureBias.mock.calls.at(-1)).toEqual([golden.exposureBias]);
+    }
   });
 
   it('sky-chroma: switches the sky gradient by the lighting block\'s free mist.w lane', async () => {
