@@ -71,7 +71,9 @@ describe('Scenario: Birds scatter (#1146 FR2)', () => {
         },
       ),
     );
-  });
+    // A hundred 30 s rows, stepped frame by frame: under full-suite load on the
+    // laptop pre-push that crossed the 5 s default.
+  }, 30_000);
 
   it('a bird far from the boat stays idle and barely moves', () => {
     const bird = makeBird('swan', 300, 5);
