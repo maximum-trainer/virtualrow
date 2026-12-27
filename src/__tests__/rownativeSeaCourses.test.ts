@@ -41,12 +41,15 @@ const setup = (file: unknown, provider: WaterwayPathProvider) => {
 
 describe('rownative import of sea and impossible courses (#756)', () => {
   it('refuses a course that starts and finishes in the same place without asking the map server', async () => {
-    const file = JSON.parse(
-      readFileSync(join(__dirname, 'fixtures', 'rownative', '175.json'), 'utf8'),
-    ) as unknown;
+    // 175 itself now has a traced line (#1567); under an id with none, its
+    // file still describes no path.
+    const file = {
+      ...(JSON.parse(readFileSync(join(__dirname, 'fixtures', 'rownative', '175.json'), 'utf8')) as object),
+      id: '9175',
+    };
     const findPath = vi.fn().mockResolvedValue(null);
     const { service } = setup(file, { findPath });
-    await expect(service.importCourseById('175')).rejects.toThrow(/starts and finishes in the same place/);
+    await expect(service.importCourseById('9175')).rejects.toThrow(/starts and finishes in the same place/);
     expect(findPath).not.toHaveBeenCalled();
   });
 
