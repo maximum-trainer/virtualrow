@@ -102,11 +102,6 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'The river strip is drawn without the coarse swell, so the waves no longer fold along straight lines; the boat floats on the same flat water',
   },
-  'sky-sun-world': {
-    phase: 1,
-    status: 'ready',
-    summary: 'On the tiers without the sky model the sun disc is drawn where the sun is in the world, not at a fixed spot on the screen (it stretched tall on a portrait phone and sat at the horizon at midday)',
-  },
   'water-glint': {
     phase: 4,
     status: 'ready',
@@ -116,11 +111,6 @@ const FEATURE_INFO = {
     phase: 1,
     status: 'ready',
     summary: 'With taa on, a light clamped sharpen after the resolve gives back the crispness the temporal blend softens, without halos and without feeding the history',
-  },
-  'low-sun-lift': {
-    phase: 1,
-    status: 'ready',
-    summary: 'A low sun (dawn, golden hour, dusk) is exposed a third of a stop brighter on the tiers without auto-exposure, so a phone looking down at the river is not near black',
   },
   'kit-facades': {
     phase: 2,

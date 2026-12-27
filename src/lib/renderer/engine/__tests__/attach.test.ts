@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attach, isSceneryRoute } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import {
@@ -25,6 +25,11 @@ type WithTest = {
   };
   dispose(): void;
 };
+
+// Every test here builds a whole scene. Alone each takes well under a second,
+// but under the coverage pass on a loaded CI runner one crossed the 5 s default
+// (dev, 2026-12-27), so the file gets a roomier budget.
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
   installGPUStub(makeMockGPU(makeMockAdapter()));

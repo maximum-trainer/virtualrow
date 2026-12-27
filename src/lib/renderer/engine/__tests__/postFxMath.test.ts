@@ -112,31 +112,6 @@ describe('postFxMath', () => {
   });
 });
 
-describe('low-sun-lift', () => {
-  it('lifts a low sun on a tier that does not meter, and nothing else', async () => {
-    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
-    expect(LOW_SUN_LIFT_EV).toBeCloseTo(0.35);
-    expect(lowSunLiftEv(8, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // golden
-    expect(lowSunLiftEv(2, false)).toBeCloseTo(LOW_SUN_LIFT_EV); // dusk
-    expect(lowSunLiftEv(55, false)).toBe(0); // midday
-    expect(lowSunLiftEv(40, false)).toBe(0); // overcast
-    expect(lowSunLiftEv(8, true)).toBe(0); // high meters already
-  });
-
-  it('law: never negative, never past the cap, and a lower sun is never lifted less', async () => {
-    const { lowSunLiftEv, LOW_SUN_LIFT_EV } = await import('../postFxMath');
-    const fc = (await import('fast-check')).default;
-    fc.assert(
-      fc.property(fc.double({ min: -10, max: 90, noNaN: true }), fc.double({ min: -10, max: 90, noNaN: true }), (a, b) => {
-        const [lo, hi] = a < b ? [a, b] : [b, a];
-        expect(lowSunLiftEv(lo, false)).toBeGreaterThanOrEqual(lowSunLiftEv(hi, false));
-        expect(lowSunLiftEv(a, false)).toBeGreaterThanOrEqual(0);
-        expect(lowSunLiftEv(a, false)).toBeLessThanOrEqual(LOW_SUN_LIFT_EV);
-      }),
-    );
-  });
-});
-
 describe('exposure key under water-body', () => {
   it('keeps the authored key without water-body', async () => {
     const { exposureKeyFor, EXPOSURE_KEY } = await import('../postFxMath');
@@ -154,33 +129,6 @@ describe('exposure key under water-body', () => {
     const darker = EXPOSURE_KEY * 0.44;
     expect(exposureKeyFor({ 'water-body': true }) / darker).toBeLessThan(EXPOSURE_KEY / darker);
     expect(autoExposureScale(darker)).toBeGreaterThan(1);
-  });
-});
-
-// `low-sun-lift` — the lift is for the dark water a phone looks down at; a
-// flat exposure bias also pushed the bright golden sky into the tone curve's
-// shoulder, where it went grey (reports/gfx/gl7: sky chroma 8.8 -> 0.6).
-// The lift is weighted by the pixel's luminance: whole in the shadows, none
-// in the highlights, and the tone stays monotonic.
-describe('shadow lift (low-sun-lift)', async () => {
-  const fc = (await import('fast-check')).default;
-  const { shadowLiftScale, SHADOW_LIFT_KNEE } = await import('../postFxMath');
-
-  it('lifts black by the whole stops and leaves a highlight alone', () => {
-    expect(shadowLiftScale(0, 0.35)).toBeCloseTo(2 ** 0.35, 9);
-    expect(shadowLiftScale(SHADOW_LIFT_KNEE.to, 0.35)).toBe(1);
-    expect(shadowLiftScale(4, 0.35)).toBe(1);
-    expect(shadowLiftScale(0.05, 0)).toBe(1);
-  });
-
-  it('keeps the tone monotonic: a brighter pixel never ends darker', () => {
-    fc.assert(
-      fc.property(fc.double({ min: 0, max: 3, noNaN: true }), fc.double({ min: 0, max: 0.05, noNaN: true }), fc.double({ min: 0, max: 0.5, noNaN: true }), (l, dl, stops) => {
-        const a = l * shadowLiftScale(l, stops);
-        const b = (l + dl) * shadowLiftScale(l + dl, stops);
-        expect(b).toBeGreaterThanOrEqual(a - 1e-12);
-      }),
-    );
   });
 });
 

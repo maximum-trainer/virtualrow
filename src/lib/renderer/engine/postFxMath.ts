@@ -398,33 +398,6 @@ export const fxaa = (img: (x: number, y: number) => Vec3, x: number, y: number):
 };
 
 /**
- * `low-sun-lift` (docs/graphics-roadmap.md): stops of exposure added for a
- * low sun on a tier that does not meter (`drawAutoExposure` off: basic to
- * medium). A phone looks down at the river, and in a low sun the water body
- * is near black there (reports/gfx/dark1); half the high tiers' metered lift
- * fixed the golden view but flattened a midday sky (ae5), so it follows the
- * sun: all of it from LOW_SUN_FULL_DEG down, none from LOW_SUN_NONE_DEG up.
- */
-export const LOW_SUN_LIFT_EV = 0.35;
-const LOW_SUN_FULL_DEG = 10;
-const LOW_SUN_NONE_DEG = 35;
-
-/**
- * `low-sun-lift` — the lift is weighted by the pixel's luminance (linear,
- * before the tone curve): whole below `from`, none above `to`. A flat bias
- * also pushed the bright golden sky into the curve's shoulder, where it went
- * grey (reports/gfx/gl7). The CPU twin of the composite shader's lift.
- */
-export const SHADOW_LIFT_KNEE = { from: 0.08, to: 0.3 } as const;
-
-export const shadowLiftScale = (luminance: number, stops: number): number => {
-  if (stops === 0) return 1;
-  const t = Math.min(Math.max((luminance - SHADOW_LIFT_KNEE.from) / (SHADOW_LIFT_KNEE.to - SHADOW_LIFT_KNEE.from), 0), 1);
-  const w = 1 - t * t * (3 - 2 * t);
-  return w === 0 ? 1 : 2 ** (stops * w);
-};
-
-/**
  * `grade-contrast` — a power curve on luminance about middle grey, before
  * the LUT and the tone curve: L' = PIVOT * (L / PIVOT)^(1 + k). The frames
  * measured 1.1 sd under real photographs' RMS contrast (reports/gfx-reference,
@@ -444,12 +417,6 @@ export const GRADE_CONTRAST = 0.25;
 
 export const gradeContrastFor = (graphics: { readonly 'grade-contrast'?: boolean } | undefined): number =>
   graphics?.['grade-contrast'] === true ? GRADE_CONTRAST : 0;
-
-export const lowSunLiftEv = (sunElevationDeg: number, metered: boolean): number => {
-  if (metered) return 0;
-  const x = Math.min(Math.max((sunElevationDeg - LOW_SUN_FULL_DEG) / (LOW_SUN_NONE_DEG - LOW_SUN_FULL_DEG), 0), 1);
-  return LOW_SUN_LIFT_EV * (1 - x * x * (3 - 2 * x));
-};
 
 /** The bloom pyramid's shape (`bloomPyramid`). */
 export interface BloomPyramid {
