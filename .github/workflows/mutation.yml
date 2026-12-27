@@ -45,8 +45,11 @@ jobs:
           - plan-g-m-1
           - plan-g-m-2
           - plan-g-m-3
+          - plan-g-m-4
           - plan-n-r-1
           - plan-n-r-2
+          - plan-n-r-3
+          - plan-n-r-4
           - plan-s-1
           - plan-s-2
           - plan-s-3
