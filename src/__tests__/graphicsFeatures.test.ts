@@ -212,7 +212,7 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // building look group (2026-12-24): regional-buildings, kit-facades, kit-textured, kit-weathering.
     // card tree group (2026-12-24): foliage-cards, treeline-cards.
     // older candidates (2026-12-24): bank-ashore, venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth, ring-townscape, skyline-heights, landmark-kit.
-    // light and sky group (2026-12-24): camera-framing, sky-ibl, scenery-pbr, low-sun-lift, taa-sharpen, upscale-sharp, low-clouds, meter-horizon, sky-offcentre-ray, sky-chroma, highlight-hue, ground-climate.
+    // light and sky group (2026-12-24): camera-framing, sky-ibl, scenery-pbr, taa-sharpen, upscale-sharp, low-clouds, meter-horizon, sky-offcentre-ray, sky-chroma, highlight-hue, ground-climate.
     // water group (2026-12-24): water-reflections, water-shoreline, water-body, wake-natural, water-caustics, hull-contact, water-capillary, water-glint, water-scatter, water-fine-ripples, water-crest-ripples, water-clouds-coarse, water-ssr-cull, water-far-calm, water-diffuse-light, water-caustics-warp, water-ssr-reach, water-scatter-graze, water-glint-smooth, water-caustics-shallow, water-glint-crests, water-canal-olive, water-ssr-contact, water-short-crests, water-ssr-low.
     // scenery five (2026-12-24): baked-ao, bank-fringe, leaf-photo, bank-grass, sprite-trees-off.
     // terraces pair (2026-12-24): osm-terraces, terraces-near.
@@ -223,7 +223,10 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // governor-detail (owner's decision, 2026-12-25).
     // Gated to high and up (Dan, 2026-12-26): low-clouds, water-ssr-low and
     // low-far-trees, which only changed basic and low, are gone.
-    expect(ready.length).toBe(103);
+    // Dead switches removed (Dan, 2026-12-27): low-sun-lift and sky-sun-world
+    // acted only where a tier lacked auto-exposure or the sky model; every
+    // tier has both.
+    expect(ready.length).toBe(101);
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual([]);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
