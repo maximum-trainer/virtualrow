@@ -68,7 +68,12 @@ describe('renderAbHtml', () => {
   });
 
   it('names no variant in the visible text before the reveal', () => {
-    const visible = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<img[^>]*>/g, '');
+    // Cut the reveal script by position, not by an HTML-filtering regexp
+    // (CodeQL js/bad-tag-filter); the page is our own, with one script.
+    const start = html.indexOf('<script');
+    const end = html.lastIndexOf('</script>');
+    const withoutScript = start < 0 ? html : html.slice(0, start) + html.slice(end + '</script>'.length);
+    const visible = withoutScript.replace(/<img[^>]*>/g, '');
     expect(visible).not.toMatch(/flat|swell/);
   });
 });
