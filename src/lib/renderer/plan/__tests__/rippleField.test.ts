@@ -72,7 +72,9 @@ describe('#1602 FR2 ripple field', () => {
     expect(r).toBeGreaterThan(expected * 0.6);
     expect(r).toBeLessThan(expected * 1.5);
     expect(maxAbs(field)).toBeLessThan(first);
-  });
+    // 121 full-field steps: well under a second alone, past 5 s under
+    // Stryker's instrumented dry run (mutation.yml, 27 Dec).
+  }, 30_000);
 
   it('never blows up and dies away (property: random marks)', () => {
     fc.assert(
