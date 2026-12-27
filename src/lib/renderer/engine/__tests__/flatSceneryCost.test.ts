@@ -2,7 +2,7 @@
 // Culling by cell (FR1/FR2) keeps the drawn and shadow-cast triangles to
 // what is near the boat; unloading what is behind (FR3) keeps the resident
 // mesh memory from growing with the distance rowed.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
@@ -26,7 +26,14 @@ type Harness = {
 };
 
 const originalFetch = globalThis.fetch;
+// The governor reads the frame clock: on a loaded runner it shed a shadow
+// cascade for a few frames, and the cascade's full redraw on its return made
+// one stop's shadow cost spike past the bound (dev, 2026-12-27). A fixed 60 fps
+// clock, advanced only by a frame, keeps every stop's cost on the same path.
+let clock = 0;
 beforeEach(() => {
+  clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
   installGPUStub(makeMockGPU(makeMockAdapter()));
   resetWebGPUHealth();
   // Serve the kit GLBs from public/, so the scenery really registers.
@@ -37,6 +44,7 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   globalThis.fetch = originalFetch;
   installGPUStub(undefined);
   releaseTelemetry();
@@ -96,6 +104,7 @@ describe('flat scenery cost along Charles (#727)', () => {
     const settle = async () => {
       const cycle = async () => {
         for (let i = 0; i < 4; i += 1) {
+          clock += 1000 / 60;
           renderer._frameOnce();
           await new Promise((r) => setTimeout(r, 0));
         }
@@ -118,6 +127,7 @@ describe('flat scenery cost along Charles (#727)', () => {
       // 3000 m), wherever in the cycle. The stop's cost is the cycle's median.
       const cycleShadows: number[] = [];
       for (let i = 0; i < 4; i += 1) {
+        clock += 1000 / 60;
         renderer._frameOnce();
         await new Promise((r) => setTimeout(r, 0));
         cycleShadows.push(renderer._telemetry.renderStats.shadowTriangles);
