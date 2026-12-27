@@ -39,8 +39,8 @@ const GROUPS = {
   // by line range (SPLIT_BY_LINES).
   'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 6 }, // ~240 min
   'plan-c-f': { dir: PLAN, first: /^[c-f]/, parts: 3 }, // ~75 min
-  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 3 }, // ~62 min (one half took 54 min)
-  'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 2 }, // 45 min
+  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 4 }, // ~62 min then; a third ran past the hour (27 Dec)
+  'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 4 }, // 45 min then; a half ran past the hour with the ripple field (27 Dec)
   'plan-s': { dir: PLAN, first: /^s/, parts: 5 }, // ~115 min (one quarter took 56 min)
   'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
   'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
