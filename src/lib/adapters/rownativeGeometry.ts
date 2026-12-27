@@ -97,8 +97,27 @@ export const LOOP_MIN_LENGTH_M = 1000;
  * start and finish are 20 m apart — to import as a normal gate chain. Chain
  * length subsumes both: it is never shorter than the end-to-end separation, so
  * this rejects 175 (24 m) and keeps 153 (9.9 km).
+ *
+ * #1567: under this length a chain is degenerate only when it is also shorter
+ * than its widest gate, so the gates overlap and a boat crosses start and
+ * finish together. Course 150, a 200 m sprint stretch whose 60 m gates sit
+ * 223 m apart, is a real course; 175 (24 m, 164 m gates) and 176 (63 m,
+ * 421 m gates) are out-and-backs with no turn recorded.
  */
 export const DEGENERATE_CHAIN_LENGTH_M = 300;
+
+/** #1567: a chain this short is degenerate whatever its gates' width. */
+export const DEGENERATE_CHAIN_FLOOR_M = 50;
+
+/**
+ * True when a gate chain goes nowhere: shorter than `DEGENERATE_CHAIN_LENGTH_M`
+ * and shorter than its widest gate (or `DEGENERATE_CHAIN_FLOOR_M`).
+ */
+export function isDegenerateGateChain(chainLengthMeters: number, gates: readonly CourseGate[]): boolean {
+  if (chainLengthMeters >= DEGENERATE_CHAIN_LENGTH_M) return false;
+  const widest = gates.reduce((max, gate) => Math.max(max, gate.extentMeters ?? 0), 0);
+  return chainLengthMeters < Math.max(DEGENERATE_CHAIN_FLOOR_M, widest);
+}
 
 /** A single vertex of a rownative course polygon. */
 export interface RownativeCoursePolygonPoint {
@@ -597,7 +616,7 @@ async function resolveLine(
   // lookup. The reason is in the course file itself, so the rower should not
   // wait half a minute for a waterway search to be told so.
   const chain = orderedGateCenters(gates);
-  if (chain.length >= 2 && polylineLengthMeters(chain) < DEGENERATE_CHAIN_LENGTH_M) {
+  if (chain.length >= 2 && isDegenerateGateChain(polylineLengthMeters(chain), gates)) {
     throw new RownativeGeometryUnavailableError(course.id, course.name ?? `Course ${course.id}`);
   }
 
