@@ -17,14 +17,19 @@ import { mat4, mat4Identity } from '../../math/mat4';
 import { WgslReflect } from 'wgsl_reflect/wgsl_reflect.module.js';
 import { ALWAYS_REVEALED, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES } from '../sceneryReveal';
 
-// jsdom doesn't ship the WebGPU globals; the pass only reads
-// GPUBufferUsage.*, so a numeric stub is enough for coverage.
+// jsdom doesn't ship the WebGPU globals; the pass reads a few usage and
+// stage flags, so numeric stubs are enough for coverage.
 beforeAll(() => {
   (globalThis as unknown as { GPUBufferUsage: Record<string, number> }).GPUBufferUsage = {
     VERTEX: 32, INDEX: 16, STORAGE: 128, UNIFORM: 64, COPY_DST: 8,
   };
   (globalThis as unknown as { GPUTextureUsage: Record<string, number> }).GPUTextureUsage ??= {
     COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, STORAGE_BINDING: 8, RENDER_ATTACHMENT: 16,
+  };
+  // The pipelines read GPUShaderStage too: stub it here, so no test leans on
+  // another having loaded _mockWebGPU first (a shuffled run failed on that).
+  (globalThis as unknown as { GPUShaderStage: Record<string, number> }).GPUShaderStage ??= {
+    VERTEX: 1, FRAGMENT: 2, COMPUTE: 4,
   };
 });
 
