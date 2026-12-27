@@ -17,6 +17,11 @@ const search = (start: ProbeTier, costs: Record<ProbeTier, number>, budgetMs = B
 };
 
 describe('the tier probe search (#1187 FR6)', () => {
+  it('never offers ultra: auto settles at extra-high at most', () => {
+    expect(PROBE_TIERS).not.toContain('ultra');
+    expect(PROBE_TIERS.at(-1)).toBe('extra-high');
+  });
+
   it('builds the starting tier first', () => {
     expect(nextTierProbe('medium', [])).toEqual({ kind: 'try', tier: 'medium' });
   });

@@ -28,7 +28,14 @@ scripts named, and released under the same terms as this repository.
 | `public/assets/scenery/tier-r/` | Route-specific models, one folder per rownative course | `scripts/scenery-generation/run.mjs` (llm-cad `generate-course`, #449) |
 | `public/assets/scenery/tier-m/` | Distant mountain silhouettes (one-shot kit, #959) | `scripts/scenery-generation/run-mountain-kit.mjs` (llm-cad `generate-mountain-kit`, #959 / llm-cad#46) |
 | `public/assets/boat/` | Sculls and crew | `scripts/build_crew.py` |
-| `public/assets/flora/` | Leaf atlas, drawn procedurally | `scripts/build-flora-atlas.mjs` |
+| `public/assets/backdrop/` | Flag-gated kit variants: ridgelines (`kit-ridges`), bridge detail (`kit-bridge-detail`), umpire launch (`kit-launch-hull`), moored hulls (`kit-moored-hulls`), bank plants (`kit-bank-plants`), braced pylon (`kit-pylon`); and the card tree lines (`treeline-cards`, `woodhill-cards`), whose leaves are `flora/leaf-cards.png` | `scripts/build_scenery.py` with `SCENERY_RIDGES`, `_BRIDGE`, `_LAUNCH`, `_MOORED`, `_PLANTS`, `_PYLON` (recipes in `scripts/scenery_kit/`); `scripts/build-treeline-cards.mjs`, `scripts/build-woodhill-cards.mjs` |
+| `public/assets/buildings/facades/` | OSM-building kit with modelled facades (`kit-facades`) | `scripts/build_scenery.py` with `SCENERY_FACADES=1` (`scripts/scenery_kit/tier_d_osm.py`), `scripts/strip-facade-panes.mjs` |
+| `public/assets/buildings/terraces/` | OSM-building rows and back-to-back terraces (`osm-terraces`) | `scripts/build_scenery.py` with `SCENERY_TERRACE=1` (`scripts/scenery_kit/tier_d_osm.py`) |
+| `public/assets/flora/` | Sprite leaf atlas (`atlas.png`, `atlas.ktx2`), drawn procedurally | `scripts/build-flora-atlas.mjs` |
+| `public/assets/flora/tree-cards/` | Leaf-card trees, their far rungs and the reed and grass cards (`foliage-cards`, `far-cards`, `bank-grass`) | `scripts/build-tree-cards.mjs` |
+| `public/assets/flora/leaf-cards.png` | The cards' leaf atlas, drawn procedurally | `scripts/build-tree-cards.mjs` (`scripts/tree-cards/leafAtlas.mjs`) |
+| `public/assets/flora/grass-tuft.png` | The bank grass card, drawn procedurally | `scripts/build-tree-cards.mjs` (`scripts/tree-cards/grassTuft.mjs`) |
+| `public/assets/flora/papyrus.png` | The papyrus card, drawn procedurally | `scripts/build-tree-cards.mjs` (`scripts/tree-cards/papyrus.mjs`) |
 | `public/assets/flora/bark/` | Four procedural bark tiles (deciduous, coniferous, birch, palm) — #916 FR2 / #847 D3-a | `scripts/build_bark_textures.py` |
 
 ## Third party
@@ -37,7 +44,9 @@ scripts named, and released under the same terms as this repository.
 |---|---|---|---|
 | `public/assets/basis/` | Basis Universal transcoder | Apache-2.0 | Binomial LLC |
 | `public/assets/basemap/` | Natural Earth land outlines | Public domain | Natural Earth |
-| `public/assets/buildings/` | Poly Haven wall and roof textures, resampled and re-encoded by `scripts/build_building_materials.py` (assets listed in `sources.json`) | CC0 1.0 | Poly Haven (polyhaven.com) |
+| `public/assets/buildings/` | Poly Haven wall and roof textures (the `albedo-*` and `normal-*` images), resampled and re-encoded by `scripts/build_building_materials.py` (assets listed in `sources.json`); the models in its subfolders are own work, above | CC0 1.0 | Poly Haven (polyhaven.com) |
+| `public/assets/flora/leaf-cards-photo.png` | Single leaves cut from ambientCG LeafSet004, LeafSet005, LeafSet014 and LeafSet024 by `scripts/tree-cards/extract_leaf_photos.py` (`assets-src/flora/leaf-photos/`), packed into the card atlas by `scripts/build-tree-cards.mjs` (`leaf-photo`) | CC0 1.0 | ambientCG (ambientcg.com) |
+| `public/assets/flora/ground-detail.png` | Poly Haven `leafy_grass` and `brown_mud_02` textures, turned into grey detail by `scripts/build_ground_detail.py` (`ground-photo`) | CC0 1.0 | Poly Haven (polyhaven.com) |
 | `src/lib/renderer/plan/skyModelTable.json` | Hosek-Wilkie sky model RGB coefficients, baked by `scripts/bake_sky_model.py` from the authors' sample implementation 1.4a (#893) | BSD-3-Clause (below) | Lukas Hosek and Alexander Wilkie, Charles University in Prague |
 
 ### Hosek-Wilkie sky model

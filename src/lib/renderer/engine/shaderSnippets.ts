@@ -16,7 +16,7 @@
 
 import { GROUND_HAZE_END_M, GROUND_HAZE_START_M } from '../plan/groundPlane';
 import { MIST_BAND_TOP_M } from '../plan/conditionsLighting';
-import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterSlopeWgsl } from '../plan/waterWaves';
+import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterCapillaryWgsl, waterLaplacianWgsl, waterSlopeWgsl } from '../plan/waterWaves';
 
 /**
  * `@group(1)` is the shadow bind group for lit passes with no other
@@ -184,6 +184,24 @@ fn horizonAlpha(dist: f32) -> f32 {
  * - `skyZenithColour()`: day zenith, darkening as the sun sets.
  * - `skyColourToward(dir)`: the gradient seen along a world direction.
  */
+type Rgb = readonly [number, number, number];
+const LUMA: Rgb = [0.2126, 0.7152, 0.0722];
+const lumOf = (c: Rgb): number => c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
+
+/** CPU mirror of `skyChromaMix` in {@link SKY_COLOUR_WGSL} (`sky-chroma`). */
+export const skyChromaMix = (a: Rgb, b: Rgb, k: number): [number, number, number] => {
+  const la = lumOf(a);
+  const lb = lumOf(b);
+  const ca = a.map((v) => v - la);
+  const cb = b.map((v) => v - lb);
+  const c = ca.map((v, i) => v + (cb[i]! - v) * k);
+  const want = Math.hypot(...ca) + (Math.hypot(...cb) - Math.hypot(...ca)) * k;
+  const have = Math.hypot(...c);
+  const scale = want > 1e-6 ? want / Math.max(have, want * 0.25) : 1;
+  const l = la + (lb - la) * k;
+  return [Math.max(l + c[0]! * scale, 0), Math.max(l + c[1]! * scale, 0), Math.max(l + c[2]! * scale, 0)];
+};
+
 export const SKY_COLOUR_WGSL = /* wgsl */ `
 fn skyHorizonColour(warmShare: f32) -> vec3<f32> {
   let s = normalize(frame.sunDir);
@@ -200,7 +218,97 @@ fn skyColourToward(dir: vec3<f32>) -> vec3<f32> {
   let sunAz = normalize(vec2<f32>(s.x, s.z) + vec2<f32>(1e-5, 0.0));
   let az = normalize(dir.xz + vec2<f32>(1e-5, 0.0));
   let warmShare = clamp(dot(sunAz, az) * 0.5 + 0.5, 0.0, 1.0);
-  return mix(skyHorizonColour(warmShare), skyZenithColour(), sqrt(clamp(dir.y, 0.0, 1.0)));
+  let k = sqrt(clamp(dir.y, 0.0, 1.0));
+  if (lighting.mist.w > 0.5) {
+    return skyChromaMix(skyHorizonColour(warmShare), skyZenithColour(), k);
+  }
+  return mix(skyHorizonColour(warmShare), skyZenithColour(), k);
+}
+
+// \`sky-chroma\` (lighting.mist.w) — a warm horizon and a blue zenith are
+// nearly opposite hues, so a straight mix cancels their colour to grey
+// part-way up. Mix the brightness and the colour apart, and keep the
+// colour's strength at the two ends' own blend (amplified at most 4×, so
+// the hand-over where the hue turns stays soft).
+fn skyChromaMix(a: vec3<f32>, b: vec3<f32>, k: f32) -> vec3<f32> {
+  let w = vec3<f32>(0.2126, 0.7152, 0.0722);
+  let la = dot(a, w);
+  let lb = dot(b, w);
+  let c = mix(a - vec3<f32>(la), b - vec3<f32>(lb), k);
+  let want = mix(length(a - vec3<f32>(la)), length(b - vec3<f32>(lb)), k);
+  let have = length(c);
+  let scale = select(1.0, want / max(have, want * 0.25), want > 1e-6);
+  return max(vec3<f32>(mix(la, lb, k)) + c * scale, vec3<f32>(0.0));
+}
+`;
+
+/**
+ * `sky-world` — the cloud deck, seen along a world ray from a point (`origin`): the
+ * clouds pass looks up it from the camera, the water along its reflected
+ * ray. `worldCloudsToward(ray, origin, wind, time)` gives a straight
+ * (colour, cover). Needs `lighting` and {@link SKY_COLOUR_WGSL}.
+ */
+export const WORLD_CLOUDS_WGSL = /* wgsl */ `
+// The deck's height above the viewer, the size of a noise cell on it
+// (metres), and the wind's drift in deck cells per wind unit (the
+// screen-space clouds' scroll, rescaled).
+const CLOUD_DECK_M = 1200.0;
+const CLOUD_SCALE_M = 2400.0;
+const CLOUD_DRIFT = 0.35;
+
+fn cloudHash(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
+  p3 = p3 + dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+fn cloudNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2<f32>(1.0, 0.0)), u.x), mix(cloudHash(i + vec2<f32>(0.0, 1.0)), cloudHash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+
+// Four octaves where the deck is near overhead; the fine ones fade out as
+// the ray grazes the deck, where they would alias into shimmer.
+fn cloudFbm(p: vec2<f32>, fine: f32) -> f32 {
+  var sum = cloudNoise(p) * 0.52 + cloudNoise(p * 2.03 + vec2<f32>(13.0, 7.0)) * 0.28;
+  // Skipped, not multiplied by 0, where they have no weight.
+  if (fine > 0.0) {
+    sum = sum + (cloudNoise(p * 4.11 + vec2<f32>(3.7, 17.1)) * 0.13 + cloudNoise(p * 8.3 + vec2<f32>(23.0, 5.0)) * 0.07) * fine;
+  }
+  return sum + 0.2 * 0.5 * (1.0 - fine);
+}
+
+fn worldCloudsToward(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32) -> vec4<f32> {
+  return worldCloudsTowardFine(ray, origin, wind, time, 1.0);
+}
+
+// \`water-clouds-coarse\` — \`fineCap\` scales the fine octaves: the water reads
+// the deck through ripples, where they cannot show, at 0.
+fn worldCloudsTowardFine(ray: vec3<f32>, origin: vec3<f32>, wind: vec2<f32>, time: f32, fineCap: f32) -> vec4<f32> {
+  if (ray.y < 0.012) {
+    return vec4<f32>(0.0);
+  }
+  let scroll = wind * CLOUD_DRIFT * (time - floor(time / 1024.0) * 1024.0);
+  let deck = (origin.xz + ray.xz * (CLOUD_DECK_M / ray.y)) / CLOUD_SCALE_M;
+  let fine = smoothstep(0.05, 0.2, ray.y) * fineCap;
+  let density = cloudFbm(deck * 2.5 + scroll, fine);
+  // #730: more cover lowers the threshold (Overcast closes the gaps).
+  let shift = lighting.zenith.w;
+  let cover = smoothstep(0.46 - shift, 0.72 - shift, density);
+  // A thick core is darker underneath; thin edges toward the sun glow.
+  let core = smoothstep(0.62 - shift, 0.88 - shift, density);
+  let s = normalize(frame.sunDir);
+  let silver = pow(max(dot(ray, s), 0.0), 6.0) * (1.0 - core) * 0.35;
+  let shade = (0.84 + 0.16 * max(s.y, 0.0)) * mix(1.0, 0.74, core) + silver;
+  var col = vec3<f32>(shade) * lighting.cloudTint.rgb;
+  // Far away the deck melts into the haze: toward the horizon colour, and
+  // thinner, until it is gone at the horizon itself.
+  let far = 1.0 - smoothstep(0.012, 0.22, ray.y);
+  col = mix(col, skyColourToward(ray), far * 0.75);
+  let alpha = cover * lighting.horizonCool.w * (1.0 - far * far) * smoothstep(0.012, 0.05, ray.y);
+  return vec4<f32>(col, alpha);
 }
 `;
 
@@ -351,7 +459,9 @@ export const WATER_SURFACE_WGSL = /* wgsl */ `
 const WATER_F0: f32 = ${WATER_F0.toFixed(3)};
 const WATER_SPECULAR_POWER: f32 = ${WATER_SPECULAR_POWER.toFixed(1)};
 const WATER_BODY: vec3<f32> = vec3<f32>(${WATER_BODY_COLOUR.map((c) => c.toFixed(3)).join(', ')});
-${waterSlopeWgsl()}`;
+${waterSlopeWgsl()}
+${waterLaplacianWgsl()}
+${waterCapillaryWgsl()}`;
 
 /** The blend state every pass that outputs `horizonAlpha` must use. */
 export const HORIZON_BLEND: GPUBlendState = {
@@ -359,3 +469,54 @@ export const HORIZON_BLEND: GPUBlendState = {
   // Keep the target's alpha opaque whatever the fragment's is.
   alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
 };
+
+/**
+ * `bank-detail` on the kit — the bank's grass look (dry patches ~20 m,
+ * clumps ~2 m near the camera, a ~60 m tone wander, saturation pulled back)
+ * on plain green kit ground: bridge-ramp embankments, sedge mats, lawns.
+ * Those are one flat colour per model, so a 100 m embankment read as a
+ * painted wall. Projected on the plane the face is closest to, so a batter
+ * gets it as well as a top. The constants are `bank.wgsl`'s, so kit ground
+ * and the bank beside it dry out alike.
+ */
+export const KIT_GRASS_WGSL = /* wgsl */ `
+const KIT_GRASS_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
+const KIT_GRASS_DRY_SHARE = 0.65;
+const KIT_GRASS_SATURATION = 0.7;
+
+// Wrapped by a period centred on the origin (plan/hashWrap.ts): a 1.8 m
+// clump cell kilometres out would hand the sine an argument of millions.
+fn kitGrassHash(c: vec2<f32>) -> f32 {
+  let w = c - 578.0 * round(c / 578.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+fn kitGrassNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = kitGrassHash(i);
+  let b = kitGrassHash(i + vec2<f32>(1.0, 0.0));
+  let c = kitGrassHash(i + vec2<f32>(0.0, 1.0));
+  let d = kitGrassHash(i + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Plain kit grass: clearly green, and dark as ground is (not a painted sign).
+fn isKitGrass(c: vec3<f32>) -> bool {
+  return c.g > c.r * 1.15 && c.g > c.b * 1.2 && dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) < 0.4;
+}
+
+fn kitGrassDetail(col: vec3<f32>, worldPos: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
+  let a = abs(n);
+  let p = select(select(worldPos.xy, worldPos.zy, a.x > a.z), worldPos.xz, a.y > 0.6);
+  let near = 1.0 - smoothstep(90.0, 320.0, dist);
+  let patchN = kitGrassNoise(p / 19.0) * 0.7 + kitGrassNoise(p / 7.0 + vec2<f32>(4.1, 9.3)) * 0.3;
+  let dry = smoothstep(0.4, 0.66, patchN);
+  var c = mix(col, col * KIT_GRASS_DRY_TINT, dry * KIT_GRASS_DRY_SHARE);
+  let clumps = mix(1.0, 0.7 + 0.5 * kitGrassNoise(p / 1.8 + vec2<f32>(2.7, 0.4)), near);
+  let wander = 0.9 + 0.2 * kitGrassNoise(p / 61.0 + vec2<f32>(8.8, 3.3));
+  c = c * clumps * wander;
+  return mix(vec3<f32>(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))), c, KIT_GRASS_SATURATION);
+}
+`;

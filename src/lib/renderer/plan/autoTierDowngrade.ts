@@ -10,20 +10,14 @@
  *
  * Pure: no window, no clock. Tests feed samples with explicit `nowMs`.
  */
-import type { PerformanceMode } from '../../scene/constants';
+import { ALL_PERFORMANCE_MODES, tierBelow, type PerformanceMode } from '../../domain/performanceTier';
 import { CPU_BUDGET_BY_TIER } from '../renderBudget';
 
 /**
  * The tiers in order, low to high. A demotion moves one step LEFT in this
  * list; a demotion from `basic` is a no-op (already the floor).
  */
-export const TIER_ORDER: readonly PerformanceMode[] = [
-  'basic',
-  'low',
-  'medium',
-  'high',
-  'extra-high',
-] as const;
+export const TIER_ORDER: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 /** How long the rolling p95 must sit over budget before we demote. */
 export const SUSTAINED_BREACH_MS = 10_000;
@@ -128,11 +122,4 @@ export const applyCpuSample = (
  * One step left in {@link TIER_ORDER}, or `tier` itself at the floor.
  * Exported for tests.
  */
-export const oneStepDown = (tier: PerformanceMode): PerformanceMode => {
-  const index = TIER_ORDER.indexOf(tier);
-  if (index <= 0) return tier;
-  // index > 0, and TIER_ORDER is a frozen constant of five tiers, so
-  // TIER_ORDER[index - 1] is always defined — explicit guard pleases
-  // `noUncheckedIndexedAccess`.
-  return TIER_ORDER[index - 1] ?? tier;
-};
+export const oneStepDown = (tier: PerformanceMode): PerformanceMode => tierBelow(tier) ?? tier;

@@ -10,6 +10,8 @@ import fc from 'fast-check';
 import type { PerformanceMode } from '../../../scene/constants';
 import {
   pickSceneryLod,
+  lod1MetresBySize,
+  lodBySizeInput,
   SCENERY_LOD0_HQ_METRES,
   SCENERY_LOD1_METRES,
   type SceneryLodRung,
@@ -122,5 +124,32 @@ describe('sceneryLodReachFor (#1358)', () => {
     const { sceneryLodReachFor } = await import('../sceneryLod');
     expect(sceneryLodReachFor('c01-bridge-stone-arch')).toBeUndefined();
     expect(sceneryLodReachFor('e01-london-plane')).toBeUndefined();
+  });
+});
+
+// `lod-by-size` — LOD1 at the distance where a model covers the screen an
+// oak-sized crown does at 120 m: nearer for a shrub, never inside the HQ rung.
+describe('lod1MetresBySize', () => {
+  it('keeps 120 m for an oak-sized crown and brings a shrub in', () => {
+    expect(lod1MetresBySize(8.6)).toBe(SCENERY_LOD1_METRES);
+    expect(lod1MetresBySize(3.4)).toBeCloseTo(48, 0);
+  });
+
+  it('law: monotone in the radius, within [45, 120]', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 50, noNaN: true }), fc.double({ min: 0, max: 50, noNaN: true }), (a, b) => {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        expect(lod1MetresBySize(lo)).toBeLessThanOrEqual(lod1MetresBySize(hi));
+        expect(lod1MetresBySize(a)).toBeGreaterThanOrEqual(45);
+        expect(lod1MetresBySize(a)).toBeLessThanOrEqual(SCENERY_LOD1_METRES);
+      }),
+    );
+  });
+});
+
+describe('lodBySizeInput', () => {
+  it('shrinks the cull cells with a nearer switch, and leaves an oak alone', () => {
+    expect(lodBySizeInput(8.6)).toEqual({ lod1Metres: SCENERY_LOD1_METRES });
+    expect(lodBySizeInput(3.4)).toEqual({ lod1Metres: 48, cullCellMetres: 16 });
   });
 });

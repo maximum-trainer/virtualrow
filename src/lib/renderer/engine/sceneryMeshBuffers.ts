@@ -13,9 +13,11 @@
 
 import type { GlbPrimitive, GlbTextureRef } from '../../scenery/glbLoader';
 import {
+  LEAF_CARD_CODE_OFFSET,
+  LEAF_CARD_MARK,
   LEAF_CODE_DECIDUOUS,
   LEAF_CODE_EVERGREEN,
-  crownColour,
+  barkColour, crownColour,
   isLeafColour,
 } from '../../scenery/vegetationPalette';
 
@@ -55,15 +57,27 @@ export interface MergedSceneryMesh {
 export const LEAF_ROLE_UNKNOWN = 0;
 export const LEAF_ROLE_LEAF = 1;
 export const LEAF_ROLE_WOOD = 2;
+/** `card-ground` — a card model's kept kit ground: untagged, ground under the flag. */
+export const LEAF_ROLE_CARD_GROUND = 3;
+/** `card-core-shade` — a card strip's solid core: a leaf, shaded under the flag. */
+export const LEAF_ROLE_CARD_CORE = 4;
+/**
+ * `card-core-shade` — the core's share of a crown's brightness. Lifted to
+ * crown brightness like any leaf, the core matched the cards, which their
+ * baked AO then darkened: a strip seen near read as light domes under dark
+ * blotches, a canopy lit from inside.
+ */
+export const CARD_CORE_SHADE = 0.45;
 
 /**
  * #1185 FR2 — is vertex `v` foliage? The pipeline's tag when there is one;
  * the authored colour only for a material it did not tag.
  */
-const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number]): boolean => {
+const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number], cardGround = false): boolean => {
   const role = roles?.[v] ?? LEAF_ROLE_UNKNOWN;
-  if (role === LEAF_ROLE_LEAF) return true;
+  if (role === LEAF_ROLE_LEAF || role === LEAF_ROLE_CARD_CORE) return true;
   if (role === LEAF_ROLE_WOOD) return false;
+  if (role === LEAF_ROLE_CARD_GROUND && cardGround) return false;
   return isLeafColour(c);
 };
 
@@ -117,6 +131,31 @@ export const scaleMeshColors = (colors: Float32Array, gain: number): Float32Arra
   return out;
 };
 
+/** The third-UV-lane code of a textured vertex (`sceneryMesh.wgsl`: uv.z 1). */
+export const BARK_TEXTURED_MARK = 1;
+
+/** {@link barkColour}, divided by its texture's mean when the vertex is textured. Pure. */
+export const barkNaturalColour = (
+  authored: readonly [number, number, number],
+  textureMean: readonly [number, number, number] | undefined,
+): [number, number, number] => {
+  const bark = barkColour(authored);
+  if (!textureMean) return bark;
+  return [bark[0] / Math.max(textureMean[0], 0.02), bark[1] / Math.max(textureMean[1], 0.02), bark[2] / Math.max(textureMean[2], 0.02)];
+};
+
+/** {@link scaleMeshColors} with a gain per channel, alpha untouched. Pure. */
+export const scaleMeshChannels = (colors: Float32Array, gain: readonly [number, number, number]): Float32Array => {
+  const out = new Float32Array(colors.length);
+  for (let i = 0; i + 3 < colors.length; i += 4) {
+    out[i] = colors[i]! * gain[0];
+    out[i + 1] = colors[i + 1]! * gain[1];
+    out[i + 2] = colors[i + 2]! * gain[2];
+    out[i + 3] = colors[i + 3]!;
+  }
+  return out;
+};
+
 /**
  * #847 FR3, FR5 — a kit tree's colours: each leaf vertex takes its species'
  * crown colour at a display-referred brightness and is flagged in the third
@@ -128,6 +167,13 @@ export const vegetationLook = (
   uvs: Float32Array,
   evergreen: boolean,
   roles?: Uint8Array,
+  /** `bark-natural` — wood-tagged vertices take {@link barkColour}, not the 3.5× lift. */
+  barkNatural = false,
+  /**
+   * `bark-natural` — the linear mean of the trunk's bark texture: a textured
+   * wood vertex (uv.z 1) divides by it, so texel × colour averages the bark.
+   */
+  barkTextureMean?: readonly [number, number, number],
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
@@ -135,10 +181,14 @@ export const vegetationLook = (
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c);
-    const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
+    const out = leaf
+      ? crownColour(c)
+      : barkNatural && roles?.[v] === LEAF_ROLE_WOOD
+        ? barkNaturalColour(c, uvs[v * 3 + 2] === BARK_TEXTURED_MARK ? barkTextureMean : undefined)
+        : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
-    if (leaf) outUvs[v * 3 + 2] = code;
+    if (leaf) outUvs[v * 3 + 2] = uvs[v * 3 + 2] === LEAF_CARD_MARK ? code + LEAF_CARD_CODE_OFFSET : code;
   }
   return { colors: outColors, uvs: outUvs };
 };
@@ -150,22 +200,37 @@ export const vegetationLook = (
  * {@link TIER_F_ROCK_GAIN}. The leaf vertices are also tagged
  * `LEAF_CODE_DECIDUOUS` in the third UV lane so the vegetation shader
  * applies its seasonal jitter and rim-light paths, keeping foliage look
- * continuous across the LOD seam between tier-E and tier-F. Pure.
+ * continuous across the LOD seam between tier-E and tier-F. An evergreen
+ * model (the reed margin) takes `LEAF_CODE_EVERGREEN`, and a leaf card keeps
+ * its card code, as in {@link vegetationLook}. Pure.
  */
 export const tierFLook = (
   colors: Float32Array,
   uvs: Float32Array,
   roles?: Uint8Array,
+  evergreen = false,
+  /**
+   * `card-ground` — a card model's kept ground (the reed fringe's sedge mat)
+   * is ground: lit and dried as the bank's grass, not lifted and seasoned as
+   * a crown (a lime strip at every waterline the fringe lines).
+   */
+  cardGround = false,
+  /** `card-core-shade` — a card strip's core darker than its cards ({@link CARD_CORE_SHADE}). */
+  coreShade = false,
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
+  const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
-    const leaf = isLeafVertex(roles, v, c);
-    const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
+    const leaf = isLeafVertex(roles, v, c, cardGround);
+    const crown = leaf ? crownColour(c) : null;
+    const k = coreShade && roles?.[v] === LEAF_ROLE_CARD_CORE ? CARD_CORE_SHADE : 1;
+    const out = crown ? [crown[0] * k, crown[1] * k, crown[2] * k] : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
-    if (leaf) outUvs[v * 3 + 2] = LEAF_CODE_DECIDUOUS;
+    // `foliage-cards` — a card leaf (the reed margin) stays a card.
+    if (leaf) outUvs[v * 3 + 2] = uvs[v * 3 + 2] === LEAF_CARD_MARK ? code + LEAF_CARD_CODE_OFFSET : code;
   }
   return { colors: outColors, uvs: outUvs };
 };
@@ -215,7 +280,7 @@ export const mergeSceneryPrimitives = (
       for (let v = 0; v < primVerts; v += 1) {
         uvs[(vertBase + v) * 3] = p.uvs[v * 2]!;
         uvs[(vertBase + v) * 3 + 1] = p.uvs[v * 2 + 1]!;
-        uvs[(vertBase + v) * 3 + 2] = 1;
+        uvs[(vertBase + v) * 3 + 2] = p.leafCard ? LEAF_CARD_MARK : 1;
       }
     }
     const [r, g, b, a] = p.baseColor;
@@ -232,7 +297,9 @@ export const mergeSceneryPrimitives = (
       ao.set(p.ao, vertBase);
     }
     if (p.leafRole) {
-      leafRoles.fill(p.leafRole === 'leaf' ? LEAF_ROLE_LEAF : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+      leafRoles.fill(p.leafRole === 'leaf' ? (p.cardCore === true ? LEAF_ROLE_CARD_CORE : LEAF_ROLE_LEAF) : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+    } else if (p.cardGround === true) {
+      leafRoles.fill(LEAF_ROLE_CARD_GROUND, vertBase, vertBase + primVerts);
     }
     pOff += p.positions.length;
     nOff += p.normals.length;
@@ -250,3 +317,79 @@ export const mergeSceneryPrimitives = (
 
 const sameImage = (a: GlbTextureRef, b: GlbTextureRef): boolean =>
   a === b || (a.uri !== undefined && a.uri === b.uri) || (a.bytes !== undefined && a.bytes === b.bytes);
+
+/**
+ * The CPU twin of `sceneryMesh.wgsl`'s `isWindow`: the kit's sentinel glass
+ * (`OSM_COM_GLAZE`, linear 0.014 / 0.065 / 0.392) and no other kit colour.
+ */
+export const isKitWindowColour = (r: number, g: number, b: number): boolean => b > 0.3 && b > g * 4.5 && b > r * 10;
+
+/**
+ * `glass-variety` — numbers each window pane of a kit model: the vertices of
+ * the kit's sentinel glass joined through the triangles they share, so a
+ * pane's face is one group. Each group's `uv.x` is a value in (0, 1) hashed
+ * from its centre, so a rung that repeats the window repeats its id; the
+ * shader hashes it with the instance's seed (`sceneryMesh.wgsl`). Flat
+ * vertices only (`uv.z` 0): a textured one keeps its (u, v). In place.
+ */
+export const markWindowPanes = (mesh: Pick<MergedSceneryMesh, 'positions' | 'indices' | 'colors' | 'uvs'>): void => {
+  const count = mesh.positions.length / 3;
+  const isPane = (v: number): boolean =>
+    mesh.uvs[v * 3 + 2] === 0 && isKitWindowColour(mesh.colors[v * 4]!, mesh.colors[v * 4 + 1]!, mesh.colors[v * 4 + 2]!);
+  const parent = new Int32Array(count).map((_, i) => i);
+  const find = (v: number): number => {
+    let r = v;
+    while (parent[r] !== r) r = parent[r]!;
+    while (parent[v] !== r) {
+      const next = parent[v]!;
+      parent[v] = r;
+      v = next;
+    }
+    return r;
+  };
+  for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
+    const a = mesh.indices[t]!;
+    if (!isPane(a)) continue;
+    const ra = find(a);
+    parent[find(mesh.indices[t + 1]!)] = ra;
+    parent[find(mesh.indices[t + 2]!)] = ra;
+  }
+  const sums = new Map<number, [number, number, number, number]>();
+  for (let v = 0; v < count; v += 1) {
+    if (!isPane(v)) continue;
+    const r = find(v);
+    const acc = sums.get(r) ?? [0, 0, 0, 0];
+    acc[0] += mesh.positions[v * 3]!;
+    acc[1] += mesh.positions[v * 3 + 1]!;
+    acc[2] += mesh.positions[v * 3 + 2]!;
+    acc[3] += 1;
+    sums.set(r, acc);
+  }
+  for (let v = 0; v < count; v += 1) {
+    if (!isPane(v)) continue;
+    const [x, y, z, n] = sums.get(find(v))!;
+    const h = Math.sin((x / n) * 12.9898 + (y / n) * 78.233 + (z / n) * 37.719) * 43758.5453;
+    mesh.uvs[v * 3] = Math.min(0.999, Math.max(0.001, h - Math.floor(h)));
+  }
+};
+
+/** `town-furniture` — the uv.z code of a lamp post's lantern glass (the dusk glow lights it). */
+export const LAMP_GLASS_CODE = -1;
+/** The kit's `LANTERN` (#D8D4CC), linear. */
+const LANTERN_LINEAR = [0.6867, 0.6584, 0.6038] as const;
+
+/**
+ * `town-furniture` — codes a lamp post's lantern glass (`LANTERN`, within 2 %
+ * a channel) `LAMP_GLASS_CODE` in uv.z, so the shader lights it at dusk with
+ * the hour's window glow. Flat vertices only (uv.z 0). In place. The decoder
+ * runs it on the lamp post alone: the colour is shared with other kit models.
+ */
+export const markLampGlass = (colors: Float32Array, uvs: Float32Array): void => {
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.02 * k;
+  for (let v = 0; v * 3 + 2 < uvs.length; v += 1) {
+    if (uvs[v * 3 + 2] !== 0) continue;
+    if (near(colors[v * 4]!, LANTERN_LINEAR[0]) && near(colors[v * 4 + 1]!, LANTERN_LINEAR[1]) && near(colors[v * 4 + 2]!, LANTERN_LINEAR[2])) {
+      uvs[v * 3 + 2] = LAMP_GLASS_CODE;
+    }
+  }
+};

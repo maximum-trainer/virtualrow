@@ -77,8 +77,8 @@ export interface FrameLighting {
 
 /** #1133 FR3 — the top of the ground-mist band, metres above the water. */
 export const MIST_BAND_TOP_M = 3;
-/** #1133 FR3 — Dawn's mist density per metre (about half-opaque by 100 m). */
-export const DAWN_MIST_DENSITY = 0.02;
+/** #1133 FR3 — Dawn's mist density per metre: about half-opaque by 100 m (ln 2 / 100). */
+export const DAWN_MIST_DENSITY = 0.007;
 
 /** The sun `rideScene.ts` shipped with before conditions reached it. */
 export const ENGINE_DEFAULT_SUN_DIR: Vec3 = [0.3, 0.8, 0.5];

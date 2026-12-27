@@ -37,8 +37,15 @@ const ROWNATIVE_COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/c
 /** Course JSON is a few kB in practice; cap well above that but below anything abusive. */
 const MAX_COURSE_BYTES = 2 * 1024 * 1024;
 /** Shape of a rownative course identifier. Exported so callers validate identically. */
-/** Water with no waterway centreline to follow (#743). */
-const OPEN_WATER_TYPES: ReadonlySet<WaterBodyType> = new Set<WaterBodyType>(['lake', 'reservoir', 'open_water']);
+/** The sea: no waterway to follow, and no lookup (#743, #756). */
+const SEA_TYPES: ReadonlySet<WaterBodyType> = new Set<WaterBodyType>(['open_water']);
+/**
+ * Still water: walked too, but the walked line is taken only when the gate
+ * chain's straight legs cross land. Course 237 (Head of the Lake, Seattle)
+ * runs through the Montlake Cut, and its straight legs put the boat on
+ * grass; a regatta course's lanes on open water stay straight.
+ */
+const STILL_WATER_TYPES: ReadonlySet<WaterBodyType> = new Set<WaterBodyType>(['lake', 'reservoir']);
 
 export const ROWNATIVE_ROUTE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const ROUTE_ID_PATTERN = ROWNATIVE_ROUTE_ID_PATTERN;
@@ -262,12 +269,12 @@ export class RownativeService {
   }
 
   /**
-   * Whether a course of this name gets a waterway lookup at all. A lake has
-   * no centreline to walk, and the lookup can take half a minute on a busy
-   * day; the course name is the only water signal the mirror gives us (#413).
+   * Whether a course of this name gets a waterway lookup at all. The sea
+   * has no centreline to walk; the course name is the only water signal the
+   * mirror gives us (#413).
    */
   private providerFor(name: string): WaterwayPathProvider | null {
-    return OPEN_WATER_TYPES.has(waterBodyFromName(name)) ? null : this.osmProvider;
+    return SEA_TYPES.has(waterBodyFromName(name)) ? null : this.osmProvider;
   }
 
   private emit(event: RownativeGeometryEvent): void {
@@ -301,10 +308,17 @@ export class RownativeService {
     const courseId = course.id;
     const run = (async () => {
       try {
-        const geometry = await resolveCourseGeometry(course, {
-          osmProvider: this.waterwayProviderFor(provider, courseId),
-        });
+        // One walker for the lookup and the land check: a bundle's water is
+        // kept by the walker that answered with the bundle's line.
+        const walker = this.waterwayProviderFor(provider, courseId);
+        const geometry = await resolveCourseGeometry(course, { osmProvider: walker });
         if (geometry.coordinates.length < 2) return;
+        // Still water keeps its straight lanes unless they cross land, and
+        // with no water to judge by.
+        if (geometry.source === 'osm-derived' && STILL_WATER_TYPES.has(waterBodyFromName(course.name))) {
+          const dry = landCrossingsFor(course, geometry.gates, walker);
+          if (!dry?.length) return;
+        }
         // #752 FR1: the lookup declined, so the straight lines stand. Say
         // where they cross land, from the water it fetched.
         const landCrossings = geometry.source === 'gate-chain' ? landCrossingsFor(course, geometry.gates, provider) : undefined;

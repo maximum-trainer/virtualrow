@@ -293,14 +293,23 @@ export const bundledWaterwayProvider = (
   inner: WaterwayPathProvider,
   courseId: string,
   bundles: LandscapeBundleSource,
-): WaterwayPathProvider => ({
-  waterAround: (gates) => inner.waterAround?.(gates) ?? null,
-  async findPath(gates: Coordinate[], options?: WaterwayPathOptions) {
-    const { bundle } = await bundles.load(courseId).catch(() => ({ bundle: null }));
-    const walked = bundle?.waterway;
-    if (walked && walked.path.length >= 2 && walked.gatesKey === coordinatesKey(gates)) {
-      return walked.path.map(({ lat, lng }) => ({ lat, lng }));
-    }
-    return inner.findPath(gates, options);
-  },
-});
+): WaterwayPathProvider => {
+  /** The bundle's water, once the bundle gave the line for these gates. */
+  let bundled: { gatesKey: string; water: readonly unknown[] } | null = null;
+  return {
+    waterAround: (gates) => {
+      const live = inner.waterAround?.(gates);
+      if (live) return live;
+      return bundled && bundled.gatesKey === coordinatesKey(gates) ? bundled.water : null;
+    },
+    async findPath(gates: Coordinate[], options?: WaterwayPathOptions) {
+      const { bundle } = await bundles.load(courseId).catch(() => ({ bundle: null }));
+      const walked = bundle?.waterway;
+      if (walked && walked.path.length >= 2 && walked.gatesKey === coordinatesKey(gates)) {
+        if (Array.isArray(bundle.water) && bundle.water.length > 0) bundled = { gatesKey: walked.gatesKey, water: bundle.water };
+        return walked.path.map(({ lat, lng }) => ({ lat, lng }));
+      }
+      return inner.findPath(gates, options);
+    },
+  };
+};

@@ -253,7 +253,7 @@ describe('crashRedactor', () => {
 
     it('normalises an unknown performance tier to medium', () => {
       const out = redactCrashPayload({
-        performanceMode: 'ultra' as unknown as 'high',
+        performanceMode: 'hyper' as unknown as 'high',
       });
       expect(out.performanceMode).toBe('medium');
     });

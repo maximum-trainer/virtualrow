@@ -40,3 +40,15 @@ export const seededByRoute = (
   const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7 + r * 0.0001) * 43758.5453;
   return s - Math.floor(s);
 };
+
+/** A fractional hash of one number in [0, 1): the atlas painters' noise. */
+export const hash01 = (n: number): number => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** A fractional hash of a lattice cell (i, j) and a salt, in [0, 1): the woodland plans' jitter. */
+export const cellHash = (i: number, j: number, salt: number): number => {
+  const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};

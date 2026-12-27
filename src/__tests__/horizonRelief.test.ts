@@ -9,6 +9,8 @@ import {
   reliefClearanceMargin,
   reliefFootprint,
   ridgeRuns,
+  woodedShare,
+  RELIEF_WOODED_SHARE,
   type HorizonSample,
 } from '../lib/scenery/horizonRelief';
 import { buildLandCoverMask } from '../lib/scenery/landCoverMask';
@@ -149,6 +151,60 @@ describe('planHorizonRelief (#763)', () => {
       landCover: woods,
     })!;
     expect(new Set(wooded.placements.map((p) => p.id))).toEqual(new Set(['f11-hillside-wooded']));
+  });
+
+  // A hill under a town read as a bright mown meadow standing over the
+  // roofs (gfx lab, course 61, the Brookline hills behind the Charles). From
+  // the water a built-up hill is roofs among street trees: the wooded form.
+  it('dresses a hill under a town as the wooded form, not a meadow', () => {
+    const town = buildLandCoverMask({
+      bounds: { minX: -3000, minZ: -3000, maxX: 3000, maxZ: 3000 },
+      features: [{ kind: 'residential', shape: 'polygon', points: [[400, -3000], [1000, -3000], [1000, 3000], [400, 3000], [400, -3000]] }],
+    });
+    const built = planHorizonRelief({
+      grid: grid((x) => 30 * Math.exp(-(((x - 700) / 200) ** 2))),
+      course: COURSE,
+      tier: 'medium',
+      landCover: town,
+    })!;
+    expect(built.placements.length).toBeGreaterThan(0);
+    expect(new Set(built.placements.map((p) => p.id))).toEqual(new Set(['f11-hillside-wooded']));
+  });
+
+  // `relief-wooded`: past the land cover's reach a hill was always the bright
+  // meadow, so Lake Quinsigamond's wooded hills (course 1) stood as lime
+  // domes. With the flag, a route whose mapped land is mostly woods or town
+  // dresses those hills as woods; where the mapped land is open, meadow stays.
+  describe('relief-wooded: unmapped hills in wooded country', () => {
+    const hill = grid((x) => 30 * Math.exp(-(((x - 700) / 200) ** 2)));
+    // Mapped only on the far side (x < -400), the hill at x = 700 is unmapped.
+    const mapped = (kind: 'wood' | 'farmland') =>
+      buildLandCoverMask({
+        bounds: { minX: -3000, minZ: -3000, maxX: 3000, maxZ: 3000 },
+        features: [
+          { kind, shape: 'polygon', points: [[-3000, -3000], [-400, -3000], [-400, 3000], [-3000, 3000], [-3000, -3000]] },
+        ],
+      });
+    const ids = (landCover: ReturnType<typeof mapped>, woodedWhereUnmapped: boolean) =>
+      new Set(planHorizonRelief({ grid: hill, course: COURSE, tier: 'medium', landCover, woodedWhereUnmapped })!.placements.map((p) => p.id));
+
+    it('measures the wooded share over mapped land only', () => {
+      expect(woodedShare(null)).toBeNull();
+      expect(woodedShare(mapped('wood'))).toBe(1);
+      expect(woodedShare(mapped('farmland'))).toBe(0);
+      expect(RELIEF_WOODED_SHARE).toBe(0.5);
+    });
+
+    it('dresses the unmapped hill as woods in wooded country, only with the flag', () => {
+      expect(ids(mapped('wood'), true)).toEqual(new Set(['f11-hillside-wooded']));
+      expect(ids(mapped('wood'), false)).toEqual(new Set(['f10-ridge-rolling-meadow']));
+    });
+
+    it('keeps the meadow in open country, and without any land cover', () => {
+      expect(ids(mapped('farmland'), true)).toEqual(new Set(['f10-ridge-rolling-meadow']));
+      const bare = planHorizonRelief({ grid: hill, course: COURSE, tier: 'medium', woodedWhereUnmapped: true })!;
+      expect(new Set(bare.placements.map((p) => p.id))).toEqual(new Set(['f10-ridge-rolling-meadow']));
+    });
   });
 
   it('never stands a landform on the water (FR6)', () => {

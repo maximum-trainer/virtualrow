@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILT_NEAR_M,
+  LANDMARK_KIT_MODELS,
   LANDMARK_MODELS,
+  SKYLINE_MODEL_ID,
   SKYLINE_SCALE,
+  SKYLINE_TOWNSCAPE_ID,
+  skylineModelFor,
   footprintToSpec,
   planBuiltForm,
 } from '../lib/scenery/builtFormPlan';
@@ -60,6 +64,15 @@ describe('planBuiltForm (#765)', () => {
     );
     expect(out.buildings.map((b) => b.x).sort((a, b) => a - b)).toEqual([-1000, -500, 100, 900]);
     expect(out.summary).toMatchObject({ near: 2, mid: 2 });
+  });
+
+  // #729 FR6 — the footprint loop measures each footprint's distance to the
+  // course once and hands it to the water test: the clearance edge is where
+  // that shared distance decides.
+  it('drops a building inside the water clearance and keeps one just past it', () => {
+    // A 4 m half-width shed clears the course at 30 + 4 = 34 m from its centre.
+    const out = plan(form({ footprints: [shed(33.5, 0), shed(34.5, 0), shed(-33.5, 100), shed(-34.5, 100)] }));
+    expect(out.buildings.map((b) => b.x).sort((a, b) => a - b)).toEqual([-34.5, 34.5]);
   });
 
   it('keeps buildings off the water (FR7)', () => {
@@ -159,5 +172,55 @@ describe('planBuiltForm (#765)', () => {
     expect(out.skylines).toEqual([]);
     expect(out.landmarks).toEqual([]);
     expect(BUILT_NEAR_M).toBe(600);
+  });
+});
+
+// `skyline-heights` — the settlement skylines were the f47 tower blocks at
+// up to 2.5 scale (30-87 m) behind every city, Prague's old centre too,
+// whose mapped buildings have a median of 12 m and a 90th percentile of
+// 18 m (course 14). Where the map's buildings are low, the low town.
+describe('skylineModelFor (skyline-heights)', () => {
+  const heights = (...hs: number[]) => form({ footprints: hs.map((h, i) => shed(i * 20, 0, 4, h)) });
+  const prague = heights(...Array.from({ length: 40 }, (_, i) => 6 + (i % 14)));
+  const towers = heights(...Array.from({ length: 40 }, (_, i) => (i < 30 ? 12 : 60 + i)));
+
+  it('takes the low town where nine in ten mapped buildings are under 30 m', () => {
+    expect(skylineModelFor(prague, true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(towers, true)).toBe(SKYLINE_MODEL_ID);
+  });
+
+  // Too few mapped heights (Sarasota 2, Hamburg's trimmed bundle 0): the
+  // map's structures over 30 m decide. Hamburg has 399, Sarasota none.
+  it('with too few heights, takes the towers only where the map has many tall structures', () => {
+    const tall = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: 'tall' as const, heightM: 45, x: i * 30, z: 900 }));
+    expect(skylineModelFor(heights(8, 9, 10), true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(form({ landmarks: tall(19) }), true)).toBe(SKYLINE_TOWNSCAPE_ID);
+    expect(skylineModelFor(form({ landmarks: tall(399) }), true)).toBe(SKYLINE_MODEL_ID);
+  });
+
+  it('keeps the towers with the flag off', () => {
+    expect(skylineModelFor(prague, false)).toBe(SKYLINE_MODEL_ID);
+    expect(skylineModelFor(heights(8, 9, 10), false)).toBe(SKYLINE_MODEL_ID);
+  });
+});
+
+// `landmark-kit` — a chimney was drawn as the observation tower (a viewing
+// deck on top) and a radio mast as the power pylon (cross-arms). The kit
+// has both now: g13 (brick works chimney, 60 m) and g14 (guyed lattice, 84 m).
+describe('landmark-kit', () => {
+  const at: ScenePoint = [700, -200];
+  const one = (kind: 'chimney' | 'mast', kit: boolean) =>
+    plan(form({ landmarks: [{ kind, heightM: 70, x: at[0], z: at[1] }] }), { landmarkKit: kit }).landmarks[0]!;
+
+  it('draws a chimney and a mast with their own models, at their height', () => {
+    expect(one('chimney', true).id).toBe('g13-industrial-chimney');
+    expect(one('mast', true).id).toBe('g14-radio-mast');
+    expect(one('chimney', true).scale * LANDMARK_KIT_MODELS.chimney!.top).toBeCloseTo(70, 5);
+    expect(one('mast', true).scale * LANDMARK_KIT_MODELS.mast!.top).toBeCloseTo(70, 5);
+  });
+
+  it('keeps the stand-ins with the flag off', () => {
+    expect(one('chimney', false).id).toBe(LANDMARK_MODELS.chimney.id);
+    expect(one('mast', false).id).toBe(LANDMARK_MODELS.mast.id);
   });
 });

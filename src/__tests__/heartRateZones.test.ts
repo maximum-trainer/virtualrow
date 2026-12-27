@@ -88,6 +88,15 @@ describe('where zones come from (#1610 D1)', () => {
 // Let the store's read, and every seal and write queued so far, land.
 const settled = (store: HeartRateProfileStore): Promise<void> => store.whenSaved();
 
+// The seal is WebCrypto, asynchronous: on a loaded machine (the full suite)
+// it can take longer than `settled`'s 20 ms, so wait for the copy itself.
+const sealedCopy = (): Promise<string> =>
+  vi.waitFor(() => {
+    const stored = localStorage.getItem(HEART_RATE_PROFILE_KEY) ?? '';
+    if (!stored.startsWith('v1.')) throw new Error('not sealed yet');
+    return stored;
+  });
+
 describe('heart-rate profile store and sync (#1610 FR1)', () => {
   // Each store's seal-and-write is async: let every one land before the next test clears.
   const made: HeartRateProfileStore[] = [];
@@ -103,7 +112,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     const store = newStore();
     store.set({ maxHr: 188, zones: [130, 145, 160, 172, 185] });
     await settled(store);
-    const stored = localStorage.getItem(HEART_RATE_PROFILE_KEY) ?? '';
+    const stored = await sealedCopy();
     expect(stored).toMatch(/^v1\./);
     expect(stored).not.toContain('188');
     expect(stored).not.toContain('maxHr');
@@ -132,7 +141,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     const store = newStore();
     await settled(store);
     expect(store.get().maxHr).toBe(175);
-    expect(localStorage.getItem(HEART_RATE_PROFILE_KEY)).toMatch(/^v1\./);
+    expect(await sealedCopy()).toMatch(/^v1\./);
   });
 
   it('keeps the profile in memory only when no key can be had', async () => {

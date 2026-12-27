@@ -1,6 +1,16 @@
 /// <reference types="@webgpu/types" />
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { createSceneryMeshPass, SCENERY_INSTANCE_BYTES, SCENERY_LOD1_METRES, type SceneryMeshInput } from '../sceneryMesh';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  cardsDepthPrepass,
+  createSceneryMeshPass,
+  isKitWindowColour,
+  SCENERY_INSTANCE_BYTES,
+  SCENERY_LOD1_METRES,
+  type SceneryMeshInput,
+} from '../sceneryMesh';
 import sceneryMeshDepthWgsl from '../sceneryMeshDepth.wgsl?raw';
 import sceneryMeshWgsl from '../sceneryMesh.wgsl?raw';
 import { mat4, mat4Identity } from '../../math/mat4';
@@ -52,6 +62,8 @@ const makeDevice = () => {
     createRenderPipeline: vi.fn(() => ({
       getBindGroupLayout: vi.fn(() => ({})),
     })),
+    createPipelineLayout: vi.fn((desc: GPUPipelineLayoutDescriptor) => ({ desc })),
+    createBindGroupLayout: vi.fn((desc: GPUBindGroupLayoutDescriptor) => ({ desc })),
     createBuffer: vi.fn((_desc?: GPUBufferDescriptor) => makeBuffer()),
     createTexture: vi.fn(() => ({ createView: vi.fn(() => ({})), destroy: vi.fn() })),
     createSampler: vi.fn(() => ({})),
@@ -480,6 +492,43 @@ describe('createSceneryMeshPass', () => {
       expect(setPipeline.mock.calls[0]![0]).not.toBe(setPipeline.mock.calls[1]![0]);
     });
 
+    it('defers the translucent draws to their own pass, after the water (water-reflections)', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(makeInput({ id: 'hull', maxInstances: 4 }));
+      const ghost = { model: mat4Identity(mat4()), tint: [0.6, 1, 0.3, 1] as const, alpha: 0.6 };
+      p.setInstances('hull', [mat4Identity(mat4()), ghost]);
+      p.setTranslucentDeferred(true);
+      const main = encode(p);
+      expect(main.drawIndexed.mock.calls.map((c) => [c[1], c[4] ?? 0])).toEqual([[1, 0]]);
+      expect(main.setPipeline).toHaveBeenCalledTimes(1);
+      const later = makePass();
+      p.translucentPass.encode({
+        encoder: { beginRenderPass: vi.fn(() => later.pass) },
+        swapView: {},
+        depthView: {},
+      } as unknown as Parameters<typeof p.encode>[0]);
+      expect(p.translucentPass.name).toBe('sceneryMesh-translucent');
+      expect(later.drawIndexed.mock.calls.map((c) => [c[1], c[4] ?? 0])).toEqual([[1, 1]]);
+      expect(later.setPipeline).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the translucent pass idle while the draws stay in the main pass', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(makeInput({ id: 'hull', maxInstances: 4 }));
+      p.setInstances('hull', [mat4Identity(mat4()), { model: mat4Identity(mat4()), tint: [0.6, 1, 0.3, 1], alpha: 0.6 }]);
+      const begin = vi.fn(() => makePass().pass);
+      p.translucentPass.encode({ encoder: { beginRenderPass: begin }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+      expect(begin).not.toHaveBeenCalled();
+      expect(encode(p).drawIndexed).toHaveBeenCalledTimes(2);
+      // Deferred, but nothing translucent: no pass at all.
+      p.setInstances('hull', [mat4Identity(mat4())]);
+      p.setTranslucentDeferred(true);
+      p.translucentPass.encode({ encoder: { beginRenderPass: begin }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+      expect(begin).not.toHaveBeenCalled();
+    });
+
     it('builds the translucent pipeline with alpha blending and no depth write', async () => {
       const { device } = makeDevice();
       await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
@@ -520,8 +569,9 @@ describe('createSceneryMeshPass', () => {
       expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
       expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
       expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
-      // Leaves stay uv.z 2 and 3, so a blade or loom is never read as a crown.
-      expect(sceneryMeshWgsl).toMatch(/let leaf = in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5;/);
+      // Leaves stay uv.z 2 and 3 (and cards 6, 7), so a blade or loom is never read as a crown.
+      expect(sceneryMeshWgsl).toMatch(/let leaf = \(in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5\) \|\| card;/);
+      expect(sceneryMeshWgsl).toMatch(/let card = in\.uv\.z > 5\.5;/);
     });
 
     it('scales the distance haze by the instance share, so the ghost can opt out', () => {
@@ -705,7 +755,211 @@ describe('shadow receive (#734 FR4)', () => {
     expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
     // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
     // ambient + sun composition is unchanged.
-    expect(sceneryMeshWgsl).toContain('select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf)');
+    // `sky-ibl` routes the shadow through `sunVis` (sunLit, eased by the
+    // conditions' shadow strength), still on the sun term alone.
+    expect(sceneryMeshWgsl).toContain('var sunVis = sunLit;');
+    expect(sceneryMeshWgsl).toContain('select(ambientLit + halfLambert * halfLambert * 0.75 * sunVis * sunTint, leafShade, leaf)');
+    expect(sceneryMeshWgsl).toContain('foliageShade(n.y, halfLambert, sunVis)');
+  });
+});
+
+describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
+  it('compiles each flag into a WGSL constant, off when omitted', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(sceneryFeatureWgsl(undefined)).toBe(
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
+    );
+    const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
+    expect(sceneryFeatureWgsl(on)).toBe(
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
+    );
+    // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
+    const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
+    expect(sceneryFeatureWgsl(glass)).toContain('const GLASS_VARIETY: bool = true;');
+    const glassBranch = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('if (SCENERY_PBR && isWindow) {'), sceneryMeshWgsl.indexOf('if (isWindow) {'));
+    expect(glassBranch).toContain('if (GLASS_VARIETY) {');
+    expect(glassBranch).toContain('let ph = fract(sin(in.uv.x * 91.7 + in.treeSeed * 37.3) * 43758.5453);');
+    expect(glassBranch).not.toContain('worldPos');
+    // The dusk rooms light by the pane too under the flag, so no window is half lit.
+    expect(sceneryMeshWgsl).toMatch(/let h = select\(\s*fract\(sin\(dot\(cell,[^;]*fract\(sin\(in\.uv\.x \* 53\.1 \+ in\.treeSeed \* 19\.7\)[^;]*GLASS_VARIETY,\s*\);/);
+    // `kit-weathering` — metre-scale wear on the atlas walls, the formwork
+    // joints on a deck (no roof code), not on a roof seen from above.
+    const worn = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'kit-weathering').flags;
+    expect(sceneryFeatureWgsl(worn)).toContain('const KIT_WEATHERING: bool = true;');
+    expect(sceneryMeshWgsl).toContain('if (KIT_WEATHERING && !up) {');
+    expect(sceneryMeshWgsl).toContain('kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u)');
+    // `bank-detail` carries its grass onto the kit's grassy ground.
+    const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
+    expect(sceneryFeatureWgsl(bank)).toContain('const KIT_GRASS: bool = true;');
+    // Cards get alpha-to-coverage only where the scene is multisampled.
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    expect(sceneryFeatureWgsl(cards, 4)).toContain('const CARD_A2C: bool = true;');
+    expect(sceneryFeatureWgsl(cards, 1)).toContain('const CARD_A2C: bool = false;');
+    expect(sceneryFeatureWgsl(undefined, 4)).toContain('const CARD_A2C: bool = false;');
+  });
+
+  it('taa: the fade dither moves every frame, so TAA resolves it into a fade instead of a checkerboard', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const taa = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'taa').flags;
+    expect(sceneryFeatureWgsl(taa)).toContain('const TEMPORAL_DITHER: bool = true;');
+    // One noise for the depth pre-pass and the lit pass, so they cut the same pixels.
+    expect(sceneryMeshWgsl.match(/52\.9829189/g)).toHaveLength(1);
+    expect(sceneryMeshWgsl.match(/ditherNoise\(in\.clip\.xy\)/g)).toHaveLength(2);
+    // The per-frame shift is the TAA jitter in the projection: none without TAA.
+    expect(sceneryMeshWgsl).toContain('if (TEMPORAL_DITHER) {');
+    expect(sceneryMeshWgsl).toContain('frame.proj[2].xy');
+  });
+
+  it('town-furniture: lights a lamp post lantern (uv.z -1) with the hour\'s dusk glow, and nothing else', () => {
+    expect(sceneryMeshWgsl).toContain('if (in.uv.z < -0.5) {');
+    expect(sceneryMeshWgsl).toContain('lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;');
+  });
+
+  it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
+    expect(sceneryMeshWgsl).toContain('if (SKY_IBL) {');
+    expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && isWindow) {');
+    // The kit's sentinel blue marks glass; it is not the pane's colour.
+    expect(sceneryMeshWgsl).toContain('var pane = GLASS_TINT * shade;');
+    expect(sceneryMeshWgsl).toContain('var reflectK = clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95);');
+    // `glass-variety` changes the pane and its reflection only behind its own constant.
+    expect(sceneryMeshWgsl).toMatch(/var reflectK = clamp\(GLASS_REFLECT_MIN \+ fresnel, 0\.0, 0\.95\);\s*if \(GLASS_VARIETY\) \{[\s\S]*?\}\s*\}\s*lit = mix\(pane, env, reflectK\);/);
+    // The dusk glow lights rooms, not whole buildings; off, every pane glows.
+    expect(sceneryMeshWgsl).toContain('room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);');
+    expect(sceneryMeshWgsl).toContain('lit = lit + warm * dusk * 0.55 * room;');
+    expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && !leaf) {');
+    // Off, the sun tint is white and the ambient is the fixed midday one.
+    expect(sceneryMeshWgsl).toContain('var sunTint = vec3<f32>(1.0);');
+    expect(sceneryMeshWgsl).toContain('var ambientLit = ambient;');
+  });
+});
+
+describe('leaf-card shadows (foliage-cards)', () => {
+  it('cuts a card out of the shadow map as the lit pass cuts it out of the frame', () => {
+    expect(sceneryMeshDepthWgsl).toMatch(/fn vs_cutout\(/);
+    expect(sceneryMeshDepthWgsl).toMatch(/fn fs_cutout\(/);
+    expect(sceneryMeshDepthWgsl).toContain('in.uv.z > 5.5 && a * (1.0 + mip * CUTOUT_MIP_SHARPEN) < CUTOUT_CUTOFF');
+    // Same cut-off and sharpening as the lit pass.
+    expect(sceneryMeshDepthWgsl).toContain('const CUTOUT_CUTOFF: f32 = 0.5;');
+    expect(sceneryMeshWgsl).toContain('const LEAF_CARD_CUTOFF: f32 = 0.5;');
+    expect(sceneryMeshDepthWgsl).toContain('const CUTOUT_MIP_SHARPEN: f32 = 0.3;');
+    expect(sceneryMeshWgsl).toContain('const LEAF_CARD_MIP_SHARPEN: f32 = 0.3;');
+  });
+
+  it('builds the cutout pipeline beside the plain one, on the same cascade and mesh layouts', async () => {
+    const { createSceneryMeshDepthPipeline } = await import('../sceneryMeshDepth');
+    const { makeMockDevice } = await import('../../__tests__/_mockWebGPU');
+    const created: GPURenderPipelineDescriptor[] = [];
+    const device = makeMockDevice();
+    const make = device.createRenderPipeline.bind(device);
+    device.createRenderPipeline = (desc: GPURenderPipelineDescriptor) => {
+      created.push(desc);
+      return make(desc);
+    };
+    const depth = await createSceneryMeshDepthPipeline(device);
+    expect(depth.cutoutPipeline).toBeTruthy();
+    expect(depth.textureLayout).toBeTruthy();
+    const cutout = created.find((d) => d.label === 'sceneryMeshDepth-cutout');
+    expect(cutout?.vertex.entryPoint).toBe('vs_cutout');
+    expect(cutout?.fragment?.entryPoint).toBe('fs_cutout');
+    // position + (u, v, code), the lit pass's UV layout.
+    const buffers = [...(cutout?.vertex.buffers ?? [])];
+    expect([...(buffers[1]?.attributes ?? [])][0]?.format).toBe('float32x3');
+  });
+});
+
+describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
+  it('turns coverage on for the opaque pipeline only, and only with cards and MSAA', async () => {
+    const { setSceneSampleCount } = await import('../../engine/msaa');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    const pipelines = async (graphics: typeof cards | undefined, samples: number) => {
+      const { device } = makeDevice();
+      setSceneSampleCount(device, samples);
+      await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), graphics });
+      const descs = (device.createRenderPipeline as unknown as { mock: { calls: [GPURenderPipelineDescriptor][] } }).mock.calls.map((c) => c[0]);
+      return Object.fromEntries(descs.map((d) => [d.label, d.multisample?.alphaToCoverageEnabled === true]));
+    };
+    expect(await pipelines(cards, 4)).toMatchObject({ sceneryMesh: true, 'sceneryMesh-translucent': false });
+    expect(await pipelines(cards, 1)).toMatchObject({ sceneryMesh: false });
+    expect(await pipelines(undefined, 4)).toMatchObject({ sceneryMesh: false });
+  });
+
+  it('gives card meshes a depth pre-pass, and a lit pass that tests equal, only without alpha-to-coverage', async () => {
+    const { setSceneSampleCount } = await import('../../engine/msaa');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const cards = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'foliage-cards').flags;
+    expect(cardsDepthPrepass(cards, 1)).toBe(true);
+    expect(cardsDepthPrepass(cards, 4)).toBe(false);
+    expect(cardsDepthPrepass(undefined, 1)).toBe(false);
+    const pipelines = async (graphics: typeof cards | undefined, samples: number) => {
+      const { device } = makeDevice();
+      setSceneSampleCount(device, samples);
+      await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), graphics });
+      const descs = (device.createRenderPipeline as unknown as { mock: { calls: [GPURenderPipelineDescriptor][] } }).mock.calls.map((c) => c[0]);
+      return new Map(descs.map((d) => [d.label, d]));
+    };
+    const on = await pipelines(cards, 1);
+    const cutout = on.get('sceneryMesh-cutout');
+    const lit = on.get('sceneryMesh-cards-lit');
+    expect(cutout?.fragment?.entryPoint).toBe('fs_cutout');
+    expect(cutout?.depthStencil).toMatchObject({ depthWriteEnabled: true, depthCompare: 'less' });
+    expect(lit?.fragment?.entryPoint).toBe('fs_main');
+    expect(lit?.depthStencil).toMatchObject({ depthWriteEnabled: false, depthCompare: 'equal' });
+    // One explicit layout for all three: an `auto` pipeline's layouts bind
+    // only its own bind groups.
+    expect(cutout?.layout).toBe(lit?.layout);
+    expect(on.get('sceneryMesh')?.layout).toBe(cutout?.layout);
+    expect(cutout?.layout).not.toBe('auto');
+    // Created one after another: opaque, the card pair, then the ghost.
+    expect([...on.keys()]).toEqual(['sceneryMesh', 'sceneryMesh-cutout', 'sceneryMesh-cards-lit', 'sceneryMesh-translucent']);
+    expect((await pipelines(cards, 4)).has('sceneryMesh-cutout')).toBe(false);
+    expect((await pipelines(undefined, 1)).has('sceneryMesh-cutout')).toBe(false);
+  });
+
+  it('cuts away in the pre-pass exactly what the lit pass discards, on an invariant position', () => {
+    expect(sceneryMeshWgsl).toContain('@builtin(position) @invariant clip: vec4<f32>');
+    const cutout = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn fs_cutout('), sceneryMeshWgsl.indexOf('fn fs_main('));
+    expect(cutout).toContain('if (cutAway(in, texelA.a, uvDx, uvDy)) {');
+    const cut = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn cutAway('), sceneryMeshWgsl.indexOf('fn fs_cutout('));
+    // Each discard of fs_main outside alpha-to-coverage has its twin here.
+    expect(cut).toContain('!winterCrownKept(in.worldPos, in.worldDist)');
+    expect(cut).toContain('if (card && !CARD_A2C) {');
+    expect(cut).toContain('alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
+    expect(cut).toContain('noise >= revealA || (1.0 - noise) > fadeInA');
+    const main = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn fs_main('));
+    expect(main.match(/discard;/g)).toHaveLength(cut.match(/return true;/g)!.length + 1);
+  });
+
+  it('writes a crisp coverage for a card and alpha 1 for everything else', () => {
+    // The alpha width is taken with the other derivatives, before any discard.
+    const main = sceneryMeshWgsl.indexOf('fn fs_main(');
+    const width = sceneryMeshWgsl.indexOf('let cardAlphaWidth = fwidth(texelA.a)');
+    expect(width).toBeGreaterThan(main);
+    expect(width).toBeLessThan(sceneryMeshWgsl.indexOf('discard;', main));
+    expect(sceneryMeshWgsl).toContain('cardCoverage = clamp((cardAlpha - LEAF_CARD_CUTOFF) / max(cardAlphaWidth, 1e-4) + 0.5, 0.0, 1.0);');
+    expect(sceneryMeshWgsl).toMatch(/return vec4<f32>\(mix\(col, hazed, inst\.fx\.w\), in\.color\.a \* inst\.fx\.x \* cardCoverage\);/);
+  });
+});
+
+describe('leaf cards (foliage-cards)', () => {
+  it('treats a card (uv.z 6, 7) as a leaf that sways, seasons and samples the atlas', () => {
+    expect(sceneryMeshWgsl).toContain('let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;');
+    expect(sceneryMeshWgsl).toContain('let card = in.uv.z > 5.5;');
+    expect(sceneryMeshWgsl).toContain('let textured = (in.uv.z > 0.5 && in.uv.z < 1.5) || card;');
+    expect(sceneryMeshWgsl).toContain('let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;');
+    expect(sceneryMeshWgsl).toContain('let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);');
+  });
+
+  it('cuts the card out by its alpha, sharpened by the mip so far crowns keep their coverage', () => {
+    expect(sceneryMeshWgsl).toContain('let cardAlpha = texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN);');
+    expect(sceneryMeshWgsl).toContain('} else if (cardAlpha < LEAF_CARD_CUTOFF) {');
+    // The derivatives are taken before any discard (uniform control flow).
+    const deriv = sceneryMeshWgsl.indexOf('let uvDx = dpdx(in.uv.xy)');
+    const firstDiscard = sceneryMeshWgsl.indexOf('discard;');
+    expect(deriv).toBeGreaterThan(0);
+    expect(deriv).toBeLessThan(firstDiscard);
   });
 });
 
@@ -770,6 +1024,35 @@ describe('culling by cell (#727)', () => {
     expect(seenSouth).toContain('tree');
   });
 
+  it('hands the shadow stage a leaf-card mesh with its UVs and albedo, to cut the cards out (foliage-cards)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    // A tree whose crown vertex is a card (uv.z 6), and a plain textured wall (uv.z 1).
+    p.register(makeInput({ id: 'card-tree', uvs: new Float32Array([0, 0, 0, 0.5, 0.5, 6, 1, 1, 6]) }));
+    p.register(makeInput({ id: 'wall', uvs: new Float32Array([0, 0, 1, 1, 0, 1, 1, 1, 1]) }));
+    p.setInstances('card-tree', [at(0, -50)]);
+    p.setInstances('wall', [at(0, -60)]);
+    const atlas = { label: 'atlas', createView: () => ({}) } as unknown as GPUTexture;
+    const brick = { label: 'brick', createView: () => ({}) } as unknown as GPUTexture;
+    p.setAlbedo('card-tree', atlas);
+    p.setAlbedo('wall', brick);
+    const seen = new Map<string, { uv: boolean; cutout: GPUTexture | null }>();
+    p.forEachShadowCasterIn(lookingNorth(), (m) => seen.set(m.id, { uv: m.uvBuffer !== null, cutout: m.cutoutTexture }));
+    expect(seen.get('card-tree')).toEqual({ uv: true, cutout: atlas });
+    // A mesh without cards writes plain depth, whatever its texture.
+    expect(seen.get('wall')?.cutout).toBeNull();
+  });
+
+  it('casts a card tree plainly until its atlas has loaded (foliage-cards)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(makeInput({ id: 'card-tree', uvs: new Float32Array([0, 0, 6, 0.5, 0.5, 6, 1, 1, 6]) }));
+    p.setInstances('card-tree', [at(0, -50)]);
+    const cutouts: (GPUTexture | null)[] = [];
+    p.forEachShadowCasterIn(lookingNorth(), (m) => cutouts.push(m.cutoutTexture));
+    expect(cutouts).toEqual([null]);
+  });
+
   it('unregisters a mesh, freeing its buffers and its resident bytes (FR3, FR5)', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
@@ -815,6 +1098,21 @@ describe('culling by cell (#727)', () => {
     const indexBuffers = setIndexBuffer.mock.calls.map((c) => c[0]);
     expect(new Set(indexBuffers).size).toBe(2);
     expect(p.stats.triangles).toBe(2 + 1);
+  });
+
+  // `lod-by-size` — a 3 m shrub at 120 m covers what an 18 m oak does at
+  // 700: a small model takes its LOD1 nearer, by its own `lod1Metres`.
+  it('switches to LOD1 at the model\'s own distance when it gives one', async () => {
+    const draws = async (lod1Metres?: number) => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withLod(), cullCellMetres: 10, ...(lod1Metres === undefined ? {} : { lod1Metres }) });
+      p.setInstances('tree', [at(0, -10), at(0, -60)]);
+      p.setView(lookingNorth(), [0, 0, 0]);
+      return encodeAll(p).drawIndexed.mock.calls.map((c) => [c[0], c[1]]).sort();
+    };
+    expect((await draws()).every(([indices]) => indices === 6)).toBe(true);
+    expect(await draws(30)).toEqual([[3, 1], [6, 1]]);
   });
 
   it('draws LOD0 everywhere until it knows where the eye is (FR4)', async () => {
@@ -925,6 +1223,21 @@ describe('culling by cell (#727)', () => {
     expect(p.stats.farInstances).toBe(2);
   });
 
+  // A cell that starts before the far rung's band but reaches into it holds
+  // a tree the near rung is dithering out: the far rung draws that cell too,
+  // or the tree thins to a screen door (chase-bank-golden, 2026-12-22).
+  it('draws the far rung for a cell reaching into its band from nearer (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    // One 120 m cell: a tree at 300 m (whole) and one at 340 m (fading).
+    p.setInstances('tree', [at(0, -300), at(0, -340)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const { drawIndexed } = encodeAll(p);
+    const farDrawn = drawIndexed.mock.calls.filter((c) => c[0] === 15).reduce((n, c) => n + (c[1] as number), 0);
+    expect(farDrawn).toBe(2);
+  });
+
   it('casts no shadow from the far rung (#1184 FR1)', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
@@ -967,6 +1280,85 @@ describe('culling by cell (#727)', () => {
     // Shared fallbacks (zero UVs, unit AO) outlive any one mesh.
     expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
     expect(labels).toContain('sceneryMesh:oak-far-pos');
+  });
+
+  it('frees the UV and AO buffers of every rung on unregister', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const rung = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+      uvs: new Float32Array([0, 0, 6, 1, 0, 6, 0, 1, 6]),
+      ao: new Float32Array([1, 0.5, 0.8]),
+    };
+    const before = (device.createBuffer as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    p.register({ ...withFar(), id: 'oak', lod1: rung, lod0_hq: rung, far: { ...withFar().far, uvs: new Float32Array(12).fill(6) } });
+    const mockOf = device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[]; calls: [GPUBufferDescriptor][] } };
+    const created = mockOf.mock.results.slice(before).map((r) => r.value);
+    const labels = mockOf.mock.calls.slice(before).map((c) => c[0].label);
+    expect(labels).toEqual(expect.arrayContaining(['sceneryMesh:oak-lod1-uv', 'sceneryMesh:oak-lod1-ao', 'sceneryMesh:oak-lod0_hq-uv', 'sceneryMesh:oak-lod0_hq-ao']));
+    expect(p.unregister('oak')).toBe(true);
+    const destroyed = created.filter((b) => (b.destroy as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0);
+    expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
+  });
+
+  // `governor-detail` — the governor draws small ground detail nearer when
+  // the GPU is over budget: its mesh to a share of its distance, its far
+  // rung taking over from there.
+  describe('setDetailDistanceScale (governor-detail)', () => {
+    const drawn = (p: Awaited<ReturnType<typeof createSceneryMeshPass>>): Map<number, number> => {
+      p.setView(lookingNorth(), [0, 0, 0]);
+      const { drawIndexed } = encodeAll(p);
+      const by = new Map<number, number>();
+      for (const c of drawIndexed.mock.calls) by.set(c[0] as number, (by.get(c[0] as number) ?? 0) + (c[1] as number));
+      return by;
+    };
+    const paramWrites = (queue: GPUQueue): Float32Array[] =>
+      (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls
+        .map((c) => c[2])
+        .filter((d): d is Float32Array => d instanceof Float32Array && d.length === 8);
+
+    it('draws a detail mesh to the share of its distance, its far rung from there', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(), detail: true });
+      p.setInstances('tree', [at(0, -150), at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.setDetailDistanceScale(0.5);
+      const shed = drawn(p);
+      // 150 m: still the mesh (LOD1); 250 m: past the mesh's 200 m, the far rung's from 160 m.
+      expect(shed.get(3)).toBe(1);
+      expect(shed.get(15)).toBe(1);
+      p.setDetailDistanceScale(1);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+    });
+
+    it('moves the mesh fade and the far rung fade-in with it', async () => {
+      const { device, queue } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(2000), detail: true });
+      p.setDetailDistanceScale(0.5);
+      const writes = paramWrites(queue);
+      const near = writes.filter((d) => d[3] === 200);
+      const far = writes.filter((d) => d[5] === 160);
+      expect(near.length).toBeGreaterThan(0);
+      expect(far.length).toBeGreaterThan(0);
+      expect(far[far.length - 1]![6]).toBe(200);
+      expect(far[far.length - 1]![3]).toBe(2000);
+    });
+
+    it('leaves meshes that are not detail alone, and applies the scale to detail registered later', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(withFar());
+      p.setDetailDistanceScale(0.5);
+      p.setInstances('tree', [at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.register({ ...withFar(), id: 'scrub', detail: true });
+      p.setInstances('scrub', [at(0, -250)]);
+      expect(drawn(p).get(15)).toBe(1);
+    });
   });
 
   it('dithers the far rung in on the pixels its near rung dithered out (#1184 FR1)', () => {
@@ -1032,6 +1424,48 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0.25]);
   });
 
+  it('packs ground-climate\'s dryness into the season\'s fraction, which setSeason keeps', async () => {
+    // vegetation.x = season + dryness × 0.4: every reader rounds the season
+    // with u32(x + 0.5), so a fraction under 0.5 never moves it.
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1, dryness: 0.5 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const veg = writes.find((c) => (c[2] as Float32Array).length === 4 && Math.floor((c[2] as Float32Array)[0]!) === 1)![2] as Float32Array;
+    expect(veg[0]).toBeCloseTo(1.2, 5);
+    p.setSeason(3);
+    expect(veg[0]).toBeCloseTo(3.2, 5);
+    const wgsl = sceneryMeshWgsl;
+    expect(wgsl).toContain('let kitDryness = fract(vegetation.x) / 0.4;');
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
+  });
+
+  // `kit-ground-season` — the kit's grass (margins, berms, tufts) turns with
+  // the season as the bank's ground does, rather than staying summer-green
+  // beside a winter-grey bank.
+  it('kit-ground-season: the kit grass takes the bank\'s seasonal ground tint', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const KIT_GROUND_SEASON: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'kit-ground-season': true } as never)).toContain('const KIT_GROUND_SEASON: bool = true;\n');
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {');
+    expect(at).toBeGreaterThan(sceneryMeshWgsl.indexOf('let kitDryness = fract(vegetation.x) / 0.4;'));
+    expect(sceneryMeshWgsl.indexOf('albedo = seasonalGround(albedo, season);', at)).toBeGreaterThan(at);
+    expect(sceneryMeshWgsl.indexOf('let season = u32(vegetation.x + 0.5);')).toBeLessThan(at);
+  });
+
+  // `winter-bare` — a deciduous crown near the camera keeps fewer of its
+  // leaf cells in winter, darkened to twigs: the branches show through
+  // instead of a full crown of dry tan cards.
+  it('winter-bare: both winter cuts go through the barer test, and the kept cells darken', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const WINTER_BARE: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'winter-bare': true } as never)).toContain('const WINTER_BARE: bool = true;\n');
+    expect(sceneryMeshWgsl).not.toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(sceneryMeshWgsl.split('!winterCrownKept(in.worldPos, in.worldDist)').length - 1).toBe(2);
+    expect(sceneryMeshWgsl).toContain('fn winterCrownKept(p: vec3<f32>, dist: f32) -> bool {');
+    expect(sceneryMeshWgsl).toContain('if (WINTER_BARE && season == 3u && !evergreen) { albedo = albedo * WINTER_TWIG_SHADE; }');
+  });
+
   it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
     const { device, queue } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1 });
@@ -1070,6 +1504,93 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
     expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
-    expect(sceneryMeshWgsl).toContain('rimLight(abs(nDotV))');
+    expect(sceneryMeshWgsl).toContain('rimLight(abs(rimNDotV))');
+  });
+});
+
+describe('kit window detection', () => {
+  // The GLB carries the palette's sRGB hex as a linear baseColorFactor,
+  // and the loader hands it to the shader unchanged.
+  const linear = (hex: string): [number, number, number] => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const l = c.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return [l[0]!, l[1]!, l[2]!];
+  };
+  const palette = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../../../../../scripts/scenery_kit/palette.py'),
+    'utf8',
+  );
+  const colours = [...palette.matchAll(/(\w+)\s*=\s*"(#[0-9A-Fa-f]{6})"/g)].map((m) => [m[1]!, m[2]!] as const);
+
+  it('finds the sentinel glass, which the old sRGB threshold (b > 0.5) never did', () => {
+    const glaze = linear('#2048A8');
+    expect(isKitWindowColour(...glaze)).toBe(true);
+    expect(glaze[2] > 0.5).toBe(false);
+  });
+
+  it('finds no other colour in the kit palette', () => {
+    expect(colours.length).toBeGreaterThan(50);
+    const hits = colours.filter(([, hex]) => isKitWindowColour(...linear(hex))).map(([name]) => name);
+    expect(hits).toEqual(['OSM_COM_GLAZE']);
+  });
+
+  it('is the predicate the shader uses', () => {
+    expect(sceneryMeshWgsl).toContain(
+      'let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;',
+    );
+    expect(sceneryMeshWgsl).toContain('const WINDOW_MIN_B = 0.3;');
+    expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_G = 4.5;');
+    expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_R = 10.0;');
+  });
+});
+
+describe('kit grass (bank-detail on kit ground)', () => {
+  it('mottles only plain green kit ground: not leaves, textures, buildings or blades', () => {
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GRASS');
+    expect(at).toBeGreaterThan(0);
+    const guard = sceneryMeshWgsl.slice(at, sceneryMeshWgsl.indexOf('{', at));
+    for (const term of ['!leaf', '!textured', 'paint.w < 0.5', 'paint.x < 0.5', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
+    expect(sceneryMeshWgsl).toContain('albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);');
+  });
+
+  it('matches the bank: the same dry tint, dry share and saturation as bank-detail', async () => {
+    const { KIT_GRASS_WGSL } = await import('../../engine/shaderSnippets');
+    const bank = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../bank.wgsl'), 'utf8');
+    const value = (src: string, name: string): string => src.match(new RegExp(`const ${name}[^=]*= ([^;]+);`))?.[1] ?? 'missing';
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_DRY_TINT')).toBe(value(bank, 'BANK_DRY_TINT'));
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_DRY_SHARE')).toBe(value(bank, 'BANK_DRY_SHARE'));
+    expect(value(KIT_GRASS_WGSL, 'KIT_GRASS_SATURATION')).toBe(value(bank, 'BANK_SATURATION'));
+  });
+
+  it('parses with the scenery shader, and is linked into it', async () => {
+    const { KIT_GRASS_WGSL } = await import('../../engine/shaderSnippets');
+    expect(() => new WgslReflect(KIT_GRASS_WGSL)).not.toThrow();
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../sceneryMesh.ts'), 'utf8');
+    expect(src).toContain('KIT_GRASS_WGSL');
+  });
+});
+
+describe('gelcoat hull (scenery-pbr)', () => {
+  it('gives a gloss vertex (uv.z < 0) a sharp highlight and a Fresnel reflection, behind SCENERY_PBR', () => {
+    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5;');
+    expect(sceneryMeshWgsl).toContain('let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);');
+    const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
+    expect(at).toBeGreaterThan(0);
+    expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');
+  });
+});
+
+describe('canopy-depth', () => {
+  it('compiles the switch from the flag', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl({ 'canopy-depth': true } as never)).toContain('const CANOPY_DEPTH: bool = true;\n');
+  });
+
+  it('steepens the baked AO of leaves only, before its strength mix', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const wgsl = readFileSync(join(__dirname, '..', 'sceneryMesh.wgsl'), 'utf8');
+    expect(wgsl).toContain('let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);');
+    expect(wgsl).toContain('let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));');
   });
 });

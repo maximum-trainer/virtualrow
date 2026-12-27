@@ -21,6 +21,8 @@
  * dependency. Deterministic and tiny.
  */
 
+import { hash01 as h } from './seededRandom';
+
 /** Side length of the atlas in texels. The two regions share this edge. */
 export const BUILDING_ATLAS_SIZE = 128;
 /** Half the atlas edge — the point where the wall region ends and the roof region begins. */
@@ -42,10 +44,6 @@ const putPixel = (pixels: Uint8Array, size: number, x: number, y: number, r: num
 };
 
 /** Deterministic 1D hash → [0, 1). Byte-identical across runs. */
-const h = (n: number): number => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 /**
  * Paint a brick-stagger pattern over `size × size` texels, left-anchored at

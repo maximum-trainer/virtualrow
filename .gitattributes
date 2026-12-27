@@ -11,3 +11,7 @@
 *.json text eol=lf
 *.yml  text eol=lf
 *.yaml text eol=lf
+# Shaders too: the engine edits WGSL source as text (leanSkyWgsl in passes/sky.ts
+# looks for exact lines), and a CRLF sky.wgsl made it throw on Windows, so
+# medium, low and basic never finished loading there.
+*.wgsl text eol=lf

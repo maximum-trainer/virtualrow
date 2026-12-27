@@ -182,11 +182,11 @@ export const presenceAppearanceFromPreference = (
  * contract test can walk the two sets side by side.
  */
 export const CREW_SLOT_PATTERNS: Record<CrewSlot, RegExp> = {
-  top: /^(Torso_Spine|Torso_Shoulders)_part$/,
-  shorts: /^(Left|Right)Thigh_part$/,
-  shoes: /^(Left|Right)Foot_part$/,
-  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?_part$/,
-  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?_part$/,
+  top: /^(Torso_Spine|Torso_Shoulders)(_part)?$/,
+  shorts: /^(Left|Right)Thigh(_part)?$/,
+  shoes: /^(Left|Right)Foot(_part)?$/,
+  hair: /^Hair(_(Short|Long|Buzz|Bun))?(_[A-Za-z]+)?(_part)?$/,
+  hat: /^Hat_(Cap|Visor|Beanie)(_[A-Za-z]+)?(_part)?$/,
 };
 
 /**
@@ -221,10 +221,21 @@ export const withRaceHull = (palette: CrewPalette, raceColour: string | null): C
   raceColour ? { ...palette, hull: boatHexToRgba(raceColour) } : palette;
 
 /** The colour `palette` paints `slot`, or undefined to keep the authored colour. */
+const CREW_SLOTS: ReadonlySet<PaintSlot> = new Set<PaintSlot>(['top', 'shorts', 'shoes', 'hair', 'hat']);
+
+/**
+ * The linear colour a slot paints. Boat slots are already linear
+ * (`boatHexToRgba`); crew slots hold the picker's sRGB and are decoded
+ * here, so the default palette lands on the GLB's own authored colours.
+ */
 export const paintFor = (
   palette: CrewPalette,
   slot: PaintSlot,
-): readonly [number, number, number, number] | undefined => palette[slot];
+): readonly [number, number, number, number] | undefined => {
+  const c = palette[slot];
+  if (!c || !CREW_SLOTS.has(slot)) return c;
+  return [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2]), c[3]];
+};
 
 /** Clamp a float to `[0, 1]`. */
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);

@@ -14,9 +14,9 @@
 // over as the DEFAULT for both axes on first boot.
 // ============================================================================
 
-import type { PerformanceMode } from '../scene/constants';
+import { TIER_LABELS, isPerformanceMode, type PerformanceMode } from '../domain/performanceTier';
 
-/** The rower's graphics-quality choice: `auto`, or one of the five tiers. */
+/** The rower's graphics-quality choice: `auto`, or one of the tiers. */
 export type GraphicsQuality = 'auto' | PerformanceMode;
 
 /** Legacy key — read on first boot to seed both axes, written to for back-compat. */
@@ -31,20 +31,16 @@ export const GRAPHICS_QUALITY_OPTIONS: ReadonlyArray<{
   hint: string;
 }> = [
   { value: 'auto', label: 'Auto', hint: 'Match the graphics card' },
-  { value: 'basic', label: 'Basic', hint: 'No shadows or effects' },
-  { value: 'low', label: 'Low', hint: 'No shadows, simpler water' },
-  { value: 'medium', label: 'Medium', hint: 'Shadows, normal maps and colour grade' },
-  { value: 'high', label: 'High', hint: 'SSAO and depth of field' },
-  { value: 'extra-high', label: 'Extra High', hint: 'Everything on' },
+  { value: 'basic', label: TIER_LABELS.basic, hint: 'No shadows or effects' },
+  { value: 'low', label: TIER_LABELS.low, hint: 'No shadows, simpler water' },
+  { value: 'medium', label: TIER_LABELS.medium, hint: 'Shadows, normal maps and colour grade' },
+  { value: 'high', label: TIER_LABELS.high, hint: 'SSAO, and the detailed water, trees and towns' },
+  { value: 'extra-high', label: TIER_LABELS['extra-high'], hint: 'Depth of field and more of everything' },
+  { value: 'ultra', label: TIER_LABELS.ultra, hint: 'Furthest and sharpest, for a fast desktop GPU' },
 ];
 
 export const isGraphicsQuality = (value: unknown): value is GraphicsQuality =>
-  value === 'auto' ||
-  value === 'basic' ||
-  value === 'low' ||
-  value === 'medium' ||
-  value === 'high' ||
-  value === 'extra-high';
+  value === 'auto' || isPerformanceMode(value);
 
 /**
  * #455 D3 / FR5 storage migration.

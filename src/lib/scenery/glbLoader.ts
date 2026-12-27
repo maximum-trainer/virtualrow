@@ -24,7 +24,7 @@
  */
 
 import { MeshoptDecoder } from 'meshoptimizer';
-import { materialLeafRole } from './vegetationPalette';
+import { materialLeafCard, materialLeafRole } from './vegetationPalette';
 
 /** glTF enums we care about. */
 const GL_UNSIGNED_BYTE = 5121;
@@ -95,6 +95,19 @@ export interface GlbPrimitive {
    * says neither; the vegetation look then reads the colour.
    */
   leafRole?: 'leaf' | 'wood';
+  /** `foliage-cards` — an alpha-tested leaf-cluster card (`extras.card`). */
+  leafCard?: boolean;
+  /**
+   * `card-ground` — the kit ground a card model keeps under its cards (the
+   * reed fringe's sedge mat, a `ground-<n>` material of
+   * scripts/build-tree-cards.mjs): untagged, so its green reads as leaves.
+   */
+  cardGround?: boolean;
+  /**
+   * `card-core-shade` — the solid core a card strip's leaf cards cover
+   * (`leaf:core`, scripts/build-treeline-cards.mjs): the canopy's dark inside.
+   */
+  cardCore?: boolean;
 }
 
 export interface GlbModel {
@@ -102,6 +115,12 @@ export interface GlbModel {
   /** Axis-aligned bounding box in local model space. */
   bounds: { min: [number, number, number]; max: [number, number, number] };
 }
+
+/** `card-ground` — a card model's kept kit ground (`ground-<n>`, scripts/build-tree-cards.mjs). */
+/** `card-core-shade` — the core material of a card strip (scripts/build-treeline-cards.mjs). */
+export const CARD_CORE_MATERIAL = 'leaf:core';
+
+export const isCardGroundMaterial = (name: string | undefined): boolean => name !== undefined && /^ground-\d+$/.test(name);
 
 export interface LoadGlbOptions {
   /**
@@ -156,7 +175,7 @@ interface GltfTextureInfo {
 
 interface GltfMaterial {
   name?: string;
-  extras?: { leaf?: unknown };
+  extras?: { leaf?: unknown; card?: unknown };
   pbrMetallicRoughness?: {
     baseColorFactor?: readonly number[];
     baseColorTexture?: GltfTextureInfo;
@@ -591,6 +610,9 @@ export const loadGlb = async (
       const material = materialIndex !== undefined ? json.materials?.[materialIndex] : undefined;
       const leafRole = materialLeafRole(material?.name, material?.extras);
       if (leafRole) primitive.leafRole = leafRole;
+      if (materialLeafCard(material?.extras)) primitive.leafCard = true;
+      if (isCardGroundMaterial(material?.name)) primitive.cardGround = true;
+      if (material?.name === CARD_CORE_MATERIAL) primitive.cardCore = true;
       const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
       if (base) primitive.baseColorTexture = base;
       const normal = await textureRef(material?.normalTexture);

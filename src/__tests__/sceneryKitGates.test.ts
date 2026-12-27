@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { BACKDROP_STRIP_IDS } from '../lib/renderer/plan/sceneryDrawDistance';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,10 +25,17 @@ const LOD1_CAP_BYTES = 150 * 1024;
  */
 const LOD0_HQ_CAP_BYTES = 2400 * 1024;
 
-const GLB_ROOTS = ['assets/scenery', 'assets/boat'];
+/**
+ * Every GLB the app serves, wherever it lives: the flag-gated kit variants
+ * under `backdrop/`, the building sets under `buildings/` and the card trees
+ * under `flora/` need a licence row and drawable geometry as much as the kit.
+ */
+const GLB_ROOTS = ['assets'];
+/** What `manifest.json` lists: the kit itself. */
+const KIT_ROOTS = ['assets/scenery', 'assets/boat'];
 
-const glbsOnDisk = (): string[] =>
-  GLB_ROOTS.flatMap((dir) =>
+const glbsOnDisk = (roots: readonly string[] = GLB_ROOTS): string[] =>
+  roots.flatMap((dir) =>
     fs
       .readdirSync(path.join(PUBLIC, dir), { recursive: true })
       .map((entry) => path.join(dir, entry.toString()).split(path.sep).join('/'))
@@ -61,7 +69,10 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     // #1184 FR1 — the far tree rung: beside its model, a crown of at most 24 triangles plus a trunk.
     if (m.far.path !== m.path.replace(/\.glb$/, '.far.glb')) problems.push(`${id}: far path`);
     if (!isCount(m.far.bytes) || !isCount(m.far.triangles)) problems.push(`${id}: far counts`);
-    if (m.far.triangles > 32) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap 32)`);
+    // `treeline-far` — a treeline strip's is a row of such crowns, one per 8 m of its 100 m.
+    // `building-far` — an OSM building's is one or two blocks of at most 18 triangles.
+    const farCap = BACKDROP_STRIP_IDS.has(id) ? 400 : id.startsWith('d-osm-') ? 36 : 32;
+    if (m.far.triangles > farCap) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap ${farCap})`);
     if (m.far.triangles > (m.lod1?.triangles ?? m.triangles)) problems.push(`${id}: far triangles > lod1`);
   }
   return problems;
@@ -80,7 +91,7 @@ describe('scenery manifest shape (#891 AC4)', () => {
     const listed = entries
       .flatMap(([, m]) => [m.path, ...(m.lod1 ? [m.lod1.path] : []), ...(m.lod0_hq ? [m.lod0_hq.path] : []), ...(m.far ? [m.far.path] : [])])
       .sort();
-    expect(listed).toEqual(glbsOnDisk());
+    expect(listed).toEqual(glbsOnDisk(KIT_ROOTS));
     for (const [id, m] of entries) {
       expect(fs.statSync(path.join(PUBLIC, m.path)).size, id).toBe(m.bytes);
     }

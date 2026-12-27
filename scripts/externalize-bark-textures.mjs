@@ -59,6 +59,13 @@ const KIT_TREE_BARK = {
   'e24-american-sycamore-autumn': 'deciduous',
   'e22-weeping-willow-bare-winter': 'deciduous',
   'e27-live-oak': 'deciduous',
+  'e32-rain-tree': 'deciduous',
+  'e34-river-red-gum': 'deciduous',
+  'e35-japanese-zelkova': 'deciduous',
+  'e36-umbrella-thorn': 'deciduous',
+  'e33-douglas-fir': 'coniferous',
+  'e37-norway-spruce': 'coniferous',
+  'e38-bald-cypress': 'coniferous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
 };

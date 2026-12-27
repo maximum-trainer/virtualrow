@@ -257,6 +257,13 @@ BARK_HEX_TO_FAMILY = {
     "#5A3C24": "deciduous",  # FMAP_BARK (e20)
     "#E2D6C0": "deciduous",  # SYCA_BARK (e24)
     "#3E2C1A": "deciduous",  # LOAK_BARK (e27)
+    "#5C5046": "deciduous",  # RAIN_BARK (e32)
+    "#C2B8A6": "deciduous",  # GUM_BARK (e34)
+    "#8A8478": "deciduous",  # ZEL_BARK (e35)
+    "#4E4038": "deciduous",  # ACA_BARK (e36)
+    "#6A4A38": "coniferous", # DGF_BARK (e33)
+    "#5C4636": "coniferous", # SPR_BARK (e37)
+    "#7A5E4A": "coniferous", # BCY_BARK (e38)
     "#5A3E22": "coniferous", # STPINE_BARK (e28)
     "#7A6A56": "deciduous",  # OLIVE_BARK (e29)
 }
@@ -287,6 +294,13 @@ KIT_TREE_BARK = {
     "e20-field-maple": "deciduous",
     "e24-american-sycamore": "deciduous",
     "e27-live-oak": "deciduous",
+    "e32-rain-tree": "deciduous",
+    "e34-river-red-gum": "deciduous",
+    "e35-japanese-zelkova": "deciduous",
+    "e36-umbrella-thorn": "deciduous",
+    "e33-douglas-fir": "coniferous",
+    "e37-norway-spruce": "coniferous",
+    "e38-bald-cypress": "coniferous",
     "e28-mediterranean-stone-pine": "coniferous",
     "e29-olive": "deciduous",
     # The woodland blocks: flat-coloured trunks (see MERGED_FLAT).

@@ -26,9 +26,9 @@ import ssaoWgsl from '../passes/ssao.wgsl?raw';
 import dofWgsl from '../passes/dofBlur.wgsl?raw';
 import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
-import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV } from './postFxMath';
-import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
-import { buildNeutralLutPixels } from './postFxMath';
+import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, EXPOSURE_KEY, EXPOSURE_METER_TOP, meterBand } from './postFxMath';
+import { CAMERA_FAR_M, CAMERA_NEAR_M, depthTunedUniforms, nearFromProjection } from './cameraRange';
+import { bloomPyramid, buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
 
 export interface PostFxCaps {
@@ -69,8 +69,26 @@ export interface PostFxOptions {
   caps: PostFxCaps;
   bloomMipLevels?: number;
   bloomStrength?: number;
+  /** `bloom-quarter`: the pyramid from a quarter of the frame (`bloomPyramid`). */
+  bloomQuarter?: boolean;
   vignetteStrength?: number;
+  /** `taa-sharpen`: the composite's clamped sharpen strength; 0 (default) is off. */
+  sharpen?: number;
+  /** `grade-contrast`: the composite's luminance curve exponent; 0 (default) is off. */
+  contrast?: number;
+  /** The auto-exposure key (`exposureKeyFor`); default `EXPOSURE_KEY`. */
+  exposureKey?: number;
+  /** `meter-horizon`: meter the band of view angles round the horizon (`meterBand`), not the lower 60%. */
+  meterHorizon?: boolean;
+  /** `highlight-hue`: ease highlights under 1 before the LUT, so they keep their hue. */
+  highlightHue?: boolean;
 }
+
+/** The composite shader with its auto-exposure key set (`exposureKeyFor`). */
+export const compositeWgslFor = (key: number, highlightHue = false): string =>
+  compositeWgsl
+    .replace('const EXPOSURE_KEY: f32 = 0.30;', `const EXPOSURE_KEY: f32 = ${key};`)
+    .replace('const HIGHLIGHT_HUE: bool = false;', `const HIGHLIGHT_HUE: bool = ${highlightHue};`);
 
 export interface PostFxInputs {
   sceneView: GPUTextureView;
@@ -84,10 +102,19 @@ export interface PostFxHandle {
   pass: Pass;
   setInputs(inputs: PostFxInputs): void;
   /**
+   * Read this frame's scene from `view` instead of the inputs' scene, or
+   * from the inputs again with `null`. TAA hands over the history it has
+   * just resolved into, which saves a full-screen copy back into the scene
+   * target. `slot` (0 or 1, the history's ping-pong index) keys the bind
+   * groups built for it, so they are still built once per set of inputs.
+   */
+  setSceneSource(view: GPUTextureView | null, slot: number): void;
+  /**
    * #730 VP-12 — stops of exposure the rower's conditions add before
    * tone-mapping. 0 (the default) leaves the composite untouched.
    */
-  setExposureBias(stops: number): void;
+  /** `shadowLift` (`low-sun-lift`): stops for the shadows only, 0 by default. */
+  setExposureBias(stops: number, shadowLift?: number): void;
   dispose(): void;
   /** For testing: counts of sub-passes recorded on the most recent frame. */
   readonly stats: { encoded: number; mipsEncoded: number };
@@ -97,8 +124,9 @@ const BLOOM_MIPS_DEFAULT = 6;
 
 export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> => {
   const { device, sceneFormat, outputFormat, caps } = opts;
-  const bloomMipLevels = Math.max(2, opts.bloomMipLevels ?? BLOOM_MIPS_DEFAULT);
-  const bloomStrength = opts.bloomStrength ?? 0.08;
+  const pyramid = bloomPyramid(Math.max(2, opts.bloomMipLevels ?? BLOOM_MIPS_DEFAULT), opts.bloomQuarter === true);
+  const bloomMipLevels = pyramid.levels;
+  const bloomStrength = (opts.bloomStrength ?? 0.08) * pyramid.strengthScale;
   const vignetteStrength = opts.vignetteStrength ?? 0.4;
 
   // Shared full-screen sampler.
@@ -154,7 +182,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   });
 
   // --- Composite pipeline ---
-  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgsl });
+  const compositeModule = device.createShaderModule({ label: 'composite', code: compositeWgslFor(opts.exposureKey ?? EXPOSURE_KEY, opts.highlightHue === true) });
   const compositePipeline = await renderPipelineAsync(device, {
     label: 'composite',
     layout: 'auto',
@@ -168,10 +196,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // WGSL requires the uniform binding size to match the declared struct.
   const compositeUniforms = device.createBuffer({
     label: 'composite-u',
-    size: 32,
+    size: 48,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const compositeScratch = new Float32Array(8);
+  const compositeScratch = new Float32Array(12);
   compositeScratch[0] = bloomStrength;
   compositeScratch[1] = vignetteStrength;
   compositeScratch[2] = 32; // LUT size
@@ -182,12 +210,17 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // centre 60% of the frame (the shader's `caScale`).
   compositeScratch[5] = caps.chromaticAberration ? CA_MAX_OFFSET_UV : 0;
   compositeScratch[6] = 0; // exposureBias (#730), see setExposureBias
-  compositeScratch[7] = 0;
+  // `taa-sharpen`: clamped sharpen after the TAA resolve; 0 leaves it off.
+  compositeScratch[7] = Number.isFinite(opts.sharpen) && (opts.sharpen ?? 0) > 0 ? (opts.sharpen ?? 0) : 0;
+  // `grade-contrast`: the luminance curve about middle grey; 0 leaves it off.
+  compositeScratch[9] = Number.isFinite(opts.contrast) ? (opts.contrast ?? 0) : 0;
   device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
-  const setExposureBias = (stops: number): void => {
+  const setExposureBias = (stops: number, shadowLift = 0): void => {
     const next = Number.isFinite(stops) ? stops : 0;
-    if (compositeScratch[6] === next) return;
+    const lift = Number.isFinite(shadowLift) ? shadowLift : 0;
+    if (compositeScratch[6] === next && compositeScratch[8] === lift) return;
     compositeScratch[6] = next;
+    compositeScratch[8] = lift;
     device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   };
 
@@ -247,12 +280,14 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const ssaoUniforms = ssaoPipeline
     ? device.createBuffer({ label: 'ssao-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (ssaoUniforms) {
+  const writeSsaoUniforms = (near: number): void => {
+    if (!ssaoUniforms) return;
     const b = new Float32Array(4);
     b[0] = 0.01; // radiusUV
-    b[1] = 4.0; // strength
+    b[1] = depthTunedUniforms(near).ssaoStrength; // 4 at the 0.1 m near plane
     device.queue.writeBuffer(ssaoUniforms, 0, b as BufferSource);
-  }
+  };
+  writeSsaoUniforms(CAMERA_NEAR_M);
   // #732 FR3 — the AO is computed at half resolution and blurred with a
   // depth-aware (bilateral) filter before the composite upsamples it.
   const ssaoBlurModule = caps.ssao ? device.createShaderModule({ label: 'ssao-blur', code: ssaoBlurWgsl }) : null;
@@ -269,13 +304,15 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const ssaoBlurUniforms = ssaoBlurPipeline
     ? device.createBuffer({ label: 'ssao-blur-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (ssaoBlurUniforms) {
+  const writeSsaoBlurUniforms = (near: number): void => {
+    if (!ssaoBlurUniforms) return;
     const b = new Float32Array(4);
-    b[0] = CAMERA_NEAR_M;
+    b[0] = near;
     b[1] = CAMERA_FAR_M;
     b[2] = BILATERAL_DEPTH_SIGMA;
     device.queue.writeBuffer(ssaoBlurUniforms, 0, b as BufferSource);
-  }
+  };
+  writeSsaoBlurUniforms(CAMERA_NEAR_M);
 
   // --- DOF ---
   const dofModule = caps.dof ? device.createShaderModule({ label: 'dof', code: dofWgsl }) : null;
@@ -292,13 +329,18 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   const dofUniforms = dofPipeline
     ? device.createBuffer({ label: 'dof-u', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     : null;
-  if (dofUniforms) {
+  const writeDofUniforms = (near: number): void => {
+    if (!dofUniforms) return;
+    const tuned = depthTunedUniforms(near);
     const b = new Float32Array(4);
-    b[0] = 0.995; // focusDepth (nonlinear z) — far-focus by default
-    b[1] = 0.004; // focusRange
+    b[0] = tuned.dofFocusDepth; // focusDepth (nonlinear z) — far-focus by default; 0.995 at 0.1 m
+    b[1] = tuned.dofFocusRange; // focusRange; 0.004 at 0.1 m
     b[2] = 2.0; // blurRadius (px)
     device.queue.writeBuffer(dofUniforms, 0, b as BufferSource);
-  }
+  };
+  writeDofUniforms(CAMERA_NEAR_M);
+  // `depth-near` — the near plane the depth-tuned uniforms were last written for.
+  let tunedNear = CAMERA_NEAR_M;
 
   // --- FXAA (#731 FR3): the last pass, from an LDR copy of the frame. ---
   const fxaaModule = caps.fxaa ? device.createShaderModule({ label: 'fxaa', code: fxaaWgsl }) : null;
@@ -338,6 +380,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   let dofTarget: EngineTargetTex | null = null;
   let fxaaTarget: EngineTargetTex | null = null;
   let currentInputs: PostFxInputs | null = null;
+  // `setSceneSource`: 0 reads the inputs' scene, 1 and 2 TAA's two histories.
+  let sceneOverride: GPUTextureView | null = null;
+  let sceneSlot = 0;
+  const sceneNow = (inputs: PostFxInputs): GPUTextureView => sceneOverride ?? inputs.sceneView;
   const stats = { encoded: 0, mipsEncoded: 0 };
   let disposed = false;
   // #1149 — bind groups built once per set of inputs, not every frame (12-13
@@ -347,8 +393,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   let bloomUpBinds: GPUBindGroup[] = [];
   let ssaoBind: GPUBindGroup | null = null;
   let ssaoBlurBind: GPUBindGroup | null = null;
-  let luminanceBinds: (GPUBindGroup | null)[] = [null, null];
-  let compositeBinds: (GPUBindGroup | null)[] = [null, null];
+  // Keyed by scene slot × exposure index (3 × 2).
+  let luminanceBinds: (GPUBindGroup | null)[] = [];
+  let compositeBinds: (GPUBindGroup | null)[] = [];
+  let sceneDownBinds: (GPUBindGroup | null)[] = [];
   let dofBind: GPUBindGroup | null = null;
   let fxaaBind: GPUBindGroup | null = null;
   const dropBinds = (): void => {
@@ -356,8 +404,9 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     bloomUpBinds = [];
     ssaoBind = null;
     ssaoBlurBind = null;
-    luminanceBinds = [null, null];
-    compositeBinds = [null, null];
+    luminanceBinds = [];
+    compositeBinds = [];
+    sceneDownBinds = [];
     dofBind = null;
     fxaaBind = null;
   };
@@ -383,8 +432,9 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     let w = Math.max(2, inputs.width);
     let h = Math.max(2, inputs.height);
     for (let i = 0; i < bloomMipLevels; i += 1) {
-      w = Math.max(1, Math.floor(w / 2));
-      h = Math.max(1, Math.floor(h / 2));
+      const d = i === 0 ? pyramid.firstDivisor : 2;
+      w = Math.max(1, Math.floor(w / d));
+      h = Math.max(1, Math.floor(h / d));
       const tex = device.createTexture({
         label: `bloom-mip-${i}`,
         size: { width: w, height: h },
@@ -433,6 +483,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     b[0] = bright ? 1 : 0;
     b[1] = 1.0; // threshold
     b[2] = 0.5; // knee
+    b[3] = bright ? pyramid.firstTapScale : 1; // tap offset, half-texels
     device.queue.writeBuffer(bloomDownUniforms, 0, b as BufferSource);
   };
 
@@ -444,6 +495,15 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
 
   const encode = (ctx: FrameContext): void => {
     if (disposed || !currentInputs) return;
+    // `depth-near` — the view's near plane moves with the camera (the cockpit
+    // keeps 0.1 m), and SSAO and DOF read raw depth tuned at 0.1 m.
+    const near = nearFromProjection(ctx.frame.proj);
+    if (Number.isFinite(near) && Math.abs(near - tunedNear) > 1e-4) {
+      tunedNear = near;
+      writeSsaoUniforms(near);
+      writeSsaoBlurUniforms(near);
+      writeDofUniforms(near);
+    }
     stats.encoded = 0;
     stats.mipsEncoded = 0;
 
@@ -454,7 +514,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       writeDownUniforms(true);
       {
         const dstMip = bloomMips[0];
-        const bind = (bloomDownBinds[0] ??= buildDownBind(currentInputs.sceneView));
+        const bind = (sceneDownBinds[sceneSlot] ??= buildDownBind(sceneNow(currentInputs)));
         const pass = encoder.beginRenderPass({
           label: 'bloom-down-0',
           colorAttachments: [
@@ -558,11 +618,16 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       meterScratch[0] = dt;
       meterScratch[1] = exposureReset ? 1 : 0;
       exposureReset = false;
+      const [meterTop, meterBottom] = opts.meterHorizon === true
+        ? meterBand(ctx.frame.viewProj, ctx.frame.view, ctx.frame.camPos)
+        : [EXPOSURE_METER_TOP, 1];
+      meterScratch[2] = meterTop;
+      meterScratch[3] = meterBottom;
       device.queue.writeBuffer(meterUniforms, 0, meterScratch as BufferSource);
-      const bind = (luminanceBinds[exposureIndex] ??= device.createBindGroup({
+      const bind = (luminanceBinds[sceneSlot * 2 + exposureIndex] ??= device.createBindGroup({
         layout: luminancePipeline.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: currentInputs.sceneView },
+          { binding: 0, resource: sceneNow(currentInputs) },
           { binding: 1, resource: linearSampler },
           { binding: 2, resource: exposureViews[previousIndex]! },
           { binding: 3, resource: { buffer: meterUniforms } },
@@ -584,12 +649,12 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     // Composite. Reads scene + brightest bloom mip (level 0) + LUT + AO +
     // the 1×1 log-luminance texture written above (#574).
     {
-      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0]!.view : currentInputs.sceneView;
+      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0]!.view : sceneNow(currentInputs);
       const aoView = ssaoBlurTarget?.view ?? ssaoTarget?.view ?? lutView; // LUT view as a fallback when SSAO off
-      const bind = (compositeBinds[exposureIndex] ??= device.createBindGroup({
+      const bind = (compositeBinds[sceneSlot * 2 + exposureIndex] ??= device.createBindGroup({
         layout: compositePipeline.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: currentInputs.sceneView },
+          { binding: 0, resource: sceneNow(currentInputs) },
           { binding: 1, resource: linearSampler },
           { binding: 2, resource: bloomView },
           { binding: 3, resource: lutView },
@@ -688,6 +753,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   return {
     pass,
     setInputs,
+    setSceneSource: (view: GPUTextureView | null, slot: number): void => {
+      sceneOverride = view;
+      sceneSlot = view ? 1 + (slot & 1) : 0;
+    },
     setExposureBias,
     dispose: () => pass.dispose(),
     get stats() {
