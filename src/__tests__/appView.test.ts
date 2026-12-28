@@ -13,6 +13,7 @@ describe('appViewFor + pageTitleFor (#1520 UX-12)', () => {
     ['/search', 'route-search', 'Routes · VirtualRow'],
     ['/challenges', 'challenges', 'Challenges · VirtualRow'],
     ['/progress', 'progress', 'Progress · VirtualRow'],
+    ['/training', 'training', 'Training · VirtualRow'],
     ['/race', 'race', 'Race · VirtualRow'],
     ['/race/mine', 'race', 'My races · VirtualRow'],
     ['/race/event', 'race', 'Regatta event · VirtualRow'],
