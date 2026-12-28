@@ -97,9 +97,19 @@ export function resolvePerformanceMode(): PerformanceMode {
  * a spec asks with `__VIRTUALROW_FORCE_TIER_PROBE`.
  */
 export function shouldProbeTiers(): boolean {
+  return shouldCheckGpu() && readAutoTier() === null;
+}
+
+/**
+ * #1691 FR4 — whether the ride page should ask the browser about the GPU
+ * before it builds: Auto is on (no pin), outside automation unless a spec
+ * asks with `__VIRTUALROW_FORCE_TIER_PROBE`. The answer gives the device
+ * check its start (FR2) and tells whether a stored tier was measured on
+ * another GPU (FR4).
+ */
+export function shouldCheckGpu(): boolean {
   if (typeof window === 'undefined') return false;
   if (normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE)) return false;
-  if (readAutoTier() !== null) return false;
   if (testSeamsEnabled()) return window.__VIRTUALROW_FORCE_TIER_PROBE === true;
   return true;
 }

@@ -370,11 +370,36 @@ describe('GPU-time governor (#1187 FR5)', () => {
       expect(g.probeResult?.p50Ms).toBe(30);
     });
 
-    it('reports an untimed warm-up as null', () => {
+    // #1691 FR3 — no `timestamp-query` (Safari, some Android drivers): the
+    // warm-up is read from rAF frame intervals instead, and says so.
+    it('reports an untimed warm-up from its frame intervals, marked as frames', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
-      expect(g.probeResult?.p95Ms).toBeNull();
-      expect(g.probeResult?.p50Ms).toBeNull();
+      expect(g.probeResult?.source).toBe('frames');
+      expect(g.probeResult?.p50Ms).toBeCloseTo(16.7, 5);
+      expect(g.probeResult?.p95Ms).toBeCloseTo(16.7, 5);
+      // Held to the display itself, not the untimed fallback's 1.25x tolerance.
+      expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
+    });
+
+    it('a frame-timed warm-up reads its median: a few loading hitches do not set it', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        const dtMs = i % 10 === 0 ? 120 : 33.4;
+        t += dtMs;
+        g.sample({ nowMs: t, dtMs, gpuMs: 0, cpuMs: 0 });
+        i += 1;
+      }
+      expect(g.probeResult?.source).toBe('frames');
+      expect(g.probeResult?.p50Ms).toBeCloseTo(33.4, 5);
+    });
+
+    it('a GPU-timed warm-up is marked as gpu', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 10, cpuMs: 0 });
+      expect(g.probeResult?.source).toBe('gpu');
     });
 
     // Laptop, 11 Dec (90bede5f): each candidate scene's governor started with
