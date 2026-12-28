@@ -1,6 +1,6 @@
 // #1137 FR2 — whether the live force-curve panel shows on a phone.
 //
-// Dan 12-12: the panel shows by default on wide screens whenever a PM5 sends
+// the maintainer 12-12: the panel shows by default on wide screens whenever a PM5 sends
 // curves; on a narrow screen it takes room the tiles need, so it is opt-in.
 // A failed read or write falls back to the default and warns, as the other
 // preference stores do.

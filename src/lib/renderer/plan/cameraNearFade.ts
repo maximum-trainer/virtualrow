@@ -73,7 +73,7 @@ export const cameraNearFadeAlpha = (
 };
 
 /**
- * FR2 lane rule: lane spacing is at least 8 m. Dan chose (D1135-b, 12-11)
+ * FR2 lane rule: lane spacing is at least 8 m. The maintainer chose (D1135-b, 12-11)
  * to meet it with an 8 m pitch for every lane (`GHOST_LANE_OFFSET_M`)
  * rather than widening only the lanes near the camera.
  */

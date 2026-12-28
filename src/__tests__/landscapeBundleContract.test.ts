@@ -17,7 +17,7 @@ import { gzBytes } from '../../scripts/landscapeBundlePack';
  * #1181 test case 5 — the published bundle for course 142 (Charles River,
  * DeWolfe to Soldiers Field) carries what a central-Boston row needs: at
  * least one bridge, at least a hundred buildings and a closed water polygon,
- * inside its gzipped budget (test case 6; 800 kB for 142, Dan 12-12).
+ * inside its gzipped budget (test case 6; 800 kB for 142, the maintainer 12-12).
  *
  * Opt-in. `LANDSCAPE_BUNDLE_DIR` reads a freshly baked folder (the bake
  * workflow runs this before it publishes); `LANDSCAPE_BUNDLE_URL` reads the

@@ -161,7 +161,7 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
         opts.onGhostLabels(ghostLabelsScratch.slice());
       }
     }
-    // #438 FR5 (Dan 12-13: chips like the ghost labels) — a name chip over
+    // #438 FR5 (maintainer 12-13: chips like the ghost labels) — a name chip over
     // each remote boat within ~200 m, fading with distance and stale-ness.
     if (opts.onRemoteLabels && deps.remoteLabels) {
       const out: RemoteRowerLabel[] = [];

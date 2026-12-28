@@ -13,7 +13,7 @@ const speed = fc.double({ min: 0.5, max: 7, noNaN: true });
 const wind = fc.double({ min: -15, max: 15, noNaN: true });
 
 describe('water-state presets (#1146 FR5)', () => {
-  it('defaults to Flat (Dan, 2026-12-11)', () => {
+  it('defaults to Flat (maintainer, 2026-12-11)', () => {
     expect(DEFAULT_WATER_STATE).toBe('flat');
   });
 

@@ -19,7 +19,7 @@ export const COACH_LAUNCH_KIT_ID = 'a08-umpire-launch';
 export const COACH_LAUNCH_MESH_ID = 'coach-launch:a08';
 
 /**
- * Metres off the boat's line, on the stroke (port) side. Dan, 12 Dec: at
+ * Metres off the boat's line, on the stroke (port) side. The maintainer, 12 Dec: at
  * 10 m and level with the boat it sat beside the chase camera and showed
  * as a white shape cut off at the edge of the frame; it now keeps further
  * out and ahead, where the chase view shows it whole.

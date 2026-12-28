@@ -1,4 +1,4 @@
-// #1144 FR5 / FR6 — cumulative journeys and stage unlocks (Dan 12-12: one
+// #1144 FR5 / FR6 — cumulative journeys and stage unlocks (maintainer 12-12: one
 // journey, the Thames source to sea, a new stage every 50 km; unlocks are
 // the stages only). The Thames line is baked from OpenStreetMap data.
 import { describe, expect, it } from 'vitest';

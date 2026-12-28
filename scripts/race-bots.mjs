@@ -129,7 +129,7 @@ async function main() {
     console.error('usage: node scripts/race-bots.mjs --race <id> [--bots 5] [--api http://127.0.0.1:8787]');
     process.exit(2);
   }
-  const host = localTestToken('host1', 'Dan Host');
+  const host = localTestToken('host1', 'Sam Host');
   const race = await (await fetch(`${opts.api}/api/races/${encodeURIComponent(opts.race)}`, { headers: { Authorization: `Bearer ${host}` } })).json();
   const distanceM = typeof race.distanceM === 'number' ? race.distanceM : 2000;
   const running = [];

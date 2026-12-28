@@ -46,7 +46,7 @@ describe('presence names (#1419 RR-21)', () => {
     expect(profileShortName(null)).toBeNull();
   });
 
-  it('FR1 (Dan 12-15): the default is a typed handle, Guest until one is typed', () => {
+  it('FR1 (maintainer 12-15): the default is a typed handle, Guest until one is typed', () => {
     expect(DEFAULT_PRESENCE_NAME_CHOICE).toEqual({ mode: 'handle', handle: '' });
     expect(presenceDisplayName(DEFAULT_PRESENCE_NAME_CHOICE, 'Daniel Wood')).toBeNull();
     expect(presenceDisplayName({ mode: 'handle', handle: ' Sam W ' }, null)).toBe('Sam W');

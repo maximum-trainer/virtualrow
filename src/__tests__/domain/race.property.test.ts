@@ -75,7 +75,7 @@ describe('#1143 FR1 lane draw', () => {
   });
 });
 
-describe('#1143 lane offsets fit the water (Dan 12-12: any route)', () => {
+describe('#1143 lane offsets fit the water (maintainer 12-12: any route)', () => {
   it('are centred, evenly spaced, at most 8 m apart, and never under the minimum when the lanes fit', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 6 }), fc.option(fc.double({ min: 5, max: 500, noNaN: true })), (n, width) => {

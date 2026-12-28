@@ -4,7 +4,7 @@
 /** FR2 — the server's cap on a relayed name, characters. */
 export const PRESENCE_NAME_MAX = 24;
 
-/** FR1 — how a rower is named to others. Dan (12-15): a typed handle by default. */
+/** FR1 — how a rower is named to others. The maintainer (12-15): a typed handle by default. */
 export type PresenceNameMode = 'handle' | 'profile' | 'anonymous';
 export const PRESENCE_NAME_MODES: readonly PresenceNameMode[] = ['handle', 'profile', 'anonymous'];
 

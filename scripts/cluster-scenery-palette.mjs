@@ -124,7 +124,7 @@ let overflow = false;
 for (const [biome, rows] of [...byBiome.entries()].sort()) {
   const swatches = cluster(rows);
   palette.biomes[biome] = { swatchCount: swatches.length, materialCount: rows.reduce((a, r) => a + r.count, 0), swatches };
-  // tier-e is capped by role, not count (Dan, 12-12): report, don't fail.
+  // tier-e is capped by role, not count (maintainer, 12-12): report, don't fail.
   if (swatches.length > MAX_SWATCHES && ROLE_CAPPED_BIOMES.includes(biome)) {
     console.log(`${biome}: ${swatches.length} swatches (capped by role, not count)`);
   } else if (swatches.length > MAX_SWATCHES) {

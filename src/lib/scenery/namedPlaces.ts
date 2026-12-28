@@ -1,7 +1,7 @@
 /**
  * #1146 FR6 — the real names along a route: its bridges and rowing clubs.
  *
- * Dan's call (12-11): a HUD caption fades in as the rower nears a named
+ * The maintainer's call (12-11): a HUD caption fades in as the rower nears a named
  * place, and the same names label the route map. Names come from OSM: a
  * bridge's `name` / `bridge:name` (`Crossing.name`), and the named
  * `sport=rowing` features beside the water (`RouteEnrichmentData.rowingClubs`).

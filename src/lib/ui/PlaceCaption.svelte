@@ -1,6 +1,6 @@
 <!--
   PlaceCaption (#1146 FR6) — the real name of the bridge or rowing club the
-  rower is nearing, faded in on the HUD (Dan's pick, 12-11: HUD caption plus
+  rower is nearing, faded in on the HUD (maintainer's pick, 12-11: HUD caption plus
   route-map labels). `captionAt` (scenery/namedPlaces.ts) decides which
   place, if any; this only shows it. `aria-live` so a screen reader hears it.
 -->

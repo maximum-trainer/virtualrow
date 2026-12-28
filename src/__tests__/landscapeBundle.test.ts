@@ -144,7 +144,7 @@ describe('landscape bundle URLs (#1181)', () => {
   });
 });
 
-describe('landscapeBundleBudgetGzBytes (Dan 12-12: Charles gets 800 kB)', () => {
+describe('landscapeBundleBudgetGzBytes (maintainer 12-12: Charles gets 800 kB)', () => {
   it('gives course 142 (Charles) 800 kB gzipped', () => {
     expect(landscapeBundleBudgetGzBytes('142')).toBe(800 * 1024);
   });

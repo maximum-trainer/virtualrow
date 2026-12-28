@@ -99,7 +99,7 @@ describe('landing page (#1258 FR1 / AC1)', () => {
     expect(html).not.toContain('WGSL');
   });
 
-  it('says an intervals.icu account is required (Dan, 11 Dec)', () => {
+  it('says an intervals.icu account is required (maintainer, 11 Dec)', () => {
     const reqs = body.querySelector('#faq .reqs')?.textContent ?? '';
     expect(reqs).toMatch(/An intervals\.icu account\s*Required/);
     const accounts = [...body.querySelectorAll('#faq details')].find((d) => /accounts/.test(d.textContent ?? ''));
@@ -341,7 +341,7 @@ describe('"Buy me a coffee" support link (#1395)', () => {
   const supportLinks = (el: HTMLElement, scope: string): HTMLAnchorElement[] =>
     [...el.querySelectorAll<HTMLAnchorElement>(`${scope} a`)].filter((a) => a.getAttribute('href') === url);
 
-  it("keeps Dan's Buy Me a Coffee page in one place, site.supportUrl (FR3, D1)", () => {
+  it("keeps the maintainer's Buy Me a Coffee page in one place, site.supportUrl (FR3, D1)", () => {
     expect(url).toBe('https://buymeacoffee.com/sandeater');
     expect(content.site.supportLabel).toBe('Buy me a coffee');
     // The URL is written once in content.json and nowhere in the components.

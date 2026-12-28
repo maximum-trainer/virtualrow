@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RowHud from '../lib/ui/RowHud.svelte';
 
 /**
- * #1137 FR2 — the live force-curve panel in the row HUD. Dan 12-12: on by
+ * #1137 FR2 — the live force-curve panel in the row HUD. The maintainer 12-12: on by
  * default on wide screens when a PM5 sends curves, opt-in on phones.
  */
 

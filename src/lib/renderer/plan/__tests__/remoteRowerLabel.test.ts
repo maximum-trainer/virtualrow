@@ -1,4 +1,4 @@
-// #438 FR5 / AC4 (Dan 12-13: chips like the ghost labels) — each remote
+// #438 FR5 / AC4 (maintainer 12-13: chips like the ghost labels) — each remote
 // rower within ~200 m gets a name chip over the hull that fades out towards
 // 200 m, is gone off-screen or behind the camera, and reads "Guest" for an
 // anonymous rower.

@@ -999,7 +999,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
               scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
               // #1135 RV-16 FR1 — each extra slot gets its own hue so a
               // pack of ghosts fans out in distinct colours. Slot 0's
-              // style is left on GHOST_SCULL_STYLE (Dan's #728 lock).
+              // style is left on GHOST_SCULL_STYLE (maintainer's #728 lock).
               const perSlot = ghostMask ? ghostStyle : ghostStyleForSlot(i + 1);
               extra.tint = perSlot.tint;
               extra.alpha = perSlot.alpha;

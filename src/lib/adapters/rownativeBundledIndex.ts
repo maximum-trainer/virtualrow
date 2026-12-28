@@ -41,7 +41,7 @@ export interface RownativeBundledCourse {
 }
 
 /**
- * Filter rule — the "active + geometry" set Dan agreed on
+ * Filter rule — the "active + geometry" set the maintainer agreed on
  * (issue #822, filtered set): `status === 'established'` (upstream's
  * equivalent of "active"; the other value is `'provisional'`) and
  * a valid `(center_lat, center_lon)` pair in the WGS84 envelope.

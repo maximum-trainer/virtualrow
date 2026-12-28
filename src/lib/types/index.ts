@@ -329,7 +329,7 @@ export interface WorkoutStreams {
   /**
    * Average and max bpm live here, not in the localStorage summary: heart
    * rate is health data and must not sit in clear-text storage (CodeQL
-   * js/clear-text-storage-of-sensitive-data, Dan 12-11).
+   * js/clear-text-storage-of-sensitive-data, the maintainer 12-11).
    */
   heartRateAvg?: number;
   heartRateMax?: number;

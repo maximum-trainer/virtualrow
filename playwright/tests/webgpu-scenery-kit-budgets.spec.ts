@@ -9,7 +9,7 @@
  *     every registered kit mesh holds (#727 FR5, #870 D1);
  *   - the forest: one indirect draw per foliage pool in view and in range,
  *     counted as `__ROWER3D_FOLIAGE.draws` (capped at what the laptop GPU
- *     measured, as Dan chose on 2026-11-24);
+ *     measured, as the maintainer chose on 2026-11-24);
  *   - fetches and bytes: the `.glb` requests the row makes, on the wire.
  *
  * Like the other ride specs it needs a hardware WebGPU adapter. Where the
@@ -56,7 +56,7 @@ const MAX_GLB_IN_FLIGHT = 20;
 /** #332: what a short row may download in scenery models (base, LOD1 and far rungs). */
 const GLB_BYTES_BUDGET = 4 * 1024 * 1024;
 /**
- * #870 / #973 (Dan, 13 Dec 2026): the near-detail `.lod0_hq.glb` files that
+ * #870 / #973 (maintainer, 13 Dec 2026): the near-detail `.lod0_hq.glb` files that
  * only high and extra-high fetch have their own allowance. The 4 MiB cap
  * predates the HQ rung. On the laptop (13 Dec 2026), the start window's
  * base models came to ~2.5 MB and its 21 HQ files to 2.1 MB.
@@ -248,7 +248,7 @@ test('a short row fetches a few compressed models, a few at a time (#870 FR4, FR
   // Every model is meshopt-encoded. A GLB lists its extensions in the JSON
   // chunk, so this reads the bytes that arrived, not the manifest. The far
   // tree rungs (#1184 FR1, ~26 triangles, ~2.5 KB) ship raw: meshopt's
-  // per-buffer headers make them 55% bigger (Dan, 13 Dec 2026).
+  // per-buffer headers make them 55% bigger (maintainer, 13 Dec 2026).
   const uncompressed: string[] = [];
   for (const glb of glbs.filter((g) => !isFarGlb(g.url))) {
     const body = await (await page.request.get(glb.url)).body();
@@ -404,7 +404,7 @@ async function gpuReading(page: Page): Promise<number | null> {
 /**
  * Laptop GPUs change clock state between readings: on unchanged code one
  * reading of terrain 180 came to 6.3 ms and the next to 15.8 ms (13 Dec 2026).
- * The budget holds the median of three readings, a few seconds apart (Dan,
+ * The budget holds the median of three readings, a few seconds apart (maintainer,
  * 13 Dec 2026).
  */
 const GPU_READINGS = 3;
@@ -415,7 +415,7 @@ const GPU_READING_GAP_MS = 3_000;
  * driver held P8 / 300 MHz through every reading (laptop, 13 Dec 2026),
  * while the frame-pacing spec's free-running loop ran at P0 / ~1,335 MHz.
  * Before each reading, draw as fast as the engine accepts frames for this
- * long so the driver clocks up (Dan, 13 Dec 2026: "Warm up in the test").
+ * long so the driver clocks up (maintainer, 13 Dec 2026: "Warm up in the test").
  * One frame per animation frame (3 s at vsync) only reached P5, ~400-900 MHz
  * (laptop round 10), so the loop is not tied to vsync: it yields through a
  * MessageChannel, and the engine's frames-in-flight cap (#1378) keeps the

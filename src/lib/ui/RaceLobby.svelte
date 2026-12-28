@@ -1,6 +1,6 @@
 <!--
   RaceLobby (#1143, RV-24). Create a regatta or head race on the route you
-  have picked (Dan 12-12: any route), share its link, join it (signed-in
+  have picked (maintainer 12-12: any route), share its link, join it (signed-in
   rowers only; the masters category is picked here when handicaps are on),
   and, as host, call the start. Once "Go" is set, `onRide` takes everyone to
   the row screen, where the start is called on server time. #1403 (RR-06) —
@@ -96,7 +96,7 @@
     suggested = true;
     category = categoryForBirthYear(birthYear, now());
   });
-  // #1413 FR4 — men against women: no allowance between classes (Dan 12-14), said plainly.
+  // #1413 FR4 — men against women: no allowance between classes (maintainer 12-14), said plainly.
   const mixedClasses = $derived(
     store.race?.handicaps === true &&
       mixesClasses([...store.crews.map((c) => c.scullClass), ...(store.entered ? [] : [scullClass])]),

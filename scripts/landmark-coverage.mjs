@@ -5,7 +5,7 @@
 // Each bundle head (`<courseId>.json`, not the `.cN.json` chunks) carries the
 // bake's `coverage` (src/lib/scenery/landmarkCoverage.ts). This lists every
 // catalogue course with its counts by match quality, then each course's
-// features. With --top and a top-routes file that has courses in it (Dan,
+// features. With --top and a top-routes file that has courses in it (maintainer,
 // 12-12: usage data only), it also checks FR4: no named feature on a top-20
 // course is "missing"; it exits 1 when one is. With no usage data yet the
 // check is skipped, not failed.

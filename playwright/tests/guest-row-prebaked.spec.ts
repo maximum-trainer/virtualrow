@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 /**
  * #1574 — a signed-out visitor rows a pre-baked catalogue course with only a
  * rowing machine: no login, no heart-rate strap, and no request to Overpass
- * or Open-Meteo (Dan, 23 Nov: guests need no external map data). The course's
+ * or Open-Meteo (maintainer, 23 Nov: guests need no external map data). The course's
  * line, water, buildings, land cover and relief all come from its bundle.
  *
  * The bundle is the one `landscape-bundles.spec.ts` serves (#1181), assembled

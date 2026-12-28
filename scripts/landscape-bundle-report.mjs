@@ -12,7 +12,7 @@ console.log(`### Landscape bundles: ${count('baked')} baked, ${count('skipped')}
 console.log('| course | status | kB gz | points | buildings | trimmed | traced | landscape (land cover / built) | elevation | OSM (Geofabrik / live Overpass) | s | note |');
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const r of rows.filter((row) => row.status !== 'skipped')) {
-  // Dan 12-13 (option 1): how many Overpass queries the Geofabrik extracts answered, and which region.
+  // the maintainer 12-13 (option 1): how many Overpass queries the Geofabrik extracts answered, and which region.
   const osm = r.osm ? `${r.osm.geofabrik} / ${r.osm.overpass}${r.osm.regions?.length ? ` (${r.osm.regions.join(', ')})` : ''}` : '';
   const landscape = r.landscape ? `${r.landscape.landCover} / ${r.landscape.built}` : r.status === 'baked' ? 'none' : '';
   console.log(

@@ -5,7 +5,7 @@ import type { SceneryModelId } from '../../scene/sceneryAssets';
 
 /**
  * #886 FR4 — bank-strip kit trees stand on the kit landforms that cover
- * their (x, z), matching Dan's D2(c) recommendation: clamp by
+ * their (x, z), matching the maintainer's D2(c) recommendation: clamp by
  * `landformSurfaceAt`.
  */
 

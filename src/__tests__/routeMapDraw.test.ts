@@ -146,7 +146,7 @@ describe('drawRouteMap (#738)', () => {
     expect(strokes).not.toContain(ROUTE_MAP_COLOURS.route);
   });
 
-  // Dan 21 Dec 2026: the marker sits at the distance rowed, not at a vertex
+  // the maintainer 21 Dec 2026: the marker sits at the distance rowed, not at a vertex
   // count — a route with dense points at one end no longer bunches it there.
   it('puts the rower’s marker at the distance rowed along the line', () => {
     const uneven: MetrePoint[] = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 1000, y: 0 }];

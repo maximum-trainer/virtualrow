@@ -36,7 +36,7 @@ export const DRAG_FACTOR_RANGES: Readonly<Record<DragFactorCategory, DragFactorR
   general: { min: 110, max: 135 },
 };
 
-/** Picker order and labels (#1147 FR2, Dan 2026-12-12: the rower picks). */
+/** Picker order and labels (#1147 FR2, the maintainer 2026-12-12: the rower picks). */
 export const DRAG_FACTOR_CATEGORIES: readonly { readonly id: DragFactorCategory; readonly label: string }[] = [
   { id: 'heavyweight-men', label: 'Heavyweight men' },
   { id: 'lightweight-men', label: 'Lightweight men (under 75 kg)' },

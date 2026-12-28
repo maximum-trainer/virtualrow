@@ -1,6 +1,6 @@
 // #1144 FR5 / FR6 — cumulative journeys and stage unlocks.
 //
-// Dan 12-12: the first version is one journey, the River Thames from Thames
+// the maintainer 12-12: the first version is one journey, the River Thames from Thames
 // Head to the sea, with a new stage every 50 km. Unlocks are the stages
 // themselves (cosmetic, never a gate on the rownative catalogue).
 //

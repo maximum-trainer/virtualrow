@@ -50,7 +50,7 @@ export interface GraphicsFeatureInfo {
 /**
  * The weakest tier the overhaul draws at: high. Basic, low and medium keep
  * the look and the GPU cost they had before it, so the low-end phones and
- * laptops they are for keep their frame budget (Dan, 26 Dec 2026). A
+ * laptops they are for keep their frame budget (maintainer, 26 Dec 2026). A
  * feature may start higher (`minTier`), never lower.
  */
 export const OVERHAUL_MIN_TIER: PerformanceMode = 'high';

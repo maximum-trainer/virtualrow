@@ -1,4 +1,4 @@
-// #1181 / Dan 12-13 — write the landscape bake's error log for the tracking issue.
+// #1181 / the maintainer 12-13 — write the landscape bake's error log for the tracking issue.
 //
 //   node scripts/landscape-bake-issue-log.mjs --index published/v1/index.json \
 //     --run-url <url> --body body.md --comment comment.md report-1.json [report-2.json …]

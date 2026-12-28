@@ -282,7 +282,7 @@ describe('#728 FR3 lanes', () => {
   const BLADE_TIP_M = 2.9;
 
   it('puts the ghost a full lane from the player, with 1 m between blade tips', () => {
-    // #1135 FR2 / D1135-b (Dan 12-11): every lane 8 m, not only near the camera.
+    // #1135 FR2 / D1135-b (maintainer 12-11): every lane 8 m, not only near the camera.
     expect(GHOST_LANE_OFFSET_M).toBe(MIN_NEAR_LANE_SPACING_M);
     expect(GHOST_LANE_OFFSET_M - 2 * BLADE_TIP_M).toBeGreaterThanOrEqual(1);
   });

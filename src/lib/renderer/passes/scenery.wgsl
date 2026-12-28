@@ -224,7 +224,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   }
   let sun = normalize(frame.sunDir);
   let shade = clamp(dot(in.normal, sun) * 0.5 + 0.6, 0.3, 1.0);
-  // #686 D2b: per-instance ±5 % luminance + ±4° hue jitter. Dan asked
+  // #686 D2b: per-instance ±5 % luminance + ±4° hue jitter. The maintainer asked
   // for a quieter shift than the #591-fu P1b defaults (±8 % R / ±5 % G/B
   // and ±10 % luminance) so the shift reads as "two trees of the same
   // species, slightly different" rather than "two trees of a different

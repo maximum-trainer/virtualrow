@@ -397,7 +397,7 @@ export class RideSessionStore {
 
   /**
    * Where the rower is on the row screen's map (0-100), measured from the
-   * start they set off from (Dan, 21 Dec 2026): a row begun part-way counts
+   * start they set off from (maintainer, 21 Dec 2026): a row begun part-way counts
    * from there, each lap of a closed or looped course starts again, and a
    * row that turns at the finish comes back along the route — the same
    * mapping as the recorded GPS trace.
@@ -1177,7 +1177,7 @@ export class RideSessionStore {
     }
     return {
       paceSPer500: scene.paceSPer500,
-      // #1139 D1 (Dan 12-12) — the boat keeps following PM5 metres on a rest.
+      // #1139 D1 (maintainer 12-12) — the boat keeps following PM5 metres on a rest.
       distanceMeters: race && metres !== null ? race.boatMetres(metres) : scene.metres,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
