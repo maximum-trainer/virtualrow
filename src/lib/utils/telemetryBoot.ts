@@ -50,6 +50,10 @@ export const startTelemetry = (storage: Storage | null = safeSessionStorage()): 
         // just drowns real faults in the D1 triage.
         return;
       }
+      if (isAndroidBridgeGone(error.message)) {
+        // The host app's Java bridge, not ours (#1690): see below.
+        return;
+      }
       recordTelemetry('error', {
         message: error.message,
         source: error.filename
@@ -60,9 +64,9 @@ export const startTelemetry = (storage: Storage | null = safeSessionStorage()): 
 
     listen('unhandledrejection', (event) => {
       const reason = (event as PromiseRejectionEvent).reason;
-      recordTelemetry('unhandled-rejection', {
-        message: reason instanceof Error ? reason.message : String(reason).slice(0, 200),
-      });
+      const message = reason instanceof Error ? reason.message : String(reason).slice(0, 200);
+      if (isAndroidBridgeGone(message)) return;
+      recordTelemetry('unhandled-rejection', { message });
     });
 
     // Whether the tab went away tidily or was taken away. A log that ends
@@ -80,6 +84,18 @@ export const startTelemetry = (storage: Storage | null = safeSessionStorage()): 
  */
 const isResizeObserverLoopWarning = (message: string | undefined): boolean =>
   typeof message === 'string' && message.startsWith('ResizeObserver loop');
+
+/**
+ * An Android in-app browser (a social or mail app's WebView) injects a Java
+ * object into every page it shows and calls it through `postMessage`. When the
+ * app destroys that object - the WebView is closing or navigating away - its
+ * next call throws "Java object is gone" into our window (#1690). VirtualRow
+ * has no Java bridge of its own, so this is the host app's fault, and recording
+ * it only puts noise into the D1 triage. The wording is Android's own
+ * (`WebViewChromium`), so nothing we write can match it by accident.
+ */
+const isAndroidBridgeGone = (message: string | undefined): boolean =>
+  typeof message === 'string' && message.includes('Java object is gone');
 
 /** `sessionStorage`, or nothing, without throwing in a private window. */
 function safeSessionStorage(): Storage | null {
