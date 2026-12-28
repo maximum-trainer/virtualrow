@@ -113,7 +113,7 @@
                   <td>{d.name}{#if d.webgpu !== 'yes'}<span class="tier-note"> (WebGPU not yet confirmed on this chip)</span>{/if}</td>
                   <td>{d.gpu}</td>
                   <td>{d.tierLabel}</td>
-                  <td>{d.basis === 'measured' ? `Measured (${d.measuredBy})` : 'Estimate'}</td>
+                  <td>{d.basis === 'measured' ? 'Measured' : 'Estimate'}</td>
                   {#if f.form !== 'laptop'}<td>{d.firstRowTier ? label(d.firstRowTier) : d.tierLabel}</td>{/if}
                   <td>{d.pairsRower ? 'Yes' : 'No'}</td>
                 </tr>

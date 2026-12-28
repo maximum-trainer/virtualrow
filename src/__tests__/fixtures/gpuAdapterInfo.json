@@ -1,6 +1,6 @@
 [
-  { "vendor": "intel", "architecture": "gen-9", "handheld": false, "note": "Dan's laptop iGPU (UHD 630 class), Chrome on Windows, reported by describeAdapter" },
-  { "vendor": "nvidia", "architecture": "turing", "handheld": false, "note": "Dan's laptop dGPU (RTX 2070 Max-Q), Chrome on Windows" },
+  { "vendor": "intel", "architecture": "gen-9", "handheld": false, "note": "test laptop iGPU (Intel UHD, gen 9), Chrome on Windows, reported by describeAdapter" },
+  { "vendor": "nvidia", "architecture": "turing", "handheld": false, "note": "test laptop dGPU (NVIDIA Turing), Chrome on Windows" },
   { "vendor": "intel", "architecture": "gen-12lp", "handheld": false, "note": "Iris Xe (11th-13th gen Core)" },
   { "vendor": "intel", "architecture": "xe-lpg", "handheld": false, "note": "Core Ultra (Meteor Lake) Arc iGPU" },
   { "vendor": "intel", "architecture": "xe-2lpg", "handheld": false, "note": "Core Ultra 200V (Lunar Lake) Arc 140V" },
