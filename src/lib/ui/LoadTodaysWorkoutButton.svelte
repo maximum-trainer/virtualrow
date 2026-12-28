@@ -22,6 +22,8 @@
     onLoad: (workout: StructuredWorkout) => void;
     /** Optional clock override so tests can pin "today". Defaults to `new Date()`. */
     now?: () => Date;
+    /** #1674 AC16 — heart-rate zone upper bounds (bpm), so an `hr_zone` step gets a bpm band. */
+    hrZoneUpper?: readonly number[] | null;
   }
 
   let {
@@ -30,6 +32,7 @@
     athleteId,
     onLoad,
     now = () => new Date(),
+    hrZoneUpper = null,
   }: Props = $props();
 
   /** ±14 days per the issue's search window (D2(a)). */
@@ -118,7 +121,7 @@
         error = 'No rowing workout scheduled for today.';
         return;
       }
-      onLoad(intervalsIcuWorkoutService.toStructuredWorkout(first));
+      onLoad(intervalsIcuWorkoutService.toStructuredWorkout(first, hrZoneUpper));
       status = 'idle';
     } catch (err) {
       status = 'error';
@@ -147,7 +150,7 @@
   }
 
   function handlePickResult(plan: WorkoutPlan) {
-    onLoad(intervalsIcuWorkoutService.toStructuredWorkout(plan));
+    onLoad(intervalsIcuWorkoutService.toStructuredWorkout(plan, hrZoneUpper));
     searchResults = [];
     searchDate = '';
     error = null;
