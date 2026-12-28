@@ -2,7 +2,7 @@
   "name": "@virtualrow/api",
   "private": true,
   "version": "0.0.0",
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "type": "module",
   "description": "Cloudflare Worker for virtualrow server-side persistence (D1). See issue #670.",
   "scripts": {
