@@ -10,6 +10,7 @@ const PAGES = [
   { path: './search', title: 'Routes · VirtualRow', tab: 'Routes' },
   { path: './challenges', title: 'Challenges · VirtualRow', tab: 'Challenges' },
   { path: './progress', title: 'Progress · VirtualRow', tab: 'Progress' },
+  { path: './training', title: 'Training · VirtualRow', tab: 'Training' },
   { path: './race', title: 'Race · VirtualRow', tab: 'Race' },
   { path: './race/mine', title: 'My races · VirtualRow', tab: 'Race', back: '← Race' },
   { path: './race/event', title: 'Regatta event · VirtualRow', tab: 'Race', back: '← Race' },

@@ -403,6 +403,11 @@
         "href": "https://github.com/maximum-trainer/virtualrow/blob/main/README.md",
         "title": "README &amp; local development",
         "body": "Install, run the dev server, the test commands and how to contribute."
+      },
+      {
+        "href": "/virtualrow/training-plans.html",
+        "title": "Add a training plan",
+        "body": "The plain-text <code>.plan</code> format behind the Training tab, a worked example and how to send a new plan in."
       }
     ]
   }

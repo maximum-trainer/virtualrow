@@ -1,7 +1,7 @@
 // #1144 FR3 — training calendar: rows by day, totals per ISO week.
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { isoWeekKey, monthCalendar, weeklyTotals, type CalendarRow } from '../../lib/domain/trainingCalendar';
+import { isoWeekKey, planWeekCalendar, weeklyTotals, type CalendarRow, type PlanCalendarSession } from '../../lib/domain/trainingCalendar';
 
 const row = (y: number, m: number, d: number, km: number, minutes = 30, id = `${y}-${m}-${d}-${km}`): CalendarRow => ({
   id,
@@ -29,9 +29,8 @@ describe('weeklyTotals', () => {
   it('shows planned workouts but never counts them', () => {
     const planned: CalendarRow = { ...row(2026, 12, 15, 12), id: 'plan', planned: true };
     expect(weeklyTotals([row(2026, 12, 14, 6), planned]).get('2026-W51')?.metres).toBe(6000);
-    const cal = monthCalendar(2026, 12, [planned]);
-    expect(cal.total.rows).toBe(0);
-    expect(cal.weeks.flatMap((w) => w.days).find((d) => d.date === '2026-12-15')?.rows[0]?.id).toBe('plan');
+    const [week] = planWeekCalendar('2026-12-14', 1, [], [planned], '2026-12-16');
+    expect(week?.done).toEqual({ sessions: 0, metres: 0, seconds: 0 });
   });
 
   it('law: the week totals add up to the total of all rows', () => {
@@ -56,18 +55,31 @@ describe('weeklyTotals', () => {
   });
 });
 
-describe('monthCalendar', () => {
-  it('lays a month out in Monday-first weeks with each day\'s rows and the week total', () => {
-    const cal = monthCalendar(2026, 12, [row(2026, 12, 14, 6), row(2026, 12, 16, 10), row(2026, 12, 20, 8), row(2026, 11, 30, 3)]);
-    // December 2026 starts on a Tuesday: the first week begins Monday 30 Nov.
-    expect(cal.weeks[0]!.days[0]!.date).toBe('2026-11-30');
-    expect(cal.weeks[0]!.days[0]!.inMonth).toBe(false);
-    expect(cal.weeks[0]!.days[0]!.rows.map((r) => r.id)).toEqual(['2026-11-30-3']);
-    const w51 = cal.weeks.find((w) => w.week === '2026-W51')!;
-    expect(w51.total.metres).toBe(24000);
-    expect(w51.days.map((d) => d.rows.length)).toEqual([1, 0, 1, 0, 0, 0, 1]);
-    expect(cal.weeks.every((w) => w.days.length === 7)).toBe(true);
-    expect(cal.weeks[cal.weeks.length - 1]!.days[6]!.date).toBe('2027-01-03');
-    expect(cal.total.metres).toBe(24000); // the month's own days only
+describe('planWeekCalendar (#1674 FR12)', () => {
+  const sessions: PlanCalendarSession[] = [
+    { date: '2026-12-14', week: 1, session: 1, title: 'Steady', seconds: 2100 },
+    { date: '2026-12-16', week: 1, session: 2, title: 'Repeats', seconds: 2400 },
+    { date: '2026-12-19', week: 1, session: 3, title: 'Long', seconds: 3000 },
+    { date: '2026-12-22', week: 2, session: 1, title: 'Steady', seconds: 2100 },
+  ];
+  const cal = planWeekCalendar('2026-12-14', 2, sessions, [row(2026, 12, 14, 6, 35), row(2026, 12, 17, 4, 20)], '2026-12-16');
+
+  it('one row per plan week, Monday to Sunday', () => {
+    expect(cal.map((w) => [w.week, w.monday, w.days.length])).toEqual([[1, '2026-12-14', 7], [2, '2026-12-21', 7]]);
+    expect(cal[0]?.days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+  });
+
+  it('marks sessions done, today and upcoming, and highlights the current week', () => {
+    const states = cal[0]?.days.flatMap((d) => d.sessions.map((s) => `${s.title}:${s.state}`));
+    expect(states).toEqual(['Steady:done', 'Repeats:today', 'Long:upcoming']);
+    expect(cal.map((w) => w.current)).toEqual([true, false]);
+    const later = planWeekCalendar('2026-12-14', 1, sessions, [], '2026-12-17');
+    expect(later[0]?.days[2]?.sessions[0]?.state).toBe('missed');
+  });
+
+  it('totals planned vs done per week; rowing on a rest day still counts as rowed', () => {
+    expect(cal[0]?.planned).toEqual({ sessions: 3, seconds: 7500 });
+    expect(cal[0]?.done).toEqual({ sessions: 1, metres: 10000, seconds: 3300 });
+    expect(cal[1]?.planned).toEqual({ sessions: 1, seconds: 2100 });
   });
 });

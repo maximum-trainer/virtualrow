@@ -6,7 +6,8 @@
 // overlays freshly rendered marketing shots onto docs/, and it:
 //
 //   1. copies build/site.html → docs/index.html, build/site/developers.html →
-//      docs/developers.html and build/site/evolution.html → docs/evolution.html;
+//      docs/developers.html, build/site/evolution.html → docs/evolution.html and
+//      build/site/training-plans.html → docs/training-plans.html (#1674);
 //   2. makes the WebP derivatives the pages' <picture> srcsets name
 //      (docs/site/img/<shot>-<w>.webp, via sharp);
 //   3. checks every local <img> on the published pages exists and has the
@@ -26,6 +27,8 @@ export const PAGES = [
   ['site.html', 'index.html'],
   ['site/developers.html', 'developers.html'],
   ['site/evolution.html', 'evolution.html'],
+  // #1674 FR13 — how to add a training plan.
+  ['site/training-plans.html', 'training-plans.html'],
 ];
 
 export const DERIVATIVE_WIDTHS = [640, 1280];
