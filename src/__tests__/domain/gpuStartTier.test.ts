@@ -36,7 +36,7 @@ describe('gpuClassOf', () => {
 });
 
 describe('estimateStartTier', () => {
-  it("Dan's laptop: Intel gen-9 starts at medium, the RTX 2070 (Turing) at extra-high (#1629 measured)", () => {
+  it('the measured test laptop (#1629): Intel gen-9 starts at medium, NVIDIA Turing at extra-high', () => {
     expect(estimateStartTier(laptop('intel', 'gen-9')).tier).toBe('medium');
     expect(estimateStartTier(laptop('nvidia', 'turing')).tier).toBe('extra-high');
   });

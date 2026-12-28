@@ -86,12 +86,18 @@ describe('devices.html', () => {
     }
   });
 
-  it('the measured rows are the laptop GPUs the #1629 check ran on', () => {
+  it('the measured rows are the GPU classes the #1629 check ran on, named generically', () => {
     const measured = file.devices.filter((d) => d.measured).map((d) => [d.architecture, d.measured?.tier]);
     expect(measured).toEqual([
       ['gen-9', 'medium'],
       ['turing', 'extra-high'],
     ]);
+    // A measured row names a class of device, never a person, a host name or an exact model.
+    const page = container.textContent ?? '';
+    for (const d of file.devices.filter((x) => x.measured)) expect(d.name).toMatch(/^Laptop on its (integrated|discrete) graphics$/);
+    expect(page).not.toMatch(/Measured \(#/);
+    for (const d of file.devices.filter((x) => x.measured)) expect(d.gpu).toMatch(/^(Intel UHD \(gen 9\)|NVIDIA GeForce RTX 20 series)$/);
+    expect(JSON.stringify(file)).not.toMatch(/'s (laptop|phone|tablet|pc)/i);
   });
 
   it('phones and tablets show the tier their first rows use: one below (FR5)', () => {

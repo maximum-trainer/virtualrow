@@ -93,7 +93,7 @@ What each browser gives the check. "Unverified" rows are from the browsers' publ
 
 | Browser | WebGPU | `timestamp-query` | `GPUAdapter.info` | Check measures by | Status |
 |---|---|---|---|---|---|
-| Chrome / Edge 113+, Windows | yes | yes (with `--enable-unsafe-webgpu` or the feature granted) | vendor + family (`intel` / `gen-9`, `nvidia` / `turing`) | GPU time | verified on Dan's laptop (#1629) |
+| Chrome / Edge 113+, Windows | yes | yes (with `--enable-unsafe-webgpu` or the feature granted) | vendor + family (`intel` / `gen-9`, `nvidia` / `turing`) | GPU time | verified on a test laptop's Intel and NVIDIA GPUs (#1629) |
 | Chrome / Edge, macOS (Apple silicon) | yes | expected yes | `apple` + family | GPU time | unverified |
 | Chrome / Edge, ChromeOS | yes | expected yes | vendor + family | GPU time | unverified |
 | Chrome 121+, Android 12+ (Qualcomm, Arm GPUs) | yes | not guaranteed by the driver | `qualcomm` / `adreno-7xx`, `arm` / `valhall` | GPU time, else frame intervals | unverified |

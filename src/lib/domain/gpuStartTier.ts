@@ -62,7 +62,7 @@ export const gpuClassOf = (vendor: string, architecture: string): string => `${n
 
 /**
  * Each GPU family's expected tier at 1080p. Desktop figures follow the
- * measured laptop (#1629: Intel gen-9 medium, RTX 2070 extra-high) and each
+ * measured test laptop (#1629: Intel gen-9 medium, NVIDIA Turing extra-high) and each
  * family's published class; phone figures are guesses until a device is
  * measured (#1691 FR6 / the website's device guide).
  */
