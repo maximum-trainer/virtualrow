@@ -2,6 +2,7 @@
   "name": "virtualrow",
   "private": true,
   "version": "0.0.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": ">=24"
