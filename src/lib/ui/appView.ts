@@ -3,7 +3,7 @@
  * the `app-layout--<view>` modifier) and the document title every page
  * carries: "<Page> · VirtualRow". Pure.
  */
-export type AppView = 'workout' | 'routes' | 'route-search' | 'challenges' | 'profile' | 'progress' | 'race';
+export type AppView = 'workout' | 'routes' | 'route-search' | 'challenges' | 'profile' | 'progress' | 'training' | 'race';
 
 /** The path inside the app, without the base and any trailing slash: '' for home. */
 const inner = (path: string, base: string): string => {
@@ -20,6 +20,7 @@ export const appViewFor = (path: string, base: string): AppView => {
   if (rest === '/challenges') return 'challenges';
   if (rest === '/profile') return 'profile';
   if (rest === '/progress') return 'progress';
+  if (rest === '/training') return 'training';
   if (under(rest, '/race')) return 'race';
   return 'routes';
 };
@@ -31,6 +32,7 @@ const PAGE_NAMES: Record<AppView, string> = {
   challenges: 'Challenges',
   profile: 'Preferences',
   progress: 'Progress',
+  training: 'Training',
   race: 'Race',
 };
 

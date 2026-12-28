@@ -26,28 +26,6 @@ export interface WeekTotal {
   readonly rows: number;
 }
 
-export interface CalendarDay {
-  /** Local date, `YYYY-MM-DD`. */
-  readonly date: string;
-  readonly inMonth: boolean;
-  readonly rows: readonly CalendarRow[];
-}
-
-export interface CalendarWeek {
-  readonly week: string;
-  readonly days: readonly CalendarDay[];
-  readonly total: WeekTotal;
-}
-
-export interface MonthCalendar {
-  readonly year: number;
-  /** 1-12. */
-  readonly month: number;
-  readonly weeks: readonly CalendarWeek[];
-  /** Totals of the month's own days. */
-  readonly total: { readonly metres: number; readonly seconds: number; readonly rows: number };
-}
-
 const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
 
 export const localDateKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -75,42 +53,102 @@ export const weeklyTotals = (rows: readonly CalendarRow[]): Map<string, WeekTota
   return out;
 };
 
-/** A month in Monday-first weeks; days outside the month still show their rows. */
-export const monthCalendar = (year: number, month: number, rows: readonly CalendarRow[]): MonthCalendar => {
-  const byDay = new Map<string, CalendarRow[]>();
-  for (const r of [...rows].sort((a, b) => a.startTime - b.startTime)) {
+// ---- #1674 FR12 — the Training tab's simplified weekly calendar -------
+
+export type PlanSessionState = 'done' | 'missed' | 'today' | 'upcoming';
+
+export interface PlanCalendarSession {
+  /** Local date, `YYYY-MM-DD`. */
+  readonly date: string;
+  readonly week: number;
+  readonly session: number;
+  readonly title: string;
+  /** Planned time, seconds. */
+  readonly seconds: number;
+}
+
+export interface PlanWeekDay {
+  readonly date: string;
+  readonly sessions: readonly (PlanCalendarSession & { readonly state: PlanSessionState })[];
+  /** Rows actually rowed that day (intervals.icu or saved here), not planned ones. */
+  readonly rowed: readonly CalendarRow[];
+}
+
+export interface PlanWeekRow {
+  /** Plan week, 1-based. */
+  readonly week: number;
+  /** Local date of its Monday. */
+  readonly monday: string;
+  readonly days: readonly PlanWeekDay[];
+  readonly planned: { readonly sessions: number; readonly seconds: number };
+  readonly done: { readonly sessions: number; readonly metres: number; readonly seconds: number };
+  readonly current: boolean;
+}
+
+const dayAfter = (ymd: string, n: number): string => {
+  const d = new Date(`${ymd}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return localDateKey(d);
+};
+
+/**
+ * One row per plan week (Mon–Sun): each day's planned sessions with a
+ * done / missed / today / upcoming state (done = something was rowed that
+ * day), the week's planned vs done totals, and which week holds today.
+ * Read only: built from intervals.icu data, never edited here.
+ */
+export const planWeekCalendar = (
+  firstMonday: string,
+  weeks: number,
+  sessions: readonly PlanCalendarSession[],
+  rows: readonly CalendarRow[],
+  today: string,
+): PlanWeekRow[] => {
+  const rowedByDay = new Map<string, CalendarRow[]>();
+  for (const r of rows) {
+    if (r.planned) continue;
     const key = localDateKey(new Date(r.startTime));
-    const list = byDay.get(key) ?? [];
+    const list = rowedByDay.get(key) ?? [];
     list.push(r);
-    byDay.set(key, list);
+    rowedByDay.set(key, list);
   }
-  const first = new Date(year, month - 1, 1);
-  const last = new Date(year, month, 0);
-  const start = new Date(year, month - 1, 1 - ((first.getDay() + 6) % 7));
-  const weeks: CalendarWeek[] = [];
-  let metres = 0;
-  let seconds = 0;
-  let count = 0;
-  for (let cursor = start; cursor <= last; ) {
-    const days: CalendarDay[] = [];
-    const week = isoWeekKey(cursor);
-    const totals = new Map<string, WeekTotal>();
-    for (let i = 0; i < 7; i++) {
-      const date = localDateKey(cursor);
-      const inMonth = cursor.getMonth() === month - 1;
-      const dayRows = byDay.get(date) ?? [];
-      for (const r of dayRows) {
-        addTo(totals, week, r);
-        if (inMonth && !r.planned) {
-          metres += r.distance;
-          seconds += r.duration;
-          count += 1;
-        }
+  const sessionsByDay = new Map<string, PlanCalendarSession[]>();
+  for (const s of sessions) {
+    const list = sessionsByDay.get(s.date) ?? [];
+    list.push(s);
+    sessionsByDay.set(s.date, list);
+  }
+  const out: PlanWeekRow[] = [];
+  for (let w = 0; w < weeks; w++) {
+    const monday = dayAfter(firstMonday, w * 7);
+    const days: PlanWeekDay[] = [];
+    let plannedSessions = 0;
+    let plannedSeconds = 0;
+    let doneSessions = 0;
+    let doneMetres = 0;
+    let doneSeconds = 0;
+    for (let d = 0; d < 7; d++) {
+      const date = dayAfter(monday, d);
+      const rowed = rowedByDay.get(date) ?? [];
+      const state: PlanSessionState = rowed.length > 0 ? 'done' : date < today ? 'missed' : date === today ? 'today' : 'upcoming';
+      const daySessions = (sessionsByDay.get(date) ?? []).map((s) => ({ ...s, state }));
+      plannedSessions += daySessions.length;
+      plannedSeconds += daySessions.reduce((sum, s) => sum + s.seconds, 0);
+      if (state === 'done') doneSessions += daySessions.length;
+      for (const r of rowed) {
+        doneMetres += r.distance;
+        doneSeconds += r.duration;
       }
-      days.push({ date, inMonth, rows: dayRows });
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+      days.push({ date, sessions: daySessions, rowed });
     }
-    weeks.push({ week, days, total: totals.get(week) ?? { week, metres: 0, seconds: 0, rows: 0 } });
+    out.push({
+      week: w + 1,
+      monday,
+      days,
+      planned: { sessions: plannedSessions, seconds: plannedSeconds },
+      done: { sessions: doneSessions, metres: doneMetres, seconds: doneSeconds },
+      current: today >= monday && today <= dayAfter(monday, 6),
+    });
   }
-  return { year, month, weeks, total: { metres, seconds, rows: count } };
+  return out;
 };
