@@ -564,6 +564,9 @@ export interface IntervalBlock {
   /** #1139 FR1 — strokes-per-minute band from the intervals.icu step. */
   targetRateMin?: number;
   targetRateMax?: number;
+  /** #1674 AC16 — heart-rate zone band (1-based) from an intervals.icu `hr_zone` target. */
+  targetHrZoneMin?: number;
+  targetHrZoneMax?: number;
   intensity?: WorkoutSegment['intensity'] | undefined;
 }
 
