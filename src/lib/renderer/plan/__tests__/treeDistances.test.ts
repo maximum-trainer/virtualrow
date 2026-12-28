@@ -19,7 +19,7 @@ import { tierCapsFor } from '../../engine/tierCaps';
 /**
  * #1184 FR1 / FR7 — kit trees draw as meshes to 400 m and as their far rung
  * to 1 500 m (medium) / 2 000 m (high, extra-high); the View distance
- * setting scales both by × 0.6 / 1 / 1.4. Density is unchanged (Dan, 12-12).
+ * setting scales both by × 0.6 / 1 / 1.4. Density is unchanged (maintainer, 12-12).
  */
 const TIERS = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
 

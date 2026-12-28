@@ -6,7 +6,7 @@ name: Landscape bundles (#1181)
 # (scripts/bake-landscape-bundles.ts). The client reads a course's bundle
 # first and goes to Overpass / Open-Meteo only when it has none it can use.
 #
-# OSM data (Dan 12-13, Overpass fallback option 1): the bake answers its
+# OSM data (maintainer 12-13, Overpass fallback option 1): the bake answers its
 # Overpass queries from Geofabrik's regional .osm.pbf extracts, filtered and
 # cut per course with osmium (scripts/osmLocal/), so a public Overpass outage
 # no longer stops it. The live Overpass rotation (#1327) is asked only for a
@@ -18,7 +18,7 @@ name: Landscape bundles (#1181)
 # deploy-pages.yml copies that branch into the site on every deploy, at
 # /virtualrow/landscape/. After publishing, this workflow re-runs the deploy.
 #
-# Daily at 00:00 UTC, incremental (Dan 12-13): new courses first, then courses with no
+# Daily at 00:00 UTC, incremental (maintainer 12-13): new courses first, then courses with no
 # published bundle, then edited courses. A course refreshed in the past 90 days is left
 # out; an unchanged bundle is refreshed last once it is 150 days old (client limit 180).
 # Run it by hand (Actions → Landscape bundles → Run workflow, on main) for a
@@ -35,7 +35,7 @@ on:
     paths:
       - 'public/assets/rownative/rownative-index.json'
   schedule:
-    # Daily 00:00 UTC (Dan 12-12), clear of the nightly rownative index refresh (04:47).
+    # Daily 00:00 UTC (maintainer 12-12), clear of the nightly rownative index refresh (04:47).
     - cron: '0 0 * * *'
     # #1654 FR2 — Thursday 00:15 UTC: force a full re-bake of next week's Route
     # of the week, three days before it goes live on Sunday 00:00 UTC (D2-a).
@@ -99,7 +99,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
 
-      # Dan 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
+      # the maintainer 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
       - name: Install osmium
         run: |
           sudo apt-get update -q
@@ -120,7 +120,7 @@ jobs:
         if: always()
         run: node scripts/landscape-bundle-report.mjs out/report.json | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Dan 12-13: what the error-log issue would say for these two courses.
+      # the maintainer 12-13: what the error-log issue would say for these two courses.
       # A PR never writes the issue.
       - name: Error log preview
         if: always() && hashFiles('out/report.json') != ''
@@ -152,7 +152,7 @@ jobs:
       fail-fast: false
       # Overpass asks for few requests at a time; each runner has its own IP,
       # and each shard asks one thing at a time with pauses between. Since the
-      # Geofabrik path (Dan 12-13) Overpass is only the fallback, but Open-Meteo
+      # Geofabrik path (maintainer 12-13) Overpass is only the fallback, but Open-Meteo
       # still wants the same care. Each shard downloads the regions it needs.
       max-parallel: 4
       matrix:
@@ -168,7 +168,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
 
-      # Dan 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
+      # the maintainer 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
       - name: Install osmium
         run: |
           sudo apt-get update -q
@@ -254,7 +254,7 @@ jobs:
     permissions:
       contents: write
       actions: write
-      # Dan 12-13: the bake error log issue.
+      # the maintainer 12-13: the bake error log issue.
       issues: write
     steps:
       - uses: actions/checkout@v7
@@ -317,7 +317,7 @@ jobs:
           reports=(shards/report-*.json)
           if [ ${#reports[@]} -gt 0 ]; then node scripts/landscape-bundle-report.mjs "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
 
-      # Dan 12-13: every failed request to rownative, Overpass and Open-Meteo
+      # the maintainer 12-13: every failed request to rownative, Overpass and Open-Meteo
       # goes into one issue (label landscape-bake-log) for investigation. The
       # body is rewritten each run with what is wrong now (courses with no
       # bundle, bundles baked incomplete, errors grouped); each run also
@@ -347,7 +347,7 @@ jobs:
           gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -F body=@bake-run.md >/dev/null
           echo "Error log: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/issues/${number}" >> "$GITHUB_STEP_SUMMARY"
 
-      # #1194 FR1 (Dan 12-12: publish from the bake): write the landmark
+      # #1194 FR1 (maintainer 12-12: publish from the bake): write the landmark
       # coverage report from the merged bundles. A top-20 course with a
       # "missing" landmark (FR4) is flagged as a warning; it never stops the
       # bundles from publishing.

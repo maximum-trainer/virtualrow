@@ -7,7 +7,7 @@ import type { WaterState } from '../lib/domain/waterState';
 describe('waterStateStore (#1146 FR5)', () => {
   afterEach(() => window.localStorage.clear());
 
-  it('defaults to Flat (Dan, 2026-12-11) and reads the persisted choice', () => {
+  it('defaults to Flat (maintainer, 2026-12-11) and reads the persisted choice', () => {
     expect(new WaterStateStore().choice).toBe('flat');
     window.localStorage.setItem(WATER_STATE_STORAGE_KEY, 'headwind-chop');
     expect(new WaterStateStore().choice).toBe('headwind-chop');

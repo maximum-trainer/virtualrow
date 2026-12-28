@@ -39,7 +39,7 @@ export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
 export const DETAIL_SHED_SCALE = 0.5;
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's frame target.
+ * #1629 (maintainer, 21 Dec: "30 fps, governor may soften") — Auto's frame target.
  * The render scale still chases the display, but a tier is only given up (the
  * warm-up probe's drop, the ladder's last step, and the device check's search)
  * when its frame, as measured, misses 30 fps. No credit is given for drawing

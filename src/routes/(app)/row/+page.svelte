@@ -269,7 +269,7 @@
   const tierProbe = new TierProbe({
     start: 'medium',
     weights: RENDER_BUDGET_TIER_WEIGHTS,
-    // #1629 (Dan, 21 Dec) — 30 fps, measured at full scale; the governor may soften in the row.
+    // #1629 (maintainer, 21 Dec) — 30 fps, measured at full scale; the governor may soften in the row.
     policy: AUTO_TIER_PROBE_POLICY,
     keptSceneDiffers: () => {
       const fixed = routes.probeSceneRoute();

@@ -21,7 +21,7 @@ import { gzBytes, packBundle, serializeBundleFile } from '../../scripts/landscap
 import type { WaterRoute } from '../lib/types/index';
 
 /**
- * #1181 edge case (Dan, 11 Dec: "Chunk by 5 km and stream") — a course over
+ * #1181 edge case (maintainer, 11 Dec: "Chunk by 5 km and stream") — a course over
  * 20 km keeps its scenery in 5 km chunks beside its bundle. The Charles demo
  * (4.9 km) stands in, chunked by 1 km so the same code paths run.
  */

@@ -19,7 +19,7 @@ import {
  * ride opens on; stern looks back up the boat at the rower's face and hands,
  * which is where the HD body differs most from the placeholder it replaced.
  * (Not bow: per #328 the bow view sits ahead of the hull looking forward, so
- * the rower is never in frame. The stern view was added for this, Dan 11 Dec.)
+ * the rower is never in frame. The stern view was added for this, the maintainer 11 Dec.)
  *
  * Recorded on `linux-nvidia-gpu-runner` with the same launch recipe the
  * marketing shots proved there (#671, agents.md §8 "the three traps"): Chrome
@@ -38,7 +38,7 @@ test.use({
       '--enable-unsafe-webgpu',
       // The T4 / nvidia GPU runners (#671) need Vulkan + ANGLE's Vulkan backend
       // to see WebGPU. Windows has no Vulkan ICD by default and declining the
-      // adapter breaks local recording from Dan's laptop (#1135, 2026-12-10),
+      // adapter breaks local recording from the maintainer's laptop (#1135, 2026-12-10),
       // so gate these two flags to Linux.
       ...(process.platform === 'linux'
         ? ['--enable-features=Vulkan', '--use-angle=vulkan']

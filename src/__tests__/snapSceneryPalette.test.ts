@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { applyMaterialRules, deltaE76, planSnap, rgbLinearToLab } from '../../scripts/snap-scenery-palette.mjs';
 
 /**
- * #1132 FR2/FR3 — Dan's hard 24-swatch cap (12-12): the snap step merges a
+ * #1132 FR2/FR3 — the maintainer's hard 24-swatch cap (12-12): the snap step merges a
  * biome's colours down to at most N swatches, each an authored colour, and
  * running it again changes nothing.
  */

@@ -1,6 +1,6 @@
 /**
  * #1419 (RR-21) FR1 — the name a rower shows to others on a free row:
- * a typed handle (the default, Dan 12-15), their profile's first name and
+ * a typed handle (the default, the maintainer 12-15), their profile's first name and
  * initial, or Guest. Kept in localStorage beside the opt-in; a storage
  * failure falls back to the default rather than breaking the page.
  */

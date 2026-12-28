@@ -3,7 +3,7 @@
 // Node 22+ ships a built-in `Storage` whose prototype has a non-configurable
 // `length` getter. `src/setupTests.ts`'s fallback localStorage polyfill used
 // to `Object.defineProperty(Storage.prototype, 'length', …)` unconditionally,
-// which threw `TypeError: Cannot redefine property: length` on Dan's Windows
+// which threw `TypeError: Cannot redefine property: length` on the maintainer's Windows
 // laptop and failed the whole `node`-environment suite (`bundleBudget`,
 // others). The suite passed on CI because its pinned Node version did not
 // expose that built-in.

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import { loadTestRoute } from './helpers/loadTestRoute';
 
 /**
- * The signed-in regatta journey through the lobby (Dan, 15 Dec 2026), on two
+ * The signed-in regatta journey through the lobby (maintainer, 15 Dec 2026), on two
  * routes that are not the demo course: sign in, pick the route, open Race
  * from the nav, create a regatta, join it, call the start, go to the water
  * and race. The races API and room are the browser-side ones the 🐛 race

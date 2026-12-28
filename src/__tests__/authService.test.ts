@@ -155,7 +155,7 @@ describe('messageForClass (#486 Phase 2 FR2)', () => {
     expect(messageForClass('expired-code')).toMatch(/sign.?in.*again|sign in again/i);
   });
 
-  it('unknown falls back to the exact wording Phase 1 displayed, so Dan can still identify this bug', () => {
+  it('unknown falls back to the exact wording Phase 1 displayed, so the maintainer can still identify this bug', () => {
     expect(messageForClass('unknown')).toContain('could not exchange your intervals.icu authorization code');
   });
 });

@@ -1,4 +1,4 @@
-// Overpass fallback (option 1, Dan 12-13): which Geofabrik extract holds an area.
+// Overpass fallback (option 1, the maintainer 12-13): which Geofabrik extract holds an area.
 //
 // Geofabrik publishes its regions as GeoJSON at
 // https://download.geofabrik.de/index-v1.json: each feature has an `id`, a

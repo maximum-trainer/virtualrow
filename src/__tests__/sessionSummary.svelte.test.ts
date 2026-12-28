@@ -516,7 +516,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('recovers a link made in an earlier session from D1 before pushing (Dan 12-18)', async () => {
+  it('recovers a link made in an earlier session from D1 before pushing (maintainer 12-18)', async () => {
     // A new tab starts with no Logbook link in sessionStorage; without the
     // recovery the push was skipped unless the profile page was opened first.
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 7, resultUrl: 'https://log.concept2.com/profile/me/log/7' }));

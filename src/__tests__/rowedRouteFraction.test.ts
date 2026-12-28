@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { rowedRouteFraction } from '../lib/domain/rowedRouteFraction';
 
-// Dan 21 Dec 2026: the row screen's map shows where the rower is along the
+// the maintainer 21 Dec 2026: the row screen's map shows where the rower is along the
 // route in the direction they set off, wherever they started.
 describe('rowedRouteFraction', () => {
   const base = { routeM: 2000, startOffsetM: 0, wrap: false, turnAround: false };

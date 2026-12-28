@@ -27,7 +27,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 /**
  * The issue asked for 50 ms. After #818 and #820 the one task left (77-110 ms
  * on a Windows laptop) is the Row page mounting and laying out during the
- * navigation, not the engine. Dan accepted that on 2026-11-23 and set the
+ * navigation, not the engine. The maintainer accepted that on 2026-11-23 and set the
  * budget to 150 ms, so the spec guards against a return of the old 300-700 ms
  * freezes.
  */

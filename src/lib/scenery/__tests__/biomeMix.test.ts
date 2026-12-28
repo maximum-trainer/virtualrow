@@ -58,9 +58,9 @@ describe('#686 D3b — SCENERY_PROFILES biomeMix', () => {
     }
   });
 
-  it('residential profile matches the Dan-recommended 60/30/10 default', () => {
+  it('residential profile matches the maintainer-recommended 60/30/10 default', () => {
     // Pinned so a future refactor that resets the defaults to uniform
-    // trips here before Dan notices the banks going monoculture again.
+    // trips here before the maintainer notices the banks going monoculture again.
     expect(SCENERY_PROFILES.residential.trees.biomeMix).toEqual([60, 30, 10]);
   });
 });

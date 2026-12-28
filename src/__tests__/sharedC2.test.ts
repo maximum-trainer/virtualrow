@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// Dan 12-18: "concept2 connection is not persisted between sessions". After a
+// the maintainer 12-18: "concept2 connection is not persisted between sessions". After a
 // reload (or the OAuth callback's full-page return) the intervals.icu access
 // token is restored asynchronously, so a D1 token-store call made at once went
 // out with no bearer, was skipped, and the Logbook refresh token never reached

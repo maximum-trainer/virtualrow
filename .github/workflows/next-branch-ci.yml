@@ -8,7 +8,7 @@ name: CI (Svelte + WebGPU)
 #   * `preflight` runs lint, build, unit suite, shuffled run, coverage gate.
 #   * `smoke` boots the SvelteKit scaffold.
 #   * Mutation testing moved out to its own scheduled workflow,
-#     `mutation.yml`, four times a day (Dan, 2026-11-23): it outgrew the
+#     `mutation.yml`, four times a day (maintainer, 2026-11-23): it outgrew the
 #     40-minute cap and was cancelling every PR build.
 #   * `e2e-shards` runs the Playwright specs that pass on SwiftShader today
 #     (the "software-adapter"-safe subset defined in playwright.config.next.ts).
@@ -204,7 +204,7 @@ jobs:
           path: playwright-report
           retention-days: 7
 
-  # Dan, 2026-12-12: the real-GPU jobs (`webgpu-engine`, `visual`) run only
+  # the maintainer, 2026-12-12: the real-GPU jobs (`webgpu-engine`, `visual`) run only
   # for `main` (pushes to main and dev -> main promotion PRs), and stay off
   # entirely until GPU_JOBS_FROM (UTC). GitHub expressions cannot read the
   # date, so this cheap job decides and the GPU jobs read its output. The

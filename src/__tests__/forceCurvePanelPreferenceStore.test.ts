@@ -38,7 +38,7 @@ describe('ForceCurvePanelPreferenceStore (#1137 FR2)', () => {
   });
 });
 
-describe('forceCurvePanelVisible (Dan 12-12: wide on, phones opt-in)', () => {
+describe('forceCurvePanelVisible (maintainer 12-12: wide on, phones opt-in)', () => {
   it('hides until a curve arrives', () => {
     expect(forceCurvePanelVisible(false, 1280, true)).toBe(false);
   });

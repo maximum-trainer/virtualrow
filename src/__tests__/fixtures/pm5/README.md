@@ -36,7 +36,7 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 
 ## Recording a real session
 
-`recorded-2x500-60rest-230tail.json` is Dan's real row of 2026-12-13 (drag factor 97). To record another, the step-by-step runbook lives on issue #1124; the short version:
+`recorded-2x500-60rest-230tail.json` is the maintainer's real row of 2026-12-13 (drag factor 97). To record another, the step-by-step runbook lives on issue #1124; the short version:
 
 1. Serve the recorder: `npx vite tools/pm5-recorder --port 5174`, open `http://localhost:5174` in Chrome (Web Bluetooth needs `localhost` or `https://`).
 2. On the PM5, set up **Variable Intervals**: 500 m with 1:00 rest, 500 m with the shortest rest the monitor allows, 230 m. A programmed workout stops counting when its last interval ends, so the 230 m tail has to be its own interval.

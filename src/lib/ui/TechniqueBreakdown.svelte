@@ -1,7 +1,7 @@
 <!--
   Force analysis in the post-row summary (#1137 FR4, #1109 FR3).
 
-  #1109 D3 (Dan 12-12): a "Force analysis" accordion that starts collapsed
+  #1109 D3 (maintainer 12-12): a "Force analysis" accordion that starts collapsed
   and remembers whether it was last opened (`forceAnalysisOpenStore`). Each
   card adds the curve-shape measures with Kleshnev's target bands. A PM5 row
   that got no curve at all shows "force curve unavailable on this firmware"

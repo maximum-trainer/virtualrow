@@ -54,7 +54,7 @@ describe('landscape catalogue (#1327)', () => {
     expect(yml).toContain('--prune');
   });
 
-  describe('daily refresh order (Dan 12-13)', () => {
+  describe('daily refresh order (maintainer 12-13)', () => {
     const now = Date.parse('2026-12-13T00:00:00Z');
     const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
 

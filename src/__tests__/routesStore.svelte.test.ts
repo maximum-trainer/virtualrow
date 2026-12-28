@@ -406,7 +406,7 @@ describe('RoutesStore enrichment phase (#741 FR5)', () => {
   });
 });
 
-// Dan, 2026-11-23: the demo route and a guest (not signed in) need no
+// the maintainer, 2026-11-23: the demo route and a guest (not signed in) need no
 // external map data; neither asks Overpass or Open-Meteo, and so neither
 // waits for it before a row.
 describe('RoutesStore map data for the demo route and guests', () => {
@@ -826,7 +826,7 @@ describe('RoutesStore landscape', () => {
 });
 
 // #1574 D1-a — a guest rows any pre-baked catalogue course; its map data is
-// read from the bundle only (Dan, 23 Nov: guests need no external map data).
+// read from the bundle only (maintainer, 23 Nov: guests need no external map data).
 describe('RoutesStore — a guest on a catalogue course (#1574)', () => {
   const course = route('rownative-48', {
     source: 'rownative',

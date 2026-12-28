@@ -48,7 +48,7 @@ Each biome's swatches are a ΔE 3 cover of every authored `baseColorFactor`
 across its GLBs; the conformance lint (`paletteConformance.test.ts`) fails
 if a kit material drifts past ΔE 3 of its nearest swatch.
 
-**≤24 swatches per biome is a hard gate** (Dan, 2026-12-12) for every
+**≤24 swatches per biome is a hard gate** (maintainer, 2026-12-12) for every
 biome except tier-e. `scripts/snap-scenery-palette.mjs` (run by
 `npm run build:assets`, before the palette is re-clustered) merges a
 biome's nearest colours, keeping the more-used one, until 24 or fewer
@@ -132,7 +132,7 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
 - Kit buildings (`tier-d-osm`) and masonry or concrete bridges (`c01`, `c02`,
   `c04`) wear the #846 photographic materials (brick, stone, render, timber,
   concrete, glass, corrugated; tile, slate, membrane and metal roofs) as
-  world-space detail on their own kit colour (Dan, 12-12: a tiled texture per
+  world-space detail on their own kit colour (maintainer, 12-12: a tiled texture per
   material). The material comes from OSM `building:material` /
   `roof:material` where tagged, else the profile's options by id. An OSM
   `building:colour` tints the wall. Glazing keeps its colour.
@@ -175,9 +175,9 @@ a biome, open a follow-up to collapse swatches rather than relax the lint.
 
 - Photogrammetry-grade foliage once #762 lands height-mapped ground.
 - Marketing before/after for each condition preset (midday, golden, dawn,
-  overcast) on Dan's laptop, attached to the PR that closes #1132.
+  overcast) on the maintainer's laptop, attached to the PR that closes #1132.
 
 ## Review
 
-Dan signed off on option B on the #1132 decision card
+The maintainer signed off on option B on the #1132 decision card
 (2026-12-09, project chat).

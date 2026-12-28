@@ -1,7 +1,7 @@
 /**
  * #1109 FR1 / D1 — which force channel a stroke's curve comes from.
  *
- * Dan 12-12: the distance channel (`0x0043`, force against handle travel)
+ * The maintainer 12-12: the distance channel (`0x0043`, force against handle travel)
  * first, then the time channel (`0x003D`, force against time), then asking
  * the PM5 for the curve over CSAFE. 2026 firmware sends `0x0043` just after
  * `0x003D` for the same stroke, so a time curve is held for

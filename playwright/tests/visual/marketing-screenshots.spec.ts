@@ -80,7 +80,7 @@ test.use({
     // runner-884, PR #671 run 41351188410, even with libGLX_nvidia and all
     // the userspace NVIDIA libs resolved on disk).
     //
-    // Dan's Windows laptop renders cleanly with just `--enable-unsafe-webgpu`
+    // the maintainer's Windows laptop renders cleanly with just `--enable-unsafe-webgpu`
     // because D3D12 is Chrome's default WebGPU backend on Windows. On
     // headless Linux Chrome falls back to a software adapter unless
     // `--enable-features=Vulkan` is explicitly passed — the "minimal" flag
@@ -89,7 +89,7 @@ test.use({
     // for WebGPU, no ANGLE involvement), so `--use-angle=vulkan` is
     // dropped as noise. `--no-sandbox` + `--disable-dev-shm-usage` are the
     // ordinary container-stability pair.
-    // Vulkan only on Linux (Dan, 10 Dec): Windows has no Vulkan ICD and the
+    // Vulkan only on Linux (maintainer, 10 Dec): Windows has no Vulkan ICD and the
     // flag leaves the laptop with no WebGPU adapter (#1444 D2-a records the
     // first race shots there).
     args: [

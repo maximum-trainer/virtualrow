@@ -1,6 +1,6 @@
 -- #1143 (RV-24) — race formats: regattas and head races, server authority (FR5).
 --
--- Dan's decisions (12-12): any route the host picks, signed-in rowers only,
+-- the maintainer's decisions (12-12): any route the host picks, signed-in rowers only,
 -- World Rowing masters category picked per entry. The live race (start
 -- sequence, readings, false starts) runs in the `RaceRoom` Durable Object;
 -- D1 keeps the race, its entries and the results.

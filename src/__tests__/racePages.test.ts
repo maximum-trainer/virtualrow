@@ -33,7 +33,7 @@ describe('showBoatColumn + crewLabel (#1521 FR4)', () => {
   it('names the rower once', () => {
     expect(crewLabel('You', true)).toBe('You');
     expect(crewLabel('you', true)).toBe('you');
-    expect(crewLabel('Dan', true)).toBe('Dan (you)');
+    expect(crewLabel('Sam', true)).toBe('Sam (you)');
     expect(crewLabel('Ana', false)).toBe('Ana');
   });
 });

@@ -70,7 +70,7 @@ describe('coach launch (#1146 FR4)', () => {
     );
   });
 
-  // Dan, 12 Dec: the launch showed cut off at the edge of the chase view.
+  // the maintainer, 12 Dec: the launch showed cut off at the edge of the chase view.
   it('law: shows whole in a 16:9 chase view at any steady pace', () => {
     const vFov = (58 * Math.PI) / 180;
     const halfH = Math.atan(Math.tan(vFov / 2) * (16 / 9));

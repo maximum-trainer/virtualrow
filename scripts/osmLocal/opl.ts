@@ -1,4 +1,4 @@
-// Overpass fallback (option 1, Dan 12-13): read the OSM objects `osmium cat
+// Overpass fallback (option 1, the maintainer 12-13): read the OSM objects `osmium cat
 // -f opl,add_metadata=false` prints, one object per line:
 //
 //   n1 Tname=A%20%b x-71 y42

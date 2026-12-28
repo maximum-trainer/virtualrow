@@ -19,7 +19,7 @@ migrations_dir = "../../db/migrations"
 
 # #438 Phase 3 — one Durable Object per route, hibernatable WS fan-out.
 # `PRESENCE_ID_KEY` is a 32-byte secret set per-env via
-# `wrangler secret put PRESENCE_ID_KEY --env <env>` from Dan's machine.
+# `wrangler secret put PRESENCE_ID_KEY --env <env>` from the maintainer's machine.
 # Without it, the Worker refuses presence connections with 503 (same
 # pattern as `TOKEN_ENCRYPTION_KEY`).
 [[durable_objects.bindings]]

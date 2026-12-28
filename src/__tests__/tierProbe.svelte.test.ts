@@ -213,7 +213,7 @@ describe('the device check reads the warm-up median (#1629 laptop pass 2)', () =
   });
 });
 
-describe("Auto's 30 fps target (#1629, Dan 21 Dec)", () => {
+describe("Auto's 30 fps target (#1629, the maintainer 21 Dec)", () => {
   it('is 33.3 ms', () => {
     expect(AUTO_TIER_PROBE_POLICY.minBudgetMs).toBeCloseTo(1000 / 30, 5);
   });
