@@ -1,7 +1,8 @@
 // #1691 FR2 / FR4 — what the browser says about the GPU, read once before the device check.
 import { describe, expect, it } from 'vitest';
 import { Effect } from 'effect';
-import { GPU_PROFILE_TIMEOUT_MS, readGpuProfile, type GpuProfileHost } from '../lib/adapters/gpuProfile';
+import { ESTIMATE_PIXEL_RATIO, GPU_PROFILE_TIMEOUT_MS, readGpuProfile, type GpuProfileHost } from '../lib/adapters/gpuProfile';
+import { tierCapsFor } from '../lib/renderer/engine/tierCaps';
 
 const host = (over: Partial<GpuProfileHost> = {}): GpuProfileHost => ({
   gpu: {
@@ -32,9 +33,9 @@ describe('readGpuProfile', () => {
     });
   });
 
-  it('caps the pixel ratio at 2, as the highest tier does', async () => {
+  it("counts pixels at medium's pixel ratio cap (1.5), where an unknown device starts", async () => {
     const p = await Effect.runPromise(readGpuProfile(host({ devicePixelRatio: 3 })));
-    expect(p?.backingPixels).toBe(1280 * 720 * 4);
+    expect(p?.backingPixels).toBe(1280 * 720 * 1.5 * 1.5);
   });
 
   it('a touch-first device is handheld', async () => {
@@ -60,5 +61,9 @@ describe('readGpuProfile', () => {
     const never = host({ gpu: { requestAdapter: () => new Promise(() => undefined) } });
     const p = await Effect.runPromise(readGpuProfile(never, 20));
     expect(p).toBeNull();
+  });
+
+  it("the estimate's pixel ratio is medium's cap", () => {
+    expect(ESTIMATE_PIXEL_RATIO).toBe(tierCapsFor('medium').maxPixelRatio);
   });
 });

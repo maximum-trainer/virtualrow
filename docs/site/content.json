@@ -260,11 +260,11 @@
       },
       {
         "q": "Does it work on phones and tablets?",
-        "a": "Android phones and tablets running Chrome with WebGPU, yes: the layout adapts to small screens. A bigger screen is nicer to row in front of."
+        "a": "Android phones and tablets running Chrome with WebGPU, yes: the layout adapts to small screens. A bigger screen is nicer to row in front of. <a href=\"/virtualrow/devices.html\">See which graphics tier your device gets</a>."
       },
       {
         "q": "My computer isn't a gaming PC. Will it run?",
-        "a": "VirtualRow measures your device and picks one of {tierCount} graphics tiers ({tierList}), so a laptop gets a smooth picture and a fast GPU gets the full detail."
+        "a": "VirtualRow measures your device and picks one of {tierCount} graphics tiers ({tierList}), so a laptop gets a smooth picture and a fast GPU gets the full detail. <a href=\"/virtualrow/devices.html\">The device guide</a> shows what each tier draws and where phones, tablets and laptops from the last seven years start."
       },
       {
         "q": "Is it free?",
@@ -403,6 +403,11 @@
         "href": "https://github.com/maximum-trainer/virtualrow/blob/main/README.md",
         "title": "README &amp; local development",
         "body": "Install, run the dev server, the test commands and how to contribute."
+      },
+      {
+        "href": "/virtualrow/devices.html",
+        "title": "Device guide and graphics tiers",
+        "body": "What each graphics tier draws, how Auto picks one, and the tier phones, tablets and laptops from 2020 on start at."
       },
       {
         "href": "/virtualrow/training-plans.html",
