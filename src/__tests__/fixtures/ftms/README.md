@@ -19,7 +19,7 @@ each field honours:
   minute. Chosen because 2:05 is in the middle of the expected range and
   cannot be confused with the 2:00 reference used elsewhere.
 
-A fixture captured from real hardware (Dan's PM5 advertising 0x1826, or a
+A fixture captured from real hardware (maintainer's PM5 advertising 0x1826, or a
 compliant third-party rower) can be added alongside this one; it sits on
 the same schema so the replay test covers both. RV-05 (#1124) will own that
 recording.

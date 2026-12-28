@@ -357,7 +357,7 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
-  // Dan 21 Dec 2026: the row screen's map marks where the rower is, from the
+  // the maintainer 21 Dec 2026: the row screen's map marks where the rower is, from the
   // start they set off from — a row begun part-way and a looped row included.
   it('places the map marker from the rower’s own start, part-way starts and laps included', () => {
     const { ride, session, pm5 } = setup({ route: route(2) });
@@ -894,7 +894,7 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
-  describe('#1145 — On-water mode (Dan 12-12: on-water mode only, 1x)', () => {
+  describe('#1145 — On-water mode (maintainer 12-12: on-water mode only, 1x)', () => {
     const onWater = { mode: 'on-water' as const, classFactor: 0.86, headwindMps: 0 };
 
     it('frame() moves the boat at the on-water share and slows the pace', () => {
@@ -975,7 +975,7 @@ describe('RideSessionStore', () => {
     });
   });
 
-  describe('#1139 FR3 — structured rest (D1, Dan 12-12: the boat keeps following PM5 metres)', () => {
+  describe('#1139 FR3 — structured rest (D1, the maintainer 12-12: the boat keeps following PM5 metres)', () => {
     const resting = { currentSegment: { type: 'rest' } } as unknown as WorkoutProgress;
     const working = { currentSegment: { type: 'work' } } as unknown as WorkoutProgress;
 

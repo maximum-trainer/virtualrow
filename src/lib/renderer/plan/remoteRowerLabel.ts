@@ -1,7 +1,7 @@
 /**
  * #438 FR5 / AC4 — a remote rower's name chip, in CSS px.
  *
- * Dan (12-13): drawn like the #1191 ghost labels, a chip the host floats over
+ * The maintainer (12-13): drawn like the #1191 ghost labels, a chip the host floats over
  * the canvas, not an engine text pass. The chip sits above the hull,
  * full-strength within `REMOTE_LABEL_FADE_FROM_M`, fading to nothing at
  * `REMOTE_LABEL_MAX_GAP_M` (~200 m), and follows the hull's own stale fade.

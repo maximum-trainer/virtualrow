@@ -1,4 +1,4 @@
-// #588 AC4 — the whole-scope mutation score of a sharded run (Dan, 17 Dec
+// #588 AC4 — the whole-scope mutation score of a sharded run (maintainer, 17 Dec
 // 2026: split across parallel jobs). Each shard writes a Stryker JSON report
 // (mutation-<shard>.json); this sums their mutants and fails under the
 // breaking score in stryker.config.mjs, as one unsharded run would. A

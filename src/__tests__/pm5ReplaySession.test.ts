@@ -82,7 +82,7 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
 
   describe('Scenario 1: the app agrees with the monitor', () => {
     // The real row: the PM5 logs 1,230 m / 351.7 s of work plus 16 m and
-    // ~5 s of rest; totals are work only, like the PM5 (Dan, 2026-12-13).
+    // ~5 s of rest; totals are work only, like the PM5 (maintainer, 2026-12-13).
     it('session distance matches the PM5 summary within 1 m', () => {
       const { session } = replaySession(recording);
       expect(session.distance).toBeGreaterThanOrEqual(golden.session.distance - 1);

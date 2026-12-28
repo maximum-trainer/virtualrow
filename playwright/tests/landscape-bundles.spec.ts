@@ -13,7 +13,7 @@ import { openDevices, closeDevices } from '../utils/devices';
  * serves it, and the row gets the Charles's real line, water, buildings and
  * relief from it: nothing asked of Overpass, no "Map data unavailable".
  *
- * LB-2 (FR4 + Dan's D6 "retry bundle"): the same course with no bundle and the
+ * LB-2 (FR4 + the maintainer's D6 "retry bundle"): the same course with no bundle and the
  * live services down lands the generic scenery, says so, and Retry asks for
  * the bundle again.
  *
@@ -22,7 +22,7 @@ import { openDevices, closeDevices } from '../utils/devices';
  * with the app's own import of the vendored course file.
  *
  * WebGPU declines on CI's software adapter, so buildings drawn and the horizon
- * are a GPU check (Dan's laptop); this spec reads the data path.
+ * are a GPU check (maintainer's laptop); this spec reads the data path.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

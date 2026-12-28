@@ -1,6 +1,6 @@
 /**
  * #1147 FR2 — the rower's chosen drag factor category, kept on this device.
- * Dan 2026-12-12: the rower picks a category; until they do, it is seeded
+ * The maintainer 2026-12-12: the rower picks a category; until they do, it is seeded
  * from their profile gender (`dragFactorCategoryFor`).
  */
 import { isDragFactorCategory, type DragFactorCategory } from '../domain/dragFactorGuide';

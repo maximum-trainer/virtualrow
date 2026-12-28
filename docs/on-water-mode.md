@@ -6,7 +6,7 @@ Route config → **Boat speed** chooses how fast the scull moves:
 - **On-water**: the boat moves at an estimate of single-scull speed on water.
   The HUD shows an "On-water estimate · N% of erg speed" chip.
 
-Dan's decision (12-12): on-water mode only, for the single scull (1x). No crew
+The maintainer's decision (12-12): on-water mode only, for the single scull (1x). No crew
 boats, no other classes.
 
 ## The estimate

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Encode `public/assets/flora/atlas.png` to `atlas.ktx2` using the
- * `basis_universal` CLI (shipped as a dev dep). The flags are the ones Dan
+ * `basis_universal` CLI (shipped as a dev dep). The flags are the ones the maintainer
  * locked for D4 of #562: UASTC (not ETC1S) so the transcoder can hand WebGPU
  * BC7 bytes on `texture-compression-bc`-capable devices, mipmaps generated at
  * encode time (basisu's built-in sRGB mip filter), Y-flipped so the shader

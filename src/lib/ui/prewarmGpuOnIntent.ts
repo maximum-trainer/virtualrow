@@ -1,5 +1,5 @@
 /**
- * #729 (Dan's choice, 2026-11-23) — a Svelte action for the buttons that
+ * #729 (maintainer's choice, 2026-11-23) — a Svelte action for the buttons that
  * start a row. When the pointer reaches the button, or it takes focus, or a
  * touch begins on it, ask for the GPU device ahead of time (`prewarmDevice`),
  * so Chrome's synchronous adapter/device work happens before the click and

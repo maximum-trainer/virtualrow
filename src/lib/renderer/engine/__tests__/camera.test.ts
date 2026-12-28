@@ -36,7 +36,7 @@ describe('camera rig', () => {
     expect(nextView('unknown' as never)).toBe('chase');
   });
 
-  it('writes a stern target that faces the sculler (Dan, 11 Dec)', () => {
+  it('writes a stern target that faces the sculler (maintainer, 11 Dec)', () => {
     // The sculler sits facing the stern (-tangent). The stern view stands
     // off the stern, low and close, and looks back up the boat at the
     // rower's chest, so face, hands and handles are in frame.

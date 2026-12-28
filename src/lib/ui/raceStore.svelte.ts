@@ -3,7 +3,7 @@
  * live connection, the start on server time, and what the ride needs from
  * it (where to hold the boat, the opponents in their lanes, standings).
  *
- * Dan's decisions (12-12): any route the host picks, signed-in rowers only,
+ * The maintainer's decisions (12-12): any route the host picks, signed-in rowers only,
  * World Rowing masters category picked when joining.
  */
 import { Effect, Either } from 'effect';

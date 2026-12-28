@@ -1,6 +1,6 @@
 <!--
   OnWaterChip (#1145 FR2) — says the boat is moving at an on-water estimate,
-  not the erg's metres (Dan 12-12: on-water mode, single scull). `share` is
+  not the erg's metres (maintainer 12-12: on-water mode, single scull). `share` is
   the boat's share of erg speed (class factor x headwind effect), or null in
   Erg mode, when nothing shows. Logged metres, FIT and PBs stay on the erg.
 -->

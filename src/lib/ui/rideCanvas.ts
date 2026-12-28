@@ -175,7 +175,7 @@ export interface RideRendererOptions {
    * the chip without reaching into style tables.
    */
   readonly onGhostLabels?: (labels: readonly RideGhostLabel[]) => void;
-  /** #438 FR5 — remote rowers' name chips (Dan 12-13: like the ghost labels). */
+  /** #438 FR5 — remote rowers' name chips (maintainer 12-13: like the ghost labels). */
   readonly onRemoteLabels?: (labels: readonly RideRemoteLabel[]) => void;
   /**
    * #726 VP-08 FR1 — each engine load phase as it settles, for the

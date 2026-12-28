@@ -866,7 +866,7 @@ describe('water state (#1146 FR1/FR5)', () => {
   const published = (): Water | undefined =>
     (globalThis as unknown as { window?: Record<string, unknown> }).window?.['__ROWER3D_WATER_STATE'] as Water | undefined;
 
-  it('starts in Flat: a light breeze, waves and spray as shipped (Dan, 12-11)', async () => {
+  it('starts in Flat: a light breeze, waves and spray as shipped (maintainer, 12-11)', async () => {
     const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
     expect(published()).toMatchObject({ name: 'flat', waveScale: 1, chopScale: 1, sprayScale: 1 });
     expect(published()?.windStrength).toBeGreaterThan(0);
@@ -1111,7 +1111,7 @@ describe('coach launch (#1146 FR4)', () => {
     expect(launch().visible).toBe(true);
     // Port: the side opposite placeBoat's positive lateral offset.
     expect(launch().lateral).toBe(-12);
-    // Out ahead, where the chase view shows it whole (Dan, 12 Dec).
+    // Out ahead, where the chase view shows it whole (maintainer, 12 Dec).
     expect(launch().gapM).toBeGreaterThan(14);
     expect(launch().gapM).toBeLessThanOrEqual(20);
     renderer.dispose();
@@ -1229,7 +1229,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
         const b = boat.screenBounds as Rect;
         const r = boat.clearRect;
         if (view === 'stern') {
-          // The stern view is a close-up on the sculler (Dan, 11 Dec): the
+          // The stern view is a close-up on the sculler (maintainer, 11 Dec): the
           // rower is in frame, the blades spill past the edges by design.
           expect(b, 'rower on screen').not.toBeNull();
           renderer.dispose();
@@ -1254,7 +1254,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   }
 });
 
-// #1136 FR1 (Dan, 12-11: "Keep chase, amend the AC") — the default chase
+// #1136 FR1 (maintainer, 12-11: "Keep chase, amend the AC") — the default chase
 // already makes the boat the subject: with oars it spans at least 15% of the
 // canvas height at 1600x900 (measured 30% with the HUD, 49% without), and
 // it stays clear of the HUD.

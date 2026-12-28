@@ -2,7 +2,7 @@
 // Pure helpers, shared by landscape-bundle-index.mjs, landscape-catalogue-diff.mjs
 // and their tests (src/__tests__/landscapeCatalogue.test.ts).
 
-/** D3 (Dan 12-13, as recommended): only established courses, as the app lists. */
+/** D3 (maintainer 12-13, as recommended): only established courses, as the app lists. */
 export const catalogueIds = (rows) =>
   (Array.isArray(rows) ? rows : [])
     .filter((row) => row && typeof row.id === 'string' && (row.status ?? 'established') === 'established')
@@ -51,12 +51,12 @@ export const prunableFiles = (fileNames, catalogue) => {
   });
 };
 
-/** Dan 12-13 — a course whose bundle was refreshed this recently is left out of the daily refresh. */
+/** the maintainer 12-13 — a course whose bundle was refreshed this recently is left out of the daily refresh. */
 export const REFRESH_FRESH_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Dan 12-13 — what the daily job refreshes, in order:
+ * The maintainer 12-13 — what the daily job refreshes, in order:
  *   1. new courses (no bundle, and the last published index did not know them),
  *   2. courses with no published bundle (known, but never baked or failed),
  *   3. edited courses (bundle from an older version of the course file).

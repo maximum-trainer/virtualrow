@@ -1,4 +1,4 @@
-// #588 FR4 — the scheduled mutation run is split into shards (Dan, 17 Dec
+// #588 FR4 — the scheduled mutation run is split into shards (maintainer, 17 Dec
 // 2026). mutation.yml must run every shard stryker.config.mjs defines, and
 // the shards must mutate the whole scope with no file twice.
 import { readFileSync } from 'node:fs';

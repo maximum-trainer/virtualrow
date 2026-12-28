@@ -1,4 +1,4 @@
-// Overpass fallback (option 1, Dan 12-13): the bake's Overpass queries
+// Overpass fallback (option 1, the maintainer 12-13): the bake's Overpass queries
 // answered from Geofabrik extracts on disk, so a bake no longer depends on a
 // live Overpass server being up.
 //

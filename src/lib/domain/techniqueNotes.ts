@@ -3,7 +3,7 @@
  *
  * Rules are intentionally boring: a coach reads a mean curve and says "peak
  * late", "flat shoulder", "ragged pull". These are the three commonest calls,
- * and the only ones we commit to in this pass. Thresholds are the ones Dan
+ * and the only ones we commit to in this pass. Thresholds are the ones the maintainer
  * agreed in #1137 — an explicit D in the PR body lets him tune them.
  */
 

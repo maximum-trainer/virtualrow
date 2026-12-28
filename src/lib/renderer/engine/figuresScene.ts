@@ -4,7 +4,7 @@
  * Holds the route's figures (`scenery/towpathFigures.ts`), steps them each
  * frame, poses the ones near the boat (`scenery/figurePose.ts`) and turns
  * each into instance matrices for its rigid parts: a torso, a head, two
- * arms, two thighs and two shins (Dan's multi-part rigid limbs, 12-11),
+ * arms, two thighs and two shins (maintainer's multi-part rigid limbs, 12-11),
  * plus a bicycle or a carried scull. `rideScene.ts` registers every part's
  * kit GLB on the scenery-mesh pass as a dynamic mesh.
  *

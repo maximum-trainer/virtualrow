@@ -63,14 +63,14 @@ export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
 
 /**
  * #1629 — how far over budget a prediction must be before the search trusts
- * it and skips the build. Real scenes stray from the table's ratios: Dan's
+ * it and skips the build. Real scenes stray from the table's ratios: The maintainer's
  * laptop measured medium→high at 1.06× on Intel gen-9 and 1.19× on an RTX
  * 2070 against the table's 1.5×, so a near miss is built and measured.
  */
 export const PREDICTION_MARGIN = 1.35;
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's target: every
+ * #1629 (maintainer, 21 Dec: "30 fps, governor may soften") — Auto's target: every
  * scene is held to at least `minBudgetMs`, measured as drawn at full scale.
  */
 export interface TierProbePolicy {

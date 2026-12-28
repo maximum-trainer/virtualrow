@@ -1,4 +1,4 @@
-// #1145 FR2 / FR3 — On-water speed mode for the single (Dan 12-12: 1x only).
+// #1145 FR2 / FR3 — On-water speed mode for the single (maintainer 12-12: 1x only).
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {

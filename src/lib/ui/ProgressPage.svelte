@@ -1,9 +1,9 @@
 <!--
-  #1144 — the Progress page (Dan 12-12: a new page, linked from the nav and
+  #1144 — the Progress page (maintainer 12-12: a new page, linked from the nav and
   Profile). PBs by standard piece (FR1), the saved-row history with PB
   badges (FR2), and the Thames journey (FR5/FR6). The training calendar
   moved to the Training tab (#1674 FR11).
-  Only rows saved in VirtualRow count toward PBs and the journey (Dan 12-12).
+  Only rows saved in VirtualRow count toward PBs and the journey (maintainer 12-12).
 -->
 <script lang="ts">
   import { onMount } from 'svelte';

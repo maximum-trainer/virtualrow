@@ -6,7 +6,7 @@
 // #1424), with two still bots (speed 0) from the 🐛 simulator placed where
 // the rower is. The rower's pose and place are pinned with `__ROWER3D_FREEZE`.
 //
-// Recorded on Dan's laptop (Dan, 16 Dec 2026: the GPU runner re-records it
+// Recorded on the maintainer's laptop (maintainer, 16 Dec 2026: the GPU runner re-records it
 // from 1 Jan). Without a hardware WebGPU adapter it skips.
 //   PW_LOCAL_CHROME=<chrome.exe> VISUAL_HEADFUL=1 npx playwright test \
 //     --config=playwright/playwright.config.visual.ts presence-three-boats [--update-snapshots]

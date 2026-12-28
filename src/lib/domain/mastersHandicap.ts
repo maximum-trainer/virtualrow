@@ -1,5 +1,5 @@
 /**
- * #1143 FR4 — World Rowing masters handicaps (Dan 12-12: the World Rowing
+ * #1143 FR4 — World Rowing masters handicaps (maintainer 12-12: the World Rowing
  * 2026 calculator; the rower picks a category when joining a race).
  *
  * Source: "World Rowing Masters Handicaps Calculator" (Handicaps_final.pdf,

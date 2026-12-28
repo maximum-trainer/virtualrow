@@ -1,6 +1,6 @@
 // #728 VP-10 FR2 — the race ghost: one dark green hull with a lime rim,
 // dark enough to stand off the water in every light, and a marker over it
-// once it is more than 30 m away. Dan chose a near-solid ghost over FR2's
+// once it is more than 30 m away. The maintainer chose a near-solid ghost over FR2's
 // 0.55–0.7 see-through range (2026-11-22): at 0.7 even white tops out near
 // 2.75:1 over the water as a real GPU draws it.
 
@@ -20,7 +20,7 @@ describe('GHOST_SCULL_STYLE', () => {
     // enough to miss 3:1 over dusk water.
     expect(GHOST_SCULL_STYLE.alpha).toBe(1);
     expect(GHOST_SCULL_STYLE.rim).toBeGreaterThan(0);
-    // A thin edge, not a glow: on Dan's laptop a 0.6 rim at fresnel^2 lit
+    // A thin edge, not a glow: on the maintainer's laptop a 0.6 rim at fresnel^2 lit
     // the hull's sides to sRGB ~[50,106,61], about 2:1 against the water.
     expect(GHOST_SCULL_STYLE.rim).toBeLessThanOrEqual(0.4);
     expect(GHOST_SCULL_STYLE.flat).toBeGreaterThanOrEqual(0.8);
@@ -40,7 +40,7 @@ describe('GHOST_SCULL_STYLE', () => {
   });
 
   // The engine's tone-mapping tops out near sRGB 202 grey, so on midday
-  // water a pale ghost peaks at ~2.3:1 (Dan's laptop, 2026-11-22). A dark
+  // water a pale ghost peaks at ~2.3:1 (maintainer's laptop, 2026-11-22). A dark
   // hull clears 3:1 against the water of every preset as that GPU drew it.
   it.each([
     ['dawn', [93, 167, 186]],

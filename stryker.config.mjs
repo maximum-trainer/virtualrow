@@ -24,7 +24,7 @@ const DOMAIN = 'src/lib/domain';
  *
  * By December 2026 that is ~14,000 mutants, far past one 60-minute job, so
  * the scheduled run splits it into shards (`STRYKER_SHARD`, one matrix job
- * per shard in mutation.yml; Dan, 17 Dec). Unset runs the whole scope
+ * per shard in mutation.yml; the maintainer, 17 Dec). Unset runs the whole scope
  * (`npm run test:mutation` locally).
  *
  * Each group is cut into `parts` shards of about equal source lines, file by

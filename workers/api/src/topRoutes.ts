@@ -1,7 +1,7 @@
 // #1194 FR4: the week's most-rowed routes, read from the #1086 session rows.
 // A week runs Sunday 00:00 to the next Sunday 00:00 UTC. Only aggregate counts
 // leave the Worker, so the endpoint is public, like /api/presence/counts.
-// Local builds are left out. Guest rows count, demo rows included (Dan,
+// Local builds are left out. Guest rows count, demo rows included (maintainer,
 // 26 Dec 2026): a signed-out visitor rowing the demo course is real use. A
 // signed-in demo row still does not count. Rows from before the #1612 guest
 // flag carry no account; a demo row then came from a signed-out visitor, so

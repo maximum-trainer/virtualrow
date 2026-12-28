@@ -66,7 +66,7 @@ export interface TierProbeOptions {
   readonly clearTimer?: (handle: unknown) => void;
 }
 
-/** #1629 (Dan, 21 Dec) — Auto aims for 30 fps; the in-row governor may still soften to chase the display. */
+/** #1629 (maintainer, 21 Dec) — Auto aims for 30 fps; the in-row governor may still soften to chase the display. */
 export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = { minBudgetMs: AUTO_TIER_FRAME_MS };
 
 /** #1629 — what the device check measured, and the tier it kept (null until it has). */

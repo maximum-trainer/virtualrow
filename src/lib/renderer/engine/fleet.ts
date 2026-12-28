@@ -8,7 +8,7 @@
  * and the per-frame advance; the engine drives the `boatPass` to
  * render each member at its computed model matrix.
  *
- * Dan's agreed design decisions (2026-10-24):
+ * The maintainer's agreed design decisions (2026-10-24):
  * - D2b: count is `tierCaps.fleetCount` (0 / 2 / 4 / 6 / 8 across tiers).
  * - D3a: fixed lanes reusing `GHOST_LANE_OFFSET_M` from the race-ghost
  *   infrastructure; fleet members stand on lanes `±GHOST_LANE_OFFSET_M`
