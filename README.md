@@ -187,4 +187,6 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed development information.
 
 ## License
 
-MIT
+VirtualRow is released under the [MIT licence](./LICENSE). That covers the code, documentation and own-work assets in this repository that are not attributed to someone else.
+
+Third-party code, assets and data (Basis Universal, Rowing Bridge, ergarcade pm5-base, Poly Haven and ambientCG textures, the Hosek-Wilkie sky coefficients, Natural Earth, OpenStreetMap and rownative.icu course data, and others) keep their own licences, listed in [LICENSES.md](./LICENSES.md).

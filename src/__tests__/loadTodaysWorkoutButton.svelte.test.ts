@@ -68,6 +68,22 @@ describe('LoadTodaysWorkoutButton.svelte', () => {
     expect(onLoad.mock.calls[0]![0]).toMatchObject({ id: 'a' });
   });
 
+  it('#1674 AC16 — passes the heart-rate zones so zone targets become bpm bands', async () => {
+    const { auth, workout } = ports({ plans: [plan('z', 'Row Z', TODAY)] });
+    const onLoad = vi.fn();
+    const { getByRole } = render(LoadTodaysWorkoutButton, {
+      authService: auth,
+      intervalsIcuWorkoutService: workout,
+      athleteId: 'me',
+      onLoad,
+      now,
+      hrZoneUpper: [130, 145, 160],
+    });
+    await fireEvent.click(getByRole('button', { name: "Load today's workout" }));
+    await waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+    expect(workout.toStructuredWorkout).toHaveBeenCalledWith(expect.objectContaining({ id: 'z' }), [130, 145, 160]);
+  });
+
   it('shows an error when nothing is scheduled for today', async () => {
     const { auth, workout } = ports({ plans: [plan('b', 'Row B', '2026-03-16')] });
     const { getByRole, findByRole } = render(LoadTodaysWorkoutButton, {

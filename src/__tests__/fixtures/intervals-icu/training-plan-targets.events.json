@@ -1,0 +1,324 @@
+{
+  "_source": "Each event's workout_doc as intervals.icu built it from the description, 2026-12-28 (contract run 52260944318, #1674 probe). Event ids/names/external ids rewritten for the fixture.",
+  "events": [
+    {
+      "id": 174751130,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: rate",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m 20-22rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s1",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "cadence": {
+              "end": 22,
+              "start": 20,
+              "units": "rpm"
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 0,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751131,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: hr",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m Z2 HR",
+      "external_id": "vrplan.probe.20270125-ab12.w1s2",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 2
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 0,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751132,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: pace",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m 2:05/500m Pace",
+      "external_id": "vrplan.probe.20270125-ab12.w1s3",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "pace": {
+              "units": "secs/500m",
+              "value": 125
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 2400,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751133,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: hr+rate",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m Z2 HR 20-22rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s4",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 2
+            },
+            "cadence": {
+              "end": 22,
+              "start": 20,
+              "units": "rpm"
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 0,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751134,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: pace+rate",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m 2:05/500m Pace 20-22rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s5",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "pace": {
+              "units": "secs/500m",
+              "value": 125
+            },
+            "cadence": {
+              "end": 22,
+              "start": 20,
+              "units": "rpm"
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 2400,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751135,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: pace-band",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m 2:00-2:05/500m Pace",
+      "external_id": "vrplan.probe.20270125-ab12.w1s6",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "pace": {
+              "end": 125,
+              "start": 120,
+              "units": "secs/500m"
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 2450.0000000000005,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751136,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: hr+pace",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m Z2 HR 2:05/500m Pace",
+      "external_id": "vrplan.probe.20270125-ab12.w1s7",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 2
+            },
+            "pace": {
+              "units": "secs/500m",
+              "value": 125
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 2400,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751137,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: hr-band+rate",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 10m Z2-Z3 HR 20-22rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s8",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "hr": {
+              "end": 3,
+              "start": 2,
+              "units": "hr_zone"
+            },
+            "cadence": {
+              "end": 22,
+              "start": 20,
+              "units": "rpm"
+            },
+            "duration": 600
+          }
+        ],
+        "distance": 0,
+        "duration": 600
+      }
+    },
+    {
+      "id": 174751138,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: dist+pace+rate",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "- 2000mtr 2:05/500m Pace 24-26rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s9",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "pace": {
+              "units": "secs/500m",
+              "value": 125
+            },
+            "cadence": {
+              "end": 26,
+              "start": 24,
+              "units": "rpm"
+            },
+            "distance": 2000,
+            "duration": 500
+          }
+        ],
+        "distance": 2000,
+        "duration": 500
+      }
+    },
+    {
+      "id": 174751139,
+      "category": "WORKOUT",
+      "type": "Rowing",
+      "name": "Plan probe: full",
+      "start_date_local": "2027-01-27T00:00:00",
+      "description": "Warmup\n- 10m Z1 HR 18-20rpm\n\n4x\n- 3m Z3 HR 24rpm\n- Rest 2m 18rpm\n\nCooldown\n- 5m 18rpm",
+      "external_id": "vrplan.probe.20270125-ab12.w1s10",
+      "tags": [
+        "virtualrow-plan"
+      ],
+      "workout_doc": {
+        "steps": [
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 1
+            },
+            "warmup": true,
+            "cadence": {
+              "end": 20,
+              "start": 18,
+              "units": "rpm"
+            },
+            "duration": 600
+          },
+          {
+            "reps": 4,
+            "text": "4x",
+            "steps": [
+              {
+                "hr": {
+                  "units": "hr_zone",
+                  "value": 3
+                },
+                "cadence": {
+                  "units": "rpm",
+                  "value": 24
+                },
+                "duration": 180
+              },
+              {
+                "text": "Rest",
+                "cadence": {
+                  "units": "rpm",
+                  "value": 18
+                },
+                "duration": 120
+              }
+            ],
+            "distance": 0,
+            "duration": 1200
+          },
+          {
+            "cadence": {
+              "units": "rpm",
+              "value": 18
+            },
+            "cooldown": true,
+            "duration": 300
+          }
+        ],
+        "distance": 0,
+        "duration": 2100
+      }
+    }
+  ]
+}

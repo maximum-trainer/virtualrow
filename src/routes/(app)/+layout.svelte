@@ -361,6 +361,8 @@
     { view: 'route-search', label: 'Routes', href: `${base}/search` },
     { view: 'challenges', label: 'Challenges', href: `${base}/challenges` },
     { view: 'progress', label: 'Progress', href: `${base}/progress` },
+    // #1674 FR10 — training plans and the read-only training calendar.
+    { view: 'training', label: 'Training', href: `${base}/training` },
     // #1143 — regattas and head races.
     { view: 'race', label: 'Race', href: `${base}/race` },
   ] as const;

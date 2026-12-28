@@ -2,6 +2,7 @@
   "name": "virtualrow",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -48,7 +49,8 @@
     "prepare": "node scripts/install-hooks.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "hooks:uninstall": "git config --unset core.hooksPath",
-    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && node scripts/lint-ratchet.mjs && npx vitest run",
+    "plans:check": "node scripts/check-training-plans.mjs",
+    "verify": "npm run lint && node scripts/check-training-plans.mjs && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && node scripts/lint-ratchet.mjs && npx vitest run",
     "verify:strict": "node scripts/strict-ratchet.mjs",
     "verify:staged": "node scripts/tdd-guard.mjs",
     "race:local": "node scripts/local-race-worker.mjs",

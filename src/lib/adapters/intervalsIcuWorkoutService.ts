@@ -30,6 +30,10 @@ interface IntervalsWorkoutStep {
   cadence?: number | IntervalsTarget;
   cadence_min?: number;
   cadence_max?: number;
+  /** #1674 AC16 — `2:05/500m Pace` → `{ value: 125, units: 'secs/500m' }`, a band as start/end. */
+  pace?: IntervalsTarget;
+  /** #1674 AC16 — `Z2 HR` → `{ value: 2, units: 'hr_zone' }`, `Z2-Z3 HR` as start/end. */
+  hr?: IntervalsTarget;
   intensity?: string | number;
   description?: string;
   name?: string;
@@ -176,6 +180,30 @@ function mapRateBand(step: IntervalsWorkoutStep): { min?: number; max?: number }
   return {};
 }
 
+/** A `{ value }` or `{ start, end }` target as an ascending band, or null. */
+function targetBand(t: IntervalsTarget | undefined): { min: number; max: number } | null {
+  if (!t) return null;
+  if (typeof t.start === 'number' && typeof t.end === 'number' && t.start > 0 && t.end > 0) return { min: Math.min(t.start, t.end), max: Math.max(t.start, t.end) };
+  if (typeof t.value === 'number' && t.value > 0) return { min: t.value, max: t.value };
+  return null;
+}
+
+/** #1674 AC16 — a pace target in seconds per 500 m (the units intervals.icu writes for `/500m Pace`). */
+function mapPaceBand(step: IntervalsWorkoutStep): { min: number; max: number } | null {
+  const band = targetBand(step.pace);
+  if (!band || !/500/.test(step.pace?.units ?? '')) return null;
+  return band;
+}
+
+/** #1674 AC16 — a heart-rate zone band (`hr_zone` units). */
+function mapHrZoneBand(step: IntervalsWorkoutStep): { min: number; max: number } | null {
+  const band = targetBand(step.hr);
+  if (!band || step.hr?.units !== 'hr_zone') return null;
+  return { min: Math.round(band.min), max: Math.round(band.max) };
+}
+
+const ZONE_INTENSITY: readonly WorkoutSegment['intensity'][] = ['zone1', 'zone2', 'zone3', 'zone4', 'zone5'];
+
 function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
   const blocks = flattenSteps(steps)
     .map((step, index) => {
@@ -188,8 +216,11 @@ function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
       const targetPace = typeof step.target_pace === 'number' && step.target_pace > 0
         ? step.target_pace
         : undefined;
+      const paceBand = mapPaceBand(step);
+      const hrZone = mapHrZoneBand(step);
       const rate = mapRateBand(step);
       const type = stepType(step);
+      const zoneIntensity = hrZone ? ZONE_INTENSITY[Math.min(ZONE_INTENSITY.length, Math.max(1, hrZone.max)) - 1] : undefined;
 
       return {
         id: `icu-step-${index}`,
@@ -198,16 +229,21 @@ function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
         durationSec,
         ...(distanceM > 0 ? { distanceM } : {}),
         targetPowerWatts: step.target_power,
-        targetPaceMin: targetPace
-          ? Math.max(0, targetPace - PACE_TARGET_TOLERANCE_SECONDS)
-          : undefined,
+        targetPaceMin: paceBand
+          ? (paceBand.min === paceBand.max ? Math.max(0, paceBand.min - PACE_TARGET_TOLERANCE_SECONDS) : paceBand.min)
+          : targetPace
+            ? Math.max(0, targetPace - PACE_TARGET_TOLERANCE_SECONDS)
+            : undefined,
         // A rest carries no rate band: the rower is paddling or stopped.
         ...(type !== 'rest' && rate.min !== undefined ? { targetRateMin: rate.min } : {}),
         ...(type !== 'rest' && rate.max !== undefined ? { targetRateMax: rate.max } : {}),
-        targetPaceMax: targetPace
-          ? targetPace + PACE_TARGET_TOLERANCE_SECONDS
-          : undefined,
-        intensity: type === 'rest' ? 'recovery' : mapIntensity(step.intensity),
+        targetPaceMax: paceBand
+          ? (paceBand.min === paceBand.max ? paceBand.max + PACE_TARGET_TOLERANCE_SECONDS : paceBand.max)
+          : targetPace
+            ? targetPace + PACE_TARGET_TOLERANCE_SECONDS
+            : undefined,
+        ...(type !== 'rest' && hrZone ? { targetHrZoneMin: hrZone.min, targetHrZoneMax: hrZone.max } : {}),
+        intensity: type === 'rest' ? 'recovery' : (zoneIntensity ?? mapIntensity(step.intensity)),
       } satisfies IntervalBlock;
     });
 
@@ -283,7 +319,17 @@ export class IntervalsIcuWorkoutService {
       .filter((plan): plan is WorkoutPlan => plan !== null);
   }
 
-  toStructuredWorkout(plan: WorkoutPlan): StructuredWorkout {
+  /**
+   * #1674 AC16 — with the athlete's heart-rate zones (upper bounds, bpm), a
+   * block's zone band becomes a bpm band: zone n spans bound n−1 to bound n.
+   */
+  toStructuredWorkout(plan: WorkoutPlan, hrZoneUpper: readonly number[] | null = null): StructuredWorkout {
+    const bpm = (block: IntervalBlock): { targetHeartRateMin: number; targetHeartRateMax: number } | null => {
+      if (!hrZoneUpper || block.targetHrZoneMin === undefined || block.targetHrZoneMax === undefined) return null;
+      const lo = block.targetHrZoneMin <= 1 ? Math.round((hrZoneUpper[0] ?? 0) * 0.85) : hrZoneUpper[block.targetHrZoneMin - 2];
+      const hi = hrZoneUpper[Math.min(hrZoneUpper.length, block.targetHrZoneMax) - 1];
+      return lo !== undefined && hi !== undefined && hi > lo ? { targetHeartRateMin: lo, targetHeartRateMax: hi } : null;
+    };
     const segments: WorkoutSegment[] = plan.blocks.map((block, index) => ({
       id: `${plan.id}-seg-${index}`,
       order: index,
@@ -299,6 +345,7 @@ export class IntervalsIcuWorkoutService {
       // compliance and the HUD can show "r18–20" next to the live rate.
       ...(block.targetRateMin !== undefined ? { targetRateMin: block.targetRateMin } : {}),
       ...(block.targetRateMax !== undefined ? { targetRateMax: block.targetRateMax } : {}),
+      ...(bpm(block) ?? {}),
       intensity: block.intensity,
       description: block.label,
     }));

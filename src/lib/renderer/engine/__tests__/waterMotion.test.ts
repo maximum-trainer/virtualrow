@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { makeMockDevice } from '../../__tests__/_mockWebGPU';
-import { createWaterMotion, shoreFieldStats } from '../waterMotion';
+import { createWaterMotion, shoreFieldStats, TEST_SHORE_FIELD_SIZE } from '../waterMotion';
 import { createPuddleDecalState, updatePuddleDecals } from '../puddleDecals';
 import type { FrameContext } from '../frameGraph';
 import { tierCapsFor } from '../tierCaps';
@@ -107,6 +107,29 @@ describe('#1601 shoreline field', () => {
     expect(shore.extent).toBeGreaterThan(100);
     expect(shore.originX).toBeLessThan(0);
     motion.dispose();
+  });
+
+  it('a test harness can cap the field size, and basic still gets none', async () => {
+    // attach({ testMode }) bakes none (TEST_SHORE_FIELD_SIZE): a 512² or 1024²
+    // bake in every whole-scene test made the shoreField.ts mutation shard run for hours.
+    const device = makeMockDevice();
+    const motion = await createWaterMotion(device, 'extra-high', createPuddleDecalState(), undefined, null, false, { maxShoreFieldSize: 32 });
+    const setShoreField = vi.fn();
+    motion.connect({ setShoreField, footprint: quad });
+    expect(setShoreField).toHaveBeenCalledTimes(1);
+    expect(shoreFieldStats.size).toBe(32);
+    motion.dispose();
+
+    const basic = await createWaterMotion(makeMockDevice(), 'basic', createPuddleDecalState(), undefined, null, false, { maxShoreFieldSize: 32 });
+    const none = vi.fn();
+    basic.connect({ setShoreField: none, footprint: quad });
+    expect(none).not.toHaveBeenCalled();
+
+    const harness = await createWaterMotion(makeMockDevice(), 'extra-high', createPuddleDecalState(), undefined, null, false, { maxShoreFieldSize: TEST_SHORE_FIELD_SIZE });
+    const off = vi.fn();
+    harness.connect({ setShoreField: off, footprint: quad });
+    expect(off).not.toHaveBeenCalled();
+    expect(harness.update(frame()).shore).toBeNull();
   });
 
   it('basic gets no field (the shader keeps the per-vertex distance)', async () => {
