@@ -133,10 +133,10 @@ export default {
   packageManager: 'npm',
   reporters: ['html', 'json', 'clear-text', 'progress'],
   testRunner: 'vitest',
-  // The vitest runner picks up `vitest.config.ts` on its own; nothing to
-  // forward here.
+  // The unit config with longer test timeouts: instrumented code runs far
+  // slower than plain, and one dry-run timeout fails the whole shard (28 Dec).
   vitest: {
-    configFile: 'vitest.config.ts',
+    configFile: 'vitest.mutation.config.ts',
   },
   coverageAnalysis: 'perTest',
   // Static mutants land at module-top-level code; our 17-file scope's

@@ -45,7 +45,13 @@ const ringRadius = (field: ReturnType<typeof createRippleField>): number => {
   return bestR;
 };
 
-describe('#1602 FR2 ripple field', () => {
+// Stryker instruments every cell update of rippleField.ts, which makes these
+// grid loops ~100x slower in a mutation shard's dry run than plain (28 Dec:
+// a 40-step scroll test passed the 5 s default plain in 0.1 s, not under
+// Stryker). The work below is kept small; the timeout covers instrumentation.
+const RIPPLE_TIMEOUT_MS = 120_000;
+
+describe('#1602 FR2 ripple field', { timeout: RIPPLE_TIMEOUT_MS }, () => {
   it('D1: medium 128², high and up 256², off below', () => {
     expect(['basic', 'low', 'medium', 'high', 'extra-high'].map((t) => tierCapsFor(t).rippleGridSize)).toEqual([0, 0, 128, 256, 256]);
   });
@@ -84,18 +90,18 @@ describe('#1602 FR2 ripple field', () => {
           const field = createRippleField(64);
           rippleStep(field, centre, marks.map((m) => ({ ...m, radius: 0.3, height: -0.03 })));
           let peak = 0;
-          for (let s = 0; s < 600; s++) {
+          for (let s = 0; s < 300; s++) {
             rippleStep(field, centre, []);
             if (s % 5 === 0) peak = Math.max(peak, maxAbs(field));
           }
           return peak < 0.2 && maxAbs(field) < 0.01;
         },
       ),
-      { numRuns: 8 },
+      { numRuns: 4 },
     );
-    // 8 runs of 600 steps over 64² cells: ~3 s alone, and it hit the 5 s
-    // default under the full pre-push suite's contention.
-  }, 20_000);
+    // 300 steps already leave every random field under 0.01 (worst 0.003 over
+    // 100 runs); 8 runs of 600 steps ran past 20 s in the plan-n-r-4 shard.
+  });
 
   it('scrolling with the boat keeps the water where it was in the world', () => {
     const still = createRippleField(N);
