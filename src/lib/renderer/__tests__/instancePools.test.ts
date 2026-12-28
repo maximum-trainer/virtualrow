@@ -89,3 +89,57 @@ describe('instancePools', () => {
     }
   });
 });
+
+// #870 FR3 — a forest at the hero frame drew 10 pools against a budget of
+// 8, three of them culled to no trees on the GPU: the CPU took a pool by its
+// sphere (camera within draw distance + radius, a lone 20 m tree's radius
+// being 40 m), while the GPU keeps a tree only when its centre is within the
+// draw distance in xz. With the pool's xz box of tree centres, the CPU test
+// is the GPU's, conservatively: never drop a pool with a tree in range.
+describe('poolInRange', () => {
+  it('takes a pool exactly when its box could hold a tree within the draw distance', async () => {
+    const { poolInRange } = await import('../plan/instancePools');
+    const fc = await import('fast-check');
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -500, max: 500, noNaN: true })), { minLength: 1, maxLength: 6 }),
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        fc.double({ min: 10, max: 400, noNaN: true }),
+        (trees, camX, camZ, maxDistance) => {
+          const xs = trees.map((t) => t[0]);
+          const zs = trees.map((t) => t[1]);
+          const bounds = {
+            cx: 0, cy: 0, cz: 0, radius: 1e6,
+            xzBox: { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) },
+          };
+          const anyTree = trees.some(([x, z]) => (x - camX) ** 2 + (z - camZ) ** 2 <= maxDistance ** 2);
+          // Conservative: a pool with a tree the GPU keeps is always drawn.
+          if (anyTree) expect(poolInRange(bounds, camX, 0, camZ, maxDistance)).toBe(true);
+          // A single tree is exact.
+          if (trees.length === 1) expect(poolInRange(bounds, camX, 0, camZ, maxDistance)).toBe(anyTree);
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
+  it('falls back to the sphere without a box', async () => {
+    const { poolInRange } = await import('../plan/instancePools');
+    const sphere = { cx: 100, cy: 0, cz: 0, radius: 40 };
+    expect(poolInRange(sphere, 0, 0, 0, 70)).toBe(true);
+    expect(poolInRange(sphere, 0, 0, 0, 50)).toBe(false);
+  });
+});
+
+describe('batchFoliagePools xz box', () => {
+  it('gives each pool the xz box of its trees\' centres', async () => {
+    const { batchFoliagePools } = await import('../../scenery/foliagePlan');
+    const trees = [
+      { species: 0, progress: 0.1, position: [3, 1, -10] as [number, number, number], height: 12, yaw: 0 },
+      { species: 0, progress: 0.12, position: [-4, 2, -30] as [number, number, number], height: 18, yaw: 1 },
+    ];
+    const [pool] = batchFoliagePools(trees as never, 1, 1000, 1000);
+    expect(pool!.bounds.xzBox).toEqual({ minX: -4, maxX: 3, minZ: -30, maxZ: -10 });
+  });
+});

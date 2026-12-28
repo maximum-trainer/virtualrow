@@ -8,11 +8,11 @@
  * Outer rings wind counter-clockwise in XZ; holes wind clockwise. The
  * builder:
  *
- *  1. Merges each hole into the outer ring with a bridge edge (two
- *     coincident segments from the outer vertex nearest the hole to the
- *     hole's rightmost vertex), producing a single simple polygon.
- *  2. Ear-clips that polygon into triangles.
- *  3. Writes every vertex at `WATER_SURFACE_Y` so AC14's "flat water"
+ *  1. Triangulates the outer ring and its holes with earcut, which
+ *     bridges the holes itself and is robust to the degenerate seams our
+ *     own bridging hit (collinear island edges, corners 1e-15 off a line:
+ *     fast-check found three, each losing or doubling water).
+ *  2. Writes every vertex at `WATER_SURFACE_Y` so AC14's "flat water"
  *     test holds — no polygon vertex is ever moved off the surface Y.
  *
  * Pure, three-free, test-only. Phase 3b binds the output to a WebGPU
@@ -25,7 +25,9 @@
  * - Simplification (`FR9`): `lakePolygonsForTier` already caps the ring
  *   vertex count before the enrichment reaches this builder.
  */
+import earcut from 'earcut';
 import { WATER_SURFACE_Y } from './waterStrip';
+import { distanceToSegment } from '../../utils/segmentDistance';
 
 /** One (x, z) vertex in scene coordinates. */
 export interface Vec2XZ {
@@ -65,59 +67,6 @@ function reverse(ring: Vec2XZ[]): Vec2XZ[] {
   return out;
 }
 
-/**
- * Merge a hole into its containing outer ring via a bridge. The bridge
- * runs from the hole's rightmost vertex (largest x) to the nearest
- * mutually visible outer vertex, duplicating both endpoints to keep the
- * stitched polygon simple.
- *
- * The algorithm is the standard one used by earcut: it keeps the hole's
- * cycle intact (so winding is preserved) and leaves the ear-clipping
- * step with a single simple polygon, no self-intersection.
- */
-function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[]): Vec2XZ[] {
-  // Find the hole vertex with the largest x — the bridge anchor on the
-  // hole side.
-  let holeAnchorIdx = 0;
-  for (let i = 1; i < hole.length; i++) {
-    if (hole[i]!.x > hole[holeAnchorIdx]!.x) holeAnchorIdx = i;
-  }
-  const holeAnchor = hole[holeAnchorIdx];
-
-  // Pick the outer vertex closest to the hole anchor. This isn't the
-  // literal earcut visibility test, but holes from lake polygons are small
-  // compared to the outer and the closest vertex is almost always visible;
-  // the ear-clipping stage will refuse any triangle that fails the ear
-  // test, which handles edge cases without creating a spurious triangle.
-  let outerAnchorIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < outer.length; i++) {
-    const dx = outer[i]!.x - holeAnchor!.x;
-    const dz = outer[i]!.z - holeAnchor!.z;
-    const d = dx * dx + dz * dz;
-    if (d < bestDist) {
-      bestDist = d;
-      outerAnchorIdx = i;
-    }
-  }
-
-  // Build the stitched ring:
-  //   outer[0..outerAnchorIdx]
-  //   hole[holeAnchorIdx..], hole[..holeAnchorIdx]  (rotated)
-  //   outer[outerAnchorIdx..]
-  // The duplicated outer-anchor + hole-anchor vertices form a zero-width
-  // bridge that ear-clipping treats as a seam.
-  const stitched: Vec2XZ[] = [];
-  for (let i = 0; i <= outerAnchorIdx; i++) stitched.push(outer[i]!);
-  for (let i = 0; i < hole.length; i++) {
-    stitched.push(hole[(holeAnchorIdx + i) % hole.length]!);
-  }
-  stitched.push(hole[holeAnchorIdx]!);
-  stitched.push(outer[outerAnchorIdx]!);
-  for (let i = outerAnchorIdx + 1; i < outer.length; i++) stitched.push(outer[i]!);
-  return stitched;
-}
-
 /** 2D cross product (CCW positive) of (b-a) × (c-a). */
 function cross2(a: Vec2XZ, b: Vec2XZ, c: Vec2XZ): number {
   return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
@@ -139,9 +88,13 @@ function pointInTri(p: Vec2XZ, a: Vec2XZ, b: Vec2XZ, c: Vec2XZ): boolean {
   // Otherwise standard inclusive sign test — a point on an edge of the
   // triangle counts as inside, which is required to stop ear-clipping
   // from cutting through a reflex vertex that sits on that edge.
-  const d1 = cross2(a, b, p);
-  const d2 = cross2(b, c, p);
-  const d3 = cross2(c, a, p);
+  // Within a relative 1e-9 of an edge counts as on it: a seam corner
+  // 1e-15 off the line (fast-check's islands at 2.000000000000004) read as
+  // just outside, the ear clipped across an island's corner and covered it.
+  const snap = (d: number, u: Vec2XZ, w: Vec2XZ): number => (Math.abs(d) <= 1e-9 * ((w.x - u.x) ** 2 + (w.z - u.z) ** 2) ? 0 : d);
+  const d1 = snap(cross2(a, b, p), a, b);
+  const d2 = snap(cross2(b, c, p), b, c);
+  const d3 = snap(cross2(c, a, p), c, a);
   const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
   const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
   return !(hasNeg && hasPos);
@@ -231,18 +184,25 @@ export function buildPolygonWater(polygon: PolygonWithHoles): PolygonWaterGeomet
     .filter((h) => h.length >= 3)
     .map((h) => (signedArea(h) < 0 ? h : reverse(h)));
 
-  // Merge holes into outer, large holes first — bridging the biggest hole
-  // first means later bridges don't cut through earlier ones.
-  const sortedHoles = holes
-    .map((h) => ({ ring: h, size: Math.abs(signedArea(h)) }))
-    .sort((a, b) => b.size - a.size);
-
-  let ring = outer.slice();
-  for (const h of sortedHoles) {
-    ring = bridgeHole(ring, h.ring);
+  const ring = [outer, ...holes].flat();
+  const flat: number[] = [];
+  const holeStarts: number[] = [];
+  let at = outer.length;
+  for (const h of holes) {
+    holeStarts.push(at);
+    at += h.length;
+  }
+  for (const v of ring) flat.push(v.x, v.z);
+  const triangles = earcut(flat, holeStarts, 2);
+  // Every triangle CCW in XZ, as the ear clip gave them.
+  for (let t = 0; t + 2 < triangles.length; t += 3) {
+    if (cross2(ring[triangles[t]!]!, ring[triangles[t + 1]!]!, ring[triangles[t + 2]!]!) < 0) {
+      const b = triangles[t + 1]!;
+      triangles[t + 1] = triangles[t + 2]!;
+      triangles[t + 2] = b;
+    }
   }
 
-  const triangles = earClip(ring);
   const positions = new Float32Array(ring.length * 3);
   for (let i = 0; i < ring.length; i++) {
     positions[i * 3] = ring[i]!.x;
@@ -437,14 +397,6 @@ export function refinePolygonWater(mesh: PolygonWaterGeometry, maxEdge: number, 
   return { positions, indices: new Uint32Array(tris) };
 }
 
-const segmentDistance = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len2 = dx * dx + dz * dz;
-  const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-};
-
 /**
  * #1599 FR2 — metres from each vertex (`positions`, xyz interleaved) to the
  * nearest edge of any ring (the lake's outer rings and its island holes),
@@ -488,7 +440,7 @@ export function polygonShoreDistances(positions: Float32Array, rings: readonly V
         const list = grid.get(`${gx + ox},${gz + oz}`);
         if (!list) continue;
         for (const s of list) {
-          const d = segmentDistance(px, pz, segs[s * 4]!, segs[s * 4 + 1]!, segs[s * 4 + 2]!, segs[s * 4 + 3]!);
+          const d = distanceToSegment(px, pz, segs[s * 4]!, segs[s * 4 + 1]!, segs[s * 4 + 2]!, segs[s * 4 + 3]!);
           if (d < best) best = d;
         }
       }

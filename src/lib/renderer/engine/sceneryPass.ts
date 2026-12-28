@@ -23,6 +23,7 @@ import {
 } from '../passes/scenery';
 import { createSceneryCuller, type PoolCullResources, type SceneryCuller } from '../passes/sceneryCull';
 import type { InstancePool } from '../plan/instancePools';
+import { poolInRange } from '../plan/instancePools';
 
 /**
  * Must match the layer count in `src/lib/scenery/foliageTexture.ts`.
@@ -237,11 +238,8 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
       for (let i = 0; i < resources.length; i += 1) {
         const r = resources[i];
         const b = r!.pool.bounds;
-        const reach = maxDistance + b.radius;
-        const dx = b.cx - camX!;
-        const dy = b.cy - camY!;
-        const dz = b.cz - camZ!;
-        const inRange = dx * dx + dy * dy + dz * dz <= reach * reach;
+        // #870 FR3 — by the box of its trees when it has one: the GPU's own range test.
+        const inRange = poolInRange(b, camX!, camY!, camZ!, maxDistance);
         visible[i] = inRange && sphereInFrustum(planes, b.cx, b.cy, b.cz, b.radius) ? 1 : 0;
         if (!visible[i]) continue;
         r!.cull.writeUniforms({

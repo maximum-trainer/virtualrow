@@ -70,9 +70,70 @@ struct WaterFx {
   shoreField: vec4<f32>,
   // #1600 — the live horizon panorama: the bake eye (xyz), on (w).
   panorama: vec4<f32>,
+  // `hull-contact` — the boat's waterline: x, z, then its axis (sin, cos of
+  // the heading); zero when there is no boat.
+  hull: vec4<f32>,
 };
 
 // #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
+// `water-shoreline` — the mirrored bank lip: metres out from the bank, how far
+// it replaces the sky, and the grass-in-shade colour it mirrors.
+const SHORE_MIRROR_M = 3.5;
+const SHORE_MIRROR_STRENGTH = 0.8;
+const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
+// `water-reflections` — no kit reflection on water nearer the camera than
+// this (the player's boat from above), full from 2.5× it. Was 8 m, which
+// left the side view (camera 5-12 m out) with no mirrored crew at all; at
+// 2 m the chase view shows no smear (reports/gfx/near0-1).
+const KIT_SSR_NEAR_M = 2.0;
+// `water-far-calm` — the slope the far water's reflection and Fresnel take,
+// eased from whole at FAR_CALM_NEAR_M to FAR_CALM_SLOPE of it at FAR_CALM_FAR_M.
+const FAR_CALM_NEAR_M = 12.0;
+const FAR_CALM_FAR_M = 90.0;
+const FAR_CALM_SLOPE = 0.35;
+// `water-ssr-cull` — the Fresnel weight under which the reflection march is
+// skipped, and over which its hit fades back in.
+const SSR_CULL_FRESNEL = vec2<f32>(0.03, 0.05);
+// `water-reflections` — the share of the ripple slope the mirror image keeps.
+const SSR_RIPPLE = 0.12;
+// `sky-world` — the cloud deck's mirror image follows the ripples' mean too:
+// 1200 m up, a few degrees of ripple moved the sample hundreds of metres and
+// folded each cloud's edge into rings of cloud tint and blue sky (an oil
+// slick). The ripples still show in the sky gradient and the Fresnel.
+const CLOUD_RIPPLE = 0.25;
+// `water-caustics` — seen from above, water is mostly its body, and a
+// uniform body read as a flat sheet. Ripple crests focus sunlight into the
+// water: the body is lifted where the surface curves down (`waterLaplacian`)
+// and a little darker under the troughs, fading out between NEAR and FAR m.
+const CAUSTIC_GAIN = 2.5;
+const CAUSTIC_STRENGTH = 0.45;
+const CAUSTIC_DARK = 0.25;
+const CAUSTIC_NEAR_M = 15.0;
+const CAUSTIC_FAR_M = 40.0;
+// `water-caustics-warp` — the noise that bends the caustic lattice: about
+// its own cell size, moved by less than a cell (reports/gfx/hg2).
+const CAUSTIC_WARP_SCALE_M = 6.0;
+const CAUSTIC_WARP_M = 1.5;
+// `water-caustics-shallow` — metres from the bank over which the caustics
+// fade from whole to the floor they keep mid-river (reports/gfx/hm2).
+const CAUSTIC_SHALLOW_M = vec2<f32>(4.0, 15.0);
+const CAUSTIC_DEEP_FLOOR = 0.25;
+// `water-scatter` — how far the slope toward the camera shades the body.
+const SCATTER_GAIN = 4.0;
+const SCATTER_STRENGTH = 0.35;
+const SCATTER_NEAR_M = 12.0;
+const SCATTER_FAR_M = 30.0;
+// `water-scatter-graze` — the view elevation (sine) over which the scatter
+// fades out: light through a crest shows along the water, not looking down.
+const SCATTER_GRAZE = vec2<f32>(0.25, 0.7);
+// `water-diffuse-light` — the scatter left under a sky with no direct sun.
+const DIFFUSE_SCATTER_FLOOR = 0.4;
+// `water-diffuse-light` — how much of the body's colour an overcast sky takes away.
+const DIFFUSE_BODY_DESAT = 0.5;
+// `water-diffuse-light` — how much of a low sun gets into the water, by the
+// sine of its elevation: none at dusk (2°), some at golden hour (8°), all
+// of it from about 17° up (reports/gfx/dk1).
+const SUN_IN_WATER = vec2<f32>(0.03, 0.3);
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -108,6 +169,10 @@ const SHORE_FIELD_RANGE_M: f32 = 32.0;
 // round the horizon, as PANORAMA_SLICES perspective slices side by side,
 // alpha 0 where there is none; a clear 1×1 stand-in below medium.
 @group(2) @binding(6) var panoTex: texture_2d<f32>;
+// `water-spectrum` — the wave set summed into a tiling 64 m slope tile with
+// mips (`engine/waterSpectrum.ts`); a 1×1 stand-in (alpha 0) until bound.
+@group(2) @binding(7) var spectrumTex: texture_2d<f32>;
+@group(2) @binding(8) var spectrumSampler: sampler;
 
 // #1600 FR3 — what the panorama holds along the reflected ray `r` leaving
 // the water at `p`, parallax-corrected against the proxy cylinder round
@@ -219,10 +284,80 @@ fn wakeField(p: vec2<f32>) -> f32 {
   return h;
 }
 
-// #894 FR3 — a repeatable 0..1 per glitter cell.
+// #894 FR3 — a repeatable 0..1 per glitter cell. Wrapped to [0, 289) first:
+// a GPU's f32 sine of the millions a 6 cm cell index reaches out on the
+// course turns correlated along lines (reports/gfx/hs1).
 fn glitterHash(c: vec2<f32>) -> f32 {
-  return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let w = c - 289.0 * floor(c / 289.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
+
+// `water-detail` — a repeatable 0..1 per noise cell. Wrapped by a period
+// centred on the origin (plan/hashWrap.ts): cells within ±289 keep their
+// value, so the gusts stay where they were tuned, and a 1.2 m foam cell 5 km
+// out no longer hands the sine an argument near two million.
+fn waterNoiseHash(c: vec2<f32>) -> f32 {
+  let w = c - 578.0 * round(c / 578.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+// `water-detail` — smooth value noise in [0, 1] (bilinear over hashed cells).
+fn waterNoise(p: vec2<f32>) -> f32 {
+  let c = floor(p);
+  let f = p - c;
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = waterNoiseHash(c);
+  let b = waterNoiseHash(c + vec2<f32>(1.0, 0.0));
+  let d = waterNoiseHash(c + vec2<f32>(0.0, 1.0));
+  let e = waterNoiseHash(c + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+// `water-detail` — gust patches (metres across, and how fast they drift
+// downwind, m/s), how far crests bend (metres of warp), and how calm the
+// calmest patch is against the roughest.
+const WATER_GUST_SIZE_M = 34.0;
+const WATER_GUST_DRIFT = vec2<f32>(1.3, 0.55);
+const WATER_WARP_M = 5.0;
+// A calm patch keeps most of its ripple: from above (high-water-dawn) one
+// patch fills the frame, and 0.35 / 0.45 left the water glassy.
+// `water-body` — the river body (linear), olive-teal: sRGB about (62, 89, 87).
+const RIVER_BODY: vec3<f32> = vec3<f32>(0.048, 0.100, 0.095);
+const WATER_GUST_CALM = 0.65;
+const WATER_SWELL_CALM = 0.7;
+// `water-capillary` — the short ripples show in cat's paws this many metres
+// across, drifting with the gusts, with smoother water between (noise
+// below .x: none, above .y: all). One 34 m gust patch covers the whole
+// 16 m ripple zone, and evenly spread the three trains drew a crosshatch.
+// `water-glint` — near the camera the sun's glint is a field of sparkles:
+// each small cell a facet tilted at random, so only some catch the sun.
+// A cell is at least GLINT_CELL_PX pixels across (it grows with distance)
+// so no facet is small enough to shimmer; past GLINT_FAR_M the broad lobe
+// and the glitter take over again.
+const GLINT_CELL_M = 0.06;
+// `shore-foam-soft` — the foam's noise scale (metres), and the pixel
+// footprint, as a share of the foam band, over which it fades out.
+const SOFT_FOAM_CELL_M = 1.2;
+const SOFT_FOAM_FADE = vec2<f32>(0.3, 0.8);
+const GLINT_CELL_PX = 6.0;
+const GLINT_TILT = 0.2;
+const GLINT_SHARPEN = 2.0;
+const GLINT_GAIN = 4.0;
+// The share of cells with no facet.
+const GLINT_EMPTY = 0.45;
+// The broad lobe kept under the points, so the glint still reads as one region.
+const GLINT_SHEEN = 0.25;
+const GLINT_NEAR_M = 12.0;
+// `water-glint-smooth` — the sheen's exponent and peak, as a share of the lobe's.
+const GLINT_SMOOTH_SPREAD = 0.25;
+// `water-glint-crests` — the cell size on screen (pixels) over which the dots
+// give way to a sharp highlight on the rippled normal, and that highlight.
+const GLINT_DOT_PX = vec2<f32>(3.0, 6.0);
+const GLINT_CREST_SHARPEN = 6.0;
+const GLINT_CREST_GAIN = 3.0;
+const GLINT_FAR_M = 30.0;
+const CAPILLARY_PAW_M = 3.5;
+const CAPILLARY_PAW_EDGE = vec2<f32>(0.3, 0.7);
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -237,9 +372,13 @@ struct VSOut {
 fn vs_main(@location(0) position: vec3<f32>, @location(1) shore: vec2<f32>) -> VSOut {
   // Larger wave amplitude so the river visibly rolls under the chase
   // camera; the previous 8/4 cm reads as still water from a 2.6 m cam.
-  let k = vec2<f32>(0.9, 0.2);
-  let w = dot(k, position.xz) + frame.time * 1.3;
-  let dy = sin(w) * 0.18 + sin(w * 1.9 + 0.4) * 0.09;
+  // `waterSwell` (plan/waterSwell.ts): `boat-waterline` floats the boat
+  // on the very surface this draws.
+  // `water-flat-strip` — the strip is one pair of vertices across the river
+  // on long segments, too coarse for a 7 m swell: sampled per vertex it
+  // tilts each triangle on its own, and the wave pattern folds along their
+  // edges (reports/gfx/seam1-8). The waves stay in the shading.
+  let dy = select(waterSwell(position.xz, frame.time), 0.0, WATER_FLAT_STRIP);
   let p = vec3<f32>(position.x, position.y + dy, position.z);
 
   var out: VSOut;
@@ -263,7 +402,58 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let toCam = frame.camPos - in.worldPos;
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
-  var g = waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale);
+  // `water-detail` — a sum of twelve sines still reads as regular bands
+  // where it is seen edge-on. Real water is patchy: wind gusts ruffle it
+  // in drifting patches (cat's paws) between calm ones, and crests bend.
+  // The same wave table, fed a position warped by a slow noise and wave /
+  // chop scales that gust: the bands break into patches for a few hashes.
+  var waveAt = in.worldXZ;
+  var waveScale = frame.waveScale;
+  var chopScale = frame.chopScale;
+  if (WATER_DETAIL) {
+    let q = in.worldXZ / WATER_GUST_SIZE_M;
+    let drift = WATER_GUST_DRIFT * frame.time / WATER_GUST_SIZE_M;
+    let warp = vec2<f32>(waterNoise(q * 0.7 + vec2<f32>(3.1, 7.7)), waterNoise(q * 0.7 + vec2<f32>(11.3, 1.9))) - 0.5;
+    waveAt = in.worldXZ + warp * 2.0 * WATER_WARP_M;
+    let gustNoise = waterNoise(q - drift) * 0.65 + waterNoise(q * 2.3 - drift * 1.7 + vec2<f32>(5.0, 2.0)) * 0.35;
+    chopScale = chopScale * mix(WATER_GUST_CALM, 1.45, smoothstep(0.25, 0.75, gustNoise));
+    waveScale = waveScale * mix(WATER_SWELL_CALM, 1.3, smoothstep(0.2, 0.8, gustNoise));
+  }
+  // `water-short-crests` — each train's crest dies away over a few of its
+  // wavelengths (`plan/waterWaves.ts`), so a reach is not parallel bands.
+  // `water-spectrum` — the slope from a continuous spectrum (two samples of
+  // the tile, `plan/waterSpectrum.ts`) instead of the twelve trains, whose
+  // crests read as streaks edge-on. As rough as the trains; the gusts scale
+  // it the same way (chop on half, as the trains put it on the short half).
+  var spec = vec3<f32>(0.0, 0.0, 0.0);
+  if (WATER_SPECTRUM) {
+    spec = spectrumSlope(waveAt);
+  }
+  var g = vec2<f32>(0.0, 0.0);
+  if (spec.z > 0.5) {
+    g = spec.xy * waveScale * mix(1.0, chopScale, 0.5);
+  } else if (WATER_SHORT_CRESTS) {
+    g = waterSlopeCrested(waveAt, frame.time, camDist, waveScale, chopScale);
+  } else {
+    g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
+  }
+  // `water-capillary` — the short ripples near the camera (`plan/waterWaves.ts`),
+  // each fading as it shrinks on screen; fwidth here, in uniform control flow.
+  if (WATER_CAPILLARY) {
+    let paws = smoothstep(CAPILLARY_PAW_EDGE.x, CAPILLARY_PAW_EDGE.y, waterNoise(in.worldXZ / CAPILLARY_PAW_M - WATER_GUST_DRIFT * frame.time / CAPILLARY_PAW_M));
+    g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);
+  }
+  // `water-fine-ripples` — centimetre ripples everywhere close in, as noise
+  // slope (`plan/waterRipples.ts`): without them the water under a phone's
+  // camera is a smear of metre-wide sines. fwidth here, in uniform control flow.
+  // `water-glint-smooth` — the slope before the fine ripples, for the glint's sheen.
+  let gSmooth = g;
+  if (WATER_FINE_RIPPLES) {
+    g = g + waterRippleNoise(in.worldXZ, frame.time, length(fwidth(in.worldXZ)), WATER_RIPPLE_SLOPE * rippleNear(camDist) * chopScale);
+  }
+  // `water-glint` — the pixel footprint on the water, for the facet size;
+  // fwidth here, in uniform control flow.
+  let glintFootprint = length(fwidth(in.worldXZ));
   var kelvinShade = 1.0;
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
@@ -318,10 +508,70 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   lit = lit * (1.0 - 0.45 * field.y * smoothstep(csmFar * 0.85, csmFar, in.viewZ));
   // FR3 — a lake's water darkens toward its shore.
   let edgeDark = select(1.0, mix(0.78, 1.0, smoothstep(0.0, 6.0, shoreDist)), lakeVertex);
-  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * edgeDark * kelvinShade;
-  let nv = clamp(dot(n, v), 0.0, 1.0);
-  let r = reflect(-v, n);
-  let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
+  // `water-body` — a river's body is dark: seen from above it is most of
+  // the pixel, and the bright pool cyan drowned the 2-5 % of sky that
+  // shows the ripples.
+  let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);
+  var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit) * edgeDark * kelvinShade;
+  // `water-diffuse-light` — the share of direct light: under overcast the
+  // sun is a third of its strength (the shadow strength), and caustics and
+  // scatter, which both need a sun, scale with it (reports/gfx/oc1).
+  let direct = select(1.0, clamp(lighting.sun.w, 0.0, 1.0), WATER_DIFFUSE_LIGHT);
+  // The colour of the body is sunlight scattered up through the water; under
+  // an even sky less of it gets in, and the river goes grey-green (dc1).
+  body = mix(vec3<f32>(dot(body, vec3<f32>(0.2126, 0.7152, 0.0722))), body, mix(1.0 - DIFFUSE_BODY_DESAT, 1.0, direct));
+  // A low sun's light glances off the surface: what gets in to focus into
+  // caustics or to shade the slopes falls with its elevation.
+  let inWater = select(1.0, direct * smoothstep(SUN_IN_WATER.x, SUN_IN_WATER.y, normalize(frame.sunDir).y), WATER_DIFFUSE_LIGHT);
+  if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
+    // `water-caustics-warp` — the strongest trains interfere into a lattice
+    // that the high camera sees as a grid of blobs; a warp on the lattice's
+    // own scale bends it into an irregular web.
+    let cq = in.worldXZ / CAUSTIC_WARP_SCALE_M;
+    let cw = select(vec2<f32>(0.0), (vec2<f32>(waterNoise(cq + vec2<f32>(17.3, 4.1)), waterNoise(cq + vec2<f32>(2.9, 23.7))) - 0.5) * 2.0 * CAUSTIC_WARP_M, WATER_CAUSTICS_WARP);
+    let lap = waterLaplacian(waveAt + cw, frame.time, waveScale, chopScale);
+    let f = -lap * CAUSTIC_GAIN;
+    let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
+    let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
+    // `water-caustics-shallow` — focused light shows on a bed you can see:
+    // whole along the banks, a floor of it mid-river.
+    let shallow = select(1.0, mix(CAUSTIC_DEEP_FLOOR, 1.0, 1.0 - smoothstep(CAUSTIC_SHALLOW_M.x, CAUSTIC_SHALLOW_M.y, shoreDist)), WATER_CAUSTICS_SHALLOW);
+    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near * inWater * inWater * shallow);
+  }
+  // `water-scatter` — looking steeply down at the water near the camera,
+  // Fresnel is near F0, the body is the whole pixel, and the body did not
+  // depend on the ripples: a flat dark teal under the boat. A face tilted
+  // away from the camera mirrors the brighter low sky and lets less of the
+  // dark depth through; one tilted toward it, the reverse. The slope along
+  // the view shades the body, fading out where the reflection takes over.
+  if (WATER_SCATTER && camDist < SCATTER_FAR_M) {
+    let away = -toCam.xz / max(camDist, 0.001);
+    let facing = clamp(dot(g, away) * SCATTER_GAIN, -1.0, 1.0);
+    let near = 1.0 - smoothstep(SCATTER_NEAR_M, SCATTER_FAR_M, camDist);
+    let graze = select(1.0, 1.0 - smoothstep(SCATTER_GRAZE.x, SCATTER_GRAZE.y, v.y), WATER_SCATTER_GRAZE);
+    body = body * (1.0 + SCATTER_STRENGTH * facing * near * graze * mix(DIFFUSE_SCATTER_FLOOR, 1.0, inWater));
+  }
+  // `water-far-calm` — a pixel of far water seen edge-on averages many
+  // slopes: its mirrored sky and Fresnel are a calmer surface's, or the
+  // long trains flip the reflection between bright and dark in regular
+  // bands. The shading, glint and SSR keep their own normals.
+  let calm = select(1.0, mix(1.0, FAR_CALM_SLOPE, smoothstep(FAR_CALM_NEAR_M, FAR_CALM_FAR_M, camDist)), WATER_FAR_CALM);
+  let nCalm = normalize(vec3<f32>(n.x * calm, n.y, n.z * calm));
+  let nv = clamp(dot(nCalm, v), 0.0, 1.0);
+  let r = reflect(-v, nCalm);
+  let skyDir = vec3<f32>(r.x, max(r.y, 0.0), r.z);
+  var sky = skyColourToward(skyDir);
+  // `sky-world` — the clouds overhead, mirrored. Looking down at the water
+  // the reflected ray points up, where the sky gradient is flat: the
+  // ripples only show by what they mirror, and that is the cloud deck.
+  if (WATER_CLOUDS) {
+    let nDeck = normalize(vec3<f32>(n.x * CLOUD_RIPPLE, 1.0, n.z * CLOUD_RIPPLE));
+    let rDeck = reflect(-v, nDeck);
+    let deckDir = vec3<f32>(rDeck.x, max(rDeck.y, 0.0), rDeck.z);
+    // `water-clouds-coarse` — the fine octaves cannot show through ripples.
+    let deck = worldCloudsTowardFine(deckDir, in.worldPos, frame._pad2.xy, frame.time, select(1.0, 0.0, WATER_CLOUDS_COARSE));
+    sky = mix(sky, deck.rgb, deck.a);
+  }
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);
   // #894 FR4 — from medium up, the bank and the buildings the reflected ray
   // meets stand in for the sky along it.
@@ -343,30 +593,125 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // filtered sample is premultiplied: blending it as straight alpha mixed
   // black into every edge (the dark outlines seen on the laptop, 12-20).
   var reflected = sky * (1.0 - pano.a * nearGuard) + pano.rgb * nearGuard;
-  if (fx.flags.z > 0.5 && camDist < 400.0) {
-    // #1615 FR1 / D1 — the SSR marches the same calm ray as the panorama
-    // lookup: the full wave reflection jumped between bank hits and misses
-    // and broke the near water into dark-rimmed patches (laptop, 12-20).
-    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.02), rPano.z)));
+  // `hull-contact` — how much of the reflection is a mirror hit, not sky.
+  var mirrorCover = 0.0;
+  // `water-ssr-cull` — the hit reaches the screen scaled by the Fresnel
+  // term: where it sits near F0 (looking steeply down) the march is skipped,
+  // and the hit fades in above, so no seam shows.
+  let ssrWorth = !WATER_SSR_CULL || fresnel > SSR_CULL_FRESNEL.x;
+  if (fx.flags.z > 0.5 && camDist < 400.0 && ssrWorth) {
+    // `water-reflections` (flags.w) — with the kit in the capture, a tight
+    // march (no speckles behind thin oars), and none on the water right
+    // under the chase camera, where the only reflection is the player's own
+    // boat seen from above: its mirror image is hidden under the hull.
+    let kit = fx.flags.w > 0.5;
+    var hit: vec4<f32>;
+    if (kit) {
+      // `water-reflections` — the mirror image follows the ripples' mean,
+      // not each ripple (SSR_RIPPLE of the slope): a pixel out there
+      // averages many ripples.
+      let nMirror = normalize(vec3<f32>(n.x * SSR_RIPPLE, 1.0, n.z * SSR_RIPPLE));
+      let rm = reflect(-v, nMirror);
+      let rr = normalize(vec3<f32>(rm.x, max(rm.y, 0.02), rm.z));
+      // `water-ssr-contact` — the hull low on the water, within the first step.
+      // (Branches, not `select`: that would run both.)
+      var probe = vec4<f32>(0.0);
+      if (WATER_SSR_CONTACT && camDist < SSR_PROBE_MAX_M) {
+        probe = ssrProbe(in.worldPos, rr, ssrFirstStep(camDist));
+      }
+      if (probe.a > 0.0) {
+        hit = probe;
+      } else {
+        hit = ssrHitTight(in.worldPos, rr, ssrFirstStep(camDist));
+      }
+      hit.a = hit.a * smoothstep(KIT_SSR_NEAR_M, KIT_SSR_NEAR_M * 2.5, camDist);
+    } else {
+      // #1615 FR1 / D1 — the SSR marches the same calm ray as the panorama
+      // lookup: the full wave reflection jumped between bank hits and misses
+      // and broke the near water into dark-rimmed patches (laptop, 12-20).
+      hit = ssrHit(in.worldPos, normalize(vec3<f32>(rPano.x, max(rPano.y, 0.02), rPano.z)));
+    }
+    hit.a = hit.a * select(1.0, smoothstep(SSR_CULL_FRESNEL.x, SSR_CULL_FRESNEL.y, fresnel), WATER_SSR_CULL);
     // #1190 FR1 — on a water fragment close to a bank the reflected ray is
     // almost sure to strike the canopy right above that bank, which the
     // SSR has no way to tie to the waterline: the hit reads as a floating
     // dark blob on open water. Fade the SSR contribution out over the
     // first 3 m of shore distance, so near-bank water uses the sky and
     // only open water keeps the mirror.
-    reflected = mix(reflected, hit.rgb, hit.a * nearGuard);
+    // `water-reflections` — the tight march ties a hit to the waterline,
+    // so the bank and its trees may mirror right up to the shore.
+    reflected = mix(reflected, hit.rgb, hit.a * select(nearGuard, 1.0, kit));
+    mirrorCover = hit.a * select(nearGuard, 1.0, kit);
   }
   // #1190 FR2 — a reflection must never read darker than 0.5× the local
   // water colour, so a shadowed canopy pixel can't paint an inky patch.
   // Clamp the per-channel reflected colour to that floor; the sky it fades
   // into is already brighter so the clamp only ever bites on hits.
   reflected = max(reflected, body * 0.5);
+  // `water-shoreline` — right at the bank the reflected ray meets the bank's
+  // own lip and the grass on it, not the sky: a narrow dark band of
+  // mirrored bank along the shore, its width wandering with a slow noise so
+  // it never reads as a ruled line. (Taller things on the bank, trees and
+  // reeds, are the SSR's: see `water-reflections` above.)
+  if (WATER_SHORELINE) {
+    let cell = floor(in.worldXZ / 9.0);
+    let along = smoothstep(0.0, 1.0, fract(in.worldXZ.x / 9.0));
+    let wander = mix(glitterHash(cell), glitterHash(cell + vec2<f32>(1.0, 0.0)), along);
+    let width = SHORE_MIRROR_M * (0.7 + 0.6 * wander);
+    let shoreBand = 1.0 - smoothstep(0.0, width, shoreDist);
+    let bankMirror = SHORE_BANK_TONE * lighting.ambient.rgb * (0.75 + 0.25 * lit);
+    reflected = mix(reflected, bankMirror, shoreBand * SHORE_MIRROR_STRENGTH);
+  }
   var col = mix(body, reflected, fresnel);
+  // `hull-contact` — the wet line and the sky the hull hides: the water is
+  // darker right along the hull's waterline (`plan/hullContact.ts`).
+  if (WATER_HULL_CONTACT && dot(fx.hull.zw, fx.hull.zw) > 0.5) {
+    let rel = in.worldXZ - fx.hull.xy;
+    let contact = hullContactShade(dot(rel, fx.hull.zw), dot(rel, vec2<f32>(fx.hull.w, -fx.hull.z)));
+    // The hull's own reflection lies in the band: no sky is hidden there.
+    col = col * hullContactOverMirror(contact, mirrorCover);
+  }
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
   let hv = normalize(v + normalize(frame.sunDir));
-  let lobe = pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER)
+  var lobe = pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER)
     * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
+  // `water-glint` — near the camera the smooth normals put the whole glint
+  // in one soft blob, where real water shows many tiny suns. Each cell's
+  // facet is tilted at random and its lobe is tighter, so the glint breaks
+  // into round points; the cells drift with time, so they twinkle.
+  if (WATER_GLINT) {
+    let glintCell = max(GLINT_CELL_M, glintFootprint * GLINT_CELL_PX);
+    // `water-glint-smooth` — the sheen is the points' average, so it takes
+    // the normal before the fine ripples: on the rippled one it shaded each
+    // ripple into a grey lump under the phone's camera. The facets' average
+    // is also a broader lobe, with a lower peak for the same light; at full
+    // spread the long wave trains drew it as a ruled, milky rectangle.
+    let sheenN = select(n, normalize(vec3<f32>(-gSmooth.x, 1.0, -gSmooth.y)), WATER_GLINT_SMOOTH);
+    let sheenSpread = select(1.0, GLINT_SMOOTH_SPREAD, WATER_GLINT_SMOOTH);
+    let qg = in.worldXZ / glintCell + vec2<f32>(frame.time * 0.9, frame.time * 0.5);
+    let cg = floor(qg);
+    let jg = vec2<f32>(glitterHash(cg + vec2<f32>(5.0, 9.0)), glitterHash(cg + vec2<f32>(23.0, 1.0))) - vec2<f32>(0.5);
+    let nf = normalize(n + vec3<f32>(jg.x, 0.0, jg.y) * GLINT_TILT);
+    // A random spot, a random size, and a facet in only some cells, so the
+    // points never line up on the cell grid.
+    let spot = vec2<f32>(0.5) + (vec2<f32>(glitterHash(cg + vec2<f32>(41.0, 7.0)), glitterHash(cg + vec2<f32>(3.0, 61.0))) - vec2<f32>(0.5)) * 0.6;
+    let radius = mix(0.15, 0.35, glitterHash(cg + vec2<f32>(13.0, 29.0)));
+    let present = step(GLINT_EMPTY, glitterHash(cg + vec2<f32>(71.0, 37.0)));
+    let dotMask = (1.0 - smoothstep(radius * 0.6, radius, length(fract(qg) - spot))) * present;
+    // `water-glint-crests` — near the camera a cell is tens of pixels and its
+    // dot a disc of snow; the ripples are resolved there, so their own facets
+    // catch the sun, as thin crescents on a sharper lobe.
+    let cellPx = glintCell / max(glintFootprint, 1e-6);
+    let crestShare = select(0.0, smoothstep(GLINT_DOT_PX.x, GLINT_DOT_PX.y, cellPx), WATER_GLINT_CRESTS);
+    let sparkle = (pow(max(dot(nf, hv), 0.0), WATER_SPECULAR_POWER * GLINT_SHARPEN) * GLINT_GAIN * dotMask * (1.0 - crestShare)
+      + GLINT_CREST_GAIN * crestShare * pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER * GLINT_CREST_SHARPEN))
+      * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit
+      + GLINT_SHEEN * sheenSpread * pow(max(dot(sheenN, hv), 0.0), WATER_SPECULAR_POWER * sheenSpread)
+        * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
+    let glintNear = 1.0 - smoothstep(GLINT_NEAR_M, GLINT_FAR_M, camDist);
+    lobe = mix(lobe, sparkle, glintNear);
+  }
   col = col + vec3<f32>(1.0, 0.96, 0.88) * lighting.sun.rgb * lobe;
   // #894 FR3 — glitter: each 15 cm cell holds one small facet at a random
   // spot, tilted a little; the facets that catch the sun flash, so the
@@ -388,10 +733,19 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // fresnel-body mix alone, as the review asked. The per-cell hash drives
   // both the band's width (via `jitteredShoreFoam`) and a brightness
   // speckle on top, so no camera sees a faceted edge.
-  let foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  var foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  var foamFade = 1.0;
+  // `shore-foam-soft` — 20 cm hash cells alias into a dashed line once the
+  // band is under a pixel: smooth metre-scale noise instead, and the foam
+  // fades as the pixel's footprint outgrows the band.
+  if (WATER_SOFT_FOAM) {
+    foamCell = waterNoise(in.worldXZ / SOFT_FOAM_CELL_M);
+    foamFade = 1.0 - smoothstep(SOFT_FOAM_FADE.x, SOFT_FOAM_FADE.y, glintFootprint / SHORE_FOAM_METRES);
+  }
   let foam = (1.0 - fx.tint.w)
     * jitteredShoreFoam(shoreDist, foamCell)
-    * (0.55 + 0.45 * foamCell);
+    * (0.55 + 0.45 * foamCell)
+    * foamFade;
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // #1183 FR4 — the finish line's chequered band, painted on the water so it
   // rides the waves; the surface's own sheen still shows a little through.

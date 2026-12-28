@@ -379,9 +379,16 @@
       // #753 FR5: a spec counts the rebuilds a late route causes.
       if (typeof window !== 'undefined') window.__ROWER3D_REBUILDS = (window.__ROWER3D_REBUILDS ?? 0) + 1;
       if (!currentHandle) {
-        // Nothing on screen yet: build the newer scene in place.
+        // Nothing on screen yet: build the newer scene in place, on a fresh
+        // canvas element. An attach still in flight has configured the old
+        // one's WebGPU context with its own device and may still be drawing
+        // its warm-up; a second device on that context makes Chrome reject
+        // every frame (#1658). The stale attach is disposed when it lands.
         releaseCurrent();
-        startAttach(next);
+        slots = [{ key: nextSlotKey++, incoming: false, shown: true }];
+        void tick().then(() => {
+          if (mounted && next === route) startAttach(next);
+        });
         return;
       }
       crossfadeTo(next);
@@ -394,12 +401,10 @@
 
   /** #741 FR5 — build `next` on a canvas over the live one, then fade it in. */
   const crossfadeTo = (next: unknown): void => {
-    let slot = slots.find((s) => s.incoming);
-    if (!slot) {
-      slots.push({ key: nextSlotKey++, incoming: true, shown: false });
-      slot = slots[slots.length - 1];
-    }
-    const incomingKey = slot.key;
+    // #1658 — always a fresh canvas: an incoming one whose attach is still
+    // in flight already has that attach's device on its context.
+    const incomingKey = nextSlotKey++;
+    slots = [...slots.filter((s) => !s.incoming), { key: incomingKey, incoming: true, shown: false }];
     // The new canvas is in the DOM after this microtask's render.
     void tick().then(() => {
       const target = slots.find((s) => s.key === incomingKey)?.el;

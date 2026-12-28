@@ -47,6 +47,39 @@ export const backingSizeFor = (
 };
 
 /**
+ * `upscale-sharp` — the most a presented canvas takes from the device pixel
+ * ratio, and its pixel ceiling (a 1440p phone is held near 1080p).
+ */
+export const UPSCALE_MAX_DPR = 3;
+export const UPSCALE_MAX_PIXELS = 4_200_000;
+
+/**
+ * `upscale-sharp` — the size the canvas presents at, the scene drawn at
+ * `internal` and upscaled to it by the engine's own filter instead of the
+ * browser's bilinear stretch: CSS × min(dpr, 3), under the pixel ceiling,
+ * never smaller than what was drawn.
+ */
+export const outputSizeFor = (
+  cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+  internal: { width: number; height: number },
+): { width: number; height: number } => {
+  const w = Math.max(1, cssWidth);
+  const h = Math.max(1, cssHeight);
+  const ratio = Math.min(Number.isFinite(dpr) && dpr > 0 ? dpr : 1, UPSCALE_MAX_DPR);
+  let width = Math.round(w * ratio);
+  let height = Math.round(h * ratio);
+  if (width * height > UPSCALE_MAX_PIXELS) {
+    const fit = Math.sqrt(UPSCALE_MAX_PIXELS / (w * h));
+    width = Math.floor(w * fit);
+    height = Math.floor(h * fit);
+  }
+  if (width <= internal.width || height <= internal.height) return { width: internal.width, height: internal.height };
+  return { width, height };
+};
+
+/**
  * #731 FR8 — a test's `__VIRTUALROW_DPR_CAP` in place of the tier's ratio
  * cap. Anything but a positive finite number leaves the caps as they are.
  */
@@ -62,12 +95,17 @@ export interface Rower3DSurface {
   width: number;
   height: number;
   antialias: AntialiasMode;
+  /** `upscale-sharp` — the canvas's own size, where the scene is upscaled to it. */
+  outputWidth?: number;
+  outputHeight?: number;
   /** #1187 FR5 — the render scale drawn now (the governor's, mid-ramp included). */
   renderScale: number;
   /** #1187 FR5 — the governor's steps this row, cascades shed, and whether the next row drops a tier. */
   governorSteps: number;
   cascadesShed: number;
   tierDropDue: boolean;
+  /** `governor-detail` — the share of its draw distance ground detail is drawn to now (1: all of it). */
+  detailScale: number;
 }
 
 /**

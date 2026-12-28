@@ -11,12 +11,20 @@ import {
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
+/** `AS_BUILT_SPAN_IDS` in src/lib/scenery/bridgeSpan.ts (this project cannot import src). */
+const AS_BUILT_SPAN_IDS: ReadonlySet<string> = new Set(['r-142-weeks-footbridge', 'r-166-weeks-footbridge']);
+
 /**
  * #724 VP-06 — the Charles arches lay along the river and the camera
  * travelled inside the masonry.
  *
- * Scenario: rowing under the Charles bridge
- *   Given a forced-frame traverse past the first arch in chase and high views
+ * The demo course used to carry two invented masonry arches at 15 % and
+ * 72 %. Since its bridges come from the real crossings and the curated
+ * tier-r kit (34754171), those arches are superseded, so the spec finds the
+ * first bridge the camera passes under instead of expecting them.
+ *
+ * Scenario: rowing under the first bridge of the Charles
+ *   Given a forced-frame traverse past it in chase and high views
  *   Then the camera position is never inside any bridge mesh bounds
  *
  * "Inside" is read from the engine: while the camera is over a span,
@@ -68,12 +76,25 @@ test('the camera stays under the Charles arch in the high and chase views', asyn
   }
   await forceRender(page);
   const route = await page.evaluate(() => (window as W).__ROWER3D_ROUTE);
-  const arches = (route?.spans ?? []).filter((s) => s.id === 'c01-bridge-arch-masonry');
-  expect(arches.length, 'both Charles arches are placed').toBe(2);
-  for (const arch of arches) expect(arch.ceiling ?? 0, 'headroom').toBeGreaterThanOrEqual(4.5);
+  const bridges = (route?.spans ?? []).filter((s) => s.ceiling !== null);
+  expect(bridges.length, 'the course has bridges to row under').toBeGreaterThan(0);
+  // A kit span is raised to 4.5 m; a bridge modelled as built keeps its
+  // real arches (Weeks Footbridge's side arches, ~3.5 m), which a sculler
+  // still clears.
+  for (const bridge of bridges) {
+    const min = AS_BUILT_SPAN_IDS.has(bridge.id) ? 2.5 : 4.5;
+    expect(bridge.ceiling ?? 0, `headroom under ${bridge.id}`).toBeGreaterThanOrEqual(min);
+  }
 
-  // The first arch is at 15% of the route; the camera trails the boat.
-  const at = 0.15 * (route?.totalDistance ?? 0);
+  // Row on until the high camera is first under a deck.
+  let at = -1;
+  for (let m = 0; m <= (route?.totalDistance ?? 0) && at < 0; m += 6) {
+    await page.evaluate((metres) => (window as W).__ROWER3D_SEEK_METERS?.(metres), m);
+    await forceRender(page);
+    const ceiling = await page.evaluate(() => (window as W).__ROWER3D_CAMERA?.ceiling);
+    if (ceiling !== null && ceiling !== undefined) at = m;
+  }
+  expect(at, 'the high camera reaches a bridge').toBeGreaterThanOrEqual(0);
   const high = await traverse(page, at - 40, at + 60);
   expect(high.under, 'the high camera passed under the arch').toBeGreaterThan(0);
 

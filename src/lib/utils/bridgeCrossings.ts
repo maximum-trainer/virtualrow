@@ -154,8 +154,14 @@ const isBridge = (tags: Record<string, string> | undefined): boolean => {
   return typeof value === 'string' && value !== '' && !NOT_A_BRIDGE.has(value.toLowerCase());
 };
 
-/** Two crossings closer than this are the same structure seen twice. */
-const MIN_SEPARATION = 0.01;
+/**
+ * Two crossings closer than this, in metres along the route or between the
+ * bridges' centres, are the same structure seen twice: a road bridge's
+ * sidewalks are often mapped as their own ways (River Street on the Charles:
+ * three ways within 50 m), and a course out and back passes under each
+ * bridge twice (CharlesSkiff, course 153).
+ */
+const MIN_SEPARATION_METRES = 100;
 
 const centreOf = (element: OverpassElement): Coordinate | null => {
   const points = element.geometry ?? [];
@@ -174,25 +180,42 @@ const centreOf = (element: OverpassElement): Coordinate | null => {
 const LAT_WINDOW = (MAX_CROSSING_METERS * 1.5) / 111_320;
 
 /**
- * The route point a bridge sits over, with how far off it is.
+ * Where on the rowed line a bridge sits: the nearest point on any segment
+ * (not only the vertices: a line from gates has legs hundreds of metres
+ * long), how far off it is, the nearer vertex (for the heading test) and
+ * the metres along the line to it.
  *
  * The cheap degree-delta test first is what keeps this affordable: the bbox
  * query returns on the order of a thousand bridge ways on an urban river, and
  * every one of them used to run a haversine against every route point on the
- * main thread (review of #232). Points outside the window cannot be within
- * MAX_CROSSING_METERS, so rejecting them costs two subtractions.
+ * main thread (review of #232). A segment whose box, widened by the window,
+ * misses the bridge cannot be within MAX_CROSSING_METERS, so rejecting it
+ * costs a few comparisons.
  */
-const nearestPoint = (route: Coordinate[], centre: Coordinate) => {
+const nearestOnRoute = (route: Coordinate[], along: readonly number[], centre: Coordinate) => {
   const lngWindow = LAT_WINDOW / Math.max(0.01, Math.cos((centre.lat * Math.PI) / 180));
-  let best = { metres: Number.POSITIVE_INFINITY, index: 0 };
+  const perLat = 111_320;
+  const perLng = 111_320 * Math.cos((centre.lat * Math.PI) / 180);
+  let best = { metres: Number.POSITIVE_INFINITY, index: 0, along: 0 };
 
   for (let index = 0; index < route.length; index += 1) {
-    const point = route[index];
-    if (Math.abs(point!.lat - centre.lat) > LAT_WINDOW) continue;
-    if (Math.abs(point!.lng - centre.lng) > lngWindow) continue;
+    const a = route[index]!;
+    const b = route[Math.min(route.length - 1, index + 1)]!;
+    if (centre.lat < Math.min(a.lat, b.lat) - LAT_WINDOW || centre.lat > Math.max(a.lat, b.lat) + LAT_WINDOW) continue;
+    if (centre.lng < Math.min(a.lng, b.lng) - lngWindow || centre.lng > Math.max(a.lng, b.lng) + lngWindow) continue;
 
-    const metres = distanceBetweenLatLng(point!.lat, point!.lng, centre.lat, centre.lng);
-    if (metres < best.metres) best = { metres, index };
+    // Flat metres about the bridge, near enough over one segment.
+    const ax = (a.lng - centre.lng) * perLng;
+    const ay = (a.lat - centre.lat) * perLat;
+    const dx = (b.lng - a.lng) * perLng;
+    const dy = (b.lat - a.lat) * perLat;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    const metres = Math.hypot(ax + t * dx, ay + t * dy);
+    if (metres < best.metres) {
+      const segment = (along[Math.min(route.length - 1, index + 1)] ?? 0) - (along[index] ?? 0);
+      best = { metres, index: t < 0.5 ? index : Math.min(route.length - 1, index + 1), along: (along[index] ?? 0) + t * segment };
+    }
   }
 
   return best;
@@ -241,13 +264,24 @@ export const findCrossings = (
 ): Crossing[] => {
   if (coordinates.length < 2) return [];
 
-  const found: Crossing[] = [];
+  // Metres along the line at each point: a crossing's progress is its share
+  // of the route's length, which is how the scene places it.
+  const along: number[] = [0];
+  for (let i = 1; i < coordinates.length; i += 1) {
+    const a = coordinates[i - 1]!;
+    const b = coordinates[i]!;
+    along.push(along[i - 1]! + distanceBetweenLatLng(a.lat, a.lng, b.lat, b.lng));
+  }
+  const total = along[along.length - 1]!;
+  if (!(total > 0)) return [];
+
+  const found: (Crossing & { alongMetres: number; centre: Coordinate })[] = [];
   for (const element of elements) {
     if (!isBridge(element.tags)) continue;
     const centre = centreOf(element);
     if (!centre) continue;
 
-    const { metres, index } = nearestPoint(coordinates, centre);
+    const { metres, index, along: alongMetres } = nearestOnRoute(coordinates, along, centre);
     if (metres > MAX_CROSSING_METERS) continue;
     if (!spansRoute(coordinates, element, index)) continue;
 
@@ -256,7 +290,9 @@ export const findCrossings = (
     const spanMetres = Math.round(wayLengthMetres(element.geometry));
     const kind = bridgeKindFromTags(element.tags, spanMetres);
     found.push({
-      progress: index / (coordinates.length - 1),
+      alongMetres,
+      centre,
+      progress: alongMetres / total,
       kind,
       spanMetres,
       piers: pierCountFor(kind, spanMetres),
@@ -269,13 +305,17 @@ export const findCrossings = (
   // Compared against the last crossing *kept*, not the last one seen: a run of
   // near-neighbours used to collapse entirely, because each was measured
   // against the one before it rather than against the survivor (review of #232).
-  const ordered = found.sort((a, b) => a.progress - b.progress);
-  const kept: Crossing[] = [];
+  const ordered = found.sort((a, b) => a.alongMetres - b.alongMetres);
+  const kept: (Crossing & { alongMetres: number; centre: Coordinate })[] = [];
   for (const crossing of ordered) {
-    const last = kept[kept.length - 1];
-    if (!last || crossing.progress - last.progress > MIN_SEPARATION) kept.push(crossing);
-    // The same structure seen twice (deck and footway): keep a name either way had.
-    else if (!last.name && crossing.name) last.name = crossing.name;
+    // The same structure seen twice: close along the route (deck and
+    // footway), or close in space on a course that comes back under it.
+    const same = kept.find((k) =>
+      crossing.alongMetres - k.alongMetres <= MIN_SEPARATION_METRES
+      || distanceBetweenLatLng(k.centre.lat, k.centre.lng, crossing.centre.lat, crossing.centre.lng) <= MIN_SEPARATION_METRES);
+    if (!same) kept.push(crossing);
+    // Keep a name either way had.
+    else if (!same.name && crossing.name) same.name = crossing.name;
   }
-  return kept;
+  return kept.map(({ alongMetres: _along, centre: _centre, ...crossing }) => crossing);
 };

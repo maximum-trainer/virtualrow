@@ -11,7 +11,7 @@
  * which is what the perf specs read.
  */
 
-import type { PerformanceMode } from '../../scene/constants';
+import { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../../domain/performanceTier';
 import type { RenderStats } from '../renderStats';
 import type { FramePacingSummary } from './framePacing';
 import type { Rower3DRenderGroup, Rower3DRenderGroups, Rower3DRenderStats } from './telemetry';
@@ -89,7 +89,7 @@ export const assembleRenderStats = (
 
 /* -------------------------------------------------------- debug panel --- */
 
-const TIERS: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+const TIERS: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 /** A panel sample to update in place each frame (the panel polls it). */
 export const emptyPanelStats = (): RenderStats => ({

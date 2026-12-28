@@ -12,6 +12,7 @@ import { REMOTE_FLEET_CAPACITY } from '../../plan/remoteBoatFleet';
 import {
   SHADOW_NEUTRAL_MODEL_IDS,
   createSceneryStreaming,
+  rungKeepsUvs,
   scullInstanceCount,
   usesBuildingAtlas,
   type DecodedSceneryLods,
@@ -29,7 +30,7 @@ const at = (x: number, z: number) => {
   return m;
 };
 
-const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set()) => {
+const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set(), frozen = false) => {
   const telemetry = createTelemetry(() => undefined);
   const registerSceneryModel = vi.fn();
   const setInstances = vi.fn();
@@ -51,6 +52,7 @@ const streaming = (models: Record<string, [number, number][]>, failing: Readonly
     frame: { time: 0, fog: new Float32Array([0.001, 0.0005, 0, 0]) } as unknown as FrameUniforms,
     viewSize: () => ({ width: 800, height: 600 }),
     testMode: false,
+    ...(frozen ? { frozen: true } : {}),
     waterCurveSource: [[0, 0, 0], [0, 0, -3000]],
   };
   return { telemetry, registerSceneryModel, setInstances, loadSceneryModel, s: createSceneryStreaming(deps) };
@@ -108,6 +110,17 @@ describe('createSceneryStreaming', () => {
     expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
     releaseTelemetry();
   });
+  // A frozen scene's clock stands still: a fade started at that time never
+  // got past 0, and a model streamed in after the first frame stayed
+  // invisible in every frozen frame, its shadow drawn (the lab's course 61
+  // bridges, br61c). Frozen, it registers revealed.
+  it('a model streamed in while the scene is frozen registers revealed, not with a fade', async () => {
+    const t = streaming({ 'a06-finish-tower': [[5, -50]] }, new Set(), true);
+    await t.s.startLoading(null, { isDisposed: () => false, firstFrameDrawn: () => true });
+    t.s.stepFrame(0, false);
+    expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), undefined);
+    releaseTelemetry();
+  });
 });
 
 describe('building material atlas (#1194 FR5)', () => {
@@ -116,6 +129,20 @@ describe('building material atlas (#1194 FR5)', () => {
     expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
     expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
     expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
+    // `kit-textured` — the authored buildings only with the flag.
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian')).toBe(false);
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian', true)).toBe(true);
+    expect(usesBuildingAtlas('e01-london-plane', true)).toBe(false);
+  });
+});
+
+// `treeline-cards`: a tier-F model drawn as leaf cards needs its UVs on
+// every rung, or the LOD1 and HQ cards draw as solid squares.
+describe('rung UVs', () => {
+  it('keeps a rung\'s UVs when it carries the atlas, or when it is a kit tree', () => {
+    expect(rungKeepsUvs('f45-treeline-strip', { albedo: { uri: '../../flora/leaf-cards.png' } })).toBe(true);
+    expect(rungKeepsUvs('f45-treeline-strip', {})).toBe(false);
+    expect(rungKeepsUvs('e04-english-oak', {})).toBe(true);
   });
 });
 
@@ -132,5 +159,57 @@ describe('HQ rung requests (#870 FR4)', () => {
     expect(hqFor.get('e04-english-oak')).toBe(true);
     expect(hqFor.get('f10-ridge-rolling-meadow')).toBe(false);
     expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
+  });
+
+  it('publishes where the boat passes closest to each model, for the lab to frame it (GFX_FOCUS)', () => {
+    const t = streaming({ 'f25-bramble-scrub': [[200, -2000], [15, -1500]] });
+    const focus = t.telemetry.scenery.focus?.['f25-bramble-scrub'];
+    expect(focus?.progress).toBeCloseTo(0.5, 2);
+    expect(focus?.lateralM).toBeCloseTo(15, 3);
+    // And how many there are: the lab's variety count.
+    expect(focus?.count).toBe(2);
+  });
+});
+
+describe('rung AO (`baked-ao`)', () => {
+  const ao = new Float32Array([0.4, 1]);
+
+  it('hands a rung\'s baked AO to the pass only with the flag on', async () => {
+    const { rungAo } = await import('../assetStreaming');
+    expect(rungAo({ ao }, true)).toEqual({ ao });
+    expect(rungAo({ ao }, false)).toEqual({});
+    expect(rungAo({}, true)).toEqual({});
+  });
+});
+
+describe('loader distance rules (`scrub-far`)', () => {
+  // Medium: trees mesh to 400 m, far rung from 320 m out to 1500 m.
+  const trees = { meshMetres: 400, farMetres: 1500, farStartMetres: 320 };
+
+  it('hand the alder scrub to a far rung where its 250 m mesh starts to fade, only with the flag', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    const on = loaderDistanceRules(true, trees, 'medium');
+    const off = loaderDistanceRules(false, trees, 'medium');
+    // The mesh keeps its detail distance and its detail shadow: the cost stays a 26-triangle rung.
+    expect(on.drawFor('e09-alder-scrub')).toBe(250);
+    expect(on.farBand('e09-alder-scrub')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(on.farBand('e09-alder-scrub-autumn')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(off.farBand('e09-alder-scrub')).toBeNull();
+    expect(on.visibleFor('e09-alder-scrub')).toBe(1500);
+    expect(off.visibleFor('e09-alder-scrub')).toBe(250);
+  });
+
+  it('give a kit tree its tier band either way, and no band where the tier draws none', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    for (const flag of [true, false]) {
+      const r = loaderDistanceRules(flag, trees, 'medium');
+      expect(r.farBand('e04-english-oak')).toEqual({ startMetres: 320, drawMetres: 1500 });
+      expect(r.visibleFor('e04-english-oak')).toBe(1500);
+      expect(r.farBand('f25-bramble-scrub')).toBeNull();
+      expect(r.farBand('f37-park-bench')).toBeNull();
+    }
+    const low = loaderDistanceRules(true, { meshMetres: 240, farMetres: 0, farStartMetres: 0 }, 'low');
+    expect(low.farBand('e09-alder-scrub')).toBeNull();
+    expect(low.farBand('e04-english-oak')).toBeNull();
   });
 });

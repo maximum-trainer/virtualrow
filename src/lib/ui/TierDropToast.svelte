@@ -4,23 +4,16 @@
   // on `auto` starts one tier lower. Never shown for a raise: tiers only drop.
   import { onDestroy } from 'svelte';
   import { onRowTierDropDue } from '../renderer/rowPerformance';
-  import { TIER_ORDER } from '../renderer/plan/autoTierDowngrade';
+  import { oneStepDown } from '../renderer/plan/autoTierDowngrade';
+  import { TIER_LABELS } from '../domain/performanceTier';
 
   const SHOW_MS = 6_000;
-  const LABELS: Record<string, string> = {
-    basic: 'Basic',
-    low: 'Low',
-    medium: 'Medium',
-    high: 'High',
-    'extra-high': 'Extra high',
-  };
 
   let message = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const off = onRowTierDropDue((tier) => {
-    const next = TIER_ORDER[Math.max(0, TIER_ORDER.indexOf(tier) - 1)] ?? 'basic';
-    message = `This device is working hard. Graphics will start at ${LABELS[next] ?? next} from your next row.`;
+    message = `This device is working hard. Graphics will start at ${TIER_LABELS[oneStepDown(tier)]} from your next row.`;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       message = null;

@@ -18,6 +18,10 @@ const settings = {
   sprintFinish: false,
 };
 
+// The first test pays for loading the race store and simulator; on a loaded
+// machine that alone has crossed the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 afterEach(() => vi.useRealTimers());
 
 describe('startSimulatedRace / endSimulatedRace (#1414)', () => {

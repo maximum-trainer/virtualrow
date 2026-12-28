@@ -8,7 +8,7 @@ import {
   assertWellFormedDecline,
 } from './helpers/engineRide';
 import { RENDER_BUDGET } from '../../src/lib/renderer/renderBudget';
-import type { PerformanceMode } from '../../src/lib/scene/constants';
+import { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../../src/lib/domain/performanceTier';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -49,7 +49,7 @@ type W = Window & {
   __ROWER3D_FRAME_PACING?: Pacing;
 };
 
-const TIERS: PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+const TIERS: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 for (const tier of TIERS) {
   test(`frame pacing holds to the ${tier} budget over 90 s of rowing`, async ({ page }) => {

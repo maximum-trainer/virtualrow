@@ -15,7 +15,7 @@
 //     playerCount: 1..64,
 //     deviceKind: 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown',
 //     deviceLabel: string | null,
-//     tier: 'basic' | 'low' | 'medium' | 'high' | 'extra-high' | null,
+//     tier: 'basic' | 'low' | 'medium' | 'high' | 'extra-high' | 'ultra' | null,
 //     deployEnv: 'production' | 'dev' | 'local' | null,
 //     anonUserId: string | null,
 //     outcome: 'completed' | 'abandoned' | 'disconnected',
@@ -47,7 +47,7 @@ const DEVICE_KINDS = new Set([
   'demo',
   'unknown',
 ]);
-const TIERS = new Set(['basic', 'low', 'medium', 'high', 'extra-high']);
+const TIERS = new Set(['basic', 'low', 'medium', 'high', 'extra-high', 'ultra']);
 const ENVS = new Set(['production', 'dev', 'local']);
 const OUTCOMES = new Set(['completed', 'abandoned', 'disconnected']);
 const ACCOUNTS = new Set(['guest', 'signed-in']);

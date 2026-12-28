@@ -702,6 +702,7 @@ declare global {
       | 'medium'
       | 'high'
       | 'extra-high'
+      | 'ultra'
       | 'auto';
     /**
      * The live WorkoutService, exposed only under __PLAYWRIGHT_TESTING so an
@@ -944,6 +945,11 @@ declare global {
       p95Ms?: number;
       sampledAt: number;
     };
+    /**
+     * What the selected route's map data still waits on (test seams only,
+     * `RoutesStore.mapDataPending`): the gfx lab starts the ride at 0.
+     */
+    __ROUTE_MAP_DATA_PENDING?: () => number;
     /**
      * The selected route's headline numbers, for Playwright assertions.
      *
