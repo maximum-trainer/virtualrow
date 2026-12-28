@@ -90,8 +90,9 @@ type RippleMotion = Omit<WaterMotion, 'passes' | 'update' | 'dispose'> & { updat
  * #1601 — wraps the ripple motion with the shoreline field: baked once from
  * the water pass's own triangles and the canopy when the water connects.
  */
-const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly CanopyDisc[], motion: RippleMotion): ShoreMotion => {
-  const size = tierCapsFor(tier).shoreFieldSize;
+const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly CanopyDisc[], motion: RippleMotion, maxSize: number | undefined): ShoreMotion => {
+  const tierSize = tierCapsFor(tier).shoreFieldSize;
+  const size = maxSize === undefined ? tierSize : Math.min(tierSize, maxSize);
   let shore: ShoreFieldFx | null = null;
   let texture: GPUTexture | null = null;
   return {
@@ -116,6 +117,22 @@ const withShoreField = (device: GPUDevice, tier: string, canopy: () => readonly 
   };
 };
 
+export interface WaterMotionOptions {
+  /**
+   * Caps the shoreline field's size below the tier's (never raises it); 0
+   * bakes none. Under Stryker a 512² or 1024² bake in every whole-scene test
+   * kept shoreField.ts's mutation shard running for hours (28 Dec).
+   */
+  readonly maxShoreFieldSize?: number;
+}
+
+/**
+ * attach({ testMode }) bakes no shoreline field, so only its own tests
+ * (shoreField.test.ts, waterMotion.test.ts) execute buildShoreField. A small
+ * 32² bake still put every whole-scene test on each shoreField mutant (28 Dec).
+ */
+export const TEST_SHORE_FIELD_SIZE = 0;
+
 /**
  * #1600 — the water's inputs from the scene: the ripples and shoreline field
  * (above) and, from medium up, the horizon panorama baked from `panorama`.
@@ -128,9 +145,10 @@ export const createWaterMotion = (
   panorama: PanoramaSources | null = null,
   /** `water-spectrum` — sum the wave set into the tiling slope texture the water samples. */
   spectrum = false,
+  options: WaterMotionOptions = {},
 ): Promise<WaterMotion> =>
   Promise.all([
-    createShoreMotion(device, tier, puddles, canopySource),
+    createShoreMotion(device, tier, puddles, canopySource, options.maxShoreFieldSize),
     panorama ? createHorizonPanorama(device, tier, panorama) : Promise.resolve(null),
     spectrum ? createWaterSpectrum(device, tier) : Promise.resolve(null),
   ]).then(([motion, pano, spec]) => ({
@@ -154,6 +172,7 @@ const createShoreMotion = (
   tier: string | undefined,
   puddles: PuddleDecalState,
   canopySource: CanopySource,
+  maxShoreFieldSize: number | undefined,
 ): Promise<ShoreMotion> => {
   const t = tier ?? 'medium';
   const canopy = (): CanopyDisc[] => canopyDiscs(...canopySource());
@@ -163,7 +182,7 @@ const createShoreMotion = (
       pass: null,
       connect: () => undefined,
       update: (f) => ({ kelvin: f.moving ? kelvinFxFor(f.boatX, f.boatZ, f.heading, f.speedMps, f.intensity) : null, ripple: null }),
-    }));
+    }, maxShoreFieldSize));
   }
   const state = (label: string): GPUTexture =>
     device.createTexture({ label, size: { width: n, height: n }, format: 'rg32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
@@ -179,7 +198,7 @@ const createShoreMotion = (
   return Promise.all([
     computePipelineAsync(device, { label: 'ripple-step', layout: 'auto', compute: { module: stepModule, entryPoint: 'cs_step' } }),
     computePipelineAsync(device, { label: 'ripple-export', layout: 'auto', compute: { module: exportModule, entryPoint: 'cs_export' } }),
-  ]).then(([stepPipeline, exportPipeline]) => withShoreField(device, t, canopy, buildRippleMotion(device, puddles, n, states, exported, stepPipeline, exportPipeline)));
+  ]).then(([stepPipeline, exportPipeline]) => withShoreField(device, t, canopy, buildRippleMotion(device, puddles, n, states, exported, stepPipeline, exportPipeline), maxShoreFieldSize));
 };
 
 const buildRippleMotion = (
