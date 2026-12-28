@@ -1168,6 +1168,43 @@ describe('RideSessionStore', () => {
       expect(demoteAutoTier).not.toHaveBeenCalled();
     });
 
+    // #1691 FR5 — a phone's held-back pick is tried once a row proves it smooth.
+    it('offers the row to the waiting phone pick when it ran smooth, and not when it was demoted', () => {
+      const completed = { id: 's11', isGuest: false, distance: 0, duration: 0, startTime: new Date(1), endTime: new Date(2) } as unknown as WorkoutSession;
+      const promoteAutoTier = vi.fn();
+      const smooth = {
+        tier: 'medium' as const,
+        renderScale: 1,
+        governorSteps: 0,
+        frames: 6000,
+        frameP50Ms: 33.3,
+        frameP95Ms: 34,
+        gpuP95Ms: null,
+        tierDropDue: false,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => smooth }, demoteAutoTier: vi.fn(), promoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(promoteAutoTier).toHaveBeenCalledWith('medium');
+
+      const promoteAgain = vi.fn();
+      const { ride: rough } = setup({
+        auth: athlete,
+        session: { ...completed, id: 's12' } as unknown as WorkoutSession,
+        deps: {
+          shipGameSession: vi.fn(() => true),
+          rowPerformance: { begin: vi.fn(), read: () => ({ ...smooth, governorSteps: 2 }) },
+          demoteAutoTier: vi.fn(),
+          promoteAutoTier: promoteAgain,
+        },
+      });
+      rough.endWorkout();
+      expect(promoteAgain).not.toHaveBeenCalled();
+    });
+
     it('ships a null tier and no frame times when the engine drew nothing', () => {
       const completed = {
         id: 's8',
