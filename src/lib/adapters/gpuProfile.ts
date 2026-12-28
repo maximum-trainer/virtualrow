@@ -29,8 +29,13 @@ export interface GpuProfileHost {
 /** Long enough for any adapter request; short enough that a stalled one does not hold the loading screen. */
 export const GPU_PROFILE_TIMEOUT_MS = 1_500;
 
-/** The pixel ratio cap of the highest tiers (`tierCaps.maxPixelRatio`). */
-const MAX_PIXEL_RATIO = 2;
+/**
+ * The pixel ratio the estimate counts pixels at: `medium`'s cap
+ * (`tierCaps.maxPixelRatio`), where an unrecognised device starts. Counting
+ * at the top tiers' 2x would mark down every high-density tablet and Mac for
+ * pixels its starting tier never draws.
+ */
+export const ESTIMATE_PIXEL_RATIO = 1.5;
 
 /** The page's own host. */
 export const pageGpuProfileHost = (win: Window): GpuProfileHost => ({
@@ -42,7 +47,7 @@ export const pageGpuProfileHost = (win: Window): GpuProfileHost => ({
 });
 
 const toProfile = (adapter: AdapterLike, host: GpuProfileHost): GpuProfile => {
-  const ratio = Math.min(Math.max(host.devicePixelRatio, 1), MAX_PIXEL_RATIO);
+  const ratio = Math.min(Math.max(host.devicePixelRatio, 1), ESTIMATE_PIXEL_RATIO);
   return {
     vendor: adapter.info?.vendor ?? '',
     architecture: adapter.info?.architecture ?? '',

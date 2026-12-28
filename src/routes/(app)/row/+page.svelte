@@ -29,7 +29,6 @@
   import { forgetAutoTierOnGpuChange, writeProbedAutoTier } from '$lib/adapters/autoTierStore';
   import { pageGpuProfileHost, readGpuProfile } from '$lib/adapters/gpuProfile';
   import { adapterFingerprint, estimateStartTier } from '$lib/domain/gpuStartTier';
-  import { runEither } from '$lib/entry/runEffect';
   import { Either } from 'effect';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { prepareEngineRouteCached, toEngineRouteCached } from '$lib/ui/sceneryRoute';
