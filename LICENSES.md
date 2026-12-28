@@ -1,4 +1,11 @@
-# Asset licences and attribution
+# Licences and attribution
+
+VirtualRow is released under the MIT licence (full text in
+[LICENSE](./LICENSE)). That covers every file in this repository that is not
+attributed to someone else below: the code, the documentation and the
+own-work assets.
+
+Material attributed below keeps its own licence and credit.
 
 Every 3D model and texture shipped under `public/assets/` is listed here by
 folder (#890 AC11, #891 AC3). `src/__tests__/sceneryKitGates.test.ts` fails
@@ -11,7 +18,8 @@ credited here (#890 D6). Never CC-BY-SA.
 ## Own work
 
 Authored for virtualrow from CadQuery source in `assets-src/`, built by the
-scripts named, and released under the same terms as this repository.
+scripts named, and released under the same terms as this repository
+(MIT).
 
 | Path | What | Built by |
 |---|---|---|
@@ -42,6 +50,12 @@ scripts named, and released under the same terms as this repository.
 
 | Path | Source | Licence | Credit |
 |---|---|---|---|
+| `src/lib/vendor/pm5-base.js` | Concept2 PM5 parsing, extracted and adapted from [ergarcade/pm5-base](https://github.com/ergarcade/pm5-base) `js/pm5.js` | MIT (notice in the file header) | ergarcade |
+| `src/lib/vendor/rowing-bridge.js` | SmartRow client bundled from [Rowing Bridge](https://github.com/andreaseger/rowing-bridge/tree/b177c528d79297fc87bfd8753cb1d0b4764d6240) | MIT (notice in the file header) | Rowing Bridge |
+| `vendored/rownative-142.json`, `public/assets/rownative/rownative-index.json`, the course data imported from rownative.icu | [rownative/courses](https://github.com/rownative/courses) course data | ODbL 1.0 | rownative.icu contributors |
+| `public/assets/rownative/charles-demo-osm-scenery.json`, `public/assets/rownative/charles-demo-osm-water.json`, `public/assets/rownative/charles-demo-landscape.json`, `src/__tests__/fixtures/osm/`, `src/__tests__/fixtures/overpass/`, `src/__tests__/fixtures/landscape/`, `playwright/fixtures/landscape-bundles/` and the published landscape bundles | Map data from OpenStreetMap (Overpass, Geofabrik extracts) | ODbL 1.0 | © OpenStreetMap contributors |
+| `public/assets/rownative/charles-demo-elevation.json` and the elevation in the landscape bundles | Copernicus DEM GLO-90 via the Open-Meteo elevation API | CC BY 4.0 (Open-Meteo); Copernicus DEM licence | Open-Meteo.com; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
+| `.claude/skills/` folders whose `SKILL.md` says `license: MIT` | Shared agent skills vendored from the MaximumTrainer/agent-skills catalogue | MIT | MaximumTrainer/agent-skills |
 | `public/assets/basis/` | Basis Universal transcoder | Apache-2.0 | Binomial LLC |
 | `public/assets/basemap/` | Natural Earth land outlines | Public domain | Natural Earth |
 | `public/assets/buildings/` | Poly Haven wall and roof textures (the `albedo-*` and `normal-*` images), resampled and re-encoded by `scripts/build_building_materials.py` (assets listed in `sources.json`); the models in its subfolders are own work, above | CC0 1.0 | Poly Haven (polyhaven.com) |
@@ -82,3 +96,4 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
