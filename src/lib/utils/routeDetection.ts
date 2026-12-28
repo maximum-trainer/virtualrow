@@ -15,7 +15,7 @@ import { buildLandAreas, landAt } from './bankLand';
 import { buildWaterMask, type MaskBounds } from './osmWaterMask';
 import { detectRoute, type DetectedSample, type RouteDetection } from './shoreDetection';
 import { lakePolygonsFor, type LakePolygon } from './lakePolygons';
-import { classifyDetectedRoute, lakeFeaturesOf, type RouteWaterClass } from './waterClassification';
+import { classifyDetectedRoute, rowedWaterFeaturesOf, type RouteWaterClass } from './waterClassification';
 
 export interface RouteDetectionInput {
   coordinates: Coordinate[];
@@ -42,7 +42,7 @@ export const runRouteDetection = ({ coordinates, elements, coastlineBounds }: Ro
   const { samples, summary } = detectRoute(coordinates, mask, { landAt: (point) => landAt(land, point) });
   const detected = classifyDetectedRoute(samples, mask, elements);
   const lakes = LAKE_ROUTES.has(detected.waterBodyType)
-    ? lakePolygonsFor(lakeFeaturesOf(samples, mask, elements), coastlineBounds)
+    ? lakePolygonsFor(rowedWaterFeaturesOf(samples, mask), coastlineBounds)
     : [];
   return { samples, summary, detected, lakes };
 };

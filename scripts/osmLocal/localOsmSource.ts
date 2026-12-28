@@ -58,6 +58,40 @@ export const OSM_FILTER_EXPRESSIONS: readonly string[] = [
   'w/barrier=hedge',
 ];
 
+/** Every gate point of a rownative course file; empty when it cannot be read. */
+export const courseGatePoints = (raw: string): { lat: number; lng: number }[] => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const polygons = (parsed as { polygons?: unknown } | null)?.polygons;
+  if (!Array.isArray(polygons)) return [];
+  const out: { lat: number; lng: number }[] = [];
+  for (const polygon of polygons) {
+    const points = (polygon as { points?: unknown } | null)?.points;
+    if (!Array.isArray(points)) continue;
+    for (const p of points) {
+      const { lat, lon } = (p ?? {}) as { lat?: unknown; lon?: unknown };
+      if (typeof lat === 'number' && typeof lon === 'number') out.push({ lat, lng: lon });
+    }
+  }
+  return out;
+};
+
+/** The box around a course's points, widened by `marginM` on every side. */
+export const courseBounds = (points: readonly { lat: number; lng: number }[], marginM: number): Bounds =>
+  expandBounds(
+    {
+      south: Math.min(...points.map((p) => p.lat)),
+      west: Math.min(...points.map((p) => p.lng)),
+      north: Math.max(...points.map((p) => p.lat)),
+      east: Math.max(...points.map((p) => p.lng)),
+    },
+    marginM,
+  );
+
 /** How far past the box a query reaches the loaded area extends, so the next queries of the course fit in it. */
 export const LOCAL_AREA_MARGIN_M = 3000;
 
@@ -145,6 +179,16 @@ export class LocalOsmSource {
       cacheDir: options.cacheDir,
     };
     mkdirSync(this.#options.cacheDir, { recursive: true });
+  }
+
+  /**
+   * Load the area around a course before its first query, and name the
+   * region it came from. Course 179's waterway walk was Scotland's first
+   * query: its 180 s budget ran out on the 582 s download and the course
+   * baked as a straight gate chain. Throws `LocalOsmError`.
+   */
+  async prepare(bounds: Bounds): Promise<string> {
+    return (await this.#areaCovering(bounds)).region;
   }
 
   /** Answer one Overpass query from the extracts. Throws `UnsupportedOverpassQuery` or `LocalOsmError`. */

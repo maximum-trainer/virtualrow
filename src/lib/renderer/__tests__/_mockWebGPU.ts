@@ -68,10 +68,16 @@ export interface MockGPULog {
   shaderModules: { label: string; code: string }[];
   /** #731 — render passes that resolve a colour attachment, by label. */
   resolvingPasses: string[];
+  /** `taa` — texture-to-texture copies encoded. */
+  textureCopies: number;
   /** #1599 — every render pipeline descriptor, as passed. */
   renderPipelineDescriptors: GPURenderPipelineDescriptor[];
   /** #1599 — every bind group: its label, the group index of its auto layout and its binding numbers. */
   bindGroups: { label: string; group: number; bindings: number[] }[];
+  /** #1658 — render passes whose colour attachment is a canvas view from a
+   *  context configured with another device (Chrome: "cannot be used with
+   *  [Device]"). Only views tagged `__device` by a test canvas count. */
+  crossDeviceAttachments: string[];
 }
 
 export interface MockDevice extends GPUDevice {
@@ -94,8 +100,10 @@ export const makeMockDevice = (): MockDevice => {
     pipelineSampleCounts: [],
     shaderModules: [],
     resolvingPasses: [],
+    textureCopies: 0,
     renderPipelineDescriptors: [],
     bindGroups: [],
+    crossDeviceAttachments: [],
   };
 
   let resolveLost: (reason: GPUDeviceLostInfo) => void = () => undefined;
@@ -168,11 +176,18 @@ export const makeMockDevice = (): MockDevice => {
     beginRenderPass: (desc: GPURenderPassDescriptor) => {
       const colours = [...(desc.colorAttachments ?? [])] as (GPURenderPassColorAttachment | null)[];
       if (colours.some((c) => c?.resolveTarget)) log.resolvingPasses.push((desc.label ?? 'pass') as string);
+      for (const c of colours) {
+        const owner = (c?.view as { __device?: unknown } | undefined)?.__device;
+        if (owner !== undefined && owner !== device) log.crossDeviceAttachments.push((desc.label ?? 'pass') as string);
+      }
       return makePass((desc.label ?? 'pass') as string);
     },
     beginComputePass: (desc?: GPUComputePassDescriptor) =>
       makeComputePassEncoder((desc?.label ?? 'compute') as string),
     copyBufferToBuffer: () => undefined,
+    copyTextureToTexture: () => {
+      log.textureCopies += 1;
+    },
     finish: () => ({} as GPUCommandBuffer),
     label: '',
   } as unknown as GPUCommandEncoder;

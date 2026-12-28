@@ -16,6 +16,7 @@
  * Kit frame: +X forward, +Y up, Z lateral, each part's origin at its joint
  * (see the `w03`..`w13` notes in `scripts/scenery_kit/tier_w.py`).
  */
+import { isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
 import type { RouteCurve, CurvePoint } from '../math/curve';
 import { mat4, type Mat4 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
@@ -89,12 +90,13 @@ export const FIGURE_DRAW_AHEAD_M = 160;
 export const FIGURE_DRAW_BEHIND_M = 60;
 
 /** Figures drawn at once, by tier: none below medium (FR3). */
-export const FIGURE_CAP_BY_TIER: Readonly<Record<string, number>> = {
+export const FIGURE_CAP_BY_TIER: Readonly<Record<PerformanceMode, number>> = {
   basic: 0,
   low: 0,
   medium: 12,
   high: 24,
   'extra-high': 32,
+  ultra: 32,
 };
 /** The start venue's people (FR7) drawn at once, at any tier. */
 export const VENUE_MAX_DRAWN = 8;
@@ -256,7 +258,7 @@ export interface FiguresSceneOptions {
 export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
   const { curve, totalMetres, towpathAt, placeOnBank } = opts;
   const lookup: TowpathLookup = towpathAt ?? (() => null);
-  const cap = Math.min(FIGURE_MAX_DRAWN, FIGURE_CAP_BY_TIER[opts.tier] ?? 0);
+  const cap = Math.min(FIGURE_MAX_DRAWN, isPerformanceMode(opts.tier) ? FIGURE_CAP_BY_TIER[opts.tier] : 0);
   const figures = cap > 0 && towpathAt ? planTowpathFigures(totalMetres, opts.routeKey, lookup) : [];
   const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const pool = new FigurePartPool();

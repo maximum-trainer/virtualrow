@@ -18,6 +18,13 @@
  * glTF reads as metal, becomes 0 below 0.5 and 1 above) and dielectric
  * roughness sits in [0.4, 1].
  *
+ * Kit models served from outside `scenery/` — the flag-gated variants under
+ * `backdrop/`, the building sets under `buildings/`, the card trees under
+ * `flora/tree-cards/` — get the same rules: their biome comes from the kit
+ * id, tree parts (`leaf:` / `bark:` / `trunk:`) keep their colours by role as
+ * tier-e's do, and every other colour more than ΔE 3 off its biome moves to
+ * the nearest colour the kit itself kept in this run.
+ *
  * Only the JSON chunk changes (no vertex moves), so a second run changes
  * nothing. Runs in `npm run build:assets` after the kit is regenerated, so a
  * fresh `build_scenery.py` output is snapped back onto the palette.
@@ -32,6 +39,8 @@ import { joinGlb, splitGlb } from './tag-leaf-materials.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENERY = path.join(ROOT, 'public', 'assets', 'scenery');
 const BOAT = path.join(ROOT, 'public', 'assets', 'boat');
+/** Kit models served from outside `scenery/`, held to their kit biome's rules. */
+export const KIT_VARIANT_ROOTS = ['backdrop', 'buildings', 'flora/tree-cards'].map((d) => path.join(ROOT, 'public', 'assets', d));
 
 export const MAX_SWATCHES = 24;
 export const DELTA_E = 3;
@@ -135,6 +144,32 @@ export const applyMaterialRules = (pbr) => {
   return changed;
 };
 
+/** The kit biome of a model by its id (`f46-…` → tier-f, `d-osm-…` → tier-d-osm), wherever it is served from; null for no kit id. */
+export const kitBiomeOf = (file) => {
+  const name = path.basename(file);
+  if (name.startsWith('d-osm-')) return 'tier-d-osm';
+  const tier = /^([a-g])\d{2}-/.exec(name)?.[1];
+  return tier ? `tier-${tier}` : null;
+};
+
+/** A tree part keeps its colour by role (Dan, 12-12): trees keep species colours wherever they live. */
+export const keepsColourByRole = (name) => typeof name === 'string' && /^(leaf|bark|trunk):/.test(name);
+
+/** `colour` as is when within ΔE 3 of a kit colour, else the nearest kit colour. Pure. */
+export const snapToKit = (colour, kit) => {
+  const lab = rgbLinearToLab(colour);
+  let best = null;
+  let bestDe = Infinity;
+  for (const k of kit) {
+    const de = deltaE76(lab, rgbLinearToLab(k));
+    if (de < bestDe) {
+      bestDe = de;
+      best = k;
+    }
+  }
+  return best === null || bestDe <= DELTA_E ? colour : [...best];
+};
+
 const walk = (dir) => {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).sort().flatMap((n) => {
@@ -195,6 +230,40 @@ const main = () => {
         }
       }
       if (biome !== 'boat' && applyMaterialRules(pbr)) changed = true;
+    }
+    if (!changed) continue;
+    written += 1;
+    if (!dryRun) fs.writeFileSync(file, joinGlb(json, rest));
+  }
+  // The colours each biome's kit kept, after its snap: the palette the cluster step reads next.
+  const kitColours = new Map();
+  for (const { biome, json } of docs) {
+    const list = kitColours.get(biome) ?? new Map();
+    for (const m of json.materials ?? []) {
+      const f = m.pbrMetallicRoughness?.baseColorFactor;
+      if (Array.isArray(f) && f.length >= 3) list.set(keyOf(f.slice(0, 3)), f.slice(0, 3).map((v) => Math.max(0, Math.min(1, v))));
+    }
+    kitColours.set(biome, list);
+  }
+  for (const file of KIT_VARIANT_ROOTS.flatMap(walk)) {
+    const biome = kitBiomeOf(file);
+    if (!biome) continue;
+    const { json, rest } = splitGlb(new Uint8Array(fs.readFileSync(file)));
+    const kit = [...(kitColours.get(biome)?.values() ?? [])];
+    let changed = false;
+    for (const m of json.materials ?? []) {
+      const pbr = m.pbrMetallicRoughness ?? (m.pbrMetallicRoughness = {});
+      const f = pbr.baseColorFactor;
+      if (!keepsColourByRole(m.name) && Array.isArray(f) && f.length >= 3) {
+        const from = f.slice(0, 3).map((v) => Math.max(0, Math.min(1, v)));
+        const to = snapToKit(from, kit);
+        if (to !== from) {
+          console.log(`${path.relative(ROOT, file)} ${m.name ?? ''}: ΔE ${deltaE76(rgbLinearToLab(from), rgbLinearToLab(to)).toFixed(1)} onto ${biome}`);
+          pbr.baseColorFactor = [...to, f[3] ?? 1];
+          changed = true;
+        }
+      }
+      if (applyMaterialRules(pbr)) changed = true;
     }
     if (!changed) continue;
     written += 1;

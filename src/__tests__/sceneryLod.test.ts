@@ -32,6 +32,11 @@ describe('scenery LOD1 (#727 FR4)', () => {
     expect(scenery.filter(([, m]) => m.lod1).length).toBeGreaterThanOrEqual(45);
   });
 
+  it('lists an LOD1 for every bank-side figure part above 600 triangles (tri5: a figure drew ~7,700 at any distance)', () => {
+    const missing = scenery.filter(([id, m]) => /^w\d\d-figure-/.test(id) && m.triangles > 600 && !m.lod1).map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
   it('keeps each LOD1 at no more than 35% of its model\'s triangles', () => {
     for (const [id, m] of scenery) {
       if (!m.lod1) continue;

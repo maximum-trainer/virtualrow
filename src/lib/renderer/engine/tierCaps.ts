@@ -10,7 +10,8 @@
  *                     still *receive* via `sampleShadow`).
  */
 
-import { DEFAULT_TIER, KNOWN_TIERS, type PerformanceTier } from './shadowConfig';
+import { isPerformanceMode, tierBelow } from '../../domain/performanceTier';
+import { DEFAULT_TIER, type PerformanceTier } from './shadowConfig';
 import type { AntialiasMode } from './msaa';
 
 export interface BuildingTierCaps {
@@ -129,6 +130,12 @@ export interface BuildingTierCaps {
   polygonWaterMaxVertices: number;
   /** #1602 FR2 / D1 — blade-ripple height field cells a side (32 m patch); 0 = off (puddle decals stay). */
   rippleGridSize: number;
+  /**
+   * `water-spectrum` — texels a side of the summed wave tile: 256 (0.25 m)
+   * at high and up, 128 (0.5 m, still over two texels to the shortest wave)
+   * below.
+   */
+  waterSpectrumSize: number;
   /** #1601 FR1 — shoreline distance + canopy field texels a side; 0 = per-vertex distance only. */
   shoreFieldSize: number;
   /** #1600 FR1 / FR5 / D1 — the horizon panorama the water reflects (texels); 0 = sky only. Medium and up. */
@@ -152,6 +159,12 @@ export interface BuildingTierCaps {
   maxBuildingsPerKm: number;
   /** #765 FR3 / FR8 — `f47-skyline-strip` instances; none at `basic`. */
   maxSkylineInstances: number;
+  /**
+   * `regional-roofs` — how many of the climate's roof forms a route uses
+   * (`roofFormFor`): each form is more kit models (single homes, rows) to
+   * draw, 0.18 ms on Cambridge's phone shot for the full mix.
+   */
+  maxRoofForms: number;
   /** #765 FR4 / FR8 — landmark kit instances; none at `basic`. */
   maxLandmarks: number;
   /**
@@ -229,10 +242,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 0,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
     maxSkylineInstances: 0,
+    maxRoofForms: 1,
     maxLandmarks: 0,
     fleetCount: 0,
     castFleetShadows: false,
@@ -275,10 +290,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 0,
     panoramaHeight: 0,
     rippleGridSize: 0,
+    waterSpectrumSize: 128,
     shoreFieldSize: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
     maxSkylineInstances: 20,
+    maxRoofForms: 2,
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
@@ -321,10 +338,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 1024,
     panoramaHeight: 128,
     rippleGridSize: 128,
+    waterSpectrumSize: 128,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
     maxSkylineInstances: 40,
+    maxRoofForms: 2,
     maxLandmarks: 12,
     fleetCount: 4,
     castFleetShadows: true,
@@ -367,10 +386,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
     maxSkylineInstances: 60,
+    maxRoofForms: Infinity,
     maxLandmarks: 20,
     fleetCount: 6,
     castFleetShadows: true,
@@ -413,10 +434,12 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     panoramaWidth: 2048,
     panoramaHeight: 256,
     rippleGridSize: 256,
+    waterSpectrumSize: 256,
     shoreFieldSize: 1024,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
     maxSkylineInstances: 80,
+    maxRoofForms: Infinity,
     maxLandmarks: 30,
     fleetCount: 8,
     castFleetShadows: true,
@@ -427,14 +450,62 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxBackingPixels: 8_300_000,
     antialias: 'msaa+fxaa',
   },
+  // The top tier for a desktop GPU with room to spare (#1650 follow-up):
+  // extra-high's features, drawn further, denser and sharper.
+  ultra: {
+    drawBuildings: true,
+    drawClouds: true,
+    castBuildingShadows: true,
+    drawBuildingGrime: true,
+    drawBuildingNormals: true,
+    drawCrew: true,
+    castCharacterShadows: true,
+    castFloraShadows: true,
+    castSceneryShadows: true,
+    drawBloom: true,
+    drawVignette: true,
+    drawLut: true,
+    drawSsao: true,
+    drawDof: true,
+    drawSceneryHq: true,
+    farTreeMetres: 3000,
+    shadowSceneryHq: true,
+    drawAutoExposure: true,
+    drawChromaticAberration: false,
+    drawRainOverlay: true,
+    drawWakeParticles: true,
+    drawOarSplash: true,
+    drawRecoveryDrips: true,
+    drawWaterWake: true,
+    drawWaterGlitter: true,
+    drawWaterSsr: true,
+    drawSkyModel: true,
+    polygonWaterMaxVertices: 8192,
+    panoramaWidth: 4096,
+    panoramaHeight: 512,
+    rippleGridSize: 256,
+    waterSpectrumSize: 256,
+    shoreFieldSize: 1024,
+    maxBuildingsPerSegment: 96,
+    maxBuildingsPerKm: 1920,
+    maxSkylineInstances: 100,
+    maxRoofForms: Infinity,
+    maxLandmarks: 40,
+    fleetCount: 8,
+    castFleetShadows: true,
+    extraGhostCount: 2,
+    drawShadows: true,
+    leanPasses: false,
+    maxPixelRatio: 2.5,
+    maxBackingPixels: 14_800_000,
+    antialias: 'msaa+fxaa',
+  },
 };
 
-export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => {
-  if (tier && (KNOWN_TIERS as readonly string[]).includes(tier)) {
-    return CAPS[tier as PerformanceTier];
-  }
-  return CAPS[DEFAULT_TIER];
-};
+/** #1149 — the tier a scene draws at: a known tier as given, else the default. */
+export const resolvedTier = (tier: string | undefined): PerformanceTier => (isPerformanceMode(tier) ? tier : DEFAULT_TIER);
+
+export const tierCapsFor = (tier: string | undefined): BuildingTierCaps => CAPS[resolvedTier(tier)];
 
 /**
  * #732: chromatic aberration is off at every tier; a reviewer turns it on
@@ -449,11 +520,5 @@ export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChr
  * #1187 — whether there is a tier below this one for the GPU governor to ask the
  * next row for. An unknown tier reads as the default, as {@link tierCapsFor} does.
  */
-/** #1149 — the tier a scene draws at: a known tier as given, else the default. */
-export const resolvedTier = (tier: string | undefined): PerformanceTier =>
-  tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier) ? (tier as PerformanceTier) : DEFAULT_TIER;
+export const hasLowerTier = (tier: string | undefined): boolean => tierBelow(resolvedTier(tier)) !== null;
 
-export const hasLowerTier = (tier: string | undefined): boolean => {
-  const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
-  return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
-};

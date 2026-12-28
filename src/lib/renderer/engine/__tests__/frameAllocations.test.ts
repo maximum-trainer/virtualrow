@@ -79,8 +79,8 @@ const rowing = () => {
   };
 };
 
-const attachRowing = async (): Promise<Harness> => {
-  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing })) as unknown as Harness;
+const attachRowing = async (tier?: string): Promise<Harness> => {
+  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
   return renderer;
 };
@@ -114,6 +114,29 @@ describe('frame loop allocations (#736)', () => {
     renderer.dispose();
     // 660 frames plus a stack capture per Set: ~1.5 s alone, past the 5 s
     // default under the full parallel pre-push suite.
+  }, 30_000);
+
+  // The tier's graduated flags on (taa from medium): TAA reprojects every frame.
+  // The scene's clock is held to 60 fps: on the wall clock a loaded machine
+  // rows the boat far enough in 180 frames to bring a fleet scull into view,
+  // whose instance is made once, lazily, inside the measured frames.
+  it('a steady-state frame at medium builds no matrices either', async () => {
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    try {
+      const renderer = await attachRowing('medium');
+      const frame = () => {
+        clock += 1000 / 60;
+        renderer._frameOnce();
+      };
+      for (let i = 0; i < 60; i += 1) frame();
+      counts.mat4 = 0;
+      for (let i = 0; i < 120; i += 1) frame();
+      expect(counts.mat4).toBe(0);
+      renderer.dispose();
+    } finally {
+      now.mockRestore();
+    }
   }, 30_000);
 
   it('a steady-state frame builds no bind groups (#1149: 13 a frame in post-fx at low)', async () => {

@@ -26,6 +26,7 @@ import { BASIN_BUOY_OFFSET_M, BASIN_TURN_RADIUS_M, type BasinTurnSize } from '..
 import { basinTurnLength, basinTurnPoseAt } from '../plan/basinTurn';
 import { basinTraversalAt, type BasinTraversal } from '../plan/basinTraversal';
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
+import type { SurfacePoint } from '../plan/waterSwell';
 
 // 20 cm above the water line (water surface sits at WATER_SURFACE_Y = −0.1).
 // The GLB scull's local origin is authored at hull-waterline, so lifting
@@ -33,6 +34,36 @@ import { WATER_SURFACE_Y } from '../plan/waterStrip';
 // however the waves jostle — a shell that dips into its own waterline
 // reads as sinking from the chase camera.
 const BOAT_HEIGHT_Y = 0.2;
+/**
+ * `boat-waterline` — where the boat floats on the drawn water instead (the
+ * `surface` option), its waterline origin sits this far above the surface:
+ * the shell's bottom (local −0.11 m) on the water, with room for the
+ * stroke's trim to dip the stern, and the blades, posed for the old 20 cm
+ * lift, 8 cm lower.
+ */
+export const HULL_SIT_M = 0.12;
+/** Metres from the middle to where the hull rests on the water, bow and stern. */
+export const HULL_REST_M = 3.5;
+
+/**
+ * Where a hull heading `heading` at (x, z) rests on `surface`: its height
+ * (the middle weighted twice with bow and stern) and its slope bow-up, or
+ * null where any of the three is off the water.
+ */
+export const hullOnSurface = (
+  surface: (x: number, z: number) => SurfacePoint | null,
+  x: number,
+  z: number,
+  heading: number,
+): { y: number; slope: number } | null => {
+  const fx = Math.sin(heading) * HULL_REST_M;
+  const fz = Math.cos(heading) * HULL_REST_M;
+  const mid = surface(x, z);
+  const bow = surface(x + fx, z + fz);
+  const stern = surface(x - fx, z - fz);
+  if (!mid || !bow || !stern) return null;
+  return { y: (bow.y + 2 * mid.y + stern.y) / 4, slope: (bow.y - stern.y) / (2 * HULL_REST_M) };
+};
 
 export interface PlacementState {
   modelMatrix: Mat4;
@@ -138,6 +169,11 @@ export const placeBoat = (
     /** #1183 FR6 — the turn that fits the route's basins (`basinTurnFor`). */
     basinTurn?: BasinTurnSize;
     motion?: BoatMotion;
+    /**
+     * `boat-waterline` — the drawn water at scene (x, z) (`createStripSurface`).
+     * The hull sits on it, pitched and rolled to its slope; null keeps the lift.
+     */
+    surface?: ((x: number, z: number) => SurfacePoint | null) | undefined;
   } = {},
 ): PlacementState => {
   if (!curve || !frame) {
@@ -291,17 +327,29 @@ export const placeBoat = (
   // surge should still move the boat forward from the rower's view.
   const surgeX = tx * surgeMetres * direction;
   const surgeZ = tz * surgeMetres * direction;
-  mat4FromRotationY(rotY, yaw + yawDelta);
+  const boatX = worldX! + px + surgeX;
+  const boatZ = worldZ! + pz + surgeZ;
+  const heading = yaw + yawDelta;
+  // The hull rests on the surface at bow, middle and stern: the drawn
+  // water bends along the strip's triangle edges, and one of them runs down
+  // the middle of the river, so the slope at the middle alone left an end
+  // under water. Bow up = a negative turn about local x. No roll: the
+  // sculler keeps the boat level, and rolling a 3 m oar span buried a blade.
+  const floatOn = options.surface ? hullOnSurface(options.surface, boatX, boatZ, heading) : null;
+  const surfacePitch = floatOn ? -Math.atan(floatOn.slope) : 0;
+  mat4FromRotationY(rotY, heading);
   mat4FromRotationZ(rotZ, baseRoll + addRoll);
-  if (applyMotion) {
-    mat4FromRotationX(rotX, pitchTotal);
+  if (applyMotion || floatOn) {
+    mat4FromRotationX(rotX, pitchTotal + surfacePitch);
     mat4Multiply(rotYZ, rotY, rotZ);
     mat4Multiply(rot, rotYZ, rotX);
   } else {
     mat4Multiply(rot, rotY, rotZ);
   }
-  const translateY = onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1]! + BOAT_HEIGHT_Y;
-  makeTranslation(trans, worldX! + px + surgeX, translateY, worldZ! + pz + surgeZ);
+  const translateY = floatOn
+    ? floatOn.y + HULL_SIT_M
+    : onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1]! + BOAT_HEIGHT_Y;
+  makeTranslation(trans, boatX, translateY, boatZ);
   mat4Multiply(out.modelMatrix, trans, rot);
 
   out.progress = progress;

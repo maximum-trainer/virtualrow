@@ -5,11 +5,17 @@ import {
   rampGradientFor,
   resolveDeckHeights,
   rampFootprint,
+  embankmentScrub,
+  SCRUB_MODELS,
+  SCRUB_GROW,
+  SCRUB_SPACING_METRES,
+  HEDGE_MODEL,
   RAMP_GRADIENT,
   type RampWorld,
   type RampSpan,
 } from '../bridgeRamps';
 import type { BridgeSpanProfile } from '../bridgeSpan';
+import { regionalTreeIds } from '../treeClimate';
 
 /** A straight river along world Z, racing line at x = 0, banks at ±halfWidth. */
 const river = (halfWidth = 20, relief = 0, water?: (x: number, z: number) => boolean): RampWorld => ({
@@ -264,6 +270,139 @@ describe('#1323 property: every ramp is continuous with its deck and descends mo
         },
       ),
       { numRuns: 60 },
+    );
+  });
+});
+
+// `regional-hedgerows` — the scrub's trees are the region's, as the banks' are.
+describe('regional-hedgerows: the embankment trees by climate', () => {
+  const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
+  const onWater = (x: number) => Math.abs(x) < 20;
+
+  it('keeps the birch where the English oak is native, and without a climate', () => {
+    const plain = embankmentScrub(plans, onWater);
+    for (const climate of ['oceanic', 'continental', 'na-east'] as const) {
+      expect(embankmentScrub(plans, onWater, climate)).toEqual(plain);
+    }
+    expect(plain.some((h) => h.id === 'e06-white-birch')).toBe(true);
+  });
+
+  it('plants the same places and scrub, its trees swapped for the region\'s', () => {
+    const plain = embankmentScrub(plans, onWater);
+    const med = embankmentScrub(plans, onWater, 'mediterranean');
+    expect(med.map((h) => h.position)).toEqual(plain.map((h) => h.position));
+    const medIds = new Set(med.filter((h) => h.id !== HEDGE_MODEL).map((h) => h.id));
+    expect([...medIds].some((id) => id === 'e29-olive' || id === 'e28-mediterranean-stone-pine')).toBe(true);
+    expect(med.filter((h) => h.id === HEDGE_MODEL).length).toBe(plain.filter((h) => h.id === HEDGE_MODEL).length);
+  });
+
+  it('every tree it plants is the birch or one of the climate\'s own trees', () => {
+    for (const climate of ['boreal', 'mediterranean', 'australia', 'oceanic'] as const) {
+      const allowed = new Set([...SCRUB_MODELS, ...regionalTreeIds(SCRUB_MODELS, climate), ...regionalTreeIds(['e04-english-oak'], climate)]);
+      for (const h of embankmentScrub(plans, onWater, climate)) expect(allowed.has(h.id), h.id).toBe(true);
+    }
+  });
+});
+
+describe('RAMP_TURF_GAIN (ramp-turf)', () => {
+  it('turns the built embankment colour into the kit bank grass, in linear light', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { RAMP_TURF_GAIN } = await import('../bridgeRamps');
+    const glb = readFileSync('public/assets/scenery/tier-c/c26-ramp-embankment.glb');
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
+      materials: { pbrMetallicRoughness: { baseColorFactor: number[] } }[];
+    };
+    const authored = json.materials[0]!.pbrMetallicRoughness.baseColorFactor;
+    const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    const grass = [0x5e, 0x8a, 0x46].map(lin);
+    for (let c = 0; c < 3; c += 1) expect(authored[c]! * RAMP_TURF_GAIN[c]!).toBeCloseTo(grass[c]!, 3);
+  });
+});
+
+describe('regrassColours (ramp-turf)', () => {
+  it('regrasses the algae-green turf and leaves any other material, such as a stone wing wall, as authored', async () => {
+    const { regrassColours, RAMP_TURF_GAIN } = await import('../bridgeRamps');
+    const lin = (c: number): number => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    const algae = [0x4a, 0x5e, 0x3e].map(lin);
+    const stone = [0.3, 0.25, 0.2];
+    const out = regrassColours(new Float32Array([...algae, 1, ...stone, 1]));
+    for (let c = 0; c < 3; c += 1) expect(out[c]!).toBeCloseTo(algae[c]! * RAMP_TURF_GAIN[c]!, 6);
+    expect([...out.slice(4, 8)].map((v) => +v.toFixed(6))).toEqual([...stone, 1].map((v) => +v.toFixed(6)));
+    expect(out[3]).toBe(1);
+  });
+});
+
+describe('embankment-scrub: scrub over the tall upper slope by the bridge', () => {
+  const plans = planBridgeRamps([span({ carriage: 'road' })], river(), spans());
+  const onWater = (x: number) => Math.abs(x) < 20;
+  const scrub = embankmentScrub(plans, onWater);
+  const embankments = plans.flatMap((p) => p.pieces.filter((q) => q.role === 'embankment'));
+  const local = (piece: (typeof embankments)[number], x: number, z: number) => {
+    const ux = Math.cos(piece.rotationY);
+    const uz = -Math.sin(piece.rotationY);
+    const dx = x - piece.position[0];
+    const dz = z - piece.position[2];
+    return { along: dx * ux + dz * uz, across: -dx * uz + dz * ux };
+  };
+  const pieceOf = (x: number, z: number) => embankments.find((q) => Math.abs(local(q, x, z).along) <= 5 * q.scaleX + 1e-6)!;
+  const downRamp = (piece: (typeof embankments)[number], along: number) => along / (10 * piece.scaleX) + 0.5;
+  const slopeHeight = (piece: (typeof embankments)[number], along: number, across: number) => {
+    const top = piece.position[1];
+    const ground = top - 6 * piece.scaleY;
+    const crest = 5 * piece.scaleZ;
+    const toe = 14 * piece.scaleZ - downRamp(piece, along) * 9 * piece.scaleZ;
+    const t = Math.min(1, Math.max(0, 1 - downRamp(piece, along) - (Math.abs(across) - crest) / (14 * piece.scaleZ - crest)));
+    void toe;
+    return ground + t * (top - ground);
+  };
+
+  it('plants two rows on both sides of the half of each wedge by the bridge, about one plant a spacing', () => {
+    for (const piece of embankments) {
+      const mine = scrub.filter((h) => pieceOf(h.position[0], h.position[2]) === piece);
+      const expected = 2 * 2 * Math.floor((10 * piece.scaleX) / 2 / SCRUB_SPACING_METRES);
+      expect(mine.length).toBeGreaterThanOrEqual(expected * 0.6);
+      expect(mine.length).toBeLessThanOrEqual(expected * 1.4 + 2);
+      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across > 0)).toBe(true);
+      expect(mine.some((h) => local(piece, h.position[0], h.position[2]).across < 0)).toBe(true);
+    }
+  });
+
+  it('grows on the mid and upper slope, between the crest and the hedgerow\'s toe row, where the wedge is tall, at the slope\'s height', () => {
+    expect(scrub.length).toBeGreaterThan(0);
+    for (const h of scrub) {
+      expect(SCRUB_MODELS).toContain(h.id);
+      const piece = pieceOf(h.position[0], h.position[2]);
+      const { along, across: signed } = local(piece, h.position[0], h.position[2]);
+      const down = downRamp(piece, along);
+      expect(down).toBeLessThanOrEqual(0.5 + 1e-6);
+      const crest = 5 * piece.scaleZ;
+      const toe = 14 * piece.scaleZ - down * 9 * piece.scaleZ;
+      const across = Math.abs(signed);
+      // Off the road on the crest, and up off the toe, where the hedgerow grows.
+      expect(across).toBeGreaterThan(crest + 0.5 - 1e-6);
+      expect(across).toBeLessThanOrEqual(crest + (toe - crest) * 0.7 + 1e-6);
+      expect(h.position[1]).toBeCloseTo(slopeHeight(piece, along, across), 6);
+      expect(h.scale).toBeGreaterThan(0.35 * SCRUB_GROW);
+      expect(h.scale).toBeLessThan(1.45 * SCRUB_GROW);
+    }
+  });
+
+  it('is mostly scrub, with a birch now and then', () => {
+    const trees = scrub.filter((h) => h.id !== HEDGE_MODEL).length / scrub.length;
+    expect(trees).toBeGreaterThan(0);
+    expect(trees).toBeLessThan(0.3);
+  });
+
+  it('keeps off the water, plants nothing without an embankment, and is the same every time', () => {
+    expect(scrub.every((h) => !onWater(h.position[0]))).toBe(true);
+    const noEmbankment = plans.map((p) => ({ ...p, pieces: p.pieces.filter((q) => q.role !== 'embankment') }));
+    expect(embankmentScrub(noEmbankment, onWater)).toEqual([]);
+    fc.assert(
+      fc.property(fc.double({ min: 3, max: 14, noNaN: true }), fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), (deck, rot) => {
+        const p = planBridgeRamps([span({ carriage: 'road', rotationY: rot })], river(), spans([deck, deck]));
+        expect(embankmentScrub(p, onWater)).toEqual(embankmentScrub(p, onWater));
+      }),
+      { numRuns: 20 },
     );
   });
 });

@@ -122,9 +122,13 @@ const sampleGhost = async (page: Page) => {
   // Hold the ride still so all three frames show the boat in one place,
   // and read its box only once it is held. Two draws after each toggle:
   // the page's composited frame can trail the canvas' last draw by one.
+  // Then two animation frames, so the compositor has presented that draw
+  // before the page screenshot: without them a slower frame left the mask
+  // grab one frame behind (2-90 ghost pixels for ~500, 2026-12-22).
   const settle = async () => {
     await forceRender(page);
     await forceRender(page);
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   };
   await page.evaluate(() => (window as W).__ROWER3D_HOLD_FRAME?.(true));
   await settle();

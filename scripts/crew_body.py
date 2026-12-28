@@ -55,6 +55,8 @@ STRIPE = "#F2F2F0"
 SKIN = "#C9A184"
 HAIR = "#2A2320"
 EYES = "#1B1512"
+# How far the eyes stand forward of their first setting, metres (see build_head).
+EYE_PROUD_M = 0.008
 SHOE = "#2A2A28"
 SOLE = "#D8D8D4"
 HAT_DEFAULT = "#1A1A1A"
@@ -363,9 +365,13 @@ def build_head(d, j):
         parts.append(oriented_ellipsoid(c + xs * (s * 0.076 * hk) - yu * 0.012 + zf * 0.002,
                                         (0.010, 0.020, 0.032), xs, zf, yu))
     head = premesh(compound(parts))
+    # The eyes sit 8 mm proud of where they were first set (0.081): there
+    # the cranium's front, ~0.092 at eye height, buried all but 1 % of them,
+    # so every rower had a blank face. 0.089 shows ~40 % of each, set into
+    # its socket under the brow (reports/gfx, crew eyes, 2026-12-22).
     eyes = []
     for s in (-1.0, 1.0):
-        eyes.append(oriented_ellipsoid(c + zf * 0.081 * hk + xs * (s * 0.030 * hk) - yu * 0.004,
+        eyes.append(oriented_ellipsoid(c + zf * (0.081 * hk + EYE_PROUD_M) + xs * (s * 0.030 * hk) - yu * 0.004,
                                        (0.011, 0.007, 0.006), xs, zf, yu))
     return head, premesh(compound(eyes), coarse=True)
 

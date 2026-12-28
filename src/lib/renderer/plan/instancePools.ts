@@ -31,7 +31,33 @@ export interface PoolBounds {
   cz: number;
   /** Radius enclosing every instance in the pool. */
   radius: number;
+  /**
+   * #870 FR3 — the xz box of the instances' centres. The GPU cull keeps an
+   * instance when its centre is within the draw distance in xz; with the box
+   * the CPU's pool test is the same, conservatively ({@link poolInRange}).
+   */
+  xzBox?: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
+
+/**
+ * Whether a pool can hold an instance the GPU cull keeps for range: with an
+ * `xzBox`, the xz distance from the camera to the box is within
+ * `maxDistance` (exact for one instance, never false when one is in range);
+ * without, the camera is within `maxDistance` + the sphere's radius. Pure.
+ */
+export const poolInRange = (bounds: PoolBounds, camX: number, camY: number, camZ: number, maxDistance: number): boolean => {
+  const box = bounds.xzBox;
+  if (box) {
+    const dx = Math.max(box.minX - camX, 0, camX - box.maxX);
+    const dz = Math.max(box.minZ - camZ, 0, camZ - box.maxZ);
+    return dx * dx + dz * dz <= maxDistance * maxDistance;
+  }
+  const reach = maxDistance + bounds.radius;
+  const dx = bounds.cx - camX;
+  const dy = bounds.cy - camY;
+  const dz = bounds.cz - camZ;
+  return dx * dx + dy * dy + dz * dz <= reach * reach;
+};
 
 export interface PoolInput {
   kind: SceneryKind;
@@ -53,6 +79,18 @@ export interface PoolInput {
   metadata?: Uint32Array;
   bounds: PoolBounds;
 }
+
+/**
+ * `sprite-trees-off` — the pools the scene draws: on the flag, the pre-kit
+ * sprite flora (the `foliage` pools: billboards past 120 m, reeds and rocks
+ * collapsed to nothing) is left out. It drew pale ghost lumps on the canal
+ * banks (course 277) and cost ~0.2 ms a frame for a few dozen sprites
+ * (reports/gfx/sk1); the kit trees and their far rungs stand there already.
+ */
+export const drawnScenePools = <P extends Pick<PoolInput, 'kind'>>(
+  pools: P[],
+  graphics: { readonly 'sprite-trees-off'?: boolean } | undefined,
+): P[] => (graphics?.['sprite-trees-off'] === true ? pools.filter((p) => p.kind !== 'foliage') : pools);
 
 export interface InstancePool {
   kind: SceneryKind;

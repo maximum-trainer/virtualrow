@@ -28,6 +28,9 @@ struct Frame {
 // shared default buffer, so z has no effect on unbaked kit rungs.
 // w (#1146 FR1): the water state's wind strength, 0..1, for the sway.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
+// `foliage-cards` — a leaf card's alpha test, and how much it sharpens per mip.
+const LEAF_CARD_CUTOFF: f32 = 0.5;
+const LEAF_CARD_MIP_SHARPEN: f32 = 0.3;
 // One record per instance (112 B, `SCENERY_INSTANCE_BYTES`). #1142 FR3 —
 // `paint.x` is a scull blade's pattern code (0 none), `paint.y` its base and
 // `paint.z` its accent colour, packed sRGB (`bladePattern.ts`). `tint.rgb` is
@@ -53,6 +56,40 @@ struct MeshParams {
   motion: vec4<f32>,
 };
 @group(1) @binding(2) var<uniform> meshParams: MeshParams;
+// `scenery-pbr` — a window pane: the room behind it (dark, faintly cool),
+// and the least share of the sky it reflects seen square-on.
+const GLASS_TINT = vec3<f32>(0.035, 0.042, 0.05);
+// `scenery-pbr` — gelcoat: a clear-coat's roughness, the dark river it
+// mirrors below the horizon, and how much of the sky it shows (at least a
+// sheen face-on, never all of it).
+const GLOSS_ROUGHNESS = 0.18;
+const GLOSS_WATER = vec3<f32>(0.05, 0.09, 0.09);
+const GLOSS_REFLECT_MIN = 0.06;
+const GLOSS_REFLECT_MAX = 0.8;
+// The kit's sentinel glass, `OSM_COM_GLAZE` #2048A8, reaches the shader as
+// its linear value (0.014, 0.065, 0.392): the loader passes baseColorFactor
+// through. The sRGB-valued test this replaced (b > 0.5) matched nothing, so
+// the dusk window glow never lit. The ratios keep FREMONT_BLUE (0.013,
+// 0.078, 0.254), the kit's next-bluest colour, out. Twin: isKitWindowColour.
+const WINDOW_MIN_B = 0.3;
+const WINDOW_B_OVER_G = 4.5;
+const WINDOW_B_OVER_R = 10.0;
+const GLASS_REFLECT_MIN = 0.3;
+// `town-furniture` — a lit lantern's colour and its strength against the dusk glow.
+const LAMP_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.82, 0.5);
+const LAMP_GLOW: f32 = 1.6;
+// The dusk glow by room: the cell size, metres, and the share lit.
+const ROOM_M = 3.0;
+const ROOMS_LIT = 0.4;
+// `glass-variety` — by day each pane reflects its own share of the sky (a
+// sash ajar, a pane not quite plumb), and about one in five shows drawn
+// blinds, pale and dull, so a facade is not one sheet of sky. A pane is
+// told apart by the id the decoder gave it (`markWindowPanes`, uv.x) and
+// the building by its seed, so no pane is split and no two copies match.
+const GLASS_REFLECT_SPREAD = 0.45;
+const GLASS_BLINDS = 0.2;
+const GLASS_BLIND_TINT = vec3<f32>(0.30, 0.28, 0.25);
+const GLASS_BLIND_REFLECT = 0.35;
 // #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
 // a vertex samples it where its `uv.z` is 1.
 @group(1) @binding(3) var albedoTex: texture_2d<f32>;
@@ -69,7 +106,9 @@ struct VsIn {
 };
 
 struct VsOut {
-  @builtin(position) clip: vec4<f32>,
+  // `foliage-cards` — invariant, so the cut-out pre-pass and the lit pass
+  // (depth test `equal`) land on the very same depth.
+  @builtin(position) @invariant clip: vec4<f32>,
   @location(0) worldNormal: vec3<f32>,
   @location(1) worldDist: f32,
   @location(2) color: vec4<f32>,
@@ -91,7 +130,8 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let seed = treeSeed(foot.x, foot.z);
   // #1146 FR1 — crowns, reeds and flags sway in the wind. A leaf is a
   // vertex the decoder coded 2 (deciduous) or 3 (evergreen) in uv.z.
-  let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
+  // A `foliage-cards` leaf card is coded 6 or 7 (leaf code + 4).
+  let leafVertex = (in.uv.z > 1.5 && in.uv.z < 3.5) || in.uv.z > 5.5;
   let rest = model * vec4<f32>(in.position, 1.0);
   let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
   // #1323 — normals by the cofactor of the model's 3x3, not the model
@@ -122,21 +162,102 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   return out;
 }
 
+// The reveal and far-rung fades' screen door: interleaved gradient noise on
+// the pixel. Fixed, it is a checkerboard that TAA cannot soften (seen on the
+// far hills' edges, reports/gfx/surv12). `taa` shifts it every frame by the
+// projection's sub-pixel jitter (8 Halton phases, `engine/taa.ts`), so the
+// history averages it into a fade. Without TAA the jitter is 0 and the
+// pattern stays still: no flicker. Both passes see the same projection, so
+// the pre-pass and the lit pass cut the same pixels.
+fn ditherNoise(clip: vec2<f32>) -> f32 {
+  var px = floor(clip);
+  if (TEMPORAL_DITHER) {
+    px = px + floor(fract(frame.proj[2].xy * 4096.0) * 64.0);
+  }
+  return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+}
+
+// `foliage-cards` — every fragment the lit pass throws away outside
+// alpha-to-coverage: a winter twig gap, a card's cut-out, the reveal and
+// far-rung dithers. The pre-pass (`fs_cutout`) lays down depth by it,
+// `winter-bare` — the share of a winter crown's leaf cells kept near the
+// camera (the default keeps WINTER_LEAF_SHARE), and their shade: what is left
+// reads as dark twig clusters with the branches showing through. The fill
+// back to a solid twig haze with distance is unchanged.
+const WINTER_BARE_SHARE: f32 = 0.12;
+const WINTER_TWIG_SHADE: f32 = 0.55;
+fn winterCrownKept(p: vec3<f32>, dist: f32) -> bool {
+  if (!WINTER_BARE) { return winterLeafKept(p, dist); }
+  return winterCellHash(p) <= WINTER_BARE_SHARE + (1.0 - WINTER_BARE_SHARE) * smoothstep(WINTER_FILL_NEAR_M, WINTER_FILL_FAR_M, dist);
+}
+// so the lit pass can test `equal` and light each pixel once.
+fn cutAway(in: VsOut, alpha: f32, uvDx: vec2<f32>, uvDy: vec2<f32>) -> bool {
+  let card = in.uv.z > 5.5;
+  let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;
+  let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);
+  let season = u32(vegetation.x + 0.5);
+  if (leaf && season == 3u && !evergreen && !winterCrownKept(in.worldPos, in.worldDist)) {
+    return true;
+  }
+  if (card && !CARD_A2C) {
+    let mip = max(0.0, 0.5 * log2(max(dot(uvDx, uvDx), dot(uvDy, uvDy))));
+    if (alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF) {
+      return true;
+    }
+  }
+  let reveal = meshParams.reveal;
+  var revealA = select(clamp((frame.time - reveal.x) / reveal.y, 0.0, 1.0), 1.0, in.worldDist > reveal.z);
+  if (reveal.w > 0.0) {
+    revealA = min(revealA, clamp((reveal.w - in.worldDist) / (0.2 * reveal.w), 0.0, 1.0));
+  }
+  let fadeIn = meshParams.motion.yz;
+  let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
+  if (revealA < 1.0 || fadeInA < 1.0) {
+    let noise = ditherNoise(in.clip.xy);
+    if (noise >= revealA || (1.0 - noise) > fadeInA) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// `foliage-cards` — the depth-only pre-pass for meshes with leaf cards.
+@fragment
+fn fs_cutout(in: VsOut) -> @location(0) vec4<f32> {
+  let texelA = textureSample(albedoTex, albedoSampler, in.uv.xy);
+  let atlasTexels = vec2<f32>(textureDimensions(albedoTex));
+  let uvDx = dpdx(in.uv.xy) * atlasTexels;
+  let uvDy = dpdy(in.uv.xy) * atlasTexels;
+  if (cutAway(in, texelA.a, uvDx, uvDy)) {
+    discard;
+  }
+  return vec4<f32>(0.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
-  let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  let texelA = textureSample(albedoTex, albedoSampler, in.uv.xy);
+  let texel = texelA.rgb;
+  // `foliage-cards` — how many atlas texels this pixel covers, for the
+  // card's alpha test below (taken here, in uniform control flow).
+  let atlasTexels = vec2<f32>(textureDimensions(albedoTex));
+  let uvDx = dpdx(in.uv.xy) * atlasTexels;
+  let uvDy = dpdy(in.uv.xy) * atlasTexels;
+  let cardAlphaWidth = fwidth(texelA.a);
   // #1194 FR5 — world-space derivatives for the material atlas's
   // textureSampleGrad below, taken here in uniform control flow.
   let dWx = dpdx(in.worldPos);
   let dWy = dpdy(in.worldPos);
-  let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
+  // A leaf card (uv.z 6 deciduous, 7 evergreen) samples the leaf atlas too.
+  let card = in.uv.z > 5.5;
+  let textured = (in.uv.z > 0.5 && in.uv.z < 1.5) || card;
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
   // the species crown, nudged per tree, in the season.
-  let leaf = in.uv.z > 1.5 && in.uv.z < 3.5;
-  let evergreen = leaf && in.uv.z > 2.5;
+  let leaf = (in.uv.z > 1.5 && in.uv.z < 3.5) || card;
+  let evergreen = leaf && ((in.uv.z > 2.5 && in.uv.z < 3.5) || in.uv.z > 6.5);
   // #1142 FR3 — a scull blade (uv.z 4, uv.xy along / across the spoon)
   // wears its instance's club colours: base, accent and pattern.
   let paint = instances[in.instance].paint;
@@ -161,7 +282,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let roofCode = code / 32u;
     let nW = normalize(in.worldNormal);
     let up = nW.y > 0.6;
-    let glazing = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+    let glazing = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
     if (!glazing && (!up || roofCode > 0u)) {
       let tile = select((code % 32u) - 1u, roofCode - 1u, up);
       let sideX = abs(nW.x) > abs(nW.z);
@@ -177,15 +298,72 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       ddy.y = -ddy.y;
       let detail = textureSampleGrad(albedoTex, albedoSampler, kitAtlasUv(tile, uv), ddx / KIT_MATERIAL_GRID, ddy / KIT_MATERIAL_GRID).rgb;
       albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
+      // `kit-weathering` — the wear a wall shows past the atlas grain: rain
+      // streaks, patchy render, and a deck's formwork joints (no roof code).
+      if (KIT_WEATHERING && !up) {
+        albedo = albedo * kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u);
+      }
     }
   }
+  // `regional-buildings` — a kit house's wall (paint.z) and pitched roof
+  // (paint.y) in its region's colours, packed multipliers on the authored
+  // colour (`regionalBuildings.ts`). Glazing keeps its blue; a 0 lane keeps
+  // that surface as authored. Not a blade (uv.z 4) and not a plain kit
+  // model (paint.y and paint.z are 0 there).
+  if (paint.x < 0.5 && in.uv.z < 0.5 && (paint.y > 0.5 || paint.z > 0.5)) {
+    let upR = normalize(in.worldNormal).y > 0.6;
+    let glazingR = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
+    let lane = select(paint.z, paint.y, upR);
+    if (!glazingR && lane > 0.5) {
+      albedo = albedo * unpackRegionalMul(lane);
+    }
+  }
+  // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
+  // takes the bank's grass instead of one flat colour.
+  if (KIT_GRASS && !leaf && !textured && paint.w < 0.5 && paint.x < 0.5 && in.uv.z < 0.5 && isKitGrass(albedo)) {
+    albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);
+  }
+  // `ground-climate` — the bank's dry-climate straw (bank.wgsl) on the kit's
+  // green ground too, plain or photo-textured turf (a dike, a berm, a
+  // margin), not leaves or buildings. The dryness rides in the season's
+  // fraction (sceneryMesh.ts).
+  if (GROUND_CLIMATE && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+    let kitDryness = fract(vegetation.x) / 0.4;
+    // Straw at the grass's own brightness, as the bank's climateDry.
+    let straw = vec3<f32>(0.58, 0.5, 0.3);
+    let grassL = dot(albedo, vec3<f32>(0.2126, 0.7152, 0.0722));
+    albedo = mix(albedo, straw * (grassL / dot(straw, vec3<f32>(0.2126, 0.7152, 0.0722))), kitDryness);
+  }
   let season = u32(vegetation.x + 0.5);
+  // `kit-ground-season` — the kit's grass follows the season as the bank's
+  // ground does (bank.wgsl), not summer-green beside a winter-grey bank.
+  if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+    albedo = seasonalGround(albedo, season);
+  }
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
+    if (WINTER_BARE && season == 3u && !evergreen) { albedo = albedo * WINTER_TWIG_SHADE; }
     // Winter thins a deciduous crown to twig clusters. #1185: by world-space
     // cell, not per screen pixel (which drew a dotted screen door), filling
     // back to a twig haze with distance.
-    if (season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+    if (season == 3u && !evergreen && !winterCrownKept(in.worldPos, in.worldDist)) {
+      discard;
+    }
+  }
+  // `foliage-cards` — cut the leaf cluster out of its card. Box mips average
+  // the alpha away, thinning a far crown to nothing; sharpening it by the mip
+  // level keeps the crown's coverage at every distance.
+  // With MSAA (`CARD_A2C`) the edge becomes coverage, a pixel wide.
+  var cardCoverage = 1.0;
+  if (card) {
+    let mip = max(0.0, 0.5 * log2(max(dot(uvDx, uvDx), dot(uvDy, uvDy))));
+    let cardAlpha = texelA.a * (1.0 + mip * LEAF_CARD_MIP_SHARPEN);
+    if (CARD_A2C) {
+      cardCoverage = clamp((cardAlpha - LEAF_CARD_CUTOFF) / max(cardAlphaWidth, 1e-4) + 0.5, 0.0, 1.0);
+      if (cardCoverage <= 0.0) {
+        discard;
+      }
+    } else if (cardAlpha < LEAF_CARD_CUTOFF) {
       discard;
     }
   }
@@ -206,8 +384,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let fadeIn = meshParams.motion.yz;
   let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
   if (revealA < 1.0 || fadeInA < 1.0) {
-    let px = floor(in.clip.xy);
-    let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+    let noise = ditherNoise(in.clip.xy);
     if (noise >= revealA || (1.0 - noise) > fadeInA) {
       discard;
     }
@@ -229,10 +406,34 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #1040 FR1 — fold the baked AO in before the shading is used. An
   // unbaked kit rung reads 1.0 from the shared default buffer and
   // `mix(1, 1, k) == 1`, so nothing changes until the kit is re-baked.
-  let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
+  // `canopy-depth` — a leaf squares its AO, so the inside of a crown
+  // reads as shade under the lit shell, as in photographs of trees.
+  let aoRaw = clamp(in.ao, 0.0, 1.0);
+  let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);
+  let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));
   // #1185 — a crown passes light: its own shadow and the ground-facing
   // ambient are softened, with a floor (`foliageShade`).
-  let shade = select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf) * aoMul;
+  // `sky-ibl` (docs/graphics-roadmap.md): the kit takes the conditions' sun
+  // and ambient like the bank does (`lighting.*` are tints, 1 at midday), and
+  // a side face takes the hue of the sky it faces, so a low sun warms the
+  // faces turned to it and cools the rest. Off, the fixed midday light.
+  var sunTint = vec3<f32>(1.0);
+  var ambientLit = ambient;
+  var sunVis = sunLit;
+  if (SKY_IBL) {
+    sunTint = lighting.sun.rgb;
+    if (lighting.sun.w < 1.0) {
+      sunVis = mix(1.0, sunLit, lighting.sun.w);
+    }
+    let lum = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let facing = skyColourToward(normalize(vec3<f32>(n.x, 0.15, n.z) + vec3<f32>(1e-4, 0.0, 0.0)));
+    let overhead = skyColourToward(vec3<f32>(0.0, 1.0, 0.0));
+    let hue = (facing / max(dot(facing, lum), 1e-3)) / max(overhead / max(dot(overhead, lum), 1e-3), vec3<f32>(1e-3));
+    let side = 1.0 - abs(n.y);
+    ambientLit = ambient * lighting.ambient.rgb * mix(vec3<f32>(1.0), clamp(hue, vec3<f32>(0.6), vec3<f32>(1.6)), 0.45 * side);
+  }
+  let leafShade = foliageShade(n.y, halfLambert, sunVis) * select(vec3<f32>(1.0), mix(lighting.ambient.rgb, sunTint, halfLambert * sunVis), SKY_IBL);
+  let shade = select(ambientLit + halfLambert * halfLambert * 0.75 * sunVis * sunTint, leafShade, leaf) * aoMul;
   let inst = instances[in.instance];
   var lit = albedo * shade;
   // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel
@@ -243,14 +444,68 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // overlay or per-building hue jitter: those were a procedural answer to
   // the extrusion-pass's abstract geometry; the authored kit ships them
   // in the GLB's materials.
-  let isWindow = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+  let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;
+  // `scenery-pbr` — glass reflects the sky it faces (Schlick Fresnel, a
+  // floor so a pane seen square-on still reads as glass), before the dusk
+  // glow is added over it.
+  let v = normalize(in.toCamera);
+  let nDotV = max(dot(n, v), 1e-3);
+  // `scenery-pbr` — a scull hull's gelcoat (uv.z -1): it mirrors the sky,
+  // or the water below the horizon, by Schlick Fresnel, so the white shell
+  // takes the day's colours along its flanks instead of reading as paper.
+  let gloss = in.uv.z < -0.5;
+  if (SCENERY_PBR && gloss) {
+    let r = reflect(-v, n);
+    let env = select(skyColourToward(r), GLOSS_WATER, r.y < 0.0) * lighting.ambient.rgb;
+    let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
+    lit = mix(lit, env, clamp(GLOSS_REFLECT_MIN + fresnel, 0.0, GLOSS_REFLECT_MAX));
+  }
+  if (SCENERY_PBR && isWindow) {
+    let r = reflect(-v, n);
+    let env = select(skyColourToward(r) * lighting.ambient.rgb, vec3<f32>(0.16, 0.18, 0.17) * lighting.ambient.rgb, r.y < 0.0);
+    let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
+    // The sentinel blue only marks the glass: a pane is dark and nearly
+    // neutral (the room behind it), and what shows on it is mostly the
+    // sky it reflects. Saturated marker blue read as painted-on windows.
+    var pane = GLASS_TINT * shade;
+    var reflectK = clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95);
+    if (GLASS_VARIETY) {
+      let ph = fract(sin(in.uv.x * 91.7 + in.treeSeed * 37.3) * 43758.5453);
+      reflectK = reflectK * (1.0 - GLASS_REFLECT_SPREAD * fract(ph * 7.31));
+      if (ph < GLASS_BLINDS) {
+        pane = GLASS_BLIND_TINT * shade;
+        reflectK = reflectK * GLASS_BLIND_REFLECT;
+      }
+    }
+    lit = mix(pane, env, reflectK);
+  }
   if (isWindow) {
     let dusk = vegetation.y;
     // A warm candle-cream against the cool sentinel glass, scaled by the
     // hour's glow. Mixed over the shaded colour so a bright-moon afternoon
     // leaves the pane cool and only dusk lights it up.
     let warm = vec3<f32>(1.0, 0.85, 0.55);
-    lit = lit + warm * dusk * 0.55;
+    // `scenery-pbr` — rooms, not a building, light up: a 3 m cell of the
+    // facade is lit or dark by a hash (about two in five lit), at its own
+    // strength, so a block at dusk reads as lived in, not as one lamp.
+    var room = 1.0;
+    if (SCENERY_PBR) {
+      let cell = floor(in.worldPos / ROOM_M);
+      // `glass-variety`: by the pane, so a lit window is never half lit.
+      let h = select(
+        fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453),
+        fract(sin(in.uv.x * 53.1 + in.treeSeed * 19.7) * 24634.6345),
+        GLASS_VARIETY,
+      );
+      room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);
+    }
+    lit = lit + warm * dusk * 0.55 * room;
+  }
+  // `town-furniture` — a lamp post's lantern glass (the decoder codes it
+  // uv.z −1, `markLampGlass`) lights with the hour's window glow: dark at
+  // midday, a warm lamp at dusk. No other kit vertex carries a negative code.
+  if (in.uv.z < -0.5) {
+    lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;
   }
   // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
   // which turned the warm twig brown a blue-grey on the laptop.
@@ -259,8 +514,26 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.
     lit = shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH));
-    let nDotV = dot(n, normalize(in.toCamera));
-    lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(nDotV)) * shade;
+    let rimNDotV = dot(n, v);
+    lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(rimNDotV)) * shade;
+  }
+  // `scenery-pbr` — a GGX sun highlight (Smith-Schlick visibility, F0 0.04):
+  // matte kit surfaces (roughness 0.7) catch a soft sheen at a low sun,
+  // glass (0.08) a sharp glint. Crowns keep their own rim instead.
+  if (SCENERY_PBR && !leaf) {
+    let nDotL = max(dot(n, sun), 0.0);
+    if (nDotL > 0.0) {
+      let h = normalize(sun + v);
+      let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);
+      let a2 = rough * rough * rough * rough;
+      let nh = max(dot(n, h), 0.0);
+      let dd = nh * nh * (a2 - 1.0) + 1.0;
+      let distribution = a2 / (3.14159265 * dd * dd);
+      let k = rough * rough * 0.5;
+      let vis = 1.0 / ((nDotL * (1.0 - k) + k) * (nDotV * (1.0 - k) + k) * 4.0);
+      let fh = 0.04 + 0.96 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+      lit = lit + sunTint * min(distribution * vis * fh, 8.0) * nDotL * sunVis * 0.6 * aoMul;
+    }
   }
   // #728 FR2 / #713 D3a — per-instance tint. `flat` holds the tint's
   // brightness whatever the light, so the ghost reads the same at dusk
@@ -278,7 +551,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     inst.tint.a >= 0.0,
   );
   if (inst.fx.y > 0.0) {
-    let v = normalize(in.toCamera);
     let fresnel = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 4.0);
     col = col + vec3<f32>(0.55, 1.0, 0.25) * fresnel * inst.fx.y;
   }
@@ -300,8 +572,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (inst.fx.w < 0.0) {
     let strength = -inst.fx.w;
     let land = toSky * vec3<f32>(0.62, 0.68, 0.78) * (0.85 + 0.3 * halfLambert);
-    return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x);
+    return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x * cardCoverage);
   }
   let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));
-  return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x);
+  return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x * cardCoverage);
 }

@@ -20,6 +20,9 @@ describe('shadowConfigFor', () => {
       expect(cfg.cascades).toBeGreaterThanOrEqual(2);
       expect(cfg.cascades).toBeLessThanOrEqual(4);
       expect(cfg.atlasSize).toBeLessThanOrEqual(2048);
+      // The cascades sit side by side in one texture: it must fit WebGPU's
+      // default maxTextureDimension2D, or the shadow atlas is invalid.
+      expect(cfg.cascades * cfg.atlasSize).toBeLessThanOrEqual(8192);
     }
   });
 });

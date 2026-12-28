@@ -8,6 +8,7 @@
  * its IP; the Worker never stores one.
  */
 
+import type { PerformanceMode } from '../domain/performanceTier';
 import { readApiBaseUrl } from './apiBaseUrl';
 import { DEPLOY_ENV, type DeployEnv } from '../deployEnv';
 import {
@@ -16,7 +17,7 @@ import {
 } from './gameSessionTelemetryPreferenceStore';
 
 export type DeviceKind = 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown';
-export type Tier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
+export type Tier = PerformanceMode;
 export type Outcome = 'completed' | 'abandoned' | 'disconnected';
 /** #1612 — whether the rower was signed in when the row started. */
 export type Account = 'guest' | 'signed-in';

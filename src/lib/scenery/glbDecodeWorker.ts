@@ -12,11 +12,24 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { markLampGlass, markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { regrassColours } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
+import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
+
+/** `bark-natural` — the mean of the kit tree's bark texture, when it has one. */
+const barkMeanFor = (kitId: string): readonly [number, number, number] | undefined => {
+  const family = barkFamilyFor(kitId);
+  return family ? BARK_TEXTURE_MEAN[family] : undefined;
+};
 
 /** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
-export type SceneryLook = 'none' | 'vegetation' | 'tier-f';
+/** `vegetation-bark` is `vegetation` with the `bark-natural` flag's trunks. */
+/** `turf` is the `ramp-turf` flag's bridge embankment, regrassed. */
+export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | TierFLook | 'turf';
+/** The tier-F look, with `card-ground` and `card-core-shade` as they are set. */
+export type TierFLook = 'tier-f' | 'tier-f-ground' | 'tier-f-core' | 'tier-f-ground-core';
+const TIER_F_LOOKS: readonly string[] = ['tier-f', 'tier-f-ground', 'tier-f-core', 'tier-f-ground-core'];
 
 export interface GlbDecodeRequest {
   type: 'decode';
@@ -39,6 +52,8 @@ export interface GlbDecodeOk {
   baseColor: [number, number, number, number];
   /** #846 FR5 — vec3 per vertex (u, v, textured). */
   uvs: ArrayBufferLike;
+  /** #1040 FR1 — the baked per-vertex AO (1 = open); 1 everywhere a GLB has none. */
+  ao?: ArrayBufferLike;
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
 }
@@ -108,6 +123,8 @@ export const decodeSceneryGlb = async (
   colors: Float32Array;
   baseColor: [number, number, number, number];
   uvs: Float32Array;
+  /** #1040 FR1 — the baked per-vertex AO (1 = open). */
+  ao: Float32Array;
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
 }> => {
@@ -119,11 +136,18 @@ export const decodeSceneryGlb = async (
   // tier-e, stone/scree gets a milder TIER_F_ROCK_GAIN so the hills stop
   // reading as a blotchy, ACES-crushed halftone against the sky.
   const toned =
-    look === 'vegetation'
-      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles)
-      : look === 'tier-f'
-        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles)
+    look === 'vegetation' || look === 'vegetation-bark'
+      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
+      : look === 'turf'
+        ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
+        : TIER_F_LOOKS.includes(look)
+        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), look.includes('-ground'), look.endsWith('-core'))
         : { colors: merged.colors, uvs: merged.uvs };
+  // `glass-variety` — a building's panes each get an id the shader can hash
+  // (read only under the flag; vegetation and landscape have no glass).
+  if (look === 'none') markWindowPanes(merged);
+  // `town-furniture` — the lamp post's lantern glass lights at dusk.
+  if (kitBaseId(id) === 'f38-lamp-post') markLampGlass(merged.colors, toned.uvs);
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,
@@ -138,9 +162,43 @@ export const decodeSceneryGlb = async (
     colors,
     baseColor,
     uvs: toned.uvs,
+    ao: merged.ao,
     ...(merged.albedo ? { albedo: merged.albedo } : {}),
     ...(merged.normalMap ? { normalMap: merged.normalMap } : {}),
   };
+};
+
+/**
+ * The worker's reply to a decode, and the buffers it transfers (each once):
+ * every array the main thread rebuilds, the baked AO included (#1040 FR1 —
+ * it was merged and then left behind, so no kit AO ever reached the GPU).
+ */
+export const decodeOkPayload = (
+  requestId: number,
+  id: string,
+  decoded: Awaited<ReturnType<typeof decodeSceneryGlb>>,
+): { payload: GlbDecodeOk; transfers: ArrayBuffer[] } => {
+  const transfers: ArrayBuffer[] = [];
+  const add = (b: ArrayBufferLike): void => {
+    if (b instanceof ArrayBuffer && !transfers.includes(b)) transfers.push(b);
+  };
+  for (const a of [decoded.positions, decoded.normals, decoded.indices, decoded.colors, decoded.uvs, decoded.ao]) add(a.buffer);
+  const payload: GlbDecodeOk = {
+    type: 'ok',
+    requestId,
+    id,
+    positions: decoded.positions.buffer,
+    normals: decoded.normals.buffer,
+    indices: decoded.indices.buffer,
+    indicesIs32: decoded.indices instanceof Uint32Array,
+    colors: decoded.colors.buffer,
+    baseColor: decoded.baseColor,
+    uvs: decoded.uvs.buffer,
+    ao: decoded.ao.buffer,
+    ...(decoded.albedo ? { albedo: decoded.albedo } : {}),
+    ...(decoded.normalMap ? { normalMap: decoded.normalMap } : {}),
+  };
+  return { payload, transfers };
 };
 
 // The branch below runs only inside a Worker. Guard the registration so the
@@ -192,29 +250,7 @@ if (isWorkerScope && workerScope) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const bytes = new Uint8Array(await res.arrayBuffer());
         const decoded = await decodeSceneryGlb(bytes, req.look, req.id);
-        const transfers: ArrayBuffer[] = [
-          decoded.positions.buffer as ArrayBuffer,
-          decoded.normals.buffer as ArrayBuffer,
-          decoded.indices.buffer as ArrayBuffer,
-        ];
-        const colorBuf = decoded.colors.buffer as ArrayBuffer;
-        if (!transfers.includes(colorBuf)) transfers.push(colorBuf);
-        const uvBuf = decoded.uvs.buffer as ArrayBuffer;
-        if (!transfers.includes(uvBuf)) transfers.push(uvBuf);
-        const payload: GlbDecodeOk = {
-          type: 'ok',
-          requestId: req.requestId,
-          id: req.id,
-          positions: decoded.positions.buffer,
-          normals: decoded.normals.buffer,
-          indices: decoded.indices.buffer,
-          indicesIs32: decoded.indices instanceof Uint32Array,
-          colors: decoded.colors.buffer,
-          baseColor: decoded.baseColor,
-          uvs: decoded.uvs.buffer,
-          ...(decoded.albedo ? { albedo: decoded.albedo } : {}),
-          ...(decoded.normalMap ? { normalMap: decoded.normalMap } : {}),
-        };
+        const { payload, transfers } = decodeOkPayload(req.requestId, req.id, decoded);
         workerScope.postMessage(payload, transfers);
       } catch (err) {
         const payload: GlbDecodeErr = {
