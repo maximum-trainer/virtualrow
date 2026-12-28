@@ -9,9 +9,9 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 49 authored, 561 typed, 662 generic, 1106 missing.
+Totals: 50 authored, 561 typed, 662 generic, 1106 missing.
 
-Top-20 check (FR4): skipped until the weekly usage file has data.
+Top-20 check (FR4, weekly usage): no missing feature on a top course.
 
 | course | name | authored | typed | generic | missing |
 |---|---|---|---|---|---|
@@ -98,7 +98,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 146 | Thyro | 0 | 1 | 1 | 2 |
 | 147 | Thyro Andersom | 0 | 1 | 1 | 2 |
 | 149 | Thyro - Titanenbokaal | 1 | 0 | 0 | 0 |
-| 150 | Thyro Oefenbaantje | no bundle or no coverage yet | | | |
+| 150 | Thyro Oefenbaantje | 1 | 0 | 0 | 0 |
 | 153 | CharlesSkiff - Rev 4 | 3 | 10 | 21 | 2 |
 | 154 | Head of the Red | 0 | 0 | 1 | 0 |
 | 156 | Mini-HOTR | 0 | 0 | 1 | 0 |
@@ -111,14 +111,14 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 172 | Cambridge Cam courses - Cantabs Winter Head | 1 | 1 | 4 | 0 |
 | 173 | Cambridge Cam courses - H2H 1 | 1 | 0 | 1 | 0 |
 | 174 | Cambridge Cam courses - H2H 2 | 1 | 1 | 2 | 0 |
-| 175 | Stonehaven Return | no bundle or no coverage yet | | | |
-| 176 | Catterline Return | no bundle or no coverage yet | | | |
+| 175 | Stonehaven Return | 0 | 0 | 0 | 0 |
+| 176 | Catterline Return | 0 | 0 | 0 | 0 |
 | 177 | CCRC - Catterline to Stonehaven | 0 | 2 | 2 | 0 |
 | 178 | CCRC - Stonehaven to Catterline | 0 | 2 | 2 | 0 |
 | 179 | CCRC - Castle to Crane | 0 | 2 | 2 | 50 |
 | 180 | CCRC - Loch Ness - Ft Augustus | 0 | 0 | 0 | 0 |
-| 181 | CCRC - Stonehaven Return | no bundle or no coverage yet | | | |
-| 182 | CCRC - Catterline Return | no bundle or no coverage yet | | | |
+| 181 | CCRC - Stonehaven Return | 0 | 0 | 0 | 0 |
+| 182 | CCRC - Catterline Return | 0 | 0 | 0 | 0 |
 | 183 | Bush R. 2K - Bush R 2K | 0 | 0 | 0 | 0 |
 | 184 | Seekonk R HOTS Course | 0 | 0 | 5 | 11 |
 | 186 | Seekonk R Henderson to Stadium | 0 | 0 | 0 | 0 |
@@ -2064,6 +2064,12 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 27 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
+
+## 150 Thyro Oefenbaantje
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 203 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
 
 ## 153 CharlesSkiff - Rev 4
 
