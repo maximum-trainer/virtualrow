@@ -43,6 +43,8 @@
   import { startDecision } from '$lib/domain/devicePreferences';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import LoadTodaysWorkoutButton from '$lib/ui/LoadTodaysWorkoutButton.svelte';
+  import { heartRateProfileStore } from '$lib/adapters/heartRateProfileStore';
+  import { resolveZones } from '$lib/domain/heartRateZones';
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
@@ -350,6 +352,7 @@
               authService={services.authService}
               intervalsIcuWorkoutService={services.intervalsIcuWorkoutService}
               athleteId={auth.user.id}
+              hrZoneUpper={resolveZones(heartRateProfileStore.get())?.upper ?? null}
               onLoad={(workout) => session.currentWorkout.set(workout)}
             />
           {/if}
