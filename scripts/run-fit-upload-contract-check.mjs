@@ -34,6 +34,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 import { raceRowProblems } from './race-row-contract.mjs';
+import { probeTrainingPlanApi } from './intervals-plan-probe.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
@@ -219,6 +220,19 @@ async function main() {
   const athleteId = process.env.INTERVALS_ICU_TEST_ATHLETE_ID;
   if (!apiKey) throw new Error('INTERVALS_ICU_TEST_API_KEY is required when INTERVALS_ICU_CONTRACT_CHECK=1');
   if (!athleteId) throw new Error('INTERVALS_ICU_TEST_ATHLETE_ID is required when INTERVALS_ICU_CONTRACT_CHECK=1');
+
+  // #1674 — temporary API probe for training plans (logs only).
+  await probeTrainingPlanApi(async (method, path, body) => {
+    const response = await fetch(`${BASE_URL}/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`, {
+      method,
+      headers: { Authorization: basicAuthHeader(apiKey), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    const text = await response.text().catch(() => '');
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+    return { status: response.status, text, json };
+  }, (line) => console.log(line));
 
   const externalId = `virtualrow-contract-${Date.now()}`;
   let activityId = null;
