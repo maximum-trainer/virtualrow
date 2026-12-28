@@ -4,30 +4,30 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The project is GPL-3.0-or-later; anything attributed to someone else keeps
+ * The project is MIT-licensed; anything attributed to someone else keeps
  * its own licence and notice (LICENSES.md). These checks keep the licence file,
  * the package metadata and the vendored notices in step.
  */
 const ROOT = path.resolve(__dirname, '../..');
 const read = (file: string): string => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const SPDX = 'GPL-3.0-or-later';
+const SPDX = 'MIT';
 
 describe('project licence', () => {
-  it('ships the GNU GPL v3 text as LICENSE', () => {
+  it('ships the MIT licence text as LICENSE', () => {
     const text = read('LICENSE');
-    expect(text).toContain('GNU GENERAL PUBLIC LICENSE');
-    expect(text).toContain('Version 3, 29 June 2007');
-    expect(text).toContain('END OF TERMS AND CONDITIONS');
+    expect(text).toMatch(/^MIT License\n\nCopyright \(c\) \d{4}/);
+    expect(text).toContain('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND');
   });
 
-  it.each(['package.json', 'workers/api/package.json'])('declares %s as GPL-3.0-or-later', (file) => {
+  it.each(['package.json', 'workers/api/package.json'])('declares %s as MIT', (file) => {
     const pkg: unknown = JSON.parse(read(file));
     expect(pkg).toMatchObject({ license: SPDX });
   });
 
-  it('names the licence in the README and LICENSES.md', () => {
-    expect(read('README.md')).toContain(SPDX);
-    expect(read('LICENSES.md')).toContain(SPDX);
+  it('names the licence in the README and LICENSES.md, and nowhere says GPL', () => {
+    expect(read('README.md')).toContain('[MIT licence](./LICENSE)');
+    expect(read('LICENSES.md')).toContain('MIT licence');
+    expect(read('README.md') + read('LICENSES.md')).not.toMatch(/GPL/);
   });
 
   it.each([
