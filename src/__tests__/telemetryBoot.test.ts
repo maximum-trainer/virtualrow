@@ -121,6 +121,49 @@ describe('starting the telemetry log', () => {
     expect(after - before, 'a ResizeObserver loop warning was recorded as an error').toBe(0);
   });
 
+  it('ignores the Android WebView bridge error a host app throws into the page (#1690)', () => {
+    // An in-app browser on Android injects a Java object into the page and
+    // calls it through postMessage. Once the app tears that object down - the
+    // WebView is closing or navigating away - the next call throws "Java object
+    // is gone" into our window. Nothing in VirtualRow talks to a Java bridge, so
+    // it is the host app's fault and not ours to triage.
+    const before = readTelemetry().filter(
+      (e) => e.kind === 'error' || e.kind === 'unhandled-rejection',
+    ).length;
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'Uncaught Error: Error invoking postMessage: Java object is gone',
+      }),
+    );
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'Error: Java object is gone' }),
+    );
+    const rejection = new Event('unhandledrejection');
+    Object.defineProperty(rejection, 'reason', {
+      value: new Error('Error invoking postMessage: Java object is gone'),
+    });
+    window.dispatchEvent(rejection);
+    const after = readTelemetry().filter(
+      (e) => e.kind === 'error' || e.kind === 'unhandled-rejection',
+    ).length;
+
+    expect(after - before, 'the Java bridge error was recorded').toBe(0);
+  });
+
+  it('still records a postMessage failure of our own', () => {
+    // Only the Java bridge wording is filtered: a Worker postMessage that
+    // fails (a clone error, say) is a real fault in our code.
+    const before = readTelemetry().filter((e) => e.kind === 'error').length;
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: "Failed to execute 'postMessage' on 'Worker': could not be cloned.",
+      }),
+    );
+    const after = readTelemetry().filter((e) => e.kind === 'error').length;
+
+    expect(after - before, 'our own postMessage failure was dropped').toBe(1);
+  });
+
   it('does not open a second log over the first', () => {
     // The repeated calls above must not have wiped what was already recorded.
     expect(readTelemetry().filter((e) => e.kind === 'run-start').length).toBe(1);
