@@ -34,7 +34,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 import { raceRowProblems } from './race-row-contract.mjs';
-import { probeTrainingPlanApi } from './intervals-plan-probe.mjs';
+import { runPlanContract } from './intervals-plan-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
@@ -43,6 +43,7 @@ const CURVE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-force-
 const RITA_APPLICATION_ID = Buffer.from('89e861586d475c989d467d29437f27b9', 'hex');
 const RACE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.fit');
 const RACE_EXPECT = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.json');
+const PLAN_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/training-plan-targets.events.json');
 const WORKOUT_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/rv20-rate-cap-4x500.event.json');
 const BASE_URL = 'https://intervals.icu';
 
@@ -221,19 +222,6 @@ async function main() {
   if (!apiKey) throw new Error('INTERVALS_ICU_TEST_API_KEY is required when INTERVALS_ICU_CONTRACT_CHECK=1');
   if (!athleteId) throw new Error('INTERVALS_ICU_TEST_ATHLETE_ID is required when INTERVALS_ICU_CONTRACT_CHECK=1');
 
-  // #1674 — temporary API probe for training plans (logs only).
-  await probeTrainingPlanApi(async (method, path, body) => {
-    const response = await fetch(`${BASE_URL}/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`, {
-      method,
-      headers: { Authorization: basicAuthHeader(apiKey), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    });
-    const text = await response.text().catch(() => '');
-    let json = null;
-    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
-    return { status: response.status, text, json };
-  }, (line) => console.log(line));
-
   const externalId = `virtualrow-contract-${Date.now()}`;
   let activityId = null;
   try {
@@ -269,6 +257,17 @@ async function main() {
     throw new Error(`RV-20 workout_doc does not match the fixture:\n- ${problems.join('\n- ')}`);
   }
   console.log('workout contract ok: RV-20 workout_doc matches the fixture');
+
+  // #1674 AC9 — a training plan's sessions: upsert, targets, bulk delete.
+  const planProblems = await runPlanContract(
+    JSON.parse(readFileSync(PLAN_FIXTURE, 'utf8')),
+    athleteRequest(athleteId, apiKey),
+    (line) => console.log(line),
+  );
+  if (planProblems.length > 0) {
+    throw new Error(`training-plan push does not match the fixture:\n- ${planProblems.join('\n- ')}`);
+  }
+  console.log('plan contract ok: upsert, workout_doc targets and bulk delete match');
   return 0;
 }
 
