@@ -9,7 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
  * Linux), the Android profiles run on Chromium with the Pixel UA and
  * touch surface. Each profile runs portrait and landscape.
  *
- * Only `mobile-parity.spec.ts` runs through this config: the rest of the
+ * Only `mobile-parity.spec.ts` and `training-plans-mobile.spec.ts` (#1674)
+ * run through this config: the rest of the
  * suite is desktop-shaped (1280×720) and would pointlessly re-run under
  * eight mobile projects.
  *
@@ -20,7 +21,7 @@ import { defineConfig, devices } from '@playwright/test';
  * do not yet ship WebGPU. The parity matrix doc records the live-engine
  * gap for the real-device follow-up pass.
  */
-const MOBILE_SPEC = '**/mobile-parity.spec.ts';
+const MOBILE_SPEC = ['**/mobile-parity.spec.ts', '**/training-plans-mobile.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',
