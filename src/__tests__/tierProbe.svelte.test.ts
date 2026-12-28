@@ -227,3 +227,58 @@ describe("Auto's 30 fps target (#1629, Dan 21 Dec)", () => {
     expect(picks).toEqual([{ tier: 'medium', measured: true }]);
   });
 });
+
+describe('the device check with a starting estimate (#1691)', () => {
+  it('FR2: begins at the tier estimated from the GPU, not the default start', () => {
+    const { probe } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, policy: AUTO_TIER_PROBE_POLICY });
+    probe.begin('extra-high');
+    expect(probe.tier).toBe('extra-high');
+  });
+
+  it('FR2: holds the loading screen while the GPU is still being asked, building nothing', () => {
+    const { probe } = harness();
+    probe.prime();
+    expect(probe.active).toBe(true);
+    expect(probe.awaiting).toBe(true);
+    expect(probe.tier).toBeNull();
+    probe.begin('low');
+    expect(probe.awaiting).toBe(false);
+    expect(probe.tier).toBe('low');
+  });
+
+  it('FR2: a prime that is never begun can be let go, and the page carries on', () => {
+    const { probe } = harness();
+    probe.prime();
+    probe.release();
+    expect(probe.active).toBe(false);
+    expect(probe.awaiting).toBe(false);
+  });
+
+  it('FR3: a frame-interval warm-up is passed to the search and gives a measured pick', () => {
+    const { probe, picks } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, policy: AUTO_TIER_PROBE_POLICY });
+    probe.begin();
+    probe.report({ p95Ms: 50, p50Ms: 16.7, budgetMs: B, source: 'frames' }); // medium holds 30 fps
+    expect(probe.tier).toBe('high'); // one tier up, no jump
+    probe.report({ p95Ms: 80, p50Ms: 50, budgetMs: B, source: 'frames' }); // high misses
+    expect(picks).toEqual([{ tier: 'medium', measured: true }]);
+  });
+
+  it('FR4: the snapshot says where the check started, from what, and on which GPU', () => {
+    const snaps: unknown[] = [];
+    const { probe } = harness('medium', { weights: RENDER_BUDGET_TIER_WEIGHTS, publish: (s) => snaps.push(s) });
+    probe.begin('high', { estimate: { tier: 'high', source: 'adapter', gpuClass: 'intel/xelpg' }, adapter: 'intel|xe-lpg||' });
+    probe.report({ p95Ms: 20, p50Ms: 20, budgetMs: 34 });
+    expect(snaps.at(-1)).toMatchObject({
+      estimate: { tier: 'high', source: 'adapter', gpuClass: 'intel/xelpg' },
+      adapter: 'intel|xe-lpg||',
+    });
+  });
+
+  it('a page that has gone does not start the check when the GPU answer arrives late', () => {
+    const { probe } = harness();
+    probe.prime();
+    probe.dispose();
+    probe.begin('high');
+    expect(probe.tier).toBeNull();
+  });
+});

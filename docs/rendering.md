@@ -80,6 +80,30 @@ Test seams: `window.__ROWER3D_WATER_STATE` (the state in force) and, in test mod
 
 With graphics on Auto, the ride page measures the engine itself (#1187 FR6, #1629): behind the loading screen it builds the bundled Charles demo scene at a candidate tier, times its warm-up frames on the GPU (`__ROWER3D_FRAME_STATS.gpuMs`), and judges the warm-up median (a few upload frames set the p95) against Auto's target: 30 fps as drawn at full resolution (Dan, 21 Dec), or the display's frame time when that is slower. No credit is given for drawing smaller: on an Intel gen-9 iGPU the cost barely falls with resolution. Every candidate is held to the same budget. Each tier's `RENDER_BUDGET.gpuMs` says what its scene costs against the others, so one measurement predicts the rest (`domain/tierProbeSearch.ts`): the check jumps to the highest tier predicted to fit, measures it, and stops without building a tier predicted over budget by more than 35%. The kept tier is then built on the rower's own route and stored for 30 days (`adapters/autoTierStore.ts`); "Check this device again" in Settings forgets it. A device that cannot hold basic keeps basic, and the render-scale governor (#1187 FR5) looks after its frames. In the row the governor still softens the picture to chase the display, but it only asks for a lower tier next row when the frame, at the scale it reached, still misses 30 fps. `window.__VIRTUALROW_TIER_PROBE` shows what the check measured whenever telemetry is published. The old WebGL micro-benchmark is gone.
 
+#1691 sharpens the check:
+
+- **Starting estimate (FR2).** Before building anything the page asks the browser about the GPU (`adapters/gpuProfile.ts`, at most 1.5 s, loading screen held). `domain/gpuStartTier.ts` maps the adapter's family (`GPUAdapter.info.architecture`, Dawn's `gpu_info.json` names such as `gen-9`, `turing`, `adreno-7xx`, `valhall`), its `maxTextureDimension2D`, the backing pixel count and phone/tablet (`(pointer: coarse)`) to the tier the check builds first. An unrecognised GPU starts at `medium`, as before. More pixels or a phone can only lower it; a GPU below WebGPU's 8192 texture floor starts at `low` at most.
+- **No GPU timer (FR3).** Where the adapter has no `timestamp-query`, the warm-up is read from rAF frame intervals (`ProbeResult.source = 'frames'`). Intervals are whole vsyncs, so they say whether a tier holds 30 fps, not what another tier would cost: the search walks one tier at a time and allows 5% vsync jitter (`FRAMES_SLACK`). Before #1691 such a device kept `medium`, unmeasured.
+- **GPU changes (FR4).** The stored tier carries the adapter fingerprint (vendor, family, device, description). Another GPU (Chrome moved from the iGPU to the dGPU, a new card) forgets it and the row checks again.
+- **Phones and tablets (FR5).** A phone heats up over a row, so it keeps one tier below the check's pick, with the pick stored as the candidate. A row that holds 30 fps for 3 minutes without a governor step promotes the candidate for the next row (never mid-row, #1149). Settings show "Auto (now: Medium, High after a smooth row)".
+
+### Browser support matrix (#1691 FR1)
+
+What each browser gives the check. "Unverified" rows are from the browsers' published notes and are to be confirmed on a device; each confirmation goes here and in `src/__tests__/fixtures/gpuAdapterInfo.json`.
+
+| Browser | WebGPU | `timestamp-query` | `GPUAdapter.info` | Check measures by | Status |
+|---|---|---|---|---|---|
+| Chrome / Edge 113+, Windows | yes | yes (with `--enable-unsafe-webgpu` or the feature granted) | vendor + family (`intel` / `gen-9`, `nvidia` / `turing`) | GPU time | verified on a test laptop's Intel and NVIDIA GPUs (#1629) |
+| Chrome / Edge, macOS (Apple silicon) | yes | expected yes | `apple` + family | GPU time | unverified |
+| Chrome / Edge, ChromeOS | yes | expected yes | vendor + family | GPU time | unverified |
+| Chrome 121+, Android 12+ (Qualcomm, Arm GPUs) | yes | not guaranteed by the driver | `qualcomm` / `adreno-7xx`, `arm` / `valhall` | GPU time, else frame intervals | unverified |
+| Chrome, Android with other GPUs (PowerVR, Xclipse) | not listed as supported | n/a | n/a | engine unavailable | unverified |
+| Safari 26, macOS / iOS / iPadOS | yes | expected no | `apple`, family may be empty | frame intervals | unverified |
+| Firefox 141+, Windows; 145+, macOS Apple silicon | yes | expected no | vendor, family may be empty | frame intervals | unverified |
+| Firefox, Linux / Android / Intel Mac | in progress | n/a | n/a | engine unavailable | unverified |
+
+Sources: [WebGPU is now supported in major browsers (web.dev)](https://web.dev/blog/webgpu-supported-major-browsers), [GPUAdapterInfo (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/GPUAdapterInfo), [Dawn `gpu_info.json`](https://github.com/google/dawn/blob/main/src/dawn/gpu_info.json).
+
 
 | Tier | Typical hardware | Post | Shadow cascades | GPU budget (ms/frame) |
 |---|---|---|---|---|

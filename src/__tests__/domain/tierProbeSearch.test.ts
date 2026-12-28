@@ -263,3 +263,57 @@ describe('the tier probe search with the 30 fps policy (#1629)', () => {
     expect(nextTierProbe('medium', results, W, POLICY)).toEqual({ kind: 'pick', tier: 'basic', measured: true });
   });
 });
+
+/**
+ * #1691 FR3 — a device with no GPU timer reports frame intervals. They are
+ * whole vsyncs, so they cannot predict another tier's cost from RENDER_BUDGET's
+ * ratios: the search walks one tier at a time and asks only "did it hold 30 fps".
+ */
+describe('the tier probe search on frame intervals (#1691 FR3)', () => {
+  const W: Record<ProbeTier, number> = { basic: 6, low: 9, medium: 12, high: 18, 'extra-high': 24 };
+  const POLICY = { minBudgetMs: 1000 / 30 };
+  const frames = (tier: ProbeTier, p50Ms: number, budgetMs = 1000 / 60): TierCost => ({
+    tier,
+    p95Ms: p50Ms * 1.5,
+    p50Ms,
+    budgetMs,
+    source: 'frames',
+  });
+  /** A 60 Hz phone whose frame interval at each tier is `intervals[tier]`. */
+  const walk = (start: ProbeTier, intervals: Record<ProbeTier, number>) => {
+    const results: TierCost[] = [];
+    for (let i = 0; i < 10; i++) {
+      const step = nextTierProbe(start, results, W, POLICY);
+      if (step.kind === 'pick') return { step, tried: results.map((r) => r.tier) };
+      results.push(frames(step.tier, intervals[step.tier]));
+    }
+    throw new Error('search did not end');
+  };
+
+  it('is a measurement, not the unmeasured start', () => {
+    const r = walk('medium', { basic: 16.7, low: 16.7, medium: 16.7, high: 33.3, 'extra-high': 50 });
+    expect(r.step).toEqual({ kind: 'pick', tier: 'high', measured: true, method: 'frames' });
+  });
+
+  it('walks up one tier at a time while 30 fps holds (no jumps from ratios)', () => {
+    const r = walk('low', { basic: 16.7, low: 16.7, medium: 16.7, high: 16.7, 'extra-high': 50 });
+    expect(r.tried).toEqual(['low', 'medium', 'high', 'extra-high']);
+    expect(r.step.tier).toBe('high');
+  });
+
+  it('walks down until a tier holds 30 fps', () => {
+    const r = walk('high', { basic: 33.3, low: 50, medium: 50, high: 66.7, 'extra-high': 83 });
+    expect(r.tried).toEqual(['high', 'medium', 'low', 'basic']);
+    expect(r.step.tier).toBe('basic');
+  });
+
+  it('a frame interval a hair over 33.3 ms (vsync jitter) still holds 30 fps', () => {
+    const r = walk('medium', { basic: 16.7, low: 16.7, medium: 34.1, high: 50, 'extra-high': 50 });
+    expect(r.step.tier).toBe('medium');
+  });
+
+  it('keeps basic when even basic misses 30 fps', () => {
+    const r = walk('basic', { basic: 50, low: 66, medium: 80, high: 100, 'extra-high': 120 });
+    expect(r).toEqual({ step: { kind: 'pick', tier: 'basic', measured: true, method: 'frames' }, tried: ['basic'] });
+  });
+});

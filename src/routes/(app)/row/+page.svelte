@@ -24,9 +24,12 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
-  import { isTelemetryPublished, resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
+  import { isTelemetryPublished, resolvePerformanceMode, shouldCheckGpu, shouldProbeTiers } from '../../../lib/scene/constants';
   import { AUTO_TIER_PROBE_POLICY, RENDER_BUDGET_TIER_WEIGHTS, TierProbe, probeScene } from '$lib/ui/tierProbe.svelte';
-  import { writeAutoTier } from '$lib/adapters/autoTierStore';
+  import { forgetAutoTierOnGpuChange, writeProbedAutoTier } from '$lib/adapters/autoTierStore';
+  import { pageGpuProfileHost, readGpuProfile } from '$lib/adapters/gpuProfile';
+  import { adapterFingerprint, estimateStartTier } from '$lib/domain/gpuStartTier';
+  import { Either } from 'effect';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { prepareEngineRouteCached, toEngineRouteCached } from '$lib/ui/sceneryRoute';
   import { measureAttach } from '$lib/renderer/engine/attachMeasure';
@@ -275,15 +278,33 @@
       const fixed = routes.probeSceneRoute();
       return fixed !== null && routes.selectedRoute != null && routes.selectedRoute.id !== fixed.id;
     },
-    onPick: (tier) => writeAutoTier(tier, 'probe'),
+    // #1691 FR4 / FR5 — stored with the GPU it was measured on; a phone keeps one tier below until a smooth row.
+    onPick: (tier) => writeProbedAutoTier(tier, probeDevice),
     // #1629 — what the check measured, for the laptop check and the debug panel.
     publish: (snapshot) => {
       if (isTelemetryPublished()) window.__VIRTUALROW_TIER_PROBE = snapshot;
     },
   });
-  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) {
-    routes.prepareProbeScene();
-    tierProbe.begin();
+  // #1691 — ask the browser about the GPU first (a few ms; at most
+  // GPU_PROFILE_TIMEOUT_MS), holding the loading screen and building nothing:
+  // a tier stored on another GPU is forgotten (FR4), and the check starts
+  // from the tier the GPU family suggests (FR2) rather than always medium.
+  let probeDevice: { handheld: boolean; adapter: string | null } = { handheld: false, adapter: null };
+  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldCheckGpu()) {
+    tierProbe.prime();
+    void runEither(readGpuProfile(pageGpuProfileHost(window))).then((result) => {
+      const profile = Either.isRight(result) ? result.right : null;
+      const adapter = profile ? adapterFingerprint(profile) : null;
+      probeDevice = { handheld: profile?.handheld ?? false, adapter };
+      forgetAutoTierOnGpuChange(adapter);
+      if (!shouldProbeTiers()) {
+        tierProbe.release();
+        return;
+      }
+      const estimate = profile ? estimateStartTier(profile) : null;
+      routes.prepareProbeScene();
+      tierProbe.begin(estimate?.tier, estimate ? { estimate, adapter } : { adapter });
+    });
   }
   onDestroy(() => tierProbe.dispose());
   const scene = $derived.by(() => {
@@ -799,7 +820,7 @@
             onRetry={() => routes.selectedRoute && routes.retryEnrichment(routes.selectedRoute)}
           />
 
-          {#if sceneHostReady}
+          {#if sceneHostReady && !tierProbe.awaiting}
           <Canvas3DHost
             {attach}
             tier={resolvedTier}

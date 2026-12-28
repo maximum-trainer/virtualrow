@@ -131,7 +131,16 @@ export interface ProbeResult {
    */
   readonly p50Ms?: number | null;
   readonly budgetMs: number;
+  /**
+   * #1691 FR3 — what the figures are: GPU time from `timestamp-query`, or
+   * rAF frame intervals where the adapter has no timer (Safari, some Android
+   * drivers). Frame intervals are whole vsyncs and include the main thread,
+   * so they say whether a tier holds the frame rate, not by how much.
+   */
+  readonly source?: ProbeSource;
 }
+
+export type ProbeSource = 'gpu' | 'frames';
 
 /**
  * #1187 — the display's frame interval, read from rAF intervals. Shared by
@@ -415,10 +424,18 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
 
       if (probing) {
         if (!timed) {
-          if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) {
-            probing = false;
-            probeResult = { p95Ms: null, p50Ms: null, budgetMs: budget() };
-          }
+          // #1691 FR3 — no GPU timer: report the window's frame intervals,
+          // against the display itself. Reporting only: the scale and tier
+          // steps below still need GPU time.
+          if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
+          if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
+          probing = false;
+          probeResult = {
+            p95Ms: p95Since(windowStart),
+            p50Ms: percentileSince(windowStart, 0.5),
+            budgetMs: displayBudget(),
+            source: 'frames',
+          };
           return null;
         }
         if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
@@ -427,7 +444,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
-        probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget() };
+        probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget(), source: 'gpu' };
         if (p95 === null || p95 <= budget()) return null;
         // #1629 — the tier stays while its median holds 30 fps; the scale
         // below still chases the display.
