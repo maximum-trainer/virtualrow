@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "writtenAt": "2026-12-27T03:47:42.319Z",
+ "writtenAt": "2026-12-28T04:24:09.362Z",
  "catalogue": 166,
  "courses": {
   "1": {
@@ -801,6 +801,15 @@
    "landscape": true,
    "elevation": true
   },
+  "150": {
+   "bakedAt": "2026-12-28T04:13:31.811Z",
+   "sourceSha": "37b86862c02cefcb",
+   "bytes": 300583,
+   "gzBytes": 65704,
+   "waterway": true,
+   "landscape": true,
+   "elevation": true
+  },
   "153": {
    "bakedAt": "2026-12-15T18:49:50.927Z",
    "sourceSha": "c4fe3127f39504a3",
@@ -912,6 +921,24 @@
    "landscape": true,
    "elevation": true
   },
+  "175": {
+   "bakedAt": "2026-12-28T04:17:19.388Z",
+   "sourceSha": "375f97ceb2a6e2a9",
+   "bytes": 707398,
+   "gzBytes": 132961,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
+  "176": {
+   "bakedAt": "2026-12-28T04:17:25.146Z",
+   "sourceSha": "2af119101f96ccf8",
+   "bytes": 701282,
+   "gzBytes": 131987,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
   "177": {
    "bakedAt": "2026-12-15T18:49:17.657Z",
    "sourceSha": "36444d5e1b91f34c",
@@ -951,6 +978,24 @@
    "landscape": true,
    "elevation": true,
    "chunks": 7
+  },
+  "181": {
+   "bakedAt": "2026-12-28T04:18:27.587Z",
+   "sourceSha": "7bf51e4107bf2398",
+   "bytes": 707398,
+   "gzBytes": 132960,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
+  "182": {
+   "bakedAt": "2026-12-28T04:23:14.042Z",
+   "sourceSha": "9670267e40653ba3",
+   "bytes": 701282,
+   "gzBytes": 131986,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
   },
   "183": {
    "bakedAt": "2026-12-15T14:13:57.164Z",
@@ -1563,11 +1608,5 @@
    "elevation": true
   }
  },
- "missing": {
-  "150": "RownativeGeometryUnavailableError: Thyro Oefenbaantje (150) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "175": "RownativeGeometryUnavailableError: Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "176": "RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "181": "RownativeGeometryUnavailableError: CCRC - Stonehaven Return (181) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "182": "RownativeGeometryUnavailableError: CCRC - Catterline Return (182) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it."
- }
+ "missing": {}
 }
