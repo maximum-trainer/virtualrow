@@ -1,7 +1,7 @@
 /**
  * #438 AC15 (NFR7) — the d1 deploy checks live rowers: after the Worker
  * deploys, `/api/presence/counts` must answer 200 with JSON, and a missing
- * `PRESENCE_ID_KEY` is reported as skipped, not failed (Dan, 15 Dec).
+ * `PRESENCE_ID_KEY` is reported as skipped, not failed (maintainer, 15 Dec).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

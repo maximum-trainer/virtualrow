@@ -35,7 +35,7 @@ const preview = (id: string, name: string, lat: number, lng: number) => ({
 const names = (members: ChooserMember[] | null) =>
   members?.map((m) => (m.kind === 'route' ? m.route.name : m.preview.name)) ?? null;
 
-// Two courses at Dan's Stonehaven harbour share one centre (rownative 175 / 181).
+// Two courses at the maintainer's Stonehaven harbour share one centre (rownative 175 / 181).
 const STONEHAVEN_A = preview('175', 'Stonehaven Return', 56.9605, -2.2015);
 const STONEHAVEN_B = preview('181', 'CCRC - Stonehaven Return', 56.9605, -2.2015);
 // ~6 km south.

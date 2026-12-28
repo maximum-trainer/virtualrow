@@ -163,7 +163,7 @@ describe('device', () => {
   });
 });
 
-// #729 (Dan's choice, 2026-11-23): get the device on start-button hover or
+// #729 (maintainer's choice, 2026-11-23): get the device on start-button hover or
 // focus, so Chrome's synchronous adapter/device work lands before the click.
 describe('prewarmDevice (#729)', () => {
   beforeEach(() => {

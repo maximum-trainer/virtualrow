@@ -529,7 +529,7 @@ export const ringClearOfCourse = (
 export const LEAN_SWAP_METRES = 40;
 
 /**
- * #1184 FR3 under Dan's 12-12 density decision (today's mesh density, no
+ * #1184 FR3 under the maintainer's 12-12 density decision (today's mesh density, no
  * increase): each leaning waterline tree replaces the nearest station tree
  * on its bank within {@link LEAN_SWAP_METRES}, so the bank keeps its tree
  * count. A leaning tree with no station tree near enough is dropped.

@@ -16,7 +16,7 @@ import { NON_TREE_IDS } from '../../scripts/tag-leaf-materials.mjs';
  * The lint pins today's authored palette and surfaces the offending GLB and
  * material by name when a new or edited kit drifts past ΔE 3.
  *
- * FR2's ≤24 swatches per biome is a hard gate (Dan, 12-12) for every biome
+ * FR2's ≤24 swatches per biome is a hard gate (maintainer, 12-12) for every biome
  * except tier-e, whose trees are capped by role (leaf / bark / trunk) and
  * keep their species colours. `scripts/snap-scenery-palette.mjs` (in
  * `build:assets`) holds the kits to it.
@@ -58,7 +58,7 @@ interface Palette {
   readonly biomes: Readonly<Record<string, Biome>>;
 }
 
-/** Biomes capped by role, not by swatch count (Dan, 12-12): trees keep species colours. */
+/** Biomes capped by role, not by swatch count (maintainer, 12-12): trees keep species colours. */
 const ROLE_CAPPED: readonly string[] = ROLE_CAPPED_BIOMES as string[];
 
 const palette = JSON.parse(fs.readFileSync(PALETTE, 'utf8')) as Palette;
@@ -252,7 +252,7 @@ describe('kit models served from outside scenery/ keep their biome rules', () =>
     for (const { file, biome } of variantFiles()) {
       for (const [i, m] of (readGltfJson(fs.readFileSync(file))?.materials ?? []).entries()) {
         const f = m.pbrMetallicRoughness?.baseColorFactor;
-        // Tree parts keep their species colours by role, as tier-e's do (Dan, 12-12).
+        // Tree parts keep their species colours by role, as tier-e's do (maintainer, 12-12).
         if (!Array.isArray(f) || f.length < 3 || keepsByRole(m.name)) continue;
         const de = nearestDeltaE(biome, f);
         if (de > palette.deltaE) misses.push(`${path.relative(ROOT, file)} material[${i}] ${m.name ?? ''} ΔE ${de.toFixed(2)} (biome '${biome}')`);

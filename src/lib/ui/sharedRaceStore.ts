@@ -12,7 +12,7 @@ import { createLocalRaceWorld, simulatedBots } from '../adapters/localRaceRoom';
 let shared: RaceStore | undefined;
 
 /**
- * E2E seam (Dan 15 Dec 2026, the signed-in lobby journey): with test seams on
+ * E2E seam (maintainer 15 Dec 2026, the signed-in lobby journey): with test seams on
  * and `window.__TEST_LOCAL_RACE_CREWS` set (crews, you included), the store
  * talks to a browser-side races API and room whose bots enter every race made,
  * so a spec can drive sign-in, the lobby's create and join forms, the start

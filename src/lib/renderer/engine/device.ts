@@ -114,7 +114,7 @@ interface EarlyDevice {
 let prewarm: Promise<EarlyDevice | null> | null = null;
 
 /**
- * #729 (Dan's choice, 2026-11-23): Chrome runs most of
+ * #729 (maintainer's choice, 2026-11-23): Chrome runs most of
  * `requestAdapter` / `requestDevice` synchronously on the main thread
  * (275-300 ms on a Windows laptop), which was the last long task between the
  * start click and the first frame. The start buttons call this on hover or

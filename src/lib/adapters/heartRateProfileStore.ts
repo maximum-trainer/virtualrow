@@ -1,7 +1,7 @@
 // #1610 FR1 — the rower's heart-rate profile: the max heart rate they set,
 // and the rowing zones last read from intervals.icu. The row screen reads it
 // from memory; localStorage keeps only an AES-GCM sealed copy (localVault,
-// CodeQL js/clear-text-storage on PR #1646, Dan chose encryption 12-22).
+// CodeQL js/clear-text-storage on PR #1646, the maintainer chose encryption 12-22).
 // `heartRateProfileSync` carries it across devices.
 
 import {

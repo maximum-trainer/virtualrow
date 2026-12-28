@@ -1,5 +1,5 @@
 /**
- * #1476 D1 (Dan, 15 Dec 2026: heading-up) — the in-row route map turns so the
+ * #1476 D1 (maintainer, 15 Dec 2026: heading-up) — the in-row route map turns so the
  * way the rower is going points up the screen.
  *
  * Points are planar metres (x east, y north), in rowing order. The way of

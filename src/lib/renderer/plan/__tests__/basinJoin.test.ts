@@ -273,7 +273,7 @@ describe('the scull\'s turn stays on the basin (#1183 FR6)', () => {
  * (`water.wgsl` vs_main). A vertex lying on another triangle's open edge (a
  * T-junction) then leaves that edge's straight line and opens a slit, and the
  * ground plane, drawn first with no depth test, shows through it: the grass
- * strip across the river on the start line (Dan, 12 Dec). The disc's fan
+ * strip across the river on the start line (maintainer, 12 Dec). The disc's fan
  * centre sat on the strip's end row that way.
  */
 describe('the water stays closed when its vertices move (no T-junctions)', () => {

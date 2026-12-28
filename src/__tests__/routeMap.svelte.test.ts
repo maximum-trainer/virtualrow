@@ -152,7 +152,7 @@ describe('RouteMap.svelte', () => {
       expect(el?.hasAttribute('data-marker')).toBe(false);
     });
 
-    // #1476 D1 (Dan: heading-up) — LINE runs north-east; turned heading-up,
+    // #1476 D1 (maintainer: heading-up) — LINE runs north-east; turned heading-up,
     // Finish sits straight above Start.
     it('#1476 D1 — heading-up turns the way of travel to point up', () => {
       render(RouteMap, { route: route(LINE), highlightMode: true, progressPercent: 50, headingUp: true });
@@ -160,7 +160,7 @@ describe('RouteMap.svelte', () => {
       expect(labelAt('Finish').y).toBeLessThan(labelAt('Start').y);
     });
 
-    // Dan 21 Dec 2026: the row screen's map points to geographic north, so
+    // the maintainer 21 Dec 2026: the row screen's map points to geographic north, so
     // mid-row the north-east LINE still reads Finish up and to the right.
     it('north-up by default: mid-row the route keeps its compass bearing', () => {
       render(RouteMap, { route: route(LINE), highlightMode: true, progressPercent: 50 });

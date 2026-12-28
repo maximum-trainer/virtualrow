@@ -130,7 +130,7 @@
   }
 
   // #1419 (RR-21) FR1 — the name others see: a typed handle by default
-  // (Dan 12-15), "Guest" until one is typed; or the profile's first name and
+  // (maintainer 12-15), "Guest" until one is typed; or the profile's first name and
   // initial; or Guest.
   // svelte-ignore state_referenced_locally
   let presenceName = $state(presenceNameStore.get());
@@ -192,7 +192,7 @@
   }
 
   // #1137 FR2 — the live force curve shows on wide screens by default; on a
-  // phone it takes room the tiles need, so it waits for the rower (Dan 12-12).
+  // phone it takes room the tiles need, so it waits for the rower (maintainer 12-12).
   let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
   $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
 
@@ -201,7 +201,7 @@
     forceCurvePanelPreferenceStore.setShowOnPhones(next);
   }
 
-  // #1109 D5 — force-curve recording is on by default (Dan 12-12).
+  // #1109 D5 — force-curve recording is on by default (maintainer 12-12).
   let forceCurveCapture = $state(forceCurveCapturePreferenceStore.get());
   $effect(() => forceCurveCapturePreferenceStore.subscribe((next) => (forceCurveCapture = next)));
 

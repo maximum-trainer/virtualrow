@@ -31,7 +31,7 @@ import { DEFAULT_WATER_HALF_WIDTH_M, WATER_SURFACE_Y, type WaterEdges, type Wate
 
 /**
  * Radius of a basin when the route carries no water edges: half the default
- * channel width, so the diameter still meets the bank strips. #1183 D6 (Dan,
+ * channel width, so the diameter still meets the bank strips. #1183 D6 (maintainer,
  * 11 Dec): every basin's diameter matches the river's own width at its end
  * of the course (`basinsForCurve`), so this is a fallback only.
  */
@@ -269,7 +269,7 @@ export const buildBasinDisc = (
   // area. The water's vertex shader lifts each vertex by its own wave height,
   // which takes the centre off the strip's straight end row; this triangle
   // fills the slit that opens there, which otherwise shows the ground plane
-  // as a grass band across the river (Dan, 12 Dec). Its two ends are copies
+  // as a grass band across the river (maintainer, 12 Dec). Its two ends are copies
   // of the rim's, same place, carrying the strip's shore convention, (0, w)
   // and (w, 0): along the diameter it then reads as the strip's end row does,
   // open water in the middle, not a line of shore foam.

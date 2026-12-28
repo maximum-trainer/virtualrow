@@ -2,7 +2,7 @@
 // badges in history (FR2), and lifetime metres for the Thames journey
 // (FR5/FR6).
 //
-// Dan 12-12: only rows saved in VirtualRow count (this device's summaries
+// the maintainer 12-12: only rows saved in VirtualRow count (this device's summaries
 // and their 1 Hz streams). The PB record lives in localStorage next to the
 // summaries, keyed by user; it is rebuilt from history when missing, so a
 // browser that rowed before #1144 gets its PBs on the first Progress visit.

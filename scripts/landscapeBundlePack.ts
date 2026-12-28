@@ -3,7 +3,7 @@
 // A course up to 20 km is one file, `<courseId>.json`. A longer one keeps
 // its scenery answer (buildings and land use, the bulk of a bundle) in 5 km
 // chunks beside it, `<courseId>.c<index>.json`, which the client streams in
-// as the row goes (Dan, 11 Dec: "Chunk by 5 km and stream"). Every file
+// as the row goes (maintainer, 11 Dec: "Chunk by 5 km and stream"). Every file
 // stays inside the 400 kB gzipped budget (test case 6): over it, what is
 // farthest from the route goes first, buildings and land alike.
 

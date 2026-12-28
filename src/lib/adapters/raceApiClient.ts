@@ -1,6 +1,6 @@
 /**
  * #1143 (RV-24) — the races API on the virtualrow Worker: create a race on
- * any route, read it, join it. Signed-in rowers only (Dan 12-12): the
+ * any route, read it, join it. Signed-in rowers only (maintainer 12-12): the
  * intervals.icu bearer is the only auth. Every failure is a tagged Effect
  * error (#892), never a throw into render.
  */

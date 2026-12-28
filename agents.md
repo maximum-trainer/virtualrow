@@ -326,7 +326,7 @@ Reaching for the last two is a judgement call you should be able to defend in re
 
 A real-GPU Playwright run on `linux-nvidia-gpu-runner` (Tesla T4) does
 NOT just work. Three independent traps turn an engine that draws
-perfectly on Dan's Windows Chrome into blank PNGs on CI. If a new
+perfectly on the maintainer's Windows Chrome into blank PNGs on CI. If a new
 workflow needs to produce PNGs from the WebGPU engine, clear all three.
 
 **Trap 1 — `playwright install chromium` ships `chromium_headless_shell`.**

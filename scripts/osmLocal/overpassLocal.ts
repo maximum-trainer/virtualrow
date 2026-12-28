@@ -1,4 +1,4 @@
-// Overpass fallback (option 1, Dan 12-13): answer the bake's Overpass queries
+// Overpass fallback (option 1, the maintainer 12-13): answer the bake's Overpass queries
 // from OSM data on disk instead of a live server.
 //
 // The bake asks four query builders (`buildWaterQueryForBox`,

@@ -16,13 +16,13 @@
  *
  * Flat is the identity for the water (`waveSlopeScale` and `chopScale` are
  * exactly 1, spray 1), so a row in Flat draws the water every shipped visual
- * baseline was recorded from (Dan, 2026-12-11: Flat is the default).
+ * baseline was recorded from (maintainer, 2026-12-11: Flat is the default).
  *
  * In Erg mode none of this touches the boat's speed: the erg measures the
  * rower's work and the scene only shows it. In On-water mode (#1145 RV-26),
  * `headwindMps` is the wind component against the boat, and
  * {@link onWaterSpeedFactor} turns it into a multiplier on the still-air
- * boat speed. #1145 applies it; this module only states it (Dan's choice on
+ * boat speed. #1145 applies it; this module only states it (maintainer's choice on
  * #1146, 2026-12-11).
  */
 

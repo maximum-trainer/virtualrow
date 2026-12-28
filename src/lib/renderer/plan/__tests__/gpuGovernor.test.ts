@@ -434,7 +434,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
   });
 });
 
-// #1149 FR5 / D1149-a (Dan, 12-11): a CPU p95 over the tier's budget for
+// #1149 FR5 / D1149-a (maintainer, 12-11): a CPU p95 over the tier's budget for
 // 10 s asks for a tier drop through this governor's own tier-drop path. One
 // tier, never raised, and the render scale (which cannot buy back CPU time)
 // is left alone.

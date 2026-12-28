@@ -96,13 +96,13 @@ describe('the tier probe search, predicted from RENDER_BUDGET gpuMs (#1629)', ()
     throw new Error('search did not end');
   };
 
-  it("AC1: Dan's laptop, Intel gen-9 on its 29 Hz panel (Charles, 1212×511), lands on medium after one build", () => {
+  it("AC1: The maintainer's laptop, Intel gen-9 on its 29 Hz panel (Charles, 1212×511), lands on medium after one build", () => {
     const r = searchW('medium', { basic: 18.1, low: 19.3, medium: 33.2, high: 35.1, 'extra-high': 36.4 }, 34);
     expect(r.pick).toBe('medium');
     expect(r.tried).toEqual(['medium']);
   });
 
-  it("AC1: Dan's laptop, RTX 2070 at 60 Hz, jumps from medium straight to extra-high and keeps it", () => {
+  it("AC1: The maintainer's laptop, RTX 2070 at 60 Hz, jumps from medium straight to extra-high and keeps it", () => {
     const r = searchW('medium', { basic: 3.9, low: 4.5, medium: 7.9, high: 9.4, 'extra-high': 11.2 });
     expect(r.pick).toBe('extra-high');
     expect(r.tried).toEqual(['medium', 'extra-high']);
@@ -206,7 +206,7 @@ describe('the tier probe search reads the warm-up honestly (#1629 laptop pass 2)
 });
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — with the Auto policy
+ * #1629 (maintainer, 21 Dec: "30 fps, governor may soften") — with the Auto policy
  * every scene is held to at least 33.3 ms, measured at full scale. Laptop
  * pass 3 showed why there is no credit for drawing smaller: on Intel gen-9
  * high cost 22–26 ms at 0.7 scale (the pixel-count guess said 16–20), and a

@@ -43,7 +43,7 @@ export class WorkoutService {
    */
   private normaliser = new ReadingNormaliser();
   private latestReading: RowReading | null = null;
-  // #1124 (Dan 2026-12-13): session totals are work only, like the PM5.
+  // #1124 (maintainer 2026-12-13): session totals are work only, like the PM5.
   // Metres and seconds that arrive on a reading the PM5 marks as interval
   // rest are kept here and left out of distance, duration and splits; the
   // live reading still carries them, so the boat follows the PM5 on rest.

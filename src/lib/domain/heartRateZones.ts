@@ -1,6 +1,6 @@
 // #1610 — heart-rate training zones for the live tile.
 //
-// D1 (Dan, 12-20): intervals.icu's rowing heart-rate zones for a signed-in
+// D1 (maintainer, 12-20): intervals.icu's rowing heart-rate zones for a signed-in
 // rower, with a max heart rate set in the profile as the fallback. Zones are
 // a list of upper bounds in bpm, as intervals.icu stores them: zone n holds
 // the beats above bound n-1 and up to bound n. A beat over the top bound is

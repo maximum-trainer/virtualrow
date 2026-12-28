@@ -239,7 +239,7 @@ describe('bendSignFromTangents (#735 FR5)', () => {
   });
 });
 
-describe('stern close-up (Dan, 11 Dec)', () => {
+describe('stern close-up (maintainer, 11 Dec)', () => {
   it('draws at the stern view\'s fixed FOV, not the speed-coupled one', () => {
     const rig = createCameraRig();
     const first = step(rig, { x: 100, speed: 4, view: 'stern' });

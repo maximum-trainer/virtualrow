@@ -39,7 +39,7 @@
     direction?: Direction;
     /**
      * #1476 D1 — turn the map so the way of travel points up. Off everywhere
-     * since 21 Dec 2026: Dan wants the row map north-up so the route keeps
+     * since 21 Dec 2026: The maintainer wants the row map north-up so the route keeps
      * its real orientation.
      */
     headingUp?: boolean;

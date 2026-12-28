@@ -1,5 +1,5 @@
 // #1139 FR3 — while it rests the boat turns slightly off the course line.
-// (D1, Dan 12-12: the boat keeps following PM5 metres through a rest.)
+// (D1, the maintainer 12-12: the boat keeps following PM5 metres through a rest.)
 
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';

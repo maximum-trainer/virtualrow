@@ -1,6 +1,6 @@
 // #1145 FR2 / FR3 — the optional On-water speed mode for the single scull.
 //
-// Dan 12-12 (card): no crew boats (single sculls only, 11-29); the player's
+// the maintainer 12-12 (card): no crew boats (single sculls only, 11-29); the player's
 // 1x gets an Erg / On-water setting. In Erg mode (the default) the boat moves
 // at erg pace, as before. In On-water mode the boat on screen moves at
 //

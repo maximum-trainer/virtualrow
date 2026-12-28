@@ -130,7 +130,7 @@ describe('route enrichment from a landscape bundle (#1181)', () => {
 
 /**
  * #1574 D1-a — a guest rows any pre-baked course, and a guest never asks
- * Overpass or Open-Meteo (Dan, 23 Nov: guests need no external map data).
+ * Overpass or Open-Meteo (maintainer, 23 Nov: guests need no external map data).
  */
 describe('bundle-only enrichment for a guest (#1574)', () => {
   it('builds the course from its bundle and makes no live request', async () => {

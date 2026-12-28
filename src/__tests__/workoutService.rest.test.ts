@@ -5,7 +5,7 @@ import { WorkoutService } from '../lib/adapters/workoutService';
 import { pm5MessageToData } from '../lib/adapters/pm5MessageMap';
 import type { PM5Data } from '../lib/types/index';
 
-// #1124, Dan 2026-12-13: session totals are work only, like the PM5. A real
+// #1124, the maintainer 2026-12-13: session totals are work only, like the PM5. A real
 // 500 m r1:00 / 500 m / 230 m row logged 1,230 m / 351.7 s of work plus 16 m
 // and ~5 s the PM5 counts as rest; the app used to count both (1,246 m).
 

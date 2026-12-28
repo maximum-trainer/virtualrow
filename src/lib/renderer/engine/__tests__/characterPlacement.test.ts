@@ -673,7 +673,7 @@ describe('characterPlacement', () => {
   });
 });
 
-// Dan 12-13: on a double-length (out-and-back) row the scull rows round the
+// the maintainer 12-13: on a double-length (out-and-back) row the scull rows round the
 // buoy in each end's half-disc and always faces the way it is going, from
 // whichever end it starts. Walk a whole cycle (both basins) on a bending
 // route, forward and reverse, and check the hull against its own motion.

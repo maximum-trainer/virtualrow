@@ -4,7 +4,7 @@
  * and the server's impossible-pace check. Pure: the Worker (server
  * authority, FR5) and the client both run these, so both agree.
  *
- * Dan's decisions (12-12): any route the host picks (2,000 m default),
+ * The maintainer's decisions (12-12): any route the host picks (2,000 m default),
  * signed-in rowers only, World Rowing masters handicaps picked per entry.
  */
 
@@ -156,7 +156,7 @@ export const drawLanes = (entrantIds: readonly string[], raceId: string): Readon
 /**
  * Sideways offsets (metres, lane 1 most negative) for `lanes` lanes on water
  * `waterWidthM` wide: 8 m apart on open water, squeezed to fit a narrow
- * river (Dan 12-12: any route), never closer than MIN_LANE_SPACING_M.
+ * river (maintainer 12-12: any route), never closer than MIN_LANE_SPACING_M.
  */
 export const laneOffsets = (lanes: number, waterWidthM: number | null): number[] => {
   const n = Math.max(1, Math.min(MAX_LANES, Math.floor(lanes)));

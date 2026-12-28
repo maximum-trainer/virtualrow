@@ -1256,7 +1256,7 @@ export const FLAT_TERRAIN_PROFILE: TerrainProfile = { relief: [], rangeMeters: 0
  * #1184 FR5 — half the height range of the procedural bank relief, metres:
  * a route with no elevation data gets land that rolls ±1.5 m about a 1.5 m
  * mean (0–3 m above the flat bank), so the bank strip is not a plane. The
- * ±8 m by 400 m part of FR5 waits for land past the 60 m strip (#762, Dan
+ * ±8 m by 400 m part of FR5 waits for land past the 60 m strip (#762, the maintainer
  * 12-12).
  */
 export const PROCEDURAL_RELIEF_METRES = 1.5;

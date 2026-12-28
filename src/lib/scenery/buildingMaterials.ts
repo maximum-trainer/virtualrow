@@ -111,7 +111,7 @@ fn materialAtlasUv(roof: bool, tile: u32, uv: vec2<f32>) -> vec2<f32> {
 `;
 
 /**
- * #1194 FR5 (Dan, 12-12: a tiled texture per material) — the four slices
+ * #1194 FR5 (maintainer, 12-12: a tiled texture per material) — the four slices
  * laid out as one 2D atlas for the kit-mesh pass: slice `s` fills quadrant
  * (s mod 2, s div 2) of a 2×2 grid, so the atlas is a 4×4 grid of 256-texel
  * tiles. A kit building (`d-osm-*`) or masonry bridge samples it

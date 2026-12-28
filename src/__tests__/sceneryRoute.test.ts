@@ -507,7 +507,7 @@ describe('hills from the real terrain in the engine route (#763)', () => {
     expect(onRidge.length).toBeGreaterThan(0);
   });
 
-  it('drops the invented ring ridges and landforms where real terrain exists (Dan, 11-24)', () => {
+  it('drops the invented ring ridges and landforms where real terrain exists (maintainer, 11-24)', () => {
     const plain = toEngineRoute(makeRoute(), null, 'medium')!;
     const plainIds = new Set((plain.sceneryGlbs ?? []).map((g) => g.id));
     expect(plainIds.has(RING_RIDGE_ID)).toBe(true);
@@ -607,7 +607,7 @@ describe('the map built form in the engine route (#765)', () => {
     expect(ids).toContain('f47-skyline-strip');
     expect(ids).toContain('d-gb-02-church-square-tower');
     expect(route.builtSummary).toEqual({ near: 1, mid: 0, skylineInstances: 3, landmarks: 1, source: 'network' });
-    // The ring's invented skylines give way to the real one (Dan, 11-24).
+    // The ring's invented skylines give way to the real one (maintainer, 11-24).
     const skylines = (route.sceneryGlbs ?? []).find((g) => g.id === RING_SKYLINE_ID)?.instances.length ?? 0;
     expect(skylines).toBe(3);
   });

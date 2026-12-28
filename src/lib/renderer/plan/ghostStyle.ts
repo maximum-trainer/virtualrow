@@ -7,7 +7,7 @@
  * distance haze so it reads the same in every light, with a lime fresnel
  * rim. A pale ghost can't do it: tone-mapping caps a light colour near
  * sRGB 202 grey, about 2.3:1 on midday water and 1:1 at golden hour
- * (Dan's laptop, 2026-11-22). The dark hull is solid, since 5% of the
+ * (maintainer's laptop, 2026-11-22). The dark hull is solid, since 5% of the
  * water showing through cost dusk its 3:1, and sits 3:1 or more under
  * every preset's water. It is unlike every fleet hull colour.
  *
