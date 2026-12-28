@@ -268,7 +268,7 @@
       },
       {
         "q": "Is it free?",
-        "a": "Yes. VirtualRow is free and open source under the MIT licence, and an intervals.icu account is free too. There is no subscription."
+        "a": "Yes. VirtualRow is free and open source under the GNU GPL v3 licence, and an intervals.icu account is free too. There is no subscription."
       },
       {
         "q": "Which accounts do I need, and why?",
@@ -342,7 +342,7 @@
       },
       {
         "href": "https://github.com/maximum-trainer/virtualrow/blob/main/LICENSE",
-        "label": "MIT licence"
+        "label": "GPL-3.0 licence"
       }
     ]
   },
