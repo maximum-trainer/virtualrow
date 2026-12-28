@@ -102,6 +102,7 @@
     "default:presence-two-rowers.spec.ts": 60,
     "default:presence-offline.spec.ts": 60,
     "default:presence-live-dev.spec.ts": 5,
-    "default:dialog-visibility.spec.ts": 60
+    "default:dialog-visibility.spec.ts": 60,
+    "default:training-plans.spec.ts": 90
   }
 }
