@@ -275,6 +275,7 @@ See §6 for the full gate and its escape hatches.
 - Commit message: imperative mood, describes what the change does and why. No "fix stuff" or "updates".
 - Tests and implementation in the same commit when they're part of the same logical change.
 - Reference issue numbers in commit messages when the change closes or advances an issue.
+- No personal data in commits, issues or PRs: no real names (first names included), emails, home-directory paths, device host names or a real person's health data. Write roles ("the maintainer", "a rower") and record decisions as "D3 decided (date): option B". The [`no-personal-data`](.claude/skills/no-personal-data/SKILL.md) skill has the full list and a pre-push check.
 
 ### 6. Verification gates
 
