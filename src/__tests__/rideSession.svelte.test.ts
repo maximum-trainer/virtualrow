@@ -1,3 +1,4 @@
+import type { GameSessionTelemetryInput } from '../lib/adapters/gameSessionTelemetry';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -44,6 +45,7 @@ class SessionStub implements RideSessionSession {
   sessionState = $state<SessionState>('idle');
   pm5Connected = $state(true);
   ftmsConnected = $state(false);
+  ftmsDeviceName = $state<string | null>(null);
   hrConnected = $state(true);
   ghostChoice = $state<GhostChoice>({ kind: 'none' });
   currentWorkout = {
@@ -1377,6 +1379,28 @@ describe('RideSessionStore', () => {
       setup({ auth: athlete, session: { ...base, id: 's10', isGuest: false } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } }).ride.endWorkout();
       expect(ship).toHaveBeenNthCalledWith(1, expect.objectContaining({ id: 'g8', account: 'guest', outcome: 'completed' }));
       expect(ship).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 's10', account: 'signed-in', outcome: 'completed' }));
+    });
+
+    // A PM5 speaks FTMS too: joined through the FTMS tab it is still a PM5.
+    it('tells a PM5, a PM5 over FTMS, another FTMS rower and a SmartRow apart', () => {
+      const base = { isGuest: false, distance: 500, duration: 0, routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000), endTime: new Date(31_000) };
+      const ship = vi.fn((_p: GameSessionTelemetryInput) => true);
+      const perf = { begin: vi.fn(), read: () => null };
+      const row = (id: string, rowerType: string, ftmsName: string | null) => {
+        const { ride, session } = setup({ auth: athlete, session: { ...base, id, rowerType } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } });
+        session.ftmsDeviceName = ftmsName;
+        ride.endWorkout();
+      };
+      row('k1', 'pm5', null);
+      row('k2', 'ftms', 'PM5 430123456');
+      row('k3', 'ftms', 'WaterRower S4');
+      row('k4', 'smartrow', null);
+      expect(ship.mock.calls.map(([p]) => [p.id, p.deviceKind, p.account])).toEqual([
+        ['k1', 'pm5-ble', 'signed-in'],
+        ['k2', 'pm5-ftms', 'signed-in'],
+        ['k3', 'ftms-ble', 'signed-in'],
+        ['k4', 'smartrow-ble', 'signed-in'],
+      ]);
     });
 
     it('marks a signed-out demo row "guest" with the demo device', () => {

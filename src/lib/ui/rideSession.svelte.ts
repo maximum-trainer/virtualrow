@@ -57,6 +57,7 @@ import { OnWaterRide, storedOnWaterSettings, type OnWaterSettings } from './onWa
 import { progressForFinishedRow } from './progressOnFinish';
 import type { RowProgress } from '../adapters/progressStore';
 import { shipGameSession, type DeviceKind, type Outcome } from '../adapters/gameSessionTelemetry';
+import { telemetryDeviceKind } from '../domain/telemetryDeviceKind';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
 import { demoteAutoTier, promoteAutoTierCandidate, rowConfirmsCandidate } from '../adapters/autoTierStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
@@ -93,6 +94,8 @@ interface RowerEventSource {
 /** The slice of {@link SessionStore} this store reads and drives. */
 export interface RideSessionSession {
   activeRowerType: RowerType;
+  /** The name the connected FTMS rower advertised, so telemetry can tell a PM5 over FTMS. */
+  readonly ftmsDeviceName?: string | null;
   isDemoMode: boolean;
   /** #1522 (UX-14) FR1 — put the device panel back as the real devices are. */
   endDemo(): void;
@@ -1061,13 +1064,12 @@ export class RideSessionStore {
    */
   #shipRow(row: WorkoutSession, wasDemo: boolean, outcome: Outcome): RowPerformanceSummary | null {
     try {
-      const deviceKind: DeviceKind = wasDemo
-        ? 'demo'
-        : row.rowerType === 'ftms'
-          ? 'ftms-ble'
-          : row.rowerType === 'pm5'
-            ? 'pm5-ble'
-            : 'unknown';
+      // A PM5 joined over FTMS is told apart by the name it advertised.
+      const deviceKind: DeviceKind = telemetryDeviceKind({
+        wasDemo,
+        rowerType: row.rowerType,
+        ftmsDeviceName: this.#session.ftmsDeviceName ?? null,
+      });
       const startedAt = row.startTime.getTime();
       // Wall-clock time: `deps.now` is a monotonic frame clock, not epoch ms.
       const endedAt = Math.max(startedAt, row.endTime ? row.endTime.getTime() : Date.now());
