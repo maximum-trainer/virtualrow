@@ -17,6 +17,13 @@ describe('rowerAppearanceService', () => {
     expect(service.read()).toEqual(DEFAULT_ROWER_APPEARANCE);
   });
 
+  it('is a person until the wooden puppet is picked', () => {
+    const service = createLocalStorageRowerAppearanceService();
+    expect(service.read().look).toBe('human');
+    service.write({ ...DEFAULT_ROWER_APPEARANCE, look: 'puppet' });
+    expect(service.read().look).toBe('puppet');
+  });
+
   it('round-trips a written value', () => {
     const service = createLocalStorageRowerAppearanceService();
     const next = { ...DEFAULT_ROWER_APPEARANCE, top: 'red', shorts: 'forest', hair: 'blond' };

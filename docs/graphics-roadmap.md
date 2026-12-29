@@ -489,7 +489,7 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
 
 | Flag | What |
 |---|---|
-| `puppet-rower` | A carved puppet or a person rows a wood-decked shell; the rower chooses who (below) |
+| `puppet-rower` | A person or a carved puppet rows a wood-decked shell; the rower chooses who (below) |
 | `boat-float` | The hull lies in the water, heaves, pitches and rocks with the crew sliding in it |
 | `oar-water` | Drops, a faint wash and puddles start where the blades enter, pull and leave |
 | `ao-reach` | Ambient shading only between surfaces close in depth: a head no longer wears a dark outline against the water behind it. No GPU cost |
@@ -501,14 +501,21 @@ overhaul's floor (`everyTier`), and it may cost the low tiers no more than the
 first crews did. Below high the crew, the boat, the coach and the launch come
 from light models (`*.lod1.glb`, `scripts/build-light-boats.mjs`): the same parts
 and colours, at most 15,000 triangles a model against 41,700 for a first crew.
-GPU time per frame against `main`, coach included (Radeon VII, 1280 x 720):
+High draws the full crew and the light coach, extra-high and ultra the full
+models of both. The same script trims the full ones of what no view shows (about
+1 mm of surface at most, 0.2 mm on cloth): a crew went from 54,000 triangles to
+32,000, and the 6 to 8 % that high and up had cost over `dev` went with them.
+GPU time per frame against `dev`, coach included (Radeon VII, 1280 x 720):
 
-| Tier | `main` | light crew |
+| Tier | `dev` | this crew |
 |---|---|---|
 | basic | 0.84 ms | 0.83 ms |
-| low | 0.93 ms | 0.92 ms |
-| medium | 1.43 ms | 1.38 ms |
+| low | 0.93 ms | 0.91 ms |
+| medium | 1.44 ms | 1.39 ms |
 | medium, phone portrait | 1.35 ms | 1.26 ms |
+| high | 2.95 ms | 2.95 ms |
+| extra-high | 3.53 ms | 3.52 ms |
+| ultra | 3.78 ms | 3.77 ms |
 
 The profile page offers the crew the next row will
 draw, so it follows the quality setting too.
@@ -526,9 +533,9 @@ model per build serves both looks:
 - `figure`, the build: `neutral` (the default), `female` or `male`. They differ
   in shoulders, jaw and brows only; each has a face, four hairstyles, and a cap,
   visor or beanie shaped on its own head.
-- `look`: a `puppet` (the default) of carved wood, with a ball at each elbow,
-  wrist and knee, or a `human` with skin and no balls. Each keeps its own tone:
-  eight woods, nine skin tones.
+- `look`: a `human` (the default since 2026-12-29) with skin, or, for fun, a
+  `puppet` of carved wood with a ball at each elbow, wrist and knee. Each keeps
+  its own tone: nine skin tones, eight woods.
 
 A first jointed figure with an egg of a head, and felt and vinyl versions, were
 tried and dropped: the carved people's heads looked better on the puppet too.

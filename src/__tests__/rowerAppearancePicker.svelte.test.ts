@@ -140,15 +140,15 @@ describe('RowerAppearancePicker.svelte', () => {
     const { container, getByRole, queryByRole } = render(RowerAppearancePicker, {
       appearance: DEFAULT_ROWER_APPEARANCE, onChange, crew: 'female', onCrewChange: vi.fn(), puppet: true, onKit: vi.fn(),
     });
-    expect(chips(getByRole('radiogroup', { name: 'Style' }))).toEqual(['Puppet', 'Human']);
+    expect(chips(getByRole('radiogroup', { name: 'Style' }))).toEqual(['Human', 'Puppet']);
     expect(chips(getByRole('radiogroup', { name: 'Build' }))).toEqual(['Neutral', 'Female', 'Male']);
-    expect(labelsIn(container).slice(0, 3)).toEqual(['Style', 'Build', 'Wood']);
+    expect(labelsIn(container).slice(0, 3)).toEqual(['Style', 'Build', 'Skin tone']);
     const rower = container.querySelector('details[data-testid="rower-appearance"]')!;
     expect(labelsIn(rower)).toEqual(['Hat', 'Top', 'Top colour', 'Legs', 'Legs colour', 'Hair', 'Hairstyle', 'Shoes', 'Trim']);
     // The build decides, not the first crews' Auto / Female / Male.
     expect(queryByRole('radio', { name: 'Auto' })).toBeNull();
-    await fireEvent.click(getByRole('radio', { name: 'Human' }));
-    expect(onChange).toHaveBeenCalledWith('look', 'human');
+    await fireEvent.click(getByRole('radio', { name: 'Puppet' }));
+    expect(onChange).toHaveBeenCalledWith('look', 'puppet');
     await fireEvent.click(getByRole('radio', { name: 'Female' }));
     expect(onChange).toHaveBeenCalledWith('figure', 'female');
     await fireEvent.click(getByRole('radio', { name: 'Trousers' }));

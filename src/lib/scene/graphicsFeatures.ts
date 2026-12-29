@@ -649,11 +649,11 @@ const FEATURE_INFO = {
     summary: 'A racing shell\'s faint, short wake instead of a white foam trail like a launch\'s',
   },
   'puppet-rower': {
-    // Below high from the light models (`*.lod1.glb`): a third of the first crews' triangles.
+    // Below high (the coach on high too) from the light models (`*.lod1.glb`): a third of the first crews' triangles.
     phase: 4,
     status: 'ready',
     everyTier: true,
-    summary: 'A carved puppet or a person in rowing kit rows a cedar-decked shell: full slide, 98 degrees of oar, hands on the handles, blades that square, bury, lift and feather',
+    summary: 'A person or a carved puppet in rowing kit rows a cedar-decked shell: full slide, 98 degrees of oar, hands on the handles, blades that square, bury, lift and feather',
   },
   'boat-float': {
     phase: 4,

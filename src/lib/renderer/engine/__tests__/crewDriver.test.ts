@@ -4,7 +4,7 @@ import { mat4, type Mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
 import { crewStrokePose, oarSweep, type MutVec3 } from '../../plan/crewStroke';
 import { scullPrimitiveTransform } from '../../plan/scullInstances';
-import { crewGlbFor } from '../assetStreaming';
+import { coachGlbFor, crewGlbFor } from '../assetStreaming';
 import { DEFAULT_GRAPHICS_FEATURES, otherPuppetFigure, puppetFigureFor } from '../../../scene/graphicsFeatures';
 import { crewDriverFor, type ScullPoseArgs } from '../crewDriver';
 import { hullSitFor, sceneryLoaderFeatures } from '../featureOptions';
@@ -75,6 +75,9 @@ describe('the puppet flag', () => {
     for (const tier of ['basic', 'low', 'medium']) expect(crewGlbFor('neutral', 'male', tier)).toBe('scull-puppet-neutral.lod1.glb');
     for (const tier of ['high', 'extra-high', 'ultra', undefined]) expect(crewGlbFor('neutral', 'male', tier)).toBe('scull-puppet-neutral.glb');
     expect(crewGlbFor(null, 'male', 'low')).toBe('scull-male.glb');
+    // The coach stands off across the water: light on high as well.
+    for (const tier of ['basic', 'low', 'medium', 'high']) expect(coachGlbFor('female', tier)).toBe('coach-launch-female.lod1.glb');
+    for (const tier of ['extra-high', 'ultra', undefined]) expect(coachGlbFor('female', tier)).toBe('coach-launch-female.glb');
     expect([otherPuppetFigure('male'), otherPuppetFigure('female'), otherPuppetFigure('neutral')]).toEqual(['female', 'male', null]);
   });
 

@@ -129,7 +129,7 @@ describe('appearance storage v2 (#650 FR3, D7-a, AC2)', () => {
       body: 'beech',
       trim: 'white',
       figure: 'neutral',
-      look: 'puppet',
+      look: 'human',
       skin: 'medium',
       sleeves: 'short',
       legs: 'shorts',

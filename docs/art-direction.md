@@ -120,10 +120,10 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
 
 ### Crew and boat
 
-- With `puppet-rower` the crew is stylised, never realistic: a carved puppet of
-  one of eight woods with a ball at each joint (the default), or the same figure
-  as a person, in one of nine flat skin tones, with a painted face. Neutral,
-  female or male. Grain, gouge marks and weave are procedural and fade with
+- With `puppet-rower` the crew is stylised, never realistic: a person
+  in one of nine flat skin tones with a painted face (the default), or, for fun,
+  the same figure as a puppet carved from one of eight woods, with a ball at each
+  joint. Neutral, female or male. Grain, gouge marks and weave are procedural and fade with
   distance. The coach and their launch follow the same rules and wear the
   blades' colour.
 - The first crews' materials use the vegetationPalette.ts shading idiom only for their
