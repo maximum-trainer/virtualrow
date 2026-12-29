@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12039752,
+  "totalBytes": 12055684,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -9590,8 +9590,8 @@
     },
     "coach-launch-female": {
       "path": "assets/boat/coach-launch-female.glb",
-      "bytes": 335764,
-      "triangles": 45158,
+      "bytes": 341072,
+      "triangles": 45748,
       "compressed": true,
       "footprint": {
         "minX": -0.0009,
@@ -9606,14 +9606,14 @@
       },
       "lod1": {
         "path": "assets/boat/coach-launch-female.lod1.glb",
-        "bytes": 174072,
-        "triangles": 14808
+        "bytes": 175104,
+        "triangles": 14700
       }
     },
     "coach-launch-male": {
       "path": "assets/boat/coach-launch-male.glb",
-      "bytes": 316596,
-      "triangles": 41977,
+      "bytes": 321908,
+      "triangles": 42567,
       "compressed": true,
       "footprint": {
         "minX": -0.0009,
@@ -9628,14 +9628,14 @@
       },
       "lod1": {
         "path": "assets/boat/coach-launch-male.lod1.glb",
-        "bytes": 171260,
-        "triangles": 14577
+        "bytes": 172316,
+        "triangles": 14473
       }
     },
     "coach-launch-neutral": {
       "path": "assets/boat/coach-launch-neutral.glb",
-      "bytes": 325564,
-      "triangles": 43240,
+      "bytes": 330876,
+      "triangles": 43830,
       "compressed": true,
       "footprint": {
         "minX": -0.0009,
@@ -9650,8 +9650,8 @@
       },
       "lod1": {
         "path": "assets/boat/coach-launch-neutral.lod1.glb",
-        "bytes": 169144,
-        "triangles": 13960
+        "bytes": 170296,
+        "triangles": 13882
       }
     },
     "scull-female": {
