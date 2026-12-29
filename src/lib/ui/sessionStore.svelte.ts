@@ -68,6 +68,13 @@ function isSimulatorPayload(payload: unknown): boolean {
   return typeof name === 'string' && /simulator/i.test(name);
 }
 
+function advertisedName(payload: unknown): string | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+  const record: Record<string, unknown> = { ...payload };
+  const name = record['deviceName'];
+  return typeof name === 'string' ? name : null;
+}
+
 const defaultDeps = (): SessionStoreDeps => ({
   bluetoothService,
   pm5WorkoutProgrammingEnabled,
@@ -95,6 +102,13 @@ export class SessionStore {
   pm5WorkoutNotice = $state<string | null>(null);
   pm5Connected = $state(false);
   ftmsConnected = $state(false);
+  /**
+   * The name the FTMS rower advertised when it last connected. A PM5 also
+   * speaks FTMS; the session telemetry reads this to record it as one.
+   * Kept through a disconnect so a row that ends after a drop-out still
+   * names its machine.
+   */
+  ftmsDeviceName = $state<string | null>(null);
   smartRow = $state.raw<SmartRowBluetoothPort['snapshot']>(smartRowBluetoothService.snapshot);
   hrConnected = $state(false);
   /** #1627 FR6 — the heart rate comes from the debug simulator, not a strap. */
@@ -178,6 +192,7 @@ export class SessionStore {
     const onFtmsConnected = (payload: unknown) => {
       this.#realFtms = true;
       this.ftmsConnected = true;
+      this.ftmsDeviceName = advertisedName(payload);
       this.rowerSimulated = isSimulatorPayload(payload);
       this.rowerReconnecting = null;
       this.rowerReconnectGaveUp = null;
