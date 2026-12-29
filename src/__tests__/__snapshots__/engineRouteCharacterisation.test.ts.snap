@@ -1,0 +1,48 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`engine route layout — characterisation > gives the recorded layout on every scenario 1`] = `
+"rownative-180 basic off: 0410e439752e6cc3 pools=293 glbGroups=26 instances=8981
+rownative-180 basic all: 54477fa3a34a92e8 pools=293 glbGroups=29 instances=16513
+rownative-180 medium off: 22355f6ab9bc573a pools=293 glbGroups=32 instances=11077
+rownative-180 medium all: a3055779456ffd74 pools=293 glbGroups=36 instances=17369
+rownative-180 extra-high off: 6be80002797b45bd pools=293 glbGroups=32 instances=18954
+rownative-180 extra-high all: 55d6c539380a0ccd pools=293 glbGroups=37 instances=22238
+rownative-277 basic off: e99d822c45b741b1 pools=122 glbGroups=27 instances=2629
+rownative-277 basic all: b073a7967f379895 pools=122 glbGroups=30 instances=4825
+rownative-277 medium off: b6005316902e0331 pools=122 glbGroups=32 instances=3248
+rownative-277 medium all: 19f6b8f4f803ea0f pools=122 glbGroups=35 instances=5097
+rownative-277 extra-high off: 45ee36cc7869aef0 pools=122 glbGroups=32 instances=5599
+rownative-277 extra-high all: 94e14cc013374cd3 pools=122 glbGroups=36 instances=6584
+rownative-175 basic off: 009fcd8d5e38da0f pools=77 glbGroups=25 instances=1067
+rownative-175 basic all: 608ac5551025a9d9 pools=77 glbGroups=28 instances=1893
+rownative-175 medium off: ffc7cadb1ea436e6 pools=77 glbGroups=32 instances=1425
+rownative-175 medium all: 4fdf819c0abebd4f pools=77 glbGroups=35 instances=2143
+rownative-175 extra-high off: c202e13439ad41b7 pools=77 glbGroups=32 instances=2650
+rownative-175 extra-high all: 1a5ff9a2a7d1df5c pools=77 glbGroups=36 instances=3024
+demo basic off: 115e34dbec3139e2 pools=121 glbGroups=39 instances=1306
+demo basic all: 409f12ca63b104e5 pools=121 glbGroups=43 instances=2400
+demo medium off: d89a43317e36c64a pools=121 glbGroups=44 instances=1612
+demo medium all: 10a214c1fde00d0c pools=121 glbGroups=49 instances=2546
+demo extra-high off: 42f1b967ea8e0902 pools=121 glbGroups=45 instances=2761
+demo extra-high all: 30aa82c39ad85aaf pools=121 glbGroups=50 instances=3243
+osm-buildings basic off: 031ead8a5b70162e pools=122 glbGroups=30 instances=2629
+osm-buildings basic all: 6195b53b2a7e1776 pools=122 glbGroups=33 instances=4825
+osm-buildings medium off: 6cfd04c71dc38bb2 pools=122 glbGroups=35 instances=3249
+osm-buildings medium all: bbd898ad47130d14 pools=122 glbGroups=38 instances=5097
+osm-buildings extra-high off: c7da96a7eab76273 pools=122 glbGroups=35 instances=5600
+osm-buildings extra-high all: 285770cffdd41045 pools=122 glbGroups=39 instances=6585
+tag lake medium off: 0da7f40ca0436bce pools=24 glbGroups=30 instances=377
+tag lake medium all: b093df9888f3c8f6 pools=24 glbGroups=31 instances=375
+tag coastal medium off: a6352e7bf48bbefb pools=23 glbGroups=31 instances=191
+tag coastal medium all: f1443d61c8b3da25 pools=23 glbGroups=31 instances=189
+tag canal medium off: e6f3be7163e76ddd pools=24 glbGroups=32 instances=401
+tag canal medium all: e788d615218b9de2 pools=24 glbGroups=36 instances=641
+landscape basic off: 00f033b7b4294825 pools=24 glbGroups=22 instances=271
+landscape basic all: 3ed2c481113066b3 pools=24 glbGroups=25 instances=528
+landscape medium off: 61b687ab58d929a5 pools=24 glbGroups=30 instances=424
+landscape medium all: 688052a529ac9ad1 pools=24 glbGroups=36 instances=666
+landscape extra-high off: 207a980fda762067 pools=24 glbGroups=30 instances=669
+landscape extra-high all: 9c12003f7c4725fb pools=24 glbGroups=36 instances=824
+no route: null
+one point: 17c3586cac57bd6e pools=0 glbGroups=0 instances=0"
+`;
