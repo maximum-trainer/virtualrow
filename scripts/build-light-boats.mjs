@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * The puppet crews' and the coach's light rungs, `<name>.lod1.glb`, for the
- * tiers below high: the same nodes, names and colours, so every choice in the
- * picker shows there too, on fewer triangles than the first crews have.
+ * The puppet crews' and the coach's two rungs, with the same nodes, names and
+ * colours, so every choice in the picker shows on every tier:
+ *
+ *   <name>.lod1.glb  light, below high, and on high for the coach
+ *   <name>.glb       trimmed in place of what no view shows (a third of the
+ *                    light rung's tolerance), so high and up cost no more than
+ *                    the first crews did
  *
  *   node scripts/build-light-boats.mjs [--out <dir>]
  *
- * Made from the shipped models (run it after `compress-scenery.mjs`). Each
- * part gives up whatever moves its surface less than `ERROR_M`.
+ * Run it on freshly built models, after `compress-scenery.mjs`. A trimmed file
+ * is marked and skipped: trimming twice would wear it down. Each part gives up
+ * whatever moves its surface less than `ERROR_M` times the rung's share.
  */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -39,32 +44,48 @@ const ERROR_M = [
 const trianglesOf = (document) =>
   document.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + p.getIndices().getCount() / 3, 0);
 
+const RUNGS = [
+  { suffix: '.lod1.glb', share: 1 },
+  { suffix: '.glb', share: 0.3, trimmed: true },
+];
+
+const reduced = async (io, file, { share, trimmed }) => {
+  const document = await io.read(file);
+  const before = trianglesOf(document);
+  await document.transform(dequantize(), weld());
+  for (const node of document.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const metres = Math.max(...node.getWorldScale());
+    const error = ERROR_M.find(([part]) => part.test(node.getName()))[1] * share;
+    for (const primitive of mesh.listPrimitives()) {
+      const position = primitive.getAttribute('POSITION');
+      const [lo, hi] = [position.getMin([]), position.getMax([])];
+      const extent = Math.max(...lo.map((q, k) => hi[k] - q)) * metres;
+      simplifyPrimitive(primitive, { simplifier: MeshoptSimplifier, ratio: 0, error: Math.min(error / extent, 0.25) });
+    }
+  }
+  await document.transform(prune(), quantize(), meshopt({ encoder: MeshoptEncoder }));
+  if (trimmed) document.getRoot().setExtras({ trimmed: true });
+  return { bytes: await io.writeBinary(document), before, after: trianglesOf(document) };
+};
+
 const main = async () => {
   const at = process.argv.indexOf('--out');
   const out = at > 0 ? process.argv[at + 1] : BOATS;
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   for (const file of fs.readdirSync(BOATS).filter((f) => /^(scull-puppet|coach-launch)-\w+\.glb$/.test(f)).sort()) {
-    const document = await io.read(path.join(BOATS, file));
-    const before = trianglesOf(document);
-    await document.transform(dequantize(), weld());
-    for (const node of document.getRoot().listNodes()) {
-      const mesh = node.getMesh();
-      if (!mesh) continue;
-      const metres = Math.max(...node.getWorldScale());
-      const error = ERROR_M.find(([part]) => part.test(node.getName()))[1];
-      for (const primitive of mesh.listPrimitives()) {
-        const position = primitive.getAttribute('POSITION');
-        const [lo, hi] = [position.getMin([]), position.getMax([])];
-        const extent = Math.max(...lo.map((q, k) => hi[k] - q)) * metres;
-        simplifyPrimitive(primitive, { simplifier: MeshoptSimplifier, ratio: 0, error: Math.min(error / extent, 0.25) });
-      }
+    if ((await io.read(path.join(BOATS, file))).getRoot().getExtras().trimmed) {
+      console.log(`${file}: already trimmed, build it afresh first`);
+      continue;
     }
-    await document.transform(prune(), quantize(), meshopt({ encoder: MeshoptEncoder }));
-    const bytes = await io.writeBinary(document);
-    const name = file.replace(/\.glb$/, '.lod1.glb');
-    fs.writeFileSync(path.join(out, name), bytes);
-    console.log(`${name}: ${before} -> ${trianglesOf(document)} triangles, ${Math.round(bytes.byteLength / 1024)} KB`);
+    const rungs = await Promise.all(RUNGS.map((rung) => reduced(io, path.join(BOATS, file), rung)));
+    for (const [k, { bytes, before, after }] of rungs.entries()) {
+      const name = file.replace(/\.glb$/, RUNGS[k].suffix);
+      fs.writeFileSync(path.join(out, name), bytes);
+      console.log(`${name}: ${before} -> ${after} triangles, ${Math.round(bytes.byteLength / 1024)} KB`);
+    }
   }
 };
 

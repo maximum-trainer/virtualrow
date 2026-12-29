@@ -117,9 +117,10 @@ export const FIGURE_OPTIONS: readonly Choice<FigureId>[] = [
   { id: 'female', label: 'Female' },
   { id: 'male', label: 'Male' },
 ];
+/** A person first, the default; the wooden puppet is there for fun. */
 export const LOOK_OPTIONS: readonly Choice<RowerLook>[] = [
-  { id: 'puppet', label: 'Puppet' },
   { id: 'human', label: 'Human' },
+  { id: 'puppet', label: 'Puppet' },
 ];
 export const SLEEVES_OPTIONS: readonly Choice<SleevesId>[] = [
   { id: 'short', label: 'T-shirt' },

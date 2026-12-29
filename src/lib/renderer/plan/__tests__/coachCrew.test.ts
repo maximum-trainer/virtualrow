@@ -80,9 +80,9 @@ describe('the coach in the crew\'s style', () => {
       const rower = paletteFromPreference({ ...DEFAULT_ROWER_APPEARANCE, ...patch });
       return { rower: rower.body, coach: coachPalette(rower, 'neutral').body };
     };
-    expect(body({}).coach).toEqual(boatHexToRgba('#9C6A44'));
+    expect(body({ look: 'puppet' }).coach).toEqual(boatHexToRgba('#9C6A44'));
     expect(body({ look: 'human' }).coach).toEqual(boatHexToRgba('#976341'));
-    for (const o of BODY_PALETTE) expect(body({ body: o.id }).coach, o.id).not.toEqual(body({ body: o.id }).rower);
+    for (const o of BODY_PALETTE) expect(body({ look: 'puppet', body: o.id }).coach, o.id).not.toEqual(body({ look: 'puppet', body: o.id }).rower);
     for (const o of SKIN_PALETTE) expect(body({ look: 'human', skin: o.id }).coach, o.id).not.toEqual(body({ look: 'human', skin: o.id }).rower);
   });
 

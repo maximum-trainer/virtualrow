@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { decodeModelGlb } from '../lib/scenery/glbDecodeWorker';
 
 /**
- * The light models that basic, low and medium draw (`scripts/build-light-boats.mjs`):
- * every part the picker recolours, in the same place, for less than the first
- * crews cost.
+ * The light models that basic, low and medium draw, and high for the coach
+ * (`scripts/build-light-boats.mjs`): every part the picker recolours, in the
+ * same place, for less than the first crews cost. The full ones are trimmed of
+ * what no view shows, so high and up cost what the first crews did.
  */
 const read = async (name: string) => {
   const { primitives } = await decodeModelGlb(new Uint8Array(readFileSync(`public/assets/boat/${name}.glb`)), true);
@@ -26,9 +27,10 @@ const read = async (name: string) => {
 };
 
 describe('the light crews and coach', () => {
-  it.each(['scull-puppet', 'coach-launch'].flatMap((m) => ['neutral', 'female', 'male'].map((f) => `${m}-${f}`)))('%s: every part, in place, on 15,000 triangles at most', async (name) => {
+  it.each(['scull-puppet', 'coach-launch'].flatMap((m) => ['neutral', 'female', 'male'].map((f) => `${m}-${f}`)))('%s: every part, in place, on 15,000 triangles at most, 33,000 in full', async (name) => {
     const [full, light] = [await read(name), await read(`${name}.lod1`)];
     expect(light.triangles).toBeLessThan(15_000);
+    expect(full.triangles).toBeLessThan(33_000);
     expect([...light.parts.keys()].sort()).toEqual([...full.parts.keys()].sort());
     for (const [node, a] of full.parts) {
       const b = light.parts.get(node)!;

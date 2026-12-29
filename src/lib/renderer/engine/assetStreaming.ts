@@ -275,9 +275,12 @@ export const loaderDistanceRules = (
   return { drawFor, farBand, visibleFor: (id: string): number => farBand(id)?.drawMetres ?? drawFor(id) };
 };
 
-/** Which rung of a puppet scull or coach launch a tier draws: the light one below high (`scripts/build-light-boats.mjs`). */
-export const boatRung = (tier: string | undefined): '.glb' | '.lod1.glb' =>
-  isPerformanceMode(tier) && !tierAtLeast(tier, 'high') ? '.lod1.glb' : '.glb';
+/** Which rung of a puppet scull or coach launch a tier draws: the light one below `fullFrom` (`scripts/build-light-boats.mjs`). */
+export const boatRung = (tier: string | undefined, fullFrom: 'high' | 'extra-high' = 'high'): '.glb' | '.lod1.glb' =>
+  isPerformanceMode(tier) && !tierAtLeast(tier, fullFrom) ? '.lod1.glb' : '.glb';
+
+/** The coach's launch: a dozen metres off at the nearest, so high draws the light one too. */
+export const coachGlbFor = (figure: FigureId, tier?: string): string => `coach-launch-${figure}${boatRung(tier, 'extra-high')}`;
 
 /** The scull GLB a crew rows: with a man or a woman aboard, each crew has its own; the neutral build rows for both. */
 export const crewGlbFor = (puppet: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
@@ -635,7 +638,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     loadScull,
     /** `puppet-rower` — the coach's launch, coach aboard, for the player's build. */
     loadCoach: (figure: FigureId) =>
-      decoderPool.decodeModel(assetUrl(`/assets/boat/coach-launch-${figure}${boatRung(deps.tier)}`), { preserveNodeTransforms: true }),
+      decoderPool.decodeModel(assetUrl(`/assets/boat/${coachGlbFor(figure, deps.tier)}`), { preserveNodeTransforms: true }),
     loadSceneryModel,
     registerSceneryModel,
     dispose,
