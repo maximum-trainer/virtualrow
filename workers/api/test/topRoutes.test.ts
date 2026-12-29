@@ -112,7 +112,7 @@ describe('GET /api/routes/top', () => {
     expect(body.routes.map((r) => r.routeId)).toEqual(['real']);
   });
 
-  it('counts guest rows, demo rows included (Dan, 26 Dec 2026)', async () => {
+  it('counts guest rows, demo rows included (maintainer, 26 Dec 2026)', async () => {
     await row({ routeId: 'rownative-142', deviceKind: 'demo', account: 'guest' });
     await row({ routeId: 'rownative-142', deviceKind: 'demo', account: 'guest' });
     await row({ routeId: 'rownative-61', deviceKind: 'pm5-ble', account: 'guest' });

@@ -179,7 +179,7 @@ describe('the triangle budget (#1142 FR2)', () => {
     expect(wing!.max[0]).toBeGreaterThan(-0.05);
   });
 
-  // Dan, 2026-12-20: the stroke-coach box on its stem over the foot plate sat
+  // the maintainer, 2026-12-20: the stroke-coach box on its stem over the foot plate sat
   // in the hands' path and got in the way of the rower's stroke. No scull
   // carries it any more.
   it.each([...ALL, ...ALL.map((file) => file.replace('.glb', '.lod0_hq.glb'))])(

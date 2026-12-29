@@ -277,7 +277,7 @@ describe('sceneryPass', () => {
     for (const p of pools) p.dispose();
   });
 
-  // Dan reported sprite trees rendering as pale, washed-out silhouettes
+  // the maintainer reported sprite trees rendering as pale, washed-out silhouettes
   // against a saturated bank and sky — the exponential fog ramp bleached
   // them to near-pure `fogCol = (0.72, 0.78, 0.82)` even at short range,
   // because the sprite's alpha is `fade * tex.a` so the premult RGB ends

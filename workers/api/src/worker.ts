@@ -226,7 +226,7 @@ export function createHandler(deps: HandlerDeps) {
       return listMyRaces(env.DB, userId, url.searchParams.get('page'));
     }
 
-    // #1143 — races: signed-in rowers only (Dan 12-12).
+    // #1143 — races: signed-in rowers only (maintainer 12-12).
     const raceMatch = RACE_ROUTE.exec(url.pathname);
     if (raceMatch) {
       const raceId = raceMatch[1];

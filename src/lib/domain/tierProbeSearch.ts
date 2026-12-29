@@ -35,11 +35,19 @@ export interface TierCost {
   /** #1629 — the warm-up median; the search reads it when given (upload spikes set the p95). */
   readonly p50Ms?: number | null | undefined;
   readonly budgetMs: number;
+  /** #1691 FR3 — `frames`: rAF intervals, the adapter has no GPU timer. Absent or `gpu`: GPU time. */
+  readonly source?: 'gpu' | 'frames' | undefined;
 }
 
 export type TierProbeStep =
   | { readonly kind: 'try'; readonly tier: ProbeTier }
-  | { readonly kind: 'pick'; readonly tier: ProbeTier; readonly measured: boolean };
+  | {
+      readonly kind: 'pick';
+      readonly tier: ProbeTier;
+      readonly measured: boolean;
+      /** #1691 FR3 — present when the pick was measured by frame intervals. */
+      readonly method?: 'frames';
+    };
 
 const rank = (tier: ProbeTier): number => PROBE_TIERS.indexOf(tier);
 /** #1629 — what a scene costs to draw: its warm-up median, else its p95. */
@@ -55,14 +63,14 @@ export type TierCostWeights = Readonly<Record<ProbeTier, number>>;
 
 /**
  * #1629 — how far over budget a prediction must be before the search trusts
- * it and skips the build. Real scenes stray from the table's ratios: Dan's
+ * it and skips the build. Real scenes stray from the table's ratios: The maintainer's
  * laptop measured medium→high at 1.06× on Intel gen-9 and 1.19× on an RTX
  * 2070 against the table's 1.5×, so a near miss is built and measured.
  */
 export const PREDICTION_MARGIN = 1.35;
 
 /**
- * #1629 (Dan, 21 Dec: "30 fps, governor may soften") — Auto's target: every
+ * #1629 (maintainer, 21 Dec: "30 fps, governor may soften") — Auto's target: every
  * scene is held to at least `minBudgetMs`, measured as drawn at full scale.
  */
 export interface TierProbePolicy {
@@ -83,13 +91,37 @@ export const nextTierProbe = (
   // No timestamps: nothing to compare. Keep the starting tier; the
   // governor's frame-interval fallback looks after the row.
   if (last.p95Ms === null) return { kind: 'pick', tier: start, measured: false };
+  // #1691 FR3 — frame intervals are whole vsyncs: they say whether a tier
+  // holds the frame rate, not what another tier would cost. Walk, don't jump.
+  if (last.source === 'frames') {
+    const budgetMs = framesBudget(results, policy);
+    const step = walkStep(results, (c) => fitsWithin(c, budgetMs));
+    return step.kind === 'pick' ? { ...step, method: 'frames' } : step;
+  }
   if (weights) return predictedStep(results, costOf(last) ?? last.p95Ms, last, weights, policy);
+  return walkStep(results, fits);
+};
 
+/**
+ * #1691 FR3 — how much over the frame target a frame-interval median may
+ * read and still count as holding it: rAF intervals jitter around a vsync
+ * (33.3 ms reads as 33–35 ms), and a tier that misses it reads a whole vsync
+ * longer (50 ms at 60 Hz), so a small slack cannot pass a tier that misses.
+ */
+export const FRAMES_SLACK = 1.05;
+
+const framesBudget = (results: readonly TierCost[], policy: TierProbePolicy): number =>
+  Math.max(policy.minBudgetMs, Math.min(...results.map((r) => r.budgetMs))) * FRAMES_SLACK;
+
+/** One tier at a time: up while the last tier fitted, down while it did not. */
+const walkStep = (results: readonly TierCost[], fitsFn: (c: TierCost) => boolean): TierProbeStep => {
+  const last = results[results.length - 1];
+  if (!last) return { kind: 'pick', tier: 'basic', measured: false };
   const tried = new Set(results.map((r) => r.tier));
-  const fitting = results.filter(fits).map((r) => r.tier);
+  const fitting = results.filter(fitsFn).map((r) => r.tier);
   const best = fitting.reduce<ProbeTier | null>((a, t) => (a === null || rank(t) > rank(a) ? t : a), null);
 
-  if (fits(last)) {
+  if (fitsFn(last)) {
     const up = PROBE_TIERS[rank(last.tier) + 1];
     if (up !== undefined && !tried.has(up)) return { kind: 'try', tier: up };
     return { kind: 'pick', tier: best ?? last.tier, measured: true };
@@ -146,5 +178,9 @@ const predictedStep = (
  */
 export interface TierProbeSnapshot {
   readonly results: readonly TierCost[];
-  readonly picked: { readonly tier: ProbeTier; readonly measured: boolean } | null;
+  readonly picked: { readonly tier: ProbeTier; readonly measured: boolean; readonly method?: 'frames' } | null;
+  /** #1691 FR2 — the tier the check started from, and what it was read from. */
+  readonly estimate?: { readonly tier: ProbeTier; readonly source: 'adapter' | 'default'; readonly gpuClass: string } | undefined;
+  /** #1691 FR4 — the GPU the check ran on (`adapterFingerprint`), null when the browser names none. */
+  readonly adapter?: string | null | undefined;
 }

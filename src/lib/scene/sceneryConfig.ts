@@ -32,7 +32,7 @@ export interface SceneryProfileConfig {
      * uniform across the allowed species (today's behaviour).
      *
      * Pattern: the first entry is the dominant species, the second the
-     * co-dominant, then any long-tail. Dan asked for a non-uniform mix
+     * co-dominant, then any long-tail. The maintainer asked for a non-uniform mix
      * so a bank reads as "mostly oak, some willow, a few ornamental"
      * instead of the monoculture that uniform selection gave when the
      * species list had one broadleaf dominating the three.
@@ -90,7 +90,7 @@ export const SCENERY_PROFILES: Record<SceneryProfile, SceneryProfileConfig> = {
       density: 0.55,
       species: ['oak', 'willow', 'ornamental'],
       // Oak-dominated residential, willow second, ornamental accent.
-      // 60 / 30 / 10 — Dan's recommended default for a three-species mix.
+      // 60 / 30 / 10 — the maintainer's recommended default for a three-species mix.
       biomeMix: [60, 30, 10],
       scaleRange: [0.7, 1.1],
     },

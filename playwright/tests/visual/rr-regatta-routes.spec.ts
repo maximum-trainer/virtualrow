@@ -35,7 +35,7 @@ const rownativeCourse = (id: string): string =>
   fs.readFileSync(path.join(ROOT, 'src/__tests__/fixtures/rownative', `${id}.json`), 'utf8');
 const token = localTestToken;
 
-const HOST = { id: 'host1', name: 'Dan Host' };
+const HOST = { id: 'host1', name: 'Sam Host' };
 
 type Bot = Awaited<ReturnType<typeof startBot>>;
 

@@ -23,6 +23,8 @@ describe('publish-site', () => {
       ['site/evolution.html', 'evolution.html'],
       // #1674 FR13
       ['site/training-plans.html', 'training-plans.html'],
+      // #1691 FR7
+      ['site/devices.html', 'devices.html'],
     ]);
   });
 

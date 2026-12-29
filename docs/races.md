@@ -3,7 +3,7 @@
 The **Race** screen creates a race on the route you have picked, shares its
 link, and takes everyone to the water when the host starts it.
 
-Dan's decisions (12-12):
+The maintainer's decisions (12-12):
 
 - **Course:** any route the host picks (2,000 m by default).
 - **Entrants:** signed-in rowers only. Entries and results are stored on the
@@ -225,7 +225,7 @@ the finished order never mixes adjusted and raw times.
   across the line wins. The live order is then raw metres.
 - **Men against women.** Each allowance is against category A of the rower's
   own class. A handicapped race that mixes M1x and W1x says plainly in the
-  lobby that no allowance is applied between the classes (Dan 12-14).
+  lobby that no allowance is applied between the classes (maintainer 12-14).
 - **Category suggested** from the birth year on the rower's rankings profile,
   where they have one: masters age is the age reached this calendar year.
 - **Results** show each crew's allowance in seconds.

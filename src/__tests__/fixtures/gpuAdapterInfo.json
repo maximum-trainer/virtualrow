@@ -1,0 +1,21 @@
+[
+  { "vendor": "intel", "architecture": "gen-9", "handheld": false, "note": "test laptop iGPU (Intel UHD, gen 9), Chrome on Windows, reported by describeAdapter" },
+  { "vendor": "nvidia", "architecture": "turing", "handheld": false, "note": "test laptop dGPU (NVIDIA Turing), Chrome on Windows" },
+  { "vendor": "intel", "architecture": "gen-12lp", "handheld": false, "note": "Iris Xe (11th-13th gen Core)" },
+  { "vendor": "intel", "architecture": "xe-lpg", "handheld": false, "note": "Core Ultra (Meteor Lake) Arc iGPU" },
+  { "vendor": "intel", "architecture": "xe-2lpg", "handheld": false, "note": "Core Ultra 200V (Lunar Lake) Arc 140V" },
+  { "vendor": "amd", "architecture": "gcn-5", "handheld": false, "note": "Radeon Vega 7/8 iGPU (Ryzen 4000/5000)" },
+  { "vendor": "amd", "architecture": "rdna-2", "handheld": false, "note": "Radeon 680M iGPU, RX 6000 series" },
+  { "vendor": "nvidia", "architecture": "ampere", "handheld": false, "note": "RTX 3060 Laptop" },
+  { "vendor": "nvidia", "architecture": "lovelace", "handheld": false, "note": "RTX 4060 Laptop" },
+  { "vendor": "apple", "architecture": "metal-3", "handheld": false, "note": "Apple silicon Mac, Chrome" },
+  { "vendor": "apple", "architecture": "", "handheld": true, "note": "iPhone / iPad, Safari 26 (architecture may be empty)" },
+  { "vendor": "qualcomm", "architecture": "adreno-6xx", "handheld": true, "note": "Pixel 5, Galaxy Tab S7" },
+  { "vendor": "qualcomm", "architecture": "adreno-7xx", "handheld": true, "note": "Galaxy S23/S24, Tab S9; Snapdragon X laptops report this too" },
+  { "vendor": "qualcomm", "architecture": "adreno-8xx", "handheld": true, "note": "Galaxy S25 (Snapdragon 8 Elite)" },
+  { "vendor": "arm", "architecture": "valhall", "handheld": true, "note": "Mali-G57/G68/G78 (Pixel 6, Galaxy A15, Tab A9)" },
+  { "vendor": "arm", "architecture": "gen-5", "handheld": true, "note": "Mali-G715 (Pixel 8)" },
+  { "vendor": "img-tec", "architecture": "d-series", "handheld": true, "note": "PowerVR DXT (Pixel 10)" },
+  { "vendor": "samsung", "architecture": "rdna-2", "handheld": true, "note": "Xclipse (Exynos 2200/2400)" },
+  { "vendor": "", "architecture": "", "handheld": false, "note": "a browser that reports nothing" }
+]

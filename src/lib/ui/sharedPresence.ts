@@ -1,7 +1,7 @@
 // #1416 (RR-18) FR1 / FR5 — the app's presence ports. With a Worker URL
 // (`VITE_API_BASE_URL`) live presence goes over the real socket to the route's
 // room; without one the Phase 1 stub keeps the app single-player. The build
-// flag that used to gate this is gone (Dan, 15 Dec 2026): the per-rower
+// flag that used to gate this is gone (maintainer, 15 Dec 2026): the per-rower
 // setting, off by default, is the only switch a rower sees.
 import { PresenceCountsService } from '../adapters/presenceCountsService';
 import { presenceService as stubPresenceService } from '../adapters/presenceService';

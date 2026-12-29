@@ -221,9 +221,9 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // ground-late (owner's decision, 2026-12-25).
     // embankment-scrub from medium (owner's decision, 2026-12-25).
     // governor-detail (owner's decision, 2026-12-25).
-    // Gated to high and up (Dan, 2026-12-26): low-clouds, water-ssr-low and
+    // Gated to high and up (maintainer, 2026-12-26): low-clouds, water-ssr-low and
     // low-far-trees, which only changed basic and low, are gone.
-    // Dead switches removed (Dan, 2026-12-27): low-sun-lift and sky-sun-world
+    // Dead switches removed (maintainer, 2026-12-27): low-sun-lift and sky-sun-world
     // acted only where a tier lacked auto-exposure or the sky model; every
     // tier has both.
     expect(ready.length).toBe(101);

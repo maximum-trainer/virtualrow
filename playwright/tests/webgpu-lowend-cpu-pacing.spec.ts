@@ -16,11 +16,11 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  *
  * Mirrors `webgpu-frame-pacing.spec.ts`, swapping in the CPU-side budget:
  *   - p95 `cpuMs` ≤ CPU_BUDGET_BY_TIER.low.p95CpuMs (12 ms), taken as the
- *     median of RUNS rows (Dan, 12-12: one row's p95 swung 11-19 ms on the
+ *     median of RUNS rows (maintainer, 12-12: one row's p95 swung 11-19 ms on the
  *     laptop with the same build, more than its distance from the budget),
  *   - no frame over 50 ms after the settle, in any row,
  *   - no main-thread long task > 100 ms after the settle, in any row
- *     (Dan, 12-12: scene build before the ride is ready is not counted).
+ *     (maintainer, 12-12: scene build before the ride is ready is not counted).
  *
  * The harness's test mode does not free-run the render loop, so we tick
  * `__ROWER3D_FORCE_RENDER` on every rAF (same trick the frame-pacing spec

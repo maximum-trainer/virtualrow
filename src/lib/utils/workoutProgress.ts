@@ -514,7 +514,7 @@ export class WorkoutProgressController {
  */
 export function segmentSpeedFactor(segment: WorkoutSegment | undefined): number {
   // #1139 FR3 — on a rest segment the crew stops pulling. The boat keeps
-  // following the PM5's metres (D1, Dan 12-12), so it slows as the
+  // following the PM5's metres (D1, the maintainer 12-12), so it slows as the
   // flywheel spins down.
   if (segment?.type === 'rest') return 0;
   const table: Record<NonNullable<WorkoutSegment['intensity']>, number> = {

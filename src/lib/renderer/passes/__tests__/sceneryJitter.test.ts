@@ -1,5 +1,5 @@
 // #686 D2b — the sprite flora pass applies per-instance luminance + hue
-// jitter at the magnitudes Dan picked. A pure shader-parse test: it
+// jitter at the magnitudes the maintainer picked. A pure shader-parse test: it
 // reads the WGSL source and asserts the signed-magnitude constants
 // stay within the ±5 % luminance / ±4° hue envelope. A future PR that
 // changes the magnitudes without re-recording the hero visual-baseline
@@ -16,7 +16,7 @@ describe('scenery.wgsl per-instance jitter (#686 D2b)', () => {
   it('reads an instance-id-ish seed (tintSeed) into the fragment stage', () => {
     // If a future rewrite drops the per-instance seed path, the jitter
     // collapses to a uniform shift across every instance — exactly the
-    // monoculture Dan asked to break. Pin the wiring.
+    // monoculture the maintainer asked to break. Pin the wiring.
     expect(sceneryWgsl).toMatch(/tintSeed/);
     expect(sceneryWgsl).toMatch(/let tj = \(in\.tintSeed - 0\.5\) \* 2\.0;/);
   });

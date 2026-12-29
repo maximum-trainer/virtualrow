@@ -32,7 +32,7 @@ describe('sharedPresence', () => {
     expect(presenceOptInSyncFor(null)).toBeNull();
   });
 
-  it('has no presence build flag left (Dan, 15 Dec: the API URL is the only gate)', () => {
+  it('has no presence build flag left (maintainer, 15 Dec: the API URL is the only gate)', () => {
     const root = resolve(__dirname, '../..');
     expect(readFileSync(resolve(root, 'vite.config.ts'), 'utf8')).not.toMatch(/VR_PRESENCE/);
     expect(readFileSync(resolve(root, 'src/routes/(app)/search/+page.svelte'), 'utf8')).not.toMatch(/__VR_PRESENCE__/);

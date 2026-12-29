@@ -1,7 +1,7 @@
 /**
  * The rower's water state (#1146 RV-27 FR5), remembered across sessions.
  *
- * Flat is the default (Dan, 2026-12-11): today's water with a light breeze
+ * Flat is the default (maintainer, 2026-12-11): today's water with a light breeze
  * in the trees. Light chop and headwind chop are opt-in from Route config.
  * The choice is cosmetic in Erg mode; #1145's On-water mode applies the
  * headwind speed factor (`domain/waterState.ts`).

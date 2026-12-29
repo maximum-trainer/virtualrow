@@ -6,7 +6,7 @@ import { SIM_HTTP_PORT, SIM_WS_PORT, useSimServer, releaseSimServer } from '../u
 import { openDevices, closeDevices } from '../utils/devices';
 
 /**
- * #1124 (RV-05) Playwright variant: Dan's real PM5 row of 2026-12-13
+ * #1124 (RV-05) Playwright variant: The maintainer's real PM5 row of 2026-12-13
  * (Variable Intervals 500 m r1:00 / 500 m / 230 m) replayed through the
  * WebSocket simulator into the running app, byte for byte, then the saved
  * session checked against the Concept2 Logbook. The Vitest harness

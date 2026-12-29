@@ -210,7 +210,7 @@
   });
 
   // The chosen route's saved starting direction, so the boat and the row
-  // map set off the way the Row screen's preview shows (Dan, 21 Dec 2026).
+  // map set off the way the Row screen's preview shows (maintainer, 21 Dec 2026).
   $effect(() => {
     const id = routes.selectedRoute?.id;
     if (id) untrack(() => ride.adoptSavedDirection(id));

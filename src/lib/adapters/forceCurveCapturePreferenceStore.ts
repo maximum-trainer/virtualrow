@@ -1,11 +1,11 @@
 // #1109 — two force-curve preferences, each one boolean in localStorage.
 //
-// D5 (Dan 12-12): force-curve recording is ON by default, with a Settings
+// D5 (maintainer 12-12): force-curve recording is ON by default, with a Settings
 // switch. Off means no curves are kept on the row (so none reach the FIT
 // file, the sidecar or the summary) and the PM5 is never asked for a curve
 // by command; the live panel still shows what the PM5 sends.
 //
-// D3 (Dan 12-12): the summary's Force analysis section starts collapsed and
+// D3 (maintainer 12-12): the summary's Force analysis section starts collapsed and
 // remembers whether it was last opened.
 //
 // A failed read or write falls back to the default and warns, as the other

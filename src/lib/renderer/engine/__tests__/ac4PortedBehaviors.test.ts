@@ -3,7 +3,7 @@
  * check (`gl-context-budget`, `webgl-context-recovery`, `rower3d-postfx`,
  * `scene-quality-match`) to the WebGPU engine, as unit tests.
  *
- * These assertions were measured against the real engine on Dan's Intel Gen-9
+ * These assertions were measured against the real engine on the maintainer's Intel Gen-9
  * laptop (hardware WebGPU, `next/svelte-webgpu @ b32f746`) before being
  * written, so each line here encodes *observed* behavior, not aspiration:
  *

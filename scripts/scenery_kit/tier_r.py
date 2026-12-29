@@ -6,7 +6,7 @@ real thing is rebuilt by hand in this module, under the same model id, so
 the venue anchors in `route-placements.json` keep pointing at it.
 
 Weeks Footbridge (Charles River, Harvard, 1926-27, McKim Mead & White).
-Measured 12-13 for Dan:
+Measured 12-13 for the maintainer:
 - Plan from OpenStreetMap / Overture (way 33727088): 108.8 m between the
   inner obelisks, 8.2 m wide, 88.7 m of river at the crossing.
 - Elevation from side-on photographs (Wikimedia Commons, Weeks Footbridge

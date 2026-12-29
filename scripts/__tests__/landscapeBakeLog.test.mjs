@@ -1,4 +1,4 @@
-// Dan 12-13 — the landscape bake records failed requests to rownative,
+// the maintainer 12-13 — the landscape bake records failed requests to rownative,
 // Overpass and Open-Meteo, and the publish job keeps them in one issue.
 import { describe, expect, it } from 'vitest';
 import {
@@ -26,7 +26,7 @@ describe('recording a failed request', () => {
     expect(classifySource(METEO)).toBe('open-meteo');
     expect(classifySource(COURSE)).toBe('rownative');
     expect(classifySource('not a url')).toBe('other');
-    // Dan 12-13 (option 1): the Geofabrik extract path, beside the paid Geofabrik Overpass.
+    // the maintainer 12-13 (option 1): the Geofabrik extract path, beside the paid Geofabrik Overpass.
     expect(classifySource('https://download.geofabrik.de/north-america/us/massachusetts-latest.osm.pbf')).toBe('geofabrik');
     expect(classifySource('https://download.geofabrik.de/index-v1.json')).toBe('geofabrik');
     expect(classifySource('https://overpass.geofabrik.de/<key>/api/interpreter')).toBe('overpass');

@@ -1,7 +1,7 @@
 # PM5 force analysis (#1137, #1109)
 
 How VirtualRow reads a Concept2 PM5's force curve, what it measures, where the
-data goes and what it costs. Decisions are Dan's, 12-12 (issue #1109 D1–D5).
+data goes and what it costs. Decisions are the maintainer's, 12-12 (issue #1109 D1–D5).
 
 ## Where the curve comes from (D1)
 

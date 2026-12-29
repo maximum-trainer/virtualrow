@@ -1,4 +1,4 @@
-// Overpass fallback (option 1, Dan 12-13): the bake answers its Overpass
+// Overpass fallback (option 1, the maintainer 12-13): the bake answers its Overpass
 // queries from Geofabrik extracts. These tests pin the evaluator to the
 // Overpass semantics the app's queries rely on.
 import { execFileSync } from 'node:child_process';

@@ -17,7 +17,7 @@ import { buildRealisticSession, makeSample } from './__helpers__/fitFixture';
 import type { ActivitySample, ForceCurveStroke } from '../lib/types/index';
 
 /**
- * #1137 follow-up (Dan 12-12: fold force curves into the FIT upload): the
+ * #1137 follow-up (maintainer 12-12: fold force curves into the FIT upload): the
  * per-stroke handle force curve goes into the FIT file as the RITA rowing
  * data standard's developer field 60, with axis fields 90-92, under the
  * standard's application id, so a reader that knows the standard (and

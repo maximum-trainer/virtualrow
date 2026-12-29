@@ -8,7 +8,7 @@
  * lands. Metres rowed still start at 0; only the route position moves.
  *
  * A row begun part-way did not cover the course, so it never counts for route
- * records, ghosts, challenges or rankings (FR3, Dan 12-15). It is saved and
+ * records, ghosts, challenges or rankings (FR3, the maintainer 12-15). It is saved and
  * uploaded as an ordinary row.
  */
 

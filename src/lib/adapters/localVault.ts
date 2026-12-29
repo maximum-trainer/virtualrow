@@ -1,5 +1,5 @@
 // A small vault for values kept in localStorage that should not sit there in
-// clear text (CodeQL js/clear-text-storage-of-sensitive-data, PR #1646; Dan
+// clear text (CodeQL js/clear-text-storage-of-sensitive-data, PR #1646; the maintainer
 // chose encryption 12-22). Values are sealed with AES-GCM under a key that
 // cannot be exported and is kept in IndexedDB, never beside the ciphertext.
 // Without Web Crypto or IndexedDB nothing is sealed, so callers keep the

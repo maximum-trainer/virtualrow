@@ -1,4 +1,4 @@
-// #1144 FR3 — the training calendar reads intervals.icu (Dan 12-12: "Training
+// #1144 FR3 — the training calendar reads intervals.icu (maintainer 12-12: "Training
 // calendar is stored in intervals.icu"): the athlete's rowing activities and
 // planned rowing workouts for a date range, through the same CORS proxy as
 // the upload and the planned-workout fetch.

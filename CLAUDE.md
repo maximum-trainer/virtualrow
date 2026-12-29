@@ -100,6 +100,7 @@ playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot def
 ### Key conventions
 
 - **Outside-in TDD**: write the failing test first, then make it pass, then refactor.
+- **No personal data in the record**: issues, user stories, commit messages, PR titles, branch names and comments name no real person and carry no email, home-directory path, host name or personal health data. Use roles ("the maintainer", "a rower"); record a decision as "D3 decided (date): option B". See the `no-personal-data` skill.
 - **Ports over classes**: components depend on port types via `useServices()`, never on concrete service classes.
 - **No casts or `await` in new production code (#892)**: ESLint bans `as` (except `as const`) and `await` outside `src/lib/entry/**`; today's offenders are allow-listed in `ratchet/lint-allowlist.json`, which only shrinks (`scripts/lint-ratchet.mjs`). Return an `Effect` and run it through `runEffect`.
 - **`ParsedCoordinateList`**: all track parsers return `{ coordinates, dropped, total }`, not bare arrays.
