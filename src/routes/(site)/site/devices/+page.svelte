@@ -21,6 +21,7 @@
   socialImageAlt={c.site.socialImageAlt}
   nav={[
     { href: SITE_ROOT, label: 'Home' },
+    { href: `${SITE_ROOT}webgpu.html`, label: 'Check WebGPU' },
     { href: `${SITE_ROOT}developers.html`, label: 'Developers' },
     { href: c.site.repoUrl, label: 'GitHub' },
   ]}
@@ -136,6 +137,7 @@
           <strong>No WebGPU.</strong> The 3D river needs WebGPU: Chrome or Edge on Windows, macOS and ChromeOS, Chrome on Android 12 or
           later with a Qualcomm or Arm graphics chip, Safari 26, or Firefox on Windows. Without it the row page says
           "WebGPU is required to row" and the rest of the app still works.
+          <a href="{SITE_ROOT}webgpu.html">Check whether your browser has WebGPU</a>.
         </li>
         <li>
           <strong>Software graphics only.</strong> A browser that draws with the processor instead of a graphics chip (remote
