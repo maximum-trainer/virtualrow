@@ -225,14 +225,14 @@ export const scullPartUvs = (part: {
   positions: Float32Array;
   nodeWorld?: ArrayLike<number> | undefined;
   pivot?: Vec3 | undefined;
-  /** `puppet-rower` — the node, and whether its figure is a puppet or a person. */
+  /** `puppet-rower` — the node, and whether its figure is a puppet or a person; none for the first crews. */
   nodeName?: string | undefined;
-  puppet?: RowerLook | null | undefined;
+  look?: RowerLook | null | undefined;
 }): Float32Array | undefined => {
-  const { slot, positions, nodeWorld, pivot, nodeName, puppet } = part;
+  const { slot, positions, nodeWorld, pivot, nodeName, look } = part;
   if (!nodeWorld) return undefined;
-  if (puppet && nodeName !== undefined) {
-    const code = puppetSurfaceCode(nodeName, puppet);
+  if (look && nodeName !== undefined) {
+    const code = puppetSurfaceCode(nodeName, look);
     if (code === UV_WOOD_FINE && nodeName.startsWith('Head_')) return blockGrainUvs(positions, nodeWorld);
     if (code !== null) return code === UV_WOOD || code === UV_WOOD_FINE || code === UV_HAIR || code === UV_CLOTH ? grainUvs(positions, nodeWorld, code) : glossUvs(positions.length / 3, code);
   }

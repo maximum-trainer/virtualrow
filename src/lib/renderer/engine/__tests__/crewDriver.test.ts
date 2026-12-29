@@ -59,12 +59,12 @@ describe('the puppet flag', () => {
   it('brings the puppet crew and its hull', () => {
     expect(puppetFigureFor(undefined)).toBeNull();
     expect(hullSitFor(undefined)).toBeUndefined();
-    expect(sceneryLoaderFeatures(only('puppet-rower'))).toMatchObject({ puppet: 'neutral' });
+    expect(sceneryLoaderFeatures(only('puppet-rower'))).toMatchObject({ figure: 'neutral' });
     expect(hullSitFor(only('puppet-rower'))).toBeCloseTo(0.04, 9);
   });
   it('the rower chooses the build', () => {
     expect(puppetFigureFor(DEFAULT_GRAPHICS_FEATURES, 'male')).toBeNull();
-    expect(sceneryLoaderFeatures(only('puppet-rower'), 'female').puppet).toBe('female');
+    expect(sceneryLoaderFeatures(only('puppet-rower'), 'female').figure).toBe('female');
   });
 
   it('a man and a woman row in one field; the neutral build rows for both crews', () => {

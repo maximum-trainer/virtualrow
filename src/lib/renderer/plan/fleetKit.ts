@@ -12,6 +12,7 @@
  * repeat, so no two neighbours share a phase.
  */
 import {
+  DEFAULT_LOOK,
   HAIR_PALETTE,
   HAIRSTYLE_OPTIONS,
   HAT_OPTIONS,
@@ -81,7 +82,7 @@ const HAT_SHARE = 1 / 3;
 export const fleetKitPreference = (
   seed: number,
   playerTop?: readonly [number, number, number, number],
-  look: RowerLook = 'puppet',
+  look: RowerLook = DEFAULT_LOOK,
 ): RowerAppearancePreference => {
   const start = Math.floor(draw(seed, 0x1f123bb5) * TOP_PALETTE.length);
   let top = TOP_PALETTE[start];
@@ -134,7 +135,7 @@ const figures = new Map<string, OwnFigure>();
  * player's look. Their presence frame carries their clothes and boat but not
  * these, so they come from who they are and stay the same all session.
  */
-export const figureFor = (seed: number, look: RowerLook = 'puppet'): OwnFigure => {
+export const figureFor = (seed: number, look: RowerLook = DEFAULT_LOOK): OwnFigure => {
   const key = `${look}:${seed}`;
   let figure = figures.get(key);
   if (!figure) {

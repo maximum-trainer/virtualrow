@@ -117,6 +117,8 @@ export const FIGURE_OPTIONS: readonly Choice<FigureId>[] = [
   { id: 'female', label: 'Female' },
   { id: 'male', label: 'Male' },
 ];
+/** Who rows, and who a palette that does not say is. */
+export const DEFAULT_LOOK: RowerLook = 'human';
 /** A person first, the default; the wooden puppet is there for fun. */
 export const LOOK_OPTIONS: readonly Choice<RowerLook>[] = [
   { id: 'human', label: 'Human' },

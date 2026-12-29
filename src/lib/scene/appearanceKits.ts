@@ -11,7 +11,7 @@ import type { RowerAppearancePreference } from '../adapters/rowerAppearanceServi
 
 export type KitColours = Pick<
   RowerAppearancePreference,
-  'body' | 'top' | 'shorts' | 'shoes' | 'trim' | 'hatColor' | 'hull' | 'deck' | 'hullUnderside' | 'riggers' | 'oarShaft' | 'oarBlade' | 'bladePattern' | 'bladeAccent'
+  'body' | 'top' | 'shorts' | 'shoes' | 'trim' | 'hatColor' | 'hull' | 'deck' | 'hullUnderside' | 'riggers' | 'oarShaft' | 'oarBlade' | 'bladePattern' | 'bladeAccent' | 'bladeMatch'
 >;
 
 export interface AppearanceKit {
@@ -21,14 +21,14 @@ export interface AppearanceKit {
 }
 
 export const APPEARANCE_KITS: readonly AppearanceKit[] = [
-  { id: 'classic', label: 'Classic navy', colours: { body: 'beech', top: 'navy', shorts: 'navy', shoes: 'black', trim: 'white', hatColor: 'navy', hull: 'ivory', deck: 'cedar', hullUnderside: 'carbon', riggers: 'chrome', oarShaft: 'carbon', oarBlade: 'club-red', bladePattern: 'plain', bladeAccent: 'white' } },
-  { id: 'terracotta', label: 'Terracotta', colours: { body: 'birch', top: 'terracotta', shorts: 'charcoal', shoes: 'tan', trim: 'cream', hatColor: 'cream', hull: 'ivory', deck: 'spruce', hullUnderside: 'carbon', riggers: 'carbon', oarShaft: 'spruce', oarBlade: 'terracotta', bladePattern: 'tipBand', bladeAccent: 'cream' } },
-  { id: 'boathouse', label: 'Sage and cedar', colours: { body: 'cherry', top: 'sage', shorts: 'forest', shoes: 'tan', trim: 'cream', hatColor: 'cream', hull: 'cedar', deck: 'mahogany', hullUnderside: 'racing-green', riggers: 'bronze', oarShaft: 'spruce', oarBlade: 'cream', bladePattern: 'chevron', bladeAccent: 'racing-green' } },
-  { id: 'ochre', label: 'Ochre and ink', colours: { body: 'walnut', top: 'ochre', shorts: 'navy', shoes: 'navy', trim: 'cream', hatColor: 'navy', hull: 'oxford-blue', deck: 'walnut', hullUnderside: 'white', riggers: 'gold', oarShaft: 'carbon', oarBlade: 'ochre', bladePattern: 'stripe', bladeAccent: 'oxford-blue' } },
-  { id: 'lagoon', label: 'Lagoon', colours: { body: 'beech', top: 'teal', shorts: 'charcoal', shoes: 'white', trim: 'ochre', hatColor: 'teal', hull: 'white', deck: 'spruce', hullUnderside: 'cambridge-blue', riggers: 'carbon', oarShaft: 'white', oarBlade: 'teal', bladePattern: 'tipBand', bladeAccent: 'ochre' } },
-  { id: 'henley', label: 'Red and white', colours: { body: 'birch', top: 'white', shorts: 'red', shoes: 'white', trim: 'red', hatColor: 'red', hull: 'white', deck: 'mahogany', hullUnderside: 'club-red', riggers: 'chrome', oarShaft: 'white', oarBlade: 'white', bladePattern: 'quartered', bladeAccent: 'club-red' } },
-  { id: 'plum', label: 'Plum and sky', colours: { body: 'ebony', top: 'plum', shorts: 'plum', shoes: 'white', trim: 'sky', hatColor: 'white', hull: 'plum', deck: 'white', hullUnderside: 'white', riggers: 'chrome', oarShaft: 'carbon', oarBlade: 'purple', bladePattern: 'tipBand', bladeAccent: 'white' } },
-  { id: 'graphite', label: 'Graphite', colours: { body: 'driftwood', top: 'charcoal', shorts: 'black', shoes: 'white', trim: 'yellow', hatColor: 'black', hull: 'carbon', deck: 'carbon', hullUnderside: 'black', riggers: 'carbon', oarShaft: 'carbon', oarBlade: 'black', bladePattern: 'tipBand', bladeAccent: 'sunburst' } },
+  { id: 'classic', label: 'Classic navy', colours: { body: 'beech', top: 'navy', shorts: 'navy', shoes: 'black', trim: 'white', hatColor: 'navy', hull: 'ivory', deck: 'cedar', hullUnderside: 'carbon', riggers: 'chrome', oarShaft: 'carbon', oarBlade: 'club-red', bladePattern: 'plain', bladeAccent: 'white', bladeMatch: 'own' } },
+  { id: 'terracotta', label: 'Terracotta', colours: { body: 'birch', top: 'terracotta', shorts: 'charcoal', shoes: 'tan', trim: 'cream', hatColor: 'cream', hull: 'ivory', deck: 'spruce', hullUnderside: 'carbon', riggers: 'carbon', oarShaft: 'spruce', oarBlade: 'terracotta', bladePattern: 'tipBand', bladeAccent: 'cream', bladeMatch: 'own' } },
+  { id: 'boathouse', label: 'Sage and cedar', colours: { body: 'cherry', top: 'sage', shorts: 'forest', shoes: 'tan', trim: 'cream', hatColor: 'cream', hull: 'cedar', deck: 'mahogany', hullUnderside: 'racing-green', riggers: 'bronze', oarShaft: 'spruce', oarBlade: 'cream', bladePattern: 'chevron', bladeAccent: 'racing-green', bladeMatch: 'own' } },
+  { id: 'ochre', label: 'Ochre and ink', colours: { body: 'walnut', top: 'ochre', shorts: 'navy', shoes: 'navy', trim: 'cream', hatColor: 'navy', hull: 'oxford-blue', deck: 'walnut', hullUnderside: 'white', riggers: 'gold', oarShaft: 'carbon', oarBlade: 'ochre', bladePattern: 'stripe', bladeAccent: 'oxford-blue', bladeMatch: 'own' } },
+  { id: 'lagoon', label: 'Lagoon', colours: { body: 'beech', top: 'teal', shorts: 'charcoal', shoes: 'white', trim: 'ochre', hatColor: 'teal', hull: 'white', deck: 'spruce', hullUnderside: 'cambridge-blue', riggers: 'carbon', oarShaft: 'white', oarBlade: 'teal', bladePattern: 'tipBand', bladeAccent: 'ochre', bladeMatch: 'own' } },
+  { id: 'henley', label: 'Red and white', colours: { body: 'birch', top: 'white', shorts: 'red', shoes: 'white', trim: 'red', hatColor: 'red', hull: 'white', deck: 'mahogany', hullUnderside: 'club-red', riggers: 'chrome', oarShaft: 'white', oarBlade: 'white', bladePattern: 'quartered', bladeAccent: 'club-red', bladeMatch: 'own' } },
+  { id: 'plum', label: 'Plum and sky', colours: { body: 'ebony', top: 'plum', shorts: 'plum', shoes: 'white', trim: 'sky', hatColor: 'white', hull: 'plum', deck: 'white', hullUnderside: 'white', riggers: 'chrome', oarShaft: 'carbon', oarBlade: 'purple', bladePattern: 'tipBand', bladeAccent: 'white', bladeMatch: 'own' } },
+  { id: 'graphite', label: 'Graphite', colours: { body: 'driftwood', top: 'charcoal', shorts: 'black', shoes: 'white', trim: 'yellow', hatColor: 'black', hull: 'carbon', deck: 'carbon', hullUnderside: 'black', riggers: 'carbon', oarShaft: 'carbon', oarBlade: 'black', bladePattern: 'tipBand', bladeAccent: 'sunburst', bladeMatch: 'own' } },
 ];
 
 /** The kit these colours are, or undefined once one of them has been changed. */

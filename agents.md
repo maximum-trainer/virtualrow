@@ -72,6 +72,7 @@ Since the #542 cutover the live app is a hand-written WebGPU engine on SvelteKit
 `rideScene.ts` is the wiring: it builds the passes and calls its modules once a frame, in a fixed order (#1141). Keep it under 1,500 lines (`src/__tests__/rideSceneSplit.test.ts`) and put new logic in the module it belongs to, each with its own tests under `engine/__tests__/`:
 
 - `scullPosing.ts`: the player's stroke, the race ghosts, the fleet and remote rowers, and the scull primitives' per-instance transforms.
+- `crewDriver.ts`: which rig poses the crews, behind one interface.
 - `frameUniforms.ts`: the frame, lighting, sky, water-effect, sprout and shadow-cascade uniforms and their writers.
 - `assetStreaming.ts`: the scull and scenery GLB loaders, the stream plan, the per-frame registration budget and the start set.
 - `coursePlacement.ts`: furniture, buoys and route GLB groups placed into instance matrices, and the bridge ceilings.
@@ -99,6 +100,14 @@ If a PR introduces runtime-synthesised triangles for anything that is not on the
 #### Rower and boat appearance (#474, #578, #650)
 
 The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/lib/scene/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
+
+With `puppet-rower`, on at every tier, the picker starts with **who rows**: `look` (Style: a person, the default, or a carved puppet), `figure` (Build: neutral, female, male) and a skin or wood tone, then the matching kits (`src/lib/scene/appearanceKits.ts`). The rower group adds sleeves, legs and trim, the boat group the deck and blades that match the hat. Code says "puppet" for the jointed rig of both looks; `figure` and `look` are the choices.
+
+- **Models:** `scripts/build_puppet.py` (crew and scull) and `scripts/build_coach.py` (coach and launch), then `npm run build:assets`; see [public/assets/boat/README.md](public/assets/boat/README.md). `crewGlbFor` / `coachGlbFor` in `assetStreaming.ts` pick the full or the light rung by tier.
+- **Node names are the contract** between the Python, `build-light-boats.mjs` (tolerances), `crewPalette.ts` (paint slot, visibility), `scullSurfaceUvs.ts` (surface) and `puppetRig.ts` / `coachCrew.ts` (movement). A new node needs a look at each: an unknown name fails silently.
+- **Pose:** `crewDriver.ts` puts the first rig (`plan/crewStroke.ts`) and the jointed one (`plan/puppetRig.ts`) behind one interface. `scullPosing.ts` asks the driver.
+- **Mid-row changes:** colours and clothes go through `setAppearance`; `figure` and `look` are in the models, so the host builds a new scene (`rowerSceneKey`).
+- **A new appearance field** needs a default and a sanitiser in `rowerAppearanceService.ts`. A synced copy without it keeps this device's own choice (`storedAppearance`).
 
 The engine recolours authored GLB primitives only (`plan/crewPalette.ts`: `classifyPaintSlot`, `tintPrimitiveColors`); boat colours are decoded from sRGB to linear to match the GLB. A boat option that would need new geometry (a stripe, a two-tone hull) goes into `scripts/build_crew.py` first. The fleet keeps the authored riggers and oars and its own hull colours. The preference is stored under `virtualrow:appearance:v2` (a v1 choice is lifted on first read) and syncs across devices through the Worker for signed-in athletes ([docs/d1.md](docs/d1.md)).
 

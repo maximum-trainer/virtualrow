@@ -206,8 +206,8 @@ describe('the coach in the crew\u2019s style', () => {
     const setInstances = vi.fn();
     const kit = vi.fn(async () => model);
     life.loadKits(kit, { register }, () => false);
-    const frame = (time: number, structuredWorkout: boolean, coachPosed = false) =>
-      life.update({ time, boatS: 400, direction: 1, structuredWorkout, finished: false, coachPosed }, { setInstances });
+    const frame = (time: number, structuredWorkout: boolean, coachPosed = false, boatS = 400) =>
+      life.update({ time, boatS, direction: 1, structuredWorkout, finished: false, coachPosed }, { setInstances });
     const last = (id: string): number[][] => setInstances.mock.calls.filter((c) => c[0] === id).at(-1)?.[1] as number[][];
     return { t, register, setInstances, kit, frame, last };
   };
@@ -245,8 +245,9 @@ describe('the coach in the crew\u2019s style', () => {
     const to = [0 - body[12]!, -400 - body[14]!];
     const facing = (-body[8]! * to[0]! - body[10]! * to[1]!) / Math.hypot(to[0]!, to[1]!);
     expect(facing).toBeGreaterThan(0.95);
-    for (let i = 1; i < 60 && s.t.coachLaunch.visible; i++) s.frame(i, false);
-    if (!s.t.coachLaunch.visible) for (const part of COACH_PARTS) expect(s.last(coachMeshId(part))).toEqual([]);
+    for (let i = 1; i < 120 && s.t.coachLaunch.visible; i++) s.frame(i, false, false, 400 + 4 * i);
+    expect(s.t.coachLaunch.visible).toBe(false);
+    for (const part of COACH_PARTS) expect(s.last(coachMeshId(part)), part).toEqual([]);
   });
 
   it('counts a failed fetch and draws nobody', async () => {
