@@ -502,8 +502,8 @@ first crews did. Below high the crew, the boat, the coach and the launch come
 from light models (`*.lod1.glb`, `scripts/build-light-boats.mjs`): the same parts
 and colours, at most 15,000 triangles a model against 41,700 for a first crew.
 High draws the full crew and the light coach, extra-high and ultra the full
-models of both. The same script trims the full ones of what no view shows (about
-1 mm of surface at most, 0.2 mm on cloth): a crew went from 54,000 triangles to
+models of both. The same script trims the full ones of what no view shows (surfaces
+move about 1 mm at most on the crew, 0.2 mm on cloth, under 2 mm on the launch): a crew went from 54,000 triangles to
 32,000, and the 6 to 8 % that high and up had cost over `dev` went with them.
 GPU time per frame against `dev`, coach included (Radeon VII, 1280 x 720):
 
@@ -513,9 +513,9 @@ GPU time per frame against `dev`, coach included (Radeon VII, 1280 x 720):
 | low | 0.93 ms | 0.91 ms |
 | medium | 1.44 ms | 1.39 ms |
 | medium, phone portrait | 1.35 ms | 1.26 ms |
-| high | 2.95 ms | 2.95 ms |
-| extra-high | 3.53 ms | 3.52 ms |
-| ultra | 3.78 ms | 3.77 ms |
+| high | 2.95 ms | 2.94 ms |
+| extra-high | 3.53 ms | 3.49 ms |
+| ultra | 3.77 ms | 3.73 ms |
 
 The profile page offers the crew the next row will
 draw, so it follows the quality setting too.
