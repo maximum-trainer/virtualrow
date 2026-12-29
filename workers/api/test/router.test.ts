@@ -151,6 +151,8 @@ describe('presence WebSocket upgrade', () => {
 
   it('503 when presence is off, 404 for a bad route id, 401 without a bearer', async () => {
     expect((await ws('/api/presence/ws/charles', 'bearer.tok-a')).status).toBe(503);
+    // d1.yml's unsigned healthcheck relies on the 503 coming before any sign-in.
+    expect((await ws('/api/presence/ws/charles')).status).toBe(503);
     env = { ...env, PRESENCE_ID_KEY: btoa('k'.repeat(32)), ROUTE_ROOM: roomStub([]) };
     expect((await ws('/api/presence/ws/Bad_Id', 'bearer.tok-a')).status).toBe(404);
     expect((await ws('/api/presence/ws/charles')).status).toBe(401);
