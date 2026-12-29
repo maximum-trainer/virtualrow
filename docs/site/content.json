@@ -248,7 +248,7 @@
     "items": [
       {
         "q": "Which browser do I need?",
-        "a": "A recent Chrome or Edge with WebGPU, on Windows, macOS, ChromeOS or Android. WebGPU draws the 3D water and Web Bluetooth talks to your rower. Safari, Firefox and every iPhone or iPad browser lack Web Bluetooth, so they can't pair a rower."
+        "a": "A recent Chrome or Edge with WebGPU, on Windows, macOS, ChromeOS or Android. WebGPU draws the 3D water and Web Bluetooth talks to your rower. Safari, Firefox and every iPhone or iPad browser lack Web Bluetooth, so they can't pair a rower. <a href=\"/virtualrow/webgpu.html\">Check whether your browser has WebGPU</a>."
       },
       {
         "q": "Which rowers work?",
@@ -297,7 +297,7 @@
         },
         {
           "title": "Chrome or Edge with WebGPU",
-          "body": "On Windows, macOS, ChromeOS or Android. Safari, Firefox and iPhone or iPad browsers can't pair a rower."
+          "body": "On Windows, macOS, ChromeOS or Android. Safari, Firefox and iPhone or iPad browsers can't pair a rower. <a href=\"/virtualrow/webgpu.html\">Check your browser</a>."
         },
         {
           "title": "A Bluetooth rower",

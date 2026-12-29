@@ -31,6 +31,8 @@ export const PAGES = [
   ['site/training-plans.html', 'training-plans.html'],
   // #1691 FR7 — the device guide.
   ['site/devices.html', 'devices.html'],
+  // How to check a browser has WebGPU, with a live check.
+  ['site/webgpu.html', 'webgpu.html'],
 ];
 
 export const DERIVATIVE_WIDTHS = [640, 1280];
