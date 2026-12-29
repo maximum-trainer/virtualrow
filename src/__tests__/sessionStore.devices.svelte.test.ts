@@ -63,6 +63,23 @@ describe('SessionStore devices (#1627)', () => {
     stop();
   });
 
+  it('keeps the FTMS rower\'s advertised name for the session telemetry, through a drop-out', () => {
+    const deps = makeDeps('ftms');
+    const store = new SessionStore(deps);
+    const stop = $effect.root(() => {
+      const teardown = store.init();
+      expect(store.ftmsDeviceName).toBeNull();
+      deps.ftmsBluetoothService.emit('connected', { deviceName: 'PM5 430123456' });
+      expect(store.ftmsDeviceName).toBe('PM5 430123456');
+      deps.ftmsBluetoothService.emit('disconnected');
+      expect(store.ftmsDeviceName).toBe('PM5 430123456');
+      deps.ftmsBluetoothService.emit('connected', { deviceName: 'WaterRower S4' });
+      expect(store.ftmsDeviceName).toBe('WaterRower S4');
+      return teardown;
+    });
+    stop();
+  });
+
   it('FR6 — the debug PM5 simulator stands in for a PM5 and steps aside when stopped', () => {
     const store = new SessionStore(makeDeps('pm5'));
     store.setPm5Simulated(true);
