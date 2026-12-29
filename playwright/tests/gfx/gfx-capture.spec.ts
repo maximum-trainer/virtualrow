@@ -164,7 +164,7 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
     {
       lighting: shot.lighting,
       view: shot.view,
-      freeze: MOTION ? null : { progress: shot.progress, time: shot.time },
+      freeze: MOTION ? null : { progress: shot.progress, time: shot.time, ...(shot.coach === true ? { coach: true } : {}) },
       spec: variant.spec,
       // GFX_SEASON overrides every shot's season (spring, summer, autumn, winter).
       season: gfxSeasonOverride() ?? shot.season ?? GFX_DEFAULT_SEASON,
@@ -256,6 +256,12 @@ for (const variant of VARIANTS) {
         await page.evaluate((a) => {
           (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = a;
         }, aim);
+      }
+
+      if (shot.boatCam !== undefined) {
+        await page.evaluate((boat) => {
+          (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = { boat };
+        }, shot.boatCam);
       }
 
       const settleStart = Date.now();

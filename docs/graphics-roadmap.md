@@ -485,6 +485,83 @@ boat on it. That is a large engine feature for a ±0.27 m swell that adds
 little over the waves the shading already draws. Recommended instead:
 graduate `water-flat-strip` once art direction accepts losing the tilt.
 
+#### The puppet crew, the boat afloat and the blades' water (2026-12-27)
+
+| Flag | What |
+|---|---|
+| `puppet-rower` | A carved puppet or a person rows a wood-decked shell; the rower chooses who (below) |
+| `boat-float` | The hull lies in the water, heaves, pitches and rocks with the crew sliding in it |
+| `oar-water` | Drops, a faint wash and puddles start where the blades enter, pull and leave |
+| `ao-reach` | Ambient shading only between surfaces close in depth: a head no longer wears a dark outline against the water behind it. No GPU cost |
+
+`boat-float`, `oar-water` and `ao-reach` are **ready**, from `high` like the
+rest of the overhaul. `puppet-rower` is on at **every tier** (2026-12-29): what
+a rower picks has to show whatever the device. It is the one exception to the
+overhaul's floor (`everyTier`), and it may cost the low tiers no more than the
+first crews did. Below high the crew, the boat, the coach and the launch come
+from light models (`*.lod1.glb`, `scripts/build-light-boats.mjs`): the same parts
+and colours, at most 15,000 triangles a model against 41,700 for a first crew.
+GPU time per frame against `main`, coach included (Radeon VII, 1280 x 720):
+
+| Tier | `main` | light crew |
+|---|---|---|
+| basic | 0.84 ms | 0.83 ms |
+| low | 0.93 ms | 0.92 ms |
+| medium | 1.43 ms | 1.38 ms |
+| medium, phone portrait | 1.35 ms | 1.26 ms |
+
+The profile page offers the crew the next row will
+draw, so it follows the quality setting too.
+
+The first crews slid 9 cm, swung the oars through 55 degrees and never
+feathered or cleared the water. `plan/puppetRig.ts` rows a 43 cm slide and 98
+degrees of oar, with the hands on the handles all the way; the blade squares,
+buries, lifts and feathers (`plan/oarBlade.ts`). `scripts/build_puppet.py`
+makes every figure on one skeleton, so they share the stroke, the kit and the
+picker's slots.
+
+**Who rows** is two choices in the appearance preference (2026-12-28), and one
+model per build serves both looks:
+
+- `figure`, the build: `neutral` (the default), `female` or `male`. They differ
+  in shoulders, jaw and brows only; each has a face, four hairstyles, and a cap,
+  visor or beanie shaped on its own head.
+- `look`: a `puppet` (the default) of carved wood, with a ball at each elbow,
+  wrist and knee, or a `human` with skin and no balls. Each keeps its own tone:
+  eight woods, nine skin tones.
+
+A first jointed figure with an egg of a head, and felt and vinyl versions, were
+tried and dropped: the carved people's heads looked better on the puppet too.
+
+The wood is shaded procedurally: long veins that turn from honey to red-brown
+(no rings), and shallow gouge marks that catch the light. Skin is smooth and
+matt, a little red where it turns from the sun.
+
+A man or woman meets both in the fleet and among live rowers; with the neutral
+build everyone rows as that one. The others take the player's look. Live
+rowers' frames do not carry tone, trim, look or build, so tone and trim are
+seeded from who they are.
+
+**Clothes and boat**: a t-shirt or a jacket, shorts or trousers; cloth tones
+beside the flag colours; a trim colour through kit and boat; a deck in four
+woods or four paints (paint shows no grain); blades in their own colour or the
+hat's (the top's with no hat on); and eight matching kits that set every colour
+at once (`scene/appearanceKits.ts`).
+
+**The coach** of a structured workout is in the same style (2026-12-28):
+`scripts/build_coach.py` stands the crew's figure at the helm of a small open
+launch, one GLB per build, and `plan/coachCrew.ts` paints it by the crew's
+slots. The coach takes the player's look and build but is no second rower: the
+kit is turned over (the rower's trousers colour as jacket, the shirt's as
+trousers, collar and chest band; a one-colour kit gives its trim to the
+jacket), the hair is grey, and the hat is the coach's alone: a white boonie,
+charcoal where the blades are white. The blades' colour marks the hat's belt,
+life jacket, megaphone rim, hull stripe and pennant, so blades
+that match the rower's hat carry to the launch as well. The hull says "COACH". The
+launch, the coach and the megaphone arm are a mesh each, fetched when a workout
+first brings the launch out. Without `puppet-rower` the kit's launch and coach
+stay.
+
 ### Phase 5: Textured kit, ongoing
 
 | Flag | What |

@@ -7,8 +7,9 @@
 struct AoUniforms {
   radiusUV: f32,
   strength: f32,
-  _pad0: f32,
-  _pad1: f32,
+  // `ao-reach` - the view's near and far planes, metres; near 0 leaves the reach unbounded.
+  near: f32,
+  far: f32,
 };
 
 @group(0) @binding(0) var depthTex: texture_depth_2d;
@@ -34,6 +35,20 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VSOut {
   return out;
 }
 
+fn metres(d: f32) -> f32 {
+  return (u.near * u.far) / max(u.far - d * (u.far - u.near), 1e-6);
+}
+
+// `ao-reach` - how much of a nearer neighbour's shade counts: none once it is
+// far in front, or a head shades the water metres behind it and wears a dark
+// outline. Mirrors `occluderShare` in postFxMath.ts.
+fn occluderShare(centre: f32, tap: f32) -> f32 {
+  if (u.near <= 0.0) { return 1.0; }
+  let at = metres(centre);
+  let reach = 0.35 + 0.05 * at;
+  return 1.0 - smoothstep(0.5 * reach, reach, at - metres(tap));
+}
+
 @fragment
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // texture_depth_2d's textureSampleLevel takes i32 level, not f32 (#592).
@@ -46,7 +61,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let o = vec2<f32>(cos(a), sin(a)) * u.radiusUV;
     let d = textureSampleLevel(depthTex, samp, in.uv + o, 0i);
     if (d < centre) {
-      occlusion = occlusion + (centre - d);
+      occlusion = occlusion + (centre - d) * occluderShare(centre, d);
     }
   }
   let ao = clamp(1.0 - occlusion * u.strength, 0.0, 1.0);

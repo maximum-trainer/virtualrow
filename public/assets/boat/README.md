@@ -33,6 +33,22 @@ The oars carry `<Side>Oar_Shaft` (carbon loom, woven in the shader) and
 accent are painted per boat, #1142 FR1/FR3). Each `<Side>Rigger` is one half of
 a back-mounted wing rigger (`<Side>Rig_Stay1..5`) plus its `<Side>Gate`.
 
+## The puppet crews (`puppet-rower`)
+
+`scull-puppet-{wood,felt,vinyl,neutral,female,male}.glb` come from
+`scripts/build_puppet.py` and are posed by `src/lib/renderer/plan/puppetRig.ts`,
+which mirrors the script's joints (`puppetRig.test.ts` holds them together).
+Node names end in what paints them: `_Wood` the timber, `_Joint` the balls,
+`_Trim` the kit's second colour; `Hair_<Style>_*` and `Hat_<Style>_*` are
+siblings of which one shows.
+
+```bash
+python3 scripts/build_puppet.py public/assets/boat   # needs cadquery
+node scripts/compress-scenery.mjs
+node scripts/cluster-scenery-palette.mjs
+node scripts/generate-scenery-manifest.mjs
+```
+
 ## Bounding Box Requirements
 
 The model **must** fit within these bounds to preserve route-following logic:

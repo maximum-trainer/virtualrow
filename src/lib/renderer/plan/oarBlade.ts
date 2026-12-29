@@ -106,6 +106,46 @@ export const featherAngleRad = (warpedPhase: number): number => {
   return BLADE_FEATHER_MAX_RAD * (1 - easeInOutQuad(t));
 };
 
+// --- `puppet-rower`: the blade a jointed crew carries ------------------------
+//
+// Heights are of the shaft line at the middle of the spoon over still water.
+// The spoon hangs mostly below the shaft (6 cm above it, 17 cm below), so at
+// -3 cm it is covered but for a sliver of its top edge at the catch, and goes
+// under as the drive loads it; feathered, it is a flat plate and clears at +9 cm.
+
+export const PUPPET_BLADE_DEPTH_M = 0.03;
+export const PUPPET_BLADE_CLEARANCE_M = 0.1;
+/** Of the recovery: the blade is lifted out square, and only then feathered. */
+const LIFT_END = 0.1;
+const FEATHER_START = 0.05;
+const FEATHER_END = 0.2;
+/** It is squared on the way forward, then dropped in. */
+const SQUARE_START = 0.66;
+const SQUARE_END = 0.9;
+const DROP_START = 0.92;
+
+const smooth01 = (e0: number, e1: number, x: number): number => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** The spoon over the water, metres: under it for the drive, clear of it for the recovery. */
+export const puppetBladeHeightM = (warpedPhase: number): number => {
+  const { segment, localPhase: t } = strokeSegment(warpedPhase);
+  const depth = -PUPPET_BLADE_DEPTH_M;
+  // On the drive the handle rises a little through the middle, so the blade runs deepest there.
+  if (segment === 'drive') return depth - 0.02 * Math.sin(Math.PI * t);
+  const up = smooth01(0, LIFT_END, t) * (1 - smooth01(DROP_START, 1, t));
+  return depth + (PUPPET_BLADE_CLEARANCE_M - depth) * up;
+};
+
+/** The feather about the shaft, radians: 0 square, pi/2 flat. */
+export const puppetFeatherRad = (warpedPhase: number): number => {
+  const { segment, localPhase: t } = strokeSegment(warpedPhase);
+  if (segment === 'drive') return 0;
+  return BLADE_FEATHER_MAX_RAD * smooth01(FEATHER_START, FEATHER_END, t) * (1 - smooth01(SQUARE_START, SQUARE_END, t));
+};
+
 /**
  * #1129 FR4 — puddle spacing along the course, in metres. A pair of
  * puddles is laid down at each extraction, so consecutive pairs are

@@ -574,6 +574,8 @@ describe('createSceneryMeshPass', () => {
       expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
       expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
       expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
+      // Only bare carbon shows its weave; a painted or timber loom does not read as rope.
+      expect(sceneryMeshWgsl).toMatch(/let k = 0\.22 \* bare \*/);
       // Leaves stay uv.z 2 and 3 (and cards 6, 7), so a blade or loom is never read as a crown.
       expect(sceneryMeshWgsl).toMatch(/let leaf = \(in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5\) \|\| card;/);
       expect(sceneryMeshWgsl).toMatch(/let card = in\.uv\.z > 5\.5;/);
@@ -818,7 +820,7 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
   });
 
   it('town-furniture: lights a lamp post lantern (uv.z -1) with the hour\'s dusk glow, and nothing else', () => {
-    expect(sceneryMeshWgsl).toContain('if (in.uv.z < -0.5) {');
+    expect(sceneryMeshWgsl).toContain('if (in.uv.z < -0.5 && in.uv.z > -1.5) {');
     expect(sceneryMeshWgsl).toContain('lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;');
   });
 
@@ -1577,8 +1579,8 @@ describe('kit grass (bank-detail on kit ground)', () => {
 
 describe('gelcoat hull (scenery-pbr)', () => {
   it('gives a gloss vertex (uv.z < 0) a sharp highlight and a Fresnel reflection, behind SCENERY_PBR', () => {
-    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5;');
-    expect(sceneryMeshWgsl).toContain('let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);');
+    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5 && in.uv.z > -2.5;');
+    expect(sceneryMeshWgsl).toMatch(/let rough = select\(.*0\.08, isWindow\), GLOSS_ROUGHNESS, gloss\);/);
     const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
     expect(at).toBeGreaterThan(0);
     expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');

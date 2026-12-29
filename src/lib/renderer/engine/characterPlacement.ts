@@ -107,6 +107,10 @@ export interface BoatMotion {
   yawDeltaRad: number;
   /** Fore-aft trim in radians (X axis), stacks on pitch — FR7. */
   trimRad: number;
+  /** `boat-float` — metres the hull rides over (+) or under where it lies at rest. */
+  heaveMetres?: number | undefined;
+  /** `boat-float` — how much of the bend's lean the hull takes (the oars hold it level); 1 when absent. */
+  leanShare?: number | undefined;
 }
 
 const makeTranslation = (out: Mat4, x: number, y: number, z: number): Mat4 => {
@@ -174,6 +178,8 @@ export const placeBoat = (
      * The hull sits on it, pitched and rolled to its slope; null keeps the lift.
      */
     surface?: ((x: number, z: number) => SurfacePoint | null) | undefined;
+    /** `puppet-rower` — the hull's origin over the water it lies in; absent keeps the old heights. */
+    sitMetres?: number | undefined;
   } = {},
 ): PlacementState => {
   if (!curve || !frame) {
@@ -338,7 +344,7 @@ export const placeBoat = (
   const floatOn = options.surface ? hullOnSurface(options.surface, boatX, boatZ, heading) : null;
   const surfacePitch = floatOn ? -Math.atan(floatOn.slope) : 0;
   mat4FromRotationY(rotY, heading);
-  mat4FromRotationZ(rotZ, baseRoll + addRoll);
+  mat4FromRotationZ(rotZ, baseRoll * (applyMotion ? motion!.leanShare ?? 1 : 1) + addRoll);
   if (applyMotion || floatOn) {
     mat4FromRotationX(rotX, pitchTotal + surfacePitch);
     mat4Multiply(rotYZ, rotY, rotZ);
@@ -346,9 +352,12 @@ export const placeBoat = (
   } else {
     mat4Multiply(rot, rotY, rotZ);
   }
-  const translateY = floatOn
-    ? floatOn.y + HULL_SIT_M
-    : onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1]! + BOAT_HEIGHT_Y;
+  const sit = options.sitMetres;
+  const heave = applyMotion ? motion!.heaveMetres ?? 0 : 0;
+  const translateY = heave + (floatOn
+    ? floatOn.y + (sit ?? HULL_SIT_M)
+    : onBasinArc ? WATER_SURFACE_Y + (sit ?? BOAT_HEIGHT_Y)
+      : point.position[1]! + (sit === undefined ? BOAT_HEIGHT_Y : WATER_SURFACE_Y + sit));
   makeTranslation(trans, boatX, translateY, boatZ);
   mat4Multiply(out.modelMatrix, trans, rot);
 
@@ -393,7 +402,13 @@ export const placeGhost = (
   totalLengthMeters: number,
   curveLengthMetres: number,
   lateralOffsetX: number,
-  options: { reversible?: boolean; basinTurn?: BasinTurnSize; startDirection?: 1 | -1 } = {},
+  options: {
+    reversible?: boolean;
+    basinTurn?: BasinTurnSize;
+    startDirection?: 1 | -1;
+    sitMetres?: number | undefined;
+    surface?: ((x: number, z: number) => SurfacePoint | null) | undefined;
+  } = {},
 ): { metres: number; finished: boolean } | null => {
   if (!ghost || !curve) return null;
   const reversible = options.reversible === true;
@@ -421,6 +436,8 @@ export const placeGhost = (
   placeBoat(out, curve, synthetic, totalLengthMeters, curveLengthMetres, lateralOffsetX, {
     reversible,
     ...(options.basinTurn ? { basinTurn: options.basinTurn } : {}),
+    sitMetres: options.sitMetres,
+    surface: options.surface,
   });
   return { metres, finished };
 };
