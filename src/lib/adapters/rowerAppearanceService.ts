@@ -100,7 +100,7 @@ export const DEFAULT_ROWER_APPEARANCE: RowerAppearancePreference = {
   body: BODY_PALETTE[0]!.id,
   trim: TRIM_PALETTE[0]!.id,
   figure: 'neutral',
-  look: 'puppet',
+  look: 'human',
   skin: 'medium',
   sleeves: 'short',
   legs: 'shorts',

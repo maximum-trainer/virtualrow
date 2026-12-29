@@ -29,14 +29,16 @@ test.describe('profile page', () => {
     await installMocks(page);
     await pinTier(page, 'low');
     await page.goto('./profile');
-    const human = page.getByRole('radio', { name: 'Human', exact: true });
+    // A person rows unless the wooden puppet is picked.
+    await expect(page.getByRole('radio', { name: 'Human', exact: true })).toHaveAttribute('aria-checked', 'true');
+    const puppet = page.getByRole('radio', { name: 'Puppet', exact: true });
     const female = page.getByRole('radio', { name: 'Female', exact: true });
-    await human.click();
+    await puppet.click();
     await female.click();
-    const skin = page.getByRole('radiogroup', { name: 'Skin tone' }).getByRole('radio', { name: 'Brown skin' });
-    await skin.click();
+    const wood = page.getByRole('radiogroup', { name: 'Wood' }).getByRole('radio', { name: 'Walnut' });
+    await wood.click();
     await page.reload();
-    for (const choice of [human, female, skin]) await expect(choice).toHaveAttribute('aria-checked', 'true');
+    for (const choice of [puppet, female, wood]) await expect(choice).toHaveAttribute('aria-checked', 'true');
   });
 
   test('a guest reaches it from the header and the choice persists', async ({ page }) => {
