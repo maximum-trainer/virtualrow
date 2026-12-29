@@ -25,6 +25,8 @@ describe('publish-site', () => {
       ['site/training-plans.html', 'training-plans.html'],
       // #1691 FR7
       ['site/devices.html', 'devices.html'],
+      // WebGPU check and guide
+      ['site/webgpu.html', 'webgpu.html'],
     ]);
   });
 
