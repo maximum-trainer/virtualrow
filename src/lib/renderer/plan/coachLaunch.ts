@@ -31,6 +31,8 @@ export const COACH_LAUNCH_LATERAL_M = 12;
  * roughly 15–17 m ahead, in front of the chase camera's 7–8.4 m back.
  */
 export const COACH_LAUNCH_LEAD_M = 20;
+/** Where that has it settle ahead of a boat at pace. */
+export const COACH_LAUNCH_HOLD_M = 16;
 /** Where it appears when a workout starts: this far behind. */
 export const COACH_LAUNCH_ENTRY_BEHIND_M = 35;
 /** Fastest it can close a gap, m/s (a launch is quicker than a single). */

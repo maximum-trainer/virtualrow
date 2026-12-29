@@ -19,10 +19,14 @@ import {
   SHOES_PALETTE,
   TOP_PALETTE,
   OAR_BLADE_PALETTE,
+  BODY_PALETTE,
+  SKIN_PALETTE,
+  TRIM_PALETTE,
   type HairstyleId,
   type HatId,
+  type RowerLook,
 } from '../../scene/rowerAppearance';
-import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
+import { DEFAULT_ROWER_APPEARANCE, DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
 import { BLADE_PATTERNS } from '../../domain/bladePattern';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 
@@ -77,6 +81,7 @@ const HAT_SHARE = 1 / 3;
 export const fleetKitPreference = (
   seed: number,
   playerTop?: readonly [number, number, number, number],
+  look: RowerLook = 'puppet',
 ): RowerAppearancePreference => {
   const start = Math.floor(draw(seed, 0x1f123bb5) * TOP_PALETTE.length);
   let top = TOP_PALETTE[start];
@@ -104,9 +109,38 @@ export const fleetKitPreference = (
     oarBlade: pick(OAR_BLADE_PALETTE, seed, 0x9e3779b9).id,
     bladePattern: pick(BLADE_PATTERNS, seed, 0x7f4a7c15),
     bladeAccent: pick(OAR_BLADE_PALETTE, seed, 0x94d049bb).id,
+    body: pick(BODY_PALETTE, seed, 0x2545f491).id,
+    trim: pick(TRIM_PALETTE.filter((o) => o.id !== top!.id), seed, 0x6c62272e).id,
+    skin: pick(SKIN_PALETTE, seed, 0x2545f491).id,
+    // A boat is drawn with a build the player's scene has loaded, whatever this says; its look is the player's.
+    figure: 'neutral',
+    look,
+    sleeves: 'short',
+    legs: 'shorts',
+    deck: DEFAULT_ROWER_APPEARANCE.deck,
+    bladeMatch: 'own',
   };
 };
 
 /** The engine palette for member `seed`'s kit. */
-export const fleetKitFor = (seed: number, playerTop?: readonly [number, number, number, number]): CrewPalette =>
-  paletteFromPreference(fleetKitPreference(seed, playerTop));
+export const fleetKitFor = (seed: number, playerTop?: readonly [number, number, number, number], look?: RowerLook): CrewPalette =>
+  paletteFromPreference(fleetKitPreference(seed, playerTop, look));
+
+type OwnFigure = Pick<CrewPalette, 'body' | 'joints' | 'trim' | 'look'>;
+const figures = new Map<string, OwnFigure>();
+
+/**
+ * `puppet-rower` — the wood or skin, and the trim, of a live rower in the
+ * player's look. Their presence frame carries their clothes and boat but not
+ * these, so they come from who they are and stay the same all session.
+ */
+export const figureFor = (seed: number, look: RowerLook = 'puppet'): OwnFigure => {
+  const key = `${look}:${seed}`;
+  let figure = figures.get(key);
+  if (!figure) {
+    const { body, joints, trim } = fleetKitFor(seed, undefined, look);
+    figure = { look, ...(body ? { body } : {}), ...(joints ? { joints } : {}), ...(trim ? { trim } : {}) };
+    figures.set(key, figure);
+  }
+  return figure;
+};

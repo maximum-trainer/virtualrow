@@ -120,12 +120,13 @@ describe('formatGraphicsFeatureSpec', () => {
 describe('graphicsFeaturesForTier', () => {
   const tierArb = fc.constantFrom<string | undefined>(...ALL_PERFORMANCE_MODES, 'auto', undefined);
 
-  it('law: a tier only ever turns on ready features, and only from high up', () => {
+  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look', () => {
     fc.assert(
       fc.property(tierArb, (tier) => {
         const enabled = enabledGraphicsFeatures(graphicsFeaturesForTier(tier));
         for (const id of enabled) {
           expect(GRAPHICS_FEATURES[id].status).toBe('ready');
+          if (GRAPHICS_FEATURES[id].everyTier) continue;
           const floor = GRAPHICS_FEATURES[id].minTier ?? OVERHAUL_MIN_TIER;
           expect(tierAtLeast(tier, floor)).toBe(true);
           expect(tierAtLeast(tier, OVERHAUL_MIN_TIER)).toBe(true);
@@ -134,9 +135,9 @@ describe('graphicsFeaturesForTier', () => {
     );
   });
 
-  it('leaves basic, low and medium exactly as they were before the overhaul', () => {
+  it('leaves basic, low and medium as they were before the overhaul, but for the rower the player chose', () => {
     for (const tier of ['basic', 'low', 'medium'] as const) {
-      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual([]);
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(['puppet-rower']);
     }
   });
 
@@ -203,7 +204,7 @@ describe('resolveGraphicsFeatures', () => {
 });
 
 describe('graduated defaults (group 1 of the proposal)', () => {
-  it('turns each ready flag on from high and never below it', () => {
+  it('turns each ready flag on from high; below it only the rower the player chose', () => {
     const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
     // regional group (2026-12-24): building-variety, regional-roofs, regional-reeds, regional-trees, regional-hedgerows, garden-boundaries.
     // landscape variety group (2026-12-24): treeline-ridge, treeline-variants, townscape-variants, woodland-stands, margin-variants, card-core-shade, card-ground.
@@ -226,8 +227,10 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // Dead switches removed (maintainer, 2026-12-27): low-sun-lift and sky-sun-world
     // acted only where a tier lacked auto-exposure or the sky model; every
     // tier has both.
-    expect(ready.length).toBe(101);
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual([]);
+    // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
+    expect(ready.length).toBe(105);
+    // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual(['puppet-rower']);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
 });

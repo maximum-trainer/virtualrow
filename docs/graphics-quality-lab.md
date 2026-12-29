@@ -55,6 +55,12 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 
 Report flags: `--baseline <variant>`, `--reference <dir>`, `--against <runDir>`, `--no-assets`.
 
+The `crew-*`, `boat-whole-midday` and `blade-close-midday` shots carry their
+own close camera, set in metres from the player's boat (`boatCam` in
+[shots.ts](../playwright/gfx/shots.ts), the same test seam as `GFX_AIM`): the
+rig's views show the crew a few pixels tall. The four `crew-side-*` shots are
+one stroke: catch, mid-drive, finish, mid-recovery.
+
 ## What each shot pins
 
 Tier (`__VIRTUALROW_PERFORMANCE_MODE`), lighting and camera view

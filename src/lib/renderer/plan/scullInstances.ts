@@ -18,6 +18,7 @@ import {
   type Mat4,
 } from '../math/mat4';
 import { scullPartTransform, type CrewStrokePose } from './crewStroke';
+import { puppetPartTransform, type PuppetPose } from './puppetRig';
 
 export interface ScullPrimitive {
   /** World matrix of the primitive's node in the GLB (scull space). */
@@ -34,7 +35,8 @@ export interface ScullPose {
   readonly boatTrs: Mat4;
   /** Oar sweep, radians (from `oarSweep`). */
   readonly sweep: number;
-  readonly stroke: CrewStrokePose;
+  /** The crew's pose; a puppet's carries its oars' attitude too. */
+  readonly stroke: CrewStrokePose | PuppetPose;
   /**
    * #1129 FR1 — oar-height rotation about the pin's fore-aft axis
    * (radians). Positive lifts the port blade and drops the starboard
@@ -64,6 +66,12 @@ const scratch = {
 /** One primitive's world matrix for a boat in `pose`, written into `out`. */
 export const scullPrimitiveTransform = (out: Mat4, prim: ScullPrimitive, pose: ScullPose): Mat4 => {
   const k = scratch;
+  if ('puppet' in pose.stroke) {
+    const moved = puppetPartTransform(prim.nodeName, pose.stroke);
+    if (!moved) return mat4Multiply(out, pose.boatTrs, prim.nodeWorld);
+    mat4Multiply(k.tmp, moved, prim.nodeWorld);
+    return mat4Multiply(out, pose.boatTrs, k.tmp);
+  }
   if (prim.group && prim.pivotWorld) {
     const sign = prim.group === 'RightOar' ? -1 : 1;
     mat4FromRotationY(k.rot, pose.sweep * sign);
