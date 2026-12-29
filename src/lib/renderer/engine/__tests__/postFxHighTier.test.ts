@@ -11,6 +11,7 @@ import {
   applyAmbientOcclusion,
   autoExposureScale,
   bilateralDepthWeight,
+  occluderShare,
   chromaticAberrationScale,
   meteringWeight,
 } from '../postFxMath';
@@ -81,5 +82,26 @@ describe('SSAO (FR3)', () => {
     expect(bilateralDepthWeight(20, 20)).toBe(1);
     expect(bilateralDepthWeight(20, 20.5)).toBeGreaterThan(0.9);
     expect(bilateralDepthWeight(20, 200)).toBeLessThan(1e-6);
+  });
+});
+
+describe('ambient shade has a reach (ao-reach)', () => {
+  it('a head in front of the water does not shade it; a crease and a hull at the waterline do', () => {
+    expect(occluderShare(8, 2.2)).toBe(0); // the water behind a head
+    expect(occluderShare(5000, 6)).toBe(0); // the sky behind a mast
+    expect(occluderShare(6, 5.95)).toBe(1); // a hull and the water at its side
+    expect(occluderShare(100, 98.5)).toBe(1); // two walls meeting across the river
+  });
+
+  it('law: never more than all of it, and less the further in front', () => {
+    for (const at of [1, 5, 40, 300]) {
+      let last = 1;
+      for (let gap = 0; gap < at; gap += at / 50) {
+        const share = occluderShare(at, at - gap);
+        expect(share).toBeLessThanOrEqual(last);
+        expect(share).toBeGreaterThanOrEqual(0);
+        last = share;
+      }
+    }
   });
 });

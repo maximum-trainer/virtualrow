@@ -332,6 +332,18 @@ export const AO_MAX_DARKENING = 0.35;
 export const applyAmbientOcclusion = (ao: number): number =>
   Math.max(1 - AO_MAX_DARKENING, clamp01(ao));
 
+/**
+ * `ao-reach` — the share of a nearer neighbour's shade that counts, by both
+ * depths in metres: all of it in a crease, none from something well in front.
+ * The reach grows with distance, where a crease between two walls is metres
+ * deep on screen. Mirrors `ssao.wgsl`.
+ */
+export const occluderShare = (centreM: number, tapM: number): number => {
+  const reach = 0.35 + 0.05 * centreM;
+  const t = clamp01((centreM - tapM - 0.5 * reach) / (0.5 * reach));
+  return 1 - t * t * (3 - 2 * t);
+};
+
 /** FR3 — relative depth difference at which a blur tap's weight falls to ~60%. */
 export const BILATERAL_DEPTH_SIGMA = 0.1;
 

@@ -203,6 +203,9 @@ describe('club blades over presence (#1142)', () => {
     };
     const sent = presenceAppearanceFromPreference(pref, 'female');
     expect(sent.crew).toBe('female');
+    // The build chosen is the rower the others see; the neutral one leaves it to the crew.
+    expect(presenceAppearanceFromPreference({ ...pref, figure: 'female' }, 'male').crew).toBe('female');
+    expect(presenceAppearanceFromPreference({ ...pref, figure: 'male' }, 'female').crew).toBe('male');
     expect(sent.boat).toEqual({
       hull: hexToSrgb('#1F4D35'),
       blade: hexToSrgb('#1F4D35'),

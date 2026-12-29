@@ -115,6 +115,8 @@ export interface UpdatePuddleArgs {
   /** `strokeAmplitude` for this boat. ≤ 0 (stopped / idle) suppresses spawns. */
   strokeAmplitude: number;
   dtSeconds: number;
+  /** `oar-water` — where the spoons leave the water; absent puts the pair abeam of the hull's middle. */
+  blades?: { readonly portX: number; readonly portZ: number; readonly stbdX: number; readonly stbdZ: number } | undefined;
 }
 
 /**
@@ -138,6 +140,11 @@ export const updatePuddleDecals = (state: PuddleDecalState, args: UpdatePuddleAr
   if (prev === undefined) return;
   if (!(args.strokeAmplitude > 0)) return;
   if (!crossedBoundary(prev, args.warpedPhase, PUDDLE_EXTRACTION_PHASE)) return;
+  if (args.blades) {
+    spawnOne(state, args.blades.portX, args.blades.portZ);
+    spawnOne(state, args.blades.stbdX, args.blades.stbdZ);
+    return;
+  }
   const sinH = Math.sin(args.boatHeadingRadians);
   const cosH = Math.cos(args.boatHeadingRadians);
   const starboardX = cosH;

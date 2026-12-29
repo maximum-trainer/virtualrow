@@ -15,6 +15,8 @@
 
 import { mat4, mat4FromRotationY, mat4Identity, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
+import { puppetFigureFor, type GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+import type { SurfacePoint } from '../plan/waterSwell';
 import type { BoatPass } from '../passes/boat';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
 import type { SceneryInstance, SceneryInstanceStyle, SceneryMeshPass } from '../passes/sceneryMesh';
@@ -41,20 +43,18 @@ import {
   type CrewPalette,
   type PaintSlot,
 } from '../plan/crewPalette';
-import { bladeSpoonPoint, crewStrokePose, oarSweep, type CrewStrokePose, type MutVec3 } from '../plan/crewStroke';
+import { crewStrokePose, type CrewStrokePose, type MutVec3 } from '../plan/crewStroke';
 import {
   DriveFractionAccumulator,
   DriveFractionSmoother,
   driveFractionFromRate,
   driveFractionFromTimings,
-  warpPhase,
 } from '../plan/driveFraction';
-import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
+import { figureFor, fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
-import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, remoteLabelAlpha, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, remoteLabelAlpha, strokePhaseAt, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
 import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/remoteHullTints';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
@@ -79,6 +79,9 @@ import {
 } from '../../scene/ghost';
 import { routeCurvatureAt } from './boatRoll';
 import { hiddenInCockpit, type CameraRigState } from './camera';
+import { crewDriverFor, type ScullPoseArgs } from './crewDriver';
+import { hullSitFor } from './featureOptions';
+import { boatFloatMotion } from '../plan/boatFloat';
 import {
   createPlacement,
   placeBoat,
@@ -98,7 +101,7 @@ import {
   mutableFleet,
   type MutableFleetState,
 } from './fleet';
-import { updateOarDrips, updateOarSplash, type OarDripTips, type OarSplashState } from './oarSplashParticles';
+import { updateBladeWater, updateOarDrips, updateOarSplash, type OarDripTips, type OarSplashState } from './oarSplashParticles';
 import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import { updatePuddleDecals, type PuddleDecalState } from './puddleDecals';
 import {
@@ -106,7 +109,6 @@ import {
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
   publishRemoteFleetTelemetry,
-  remoteSlotSweep,
   writeRemoteFleet,
   remotePlacementRow,
 } from './remoteFleetWriter';
@@ -239,15 +241,6 @@ export const fleetPrimitiveTint = (
   return undefined;
 };
 
-/** The pose arguments `scullPrimitiveTransform` reads, one record per kind of boat. */
-export interface ScullPoseArgs {
-  boatTrs: Mat4;
-  sweep: number;
-  stroke: CrewStrokePose;
-  bladeHeightRad: number;
-  featherRad: number;
-}
-
 /** #736 — scull poses handed to `scullPrimitiveTransform`, rewritten per boat. */
 export const createScullPoseScratch = (restPose: CrewStrokePose) => ({
   player: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 } as ScullPoseArgs,
@@ -255,7 +248,7 @@ export const createScullPoseScratch = (restPose: CrewStrokePose) => ({
   // Slots 1..N get their own scratch: sharing slot 0's made every
   // primitive after the hull draw slot 0's crew and oars at the last
   // extra's pose, so the green ghost rowed as a bare hull.
-  extraGhost: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 } as ScullPoseArgs,
+  extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, (): ScullPoseArgs => ({ boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 })),
   fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 } as ScullPoseArgs,
   // #1083 — the remote slot's pose, rewritten per slot per frame.
   remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 } as ScullPoseArgs,
@@ -321,6 +314,7 @@ export interface ScullPosingDeps {
     routeId?: string | undefined;
     athleteId?: string | undefined;
     remoteRowersSource?: (() => readonly RemoteRower[]) | undefined;
+    graphicsFeatures?: GraphicsFeatureFlags | undefined;
   };
   routeCurve: RouteCurve;
   curveLength: number;
@@ -332,6 +326,8 @@ export interface ScullPosingDeps {
   boatScullAltPrimitives: BoatScullPrimitive[];
   boatScullMeshIds: readonly string[];
   playerCrew: 'male' | 'female';
+  /** `boat-waterline` — the drawn water, for the boats that float on it (`boat-float`). */
+  floatOnWater?: ((x: number, z: number) => SurfacePoint | null) | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
   cameraRig: CameraRigState;
@@ -369,6 +365,19 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     freeze,
     emptyRideFrame,
   } = deps;
+  // `puppet-rower` — which figure rows, and `boat-float` — how its boat lies in the water.
+  const puppet = puppetFigureFor(opts.graphicsFeatures) !== null;
+  const driver = crewDriverFor(puppet);
+  const floats = opts.graphicsFeatures?.['boat-float'] === true;
+  const bladeWater = opts.graphicsFeatures?.['oar-water'] === true;
+  const afloat = { sitMetres: hullSitFor(opts.graphicsFeatures), surface: deps.floatOnWater } as const;
+  /** Where a boat other than the player's lies: on the water when it floats, else as it always did. */
+  const otherBoat = puppet ? afloat : {};
+  const otherTrs = (out: Mat4, place: PlacementState): Mat4 => {
+    if (!puppet) return scullBoatTrs(out, place.world, place.heading);
+    out.set(place.modelMatrix);
+    return out;
+  };
   const ghostPlacement = createPlacement();
   const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
   const extraGhostTrsScratch = Array.from({ length: MAX_EXTRA_GHOSTS }, () => mat4());
@@ -511,6 +520,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     // #1165 — the two spoon centres for the recovery drips.
     spoon: [0, 0, 0] as MutVec3,
     dripTips: { portX: 0, portZ: 0, stbdX: 0, stbdZ: 0 } as OarDripTips,
+    otherTips: { portX: 0, portZ: 0, stbdX: 0, stbdZ: 0 } as OarDripTips,
+  };
+  /** The two spoons of a posed scull in world space (x, z), into `out`. */
+  const spoonTips = (args: ScullPoseArgs, m: Mat4, out: OarDripTips): OarDripTips => {
+    const { spoon } = frameScratch;
+    driver.spoon('left', args, spoon);
+    out.portX = m[0]! * spoon[0] + m[4]! * spoon[1] + m[8]! * spoon[2] + m[12]!;
+    out.portZ = m[2]! * spoon[0] + m[6]! * spoon[1] + m[10]! * spoon[2] + m[14]!;
+    driver.spoon('right', args, spoon);
+    out.stbdX = m[0]! * spoon[0] + m[4]! * spoon[1] + m[8]! * spoon[2] + m[12]!;
+    out.stbdZ = m[2]! * spoon[0] + m[6]! * spoon[1] + m[10]! * spoon[2] + m[14]!;
+    return out;
   };
 
   const player: PlayerStrokeStep = {
@@ -591,7 +612,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const targetDriveFraction =
       driveFractionAcc.getMean() ?? fallbackDriveFraction;
     const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
-    const warpedPlayerPhase = warpPhase(phase, driveFraction);
+    const warpedPlayerPhase = driver.warp(phase, driveFraction);
     const playerAmp = strokeAmplitude(rideFrame);
 
     // #1167 — per-stroke motion deltas. `metresPerStroke` reads pace +
@@ -617,6 +638,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       yawDeltaRad: boatYawRadians(motionCurvature, playerAmp),
       trimRad: boatTrimRadians(warpedPlayerPhase, playerAmp),
     };
+    if (floats) Object.assign(playerMotion, boatFloatMotion(warpedPlayerPhase, playerAmp, frame.time));
     player.isPlaying = isPlayingNow;
     player.strokeDt = strokeDt;
     player.phase = phase;
@@ -656,6 +678,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const ghostPlacementOpts = {
       reversible: !!opts.reversible,
       basinTurn,
+      ...otherBoat,
       ...(rideFrame?.startDirection === -1 ? { startDirection: -1 as const } : {}),
     } as const;
     const ghostInfo = placeGhost(
@@ -735,7 +758,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     // #1128 FR6 — ghost always rides on the rate curve (no PM5 timings).
     // `ghostPhaseRaw` is the raw clock; `ghostPhase` is the warped version
     // the oar / pose code reads below.
-    const ghostPhase = warpPhase(
+    const ghostPhase = driver.warp(
       ghostPhaseRaw,
       driveFractionFromRate(ghostStrokeClock.smoothedCadenceSpm),
     );
@@ -754,35 +777,34 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   /** #571 / #1165 / #1164 — oar splashes, recovery drips and puddle rings for the player and slot 0. */
   const stepOarEffects = (frame: { readonly time: number }, rideFrame: RideFrame | null): void => {
     const { phase, warpedPhase: warpedPlayerPhase } = player;
-    const { ghostRowing, ghostPhase } = ghosts;
+    const { ghostInfo, ghostRowing, ghostPhase } = ghosts;
     // #571 oar-blade splash: fire a burst at catch (phase 0 crossing) and
     // finish (phase 0.5 crossing). `isMoving` matches the wake-pass gate.
     const oarSplashMoving = !!rideFrame?.isPlaying && !rideFrame.holdBoat && !rideFrame.finished;
     const oarSplashDt = Math.max(0, frame.time - lastOarSplashTime);
-    updateOarSplash(
-      oarSplashState,
-      boatPlacement.world[0]!,
-      boatPlacement.world[2]!,
-      boatPlacement.heading,
-      phase,
-      oarSplashMoving,
-      oarSplashDt,
-    );
     const amp = strokeAmplitude(rideFrame);
+    // `oar-water` — where the two spoons are now; the splash, the drips and
+    // the puddles all start there.
+    const blades = bladeWater ? spoonTips(driver.pose(scullPoseScratch.player, playerCrew, warpedPlayerPhase, amp), boatPlacement.modelMatrix, frameScratch.dripTips) : undefined;
+    if (blades) {
+      updateBladeWater(oarSplashState, blades, boatPlacement.heading, warpedPlayerPhase, oarSplashMoving ? amp : 0, oarSplashDt);
+    } else {
+      updateOarSplash(
+        oarSplashState,
+        boatPlacement.world[0]!,
+        boatPlacement.world[2]!,
+        boatPlacement.heading,
+        phase,
+        oarSplashMoving,
+        oarSplashDt,
+      );
+    }
     // #1165 — recovery drips: a short trail off each blade while out of the
     // water on the recovery. Reuses the oar-splash pool and pass. Gated to
     // medium+; hidden when the boat is stopped (amp = 0). The beads leave
     // the spoon where the oar has swept it to, in the boat's placed frame.
-    if (tierCaps.drawRecoveryDrips) {
-      const { spoon, dripTips } = frameScratch;
-      const m = boatPlacement.modelMatrix;
-      const dripSweep = oarSweep(opts.crew === 'female' ? 'female' : 'male', warpedPlayerPhase, amp);
-      bladeSpoonPoint('left', dripSweep, spoon);
-      dripTips.portX = m[0]! * spoon[0] + m[4]! * spoon[1] + m[8]! * spoon[2] + m[12]!;
-      dripTips.portZ = m[2]! * spoon[0] + m[6]! * spoon[1] + m[10]! * spoon[2] + m[14]!;
-      bladeSpoonPoint('right', dripSweep, spoon);
-      dripTips.stbdX = m[0]! * spoon[0] + m[4]! * spoon[1] + m[8]! * spoon[2] + m[12]!;
-      dripTips.stbdZ = m[2]! * spoon[0] + m[6]! * spoon[1] + m[10]! * spoon[2] + m[14]!;
+    if (tierCaps.drawRecoveryDrips && !blades) {
+      spoonTips(driver.pose(scullPoseScratch.player, playerCrew, warpedPlayerPhase, amp), boatPlacement.modelMatrix, frameScratch.dripTips);
     }
     updateOarDrips(
       oarSplashState,
@@ -791,6 +813,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       oarSplashMoving ? amp : 0,
       tierCaps.drawRecoveryDrips,
       oarSplashDt,
+      driver.bladeHeightM(warpedPlayerPhase),
     );
     // #1164 — shared puddle pool. One ageing step per frame via the
     // player's call (dt > 0); the ghost / fleet calls pass dt=0.
@@ -804,6 +827,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       // `strokeAmplitude` already returns 0 when `!isPlaying`.
       strokeAmplitude: !rideFrame?.holdBoat && !rideFrame?.finished ? amp : 0,
       dtSeconds: oarSplashDt,
+      blades,
     });
     // Ghost — suppressed when its mesh is hidden (#728 FR2 seam) or the
     // player has reversed at a terminus (#748 D7-a). dt=0 so the pool is
@@ -821,6 +845,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       warpedPhase: ghostPhase,
       strokeAmplitude: ghostAmpForPuddles,
       dtSeconds: 0,
+      blades: bladeWater && ghostInfo ? spoonTips(driver.pose(scullPoseScratch.ghost, playerCrew, ghostPhase, ghostRowing ? 1 : 0), ghostPlacement.modelMatrix, frameScratch.otherTips) : undefined,
     });
     lastOarSplashTime = frame.time;
     player.amp = amp;
@@ -874,41 +899,19 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       const ampSweep = strokeAmplitude(rideFrame);
       // #672: the oar swings between the crew's catch (phase 0) and finish
       // (phase 0.5), and the rower's seat, legs, body and arms follow it.
-      const crew = opts.crew === 'female' ? 'female' : 'male';
-      const sweep = oarSweep(crew, phaseSweep, ampSweep);
-      const stroke = crewStrokePose(crew, sweep);
+      const crew = playerCrew;
+      const playerPose = driver.pose(scullPoseScratch.player, crew, phaseSweep, ampSweep);
+      playerPose.boatTrs = boatTrs;
 
       // #728 FR1 — the ghost: the same primitives at its own placement,
       // with its own sweep and pose, in its own style.
       let ghostTrs: Mat4 | null = null;
-      let ghostSweep = 0;
-      let ghostPose = stroke;
       // #1191 FR7 — a slot-0 lane that misses the water even at 5.5 m
       // draws no hull; its label and gap marker still show.
-      if (ghostInfo && !ghostSuppressed && !ghostMarkerOnly) {
-        ghostTrs = scullBoatTrs(scullGhostTrs, ghostPlacement.world, ghostPlacement.heading);
-        ghostSweep = oarSweep(crew, ghostPhase, ghostRowing ? 1 : 0);
-        ghostPose = crewStrokePose(crew, ghostSweep);
-      }
-
-      // #1129 — blade height and feather feed off the warped phase so the
-      // sub-phase windows (extraction, drop-in, square-up) line up with the
-      // actual drive/recovery split rather than a symmetric cosine.
-      const playerBladeHeight = bladeHeightAngleRad(warpedPlayerPhase);
-      const playerFeather = featherAngleRad(warpedPlayerPhase);
-      const playerPose = scullPoseScratch.player;
-      playerPose.boatTrs = boatTrs;
-      playerPose.sweep = sweep;
-      playerPose.stroke = stroke;
-      playerPose.bladeHeightRad = playerBladeHeight;
-      playerPose.featherRad = playerFeather;
       const ghostPoseArgs = scullPoseScratch.ghost;
-      if (ghostTrs) {
-        ghostPoseArgs.boatTrs = ghostTrs;
-        ghostPoseArgs.sweep = ghostSweep;
-        ghostPoseArgs.stroke = ghostPose;
-        ghostPoseArgs.bladeHeightRad = bladeHeightAngleRad(ghostPhase);
-        ghostPoseArgs.featherRad = featherAngleRad(ghostPhase);
+      if (ghostInfo && !ghostSuppressed && !ghostMarkerOnly) {
+        ghostTrs = otherTrs(scullGhostTrs, ghostPlacement);
+        driver.pose(ghostPoseArgs, crew, ghostPhase, ghostRowing ? 1 : 0).boatTrs = ghostTrs;
       }
       const ghostStyle = ghostMask ? GHOST_MASK_STYLE : GHOST_SCULL_STYLE;
       // #970 — extra ghost instances for slots 1..N. Suppressed under the
@@ -917,7 +920,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       // 0 is absent — falls back to the player's own sweep/pose so blades
       // keep moving rather than freezing at catch.
       const drawExtras = !ghostSuppressed && extraGhostsActive > 0;
-      const extraGhostPoseArgs = scullPoseScratch.extraGhost;
       // #1191 FR2 — each extra slot carries its own stroke clock, so a
       // 1:45 ghost and a 2:20 ghost catch and finish on their own beats
       // even when slot 0 is absent. The slot's own `GhostSource` drives
@@ -939,12 +941,17 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           dtSeconds: strokeDt,
           isPlaying: rowing,
         });
-        state.phase = warpPhase(
+        state.phase = driver.warp(
           raw,
           driveFractionFromRate(extraGhostStrokeClocks[i]!.smoothedCadenceSpm),
         );
         state.rowing = rowing;
         state.finished = finished;
+        // Posed once a frame, not once for each of the scull's meshes.
+        if (drawExtras && !state.markerOnly) {
+          const args = scullPoseScratch.extraGhosts[i]!;
+          driver.pose(args, crew, state.phase, rowing ? 1 : 0).boatTrs = otherTrs(extraGhostTrsScratch[i]!, extraGhostPlacements[i]!);
+        }
       }
       // #1142 FR3 — the player's own club blades; FR5 — in the cockpit the
       // eye is inside the player's head.
@@ -980,23 +987,9 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
             for (let i = 0; i < extraGhostsActive; i += 1) {
               // #1191 FR7 — no hull for a lane that misses the water.
               if (extraGhostStateScratch[i]!.markerOnly) continue;
-              const place = extraGhostPlacements[i]!;
+              // #1191 FR2 — each slot strokes on its own clock (posed above).
               const extra = prim.extraGhosts[i]!;
-              const trs = scullBoatTrs(extraGhostTrsScratch[i]!, place.world, place.heading);
-              // #1191 FR2 — each slot's own warped phase drives its own
-              // sweep and pose, so the pack of ghosts strokes at its own
-              // rates. A slot that has finished (FR4) holds a resting
-              // pose at zero amplitude.
-              const slotState = extraGhostStateScratch[i]!;
-              const slotAmp = slotState.rowing ? 1 : 0;
-              const slotSweep = oarSweep(crew, slotState.phase, slotAmp);
-              const slotPose = crewStrokePose(crew, slotSweep);
-              extraGhostPoseArgs.boatTrs = trs;
-              extraGhostPoseArgs.sweep = slotSweep;
-              extraGhostPoseArgs.stroke = slotPose;
-              extraGhostPoseArgs.bladeHeightRad = bladeHeightAngleRad(slotState.phase);
-              extraGhostPoseArgs.featherRad = featherAngleRad(slotState.phase);
-              scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
+              scullPrimitiveTransform(extra.model, prim, scullPoseScratch.extraGhosts[i]!);
               // #1135 RV-16 FR1 — each extra slot gets its own hue so a
               // pack of ghosts fans out in distinct colours. Slot 0's
               // style is left on GHOST_SCULL_STYLE (maintainer's #728 lock).
@@ -1058,7 +1051,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const fleetMembers = fleetState.current.members;
     if (!fleetKitsFor || fleetKitsFor.members !== fleetMembers || fleetKitsFor.top !== currentAppearance.top) {
       fleetKits.length = 0;
-      for (const m of fleetMembers) fleetKits.push(fleetKitFor(m.seed, currentAppearance.top));
+      for (const m of fleetMembers) fleetKits.push(fleetKitFor(m.seed, currentAppearance.top, currentAppearance.look));
       fleetKitsFor = { members: fleetMembers, top: currentAppearance.top };
     }
     // #577 D6b — compute the "avoid this palette entry" index once per
@@ -1099,6 +1092,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         totalDistanceMeters,
         curveLength,
         member.laneOffsetMeters,
+        otherBoat,
       );
       // #1135 RV-16 FR2 — any fleet hull inside the camera's near cone
       // fades to CAMERA_NEAR_FADE_ALPHA so it stops blowing out the
@@ -1171,17 +1165,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const memberCrew = ownCrew ? playerCrew : member.crew;
         const place = fleetPlacements[slot]!;
-        const trs = scullBoatTrs(fleetScullTrs[slot]!, place.world, place.heading);
+        const trs = otherTrs(fleetScullTrs[slot]!, place);
         // #1140 FR1 — each member strokes on its own clock: its own
         // `strokePhase` is advanced per frame by its own cadence in
         // `advanceFleetInPlace`, so a pace boat at 1:45 and a player
         // at 2:10 end up on different rates, not just offset in phase.
         const memberPhase = member.strokePhase;
-        const memberWarped = warpPhase(
+        const memberWarped = driver.warp(
           memberPhase,
           driveFractionFromRate(member.cadenceSpm),
         );
-        const memberSweep = oarSweep(memberCrew, memberWarped, fleetAmp);
+        const memberPose = driver.pose(scullPoseScratch.fleet, memberCrew, memberWarped, fleetAmp);
+        memberPose.boatTrs = trs;
         // #1164 — fleet members share the puddle pool. Per-member key so
         // each boat's phase is tracked independently. Amp mirrors the
         // sweep's amp so a frozen fleet (fleetAmp=0 while paused) spawns
@@ -1194,14 +1189,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           warpedPhase: memberWarped,
           strokeAmplitude: fleetAmp,
           dtSeconds: 0,
+          blades: bladeWater ? spoonTips(memberPose, trs, frameScratch.otherTips) : undefined,
         });
-        const memberPose = scullPoseScratch.fleet;
-        memberPose.boatTrs = trs;
-        memberPose.sweep = memberSweep;
-        memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
-        // #1129 — each fleet member reads its own warped phase.
-        memberPose.bladeHeightRad = bladeHeightAngleRad(memberWarped);
-        memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
@@ -1328,6 +1317,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
               totalDistanceMeters,
               curveLength,
               lane,
+              otherBoat,
             );
             placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
             placement.distanceMeters = routeM;
@@ -1367,8 +1357,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       for (let i = 0; i < remoteFleetSlotCount; i += 1) {
         const slot = slots[i]!;
         const kit = slot.appearance
-          ? crewPaletteFromPresence(slot.appearance)
-          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+          ? { ...crewPaletteFromPresence(slot.appearance), ...figureFor(slot.appearanceKey, currentAppearance.look) }
+          : fleetKitFor(slot.appearanceKey, currentAppearance.top, currentAppearance.look);
         remoteKits[i] = kit;
         const entry = remoteHullSlots[i]!;
         entry.playerId = slot.playerId;
@@ -1413,15 +1403,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const kit = remoteKits[i]!;
         const world = remoteFleetWorlds[i]!;
         const heading = remoteFleetHeadings[i]!;
-        const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
+        const trs = puppet ? remoteFleetPlacements[i]!.modelMatrix : scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
         // #1083 D4 — advance each slot's phase at frame time so two rowers
         // at different rates visibly stroke out of unison.
         // #1407 (RR-10) FR6 — a crew over the line sits easy.
-        const sweep = remoteSlotSweep(primCrew, slot, nowMsRemote);
-        const pose = scullPoseScratch.remoteFleet;
+        const slotPhase = strokePhaseAt(slot, nowMsRemote);
+        const pose = driver.pose(
+          scullPoseScratch.remoteFleet,
+          primCrew,
+          puppet ? driver.warp(slotPhase, driveFractionFromRate(slot.strokeRateSpm)) : slotPhase,
+          slot.easy ? 0 : 1,
+        );
         pose.boatTrs = trs;
-        pose.sweep = sweep;
-        pose.stroke = crewStrokePose(primCrew, sweep);
         const tintScratch = remoteFleetTintScratch;
         // #1142 FR4 / #1421 FR4 — their own hull, a race colour, or a clear fallback.
         const hull = remoteHulls[i]!;

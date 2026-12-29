@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,16 +39,18 @@ type Harness = {
   dispose(): void;
 };
 
-const scullBytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb'));
-const femaleBytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb'));
+/** Every shipped scull, the light ones of the lower tiers included. */
+const BOATS = resolve(process.cwd(), 'public/assets/boat');
+const sculls = new Map(
+  readdirSync(BOATS).filter((f) => /^scull-.*\.glb$/.test(f)).map((f) => [f, readFileSync(resolve(BOATS, f))]),
+);
 const originalFetch = globalThis.fetch;
 
 beforeAll(() => {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-    if (url.endsWith('/scull-male.glb')) return new Response(scullBytes);
-    if (url.endsWith('/scull-female.glb')) return new Response(femaleBytes);
-    return new Response(null, { status: 404 });
+    const bytes = sculls.get(url.split('/').pop() ?? '');
+    return bytes ? new Response(new Uint8Array(bytes)) : new Response(null, { status: 404 });
   }) as typeof fetch;
 });
 afterAll(() => {

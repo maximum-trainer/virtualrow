@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9874092,
+  "totalBytes": 12039752,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -9588,6 +9588,72 @@
         "centreZ": 0
       }
     },
+    "coach-launch-female": {
+      "path": "assets/boat/coach-launch-female.glb",
+      "bytes": 335764,
+      "triangles": 45158,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0009,
+        "maxX": 0.0009,
+        "minZ": -0.0026,
+        "maxZ": 0.003,
+        "extentX": 0.0018,
+        "extentZ": 0.0056,
+        "radius": 0.0028,
+        "centreX": 0,
+        "centreZ": 0.0002
+      },
+      "lod1": {
+        "path": "assets/boat/coach-launch-female.lod1.glb",
+        "bytes": 174072,
+        "triangles": 14808
+      }
+    },
+    "coach-launch-male": {
+      "path": "assets/boat/coach-launch-male.glb",
+      "bytes": 316596,
+      "triangles": 41977,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0009,
+        "maxX": 0.0009,
+        "minZ": -0.0026,
+        "maxZ": 0.003,
+        "extentX": 0.0018,
+        "extentZ": 0.0056,
+        "radius": 0.0028,
+        "centreX": 0,
+        "centreZ": 0.0002
+      },
+      "lod1": {
+        "path": "assets/boat/coach-launch-male.lod1.glb",
+        "bytes": 171260,
+        "triangles": 14577
+      }
+    },
+    "coach-launch-neutral": {
+      "path": "assets/boat/coach-launch-neutral.glb",
+      "bytes": 325564,
+      "triangles": 43240,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0009,
+        "maxX": 0.0009,
+        "minZ": -0.0026,
+        "maxZ": 0.003,
+        "extentX": 0.0018,
+        "extentZ": 0.0056,
+        "radius": 0.0028,
+        "centreX": 0,
+        "centreZ": 0.0002
+      },
+      "lod1": {
+        "path": "assets/boat/coach-launch-neutral.lod1.glb",
+        "bytes": 169144,
+        "triangles": 13960
+      }
+    },
     "scull-female": {
       "path": "assets/boat/scull-female.glb",
       "bytes": 296852,
@@ -9630,6 +9696,72 @@
         "path": "assets/boat/scull-male.lod0_hq.glb",
         "bytes": 674916,
         "triangles": 141924
+      }
+    },
+    "scull-puppet-female": {
+      "path": "assets/boat/scull-puppet-female.glb",
+      "bytes": 401924,
+      "triangles": 55354,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/boat/scull-puppet-female.lod1.glb",
+        "bytes": 195632,
+        "triangles": 13714
+      }
+    },
+    "scull-puppet-male": {
+      "path": "assets/boat/scull-puppet-male.glb",
+      "bytes": 390536,
+      "triangles": 52790,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/boat/scull-puppet-male.lod1.glb",
+        "bytes": 198340,
+        "triangles": 14202
+      }
+    },
+    "scull-puppet-neutral": {
+      "path": "assets/boat/scull-puppet-neutral.glb",
+      "bytes": 395276,
+      "triangles": 54442,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/boat/scull-puppet-neutral.lod1.glb",
+        "bytes": 194984,
+        "triangles": 13544
       }
     },
     "scull": {
