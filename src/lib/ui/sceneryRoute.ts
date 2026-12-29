@@ -591,7 +591,7 @@ export function* engineRouteSteps(
   let enrichmentBuildingsFrom = 0;
   let sceneryGlbsResult: SceneryGlbGroup[] = [];
   const floorReport: { left: FloorSide; right: FloorSide } = { left: { trees: [], bank: [], blocked: [] }, right: { trees: [], bank: [], blocked: [] } };
-  // Dan, 11-24: real world data wherever the map has it. With real terrain the
+  // the maintainer, 11-24: real world data wherever the map has it. With real terrain the
   // #725 ring's invented ridges and the profile's landforms give way to the
   // #763 hills; with real built form the ring's invented skylines give way to
   // the #765 skylines.

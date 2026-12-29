@@ -27,14 +27,14 @@ const props = (store: RaceStore, over: Record<string, unknown> = {}) => ({
   route: { id: 'x', name: 'River X' },
   raceId: null,
   linkFor: (id: string) => `https://app/race?id=${id}`,
-  defaultName: 'Dan',
+  defaultName: 'Sam',
   onRide: vi.fn(),
   onPickRoute: vi.fn(),
   ...over,
 });
 
 describe('RaceLobby.svelte (#1143)', () => {
-  it('asks a guest to sign in (Dan 12-12: signed-in rowers only)', () => {
+  it('asks a guest to sign in (maintainer 12-12: signed-in rowers only)', () => {
     const { getByTestId } = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { signedIn: false }));
     expect(getByTestId('race-sign-in')).toBeTruthy();
   });
@@ -102,7 +102,7 @@ describe('RaceLobby.svelte (#1143)', () => {
     await fireEvent.change(getByTestId('race-class'), { target: { value: 'W1x' } });
     await fireEvent.change(getByTestId('race-category'), { target: { value: 'F' } });
     await fireEvent.submit(getByTestId('race-join'));
-    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', scullClass: 'W1x', category: 'F' });
+    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Sam', scullClass: 'W1x', category: 'F' });
   });
 
   it('#1407 (RR-10) FR5 — joins with my kit, crew and boat so the others see me as I am', async () => {
@@ -113,7 +113,7 @@ describe('RaceLobby.svelte (#1143)', () => {
     const appearance = { crew: 'female' as const, top: c3, shorts: c3, shoes: c3, hair: c3, hat: c3 };
     const { getByTestId } = render(RaceLobby, props(store, { appearance }));
     await fireEvent.submit(getByTestId('race-join'));
-    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', appearance });
+    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Sam', appearance });
   });
 
   it('#1409 (RR-12) FR4 — once lanes are drawn each lobby row shows its crew\'s colour', async () => {

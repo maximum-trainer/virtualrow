@@ -1,4 +1,4 @@
-// #1144 FR3 — the training calendar reads intervals.icu (Dan 12-12).
+// #1144 FR3 — the training calendar reads intervals.icu (maintainer 12-12).
 import { describe, expect, it, vi } from 'vitest';
 import { Effect, Either } from 'effect';
 import {

@@ -68,7 +68,7 @@ export interface BuildingTierCaps {
   /**
    * #1184 FR1 — metres out to which kit trees draw their far rung
    * (`<id>.far.glb`) past the mesh distance; 0 draws none. Medium 1 500 m,
-   * high and extra-high 2 000 m. Density stays at today's (Dan, 12-12):
+   * high and extra-high 2 000 m. Density stays at today's (maintainer, 12-12):
    * the same placed trees, only drawn further.
    */
   farTreeMetres: number;

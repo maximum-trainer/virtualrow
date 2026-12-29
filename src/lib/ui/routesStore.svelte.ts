@@ -308,7 +308,7 @@ export class RoutesStore {
   }
 
   /**
-   * Follow sign-in. Dan, 2026-11-23: the demo route and a guest need no
+   * Follow sign-in. The maintainer, 2026-11-23: the demo route and a guest need no
    * external map data, so only a signed-in athlete's non-demo routes ask
    * Overpass and Open-Meteo. Signing in brings the selected route's data in.
    */
@@ -599,7 +599,7 @@ export class RoutesStore {
    */
   retryEnrichment(route: WaterRoute): void {
     if (!this.#needsMapData(route)) return;
-    // #1181 (Dan, D6: "retry bundle") — ask for the course's bundle again
+    // #1181 (maintainer, D6: "retry bundle") — ask for the course's bundle again
     // too, and reload the landscape from whatever answers.
     if (route.source === 'rownative' && route.externalId) this.#bundles?.forget(route.externalId);
     for (const key of [...this.#streamed]) if (key.startsWith(`${route.id}|`)) this.#streamed.delete(key);

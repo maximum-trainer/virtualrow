@@ -1,7 +1,7 @@
 /**
  * #1327 FR4 — the Overpass servers every client asks, in turn.
  *
- * Dan (12-13, second ask): spread the load over more servers, round robin, so
+ * The maintainer (12-13, second ask): spread the load over more servers, round robin, so
  * that none of them is overloaded. The bake (`scripts/bake-landscape-bundles.ts`),
  * the waterway walk (`OsmWaterwayPathProvider`) and the in-browser fallbacks
  * (`RouteEnrichmentService`, `LandscapeService`) all take their endpoints from

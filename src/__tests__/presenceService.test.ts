@@ -20,7 +20,7 @@ const anonAuth: PresenceAuth = {
 
 const signedInAuth: PresenceAuth = {
   getAccessToken: () => 'bearer-abcdef1234567890',
-  getDisplayName: () => 'Dan',
+  getDisplayName: () => 'Sam',
 };
 
 const row = (overrides: Partial<RemoteRower> = {}): RemoteRower => ({
@@ -38,7 +38,7 @@ describe('PresenceService stub', () => {
   it('a signed-in session carries the display name and an intervals player id', () => {
     const service = new PresenceService();
     const session = connectSync(service, signedInAuth);
-    expect(session.displayName).toBe('Dan');
+    expect(session.displayName).toBe('Sam');
     expect(session.playerId.startsWith('intervals:')).toBe(true);
   });
 

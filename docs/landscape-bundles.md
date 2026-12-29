@@ -40,9 +40,9 @@ One JSON file per course, the rownative course id as its name.
 Budget: 400 kB gzipped per course (test case 6), except where
 `LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES` in `src/lib/adapters/landscapeBundle.ts`
 names a course. Charles 142, central Boston, bakes at about 760 kB with its
-skyline and has 800 kB (Dan, 12-12).
+skyline and has 800 kB (maintainer, 12-12).
 
-### Courses over 20 km (Dan, 12-11: "Chunk by 5 km and stream")
+### Courses over 20 km (maintainer, 12-11: "Chunk by 5 km and stream")
 
 A long course's Overpass scenery does not fit 400 kB without dropping most of
 its buildings, so the bake splits it. `<id>.json` keeps water, elevation,
@@ -100,8 +100,8 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ## When it runs
 
-- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental, in this order
-  (Dan, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
+- **Daily**, 00:00 UTC, on `main` (maintainer, 12-12). Incremental, in this order
+  (maintainer, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
   1. **new courses**: no bundle, and the last published `index.json` did not
      list them;
   2. **courses with no published bundle**: listed before as missing (never
@@ -154,7 +154,7 @@ all the published bundles (`scripts/landmark-coverage.mjs`). It goes to the
 bundles branch as `landmark-coverage.md` (served at
 `/virtualrow/landscape/landmark-coverage.md`) and, when it changed, to
 `docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
-`main` at the next promotion (Dan, 12-12). A top-20 course with a missing
+`main` at the next promotion (maintainer, 12-12). A top-20 course with a missing
 landmark (FR4) shows as a run warning and never blocks publishing.
 
 Only `established` courses are baked, as the app lists (#1327 D3). A course
@@ -165,7 +165,7 @@ with no bundle is not skipped, so a failed course is retried on the next run.
 courses, inside the 300-minute shard timeout. Incremental daily runs that
 find nothing to re-bake finish in about 10 minutes.
 
-### OSM data from Geofabrik extracts (Dan, 12-13: Overpass fallback, option 1)
+### OSM data from Geofabrik extracts (maintainer, 12-13: Overpass fallback, option 1)
 
 The public Overpass servers are often down or refusing. So the bake no longer
 needs one: by default (`--osm-source geofabrik`) every Overpass query it
@@ -205,12 +205,12 @@ courses need into `$RUNNER_TEMP/osm`. `src/__tests__/osmLocal.test.ts` pins
 the semantics. It also checks that the tag filter keeps every key the query
 builders filter on, so a new key in a query fails the test until it is added.
 
-### Which Overpass server (#1327 FR4, Dan 12-13)
+### Which Overpass server (#1327 FR4, the maintainer 12-13)
 
 The fallback when the Geofabrik path above cannot answer a query.
 
 `src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
-client uses (Dan, 12-13: more servers, round robin so none is overloaded):
+client uses (maintainer, 12-13: more servers, round robin so none is overloaded):
 
 | Server | Coverage | Notes |
 |---|---|---|
@@ -248,7 +248,7 @@ landmarks out to 2 km), and the bakes ask the server for `[timeout:180]`
 (`OVERPASS_BAKE_TIMEOUT_S`) where a browser asks for 40 s, so dense city
 centres such as Boston's bake their skyline.
 
-### The error log issue (Dan, 12-13)
+### The error log issue (maintainer, 12-13)
 
 Every request the bake makes that fails, to the rownative mirror, Overpass or
 Open-Meteo, is recorded on the course's report (`errors`: source, endpoint,

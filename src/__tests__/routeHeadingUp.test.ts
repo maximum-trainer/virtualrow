@@ -1,4 +1,4 @@
-// #1476 D1 (Dan, 15 Dec: heading-up) — the in-row map turns so the way the
+// #1476 D1 (maintainer, 15 Dec: heading-up) — the in-row map turns so the way the
 // rower is going points up the screen.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';

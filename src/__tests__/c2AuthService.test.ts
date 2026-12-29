@@ -90,12 +90,12 @@ describe('C2AuthService.handleCallback', () => {
         expires_in: 3600,
         token_type: 'Bearer',
       }))
-      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'danwo' } }));
+      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
     const tokensClient = tokensClientMock();
     const svc = new C2AuthService(makeDeps({ fetch: fetchMock, tokensClient }));
 
     const user = await svc.handleCallback('the-code', 'abc');
-    expect(user).toEqual({ id: '999', username: 'danwo' });
+    expect(user).toEqual({ id: '999', username: 'rower1' });
     expect(svc.isLinked).toBe(true);
 
     // 1st fetch: token exchange via the Worker
@@ -118,7 +118,7 @@ describe('C2AuthService.handleCallback', () => {
     expect(putCall?.args[1]).toBe('ref');
 
     // sessionStorage copy
-    expect(sessionStorage.getItem('vr_c2_user')).toContain('danwo');
+    expect(sessionStorage.getItem('vr_c2_user')).toContain('rower1');
     expect(sessionStorage.getItem('vr_c2_refresh_token')).toBe('ref');
   });
 
@@ -174,11 +174,11 @@ describe('C2AuthService.hydrateFromStore', () => {
         expires_in: 3600,
         token_type: 'Bearer',
       }))
-      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'danwo' } }));
+      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
 
     const svc = new C2AuthService(makeDeps({ fetch: fetchMock, tokensClient }));
     const user = await svc.hydrateFromStore();
-    expect(user).toEqual({ id: '999', username: 'danwo' });
+    expect(user).toEqual({ id: '999', username: 'rower1' });
 
     const [, tokenInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     const body = new URLSearchParams(tokenInit.body as string);

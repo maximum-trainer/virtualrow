@@ -5,7 +5,7 @@
  *
  * For each end of a span this plans, from real data where OSM has it
  * (`BridgeApproach`, `bridgeApproaches.ts`) and road-design rules where it
- * does not (D2, Dan 2026-12-12: real gradients):
+ * does not (D2, the maintainer 2026-12-12: real gradients):
  *
  * - an abutment where the span lands, with the deck carried over it;
  * - a ramp off it along the mapped approach's bearing (or straight on along

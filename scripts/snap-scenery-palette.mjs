@@ -2,7 +2,7 @@
 /**
  * #1132 FR2/FR3 — hold every kit biome to at most 24 colours.
  *
- * Dan's decision (12-12): the ≤24-swatch cap is a hard gate for every biome
+ * The maintainer's decision (12-12): the ≤24-swatch cap is a hard gate for every biome
  * except tier-e, whose trees keep their per-species leaf and bark colours and
  * are capped by role instead (leaf / bark / trunk, plus the non-tree ground
  * cover). For each capped biome this script:
@@ -44,7 +44,7 @@ export const KIT_VARIANT_ROOTS = ['backdrop', 'buildings', 'flora/tree-cards'].m
 
 export const MAX_SWATCHES = 24;
 export const DELTA_E = 3;
-/** Biomes capped by role rather than by swatch count (Dan, 12-12). */
+/** Biomes capped by role rather than by swatch count (maintainer, 12-12). */
 export const ROLE_CAPPED_BIOMES = ['tier-e'];
 
 /** Linear RGB → CIE Lab (D65), as `cluster-scenery-palette.mjs`. */
@@ -152,7 +152,7 @@ export const kitBiomeOf = (file) => {
   return tier ? `tier-${tier}` : null;
 };
 
-/** A tree part keeps its colour by role (Dan, 12-12): trees keep species colours wherever they live. */
+/** A tree part keeps its colour by role (maintainer, 12-12): trees keep species colours wherever they live. */
 export const keepsColourByRole = (name) => typeof name === 'string' && /^(leaf|bark|trunk):/.test(name);
 
 /** `colour` as is when within ΔE 3 of a kit colour, else the nearest kit colour. Pure. */

@@ -106,7 +106,7 @@
      * FTMS and before the first curve; the panel then stays hidden.
      */
     forceCurve?: readonly number[] | null;
-    /** #1137 FR2 — the rower opted in to the panel on a phone (Dan 12-12). */
+    /** #1137 FR2 — the rower opted in to the panel on a phone (maintainer 12-12). */
     forceCurveOnPhones?: boolean;
     /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
     onWaterShare?: number | null;

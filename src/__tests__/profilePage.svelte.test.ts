@@ -205,13 +205,13 @@ describe('ProfilePage.svelte', () => {
   });
 
   it('shows a linked Concept2 account with a Disconnect that clears it', async () => {
-    const service = stubC2({ id: '42', username: 'danwo' });
+    const service = stubC2({ id: '42', username: 'rower1' });
     const { container } = render(ProfilePageHarness, {
       store: new AuthStore(stubAuth(null)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
-    expect(row.textContent).toContain('Connected as danwo');
+    expect(row.textContent).toContain('Connected as rower1');
     const disconnect = row.querySelector<HTMLButtonElement>('.linked-account__action')!;
     expect(disconnect.textContent).toContain('Disconnect');
     await fireEvent.click(disconnect);

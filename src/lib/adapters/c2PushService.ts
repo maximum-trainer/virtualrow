@@ -68,7 +68,7 @@ export function buildC2Payload(session: WorkoutSession, now: Date = new Date()):
 }
 
 /**
- * #1109 FR5 / D4 (Dan 12-12): push what the Logbook API takes natively and
+ * #1109 FR5 / D4 (maintainer 12-12): push what the Logbook API takes natively and
  * put the rest in the result's comment. The results API has no field for
  * force curves or their shape (its per-stroke `stroke_data` carries time,
  * distance, pace, rate and heart rate only), so the row's mean curve-shape

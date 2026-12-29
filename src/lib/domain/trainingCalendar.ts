@@ -11,7 +11,7 @@ export interface CalendarRow {
   readonly distance: number;
   /** Seconds. */
   readonly duration: number;
-  /** Where it came from: intervals.icu (Dan 12-12) or a saved row not uploaded yet. */
+  /** Where it came from: intervals.icu (maintainer 12-12) or a saved row not uploaded yet. */
   readonly source?: 'intervals' | 'local';
   readonly name?: string;
   /** A planned workout from the intervals.icu calendar: shown, never counted. */

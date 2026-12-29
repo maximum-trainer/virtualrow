@@ -175,7 +175,7 @@ export interface RideRendererOptions {
    * the chip without reaching into style tables.
    */
   readonly onGhostLabels?: (labels: readonly RideGhostLabel[]) => void;
-  /** #438 FR5 — remote rowers' name chips (Dan 12-13: like the ghost labels). */
+  /** #438 FR5 — remote rowers' name chips (maintainer 12-13: like the ghost labels). */
   readonly onRemoteLabels?: (labels: readonly RideRemoteLabel[]) => void;
   /**
    * #726 VP-08 FR1 — each engine load phase as it settles, for the
@@ -185,7 +185,7 @@ export interface RideRendererOptions {
   /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
   readonly onLoadCount?: (phase: string, done: number, total: number) => void;
   /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once per scene. */
-  readonly onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number }) => void;
+  readonly onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number; readonly source?: 'gpu' | 'frames' }) => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has

@@ -38,7 +38,12 @@ export interface WarmupCost {
   /** #1629 — the warm-up median, which the search reads when given. */
   readonly p50Ms?: number | null | undefined;
   readonly budgetMs: number;
+  /** #1691 FR3 — `frames` when the adapter has no GPU timer and the warm-up was read from frame intervals. */
+  readonly source?: 'gpu' | 'frames' | undefined;
 }
+
+/** #1691 — published with each snapshot: the starting estimate and the GPU it was made for. */
+export type TierProbeContext = Pick<TierProbeSnapshot, 'estimate' | 'adapter'>;
 
 export interface TierProbeOptions {
   readonly start: ProbeTier;
@@ -61,7 +66,7 @@ export interface TierProbeOptions {
   readonly clearTimer?: (handle: unknown) => void;
 }
 
-/** #1629 (Dan, 21 Dec) — Auto aims for 30 fps; the in-row governor may still soften to chase the display. */
+/** #1629 (maintainer, 21 Dec) — Auto aims for 30 fps; the in-row governor may still soften to chase the display. */
 export const AUTO_TIER_PROBE_POLICY: TierProbePolicy = { minBudgetMs: AUTO_TIER_FRAME_MS };
 
 /** #1629 — what the device check measured, and the tier it kept (null until it has). */
@@ -79,10 +84,36 @@ export class TierProbe {
   readonly #opts: TierProbeOptions;
   readonly #results: TierCost[] = [];
   #picked = $state(false);
+  #awaiting = $state(false);
+  #disposed = false;
+  #start: ProbeTier;
+  #context: TierProbeContext = {};
   #timer: unknown = null;
 
   constructor(opts: TierProbeOptions) {
     this.#opts = opts;
+    this.#start = opts.start;
+  }
+
+  /**
+   * #1691 FR2 — the page is still asking the browser about the GPU: hold the
+   * loading screen and build nothing until `begin` gives the start.
+   */
+  get awaiting(): boolean {
+    return this.#awaiting;
+  }
+
+  prime(): void {
+    if (this.#disposed || this.active || this.#picked) return;
+    this.active = true;
+    this.#awaiting = true;
+  }
+
+  /** #1691 — the check will not run after all (a GPU switch was not found, or the page left): let the page go. */
+  release(): void {
+    if (!this.#awaiting) return;
+    this.#awaiting = false;
+    this.active = false;
   }
 
   /** #1629 — candidate tiers are being built and measured (the page shows the fixed scene). */
@@ -95,8 +126,12 @@ export class TierProbe {
     return this.#results;
   }
 
-  begin(): void {
-    if (this.active || this.#picked) return;
+  /** Start building candidates, from `start` (#1691 FR2: the GPU's estimate) or the option's. */
+  begin(start?: ProbeTier, context: TierProbeContext = {}): void {
+    if (this.#disposed || this.#picked || (this.active && !this.#awaiting)) return;
+    if (start !== undefined) this.#start = start;
+    this.#context = context;
+    this.#awaiting = false;
     this.active = true;
     this.#advance();
   }
@@ -110,14 +145,14 @@ export class TierProbe {
       this.active = false;
       return;
     }
-    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, p50Ms: cost.p50Ms, budgetMs: cost.budgetMs });
+    this.#results.push({ tier: this.tier, p95Ms: cost.p95Ms, p50Ms: cost.p50Ms, budgetMs: cost.budgetMs, source: cost.source });
     this.#advance();
   }
 
   #advance(): void {
-    const step = nextTierProbe(this.#opts.start, this.#results, this.#opts.weights, this.#opts.policy);
+    const step = nextTierProbe(this.#start, this.#results, this.#opts.weights, this.#opts.policy);
     if (step.kind === 'try') {
-      if (this.#results.length > 0) this.#opts.publish?.({ results: [...this.#results], picked: null });
+      if (this.#results.length > 0) this.#opts.publish?.({ ...this.#context, results: [...this.#results], picked: null });
       this.tier = step.tier;
       this.#arm();
       return;
@@ -126,7 +161,11 @@ export class TierProbe {
     const onScreen = this.tier;
     this.tier = step.tier;
     this.#opts.onPick(step.tier, step.measured);
-    this.#opts.publish?.({ results: [...this.#results], picked: { tier: step.tier, measured: step.measured } });
+    this.#opts.publish?.({
+      ...this.#context,
+      results: [...this.#results],
+      picked: { tier: step.tier, measured: step.measured, ...(step.method ? { method: step.method } : {}) },
+    });
     if (onScreen === step.tier && this.#opts.keptSceneDiffers?.() !== true) this.active = false;
     else this.#arm();
   }
@@ -148,6 +187,7 @@ export class TierProbe {
   }
 
   dispose(): void {
+    this.#disposed = true;
     this.#disarm();
   }
 }

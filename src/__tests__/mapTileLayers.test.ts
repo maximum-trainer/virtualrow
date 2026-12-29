@@ -149,7 +149,7 @@ describe('mapTileLayers (#1598)', () => {
   describe('layer preference (FR1)', () => {
     beforeEach(() => localStorage.clear());
 
-    it('defaults to Terrain (D2, Dan 2026-12-20) when nothing is stored', () => {
+    it('defaults to Terrain (D2, the maintainer 2026-12-20) when nothing is stored', () => {
       expect(DEFAULT_ROUTE_MAP_LAYER).toBe('terrain');
       expect(readStoredRouteMapLayer()).toBe('terrain');
     });

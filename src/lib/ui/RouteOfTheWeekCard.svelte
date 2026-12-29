@@ -1,6 +1,6 @@
 <!--
   #1654 FR8 — VirtualRow's weekly Route of the week, shown inside the
-  Challenges tabs beside the rownative Speed Orders (Dan, 26 Dec: one page
+  Challenges tabs beside the rownative Speed Orders (maintainer, 26 Dec: one page
   for both):
     - Active: this week's course, time left until Sunday 00:00 UTC, the
       leader and your best, Row it and its leaderboard (FR6);

@@ -1,4 +1,4 @@
-// #1181 / Dan 12-13 — the landscape bake's error log.
+// #1181 / the maintainer 12-13 — the landscape bake's error log.
 //
 // Every request the bake makes to Overpass, Geofabrik, Open-Meteo or the
 // rownative mirror (and every osmium step) that fails (HTTP error, thrown fetch, a 200 that is not the answer)
@@ -11,7 +11,7 @@
 
 /** Where a request went, as the log groups it. */
 export const classifySource = (url) => {
-  // Dan 12-13 (option 1): the local osmium steps of the Geofabrik extract path.
+  // the maintainer 12-13 (option 1): the local osmium steps of the Geofabrik extract path.
   if (/^osmium:/i.test(String(url))) return 'osmium';
   let host = '';
   try {

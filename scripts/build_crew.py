@@ -212,7 +212,7 @@ def scull_hull():
     for side, sx in (("L", -1), ("R", 1)):
         a.add(strut((sx * 0.125, 0.10, 0.90), (sx * 0.125, 0.27, 1.06), 0.008),
               name=f"Stretcher_Bar_{side}", color=col(RAIL))
-    # #1142 FR5 put a stroke-coach box on a stem here. Dan removed it on
+    # #1142 FR5 put a stroke-coach box on a stem here. The maintainer removed it on
     # 2026-12-20: it sat in the hands' path and got in the way of the stroke.
     # sliding seat
     seat = cq.Assembly(name="Seat")

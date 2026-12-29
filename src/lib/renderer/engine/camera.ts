@@ -17,7 +17,7 @@ export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'ste
 const BOW_METRES = 4.4;
 
 /**
- * Stern view (Dan, 11 Dec): off the stern, low and close, looking back up
+ * Stern view (maintainer, 11 Dec): off the stern, low and close, looking back up
  * the boat at the sculler. A sculler faces the stern, so this is the one
  * view that shows the rower's face, hands and handles (the bow view, per
  * #328, sits ahead of the hull looking forward and never has the rower in
@@ -31,7 +31,7 @@ export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.75;
 /**
  * Stern view field of view: tighter than the ride views so the sculler's
  * face and hands read (at 58° and 6 m the rower was ~40 px tall in a 512 px
- * frame, Dan asked for closer, 11 Dec). The blades spill off the frame
+ * frame, the maintainer asked for closer, 11 Dec). The blades spill off the frame
  * edges by design. No speed widening: it is a close-up, not a pace cue.
  */
 export const STERN_CAMERA_FOV = 38;

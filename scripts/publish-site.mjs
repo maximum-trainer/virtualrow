@@ -29,6 +29,8 @@ export const PAGES = [
   ['site/evolution.html', 'evolution.html'],
   // #1674 FR13 — how to add a training plan.
   ['site/training-plans.html', 'training-plans.html'],
+  // #1691 FR7 — the device guide.
+  ['site/devices.html', 'devices.html'],
 ];
 
 export const DERIVATIVE_WIDTHS = [640, 1280];

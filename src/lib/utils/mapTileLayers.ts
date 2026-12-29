@@ -14,7 +14,7 @@ export type RouteMapLayer = 'map' | 'terrain' | 'satellite';
 
 export const ROUTE_MAP_LAYERS: readonly RouteMapLayer[] = ['map', 'terrain', 'satellite'];
 
-/** D2 (Dan, 2026-12-20): Terrain first, which also lightens our load on OSM's tile servers. */
+/** D2 (maintainer, 2026-12-20): Terrain first, which also lightens our load on OSM's tile servers. */
 export const DEFAULT_ROUTE_MAP_LAYER: RouteMapLayer = 'terrain';
 
 /** FR4: the one switch for which layer the route-card thumbnails draw. */
@@ -69,7 +69,7 @@ export const SATELLITE_MOSAICS = {
 } as const satisfies Record<string, SatelliteMosaic>;
 
 /**
- * D1 (Dan, 2026-12-20): the 2016 CC BY mosaic — older imagery, but no
+ * D1 (maintainer, 2026-12-20): the 2016 CC BY mosaic — older imagery, but no
  * NonCommercial clause to weigh against the "Buy me a coffee" link (#1395).
  */
 export const SATELLITE_MOSAIC: SatelliteMosaic = SATELLITE_MOSAICS.ccBy2016;

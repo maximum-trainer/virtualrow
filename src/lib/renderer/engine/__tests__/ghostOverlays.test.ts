@@ -85,7 +85,7 @@ describe('createGhostOverlays', () => {
   });
 });
 
-// #438 FR5 (Dan 12-13: chips like the ghost labels).
+// #438 FR5 (maintainer 12-13: chips like the ghost labels).
 describe('remote rower name chips', () => {
   const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number; colour?: string }[]) => {
     const telemetry = createTelemetry(() => undefined);

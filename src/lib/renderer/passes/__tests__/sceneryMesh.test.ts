@@ -341,7 +341,7 @@ describe('createSceneryMeshPass', () => {
   // `(0.72, 0.78, 0.82)` at the full exponential mix (`f` up to 1.0), so a
   // tree 60 m from the camera read as a near-pure pale-blue silhouette with
   // only a hint of leaf colour (frame.fog baseline `[0.001, 0.0005]` gives
-  // `f ≈ 0.84` at 60 m). Dan filed this as "trees appear transparent" — the
+  // `f ≈ 0.84` at 60 m). The maintainer filed this as "trees appear transparent" — the
   // trees were being bleached to the fog colour, not actually blended out.
   // The fix caps the mix at a modest ceiling so distant trees retain their
   // authored tint while still sitting under atmospheric haze.

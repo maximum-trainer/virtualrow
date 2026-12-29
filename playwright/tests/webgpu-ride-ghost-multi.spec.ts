@@ -125,7 +125,7 @@ for (const tier of ['medium', 'extra-high'] as readonly Tier[]) {
         await paceField.fill('2:00');
         await page.locator('[data-testid="route-config-dialog-start"]').click();
         await page.waitForURL(/\/$/, { timeout: 10_000 });
-        // Stay in-app: a reload would drop the committed ghost (Dan, 11 Dec).
+        // Stay in-app: a reload would drop the committed ghost (maintainer, 11 Dec).
         await startDemoRide(page, { inApp: true });
       } else {
         await startDemoRide(page);

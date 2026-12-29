@@ -14,7 +14,7 @@ import { createPresencePublisher } from '../lib/adapters/presencePublisher';
 
 const auth: PresenceAuth = {
   getAccessToken: () => 'tok_123',
-  getDisplayName: () => 'Dan',
+  getDisplayName: () => 'Sam',
 };
 
 const update = (routeId: string, distanceM = 50, speedMps = 4, extras: Partial<PresenceUpdate> = {}): PresenceUpdate => ({

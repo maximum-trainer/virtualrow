@@ -263,7 +263,7 @@ export interface RideSceneOpts {
    */
   onGhostLabels?: (labels: readonly GhostLabel[]) => void;
   /**
-   * #438 FR5 — a name chip per remote rower within ~200 m (Dan 12-13: drawn
+   * #438 FR5 — a name chip per remote rower within ~200 m (maintainer 12-13: drawn
    * like the ghost labels). Called with the current list when it changes.
    */
   onRemoteLabels?: (labels: readonly RemoteRowerLabel[]) => void;

@@ -4,7 +4,7 @@
 // with a roster, and the HUD shows "Live" with no "unavailable", connecting
 // or reconnecting state.
 //
-// One account, by Dan's choice (17 Dec 2026): there is no second test
+// One account, by the maintainer's choice (17 Dec 2026): there is no second test
 // account, and the Worker keys a rower by account (a second socket for the
 // same account replaces the first), so two windows on one account cannot see
 // each other. "Two rowers see each other" is covered by
@@ -58,7 +58,7 @@ const signIn = async (page: Page): Promise<string> => {
     console.log('Sign in with the test account in the window if asked (up to 5 min).');
     await signInButton.click();
     // intervals.icu asks "Connect with VirtualRow?" on most runs even for an
-    // account that already approved it. Press its OK (Dan, 18 Dec 2026), but
+    // account that already approved it. Press its OK (maintainer, 18 Dec 2026), but
     // only on intervals.icu's own authorize page for VirtualRow's client.
     // Logging in, if intervals.icu asks for that, stays with the person.
     const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;

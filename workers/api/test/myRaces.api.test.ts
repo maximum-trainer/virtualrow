@@ -6,7 +6,7 @@ import { createHandler, type Env } from '../src/worker';
 import { migratedDb } from './helpers/sqliteD1';
 
 const TOKENS: Record<string, { id: string; name: string; email: string }> = {
-  me: { id: '1', name: 'Dan', email: 'd@example.test' },
+  me: { id: '1', name: 'Sam', email: 'd@example.test' },
   a: { id: '2', name: 'Ann', email: 'a@example.test' },
   b: { id: '3', name: 'Bob', email: 'b@example.test' },
 };
@@ -86,7 +86,7 @@ describe('#1432 (RR-15c) My races', () => {
     expect(me.body['races']).toEqual([]);
     const id = userIdOf('me');
     const insertRace = raw.prepare("INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, state, go_at_ms, created_at) VALUES (?, 'regatta', 'r', 'R', 1000, ?, 0, 'finished', ?, 1)");
-    const insertEntry = raw.prepare("INSERT INTO race_entries (race_id, user_id, display_name, status, finish_s, joined_at) VALUES (?, ?, 'Dan', 'finished', 400, 1)");
+    const insertEntry = raw.prepare("INSERT INTO race_entries (race_id, user_id, display_name, status, finish_s, joined_at) VALUES (?, ?, 'Sam', 'finished', 400, 1)");
     for (let i = 0; i < 53; i++) {
       const rid = `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`;
       insertRace.run(rid, id, 1_000 + i);
