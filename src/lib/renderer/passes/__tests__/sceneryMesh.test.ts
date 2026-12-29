@@ -1454,7 +1454,7 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     expect(sceneryFeatureWgsl(undefined)).toContain('const KIT_GROUND_SEASON: bool = false;\n');
     expect(sceneryFeatureWgsl({ 'kit-ground-season': true } as never)).toContain('const KIT_GROUND_SEASON: bool = true;\n');
-    const at = sceneryMeshWgsl.indexOf('if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {');
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GROUND_SEASON && kitGround && in.uv.z < 1.5 && isKitGrass(albedo)) {');
     expect(at).toBeGreaterThan(sceneryMeshWgsl.indexOf('let kitDryness = fract(vegetation.x) / 0.4;'));
     expect(sceneryMeshWgsl.indexOf('albedo = seasonalGround(albedo, season);', at)).toBeGreaterThan(at);
     expect(sceneryMeshWgsl.indexOf('let season = u32(vegetation.x + 0.5);')).toBeLessThan(at);
@@ -1508,6 +1508,23 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(motionFor('e04-english-oak')).toBe(1);
   });
 
+  it('marks what moves, so no green shirt, deck or rigger is taken for grass', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const movesFor = (dynamic: boolean): number => {
+      const calls = (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls;
+      const before = calls.length;
+      p.register({ ...makeInput({ id: `m-${dynamic}` }), dynamic });
+      return calls.slice(before).find(([, , d]) => d instanceof Float32Array && d.length === 8)![2][7]!;
+    };
+    expect([movesFor(true), movesFor(false)]).toEqual([1, 0]);
+    expect(sceneryMeshWgsl).toContain('let kitGround = meshParams.motion.w < 0.5 && !leaf && paint.x < 0.5 && paint.w < 0.5;');
+    // Every place that asks for grass asks for ground first.
+    const asks = sceneryMeshWgsl.split('\n').filter((l) => l.includes('isKitGrass(albedo)'));
+    expect(asks).toHaveLength(3);
+    for (const line of asks) expect(line).toContain('kitGround && ');
+  });
+
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
     expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
@@ -1556,7 +1573,7 @@ describe('kit grass (bank-detail on kit ground)', () => {
     const at = sceneryMeshWgsl.indexOf('if (KIT_GRASS');
     expect(at).toBeGreaterThan(0);
     const guard = sceneryMeshWgsl.slice(at, sceneryMeshWgsl.indexOf('{', at));
-    for (const term of ['!leaf', '!textured', 'paint.w < 0.5', 'paint.x < 0.5', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
+    for (const term of ['kitGround', '!textured', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
     expect(sceneryMeshWgsl).toContain('albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);');
   });
 

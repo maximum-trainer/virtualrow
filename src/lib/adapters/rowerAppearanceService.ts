@@ -26,6 +26,7 @@ import {
   SKIN_PALETTE,
   DECK_PALETTE,
   FIGURE_OPTIONS,
+  DEFAULT_LOOK,
   LOOK_OPTIONS,
   SLEEVES_OPTIONS,
   LEGS_OPTIONS,
@@ -100,7 +101,7 @@ export const DEFAULT_ROWER_APPEARANCE: RowerAppearancePreference = {
   body: BODY_PALETTE[0]!.id,
   trim: TRIM_PALETTE[0]!.id,
   figure: 'neutral',
-  look: 'human',
+  look: DEFAULT_LOOK,
   skin: 'medium',
   sleeves: 'short',
   legs: 'shorts',
@@ -182,8 +183,11 @@ const EARLIER_CREW_STORAGE_KEY = 'virtualrow:crew';
 /**
  * A stored or synced appearance. One from before there was a build to choose
  * rows as the man or woman the rower had picked then, not as the neutral one.
+ * `mine` fills what a synced value does not carry: a device on an older version
+ * saves its colours without the choices it has never heard of.
  */
-export const storedAppearance = (value: unknown): RowerAppearancePreference => {
+export const storedAppearance = (value: unknown, mine?: RowerAppearancePreference): RowerAppearancePreference => {
+  if (mine) return sanitizeAppearance({ ...mine, ...(typeof value === 'object' ? value : null) });
   const appearance = sanitizeAppearance(value);
   if (typeof value === 'object' && value !== null && 'figure' in value) return appearance;
   try {

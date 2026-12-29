@@ -144,7 +144,7 @@ describe('the puppet scull\u2019s surfaces', () => {
 
   it('balls on the puppet only, and the long kit in place of the short one\u2019s cuffs and socks', () => {
     const shown = (node: string, patch: object): boolean => isCrewNodeVisible(node, { ...DEFAULT_CREW_PALETTE, ...patch });
-    expect([shown('LeftKnee_Joint', {}), shown('LeftKnee_Joint', { look: 'puppet' }), shown('LeftKnee_Joint', { look: 'human' })]).toEqual([true, true, false]);
+    expect([shown('LeftKnee_Joint', {}), shown('LeftKnee_Joint', { look: 'puppet' }), shown('LeftKnee_Joint', { look: 'human' })]).toEqual([false, true, false]);
     for (const [cover, bare, long] of [['LeftArm_Fore_Jacket', 'LeftArm_Upper_Trim', { sleeves: 'long' }], ['RightShin_Trouser', 'RightShin_Trim', { legs: 'trousers' }]] as const) {
       expect([shown(cover, {}), shown(bare, {})], cover).toEqual([false, true]);
       expect([shown(cover, long), shown(bare, long)], cover).toEqual([true, false]);
@@ -155,7 +155,7 @@ describe('the puppet scull\u2019s surfaces', () => {
   it('scullPartUvs gives a puppet node its code, and the first crews none of them', () => {
     const positions = new Float32Array([0, 0, 0, 0.1, 0, 0, 0, 1, 0]);
     const nodeWorld = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    const code = (nodeName: string, puppet: 'puppet' | 'human' | null) => scullPartUvs({ slot: undefined, positions, nodeWorld, nodeName, puppet })?.[2];
+    const code = (nodeName: string, look: 'puppet' | 'human' | null) => scullPartUvs({ slot: undefined, positions, nodeWorld, nodeName, look })?.[2];
     expect(code('Deck', 'puppet')).toBe(UV_WOOD);
     for (const node of ['Head_Wood', 'LeftHand_Wood']) {
       expect(code(node, 'puppet')).toBeCloseTo(UV_WOOD_FINE, 5);
@@ -185,7 +185,7 @@ describe('the grain of a head', () => {
   // A level ring round an egg, from the back over one side and the face (toward -z) to the back again.
   const turns = Array.from({ length: 121 }, (_, i) => -Math.PI + 1e-3 + ((2 * Math.PI - 2e-3) * i) / 120);
   const ring = turns.flatMap((t) => [0.08 * Math.sin(t), 0.9, -0.09 * Math.cos(t)]);
-  const uv = scullPartUvs({ positions: new Float32Array(ring), nodeWorld: identity, nodeName: 'Head_Wood', puppet: 'puppet' })!;
+  const uv = scullPartUvs({ positions: new Float32Array(ring), nodeWorld: identity, nodeName: 'Head_Wood', look: 'puppet' })!;
 
   it('crosses new grain all the way round, so no side of the head shows rings', () => {
     for (let i = 1; i < turns.length; i += 1) {
@@ -205,7 +205,7 @@ describe('the grain of a head', () => {
     const parts = await load(`scull-puppet-${style}.glb`);
     const head = parts.find((p) => p.nodeName === 'Head_Wood')!;
     const eyes = parts.find((p) => p.nodeName === 'Head_Eyes')!;
-    const across = scullPartUvs({ positions: head.positions, nodeWorld: head.nodeWorldMatrix!, nodeName: 'Head_Wood', puppet: 'puppet' })!;
+    const across = scullPartUvs({ positions: head.positions, nodeWorld: head.nodeWorldMatrix!, nodeName: 'Head_Wood', look: 'puppet' })!;
     const eyeZ = worldOf(eyes, 0)[2];
     const face: number[] = [];
     for (let i = 0; i < head.positions.length / 3; i += 1) {
@@ -222,7 +222,7 @@ describe('the grain of a head', () => {
 
   it('stays near parallel on the face: the veins at the chin are not pinched together', () => {
     const at = [-0.02, 0.8, -0.07, 0.02, 0.8, -0.07, -0.02, 0.95, -0.09, 0.02, 0.95, -0.09, 0, 0.9, 0.09, 0.08, 0.9, 0, -0.08, 0.9, 0];
-    const face = scullPartUvs({ positions: new Float32Array(at), nodeWorld: identity, nodeName: 'Head_Wood', puppet: 'puppet' })!;
+    const face = scullPartUvs({ positions: new Float32Array(at), nodeWorld: identity, nodeName: 'Head_Wood', look: 'puppet' })!;
     const chin = face[4]! - face[1]!;
     const brow = face[10]! - face[7]!;
     expect(chin / brow).toBeGreaterThan(0.75);

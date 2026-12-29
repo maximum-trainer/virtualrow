@@ -24,6 +24,15 @@ describe('matching kits', () => {
     expect(apart(p.body!, top)).toBeGreaterThan(0.05);
   });
 
+  it('brings its own blades, whatever they matched before', () => {
+    const matched = { ...DEFAULT_ROWER_APPEARANCE, hat: 'cap' as const, bladeMatch: 'hat' as const };
+    for (const kit of APPEARANCE_KITS) {
+      const worn = { ...matched, ...kit.colours };
+      expect(resolveBoatColors(worn).oarBlade, kit.id).toBe(resolveBoatColors({ ...worn, hat: 'none', bladeMatch: 'own' }).oarBlade);
+      expect(kitOf({ ...worn, bladeMatch: 'hat' }), kit.id).toBeUndefined();
+    }
+  });
+
   it('starts from the first, which is the look as built', () => {
     expect(kitOf(DEFAULT_ROWER_APPEARANCE)).toBeUndefined(); // the hat colour differs until a hat is worn
     expect(APPEARANCE_KITS[0]!.colours.body).toBe(DEFAULT_ROWER_APPEARANCE.body);

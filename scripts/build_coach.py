@@ -16,7 +16,7 @@ and the person. `plan/coachCrew.ts` moves three groups by name:
 Metres, up +Y. Coach and launch face -Z as shipped, like the rower.
 
     python3 scripts/build_coach.py <out-dir> [--style neutral|male|female|all]
-    node scripts/compress-scenery.mjs      # then as for every kit GLB
+    npm run build:assets                   # compress, palette, light rungs, manifest
 """
 import argparse
 import math

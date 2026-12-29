@@ -145,7 +145,7 @@ for (const crew of CREWS) {
       // no unhandled rejection behind.
       const crewGlb = page
         .waitForResponse(
-          (res) => res.url().endsWith(`/assets/boat/scull-${crew}.glb`) && res.ok(),
+          (res) => res.url().endsWith(`/assets/boat/scull-puppet-${crew}.lod1.glb`) && res.ok(),
           { timeout: 60_000 },
         )
         .then(
@@ -166,7 +166,7 @@ for (const crew of CREWS) {
         return;
       }
 
-      expect(await crewGlb, `scull-${crew}.glb is the rower in the boat`).toBe(true);
+      expect(await crewGlb, `scull-puppet-${crew}.lod1.glb is the rower in the boat`).toBe(true);
 
       const canvas = page.locator('.rower3d-canvas-container canvas').first();
       await expect(canvas).toBeVisible({ timeout: 20_000 });

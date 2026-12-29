@@ -76,7 +76,7 @@ export function createSyncedRowerAppearanceService(options: SyncedAppearanceOpti
         return null;
       }
       if (mine == null || server.updatedAt > mine) {
-        const next = storedAppearance(server.value);
+        const next = storedAppearance(server.value, local.read());
         local.write(next);
         stamp(server.updatedAt);
         return next;
