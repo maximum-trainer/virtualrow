@@ -23,6 +23,7 @@
  */
 
 import {
+  DEFAULT_LOOK,
   resolveAppearanceColors,
   resolveFigureColors,
   resolveBoatColors,
@@ -74,7 +75,7 @@ export interface CrewPalette {
    * the blade's vertex colour.
    */
   readonly bladePaint?: readonly [number, number, number, number];
-  /** `puppet-rower` — the build and the look; absent is the neutral puppet. Read once, when the crew loads. */
+  /** `puppet-rower` — the build and the look; absent is the default rower. Read once, when the crew loads (`rowerSceneKey`). */
   readonly figure?: FigureId;
   readonly look?: RowerLook;
   readonly sleeves?: SleevesId;
@@ -85,6 +86,9 @@ export interface CrewPalette {
   readonly trim?: readonly [number, number, number, number];
   readonly deck?: readonly [number, number, number, number];
 }
+
+/** The build and look a scene's models are made for: a change of either takes a new scene. */
+export const rowerSceneKey = (palette: Pick<CrewPalette, 'figure' | 'look'>): string => `${palette.figure ?? 'neutral'}:${palette.look ?? DEFAULT_LOOK}`;
 
 /** `puppet-rower` — what only the puppet has. */
 export type PuppetSlot = 'body' | 'joints' | 'trim' | 'deck';
@@ -389,7 +393,7 @@ export const isCrewNodeVisible = (nodeName: string | undefined, palette: CrewPal
   const hair = HAIR_NODE.exec(nodeName);
   if (hair) return hair[1]!.toLowerCase() === (palette.hairstyle ?? 'short');
   // `puppet-rower` — balls on the puppet's joints only; the long kit covers the short one's cuffs and socks.
-  if (nodeName.endsWith('_Joint')) return palette.look !== 'human';
+  if (nodeName.endsWith('_Joint')) return (palette.look ?? DEFAULT_LOOK) === 'puppet';
   const long = LONG_KIT.exec(nodeName);
   if (long) return long[1] ? palette.sleeves === 'long' : palette.legs === 'trousers';
   if (/Arm_Upper_Trim$/.test(nodeName)) return palette.sleeves !== 'long';

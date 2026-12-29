@@ -44,7 +44,7 @@ export type SceneryLoaderFeatureOptions = Pick<
   | 'lifeLod'
   | 'buildingFar'
   | 'kitTextured'
-  | 'puppet'
+  | 'figure'
 >;
 
 /** The puppet's hull lies in the water to its painted waterline; the first hull rests on it. */
@@ -77,7 +77,7 @@ export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryL
   lifeLod: on(flags, 'life-lod'),
   buildingFar: on(flags, 'building-far'),
   kitTextured: on(flags, 'kit-textured'),
-  puppet: puppetFigureFor(flags, figure),
+  figure: puppetFigureFor(flags, figure),
 });
 
 export type CoursePlacementFeatureOptions = Pick<

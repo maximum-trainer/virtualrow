@@ -56,7 +56,7 @@ import {
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 import { scullPartUvs } from '../plan/scullSurfaceUvs';
 import { otherPuppetFigure } from '../../scene/graphicsFeatures';
-import type { FigureId, RowerLook } from '../../scene/rowerAppearance';
+import { DEFAULT_LOOK, type FigureId, type RowerLook } from '../../scene/rowerAppearance';
 import {
   createGlbDecoderPool,
   type GlbDecoderPool,
@@ -225,7 +225,7 @@ export interface SceneryLoaderDeps {
   /** `kit-textured` — the authored kit buildings sample the material atlas. */
   kitTextured?: boolean | undefined;
   /** `puppet-rower` — the player's figure (`puppetFigureFor`); the others' too, but for a man's and a woman's mixed field. */
-  puppet?: FigureId | null | undefined;
+  figure?: FigureId | null | undefined;
   /** The tier: below high the puppet crews and the coach come from their light models. */
   tier?: string | undefined;
   /** Whether they are carved puppets or people: what their bodies are made of. */
@@ -283,8 +283,8 @@ export const boatRung = (tier: string | undefined, fullFrom: 'high' | 'extra-hig
 export const coachGlbFor = (figure: FigureId, tier?: string): string => `coach-launch-${figure}${boatRung(tier, 'extra-high')}`;
 
 /** The scull GLB a crew rows: with a man or a woman aboard, each crew has its own; the neutral build rows for both. */
-export const crewGlbFor = (puppet: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
-  puppet ? `scull-puppet-${otherPuppetFigure(puppet) ? crew : puppet}${boatRung(tier)}` : `scull-${crew}.glb`;
+export const crewGlbFor = (figure: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
+  figure ? `scull-puppet-${otherPuppetFigure(figure) ? crew : figure}${boatRung(tier)}` : `scull-${crew}.glb`;
 
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
@@ -330,7 +330,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     paint: boolean,
   ): Promise<void> => {
   try {
-    const crewGlb = crewGlbFor(deps.puppet, crewName, deps.tier);
+    const crewGlb = crewGlbFor(deps.figure, crewName, deps.tier);
     // #729 FR4 — fetched and decoded in the decoder pool's worker, like the
     // scenery kit, so the main thread only registers the buffers.
     {
@@ -381,7 +381,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           nodeWorld: prim.nodeWorldMatrix,
           pivot: pivotPoint,
           nodeName: slotKey,
-          puppet: deps.puppet ? (deps.look ?? 'puppet') : null,
+          look: deps.figure ? (deps.look ?? DEFAULT_LOOK) : null,
         });
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer

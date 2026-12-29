@@ -17,6 +17,7 @@ import {
   withRaceHull,
   tintPrimitiveColors,
   type CrewPalette,
+  rowerSceneKey,
 } from '../crewPalette';
 import { DEFAULT_ROWER_APPEARANCE } from '../../../adapters/rowerAppearanceService';
 
@@ -222,6 +223,19 @@ describe('club blades over presence (#1142)', () => {
     const older = { ...sent };
     delete older.boat;
     expect(crewPaletteFromPresence(older).bladePaint).toBeUndefined();
+  });
+});
+
+describe('who a scene is built for', () => {
+  const palette = (patch: object) => paletteFromPreference({ ...DEFAULT_ROWER_APPEARANCE, ...patch });
+  it('changes with the build and the look, not with colours or clothes', () => {
+    const built = palette({});
+    expect(rowerSceneKey(palette({ top: 'red', sleeves: 'long', hat: 'cap' }))).toBe(rowerSceneKey(built));
+    expect(rowerSceneKey(palette({ look: 'puppet' }))).not.toBe(rowerSceneKey(built));
+    expect(rowerSceneKey(palette({ figure: 'female' }))).not.toBe(rowerSceneKey(built));
+  });
+  it('a palette that does not say is the default rower', () => {
+    expect(rowerSceneKey({})).toBe(rowerSceneKey(palette({})));
   });
 });
 

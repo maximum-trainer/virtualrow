@@ -23,7 +23,7 @@ It is authored upright with its hands at mid-drive; `puppetRig.ts` mirrors the
 joints of `skeleton()` below and `puppetRig.test.ts` holds the two together.
 
     python3 scripts/build_puppet.py <out-dir> [--style neutral|male|female|all]
-    node scripts/compress-scenery.mjs      # then as for every kit GLB
+    npm run build:assets                   # compress, palette, light rungs, manifest
 """
 import argparse
 import math

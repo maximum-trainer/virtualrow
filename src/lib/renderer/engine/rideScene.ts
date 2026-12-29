@@ -93,6 +93,7 @@ import {
   tintPrimitiveColors,
   isCrewNodeVisible,
   type CrewPalette,
+  rowerSceneKey,
 } from '../plan/crewPalette';
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
@@ -479,6 +480,7 @@ export const createRideScene = async (
   const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
   // `puppet-rower` — the build chosen in the picker says who rows; a man and a woman have each other for company.
   const puppet = puppetFigureFor(opts.graphicsFeatures, currentAppearance.figure);
+  const builtFor = rowerSceneKey(currentAppearance);
   const playerCrew: 'male' | 'female' = (puppet === 'male' || puppet === 'female' ? puppet : opts.crew) === 'female' ? 'female' : 'male';
   await measureAttachAsync('crew', () => loadScull(playerCrew, BOAT_SCULL_PREFIX, boatScullPrimitives, true));
   // #713 D2a — the fleet rows both crews; the player's is already loaded.
@@ -1210,6 +1212,8 @@ export const createRideScene = async (
   });
 
   const setAppearance = (palette: CrewPalette): void => {
+    // Another build or look needs other models: the host builds a new scene, and this one stays whole until then.
+    if (puppet && rowerSceneKey(palette) !== builtFor) return;
     currentAppearance = palette;
     for (const prim of boatScullPrimitives) {
       // #736 FR4 — hair and hat visibility only change with the palette.

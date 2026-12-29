@@ -29,6 +29,10 @@ import { expectSceneAlive } from '../utils/scene-health';
  *    still mounts the GLB boat, since that branch keys off IS_TEST_MODE and not
  *    the quality), one crew per test so each gets a fresh browser context, and
  *    the row ends as soon as the model has been answered.
+ *
+ * The low tier draws the crew's light model (`scull-puppet-<build>.lod1.glb`).
+ * The crew key is from before there was a build to choose, so this also holds
+ * a rower's earlier choice to its new model.
  */
 
 const CREW_PREFERENCE_STORAGE_KEY = 'virtualrow:crew';
@@ -37,7 +41,7 @@ const CREW_PREFERENCE_STORAGE_KEY = 'virtualrow:crew';
 function recordCrewResponses(page: Page) {
   const seen: Array<{ url: string; status: number }> = [];
   page.on('response', (response) => {
-    if (/scull-(male|female)\.glb(\?|$)/.test(response.url())) {
+    if (/scull-puppet-(male|female)\.lod1\.glb(\?|$)/.test(response.url())) {
       seen.push({ url: response.url(), status: response.status() });
     }
   });
@@ -47,7 +51,7 @@ function recordCrewResponses(page: Page) {
 function recordCrewFailures(page: Page) {
   const failed: string[] = [];
   page.on('requestfailed', (request) => {
-    if (/scull-(male|female)\.glb/.test(request.url())) {
+    if (/scull-puppet-(male|female)\.lod1\.glb/.test(request.url())) {
       failed.push(`${request.url()} ${request.failure()?.errorText ?? 'failed'}`);
     }
   });
@@ -113,7 +117,7 @@ for (const crew of ['female', 'male'] as const) {
     await startDemoRow(page);
 
     await expect
-      .poll(() => responses.some((r) => r.url.includes(`scull-${crew}.glb`)), {
+      .poll(() => responses.some((r) => r.url.includes(`scull-puppet-${crew}.lod1.glb`)), {
         timeout: 30_000,
         message: `the ${crew} scull was never requested`,
       })

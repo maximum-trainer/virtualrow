@@ -9,7 +9,7 @@ import {
 } from '../fleetKit';
 import { hexToRgba } from '../crewPalette';
 import { TOP_PALETTE } from '../../../scene/rowerAppearance';
-import { DEFAULT_SCULL_APPEARANCE } from '../../../adapters/rowerAppearanceService';
+import { DEFAULT_ROWER_APPEARANCE, DEFAULT_SCULL_APPEARANCE } from '../../../adapters/rowerAppearanceService';
 
 const seeds = Array.from({ length: 64 }, (_, i) => ((i + 1) * 2654435761) >>> 0);
 
@@ -45,6 +45,11 @@ describe('oarAngleFor (#577 FR3, AC9)', () => {
 });
 
 describe('fleetKitPreference (#713 D5a)', () => {
+  it('is people, like a new rower, until the player is a puppet', () => {
+    expect(fleetKitPreference(7).look).toBe(DEFAULT_ROWER_APPEARANCE.look);
+    expect(fleetKitPreference(7, undefined, 'puppet').look).toBe('puppet');
+  });
+
   it('is deterministic per seed', () => {
     for (const seed of seeds) expect(fleetKitPreference(seed)).toEqual(fleetKitPreference(seed));
   });

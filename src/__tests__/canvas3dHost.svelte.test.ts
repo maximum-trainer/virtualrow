@@ -190,6 +190,20 @@ describe('Canvas3DHost', () => {
       delete window.__ROWER3D_REBUILDS;
     });
 
+    it('rebuilds with the look now chosen when who rows changes, on any run', async () => {
+      const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+      const route = { id: 'r1' };
+      const { rerender } = render(Canvas3DHost, { attach, route, appearance: { look: 'human' }, rebuildKey: 'neutral:human' });
+      await flush();
+      await rerender({ attach, route, appearance: { look: 'human', top: 'red' }, rebuildKey: 'neutral:human' });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(1);
+      await rerender({ attach, route, appearance: { look: 'puppet' }, rebuildKey: 'neutral:puppet' });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(2);
+      expect(attach.mock.calls[1]![1]).toMatchObject({ route, appearance: { look: 'puppet' } });
+    });
+
     it('does nothing when the same route object is passed again', async () => {
       const dispose = vi.fn();
       const attach = vi.fn<RideAttach>(() => ({ dispose }));

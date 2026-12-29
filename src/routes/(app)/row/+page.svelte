@@ -57,7 +57,7 @@
     type SpokenCueState,
   } from '$lib/domain/spokenCues';
   import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
-  import { paletteFromPreference, presenceAppearanceFromPreference, withRaceHull } from '$lib/renderer/plan/crewPalette';
+  import { paletteFromPreference, presenceAppearanceFromPreference, rowerSceneKey, withRaceHull } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher, type PresenceStatus } from '$lib/adapters/presencePublisher';
   import { presenceRowState } from '$lib/domain/presenceWire';
   import { presenceMark } from '$lib/ui/presenceMark';
@@ -122,9 +122,8 @@
   const auth = getAuth();
   const crewPreference = new CrewPreferenceStore();
   // #578 FR2 — read the stored rower appearance so the engine renders the
-  // athlete's current clothing/hair/hat on the first frame.
+  // athlete's current clothing/hair/hat on the first frame, and on every rebuild.
   const rowerAppearance = new RowerAppearanceStore();
-  const initialPalette = paletteFromPreference(rowerAppearance.appearance);
   // #578 FR5 — push every subsequent picker change through the host.
   // $derived wraps the current palette in a new object so Canvas3DHost's
   // $effect fires on each edit even when the palette object identity
@@ -830,7 +829,8 @@
             {testMode}
             getFrame={() => ({ ...ride.frame(), view: cameraView.view, cameraNudge: cameraView.nudge })}
             crew={resolvedCrew}
-            appearance={initialPalette}
+            appearance={appearancePatch.palette}
+            rebuildKey={rowerSceneKey(appearancePatch.palette)}
             {appearancePatch}
             conditions={conditions.conditions}
             season={resolvedSeason}

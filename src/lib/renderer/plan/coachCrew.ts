@@ -8,7 +8,7 @@
  * surface codes are laid down when it loads, as the crew's are. Pure.
  */
 import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Multiply, type Mat4 } from '../math/mat4';
-import { BODY_PALETTE, HAIR_PALETTE, SKIN_PALETTE, type FigureId } from '../../scene/rowerAppearance';
+import { BODY_PALETTE, DEFAULT_LOOK, HAIR_PALETTE, SKIN_PALETTE, type FigureId } from '../../scene/rowerAppearance';
 import { boatHexToRgba, classifyPaintSlot, hexToRgba, isCrewNodeVisible, paintFor, type CrewPalette, type PaintSlot } from './crewPalette';
 import { UV_CLOTH, UV_GLOSS, UV_WOOD, glossUvs, grainUvs, scullPartUvs } from './scullSurfaceUvs';
 import { mergeNodeGeometry, type NodeGeometry, type NodePart } from './scullNodeMerge';
@@ -97,7 +97,7 @@ const surfaceUvs = (nodeName: string, positions: Float32Array, nodeWorld: ArrayL
   if (nodeName.endsWith('_Deck')) return grainUvs(positions, nodeWorld, UV_WOOD);
   if (nodeName.startsWith('Jacket_Life')) return grainUvs(positions, nodeWorld, UV_CLOTH);
   if (/^(Launch_(Hull|Stripe|Name|Console|Engine|Screen)|Megaphone_)/.test(nodeName)) return glossUvs(positions.length / 3, UV_GLOSS);
-  return scullPartUvs({ positions, nodeWorld, nodeName, puppet: look ?? 'puppet' }) ?? new Float32Array(positions.length);
+  return scullPartUvs({ positions, nodeWorld, nodeName, look: look ?? DEFAULT_LOOK }) ?? new Float32Array(positions.length);
 };
 
 /** A vector through a node's matrix; `w` 0 turns a direction, 1 moves a point. */
