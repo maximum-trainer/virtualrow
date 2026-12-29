@@ -24,11 +24,11 @@ const ERROR_M = [
   [/^Head_|^Hat_|^Hair_/, 0.0025],
   // A band and the cloth under it lie 2 mm apart: looser than that, the shirt breaks through its stripe.
   [/^(Torso_|Pelvis|Jacket_Belt)|_Trim$|_Sleeve$/, 0.0007],
-  [/^(Megaphone_|Jacket_)/, 0.0019],
+  [/^(Megaphone_|Jacket_)/, 0.0022],
   [/Hand_Wood$/, 0.004],
   // Paint on the hull, and the hull under it: the same.
   [/^Launch_(Hull|Stripe|Boot|Strake)/, 0.0008],
-  [/^Launch_Name/, 0.0016],
+  [/^Launch_Name/, 0.0022],
   [/^Launch_(Engine|Ring)/, 0.0032],
   [/^Launch_/, 0.006],
   [/^(Hull|Deck|Splashboard)/, 0.0025],

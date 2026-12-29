@@ -11922,10 +11922,10 @@
     },
     "coach-launch-female": {
       "path": "public/assets/boat/coach-launch-female.glb",
-      "bytesBefore": 1640980,
-      "bytesAfter": 335764,
-      "trianglesBefore": 56240,
-      "trianglesAfter": 45158,
+      "bytesBefore": 1713276,
+      "bytesAfter": 341072,
+      "trianglesBefore": 57654,
+      "trianglesAfter": 45748,
       "bounds": [
         -0.8902699351310726,
         -0.2754930257797249,
@@ -11939,10 +11939,10 @@
     },
     "coach-launch-male": {
       "path": "public/assets/boat/coach-launch-male.glb",
-      "bytesBefore": 1540640,
-      "bytesAfter": 316596,
-      "trianglesBefore": 51640,
-      "trianglesAfter": 41977,
+      "bytesBefore": 1612940,
+      "bytesAfter": 321908,
+      "trianglesBefore": 53054,
+      "trianglesAfter": 42567,
       "bounds": [
         -0.8902699351310726,
         -0.2754930257797249,
@@ -11956,10 +11956,10 @@
     },
     "coach-launch-neutral": {
       "path": "public/assets/boat/coach-launch-neutral.glb",
-      "bytesBefore": 1584320,
-      "bytesAfter": 325564,
-      "trianglesBefore": 53698,
-      "trianglesAfter": 43240,
+      "bytesBefore": 1656620,
+      "bytesAfter": 330876,
+      "trianglesBefore": 55112,
+      "trianglesAfter": 43830,
       "bounds": [
         -0.8902699351310726,
         -0.2754930257797249,

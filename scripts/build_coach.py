@@ -145,15 +145,18 @@ def launch():
     # The cockpit: square aft, drawn in toward the foredeck.
     cockpit = (cq.Workplane("XZ", origin=(0, 2.0, 0)).moveTo(-.66, -2.12).lineTo(.66, -2.12).lineTo(.68, .75).lineTo(.55, 1.45).lineTo(-.55, 1.45).lineTo(-.68, .75).close()
                .extrude(2.0 - FLOOR_Y).edges("|Y").fillet(.10).val())
-    # The boot top is a slice of the hull, not a skin over it: the export's
-    # facets would let the white hull through anything that thin.
+    # No white hull close behind the paint. Far along a course the engine's
+    # depths are off by millimetres, and the hull would win triangle by
+    # triangle: the boot top is a slice of the hull, the stripe lies over a
+    # recess, and the letters stand off the side.
     waterline = cq.Workplane("XY").box(3, .10, 6).val().translate((0, .035, 0))
-    put("Hull", hull.cut(cockpit).cut(waterline), SHELL)
-    put("Stripe_Accent", skin.intersect(between_heights(.235, .105, -2.54, 2.60)), ACCENT)
+    stripe = between_heights(.235, .105, -2.54, 2.60)
+    put("Hull", hull.cut(cockpit).cut(waterline).cut(stripe.cut(launch_hull(-.025))), SHELL)
+    put("Stripe_Accent", skin.intersect(stripe), ACCENT)
     put("Boot", launch_hull(.003).intersect(waterline), RUBBER)
     word = cb.compound([
         cq.Workplane(cq.Plane(origin=(0, .315, -1.15), xDir=(0, 0, -s), normal=(s, 0, 0))).text("COACH", .30, 1.2, kind="bold").val() for s in (-1, 1)])
-    put("Name", cb.compound([q for q in skin.intersect(word).Solids()]), RUBBER)
+    put("Name", cb.compound([q for q in launch_hull(.018).cut(launch_hull(.0005)).intersect(word).Solids()]), RUBBER)
     # The rubbing strake along the gunwale, round the stem.
     put("Strake", launch_hull(.030).cut(launch_hull(-.004)).intersect(between_heights(.052, -.004, -2.60, 2.70)), RUBBER)
     # Planked floor, foredeck, side decks and a bench: the scull's deck.
@@ -178,9 +181,10 @@ def launch():
     put("Wheel", helm, BLACK)
     # The outboard: a rounded cowling with a stripe, its leg and a plate in the water.
     cowl = lambda k, y0, y1: section_loft(v(0, y0, -2.74), v(0, y1, -2.78), [(0, .135 * k, .20 * k), (.12, .168 * k, .250 * k), (.55, .172 * k, .258 * k), (.85, .140 * k, .215 * k), (.97, .090 * k, .14 * k), (1, .05 * k, .08 * k)], X)
-    whole = cowl(1, .78, 1.24)
+    belt = box(1, .045, 1, (0, .965, -2.75))
+    whole = cowl(1, .78, 1.24).cut(belt)
     put("Engine", cb.compound([whole, section_loft(v(0, .82, -2.74), v(0, -.10, -2.74), [(0, .085, .12), (.4, .060, .095), (1, .045, .085)], X), box(.20, .018, .36, (0, -.02, -2.76)), box(.24, .28, .10, (0, .70, -2.58))]), "#3E4348")
-    put("Engine_Accent", cowl(1.012, .78, 1.24).intersect(box(1, .045, 1, (0, .965, -2.75))), ACCENT)
+    put("Engine_Accent", cowl(1.012, .78, 1.24).intersect(belt), ACCENT)
     # A rail round the bow, cleats, a stern staff with a pennant, and a life ring on the foredeck.
     top = lambda x, z, h: v(x, station(z, 2) + h, z)
     hoop = [top(-.52, 1.62, .0), top(-.50, 1.70, .20), top(-.36, 2.10, .25), top(-.14, 2.42, .25), top(.14, 2.42, .25), top(.36, 2.10, .25), top(.50, 1.70, .20), top(.52, 1.62, .0)]
@@ -192,9 +196,10 @@ def launch():
     put("Pennant_Accent", cq.Solid.makeLoft(wave, True), ACCENT)
     ring_at = cq.Vector(0, station(1.86, 2) + .062, 1.86)
     tilt = lambda q: q.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -4).translate(ring_at)
-    put("Ring", tilt(cq.Solid.makeTorus(.215, .052, cq.Vector(0, 0, 0), cq.Vector(0, 1, 0))), ORANGE)
+    ring = cq.Solid.makeTorus(.215, .052, cq.Vector(0, 0, 0), cq.Vector(0, 1, 0))
     band = cq.Solid.makeTorus(.215, .0545, cq.Vector(0, 0, 0), cq.Vector(0, 1, 0))
     bars = [box(.62, .2, .085, (0, 0, 0)).rotate((0, 0, 0), (0, 1, 0), d) for d in (45, 135)]
+    put("Ring", tilt(ring.cut(*bars)), ORANGE)
     put("Ring_Bands", tilt(cb.compound([q for b in bars for q in band.intersect(b).Solids()])), WHITE)
     return a
 
