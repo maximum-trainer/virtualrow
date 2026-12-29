@@ -16,7 +16,8 @@ import {
 } from './health';
 import { DEBUG_TOOLS } from '../../deployEnv';
 
-const SOFTWARE_HINTS = [
+/** Adapter names that mean software rendering; the website's WebGPU check (webgpuCheck.ts) uses the same list. */
+export const SOFTWARE_HINTS: readonly string[] = [
   'swiftshader',
   'software',
   'microsoft basic render',
