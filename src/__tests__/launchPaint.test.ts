@@ -46,23 +46,36 @@ const reach = (part: readonly Triangle[], along: number, up: number): number | n
   return far;
 };
 
+/**
+ * How far the hull must stay behind the paint, metres. Rounding far along a
+ * course moves a triangle's depth by several millimetres on the tiers with
+ * the near plane at 0.1 m, and a closer hull breaks through.
+ */
+const CLEAR_M = 0.015;
+
 describe("the coach's launch", () => {
   const files = ['neutral', 'female', 'male'].flatMap((f) => [`coach-launch-${f}`, `coach-launch-${f}.lod1`]);
 
-  it.each(files)('%s: above the water the hull never shows through the stripe, the name or the boot top', async (file) => {
+  it.each(files)('%s: above the water the hull stays clear of the stripe, the name or the boot top', async (file) => {
     for (const side of [1, -1] as const) {
       const part = await sideOf(file, side);
       const hull = part('Launch_Hull');
       for (const paint of ['Launch_Stripe', 'Launch_Name', 'Launch_Boot']) {
         const triangles = part(paint);
         expect(triangles.length, paint).toBeGreaterThan(0);
+        // Every 3 cm along and 1 cm up: a gap is as narrow as a facet of the hull.
+        const corners = triangles.flat();
+        const [from, to] = [Math.min(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[0]))];
+        const [low, high] = [Math.max(0, Math.min(...corners.map((c) => c[1]))), Math.max(...corners.map((c) => c[1]))];
         const hidden: string[] = [];
-        for (const [a, b, c] of triangles) for (const [u, v, w] of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]] as const) {
-          const [along, up] = [u * a[0] + v * b[0] + w * c[0], u * a[1] + v * b[1] + w * c[1]];
-          if (up < 0) continue; // under water
-          const under = reach(hull, along, up);
-          const over = reach(triangles, along, up);
-          if (under !== null && over !== null && under > over) hidden.push(`${along.toFixed(2)}, ${up.toFixed(2)}`);
+        for (let along = from; along <= to; along += 0.03) {
+          for (let up = low; up <= high; up += 0.01) {
+            // Not at its edge, where paint and hull meet.
+            const inside = [-0.006, 0.006].every((d) => reach(triangles, along, up + d) !== null);
+            const over = inside ? reach(triangles, along, up) : null;
+            const under = over === null ? null : reach(hull, along, up);
+            if (over !== null && under !== null && over - under < CLEAR_M) hidden.push(`${along.toFixed(2)}, ${up.toFixed(2)}`);
+          }
         }
         expect(hidden, `${paint}, side ${side}`).toEqual([]);
       }
