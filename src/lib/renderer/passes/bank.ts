@@ -19,7 +19,7 @@ import { buildGroundPlane } from '../plan/groundPlane';
 import { BANK_LIP_METRES, buildBankStrips, indexUpload } from '../plan/bankStrip';
 import type { LakeOutline, WaterFootprint } from '../plan/waterFootprint';
 import { buildLakeShore } from '../plan/lakeShore';
-import { groundPatchWgsl, streetSurfaceWgsl, packGroundPatches } from '../plan/groundPatchGrid';
+import { groundPatchWgsl, streetSurfaceWgsl, packGroundPatches, type GroundPaint } from '../plan/groundPatchGrid';
 import type { GroundPatch } from '../../scenery/groundPatches';
 import type { StreetStyle } from '../../scenery/streetStyles';
 import type { WaterEdges } from '../plan/waterStrip';
@@ -96,6 +96,8 @@ export interface BankPassOptions {
   shoreForProgress?: ((progress: number, side: 'left' | 'right') => ShoreBiome) | undefined;
   /** `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground; none when omitted. */
   groundPatches?: readonly GroundPatch[] | undefined;
+  /** How the patches are painted: `plain`, one colour a surface, below high. */
+  groundPaint?: GroundPaint | undefined;
   /** `regional-streets` — the region's surface colours and road lines; the plain ones when omitted. */
   streetStyle?: StreetStyle | undefined;
   /**
@@ -191,6 +193,7 @@ export const createBankPass = async ({
   profileForProgress,
   shoreForProgress,
   groundPatches,
+  groundPaint,
   streetStyle,
   reliefForProgress,
   lakes,
@@ -205,7 +208,7 @@ export const createBankPass = async ({
   const patchGrid = packGroundPatches(groundPatches ?? []);
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
-    + bankBiomeWgsl() + bankShoreWgsl() + streetSurfaceWgsl(streetStyle) + groundPatchWgsl(patchGrid !== null) + bankWgsl;
+    + bankBiomeWgsl() + bankShoreWgsl() + streetSurfaceWgsl(streetStyle) + groundPatchWgsl(patchGrid !== null, groundPaint) + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

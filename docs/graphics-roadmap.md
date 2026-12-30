@@ -1241,9 +1241,11 @@ holds keeps its full scale.
 #### house-grounds, mapped-ways, field-trails, way-furniture (2026-12-28)
 
 All four **ready**, from medium: with the three regional flags below they are the one exception to the
-overhaul's floor at high (`belowHighFrom`), open for debate. On a phone-sized medium frame all seven cost
-0.06-0.07 ms from the boat (4-5 %), 0.09 ms at 40 m from a full car park and 0.18 ms at 14 m; the cars and
-the furniture are 0.01-0.04 ms of it. Below high a parked car takes its light form (290 triangles for 920)
+overhaul's floor at high (`belowHighFrom`), open for debate. Below high the ground takes the
+plain paint (`groundPaint`): one colour a surface, no joints, grain, kerbs or road lines, which from the boat are
+finer than a pixel. The paint was nearly all the cost there, not the cars. On medium, in six normal rowing views,
+all seven flags cost -0.03 to +0.07 ms with the full paint and -0.10 to +0.01 ms with the plain one on 6 m
+cells; 0.10 ms remain right beside a full car park. Below high a parked car takes its light form (290 triangles for 920)
 past 40 m, `parkedCarLodInput`. Basic and low keep neither. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
 paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
 the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
