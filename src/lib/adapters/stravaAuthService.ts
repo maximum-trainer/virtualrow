@@ -17,24 +17,24 @@
  *    the callback's `scope` then lacks `activity:write` and the link is
  *    refused with a message rather than half-made.
  *
+ * #1707 — the link's identity and tokens live in the partner store
+ * (`partnerLinkStore.ts`), keyed to the signed-in account and reset on
+ * sign-out; this service keeps only Strava's flow. Linking needs a sign-in.
+ *
  * Environment variables:
  *   VITE_STRAVA_CLIENT_ID — public client id from strava.com/settings/api
  *   VITE_API_BASE_URL     — the Worker; without it the feature is disabled.
  */
 
 import { Data, Effect } from 'effect';
-import { readApiBaseUrl } from './apiBaseUrl';
-import { createTokensApiClient, type TokensApiClient } from './tokensApiClient';
+import type { PartnerLinkPort } from './partnerLinkStore';
 
 const STRAVA_AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
 /** `activity:write` uploads rows; `read` is what `/athlete` needs. */
 export const STRAVA_SCOPES = ['read', 'activity:write'] as const;
 
-const SK_STATE = 'vr_strava_oauth_state';
-const SK_USER = 'vr_strava_user';
-const SK_ACCESS_TOKEN = 'vr_strava_access_token';
-const SK_EXPIRES_AT = 'vr_strava_expires_at';
-const SK_REFRESH_TOKEN = 'vr_strava_refresh_token';
+/** Shown when a link is attempted signed out (#1707). */
+export const STRAVA_SIGN_IN_FIRST = 'Sign in first, then link Strava.';
 
 /** Refresh this long before Strava's expiry so an upload never races it. */
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
@@ -49,8 +49,8 @@ export interface StravaUser {
 export class StravaLinkFailed extends Data.TaggedError('StravaLinkFailed')<{ readonly message: string }> {}
 
 export interface StravaAuthServiceDeps {
-  /** `null` → no D1 mirror (guest or no Worker). */
-  tokensClient: TokensApiClient | null;
+  /** #1707 — where the link lives: the partner store, over the D1 mirror. */
+  links: PartnerLinkPort;
   apiBaseUrl: string | null;
   /** Left out, read from `VITE_STRAVA_CLIENT_ID`. */
   clientId?: string | undefined;
@@ -107,34 +107,11 @@ function fetchJson<T>(doFetch: typeof fetch, url: string, init: RequestInit): Ef
   );
 }
 
-function readSession(key: string): string | null {
-  try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeSession(key: string, value: string | null): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, value);
-  } catch {
-    // Private mode or a full quota: the in-memory copy still works this page view.
-  }
-}
-
 export class StravaAuthService {
   #deps: StravaAuthServiceDeps;
-  #user: StravaUser | null = null;
-  #accessToken: string | null = null;
-  #expiresAt: number | null = null;
-  #refreshToken: string | null = null;
 
   constructor(deps: StravaAuthServiceDeps) {
     this.#deps = deps;
-    this.#restore();
   }
 
   /**
@@ -147,18 +124,18 @@ export class StravaAuthService {
   }
 
   get isLinked(): boolean {
-    return this.#user !== null;
+    return this.getUser() !== null;
   }
 
   getUser(): StravaUser | null {
-    return this.#user;
+    return this.#deps.links.get('strava').user;
   }
 
-  /** Send the athlete to Strava's consent page. Throws only when the build has no Worker. */
+  /** Send the athlete to Strava's consent page. Throws without a Worker or while signed out. */
   startLogin(): void {
     if (this.#deps.apiBaseUrl === null) throw new Error('Strava linking needs the VirtualRow Worker (VITE_API_BASE_URL)');
     const state = (this.#deps.generateState ?? generateDefaultState)();
-    writeSession(SK_STATE, state);
+    if (!this.#deps.links.setOAuthState('strava', state)) throw new Error(STRAVA_SIGN_IN_FIRST);
     const go = this.#deps.redirect ?? ((u: string) => { window.location.href = u; });
     const clientId = this.#clientId();
     if (!clientId) {
@@ -181,8 +158,10 @@ export class StravaAuthService {
   /** Finish the link from the callback page's query string. */
   handleCallback(params: URLSearchParams): Effect.Effect<StravaUser, StravaLinkFailed> {
     return Effect.suspend(() => {
-      const stored = readSession(SK_STATE);
-      writeSession(SK_STATE, null);
+      if (this.#deps.links.account() === null) {
+        return Effect.fail(new StravaLinkFailed({ message: STRAVA_SIGN_IN_FIRST }));
+      }
+      const stored = this.#deps.links.takeOAuthState('strava');
       const error = params.get('error');
       if (error) {
         return Effect.fail(
@@ -218,8 +197,7 @@ export class StravaAuthService {
               if (!user) {
                 return Effect.fail(new StravaLinkFailed({ message: 'VirtualRow could not read your Strava profile. Please retry.' }));
               }
-              this.#setUser(user);
-              this.#accept(tokens);
+              this.#accept(tokens, user);
               return Effect.succeed(user);
             }),
           );
@@ -234,8 +212,8 @@ export class StravaAuthService {
    */
   getFreshAccessToken(): Effect.Effect<string | null> {
     return Effect.suspend(() => {
-      const held = this.#accessToken;
-      if (held && this.#expiresAt !== null && this.#expiresAt - EXPIRY_MARGIN_MS > this.#now()) {
+      const { accessToken: held, expiresAt } = this.#deps.links.get('strava');
+      if (held && expiresAt !== null && expiresAt - EXPIRY_MARGIN_MS > this.#now()) {
         return Effect.succeed<string | null>(held);
       }
       return this.#refreshTokenSource().pipe(
@@ -247,7 +225,7 @@ export class StravaAuthService {
         Effect.map((tokens) => {
           if (!tokens?.access_token) return null;
           this.#accept(tokens);
-          return this.#accessToken;
+          return this.#deps.links.get('strava').accessToken;
         }),
       );
     });
@@ -256,12 +234,13 @@ export class StravaAuthService {
   /** Recover a link made on another device from the D1 mirror. */
   hydrateFromStore(): Effect.Effect<StravaUser | null> {
     return Effect.suspend(() => {
-      const known = this.#user;
+      const known = this.getUser();
       if (known) return Effect.succeed<StravaUser | null>(known);
+      if (this.#deps.links.account() === null) return Effect.succeed<StravaUser | null>(null);
       return this.getFreshAccessToken().pipe(
         Effect.flatMap((token) => (token ? this.#fetchAthlete(token) : Effect.succeed(null))),
         Effect.tap((user) => {
-          if (user) this.#setUser(user);
+          if (user) this.#deps.links.save('strava', { user });
         }),
       );
     });
@@ -270,7 +249,7 @@ export class StravaAuthService {
   /** Revoke the grant on Strava, then forget every copy here and in D1. */
   disconnect(): Effect.Effect<void> {
     return Effect.suspend(() => {
-      const token = this.#accessToken;
+      const token = this.#deps.links.get('strava').accessToken;
       const revoke =
         token && this.#deps.apiBaseUrl
           ? fetchJson<unknown>(this.#fetch(), `${this.#base()}/proxy/strava/oauth/deauthorize`, {
@@ -279,17 +258,7 @@ export class StravaAuthService {
             })
           : Effect.succeed(null);
       return revoke.pipe(
-        Effect.tap(() => {
-          this.#user = null;
-          this.#accessToken = null;
-          this.#expiresAt = null;
-          this.#refreshToken = null;
-          for (const key of [SK_USER, SK_ACCESS_TOKEN, SK_EXPIRES_AT, SK_REFRESH_TOKEN]) writeSession(key, null);
-        }),
-        Effect.flatMap(() => {
-          const client = this.#deps.tokensClient;
-          return client ? Effect.tryPromise(() => client.delete('strava')).pipe(Effect.orElseSucceed(() => false)) : Effect.succeed(false);
-        }),
+        Effect.flatMap(() => Effect.promise(() => this.#deps.links.forget('strava'))),
         Effect.asVoid,
       );
     });
@@ -297,54 +266,30 @@ export class StravaAuthService {
 
   // ─── internals ───────────────────────────────────────────────────────────
 
-  #setUser(user: StravaUser): void {
-    this.#user = user;
-    writeSession(SK_USER, JSON.stringify(user));
-  }
-
+  /** The held refresh token, else the D1 copy a link on another device left. */
   #refreshTokenSource(): Effect.Effect<string | null> {
-    const held = this.#refreshToken;
+    const held = this.#deps.links.get('strava').refreshToken;
     if (held) return Effect.succeed<string | null>(held);
-    const client = this.#deps.tokensClient;
-    if (!client) return Effect.succeed(null);
-    return Effect.tryPromise(() => client.get('strava')).pipe(
-      Effect.map((stored) => stored?.refreshToken ?? null),
-      Effect.orElseSucceed(() => null),
-    );
+    return Effect.promise(() => this.#deps.links.storedRefreshToken('strava'));
   }
 
-  #accept(tokens: RawTokenResponse): void {
-    this.#accessToken = tokens.access_token ?? null;
-    this.#expiresAt =
+  /**
+   * Keep a token response. Strava rotates refresh tokens: the store mirrors a
+   * new one into D1 so the next device's refresh does not fail.
+   */
+  #accept(tokens: RawTokenResponse, user?: StravaUser): void {
+    const expiresAt =
       typeof tokens.expires_at === 'number'
         ? tokens.expires_at * 1000
         : typeof tokens.expires_in === 'number'
           ? this.#now() + tokens.expires_in * 1000
           : null;
-    writeSession(SK_ACCESS_TOKEN, this.#accessToken);
-    writeSession(SK_EXPIRES_AT, this.#expiresAt === null ? null : String(this.#expiresAt));
-    const rotated = tokens.refresh_token;
-    if (rotated && rotated !== this.#refreshToken) {
-      this.#refreshToken = rotated;
-      writeSession(SK_REFRESH_TOKEN, rotated);
-      // Strava rotates refresh tokens: the D1 copy must follow or the next
-      // device's refresh fails. Soft-fail; this device still holds it.
-      const client = this.#deps.tokensClient;
-      if (client) void client.put('strava', rotated, this.#expiresAt).catch(() => null);
-    }
-  }
-
-  #restore(): void {
-    const json = readSession(SK_USER);
-    if (json) {
-      const user = parseJson<StravaUser>(json);
-      if (user && typeof user.id === 'string' && typeof user.name === 'string') this.#user = user;
-      else writeSession(SK_USER, null);
-    }
-    this.#accessToken = readSession(SK_ACCESS_TOKEN);
-    const expires = Number(readSession(SK_EXPIRES_AT));
-    this.#expiresAt = Number.isFinite(expires) && expires > 0 ? expires : null;
-    this.#refreshToken = readSession(SK_REFRESH_TOKEN);
+    this.#deps.links.save('strava', {
+      ...(user ? { user } : {}),
+      accessToken: tokens.access_token ?? null,
+      expiresAt,
+      ...(tokens.refresh_token ? { refreshToken: tokens.refresh_token } : {}),
+    });
   }
 
   #clientId(): string | undefined {
@@ -396,14 +341,10 @@ function generateDefaultState(): string {
 
 let singleton: StravaAuthService | null = null;
 
-/** The app's one Strava link. The token mirror authenticates with the intervals.icu bearer. */
-export function getStravaAuthService(getIntervalsBearer: () => string | null | Promise<string | null>): StravaAuthService {
+/** The app's one Strava link, over the app's one partner store. */
+export function getStravaAuthService(links: PartnerLinkPort, apiBaseUrl: string | null): StravaAuthService {
   if (singleton) return singleton;
-  const apiBaseUrl = readApiBaseUrl();
-  singleton = new StravaAuthService({
-    tokensClient: apiBaseUrl ? createTokensApiClient({ baseUrl: apiBaseUrl, getToken: getIntervalsBearer }) : null,
-    apiBaseUrl,
-  });
+  singleton = new StravaAuthService({ links, apiBaseUrl });
   return singleton;
 }
 

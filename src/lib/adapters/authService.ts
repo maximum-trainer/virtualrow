@@ -72,6 +72,15 @@ const SK_USER = 'vr_auth_user';
  */
 const SK_ACCESS_TOKEN = 'vr_auth_access_token';
 const CK_SESSION = 'vr_auth_session';
+/**
+ * #1707 AC9 — written to localStorage on sign-out so every other tab of this
+ * browser ends its session too (each tab's sessionStorage is its own).
+ */
+export const AUTH_SIGNED_OUT_BROADCAST_KEY = 'virtualrow:signedOutAt';
+
+/** #1707 — what the partner links (and the header) hear from the session. */
+export type AuthEvent = 'signed-in' | 'signed-out';
+
 const AUTH_COOKIE_TTL_SECONDS = 2 * 60 * 60;
 const AUTH_COOKIE_TTL_MS = AUTH_COOKIE_TTL_SECONDS * 1000;
 
@@ -183,9 +192,31 @@ export class AuthService {
    * only via `D2(c)`. Lazily created so tests can replace it.
    */
   private tokensClient: TokensApiClient | null = null;
+  /** #1707 — listeners for sign-in / sign-out, and whether a sign-in was announced. */
+  private readonly listeners = new Set<(event: AuthEvent) => void>();
+  private announcedSignIn = false;
 
   constructor() {
     this.restoreSession();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === AUTH_SIGNED_OUT_BROADCAST_KEY && event.newValue && this.currentUser) {
+          this.endLocalSession();
+        }
+      });
+    }
+  }
+
+  /**
+   * #1707 — hear every sign-in (a session that has its token) and every
+   * sign-out: the button, another tab's sign-out, or a refresh token
+   * intervals.icu refused. Returns the unsubscribe.
+   */
+  subscribe(listener: (event: AuthEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   /** Test seam: inject a mock or alternate client. */
@@ -337,6 +368,10 @@ export class AuthService {
 
       if (!res.ok) {
         console.warn('[AuthService] Token refresh failed:', res.status);
+        // #1707 AC9 — intervals.icu refused the refresh token: the session is
+        // over, so end it here (a forced sign-out) rather than leave a user
+        // with no token behind. A 5xx or a network failure is not that.
+        if ((res.status === 400 || res.status === 401) && this.currentUser) this.endLocalSession();
         return false;
       }
 
@@ -361,21 +396,54 @@ export class AuthService {
 
   /** Sign out: clear all stored tokens and user data, cancel refresh timer. */
   logout(): void {
-    this.cancelRefreshTimer();
-    this.accessToken = null;
-    this.currentUser = null;
     this.lastError = null;
     this.lastErrorClass = null;
-    sessionStorage.removeItem(SK_REFRESH_TOKEN);
-    sessionStorage.removeItem(SK_USER);
-    sessionStorage.removeItem(SK_SESSION_KEY);
-    sessionStorage.removeItem(SK_ACCESS_TOKEN);
-    this.clearAuthCookie();
     // Clear the Worker-backed copy too, so the stored refresh token can't
     // silently re-authenticate after a logout (issue #999 FR5).
     const client = this.getTokensClient();
     if (client) {
       void client.delete('intervals').catch(() => { /* soft-fail */ });
+    }
+    // #1707 AC9 — every other tab of this browser signs out with this one.
+    try {
+      localStorage.setItem(AUTH_SIGNED_OUT_BROADCAST_KEY, String(Date.now()));
+    } catch {
+      // Blocked storage: the other tabs keep their session until it lapses.
+    }
+    this.endLocalSession();
+  }
+
+  /**
+   * End this tab's session: memory, sessionStorage and the cookie. The D1
+   * copy is the caller's to clear. Announces the sign-out (#1707).
+   */
+  private endLocalSession(): void {
+    this.cancelRefreshTimer();
+    this.accessToken = null;
+    this.currentUser = null;
+    sessionStorage.removeItem(SK_REFRESH_TOKEN);
+    sessionStorage.removeItem(SK_USER);
+    sessionStorage.removeItem(SK_SESSION_KEY);
+    sessionStorage.removeItem(SK_ACCESS_TOKEN);
+    this.clearAuthCookie();
+    this.announcedSignIn = false;
+    this.emit('signed-out');
+  }
+
+  /** Announce a sign-in the first time the session has a user and a token. */
+  private announceSignIn(): void {
+    if (this.announcedSignIn || !this.isAuthenticated) return;
+    this.announcedSignIn = true;
+    this.emit('signed-in');
+  }
+
+  private emit(event: AuthEvent): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch (err) {
+        console.warn('[AuthService] Listener threw:', err);
+      }
     }
   }
 
@@ -587,6 +655,7 @@ export class AuthService {
     await this.persistAccessToken(tokens.accessToken, tokens.expiresAt);
 
     this.scheduleRefresh(tokens.expiresAt);
+    this.announceSignIn();
   }
 
   /** Store the access token encrypted, so a reload in this tab keeps it (#1571). */
@@ -616,6 +685,7 @@ export class AuthService {
     // A sign-in that finished meanwhile wins over the stored copy.
     if (this.accessToken === null) this.accessToken = stored.token;
     if (stored.expiresAt !== null) this.scheduleRefresh(stored.expiresAt);
+    this.announceSignIn();
     return true;
   }
 

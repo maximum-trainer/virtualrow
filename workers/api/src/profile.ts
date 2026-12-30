@@ -1,6 +1,7 @@
 import type { Athlete } from './auth';
 
-export const PROFILE_FIELDS = ['appearance', 'colours', 'presence', 'strava', 'heart_rate'] as const;
+// #1707 — `c2`: the Concept2 Logbook push setting (`{ enabled }`), synced like `strava`.
+export const PROFILE_FIELDS = ['appearance', 'colours', 'presence', 'strava', 'heart_rate', 'c2'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 const MAX_BODY_BYTES = 16 * 1024;
 

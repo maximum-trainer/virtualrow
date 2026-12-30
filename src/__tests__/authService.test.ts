@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../lib/utils/pkce';
 import {
   AuthService,
+  AUTH_SIGNED_OUT_BROADCAST_KEY,
   PROXY_BASE,
   ICU_PROFILE_PATH,
   classifyExchangeFailure,
@@ -1393,5 +1394,117 @@ describe('AuthService', () => {
         expect(service.getUser()?.name).toBe('Cookie User');
       }, { timeout: 500 });
     });
+  });
+});
+
+// #1707 — the rest of the app (the partner links) learns of a sign-in and a
+// sign-out from AuthService, whichever way the sign-out happens: the button,
+// another tab, or a refresh token intervals.icu no longer accepts.
+describe('AuthService sign-in and sign-out events (#1707)', () => {
+  const seedUser = () => {
+    sessionStorage.setItem('vr_auth_user', JSON.stringify({ id: 'i123', name: 'Tester', email: '' }));
+    sessionStorage.setItem('vr_auth_refresh_token', 'refresh-1');
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_INTERVALS_CLIENT_ID', 'test-client-id');
+    sessionStorage.clear();
+    localStorage.clear();
+    document.cookie = `${AUTH_COOKIE_NAME}=; Max-Age=0; Path=/`;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('announces a sign-in once the session has a token', async () => {
+    seedUser();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ access_token: 'acc', refresh_token: 'refresh-2', expires_in: 3600, token_type: 'Bearer' }),
+    }));
+    const service = new AuthService();
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(service.isAuthenticated).toBe(true));
+    await service.refreshAccessToken();
+    expect(events).toEqual(['signed-in']);
+  });
+
+  it('logout announces the sign-out and tells the other tabs', () => {
+    const service = new AuthService();
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    service.logout();
+    expect(events).toEqual(['signed-out']);
+    expect(Number(localStorage.getItem(AUTH_SIGNED_OUT_BROADCAST_KEY))).toBeGreaterThan(0);
+  });
+
+  it('a sign-out in another tab ends this tab\u2019s session too (AC9)', () => {
+    seedUser();
+    const tokens = { get: vi.fn(async () => null), put: vi.fn(async () => null), delete: vi.fn(async () => true) };
+    const service = new AuthService();
+    service.setTokensClient(tokens);
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    expect(service.getUser()?.id).toBe('i123');
+
+    window.dispatchEvent(new StorageEvent('storage', { key: AUTH_SIGNED_OUT_BROADCAST_KEY, newValue: '123' }));
+
+    expect(service.getUser()).toBeNull();
+    expect(sessionStorage.getItem('vr_auth_user')).toBeNull();
+    expect(sessionStorage.getItem('vr_auth_refresh_token')).toBeNull();
+    expect(events).toEqual(['signed-out']);
+    // The tab that signed out already cleared the D1 copy.
+    expect(tokens.delete).not.toHaveBeenCalled();
+  });
+
+  it('ignores storage events for other keys, and when nobody is signed in', () => {
+    const service = new AuthService();
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    window.dispatchEvent(new StorageEvent('storage', { key: AUTH_SIGNED_OUT_BROADCAST_KEY, newValue: '1' }));
+    seedUser();
+    const other = new AuthService();
+    other.subscribe((e) => events.push(`other:${e}`));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something-else', newValue: '1' }));
+    expect(events).toEqual([]);
+    expect(other.getUser()?.id).toBe('i123');
+  });
+
+  it('an expired session (refresh token refused) is a forced sign-out (AC9)', async () => {
+    seedUser();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+    const service = new AuthService();
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(service.getUser()).toBeNull());
+    expect(events).toEqual(['signed-out']);
+    expect(sessionStorage.getItem('vr_auth_user')).toBeNull();
+  });
+
+  it('a Worker or network hiccup on refresh is not a sign-out', async () => {
+    seedUser();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new AuthService();
+    const events: string[] = [];
+    service.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(await service.refreshAccessToken()).toBe(false);
+    expect(service.getUser()?.id).toBe('i123');
+    expect(events).toEqual([]);
+  });
+
+  it('unsubscribe stops the events', () => {
+    const service = new AuthService();
+    const heard = vi.fn();
+    service.subscribe(heard)();
+    service.logout();
+    expect(heard).not.toHaveBeenCalled();
   });
 });
