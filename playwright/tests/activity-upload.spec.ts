@@ -186,21 +186,17 @@ test.describe('activity upload to intervals.icu (issue #221)', () => {
     expect(sampleCount).toBe(9);
   });
 
-  test('AC3.1/AC3.2/AC4.3: Save posts multipart to athlete 0 and links to the activity', async ({ page }) => {
+  // The user's request (2026-12-30): no Save button; the row goes up when the summary shows.
+  test('AC3.1/AC3.2/AC4.3: the finished row posts multipart to athlete 0 on its own and links to the activity', async ({ page }) => {
     await openApp(page);
     const captured = stubUpload(page, created);
     await connectDevices(page);
     await rowAndEnd(page);
 
-    const save = page.locator('.btn-session-save');
-    await expect(save).toBeEnabled();
-    await page.evaluate(() => (document.querySelector('.btn-session-save') as HTMLButtonElement | null)?.click());
-
-    // AC4.3 — success turns the control into a link to the activity.
-    const link = page.locator('.session-summary-saved a');
+    await expect(page.locator('.btn-session-save')).toHaveCount(0);
+    const link = page.locator('.session-summary-saved a[href*="intervals.icu"]');
     await expect(link).toBeVisible({ timeout: 20_000 });
     await expect(link).toHaveAttribute('href', 'https://intervals.icu/activities/i99887766');
-    await expect(page.locator('.btn-session-save')).toHaveCount(0);
 
     expect(captured).toHaveLength(1);
     expect(captured[0].method).toBe('POST');
@@ -227,26 +223,27 @@ test.describe('activity upload to intervals.icu (issue #221)', () => {
     await connectDevices(page);
     await rowAndEnd(page);
 
-    await page.evaluate(() => (document.querySelector('.btn-session-save') as HTMLButtonElement | null)?.click());
-
     const error = page.locator('.session-summary-error');
     await expect(error).toBeVisible({ timeout: 20_000 });
     await expect(error).toContainText('500');
     await expect(error).toContainText('Server exploded');
 
-    // AC3.6 — the row survives and the button can be pressed again.
-    await expect(page.locator('.btn-session-save')).toBeEnabled();
-    await page.evaluate(() => (document.querySelector('.btn-session-save') as HTMLButtonElement | null)?.click());
-    await expect(page.locator('.session-summary-saved a')).toBeVisible({ timeout: 20_000 });
+    // AC3.6 — the row survives and Retry sends it again.
+    await page.getByTestId('session-summary-intervals-retry').click();
+    await expect(page.locator('.session-summary-saved a[href*="intervals.icu"]')).toBeVisible({ timeout: 20_000 });
+    expect(attempts).toBe(2);
   });
 
-  test('AC4.5/AC6.1: Done returns to the Row screen and the row is kept locally', async ({ page }) => {
+  test('AC4.5/AC6.1: Done returns to the Row screen, the row is kept locally and still uploads', async ({ page }) => {
     await openApp(page);
+    const captured = stubUpload(page, created);
     await connectDevices(page);
     await rowAndEnd(page);
 
     await page.evaluate(() => (document.querySelector('.btn-session-done') as HTMLButtonElement | null)?.click());
     await expect(page.locator('.session-summary-modal')).toHaveCount(0);
+    // Closing straight away does not cancel the upload.
+    await expect.poll(() => captured.length, { timeout: 20_000 }).toBe(1);
     await expect(page.locator('.view-container--routes')).toBeVisible();
 
     const stored = await page.evaluate(
