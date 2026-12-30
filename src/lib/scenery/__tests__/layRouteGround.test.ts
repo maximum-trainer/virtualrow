@@ -35,6 +35,17 @@ describe('layRouteGround', () => {
     expect(lamps(ids({ options: { mappedWays: true, wayFurniture: true }, waterfronts: land('g') }))).toEqual([]);
   });
 
+  it('lays a mapped car park and its cars only with the houses\' grounds: without its building it is a dark strip in the grass', () => {
+    const ways: RouteGroundInput['ways'] = [...base.ways, { kind: 'parking', hard: true, d: packWay([[400, 50], [460, 50], [460, 85], [400, 85], [400, 50]]) }];
+    const laid = (houseGrounds: boolean) => layRouteGround({ ...base, ways, waterfronts: land('t'), options: { mappedWays: true, wayFurniture: true, houseGrounds } });
+    const cars = (l: ReturnType<typeof laid>) => l?.props.filter((p) => p.prop.what === 'car' || p.prop.what === 'sign-parking').length ?? 0;
+    expect(laid(true)?.patches.some((p) => p.kind === 'lot')).toBe(true);
+    expect(cars(laid(true))).toBeGreaterThan(0);
+    expect(laid(false)?.patches.some((p) => p.kind === 'lot')).toBe(false);
+    expect(cars(laid(false))).toBe(0);
+    expect(laid(false)?.patches.some((p) => p.kind === 'path')).toBe(true);
+  });
+
   it('wears trails on a natural bank, none in town', () => {
     const trails = (code: string) => layRouteGround({ ...base, ways: [], options: { fieldTrails: true }, lengthM: 1000, waterfronts: land(code) })?.patches.filter((p) => p.kind === 'trail').length ?? 0;
     expect(trails('p')).toBeGreaterThan(0);

@@ -59,7 +59,9 @@ const bankOf = (strip: WaterfrontStrip | undefined, lengthM: number): GroundPlan
 export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
   const { options, lengthM, groups, streets } = input;
   const grounds = options.houseGrounds === true;
-  const ways = options.mappedWays === true && input.ways.length > 0;
+  // A car park goes with its building: alone it is a dark strip in the grass.
+  const laidWays = grounds ? input.ways : input.ways.filter((w) => w.kind !== 'parking');
+  const ways = options.mappedWays === true && laidWays.length > 0;
   const trails = options.fieldTrails === true;
   const furniture = options.wayFurniture === true;
   if (!(grounds || ways || trails) || lengthM <= 0) return null;
@@ -72,7 +74,7 @@ export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
       ...housesOfSpecs(input.buildings),
       ...housesOfModels(groups.flatMap((g) => g.instances.map((i) => ({ id: g.id, x: i.position[0], z: i.position[2], rotationY: i.rotationY, scale: i.scale / input.assetScale })))),
     ],
-    ways: input.ways,
+    ways: laidWays,
     streets: options.regionalStreets === true ? streets : undefined,
     crossings: input.crossingsM,
     bankAt: bankOf(input.waterfronts, lengthM),

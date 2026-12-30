@@ -65,7 +65,7 @@ export interface GraphicsFeatureInfo {
  * laptops they are for keep their frame budget (maintainer, 26 Dec 2026). A
  * feature may start higher (`minTier`), never lower, unless it is the
  * player's own choice of look (`everyTier`) or a named exception
- * (`belowHighFrom`: the streets and parked cars, from medium).
+ * (`belowHighFrom`: the streets and paths, and from low the parked cars).
  */
 export const OVERHAUL_MIN_TIER: PerformanceMode = 'high';
 
@@ -551,43 +551,43 @@ const FEATURE_INFO = {
     summary: 'A hedge, picket fence, wall or paling fence between each riverside home and the water, by region',
   },
   'house-grounds': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'low',
     phase: 3,
     status: 'ready',
     summary: 'Every house has a terrace, a planted bed and a way to it: drives, shared lanes, and car parks by big buildings',
   },
   'mapped-ways': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'basic',
     phase: 3,
     status: 'ready',
-    summary: 'The map\'s paths, streets, tracks and car parks drawn on the ground where they run',
+    summary: 'The map\'s paths, streets and tracks drawn on the ground where they run, and with house-grounds its car parks',
   },
   'field-trails': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'basic',
     phase: 3,
     status: 'ready',
     summary: 'Trodden trails and anglers\' spots on natural banks where people walk and no path was built',
   },
   'way-furniture': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'basic',
     phase: 3,
     status: 'ready',
     summary: 'Parked cars on drives and in car parks; benches, bins, lamps, fingerposts, road signs and poles along the ways',
   },
   'regional-streets': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'basic',
     phase: 3,
     status: 'ready',
     summary: 'Streets by region: setts, slabs, brick or concrete from the map or the region, pavements with kerbs, road lines, local stone and earth colours',
   },
   'regional-lamps': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'basic',
     phase: 3,
     status: 'ready',
     summary: 'The region\'s lamps: lanterns, flat-hat path lights, twin globes, acorn globes, slim masts and cobra heads',
   },
   'regional-cars': {
-    belowHighFrom: 'medium',
+    belowHighFrom: 'low',
     phase: 3,
     status: 'ready',
     summary: 'The cars people park there: city cars round the Mediterranean, pickups and SUVs in America, estates in central Europe',

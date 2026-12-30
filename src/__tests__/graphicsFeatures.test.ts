@@ -140,16 +140,17 @@ describe('graphicsFeaturesForTier', () => {
     );
   });
 
-  it('leaves basic and low as they were before the overhaul, but for the rower the player chose', () => {
-    for (const tier of ['basic', 'low'] as const) {
-      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(['puppet-rower']);
-    }
+  // Basic draws no houses, so it lays no ground round them and parks no cars.
+  const BASIC_LOOK = ['field-trails', 'mapped-ways', 'puppet-rower', 'regional-lamps', 'regional-streets', 'way-furniture'];
+
+  it('gives basic the player\'s rower, the ways and their lamps and benches, and nothing else of the overhaul', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic')).sort()).toEqual(BASIC_LOOK);
   });
 
-  it('gives medium the streets and the parked cars too, and nothing else of the overhaul', () => {
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium')).sort()).toEqual(
-      ['field-trails', 'house-grounds', 'mapped-ways', 'puppet-rower', 'regional-cars', 'regional-lamps', 'regional-streets', 'way-furniture'],
-    );
+  it('gives low and medium the houses\' grounds and the parked cars too, and nothing else of the overhaul', () => {
+    for (const tier of ['low', 'medium'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier)).sort()).toEqual([...BASIC_LOOK, 'house-grounds', 'regional-cars'].sort());
+    }
   });
 
   it('turns every ready feature on at high, extra-high and ultra', () => {
@@ -242,7 +243,7 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
     expect(ready.length).toBe(112);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('low'))).toEqual(['puppet-rower']);
+    expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
 });

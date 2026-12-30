@@ -1240,13 +1240,16 @@ holds keeps its full scale.
 
 #### house-grounds, mapped-ways, field-trails, way-furniture (2026-12-28)
 
-All four **ready**, from medium: with the three regional flags below they are the one exception to the
-overhaul's floor at high (`belowHighFrom`), open for debate. Below high the ground takes the
+All four **ready**. With the three regional flags below they are the one exception to the overhaul's floor at
+high (`belowHighFrom`), open for debate: low and medium draw all seven, basic only the ways, the trails and
+their lamps, benches, bins and signs. Basic draws no houses, so `house-grounds` is off there, and a mapped car
+park and its cars go with it. Below high the ground takes the
 plain paint (`groundPaint`): one colour a surface, no joints, grain, kerbs or road lines, which from the boat are
 finer than a pixel. The paint was nearly all the cost there, not the cars. On medium, in six normal rowing views,
 all seven flags cost -0.03 to +0.07 ms with the full paint and -0.10 to +0.01 ms with the plain one on 6 m
 cells; 0.10 ms remain right beside a full car park. Below high a parked car takes its light form (290 triangles for 920)
-past 40 m, `parkedCarLodInput`. Basic and low keep neither. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
+past 40 m, `parkedCarLodInput`. On basic and low the set costs
+-0.01 to +0.04 ms in the same six views, measured on the coarser 12 m cells. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
 paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
 the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
 the river and the buildings:
@@ -1296,7 +1299,7 @@ concrete, gravel and earth, the road lines, the lamps and the cars. The tables a
 Found on the way: no lamp had ever lit at dusk. The decoder marked the glass, and the stream then
 dropped the marks of any model without window panes (`rungKeepsUvs`).
 
-`ready` since 2026-12-28, from medium. The surfaces cost 0.11 ms on
+`ready` since 2026-12-28, on every tier (`regional-cars` from low). The surfaces cost 0.11 ms on
 Boston at first; the ground is now painted from the top down and stops where it is covered, which
 brought all three flags to 2.912 → 2.913 ms on Boston, 2.795 → 2.805 on Prague (both with other load
 on the machine) and 3.360 → 3.364 on the demo course. Frame pacing on low, medium and high: p95
