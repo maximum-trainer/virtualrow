@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fc from 'fast-check';
 import {
   PartnerLinkStore,
+  PARTNER_IDS,
   LEGACY_PARTNER_LOCAL_KEYS,
   LEGACY_PARTNER_SESSION_KEYS,
   partnerSessionKey,
@@ -208,5 +210,54 @@ describe('PartnerLinkStore (#1707)', () => {
     expect(store.get('strava').user).toEqual(ADA);
     store.reset();
     expect(store.get('strava').user).toBeNull();
+  });
+});
+
+describe('PartnerLinkStore law (#1707 AC1/AC2)', () => {
+  type Step =
+    | { kind: 'as'; who: string | null }
+    | { kind: 'save'; partner: 'strava' | 'c2' }
+    | { kind: 'push'; partner: 'strava' | 'c2'; on: boolean }
+    | { kind: 'oauth'; partner: 'strava' | 'c2' };
+  const partner = fc.constantFrom<'strava' | 'c2'>(...PARTNER_IDS);
+  const step: fc.Arbitrary<Step> = fc.oneof(
+    fc.record({ kind: fc.constant('as' as const), who: fc.constantFrom('i1', 'i2', null) }),
+    fc.record({ kind: fc.constant('save' as const), partner }),
+    fc.record({ kind: fc.constant('push' as const), partner, on: fc.boolean() }),
+    fc.record({ kind: fc.constant('oauth' as const), partner }),
+  );
+  const SECRETS = ['acc-secret', 'ref-secret', 'Ada Row', 'oauth-secret'];
+
+  it('after a sign-out reset nothing partner-related is left in browser storage or memory, whatever came before', () => {
+    fc.assert(
+      fc.property(fc.array(step, { maxLength: 12 }), fc.constantFrom('i1', 'i2', null), (steps, after) => {
+        sessionStorage.clear();
+        localStorage.clear();
+        const account: { id: string | null } = { id: 'i1' };
+        const { store } = make({}, account);
+        for (const s of steps) {
+          if (s.kind === 'as') account.id = s.who;
+          else if (s.kind === 'save') store.save(s.partner, { user: ADA, accessToken: 'acc-secret', refreshToken: 'ref-secret', expiresAt: 10 });
+          else if (s.kind === 'push') store.setPushEnabled(s.partner, s.on);
+          else store.setOAuthState(s.partner, 'oauth-secret');
+        }
+        store.reset();
+        account.id = after;
+        const stored = JSON.stringify({ ...sessionStorage, ...localStorage });
+        const fresh = make({}, account).store;
+        return (
+          SECRETS.every((secret) => !stored.includes(secret)) &&
+          PARTNER_IDS.every(
+            (p) =>
+              store.get(p).user === null &&
+              store.get(p).accessToken === null &&
+              store.get(p).refreshToken === null &&
+              fresh.get(p).user === null &&
+              store.takeOAuthState(p) === null &&
+              !store.pushEnabled(p),
+          )
+        );
+      }),
+    );
   });
 });
