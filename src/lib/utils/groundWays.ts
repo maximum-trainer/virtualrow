@@ -176,8 +176,8 @@ const courseCells = (course: readonly Point[], reach: number) => {
   };
 };
 
-/** `points` with no step longer than `step`, so a long straight can be cut where it leaves the reach. */
-const dense = (points: readonly Point[], step: number): Point[] =>
+/** `points` with no step longer than `step`, so a long straight can be cut or bent part of the way along. */
+export const densified = (points: readonly Point[], step: number): Point[] =>
   points.flatMap((p, i): Point[] => {
     const next = points[i + 1];
     if (!next) return [p];
@@ -223,7 +223,7 @@ export const groundWaysAlong = (
     }
     let run: Point[] = [];
     let near = Infinity;
-    for (const p of dense(points, 20)) {
+    for (const p of densified(points, 20)) {
       const d = nearness(p[0], p[1]);
       if (d <= reach) {
         run.push(p);

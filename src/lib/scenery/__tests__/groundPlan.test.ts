@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { boxDistance, boxIndex, boxPatch, linePatches, patchBox, type GroundPatch, type PatchKind } from '../groundPatches';
-import { BANK_CLEAR_M, BAY_M, BENCH_REACH_M, FURNITURE_REACH_M, parkedCars, planGround, wallPoint, type GroundHouse, type GroundPlanInput } from '../groundPlan';
+import { BAY_M, parkedCars } from '../ground/carParks';
+import { wallPoint } from '../ground/geometry';
+import { BANK_CLEAR_M } from '../ground/site';
+import type { GroundHouse, GroundPlanInput } from '../ground/types';
+import { BENCH_REACH_M, FURNITURE_REACH_M } from '../ground/wayFurniture';
+import { groundPlanSteps } from '../groundPlan';
+import { runSteps } from '../../utils/steps';
 import { housesOfModels, housesOfSpecs, isGroundPlant, isTallVerge, keptClear, mownVerge, TRODDEN_REACH_M, propModel, CAR_IDS, useOfModel } from '../routeGround';
 import { packWay } from '../../utils/groundWays';
 import { STREET_STYLES } from '../streetStyles';
@@ -10,7 +16,7 @@ import { WALK_M } from '../groundPatches';
 const HALF = 20;
 /** A river due east, 40 m wide: its right bank is at z > 20. */
 const plan = (over: Partial<GroundPlanInput> = {}) =>
-  planGround({
+  runSteps(groundPlanSteps({
     course: [[0, 0], [1000, 0], [2000, 0]],
     lengthM: 2000,
     halfWidthAt: () => HALF,
@@ -19,7 +25,7 @@ const plan = (over: Partial<GroundPlanInput> = {}) =>
     bankAt: () => ({ kind: 'soft', land: 'town' }),
     options: { grounds: true, ways: true, trails: true },
     ...over,
-  });
+  }));
 const home = (x: number, z: number, over: Partial<GroundHouse> = {}): GroundHouse => ({ x, z, yaw: 0, halfAlong: 5, halfAcross: 4, use: 'home', ...over });
 const at = (patches: readonly GroundPatch[], x: number, z: number): PatchKind[] =>
   patches.filter((p) => boxDistance(patchBox(p), x, z) < 0).map((p) => p.kind);
@@ -45,11 +51,25 @@ describe('ground patches', () => {
   it('finds what a full search finds', () => {
     const coordinate = fc.double({ min: -200, max: 200, noNaN: true });
     const box = fc.record({ x: coordinate, z: coordinate, yaw: fc.double({ min: -3, max: 3, noNaN: true }), halfAlong: fc.double({ min: 0.5, max: 60, noNaN: true }), halfAcross: fc.double({ min: 0.5, max: 10, noNaN: true }) });
-    fc.assert(fc.property(fc.array(box, { maxLength: 12 }), coordinate, coordinate, fc.double({ min: 0, max: 24, noNaN: true }), (boxes, x, z, margin) => {
+    fc.assert(fc.property(fc.array(box, { maxLength: 12 }), coordinate, coordinate, fc.double({ min: 0, max: 120, noNaN: true }), (boxes, x, z, margin) => {
       const index = boxIndex<number>();
       boxes.forEach((b, i) => index.add(b, i));
       expect(index.hit(x, z, margin) !== null).toBe(boxes.some((b) => boxDistance(b, x, z) < margin));
+      expect(index.near(x, z, margin)).toEqual(boxes.flatMap((b, i) => (boxDistance(b, x, z) < margin ? [i] : [])));
     }));
+  });
+});
+
+describe('the plan in stages', () => {
+  it('pauses between the ways, the grounds and the trails, so none holds the page for all of them', () => {
+    const steps = (options: GroundPlanInput['options']) => {
+      const run = groundPlanSteps({ course: [[0, 0], [1000, 0]], lengthM: 1000, halfWidthAt: () => HALF, houses: [], ways: [], bankAt: () => ({ kind: 'soft', land: 'park' }), options });
+      let n = 0;
+      while (run.next().done !== true) n += 1;
+      return n;
+    };
+    expect(steps({ grounds: false, ways: false, trails: false })).toBe(0);
+    expect(steps({ grounds: true, ways: true, trails: true, furniture: true })).toBeGreaterThanOrEqual(4);
   });
 });
 
