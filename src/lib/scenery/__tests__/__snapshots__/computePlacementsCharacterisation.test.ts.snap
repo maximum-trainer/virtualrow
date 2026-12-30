@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`computePlacements — characterisation > gives the recorded placements on every scenario 1`] = `
+"straight-5km basic left off: 10f2e9a7a62f4c71 n=475
+straight-5km basic left on: 32cbec874ead5f20 n=1141
+straight-5km basic left no-kit-trees: 063d99f0252a6305 n=438
+straight-5km basic right off: 81fa008bd6950a3a n=571
+straight-5km basic right on: 24052e1cabb51202 n=1082
+straight-5km basic right no-kit-trees: f13b150633b71b91 n=534
+straight-5km medium left off: d9d73a241d1342b3 n=531
+straight-5km medium left on: 04e82bc8ed85ae6f n=1197
+straight-5km medium left no-kit-trees: b5fc23d447b233db n=469
+straight-5km medium right off: 54a6da1fc86bd5ee n=627
+straight-5km medium right on: 868954de15a23351 n=1138
+straight-5km medium right no-kit-trees: a924eb58dd460329 n=565
+straight-5km extra-high left off: 32d873368e554bd3 n=610
+straight-5km extra-high left on: ea8349006ddd4ecb n=1276
+straight-5km extra-high left no-kit-trees: 6a7debcc2de5166c n=511
+straight-5km extra-high right off: 3ce1e4474c69760e n=706
+straight-5km extra-high right on: 8538137326c77835 n=1217
+straight-5km extra-high right no-kit-trees: 777dad13e5259fc0 n=607
+bent-2km-hills basic left off: 10a85c84d868fa16 n=215
+bent-2km-hills basic left on: c67a6c10273e2e10 n=544
+bent-2km-hills basic left no-kit-trees: a7aa65848790630d n=197
+bent-2km-hills basic right off: e43654b900e6ce0f n=252
+bent-2km-hills basic right on: 121c921721c2340c n=544
+bent-2km-hills basic right no-kit-trees: 54f66210e999d148 n=234
+bent-2km-hills medium left off: f4a171d69d9c5742 n=241
+bent-2km-hills medium left on: 3344a2e50b65b84c n=570
+bent-2km-hills medium left no-kit-trees: e97567461e7aea8d n=212
+bent-2km-hills medium right off: d68ae070764cca07 n=278
+bent-2km-hills medium right on: c14b2e434e1ef6aa n=570
+bent-2km-hills medium right no-kit-trees: 7aee418930d18046 n=249
+bent-2km-hills extra-high left off: facc7e0004bd6b16 n=280
+bent-2km-hills extra-high left on: 702ef62f1ad9cced n=609
+bent-2km-hills extra-high left no-kit-trees: 5f230e90a039aa71 n=233
+bent-2km-hills extra-high right off: 0f8fe4f78c961790 n=317
+bent-2km-hills extra-high right on: be6ca64191342df3 n=609
+bent-2km-hills extra-high right no-kit-trees: 507e84f5ae98ce1f n=270
+no-curve 0.2 left: fd8a84448a9484f6 n=7
+no-curve 0.2 right: 23ff340524ecbcc3 n=7
+no-curve 0.7 left: adf7a0e39533154d n=23
+no-curve 0.7 right: 0dcacd43dba87b5c n=23
+no-curve 1 left: 8adcb67947c2efb0 n=33
+no-curve 1 right: 4a74443eb75d4e2f n=33"
+`;
