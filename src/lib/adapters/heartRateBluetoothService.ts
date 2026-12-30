@@ -1,5 +1,8 @@
 // Heart Rate BLE integration leveraging standard Heart Rate Service (0x180D)
 // Characteristic: Heart Rate Measurement (0x2A37)
+import { parseHeartRateMeasurement } from './heartRateMeasurement';
+import { connectedDevice, readDeviceInformation } from './bleDeviceInformation';
+import { isConnectedDevice, type ConnectedDevice } from '../domain/deviceRecords';
 import type { HeartRateSample } from '../types/index';
 import {
   BleUnsupportedError,
@@ -81,6 +84,11 @@ export class HeartRateBluetoothService {
       recordBleConnectSuccess({ role: 'hr', elapsedMs: performance.now() - startedAt });
       rememberBleDevice('hr', this.device);
       this.emit('connected', { name: this.device.name });
+      // #1714 FR10 — the strap's maker and model for the FIT device_info.
+      const named = this.device.name ?? undefined;
+      void readDeviceInformation(this.server).then((info) =>
+        this.emit('device-info', connectedDevice('heart-rate', undefined, named, info)),
+      );
       return true;
     } catch (err) {
       if (silent) return false;
@@ -115,31 +123,16 @@ export class HeartRateBluetoothService {
   private handleHRNotification(event: Event) {
     const char = event.target as unknown as BluetoothRemoteGATTCharacteristic;
     if (!char.value) return;
-    const bpm = this.parseHeartRate(char.value);
-    if (bpm !== undefined) {
+    const measurement = parseHeartRateMeasurement(char.value);
+    if (measurement) {
+      const { bpm, rrIntervals, energyExpended } = measurement;
       const sample: HeartRateSample = { bpm, timestamp: new Date() };
+      if (rrIntervals.length > 0) sample.rrIntervals = rrIntervals;
+      if (energyExpended !== undefined) sample.energyExpended = energyExpended;
       this.samples.push(sample);
       if (this.samples.length > 1200) this.samples.shift(); // limit ~20min if 1s updates
       this.emit('heartRate', sample);
     }
-  }
-
-  // Parse Heart Rate Measurement characteristic per Bluetooth spec
-  private parseHeartRate(data: DataView): number | undefined {
-    if (data.byteLength < 2) return undefined;
-    const flags = data.getUint8(0);
-    const hrValueFormatUINT16 = (flags & 0x01) === 0x01;
-    let offset = 1;
-    let hr: number;
-    if (hrValueFormatUINT16) {
-      if (data.byteLength < 3) return undefined;
-      hr = data.getUint16(offset, true);
-      offset += 2;
-    } else {
-      hr = data.getUint8(offset);
-      offset += 1;
-    }
-    return hr;
   }
 
   getSamples(): HeartRateSample[] {
@@ -180,7 +173,17 @@ export class HeartRateBluetoothService {
     if (idx > -1) list.splice(idx, 1);
   }
 
+  /** #1714 FR10 — what the connected device said about itself, or null. */
+  private deviceInfo: ConnectedDevice | null = null;
+
+  /** #1714 FR10 — the connected device's details, for the session's FIT device_info. */
+  getDeviceInfo(): ConnectedDevice | null {
+    return this.deviceInfo;
+  }
+
   private emit(event: string, payload: unknown) {
+    if (event === 'device-info') this.deviceInfo = isConnectedDevice(payload) ? payload : null;
+    if (event === 'disconnected') this.deviceInfo = null;
     const list = this.listeners.get(event) || [];
     list.forEach((l) => {
       try { l(payload); } catch {/* ignore listener errors */}

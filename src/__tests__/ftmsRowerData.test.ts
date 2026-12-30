@@ -18,9 +18,29 @@ describe('parseRowerDataFrame', () => {
     expect(parseRowerDataFrame(frame(0x0001, []))).toEqual({});
   });
 
-  it('skips the fields it does not use and reads the ones after them', () => {
-    // More Data, Average Stroke Rate (skipped), Total Distance 0x010203.
-    expect(parseRowerDataFrame(frame(0x0007, [99, 0x03, 0x02, 0x01]))).toEqual({ distance: 0x010203 });
+  it('reads every optional field in wire order (#1714 FR2)', () => {
+    // More Data, Average Stroke Rate 99 half-spm, Total Distance 0x010203.
+    expect(parseRowerDataFrame(frame(0x0007, [99, 0x03, 0x02, 0x01]))).toEqual({
+      averageStrokeRate: 49.5,
+      distance: 0x010203,
+    });
+    // Average Power 0x0040, Resistance 0x0080, Energy 0x0100 (kcal, kcal/h,
+    // kcal/min), MET 0x0400 (0.1), Remaining Time 0x1000.
+    const flags = 0x0001 | 0x0040 | 0x0080 | 0x0100 | 0x0400 | 0x1000;
+    const bytes = [0xc8, 0x00, 0x05, 0x00, 0x2a, 0x00, 0x58, 0x02, 0x0a, 0x5f, 0x2c, 0x01];
+    expect(parseRowerDataFrame(frame(flags, bytes))).toEqual({
+      averagePower: 200,
+      resistanceLevel: 5,
+      calories: 42,
+      energyPerHour: 600,
+      energyPerMinute: 10,
+      metabolicEquivalent: 9.5,
+      remainingTime: 300,
+    });
+  });
+
+  it('leaves out energy rates the rower marks "not available" (#1714 FR2)', () => {
+    expect(parseRowerDataFrame(frame(0x0101, [7, 0, 0xff, 0xff, 0xff]))).toEqual({ calories: 7 });
   });
 
   it('refuses a frame cut short before a field its flags promise', () => {

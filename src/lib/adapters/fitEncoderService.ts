@@ -11,7 +11,11 @@
  * chunk.
  *
  * Message order is the one intervals.icu expects of an activity file:
- *   fileId → event(timer start) → record… → event(timer stop) → lap… → session → activity
+ *   fileId → device_info… → event(timer start) → developer declarations →
+ *   record… → hrv… → event(timer stop) → lap… → session → activity
+ *
+ * #1714: records are the 1 Hz samples and one record per stroke, in time
+ * order; laps come from the PM5's own split records when it sent them.
  *
  * The `route` the acceptance criteria name is not a parameter: R1 already
  * projects each sample onto the route polyline, so a sample carries its own
@@ -28,6 +32,17 @@ import {
   storedCurveValue,
   type RecordCurve,
 } from './fitForceCurves';
+import {
+  HRV_PER_MESSAGE,
+  deviceInfoRows,
+  hrvChunks,
+  pm5Laps,
+  recordTimeline,
+  splitSeconds,
+  windowTotals,
+  type DeviceInfoRow,
+  type WindowTotals,
+} from './fitRowingData';
 
 /** Seconds between the Unix epoch and the FIT epoch, 1989-12-31T00:00:00Z. */
 export const FIT_EPOCH_OFFSET_SECONDS = 631065600;
@@ -37,6 +52,8 @@ const SEMICIRCLES_PER_DEGREE = 2 ** 31 / 180;
 /** Global message numbers, from the FIT profile. */
 const MESG = {
   fileId: 0,
+  deviceInfo: 23,
+  hrv: 78,
   session: 18,
   lap: 19,
   record: 20,
@@ -279,33 +296,38 @@ function withoutEmptyFields(fields: FieldSpec[], rows: Row[]): { fields: FieldSp
   };
 }
 
+
+// ── Records (#1714 FR6–FR8) ─────────────────────────────────────────────────
+
 /**
- * Developer-field numbers on the record message. Stable within a FIT file
- * (bound by field_description); readers key off the field_name string, so the
- * actual integer doesn't matter as long as it's unique per developer_data_id.
- * Centralised so `buildFieldDescriptions` and `buildRecords` can't drift.
+ * Our own developer fields (developer data index 0). Readers key off the
+ * field_name, so a number only has to stay unique on index 0. 0–5 carried the
+ * drive mechanics on 1 Hz records before #1714; those now go on the stroke
+ * records as the RITA standard's fields (FR7: where RITA defines a field, use
+ * RITA's), so 0–5 are retired and never reused.
  */
-const RECORD_DEV_FIELD = {
-  driveLength: 0,       // mm (uint16)
-  driveTime: 1,         // ms (uint16)
-  strokeRecoveryTime: 2,// ms (uint16)
-  peakDriveForce: 3,    // N  (uint16)
-  averageDriveForce: 4, // N  (uint16)
-  workPerStroke: 5,     // J  (uint16)
-  // 6 is the session's drag_factor (SESSION_DEV_FIELD).
+const DEV_FIELD = {
+  // 6 is the session's drag_factor.
+  dragFactor: 6,
   // #1109 D2 — curve shape, on records that carry a RITA curve only.
   rectangleIndex: 7,    // % (uint8)
   peakPosition: 8,      // % of the drive (uint8)
   catchGradient: 9,     // % of the drive (uint8)
   finishPlateau: 10,    // % of the drive (uint8)
+  // #1714 FR7 — no FIT or RITA field for these.
+  calorieBurnRate: 11,  // kcal/h on a stroke record (uint16)
+  recoveryHeartRate: 12,// bpm, session (uint8): the PM5's heart rate a minute after the row
+  ergMachineType: 13,   // session (uint8): the PM5's machine type, 0 = RowErg
+  restTime: 14,         // s, session (uint32, scale 1000)
+  restDistance: 15,     // m, session (uint16)
 } as const;
 
 /** #1109 D2 — the four shape measures beside each RITA curve, as whole per cent. */
 const SHAPE_DEV_FIELDS: DevFieldSpec[] = [
-  { num: RECORD_DEV_FIELD.rectangleIndex, devDataIndex: 0, type: BASE.uint8, scale: 100 },
-  { num: RECORD_DEV_FIELD.peakPosition, devDataIndex: 0, type: BASE.uint8, scale: 100 },
-  { num: RECORD_DEV_FIELD.catchGradient, devDataIndex: 0, type: BASE.uint8, scale: 100 },
-  { num: RECORD_DEV_FIELD.finishPlateau, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: DEV_FIELD.rectangleIndex, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: DEV_FIELD.peakPosition, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: DEV_FIELD.catchGradient, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: DEV_FIELD.finishPlateau, devDataIndex: 0, type: BASE.uint8, scale: 100 },
 ];
 
 function shapeRow(placed: RecordCurve): DevRow {
@@ -313,22 +335,49 @@ function shapeRow(placed: RecordCurve): DevRow {
   return [s?.rectangleIndex, s?.peakPosition, s?.catchGradient, s?.finishPlateau];
 }
 
-const RECORD_DEV_FIELDS: DevFieldSpec[] = [
-  { num: RECORD_DEV_FIELD.driveLength, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
-  { num: RECORD_DEV_FIELD.driveTime, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
-  { num: RECORD_DEV_FIELD.strokeRecoveryTime, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
-  { num: RECORD_DEV_FIELD.peakDriveForce, devDataIndex: 0, type: BASE.uint16 },
-  { num: RECORD_DEV_FIELD.averageDriveForce, devDataIndex: 0, type: BASE.uint16 },
-  { num: RECORD_DEV_FIELD.workPerStroke, devDataIndex: 0, type: BASE.uint16 },
+/** Developer data index of the RITA rowing standard's fields; ours are index 0. */
+const RITA_DEV_INDEX = 1;
+
+/**
+ * The RITA per-stroke fields, in the order a stroke's values are listed.
+ * Units per the standard: mm, ms, N with scale 10, J.
+ */
+const RITA_STROKE_FIELDS: DevFieldSpec[] = [
+  { num: RITA_FIELD.driveLength, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, scale: 1000 },
+  { num: RITA_FIELD.strokeDriveTime, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, scale: 1000 },
+  { num: RITA_FIELD.dragFactor, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16 },
+  { num: RITA_FIELD.strokeRecoveryTime, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, scale: 1000 },
+  { num: RITA_FIELD.averageDriveForce, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, scale: CURVE_SCALE },
+  { num: RITA_FIELD.peakDriveForce, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, scale: CURVE_SCALE },
+  { num: RITA_FIELD.strokeWork, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16 },
+];
+
+/** On stroke records only: the stroke's milliseconds past the record's whole second. */
+const TIMESTAMP_MS_FIELD: DevFieldSpec = { num: RITA_FIELD.timestampMs, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16 };
+const CALORIE_BURN_FIELD: DevFieldSpec = { num: DEV_FIELD.calorieBurnRate, devDataIndex: 0, type: BASE.uint16 };
+
+/** Native record fields, FIT profile numbers (checked against @garmin/fitsdk's Profile). */
+const RECORD_FIELDS: FieldSpec[] = [
+  { num: 253, type: BASE.uint32 },             // timestamp
+  { num: 0, type: BASE.sint32 },               // positionLat
+  { num: 1, type: BASE.sint32 },               // positionLong
+  { num: 5, type: BASE.uint32, scale: 100 },   // distance
+  { num: 3, type: BASE.uint8 },                // heartRate
+  { num: 4, type: BASE.uint8 },                // cadence
+  { num: 7, type: BASE.uint16 },               // power
+  { num: 6, type: BASE.uint16, scale: 1000 },  // speed
+  { num: 10, type: BASE.uint8 },               // resistance — #1714 FR6, FTMS level
+  { num: 19, type: BASE.uint32 },              // totalCycles — strokes so far
+  { num: 33, type: BASE.uint16 },              // calories — kcal so far
+  { num: 87, type: BASE.uint16, scale: 100 },  // cycleLength16 — metres this stroke
 ];
 
 /**
- * Keep only developer fields some row actually carries, so a session rowed on
- * an FTMS rower (which never delivers drive-mechanics) does not describe six
- * empty dev columns on every record. Mirrors `withoutEmptyFields` for normal
- * fields.
+ * Keep only developer fields some row actually carries, so a row on an FTMS
+ * rower (no drive mechanics) does not describe empty columns. Mirrors
+ * `withoutEmptyFields` for native fields.
  */
-function withoutEmptyDevFields(fields: DevFieldSpec[], rows: Row[]): { fields: DevFieldSpec[]; rows: Row[] } {
+function withoutEmptyDevFields(fields: DevFieldSpec[], rows: DevRow[]): { fields: DevFieldSpec[]; rows: DevRow[] } {
   const kept = fields
     .map((field, i) => ({ field, i }))
     .filter(({ i }) => rows.some((row) => row[i] !== undefined));
@@ -362,109 +411,187 @@ function ritaCurveRow(placed: RecordCurve): DevRow {
   ];
 }
 
+/** One kind of record on the timeline: its fields, its rows, and where they go. */
+interface RecordGroup {
+  fields: FieldSpec[];
+  devFields: DevFieldSpec[];
+  rows: Row[];
+  devRows: DevRow[];
+  /** Index into the timeline of each row. */
+  at: number[];
+}
+
 interface BuiltRecords {
-  set: MessageSet;
-  devRows: Row[];
-  /** Curves by record index; empty when the session carries none. */
+  samples: RecordGroup;
+  strokes: RecordGroup;
+  /** Curves by timeline index. */
   curves: Map<number, RecordCurve>;
   /** Points per curve in this file (every curve shares the array size). */
   pointCount: number;
+  /** Timeline length. */
+  count: number;
+}
+
+/** The drive mechanics a stroke or a pre-#1714 sample carries, in RITA_STROKE_FIELDS order. */
+function mechanics(m: {
+  driveLength?: number | undefined;
+  driveTime?: number | undefined;
+  dragFactor?: number | undefined;
+  recoveryTime?: number | undefined;
+  averageForce?: number | undefined;
+  peakForce?: number | undefined;
+  work?: number | undefined;
+}): DevRow {
+  return [m.driveLength, m.driveTime, m.dragFactor, m.recoveryTime, m.averageForce, m.peakForce, m.work];
+}
+
+function group(fields: FieldSpec[], devFields: DevFieldSpec[], rows: Row[], devRows: DevRow[], at: number[]): RecordGroup {
+  const native = withoutEmptyFields(fields, rows);
+  const dev = withoutEmptyDevFields(devFields, devRows);
+  return { fields: native.fields, devFields: dev.fields, rows: native.rows, devRows: dev.rows, at };
 }
 
 /**
- * Write the records. Without curves this is one message set. With curves,
- * records carrying one use a second local message type whose definition adds
- * the RITA curve fields, so the other records do not carry an empty array.
+ * The record timeline (#1714 FR8, D1 decided 2026-12-30: option a): a
+ * record every second from the 1 Hz samples, and a record for every stroke
+ * at its own time with its mechanics. A row saved before #1714 has no
+ * strokes; its mechanics stay on the 1 Hz records, as the RITA fields.
+ */
+function buildRecords(session: WorkoutSession, startTime: Date): BuiltRecords {
+  const strokes = session.strokes ?? [];
+  const timeline = recordTimeline(session.samples, strokes);
+  const fromSamples = strokes.length === 0;
+  const startMs = startTime.getTime();
+  const sampleRows: Row[] = [];
+  const sampleDev: DevRow[] = [];
+  const sampleAt: number[] = [];
+  const strokeRows: Row[] = [];
+  const strokeDev: DevRow[] = [];
+  const strokeAt: number[] = [];
+  // Records placeForceCurves can read drive length and time from.
+  const curveTargets: ActivitySample[] = [];
+  const curveTargetAt: number[] = [];
+  timeline.forEach((entry, index) => {
+    if (entry.kind === 'sample') {
+      const s = entry.sample;
+      sampleRows.push([
+        toFitTimestamp(new Date(startMs + s.t * 1000)),
+        toSemicircles(s.lat),
+        toSemicircles(s.lng),
+        s.distance,
+        s.heartRate,
+        s.cadence,
+        s.power,
+        speedFromPace(s.pace),
+        s.resistanceLevel,
+        s.strokeCount,
+        s.calories,
+        undefined,
+      ]);
+      sampleDev.push(fromSamples
+        ? mechanics({
+          driveLength: s.driveLength,
+          driveTime: s.driveTime,
+          recoveryTime: s.strokeRecoveryTime,
+          averageForce: s.averageDriveForce,
+          peakForce: s.peakDriveForce,
+          work: s.workPerStroke,
+        })
+        : []);
+      sampleAt.push(index);
+      if (fromSamples) {
+        curveTargets.push(s);
+        curveTargetAt.push(index);
+      }
+      return;
+    }
+    const k = entry.stroke;
+    const { whole, ms } = splitSeconds(k.t);
+    strokeRows.push([
+      toFitTimestamp(new Date(startMs + whole * 1000)),
+      undefined,
+      undefined,
+      k.d,
+      k.heartRate,
+      k.spm,
+      k.power,
+      speedFromPace(k.pace),
+      k.resistance,
+      k.count,
+      undefined,
+      k.strokeDistance,
+    ]);
+    strokeDev.push([ms, ...mechanics(k), k.caloriesPerHour]);
+    strokeAt.push(index);
+    curveTargets.push({ t: k.t, distance: k.d, driveLength: k.driveLength, driveTime: k.driveTime });
+    curveTargetAt.push(index);
+  });
+  const placed = placeForceCurves(curveTargets, session.forceCurves ?? [], fromSamples ? 'first-after' : 'nearest');
+  return {
+    samples: group(RECORD_FIELDS, fromSamples ? RITA_STROKE_FIELDS : [], sampleRows, sampleDev, sampleAt),
+    strokes: group(RECORD_FIELDS, [TIMESTAMP_MS_FIELD, ...RITA_STROKE_FIELDS, CALORIE_BURN_FIELD], strokeRows, strokeDev, strokeAt),
+    curves: new Map(placed.map((p) => [curveTargetAt[p.recordIndex] ?? -1, p])),
+    pointCount: placed[0]?.curve.length ?? 0,
+    count: timeline.length,
+  };
+}
+
+/** Every developer field the records use, curve fields included. */
+function recordDevFields(built: BuiltRecords): DevFieldSpec[] {
+  const all = [...built.samples.devFields, ...built.strokes.devFields];
+  if (built.curves.size > 0) all.push(...SHAPE_DEV_FIELDS, ...ritaCurveFields(built.pointCount));
+  return all;
+}
+
+/**
+ * Write the timeline. Each kind of record has its own local message type —
+ * 0 a 1 Hz record, 1 a stroke record, 2 and 3 the same carrying a curve — so
+ * no record carries another kind's empty columns.
  */
 function writeRecords(writer: ByteWriter, built: BuiltRecords): void {
-  if (built.curves.size === 0) {
-    writeMessageSet(writer, built.set, built.devRows);
-    return;
+  const curveFields = [...SHAPE_DEV_FIELDS, ...ritaCurveFields(built.pointCount)];
+  const kinds = [built.samples, built.strokes].map((g, local) => ({
+    g,
+    local,
+    plain: { globalNum: MESG.record, fields: g.fields, devFields: g.devFields },
+    curved: { globalNum: MESG.record, fields: g.fields, devFields: [...g.devFields, ...curveFields] },
+  }));
+  const where = new Map<number, { kind: (typeof kinds)[number]; row: number }>();
+  for (const kind of kinds) {
+    if (kind.g.rows.length === 0) continue;
+    writeDefinition(writer, kind.local, kind.plain);
+    if (built.curves.size > 0) writeDefinition(writer, kind.local + 2, kind.curved);
+    kind.g.at.forEach((index, row) => where.set(index, { kind, row }));
   }
-  const curveSet = {
-    fields: built.set.fields,
-    devFields: [...(built.set.devFields ?? []), ...SHAPE_DEV_FIELDS, ...ritaCurveFields(built.pointCount)],
-  };
-  writeDefinition(writer, 0, built.set);
-  writeDefinition(writer, 1, { globalNum: MESG.record, ...curveSet });
-  built.set.rows.forEach((row, i) => {
-    const placed = built.curves.get(i);
-    const own: DevRow = built.set.devFields ? (built.devRows[i] ?? []) : [];
+  for (let index = 0; index < built.count; index++) {
+    const spot = where.get(index);
+    if (!spot) continue;
+    const { kind, row } = spot;
+    const own = kind.g.devRows[row] ?? [];
+    const placed = built.curves.get(index);
     if (placed) {
-      writeData(writer, 1, curveSet, row, [...own, ...shapeRow(placed), ...ritaCurveRow(placed)]);
+      writeData(writer, kind.local + 2, kind.curved, kind.g.rows[row] ?? [], [...own, ...shapeRow(placed), ...ritaCurveRow(placed)]);
     } else {
-      writeData(writer, 0, built.set, row, own);
+      writeData(writer, kind.local, kind.plain, kind.g.rows[row] ?? [], own);
     }
-  });
+  }
 }
 
-function buildRecords(
-  samples: ActivitySample[],
-  startTime: Date,
-  forceCurves: WorkoutSession['forceCurves'] = [],
-): BuiltRecords {
-  const fields: FieldSpec[] = [
-    { num: 253, type: BASE.uint32 },             // timestamp
-    { num: 0, type: BASE.sint32 },               // positionLat
-    { num: 1, type: BASE.sint32 },               // positionLong
-    { num: 5, type: BASE.uint32, scale: 100 },   // distance
-    { num: 3, type: BASE.uint8 },                // heartRate
-    { num: 4, type: BASE.uint8 },                // cadence
-    { num: 7, type: BASE.uint16 },               // power
-    { num: 6, type: BASE.uint16, scale: 1000 },  // speed
-  ];
-  const rows: Row[] = samples.map((sample) => [
-    toFitTimestamp(new Date(startTime.getTime() + sample.t * 1000)),
-    toSemicircles(sample.lat),
-    toSemicircles(sample.lng),
-    sample.distance,
-    sample.heartRate,
-    sample.cadence,
-    sample.power,
-    speedFromPace(sample.pace),
-  ]);
-  const devRowsFull: Row[] = samples.map((sample) => [
-    sample.driveLength,
-    sample.driveTime,
-    sample.strokeRecoveryTime,
-    sample.peakDriveForce,
-    sample.averageDriveForce,
-    sample.workPerStroke,
-  ]);
-  const { fields: devFields, rows: devRows } = withoutEmptyDevFields(RECORD_DEV_FIELDS, devRowsFull);
-  const { fields: keptFields, rows: keptRows } = withoutEmptyFields(fields, rows);
-  const set: MessageSet = {
-    globalNum: MESG.record,
-    fields: keptFields,
-    rows: keptRows,
-    devFields: devFields.length > 0 ? devFields : undefined,
-  };
-  const placed = placeForceCurves(samples, forceCurves);
-  return {
-    set,
-    devRows,
-    curves: new Map(placed.map((p) => [p.recordIndex, p])),
-    pointCount: placed[0]?.curve.length ?? 0,
-  };
-}
+// ── Developer field declarations ────────────────────────────────────────────
 
 /**
- * The two header messages intervals.icu and every other FIT reader need
- * before a developer field appears in a record definition: one
- * developer_data_id per index, then one field_description per dev field.
+ * The header messages every FIT reader needs before a developer field
+ * appears in a definition: one developer_data_id per index, then one
+ * field_description per field.
  *
- * `application_id` is an opaque 16-byte handle the reader uses to
- * distinguish our dev fields from another app's with the same field number.
- * The value is arbitrary; it just has to be stable across every file we
- * emit so a reader that caches field metadata does not re-learn it.
+ * `application_id` is an opaque 16-byte handle the reader uses to tell our
+ * dev fields from another app's with the same number. It just has to be
+ * stable across every file we emit.
  */
 const APPLICATION_ID = [
   // "VROWVIRTUALROWR1" — static ASCII, 16 bytes.
   0x56, 0x52, 0x4f, 0x57, 0x56, 0x49, 0x52, 0x54, 0x55, 0x41, 0x4c, 0x52, 0x4f, 0x57, 0x52, 0x31,
 ] as const;
-
-/** Developer data index of the RITA rowing standard's fields; ours are index 0. */
-const RITA_DEV_INDEX = 1;
 
 /**
  * One developer_data_id message. `application_id` is profile field 1 (it
@@ -492,18 +619,62 @@ function writeDeveloperDataId(
 }
 
 /**
- * field_description messages for the RITA curve fields, on developer data
- * index 1. Unlike ours these declare a scale (profile field 6), which the
- * standard requires for the curve (N × 10).
+ * One field_description: what a reader shows for a developer field. Names
+ * drive how intervals.icu labels its streams, so they are short and stable;
+ * RITA's are the standard's own names. `scale` is declared for readers; the
+ * value on the wire is already scaled.
  */
-const RITA_DESCRIPTIONS: Array<{ fieldNum: number; baseType: BaseType; name: string; units: string; scale?: number }> = [
-  { fieldNum: RITA_FIELD.handleForceCurve, baseType: BASE.uint16, name: 'HandleForceCurve', units: 'N', scale: CURVE_SCALE },
-  { fieldNum: RITA_FIELD.abscissaType, baseType: BASE.uint8, name: 'InstrokeAbscissaType', units: '' },
-  { fieldNum: RITA_FIELD.sampleInterval, baseType: BASE.uint16, name: 'InstrokeSampleInterval', units: '' },
-  { fieldNum: RITA_FIELD.pointCount, baseType: BASE.uint8, name: 'InstrokePointCount', units: '' },
+interface DevFieldDescription {
+  devDataIndex: number;
+  fieldNum: number;
+  baseType: BaseType;
+  name: string;
+  units: string;
+  scale?: number;
+}
+
+const DEV_DESCRIPTIONS: DevFieldDescription[] = [
+  { devDataIndex: 0, fieldNum: DEV_FIELD.dragFactor, baseType: BASE.uint8, name: 'drag_factor', units: '' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.rectangleIndex, baseType: BASE.uint8, name: 'rectangle_index', units: '%' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.peakPosition, baseType: BASE.uint8, name: 'peak_position', units: '%' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.catchGradient, baseType: BASE.uint8, name: 'catch_gradient', units: '%' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.finishPlateau, baseType: BASE.uint8, name: 'finish_plateau', units: '%' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.calorieBurnRate, baseType: BASE.uint16, name: 'calorie_burn_rate', units: 'kcal/h' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.recoveryHeartRate, baseType: BASE.uint8, name: 'recovery_heart_rate', units: 'bpm' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.ergMachineType, baseType: BASE.uint8, name: 'erg_machine_type', units: '' },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.restTime, baseType: BASE.uint32, name: 'rest_time', units: 's', scale: 1000 },
+  { devDataIndex: 0, fieldNum: DEV_FIELD.restDistance, baseType: BASE.uint16, name: 'rest_distance', units: 'm' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.driveLength, baseType: BASE.uint16, name: 'DriveLength', units: 'mm' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.strokeDriveTime, baseType: BASE.uint16, name: 'StrokeDriveTime', units: 'ms' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.dragFactor, baseType: BASE.uint16, name: 'DragFactor', units: '' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.strokeRecoveryTime, baseType: BASE.uint16, name: 'StrokeRecoveryTime', units: 'ms' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.averageDriveForce, baseType: BASE.uint16, name: 'AverageDriveForce', units: 'N', scale: CURVE_SCALE },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.peakDriveForce, baseType: BASE.uint16, name: 'PeakDriveForce', units: 'N', scale: CURVE_SCALE },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.strokeWork, baseType: BASE.uint16, name: 'StrokeWork', units: 'J' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.timestampMs, baseType: BASE.uint16, name: 'TimestampMs', units: 'ms' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.handleForceCurve, baseType: BASE.uint16, name: 'HandleForceCurve', units: 'N', scale: CURVE_SCALE },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.abscissaType, baseType: BASE.uint8, name: 'InstrokeAbscissaType', units: '' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.sampleInterval, baseType: BASE.uint16, name: 'InstrokeSampleInterval', units: '' },
+  { devDataIndex: RITA_DEV_INDEX, fieldNum: RITA_FIELD.pointCount, baseType: BASE.uint8, name: 'InstrokePointCount', units: '' },
 ];
 
-function writeRitaFieldDescriptions(writer: ByteWriter): void {
+/** Encode a text string as a null-terminated fixed-length byte array. */
+function encodeFitString(text: string, size: number): number[] {
+  const bytes = new Array<number>(size).fill(0);
+  for (let i = 0; i < Math.min(text.length, size - 1); i++) bytes[i] = text.charCodeAt(i) & 0xff;
+  return bytes;
+}
+
+/** developer_data_id and field_description for every developer field used. */
+function writeDeveloperDeclarations(writer: ByteWriter, used: readonly DevFieldSpec[]): void {
+  const key = (index: number, num: number): string => `${index}:${num}`;
+  const usedKeys = new Set(used.map((d) => key(d.devDataIndex, d.num)));
+  const descriptions = DEV_DESCRIPTIONS.filter((d) => usedKeys.has(key(d.devDataIndex, d.fieldNum)));
+  if (descriptions.length === 0) return;
+  if (descriptions.some((d) => d.devDataIndex === 0)) writeDeveloperDataId(writer);
+  if (descriptions.some((d) => d.devDataIndex === RITA_DEV_INDEX)) {
+    writeDeveloperDataId(writer, RITA_APPLICATION_ID, RITA_DEV_INDEX, RITA_PROTOCOL_VERSION);
+  }
   const NAME_LEN = 24;
   const UNITS_LEN = 16;
   writer.push(0x40, 0x00, 0x00);
@@ -515,103 +686,18 @@ function writeRitaFieldDescriptions(writer: ByteWriter): void {
   writer.push(3, NAME_LEN, 0x07);       // field_name: string
   writer.push(6, 1, 0x02);              // scale: uint8
   writer.push(8, UNITS_LEN, 0x07);      // units: string
-  for (const description of RITA_DESCRIPTIONS) {
+  for (const d of descriptions) {
     writer.push(0x00);
-    writer.push(RITA_DEV_INDEX);
-    writer.push(description.fieldNum);
-    writer.push(description.baseType.id);
-    writer.push(...encodeFitString(description.name, NAME_LEN));
-    writer.push(description.scale ?? BASE.uint8.invalid);
-    writer.push(...encodeFitString(description.units, UNITS_LEN));
+    writer.push(d.devDataIndex);
+    writer.push(d.fieldNum);
+    writer.push(d.baseType.id);
+    writer.push(...encodeFitString(d.name, NAME_LEN));
+    writer.push(d.scale ?? BASE.uint8.invalid);
+    writer.push(...encodeFitString(d.units, UNITS_LEN));
   }
 }
 
-/**
- * One field_description per record-level developer field. Field names drive
- * how intervals.icu labels columns on the raw-data page — keep them short
- * and specific. Units are shown next to values where the UI supports them.
- */
-interface DevFieldDescription {
-  fieldNum: number;
-  baseType: BaseType;
-  name: string;
-  units: string;
-}
-
-const RECORD_DEV_DESCRIPTIONS: DevFieldDescription[] = [
-  { fieldNum: RECORD_DEV_FIELD.driveLength, baseType: BASE.uint16, name: 'drive_length', units: 'm' },
-  { fieldNum: RECORD_DEV_FIELD.driveTime, baseType: BASE.uint16, name: 'drive_time', units: 's' },
-  { fieldNum: RECORD_DEV_FIELD.strokeRecoveryTime, baseType: BASE.uint16, name: 'stroke_recovery_time', units: 's' },
-  { fieldNum: RECORD_DEV_FIELD.peakDriveForce, baseType: BASE.uint16, name: 'peak_drive_force', units: 'N' },
-  { fieldNum: RECORD_DEV_FIELD.averageDriveForce, baseType: BASE.uint16, name: 'average_drive_force', units: 'N' },
-  { fieldNum: RECORD_DEV_FIELD.workPerStroke, baseType: BASE.uint16, name: 'work_per_stroke', units: 'J' },
-  { fieldNum: RECORD_DEV_FIELD.rectangleIndex, baseType: BASE.uint8, name: 'rectangle_index', units: '%' },
-  { fieldNum: RECORD_DEV_FIELD.peakPosition, baseType: BASE.uint8, name: 'peak_position', units: '%' },
-  { fieldNum: RECORD_DEV_FIELD.catchGradient, baseType: BASE.uint8, name: 'catch_gradient', units: '%' },
-  { fieldNum: RECORD_DEV_FIELD.finishPlateau, baseType: BASE.uint8, name: 'finish_plateau', units: '%' },
-];
-
-/**
- * Developer fields on the session message (#999 FR3 follow-up). Drag factor
- * is one dimensionless uint8 per row, delivered by the PM5 end-of-workout
- * summary. It shares `developer_data_index` 0 with the record-level dev
- * fields, so its number must not collide with any in `RECORD_DEV_FIELD`.
- */
-const SESSION_DEV_FIELD = {
-  dragFactor: 6,
-} as const;
-
-const SESSION_DEV_FIELDS: DevFieldSpec[] = [
-  { num: SESSION_DEV_FIELD.dragFactor, devDataIndex: 0, type: BASE.uint8 },
-];
-
-const SESSION_DEV_DESCRIPTIONS: DevFieldDescription[] = [
-  { fieldNum: SESSION_DEV_FIELD.dragFactor, baseType: BASE.uint8, name: 'drag_factor', units: '' },
-];
-
-/** Encode a text string as a null-terminated fixed-length byte array. */
-function encodeFitString(text: string, size: number): number[] {
-  const bytes = new Array<number>(size).fill(0);
-  for (let i = 0; i < Math.min(text.length, size - 1); i++) bytes[i] = text.charCodeAt(i) & 0xff;
-  return bytes;
-}
-
-function writeFieldDescriptions(writer: ByteWriter, descriptions: DevFieldDescription[]): void {
-  if (descriptions.length === 0) return;
-  const NAME_LEN = 24;
-  const UNITS_LEN = 16;
-  // One definition, reused for every description row (same local type 0).
-  writer.push(0x40, 0x00, 0x00);
-  writer.pushInt(MESG.fieldDescription, 2);
-  writer.push(5);
-  writer.push(0, 1, 0x02);              // developer_data_index: uint8
-  writer.push(1, 1, 0x02);              // field_definition_number: uint8
-  writer.push(2, 1, 0x02);              // fit_base_type_id: uint8
-  writer.push(3, NAME_LEN, 0x07);       // field_name: string
-  writer.push(8, UNITS_LEN, 0x07);      // units: string
-  for (const description of descriptions) {
-    writer.push(0x00);
-    writer.push(0);                      // developer_data_index 0
-    writer.push(description.fieldNum);
-    writer.push(description.baseType.id);
-    writer.push(...encodeFitString(description.name, NAME_LEN));
-    writer.push(...encodeFitString(description.units, UNITS_LEN));
-  }
-}
-
-/** What one lap covers: a 500 m split, or the whole row when none was reached. */
-interface Lap {
-  endTime: Date;
-  elapsedSeconds: number;
-  distance: number;
-  pace?: number | undefined;
-  power?: number | undefined;
-  heartRate?: number | undefined;
-  /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
-  totalStrokes?: number | undefined;
-  /** #1125 FR4 — `active` or `rest` on a structured-workout lap; absent on 500 m splits. */
-  intensity?: 'active' | 'rest' | undefined;
-}
+// ── Laps ────────────────────────────────────────────────────────────────────
 
 /**
  * Strokes taken between times `fromT` and `toT`, read from the sampler's
@@ -664,27 +750,55 @@ function timeWeightedMean(
   return weightedSum / totalWeight;
 }
 
+/** What one lap covers, as the lap message carries it. */
+interface Lap {
+  startT: number;
+  endT: number;
+  distance: number;
+  pace?: number | undefined;
+  power?: number | undefined;
+  heartRate?: number | undefined;
+  /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
+  totalStrokes?: number | undefined;
+  /** Every lap says active or rest (#1125 FR4; the RITA standard requires it, #1714). */
+  intensity: 'active' | 'rest';
+  /** #1714 FR6 — native lap totals. */
+  totals: WindowTotals;
+  cadence?: number | undefined;
+  calories?: number | undefined;
+}
+
 /**
- * Laps on a row (#1125 FR1–FR4):
+ * Laps on a row:
  *
- * - Split times are already interpolated (workoutService), so two laps never
- *   share a timestamp when a reading jumps multiple splits.
- * - The tail past the last boundary is kept as a final partial lap when
- *   it is ≥ 1 m (FR2).
- * - Lap pace comes from the lap's own distance/time; power and heart rate
- *   are time-weighted averages over the lap's samples (FR3). Split-level
- *   snapshots fall back in when the activity stream has no samples.
- * - A structured workout with recorded `intervalBoundaries` exports one
- *   lap per segment with `intensity` = active or rest (FR4). Otherwise
- *   laps are the 500 m splits as today.
+ * - #1714 FR9 (D2 decided 2026-12-30: option a): the PM5's own split
+ *   records when it sent any, work and rest laps at the PM5's times.
+ * - A structured workout with recorded `intervalBoundaries`: one lap per
+ *   segment, active or rest (#1125 FR4).
+ * - A race: the paddle up, the race, the row after it (#1410 FR5).
+ * - Otherwise the 500 m splits, the tail past the last kept as a partial
+ *   lap when it is ≥ 1 m (#1125 FR2).
+ *
+ * Lap pace is the lap's own distance over time; power and heart rate are
+ * time-weighted averages over its samples (#1125 FR3).
  */
 function buildLaps(session: WorkoutSession): Lap[] {
+  const fromPm5 = pm5Laps(session);
+  if (fromPm5.length > 0) {
+    return fromPm5.map((l) => {
+      const lap = makeLap(session, l.start, l.end, l.distance, l.intensity);
+      lap.pace = l.pace ?? lap.pace;
+      lap.power = l.power ?? lap.power;
+      lap.heartRate = l.heartRate ?? lap.heartRate;
+      lap.cadence = l.cadence ?? lap.cadence;
+      lap.calories = l.calories ?? lap.calories;
+      return lap;
+    });
+  }
   const useIntervals =
     !!session.structuredWorkoutId &&
     !!session.intervalBoundaries &&
     session.intervalBoundaries.length > 0;
-  // #1410 (RR-13) FR5 — a race is a lap of its own: the paddle up before it,
-  // the race itself, and the row after it.
   const race = !useIntervals && session.race && session.race.endSeconds > session.race.startSeconds ? session.race : null;
   const boundaries: Array<{ time: number; distance: number; intensity?: 'active' | 'rest'; snap?: Split }> = useIntervals
     ? session.intervalBoundaries!.map((b) => ({ time: b.time, distance: b.distance, intensity: b.intensity }))
@@ -696,22 +810,18 @@ function buildLaps(session: WorkoutSession): Lap[] {
       : session.splits.map((s) => ({ time: s.time, distance: s.distance, snap: s }));
 
   if (boundaries.length === 0) {
-    return [{
-      endTime: session.endTime ?? new Date(session.startTime.getTime() + session.duration * 1000),
-      elapsedSeconds: session.duration,
-      distance: session.distance,
-      pace: session.averagePace || undefined,
-      heartRate: session.heartRateAvg,
-      totalStrokes: strokesBetween(session.samples, -1, session.duration),
-    }];
+    const whole = makeLap(session, -1, session.duration, session.distance, 'active');
+    whole.startT = 0;
+    whole.pace = session.averagePace || undefined;
+    whole.heartRate = session.heartRateAvg;
+    return [whole];
   }
 
   const laps: Lap[] = [];
   let previousTime = 0;
   let previousDistance = 0;
   for (const b of boundaries) {
-    const lap = makeLap(session, previousTime, b.time, b.distance - previousDistance);
-    lap.intensity = b.intensity;
+    const lap = makeLap(session, previousTime, b.time, b.distance - previousDistance, b.intensity ?? 'active');
     if (b.snap) {
       if (lap.heartRate === undefined) lap.heartRate = b.snap.heartRate;
       if (lap.power === undefined) lap.power = b.snap.power;
@@ -723,7 +833,7 @@ function buildLaps(session: WorkoutSession): Lap[] {
   const tailDistance = session.distance - previousDistance;
   const tailSeconds = session.duration - previousTime;
   if (tailDistance >= 1 && tailSeconds > 0) {
-    laps.push(makeLap(session, previousTime, session.duration, tailDistance));
+    laps.push(makeLap(session, previousTime, session.duration, tailDistance, 'active'));
   }
   return laps;
 }
@@ -733,30 +843,35 @@ function makeLap(
   fromT: number,
   toT: number,
   distance: number,
+  intensity: 'active' | 'rest',
 ): Lap {
   const elapsedSeconds = toT - fromT;
   // Lap pace is the lap's own average: distance rowed divided by time taken,
-  // scaled to seconds per 500 m. Matches the `averagePace` formula for the
-  // session (workoutService #1122 FR2) and is what the PM5 reports per
-  // split. Power and HR are time-weighted means of their 1 Hz samples
-  // (#1125 FR3), which an instantaneous-snapshot approach can miss by a
-  // whole lap-length.
+  // scaled to seconds per 500 m, as the PM5 reports per split.
   const pace =
     distance > 0 && elapsedSeconds > 0
       ? Math.round(((elapsedSeconds * 500) / distance) * 10) / 10
       : undefined;
   const avgPower = timeWeightedMean(session.samples, fromT, toT, (s) => s.power);
   const avgHr = timeWeightedMean(session.samples, fromT, toT, (s) => s.heartRate);
+  const totals = windowTotals(session, fromT, toT, distance);
   return {
-    endTime: new Date(session.startTime.getTime() + toT * 1000),
-    elapsedSeconds,
+    startT: fromT,
+    endT: toT,
     distance,
     pace,
     power: avgPower !== undefined ? Math.round(avgPower) : undefined,
     heartRate: avgHr !== undefined ? Math.round(avgHr) : undefined,
-    totalStrokes: strokesBetween(session.samples, fromT, toT),
+    totalStrokes: totals.strokes ?? strokesBetween(session.samples, fromT, toT),
+    intensity,
+    totals,
+    cadence: totals.averageCadence,
+    calories: totals.calories,
   };
 }
+
+/** FIT intensity enum (lap field 23): active=0, rest=1. */
+const INTENSITY = { active: 0, rest: 1 } as const;
 
 function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
   const fields: FieldSpec[] = [
@@ -775,22 +890,27 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
     { num: 25, type: BASE.enum },                 // sport
     { num: 39, type: BASE.enum },                 // subSport
     { num: 23, type: BASE.enum },                 // intensity — #1125 FR4
+    // #1714 FR6 — native totals.
+    { num: 11, type: BASE.uint16 },               // totalCalories
+    { num: 16, type: BASE.uint8 },                // maxHeartRate
+    { num: 63, type: BASE.uint8 },                // minHeartRate
+    { num: 17, type: BASE.uint8 },                // avgCadence
+    { num: 18, type: BASE.uint8 },                // maxCadence
+    { num: 20, type: BASE.uint16 },               // maxPower
+    { num: 41, type: BASE.uint32 },               // totalWork, J
+    { num: 37, type: BASE.uint16, scale: 100 },   // avgStrokeDistance, m
   ];
-
-  // FIT intensity enum (lap_mesg, field 23): active=0, rest=1, warmup=2, cooldown=3.
-  const INTENSITY_ACTIVE = 0;
-  const INTENSITY_REST = 1;
-
-  let lapStart = startTime;
+  const startMs = startTime.getTime();
   const rows: Row[] = laps.map((lap, index) => {
-    const row: Row = [
+    const seconds = lap.endT - lap.startT;
+    return [
       index,
-      toFitTimestamp(lap.endTime),
-      toFitTimestamp(lapStart),
+      toFitTimestamp(new Date(startMs + lap.endT * 1000)),
+      toFitTimestamp(new Date(startMs + lap.startT * 1000)),
       EVENT_LAP,
       EVENT_TYPE_STOP,
-      lap.elapsedSeconds,
-      lap.elapsedSeconds,
+      seconds,
+      seconds,
       lap.distance,
       speedFromPace(lap.pace),
       lap.heartRate,
@@ -798,75 +918,171 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
       lap.totalStrokes,
       SPORT_ROWING,
       SUB_SPORT_INDOOR_ROWING,
-      lap.intensity === 'active'
-        ? INTENSITY_ACTIVE
-        : lap.intensity === 'rest'
-          ? INTENSITY_REST
-          : undefined,
+      INTENSITY[lap.intensity],
+      lap.calories,
+      lap.totals.maxHeartRate,
+      lap.totals.minHeartRate,
+      lap.cadence,
+      lap.totals.maxCadence,
+      lap.totals.maxPower,
+      lap.totals.totalWork,
+      lap.totals.averageStrokeDistance,
     ];
-    lapStart = lap.endTime;
-    return row;
   });
   return { globalNum: MESG.lap, ...withoutEmptyFields(fields, rows) };
 }
+
+// ── Session ─────────────────────────────────────────────────────────────────
 
 function buildSessionMessage(
   session: WorkoutSession,
   start: Date,
   end: Date,
   lapCount: number,
-): { set: MessageSet; devRows: Row[] } {
-  const totalStrokes = strokesBetween(session.samples, -1, session.duration);
-  const hasDragFactor = session.dragFactor !== undefined;
+): { set: MessageSet; devRows: DevRow[] } {
+  const totals = windowTotals(session, -1, Number.POSITIVE_INFINITY, session.distance);
+  const totalStrokes = totals.strokes ?? strokesBetween(session.samples, -1, session.duration);
+  const summary = session.deviceSummary;
+  // 0x003A's interval rest time is the rest per interval, not the total.
+  const restTime = sumOf(session.deviceSplits?.map((s) => s.restTime));
+  const restDistance = summary?.totalRestDistance
+    ?? sumOf(session.deviceSplits?.map((s) => s.restDistance));
+  const devAll: DevFieldSpec[] = [
+    { num: DEV_FIELD.dragFactor, devDataIndex: 0, type: BASE.uint8 },
+    { num: DEV_FIELD.recoveryHeartRate, devDataIndex: 0, type: BASE.uint8 },
+    { num: DEV_FIELD.ergMachineType, devDataIndex: 0, type: BASE.uint8 },
+    { num: DEV_FIELD.restTime, devDataIndex: 0, type: BASE.uint32, scale: 1000 },
+    { num: DEV_FIELD.restDistance, devDataIndex: 0, type: BASE.uint16 },
+  ];
+  const recovery = summary?.recoveryHeartRate;
+  const dev = withoutEmptyDevFields(devAll, [[
+    session.dragFactor,
+    recovery !== undefined && recovery > 0 && recovery < 255 ? recovery : undefined,
+    summary?.ergMachineType,
+    restTime !== undefined && restTime > 0 ? restTime : undefined,
+    restDistance !== undefined && restDistance > 0 ? restDistance : undefined,
+  ]]);
+  const fields: FieldSpec[] = [
+    { num: 254, type: BASE.uint16 },              // messageIndex
+    { num: 253, type: BASE.uint32 },              // timestamp
+    { num: 2, type: BASE.uint32 },                // startTime
+    { num: 0, type: BASE.enum },                  // event
+    { num: 1, type: BASE.enum },                  // eventType
+    { num: 5, type: BASE.enum },                  // sport
+    { num: 6, type: BASE.enum },                  // subSport
+    { num: 7, type: BASE.uint32, scale: 1000 },   // totalElapsedTime
+    { num: 8, type: BASE.uint32, scale: 1000 },   // totalTimerTime
+    { num: 9, type: BASE.uint32, scale: 100 },    // totalDistance
+    { num: 10, type: BASE.uint32 },               // totalStrokes
+    { num: 11, type: BASE.uint16 },               // totalCalories
+    { num: 14, type: BASE.uint16, scale: 1000 },  // avgSpeed
+    { num: 16, type: BASE.uint8 },                // avgHeartRate
+    { num: 17, type: BASE.uint8 },                // maxHeartRate
+    { num: 18, type: BASE.uint8 },                // avgCadence
+    { num: 20, type: BASE.uint16 },               // avgPower
+    { num: 25, type: BASE.uint16 },               // firstLapIndex
+    { num: 26, type: BASE.uint16 },               // numLaps
+    // #1714 FR6 — native totals.
+    { num: 64, type: BASE.uint8 },                // minHeartRate
+    { num: 19, type: BASE.uint8 },                // maxCadence
+    { num: 21, type: BASE.uint16 },               // maxPower
+    { num: 48, type: BASE.uint32 },               // totalWork, J
+    { num: 42, type: BASE.uint16, scale: 100 },   // avgStrokeDistance, m
+  ];
+  const row: Row = [
+    0,
+    toFitTimestamp(end),
+    toFitTimestamp(start),
+    EVENT_SESSION,
+    EVENT_TYPE_STOP,
+    SPORT_ROWING,
+    SUB_SPORT_INDOOR_ROWING,
+    session.duration,
+    session.duration,
+    session.distance,
+    totalStrokes,
+    session.calories || undefined,
+    speedFromPace(session.averagePace || undefined),
+    session.heartRateAvg,
+    session.heartRateMax,
+    averageOf(session.samples, (sample) => sample.cadence),
+    averageOf(session.samples, (sample) => sample.power),
+    0,
+    lapCount,
+    totals.minHeartRate,
+    totals.maxCadence,
+    totals.maxPower,
+    totals.totalWork,
+    totalStrokes && session.distance > 0 ? session.distance / totalStrokes : undefined,
+  ];
+  // The first nineteen fields are always written, as before #1714.
+  const extra = withoutEmptyFields(fields.slice(19), [row.slice(19)]);
   const set: MessageSet = {
     globalNum: MESG.session,
-    fields: [
-      { num: 254, type: BASE.uint16 },              // messageIndex
-      { num: 253, type: BASE.uint32 },              // timestamp
-      { num: 2, type: BASE.uint32 },                // startTime
-      { num: 0, type: BASE.enum },                  // event
-      { num: 1, type: BASE.enum },                  // eventType
-      { num: 5, type: BASE.enum },                  // sport
-      { num: 6, type: BASE.enum },                  // subSport
-      { num: 7, type: BASE.uint32, scale: 1000 },   // totalElapsedTime
-      { num: 8, type: BASE.uint32, scale: 1000 },   // totalTimerTime
-      { num: 9, type: BASE.uint32, scale: 100 },    // totalDistance
-      { num: 10, type: BASE.uint32 },               // totalStrokes
-      { num: 11, type: BASE.uint16 },               // totalCalories
-      { num: 14, type: BASE.uint16, scale: 1000 },  // avgSpeed
-      { num: 16, type: BASE.uint8 },                // avgHeartRate
-      { num: 17, type: BASE.uint8 },                // maxHeartRate
-      { num: 18, type: BASE.uint8 },                // avgCadence
-      { num: 20, type: BASE.uint16 },               // avgPower
-      { num: 25, type: BASE.uint16 },               // firstLapIndex
-      { num: 26, type: BASE.uint16 },               // numLaps
-    ],
-    rows: [[
-      0,
-      toFitTimestamp(end),
-      toFitTimestamp(start),
-      EVENT_SESSION,
-      EVENT_TYPE_STOP,
-      SPORT_ROWING,
-      SUB_SPORT_INDOOR_ROWING,
-      session.duration,
-      session.duration,
-      session.distance,
-      totalStrokes,
-      session.calories || undefined,
-      speedFromPace(session.averagePace || undefined),
-      session.heartRateAvg,
-      session.heartRateMax,
-      averageOf(session.samples, (sample) => sample.cadence),
-      averageOf(session.samples, (sample) => sample.power),
-      0,
-      lapCount,
-    ]],
-    devFields: hasDragFactor ? SESSION_DEV_FIELDS : undefined,
+    fields: [...fields.slice(0, 19), ...extra.fields],
+    rows: [[...row.slice(0, 19), ...(extra.rows[0] ?? [])]],
+    devFields: dev.fields.length > 0 ? dev.fields : undefined,
   };
-  const devRows: Row[] = hasDragFactor ? [[session.dragFactor]] : [];
-  return { set, devRows };
+  return { set, devRows: dev.fields.length > 0 ? dev.rows : [] };
 }
+
+function sumOf(values: ReadonlyArray<number | undefined> | undefined): number | undefined {
+  const real = (values ?? []).filter((v): v is number => v !== undefined && Number.isFinite(v));
+  return real.length > 0 ? real.reduce((a, b) => a + b, 0) : undefined;
+}
+
+// ── device_info and hrv (#1714 FR10) ────────────────────────────────────────
+
+const DEVICE_NAME_LEN = 32;
+
+/**
+ * One device_info per device: the app as creator, then the rower and strap.
+ * Strings make the definition's size fixed per file, so every row shares one.
+ */
+function writeDeviceInfo(writer: ByteWriter, rows: readonly DeviceInfoRow[], at: Date): void {
+  writer.push(0x40, 0x00, 0x00);
+  writer.pushInt(MESG.deviceInfo, 2);
+  writer.push(9);
+  writer.push(253, 4, BASE.uint32.id);           // timestamp
+  writer.push(0, 1, BASE.uint8.id);              // device_index
+  writer.push(1, 1, BASE.uint8.id);              // device_type (ble_device_type when BLE)
+  writer.push(2, 2, BASE.uint16.id);             // manufacturer
+  writer.push(3, 4, BASE.uint32z.id);            // serial_number
+  writer.push(4, 2, BASE.uint16.id);             // product
+  writer.push(25, 1, BASE.enum.id);              // source_type
+  writer.push(27, DEVICE_NAME_LEN, 0x07);        // product_name
+  writer.push(19, DEVICE_NAME_LEN, 0x07);        // descriptor
+  const ts = toFitTimestamp(at);
+  for (const r of rows) {
+    writer.push(0x00);
+    writer.pushInt(ts, 4);
+    writer.push(r.deviceIndex);
+    writer.push(r.deviceType ?? BASE.uint8.invalid);
+    writer.pushInt(r.manufacturer, 2);
+    writer.pushInt(r.serialNumber ?? BASE.uint32z.invalid, 4);
+    writer.pushInt(r.product ?? BASE.uint16.invalid, 2);
+    writer.push(r.sourceType);
+    writer.push(...encodeFitString(r.productName, DEVICE_NAME_LEN));
+    writer.push(...encodeFitString(r.descriptor ?? '', DEVICE_NAME_LEN));
+  }
+}
+
+/** The strap's RR intervals as hrv messages, five seconds-valued intervals each. */
+function writeHrv(writer: ByteWriter, chunks: ReadonlyArray<ReadonlyArray<number | undefined>>): void {
+  if (chunks.length === 0) return;
+  writer.push(0x40, 0x00, 0x00);
+  writer.pushInt(MESG.hrv, 2);
+  writer.push(1);
+  writer.push(0, 2 * HRV_PER_MESSAGE, BASE.uint16.id); // time: uint16[5], s, scale 1000
+  for (const chunk of chunks) {
+    writer.push(0x00);
+    for (const seconds of chunk) {
+      writer.pushInt(seconds === undefined ? BASE.uint16.invalid : Math.round(seconds * 1000), 2);
+    }
+  }
+}
+
+// ── The file ────────────────────────────────────────────────────────────────
 
 /**
  * Encode a completed session as a binary FIT Activity file.
@@ -901,6 +1117,8 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
     ]],
   });
 
+  writeDeviceInfo(body, deviceInfoRows(session.devices), start);
+
   const timerEventFields: FieldSpec[] = [
     { num: 253, type: BASE.uint32 },  // timestamp
     { num: 0, type: BASE.enum },      // event
@@ -913,31 +1131,19 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
   });
 
   // Build records and the session message up front so their developer-field
-  // descriptions can be declared before either is written. FIT readers reject
-  // a data message that references a developer field they have not yet seen
-  // a field_description for, so all descriptions — record-level and
-  // session-level — go in one block right after the file's first timer event.
-  const records = session.samples.length > 0 ? buildRecords(session.samples, start, session.forceCurves) : null;
+  // descriptions can be declared before either is written: FIT readers
+  // reject a data message that references a developer field they have not
+  // yet seen a field_description for.
+  const hasRecords = session.samples.length > 0 || (session.strokes?.length ?? 0) > 0;
+  const records = hasRecords ? buildRecords(session, start) : null;
   const sessionBuilt = buildSessionMessage(session, start, end, laps.length);
-  const recordDevNums = new Set((records?.set.devFields ?? []).map((d) => d.num));
-  if (records && records.curves.size > 0) for (const d of SHAPE_DEV_FIELDS) recordDevNums.add(d.num);
-  const sessionDevNums = new Set((sessionBuilt.set.devFields ?? []).map((d) => d.num));
-  const descriptions = [
-    ...RECORD_DEV_DESCRIPTIONS.filter((d) => recordDevNums.has(d.fieldNum)),
-    ...SESSION_DEV_DESCRIPTIONS.filter((d) => sessionDevNums.has(d.fieldNum)),
-  ];
-  if (descriptions.length > 0) {
-    writeDeveloperDataId(body);
-    writeFieldDescriptions(body, descriptions);
-  }
-  if (records && records.curves.size > 0) {
-    writeDeveloperDataId(body, RITA_APPLICATION_ID, RITA_DEV_INDEX, RITA_PROTOCOL_VERSION);
-    writeRitaFieldDescriptions(body);
-  }
+  writeDeveloperDeclarations(body, [
+    ...(records ? recordDevFields(records) : []),
+    ...(sessionBuilt.set.devFields ?? []),
+  ]);
 
-  if (records) {
-    writeRecords(body, records);
-  }
+  if (records) writeRecords(body, records);
+  writeHrv(body, hrvChunks(session.rrIntervals));
 
   writeMessageSet(body, {
     globalNum: MESG.event,

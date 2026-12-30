@@ -14,8 +14,9 @@
 
 import type { WorkoutSession } from '../types/index';
 import { meanShape } from '../domain/forceCurveTechnique';
+import { buildC2Detail, type C2Detail } from './c2LogbookDetail';
 
-export interface C2PushPayload {
+export interface C2PushPayload extends C2Detail {
   type: 'rower';
   /** `YYYY-MM-DD HH:MM:SS` — Logbook's own format, not ISO 8601. */
   date: string;
@@ -48,7 +49,11 @@ export interface C2PushServiceDeps {
  * Convert a `WorkoutSession` into Logbook's row-result shape. Pure — unit-
  * tested without a network.
  */
-export function buildC2Payload(session: WorkoutSession, now: Date = new Date()): C2PushPayload {
+export function buildC2Payload(
+  session: WorkoutSession,
+  now: Date = new Date(),
+  { detail = true }: { detail?: boolean } = {},
+): C2PushPayload {
   const date = session.endTime ?? session.startTime ?? now;
   const strokeCount = extractStrokeCount(session);
   const payload: C2PushPayload = {
@@ -64,7 +69,8 @@ export function buildC2Payload(session: WorkoutSession, now: Date = new Date()):
   };
   if (typeof strokeCount === 'number' && strokeCount > 0) payload.stroke_count = strokeCount;
   if (typeof session.dragFactor === 'number') payload.drag_factor = Math.round(session.dragFactor);
-  return payload;
+  // #1714 FR13 — calories, heart rate, intervals or splits, rest and strokes.
+  return detail ? { ...payload, ...buildC2Detail(session) } : payload;
 }
 
 /**
@@ -103,12 +109,11 @@ export class C2PushService {
   async push(session: WorkoutSession, accessToken: string | null): Promise<C2PushResult> {
     if (!this.#deps.apiBaseUrl) return { status: 'error', message: 'Worker not configured' };
     if (!accessToken) return { status: 'not-linked' };
-    const payload = buildC2Payload(session, this.#deps.now?.() ?? new Date());
+    const now = this.#deps.now?.() ?? new Date();
     const doFetch = this.#deps.fetch ?? fetch;
     const url = `${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/users/me/results`;
-    let res: Response;
-    try {
-      res = await doFetch(url, {
+    const post = (payload: C2PushPayload) =>
+      doFetch(url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -117,6 +122,12 @@ export class C2PushService {
         },
         body: JSON.stringify(payload),
       });
+    let res: Response;
+    try {
+      res = await post(buildC2Payload(session, now));
+      // #1714 FR13 — a Logbook that refuses the detail still gets the row:
+      // the summary-only result is what it took before.
+      if (res.status === 400 || res.status === 422) res = await post(buildC2Payload(session, now, { detail: false }));
     } catch (err) {
       return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
     }
