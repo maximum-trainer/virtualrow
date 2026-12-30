@@ -52,7 +52,7 @@
       error = result.left.message;
       return;
     }
-    notice = `${result.right.name} is in your routes. Its scenery is being prepared: rows use live scenery until it is ready, usually within the hour.`;
+    notice = `${result.right.name} is in your routes. Its scenery is being prepared: it is usually ready within 30 to 40 minutes (at most about an hour), and rows use live scenery until then.`;
     onRouteImported(result.right);
   }
 </script>
