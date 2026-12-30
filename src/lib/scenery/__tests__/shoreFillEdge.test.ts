@@ -31,7 +31,8 @@ describe('shore-fill-edge wiring', () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const src = readFileSync(resolve(__dirname, '../../ui/sceneryRoute.ts'), 'utf8');
-    expect(src).toContain('const ids = shoreFillIds(shore, cat, options.shoreFillEdge === true).filter((id) => drawnIds.has(id));');
+    expect(src).toContain('const ids = shoreFillIds(shore, cat, fill.shoreFillEdge).filter((id) => fill.drawnIds.has(id));');
+    expect(src).toContain('shoreFillEdge: options.shoreFillEdge === true,');
   });
 
   it('lays the course out again when the flag turns on (the cache keys every option)', async () => {
