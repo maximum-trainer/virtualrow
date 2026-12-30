@@ -7,7 +7,7 @@ import { STREET_STYLES } from '../streetStyles';
 
 const STEPS = 40;
 const land = (code: string) => ({
-  stepMeters: 25, left: 's'.repeat(STEPS), right: 's'.repeat(STEPS), leftPath: '-'.repeat(STEPS), rightPath: '-'.repeat(STEPS), leftLand: code.repeat(STEPS), rightLand: code.repeat(STEPS),
+  stepMeters: 25, left: 's'.repeat(STEPS), right: 's'.repeat(STEPS), leftLand: code.repeat(STEPS), rightLand: code.repeat(STEPS),
 });
 const base: RouteGroundInput = {
   options: {}, course: [[0, 0], [1000, 0]], lengthM: 1000, halfWidthAt: () => 20, landSide: undefined, buildings: [],

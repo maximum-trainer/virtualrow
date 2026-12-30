@@ -4,7 +4,7 @@
  * the town is, a fingerpost where a path meets another way, signs by the
  * streets and at the car parks, and a line of poles along a country lane.
  */
-import { boxIndex, linePatches, patchBox, type BoxIndex, type Point } from '../groundPatches';
+import { boxIndex, linePatches, patchBox, type BoxIndex, type GroundPatch, type PatchKind, type Point } from '../groundPatches';
 import { yawAlong, yawFacing } from './geometry';
 import { ROLL } from './rolls';
 import { BANK_CLEAR_M, type GroundSite, type ShorePoint, type Walk } from './site';
@@ -22,6 +22,12 @@ const SIGN_APART_M = 110;
 const FINGERPOST_APART_M = 40;
 /** And this far from anything else that stands there. */
 const PROP_CLEAR_M = 1.2;
+/** What people walk and drive on: nothing stands on it. A pavement or a paved yard has room for a lamp. */
+const KEPT_FREE: readonly PatchKind[] = ['path', 'gravel', 'asphalt', 'road', 'lot'];
+const WAY_CLEAR_M = 0.15;
+/** A fingerpost stands this far off its path's edge, at the first of these many metres back from the end that is free. */
+const FINGERPOST_OFF_M = 0.8;
+const FINGERPOST_BACK_M = [1.5, 3, 5, 8] as const;
 /** A way is looked at for something to stand by it every this many metres. */
 const STATION_M = 10;
 
@@ -33,12 +39,14 @@ interface Placing {
   readonly street?: boolean;
 }
 
-/** Stands things on the site, each clear of the others and of the houses; tells whether it stood. */
-const standing = ({ shoreOf, houseIndex, props, roll }: GroundSite) => {
+/** Stands things on the site, each clear of the others, the houses and the ways; tells whether it stood. */
+const standing = ({ shoreOf, houseIndex, patches, props, roll }: GroundSite) => {
+  const ways = boxIndex<GroundPatch>();
+  for (const p of patches) if (KEPT_FREE.includes(p.kind)) ways.add(patchBox(p), p);
   const taken = boxIndex<GroundProp>();
   const ofKind = new Map<GroundProp['what'], BoxIndex<GroundProp>>();
   return ({ what, at: [x, z], yaw, apartM, street }: Placing): boolean => {
-    if (taken.hit(x, z, PROP_CLEAR_M) || ofKind.get(what)?.hit(x, z, apartM) || houseIndex.hit(x, z, 1.2)) return false;
+    if (taken.hit(x, z, PROP_CLEAR_M) || ofKind.get(what)?.hit(x, z, apartM) || houseIndex.hit(x, z, 1.2) || ways.hit(x, z, WAY_CLEAR_M)) return false;
     const { fromWater } = shoreOf(x, z);
     if (fromWater < BANK_CLEAR_M - 1 || fromWater > FURNITURE_REACH_M) return false;
     const prop: GroundProp = { what, x, z, yaw, pick: roll(x, z, ROLL.propPick), ...(street === true ? { street: true as const } : {}) };
@@ -89,10 +97,17 @@ export const furnishWays = (site: GroundSite): void => {
   const walkIndex = boxIndex<Walk>();
   for (const walk of walks) for (const p of linePatches('path', walk.points, walk.half)) walkIndex.add(patchBox(p), walk);
 
-  const fingerposts = (walk: Walk, first: Point): void => {
-    for (const [x, z] of [first, walk.points[walk.points.length - 1] ?? first]) {
-      if (walkIndex.hit(x, z, 0.8, walk) === null || roll(x, z, ROLL.fingerpost) >= 0.5) continue;
-      stand({ what: 'fingerpost', at: [x + walk.half + 1.6, z + walk.half + 0.8], yaw: roll(x, z, ROLL.fingerpostYaw) * Math.PI * 2, apartM: FINGERPOST_APART_M });
+  /** One beside the path, near each end that meets another way. */
+  const fingerposts = (walk: Walk): void => {
+    for (const [end, next] of [[walk.points[0], walk.points[1]], [walk.points.at(-1), walk.points.at(-2)]]) {
+      if (!end || !next || walkIndex.hit(end[0], end[1], 0.8, walk) === null || roll(end[0], end[1], ROLL.fingerpost) >= 0.5) continue;
+      const len = Math.hypot(next[0] - end[0], next[1] - end[1]) || 1;
+      const back: Point = [(next[0] - end[0]) / len, (next[1] - end[1]) / len];
+      const off = walk.half + FINGERPOST_OFF_M;
+      const yaw = roll(end[0], end[1], ROLL.fingerpostYaw) * Math.PI * 2;
+      FINGERPOST_BACK_M.filter((m) => m <= len)
+        .flatMap((m) => [off, -off].map((o): Point => [end[0] + back[0] * m - back[1] * o, end[1] + back[1] * m + back[0] * o]))
+        .some((at) => stand({ what: 'fingerpost', at, yaw, apartM: FINGERPOST_APART_M }));
     }
   };
 
@@ -125,13 +140,14 @@ export const furnishWays = (site: GroundSite): void => {
   for (const walk of walks) {
     const first = walk.points[0];
     if (!first) continue;
-    if (walk.path) fingerposts(walk, first);
+    if (walk.path) fingerposts(walk);
     for (const station of stationsOf(site, walk, roll(first[0], first[1], ROLL.walkPhase) * STATION_M)) furnishStation(walk, station);
   }
   for (const lot of lots) {
     const c = Math.cos(lot.yaw);
     const s = Math.sin(lot.yaw);
+    // At one end, or at the other where a way runs past the first.
     const u = lot.halfAlong + 0.8;
-    stand({ what: 'sign-parking', at: [lot.x + c * u, lot.z + s * u], yaw: yawFacing(c, s), apartM: 4 });
+    [1, -1].some((end) => stand({ what: 'sign-parking', at: [lot.x + c * u * end, lot.z + s * u * end], yaw: yawFacing(c * end, s * end), apartM: 4 }));
   }
 };

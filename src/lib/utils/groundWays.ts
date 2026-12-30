@@ -40,7 +40,7 @@ export interface GroundWay {
 export const WAYS_REACH_M = 110;
 /** A point this near the line between its neighbours says nothing, metres. */
 export const WAYS_TOLERANCE_M = 0.6;
-/** Most packed numbers kept for one course (about 30 kB of the cached entry's 128); the nearest ways stay. */
+/** Most packed numbers kept for one course; the nearest ways stay. About 30 kB of the cached entry's 128 (`packWays`). */
 export const WAYS_MAX_NUMBERS = 9000;
 
 const FOOT = new Set(['footway', 'path', 'pedestrian', 'steps', 'bridleway']);
@@ -149,6 +149,28 @@ export const wayPoints = (way: Pick<GroundWay, 'd'>): [number, number][] => {
   return out;
 };
 
+const SURFACES: readonly WaySurface[] = ['asphalt', 'setts', 'slabs', 'brick', 'concrete'];
+
+/**
+ * The ways as one line of text for the cached entry: `k h s f width:steps`
+ * each, digits for the kind, hard, a service way, and the surface (0 for
+ * none). As JSON objects their names took more room than their points.
+ */
+export const packWays = (ways: readonly GroundWay[]): string =>
+  ways.map((w) => `${GROUND_WAY_KINDS.indexOf(w.kind)}${w.hard ? 1 : 0}${w.service ? 1 : 0}${w.surface ? SURFACES.indexOf(w.surface) + 1 : 0}${w.widthM ?? ''}:${w.d.join(',')}`).join(';');
+
+/** What {@link packWays} packed; a way that does not read as one is left out. */
+export const unpackWays = (packed: string): GroundWay[] =>
+  packed.split(';').flatMap((text): GroundWay[] => {
+    const [head = '', steps = ''] = text.split(':');
+    const kind = GROUND_WAY_KINDS[Number(head[0])];
+    const d = steps.split(',').map(Number);
+    if (!kind || d.length < 4 || !d.every(Number.isFinite)) return [];
+    const surface = SURFACES[Number(head[3]) - 1];
+    const width = head.slice(4);
+    return [{ kind, hard: head[1] === '1', ...(surface ? { surface } : {}), ...(head[2] === '1' ? { service: true as const } : {}), ...(width === '' ? {} : { widthM: Number(width) }), d }];
+  });
+
 /** Course points in square cells of `reach`, to ask how near a point is without walking the course. */
 const courseCells = (course: readonly Point[], reach: number) => {
   const cells = new Map<string, Point[]>();
@@ -239,6 +261,11 @@ export const groundWaysAlong = (
   let numbers = 0;
   return kept
     .sort((a, b) => a.near - b.near)
-    .filter(({ way }) => (numbers += way.d.length) <= WAYS_MAX_NUMBERS)
+    .filter(({ way }) => {
+      // One too long to fit leaves room for the ones after it.
+      const fits = numbers + way.d.length <= WAYS_MAX_NUMBERS;
+      if (fits) numbers += way.d.length;
+      return fits;
+    })
     .map(({ way }) => way);
 };

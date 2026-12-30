@@ -122,7 +122,8 @@ describe('buildingSpecToKitInstance (#890 FR3)', () => {
       { x: 0, z: 0, halfWidth: 8, halfDepth: 4, height: 12, tagKind: 'residential', yaw: Math.PI / 6 },
       KIT_LOOKUP,
     );
-    expect(instance.rotationY).toBeCloseTo(Math.PI / 6, 6);
+    // The footprint's angle in (x, z); a turn about +Y goes the other way round.
+    expect(instance.rotationY).toBeCloseTo(-Math.PI / 6, 6);
   });
 });
 
@@ -257,13 +258,13 @@ describe('buildingSpecToKitInstance (osm-terraces)', () => {
     expect(assetId).toBe('d-osm-house-small-x3');
     expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
     expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
-    expect(instance.rotationY).toBe(0.25);
+    expect(instance.rotationY).toBe(-0.25);
   });
 
   it('turns the row a quarter where the footprint is long in depth', () => {
     const { assetId, instance } = buildingSpecToKitInstance({ ...long, halfWidth: 3, halfDepth: 10.5 }, KIT_LOOKUP, { terraces: true });
     expect(assetId).toBe('d-osm-house-small-x3');
-    expect(instance.rotationY).toBeCloseTo(0.25 + Math.PI / 2, 9);
+    expect(instance.rotationY).toBeCloseTo(-0.25 + Math.PI / 2, 9);
     expect(instance.scaleXZ[0]).toBeCloseTo(10.5 / (3.5 * 3), 6);
     expect(instance.scaleXZ[1]).toBeCloseTo(3 / 3, 6);
   });
@@ -295,12 +296,12 @@ describe('buildingSpecToKitInstances (osm-terraces, repeated kit buildings)', ()
     for (const i of instances) {
       // Each copy its share, and a little more so the walls meet (no crack of sky).
       expect(i.scaleXZ[0]).toBeCloseTo((30 / (10 * 3)) * REPEAT_OVERLAP, 6);
-      expect(i.rotationY).toBe(0.4);
+      expect(i.rotationY).toBe(-0.4);
       const dx = i.position[0] - 100;
       const dz = i.position[2] - 50;
-      // On the model's x axis as the engine turns it: (cos r, -sin r).
-      expect(dx * Math.sin(0.4) + dz * Math.cos(0.4)).toBeCloseTo(0, 9);
-      along.push(dx * Math.cos(0.4) - dz * Math.sin(0.4));
+      // On the footprint's long side, (cos yaw, sin yaw).
+      expect(-dx * Math.sin(0.4) + dz * Math.cos(0.4)).toBeCloseTo(0, 9);
+      along.push(dx * Math.cos(0.4) + dz * Math.sin(0.4));
     }
     expect(along.sort((a, b) => a - b).map((a) => Number(a.toFixed(6)))).toEqual([-20, 0, 20]);
   });

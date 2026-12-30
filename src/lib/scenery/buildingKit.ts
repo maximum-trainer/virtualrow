@@ -67,7 +67,7 @@ export interface BuildingSpec {
   profile?: BuildingProfile | undefined;
   /** OSM `building=*` tag value, when the spec was built from an OSM footprint. */
   tagKind?: string | undefined;
-  /** Yaw of the footprint's long axis (radians against +X). 0 for AABB facades. */
+  /** The footprint's long side as an angle in (x, z): (cos yaw, sin yaw). 0 for AABB facades. Not a turn about +Y, which goes the other way. */
   yaw?: number;
   /** Stable id for #846's palette variant pick; absent → centre-keyed. */
   id?: number;
@@ -278,7 +278,8 @@ export const buildingSpecToKitInstances = (
   );
   const regionPaint: [number, number] | null = regional && (regional.wall > 0 || regional.roofMul > 0) ? [regional.roofMul, regional.wall] : null;
   const endForEnd = varietyHash !== null && (varietyHash & 1) === 1;
-  const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0) + (endForEnd ? Math.PI : 0);
+  // `spec.yaw` is the long side's angle in (x, z); a turn about +Y takes +X to (cos r, -sin r).
+  const rotationY = -(spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0) + (endForEnd ? Math.PI : 0);
   // A built terrace is one model; a repeated kit building, one per cell.
   const along = built ? 1 : row.count;
   const deep = built ? 1 : row.rows;
