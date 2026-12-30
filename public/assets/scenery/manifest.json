@@ -1,5 +1,5 @@
 {
-  "totalBytes": 11973212,
+  "totalBytes": 11973132,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4842,8 +4842,8 @@
     },
     "f37-park-bench": {
       "path": "assets/scenery/tier-f/f37-park-bench.glb",
-      "bytes": 5864,
-      "triangles": 156,
+      "bytes": 5784,
+      "triangles": 148,
       "compressed": true,
       "footprint": {
         "minX": -0.825,
@@ -4854,12 +4854,12 @@
         "extentZ": 0.5125,
         "radius": 0.825,
         "centreX": 0,
-        "centreZ": 0.0062
+        "centreZ": 0.0063
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f37-park-bench.lod0_hq.glb",
-        "bytes": 5864,
-        "triangles": 156
+        "bytes": 5568,
+        "triangles": 148
       }
     },
     "f38-lamp-post": {

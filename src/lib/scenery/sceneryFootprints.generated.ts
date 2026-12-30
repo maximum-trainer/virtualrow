@@ -195,7 +195,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'f34-wire-stock-fence': { minX: -1.545, maxX: 1.545, minZ: -0.045, maxZ: 0.045, extentX: 3.09, extentZ: 0.09, radius: 1.545, centreX: 0, centreZ: 0 },
   'f35-hedgerow-section': { minX: -3, maxX: 3, minZ: -0.5999, maxZ: 0.5999, extentX: 6, extentZ: 1.1997, radius: 3, centreX: 0, centreZ: 0 },
   'f36-towpath-section': { minX: -4, maxX: 4, minZ: -1.5001, maxZ: 1.5001, extentX: 8, extentZ: 3.0002, radius: 4, centreX: 0, centreZ: 0 },
-  'f37-park-bench': { minX: -0.825, maxX: 0.825, minZ: -0.25, maxZ: 0.2625, extentX: 1.65, extentZ: 0.5125, radius: 0.825, centreX: 0, centreZ: 0.0062 },
+  'f37-park-bench': { minX: -0.825, maxX: 0.825, minZ: -0.25, maxZ: 0.2625, extentX: 1.65, extentZ: 0.5125, radius: 0.825, centreX: 0, centreZ: 0.0063 },
   'f38-lamp-post': { minX: -0.2124, maxX: 0.2124, minZ: -0.2124, maxZ: 0.2124, extentX: 0.4247, extentZ: 0.4247, radius: 0.2124, centreX: 0, centreZ: 0 },
   'f39-litter-bin': { minX: -0.242, maxX: 0.242, minZ: -0.242, maxZ: 0.242, extentX: 0.484, extentZ: 0.484, radius: 0.242, centreX: 0, centreZ: 0 },
   'f40-pylon-lattice': { minX: -7.08, maxX: 7.0799, minZ: -4.1986, maxZ: 4.1986, extentX: 14.1599, extentZ: 8.3972, radius: 7.0799, centreX: 0, centreZ: 0 },

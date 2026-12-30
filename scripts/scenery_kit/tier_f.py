@@ -261,27 +261,23 @@ def f33():
 
 def f37():
     parts=[]
+    # Each end: a side panel that carries the seat, and a post behind the
+    # backrest that carries its slats.
     ends=None
     for xo in (-800,800):
-        e=cq.Workplane("XY").box(50,500,400).translate((xo,0,200))
-        for yo in (-200,200):
-            leg=cq.Workplane("XY").box(50,50,400).translate((xo,yo,200))
-            e=e.union(leg)
+        e=cq.Workplane("XY").box(50,500,420).translate((xo,0,210))
+        e=e.union(cq.Workplane("XY").box(50,40,860).translate((xo,-242.5,430)))
         ends=e if ends is None else ends.union(e)
-    arms=None
-    for xo in (-800,800):
-        a=cq.Workplane("XY").box(50,500,40).translate((xo,0,840))
-        arms=a if arms is None else arms.union(a)
-    parts.append((ends.union(arms), BENCH_END))
+    parts.append((ends, BENCH_END))
     slats=None
     for i in range(5):
         s=cq.Workplane("XY").box(1600,60,25).translate((0,-200+i*100,430))
         slats=s if slats is None else slats.union(s)
     for i in range(4):
-        s=cq.Workplane("XY").box(1600,25,60).translate((0,-250,520+i*100))
+        s=cq.Workplane("XY").box(1600,25,60).translate((0,-210,520+i*100))
         slats=slats.union(s)
     parts.append((slats, BENCH_SLAT))
-    return "f", "1800 x 600 x 900mm", parts
+    return "f", "1650 x 512 x 860mm", parts
 
 # --- Tier F1 bank edges ---
 def f05():  # steel sheet piling 8x0.5x3
