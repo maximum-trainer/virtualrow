@@ -272,6 +272,32 @@ Close the issue once the log is empty; the next run with errors opens a new
 one. A PR's bake check prints the same comment in its job summary and never
 writes the issue.
 
+## Built courses (#1713)
+
+A course a rower built on rownative.icu never reaches the public catalogue
+unless it goes through the library's pull-request process, so it has no
+public bundle. VirtualRow bakes it privately instead:
+
+1. The rower picks the course JSON downloaded from rownative.icu's *My
+   courses* on the Routes screen (`BuiltCourseImport.svelte`, signed in only).
+   The Worker stores it and queues its bake; the route is usable at once as
+   `built-<courseKey>` and rows with live scenery until the bundle lands.
+2. `.github/workflows/user-bundles.yml` runs every 30 minutes (D4-a). It
+   reads the queue from each Worker (`scripts/user-bundles.mjs queue`), bakes
+   those files with this same script (`--course-files DIR`), and uploads the
+   bundles and chunks to the Worker's R2 store, or the failure reason.
+3. The loader (`landscapeBundleLoader.ts`) reads a `built-` course's bundle
+   from `/api/me/bundles/<key>` with the rower's bearer, never from Pages, and
+   keeps it in the same Cache API cache. Signed out, it goes live.
+4. At each sign-in the app asks the Worker for the account's built courses
+   (`sharedBuiltCourses.ts`): stale and missing bundles are queued again, and
+   ready ones are pre-loaded into the cache in the background.
+
+Two rowers who import the same course (same gates and path) share one bake.
+Telemetry: `built-course:import`, `built-course:signin-check` and
+`built-course:bundle` carry outcomes, counts, ages and timings, never a course
+id or name (D6-a). Setup and the Worker API are in [d1.md](d1.md#built-courses-1713).
+
 ## Checking a bundle
 
 ```bash
