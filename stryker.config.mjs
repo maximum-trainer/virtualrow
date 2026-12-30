@@ -91,6 +91,8 @@ const byLines = (file, parts) => {
 const HELPERS = [
   'src/lib/renderer/engine/distanceSmoother.ts',
   'src/lib/adapters/fitEncoderService.ts',
+  // #1714: the record timeline, lap totals, device_info and hrv the encoder writes.
+  'src/lib/adapters/fitRowingData.ts',
   'src/lib/utils/coordinateUtils.ts',
   'src/lib/adapters/intervalsIcuActivityService.ts',
 ];

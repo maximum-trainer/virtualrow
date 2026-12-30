@@ -30,6 +30,15 @@ export const RITA_PROTOCOL_VERSION = 1;
 
 /** Fixed developer field ids from the standard's registry (§6.2, §6.3). */
 export const RITA_FIELD = {
+  // #1714 FR7 — the standard's per-stroke fields (registry/field-ids.md).
+  driveLength: 0,
+  strokeDriveTime: 1,
+  dragFactor: 2,
+  strokeRecoveryTime: 3,
+  averageDriveForce: 6,
+  peakDriveForce: 7,
+  strokeWork: 19,
+  timestampMs: 97,
   handleForceCurve: 60,
   abscissaType: 90,
   sampleInterval: 91,
@@ -111,6 +120,7 @@ export function filePointCount(strokes: readonly ForceCurveStroke[]): number {
 export function placeForceCurves(
   samples: readonly ActivitySample[],
   strokes: readonly ForceCurveStroke[],
+  match: 'first-after' | 'nearest' = 'first-after',
 ): RecordCurve[] {
   const pointCount = filePointCount(strokes);
   if (pointCount < 2 || samples.length === 0) return [];
@@ -119,8 +129,15 @@ export function placeForceCurves(
   const ordered = [...strokes].sort((a, b) => a.t - b.t);
   for (const stroke of ordered) {
     if (stroke.curve.length < 2) continue;
-    while (cursor < samples.length && (samples[cursor]?.t ?? Infinity) < stroke.t) cursor++;
-    if (cursor >= samples.length) break;
+    if (match === 'nearest') {
+      // #1714 FR8 — `samples` are the stroke records: the curve belongs to
+      // the stroke opened closest to when it completed, whichever side.
+      cursor = nearestIndex(samples, stroke.t);
+      if (cursor < 0 || byRecord.has(cursor)) continue;
+    } else {
+      while (cursor < samples.length && (samples[cursor]?.t ?? Infinity) < stroke.t) cursor++;
+      if (cursor >= samples.length) break;
+    }
     const sample = samples[cursor];
     if (!sample) break;
     const axis = axisFor(sample, pointCount, stroke);
@@ -138,6 +155,32 @@ export function placeForceCurves(
     });
   }
   return [...byRecord.values()].sort((a, b) => a.recordIndex - b.recordIndex);
+}
+
+/** A curve further than this from every stroke record belongs to none. */
+export const NEAREST_STROKE_SECONDS = 1.5;
+
+/** Index of the record nearest `t` (records sorted by t), or -1 if none is close. */
+function nearestIndex(records: readonly ActivitySample[], t: number): number {
+  let lo = 0;
+  let hi = records.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((records[mid]?.t ?? Infinity) < t) lo = mid + 1;
+    else hi = mid;
+  }
+  let best = -1;
+  let bestGap = NEAREST_STROKE_SECONDS;
+  for (const i of [lo - 1, lo]) {
+    const r = records[i];
+    if (!r) continue;
+    const gap = Math.abs(r.t - t);
+    if (gap <= bestGap) {
+      best = i;
+      bestGap = gap;
+    }
+  }
+  return best;
 }
 
 function axisFor(
