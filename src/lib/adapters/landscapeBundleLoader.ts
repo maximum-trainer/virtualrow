@@ -21,6 +21,8 @@ import {
   type LandscapeBundleRejection,
   type LandscapeBundleV1,
 } from './landscapeBundle';
+import { courseKeyOf } from './builtCourseService';
+import { recordTelemetry } from '../utils/sceneTelemetryLog';
 
 export const LANDSCAPE_BUNDLE_CACHE_NAME = 'virtualrow-landscape-bundles';
 
@@ -85,6 +87,18 @@ export const landscapeBundlesEnabled = (): boolean =>
   import.meta.env['VITE_LANDSCAPE_BUNDLES'] === '1' ||
   (DEBUG_TOOLS && typeof window !== 'undefined' && window.__E2E_LANDSCAPE_BUNDLES === true);
 
+/**
+ * #1713 FR8 — where a built course's private bundle comes from: the Worker,
+ * with the athlete's bearer (only accounts that imported the course may read
+ * it, D3-a).
+ */
+export interface PrivateBundleSource {
+  readonly baseUrl: string;
+  readonly getToken: () => Promise<string | null>;
+}
+
+const DAY_MS = 86_400_000;
+
 const defaultCaches = (): BundleCacheStorage | null =>
   typeof globalThis.caches === 'object' && globalThis.caches !== null
     ? (globalThis.caches as unknown as BundleCacheStorage)
@@ -101,6 +115,7 @@ export class LandscapeBundleLoader {
   /** Chunk loads by `<courseId>#<index>`, and the chunks already in, for {@link readyChunks}. */
   private readonly chunkLoads = new Map<string, Promise<LandscapeBundleChunk | null>>();
   private readonly chunksIn = new Map<string, LandscapeBundleChunk>();
+  private privateBundles: PrivateBundleSource | null = null;
 
   constructor(options: LandscapeBundleLoaderOptions = {}) {
     // Through an arrow: a bare `fetch` called with the loader as receiver
@@ -113,13 +128,20 @@ export class LandscapeBundleLoader {
     this.enabled = options.enabled ?? (() => true);
   }
 
+  /** #1713 — the Worker that serves built courses' private bundles; null turns them off. */
+  setPrivateBundles(source: PrivateBundleSource | null): void {
+    this.privateBundles = source ? { ...source, baseUrl: source.baseUrl.replace(/\/+$/, '') } : null;
+  }
+
   /** The course's bundle, or why there is none. Never rejects. */
   load(courseId: string): Promise<LandscapeBundleResult> {
     if (!this.enabled()) return Promise.resolve({ bundle: null, status: 'off' });
     let pending = this.loads.get(courseId);
     if (!pending) {
+      const started = this.now();
       pending = this.resolve(courseId).then((result) => {
         this.report({ courseId, status: result.status, ...(result.from ? { from: result.from } : {}) });
+        if (courseKeyOf(courseId)) this.reportBuiltCourse(result.bundle, this.now() - started);
         return { bundle: result.bundle, status: result.status };
       });
       this.loads.set(courseId, pending);
@@ -174,7 +196,9 @@ export class LandscapeBundleLoader {
 
   private async resolveChunk(bundle: LandscapeBundleV1, index: number): Promise<LandscapeBundleChunk | null> {
     if (!this.enabled()) return null;
-    const url = landscapeBundleChunkUrl(bundle.courseId, index, this.baseUrl);
+    const key = courseKeyOf(bundle.courseId);
+    const url = key ? this.privateUrl(key, index) : landscapeBundleChunkUrl(bundle.courseId, index, this.baseUrl);
+    if (url === null) return null;
     const cache = await this.openCache();
     const read = (text: string): LandscapeBundleChunk | null => {
       const parsed = parseLandscapeBundleChunk(JSON.parse(text) as unknown, bundle, index);
@@ -193,7 +217,8 @@ export class LandscapeBundleLoader {
       }
     }
     try {
-      const response = await this.fetchImpl(url, { credentials: 'omit' });
+      const response = await this.fetchFor(bundle.courseId, url);
+      if (!response) return null;
       if (!response.ok) return null;
       const text = await response.text();
       const chunk = read(text);
@@ -216,8 +241,34 @@ export class LandscapeBundleLoader {
     }
   }
 
+  /** A built course's bundle (or chunk) on the Worker; null when no Worker is set. */
+  private privateUrl(key: string, chunk?: number): string | null {
+    if (!this.privateBundles) return null;
+    return `${this.privateBundles.baseUrl}/api/me/bundles/${key}${chunk === undefined ? '' : `/chunks/${chunk}`}`;
+  }
+
+  /** The request for a bundle file: a built course's goes with the bearer, or not at all when signed out (null). */
+  private async fetchFor(courseId: string, url: string): Promise<Response | null> {
+    if (!courseKeyOf(courseId)) return this.fetchImpl(url, { credentials: 'omit' });
+    const token = this.privateBundles ? await this.privateBundles.getToken().catch(() => null) : null;
+    if (!token) return null;
+    return this.fetchImpl(url, { credentials: 'omit', headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  /** #1713 FR11 — where a built course's scenery came from, its age and the wait. No course id (D6-a). */
+  private reportBuiltCourse(bundle: LandscapeBundleV1 | null, loadMs: number): void {
+    const bakedAt = bundle ? Date.parse(bundle.bakedAt) : NaN;
+    recordTelemetry('built-course:bundle', {
+      source: bundle ? 'private' : 'live',
+      ...(Number.isFinite(bakedAt) ? { ageDays: Math.floor((this.now() - bakedAt) / DAY_MS) } : {}),
+      loadMs: Math.round(loadMs),
+    });
+  }
+
   private async resolve(courseId: string): Promise<LandscapeBundleResult & { from?: 'cache' | 'network' }> {
-    const url = landscapeBundleUrl(courseId, this.baseUrl);
+    const key = courseKeyOf(courseId);
+    const url = key ? this.privateUrl(key) : landscapeBundleUrl(courseId, this.baseUrl);
+    if (url === null) return { bundle: null, status: 'missing' };
     const cache = await this.openCache();
     const kept = cache ? await this.fromCache(cache, url, courseId) : null;
     if (kept) {
@@ -242,13 +293,13 @@ export class LandscapeBundleLoader {
   }
 
   private async fetchBundle(url: string, courseId: string, cache: BundleCache | null): Promise<LandscapeBundleResult> {
-    let response: Response;
+    let response: Response | null;
     try {
-      response = await this.fetchImpl(url, { credentials: 'omit' });
+      response = await this.fetchFor(courseId, url);
     } catch {
       return { bundle: null, status: 'unreachable' };
     }
-    if (!response.ok) return { bundle: null, status: 'missing' };
+    if (!response?.ok) return { bundle: null, status: 'missing' };
     let text: string;
     let raw: unknown;
     try {
