@@ -47,8 +47,12 @@ const resolvedByProfile = new Map(
   PROFILES.map((p) => [p, resolveSceneryModels(p, 'river', SCENERY_PROFILES[p].trees.species, null)] as const),
 );
 
+/** Rounds every non-integer to 6 significant digits: Node versions differ in the last bits of Math.sin and friends. */
+const roundFloats = (_key: string, v: unknown): unknown =>
+  typeof v === 'number' && !Number.isInteger(v) && Number.isFinite(v) ? Number(v.toPrecision(6)) : v;
+
 function describePlacements(list: Placement[]): string {
-  const digest = createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16);
+  const digest = createHash('sha256').update(JSON.stringify(list, roundFloats)).digest('hex').slice(0, 16);
   return `${digest} n=${list.length}`;
 }
 
