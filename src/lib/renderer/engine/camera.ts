@@ -118,7 +118,7 @@ export const COCKPIT_BOB_METRES = 0.08;
  * would fill the frame from behind (the torso leans astern at the catch).
  * Arms, legs and the boat stay. Node names from `scripts/build_crew.py`.
  */
-export const COCKPIT_HIDDEN_NODE = /^(Torso_|Neck$|Head|Hair_|Hat_)/;
+export const COCKPIT_HIDDEN_NODE = /^(Torso_|Neck(_|$)|Head|Hair_|Hat_)/;
 export const hiddenInCockpit = (nodeName: string | undefined): boolean =>
   nodeName !== undefined && COCKPIT_HIDDEN_NODE.test(nodeName);
 

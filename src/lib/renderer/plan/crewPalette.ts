@@ -23,13 +23,19 @@
  */
 
 import {
+  DEFAULT_LOOK,
   resolveAppearanceColors,
+  resolveFigureColors,
   resolveBoatColors,
   classifyBoatSlot,
   type BoatSlot,
   type AppearanceSlot,
   type HairstyleId,
   type HatId,
+  type FigureId,
+  type LegsId,
+  type RowerLook,
+  type SleevesId,
   OAR_BLADE_PALETTE,
 } from '../../scene/rowerAppearance';
 import type { RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
@@ -69,10 +75,36 @@ export interface CrewPalette {
    * the blade's vertex colour.
    */
   readonly bladePaint?: readonly [number, number, number, number];
+  /** `puppet-rower` — the build and the look; absent is the default rower. Read once, when the crew loads (`rowerSceneKey`). */
+  readonly figure?: FigureId;
+  readonly look?: RowerLook;
+  readonly sleeves?: SleevesId;
+  readonly legs?: LegsId;
+  /** `puppet-rower` — the figure's own material, its joints, and the kit's second colour; linear. */
+  readonly body?: readonly [number, number, number, number];
+  readonly joints?: readonly [number, number, number, number];
+  readonly trim?: readonly [number, number, number, number];
+  readonly deck?: readonly [number, number, number, number];
 }
 
-/** A primitive the palette recolours: a crew slot (#578) or a boat slot (#650). */
-export type PaintSlot = CrewSlot | BoatSlot;
+/** The build and look a scene's models are made for: a change of either takes a new scene. */
+export const rowerSceneKey = (palette: Pick<CrewPalette, 'figure' | 'look'>): string => `${palette.figure ?? 'neutral'}:${palette.look ?? DEFAULT_LOOK}`;
+
+/** `puppet-rower` — what only the puppet has. */
+export type PuppetSlot = 'body' | 'joints' | 'trim' | 'deck';
+
+/** A primitive the palette recolours: a crew slot (#578), a boat slot (#650) or a puppet's own. */
+export type PaintSlot = CrewSlot | BoatSlot | PuppetSlot;
+
+/** The puppet scull's nodes by name ending (`scripts/build_puppet.py`); its clothes share the crew's slots. */
+export const classifyPuppetSlot = (nodeName: string): PaintSlot | undefined => {
+  if (nodeName.endsWith('_Wood')) return 'body';
+  if (nodeName.endsWith('_Joint')) return 'joints';
+  if (nodeName.endsWith('_Trim')) return 'trim';
+  if (/(Arm_Upper_Sleeve|_Jacket)$/.test(nodeName)) return 'top';
+  if (/^(Slide)?Deck$/.test(nodeName)) return 'deck';
+  return nodeName === 'Pelvis' || nodeName.endsWith('_Trouser') ? 'shorts' : undefined;
+};
 
 /**
  * The pre-#578 baked look — matches `scripts/build_crew.py`'s palette
@@ -156,14 +188,17 @@ export const presenceBoatFromPreference = (preference: RowerAppearancePreference
   };
 };
 
-/** #1083 D5 + #1142 — the whole appearance the local rower publishes. */
+/**
+ * #1083 D5 + #1142 — the whole appearance the local rower publishes. The build
+ * chosen says who the others see; the neutral one leaves it to `crew`.
+ */
 export const presenceAppearanceFromPreference = (
   preference: RowerAppearancePreference,
   crew: 'male' | 'female',
 ): PresenceAppearance => {
   const palette = paletteFromPreference(preference);
   return {
-    crew,
+    crew: preference.figure === 'neutral' ? crew : preference.figure,
     top: [palette.top[0], palette.top[1], palette.top[2]],
     shorts: [palette.shorts[0], palette.shorts[1], palette.shorts[2]],
     shoes: [palette.shoes[0], palette.shoes[1], palette.shoes[2]],
@@ -202,7 +237,7 @@ export const classifyCrewSlot = (nodeName: string): CrewSlot | undefined => {
 
 /** #650 FR5 — the crew or boat slot a scull GLB node paints into. */
 export const classifyPaintSlot = (nodeName: string): PaintSlot | undefined =>
-  classifyCrewSlot(nodeName) ?? classifyBoatSlot(nodeName);
+  classifyCrewSlot(nodeName) ?? classifyBoatSlot(nodeName) ?? classifyPuppetSlot(nodeName);
 
 /** sRGB-encoded channel (0..1) to linear, the space the scull GLB's colours are in. */
 export const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -312,6 +347,7 @@ export const paletteFromPreference = (
 ): CrewPalette => {
   const colors = resolveAppearanceColors(preference);
   const boat = resolveBoatColors(preference);
+  const figure = resolveFigureColors(preference);
   return {
     hull: boatHexToRgba(boat.hull),
     hullUnderside: boatHexToRgba(boat.hullUnderside),
@@ -330,11 +366,20 @@ export const paletteFromPreference = (
     hat: hexToRgba(colors.hatColor),
     hairstyle: preference.hairstyle,
     hatStyle: preference.hat,
+    body: boatHexToRgba(figure.body),
+    joints: boatHexToRgba(figure.joints),
+    trim: boatHexToRgba(figure.trim),
+    deck: boatHexToRgba(figure.deck),
+    figure: preference.figure,
+    look: preference.look,
+    sleeves: preference.sleeves,
+    legs: preference.legs,
   };
 };
 
 const HAIR_NODE = /^Hair_(Short|Long|Buzz|Bun)(_|$)/;
 const HAT_NODE = /^Hat_(Cap|Visor|Beanie)(_|$)/;
+const LONG_KIT = /_(?:(Jacket)|Trouser)$/;
 
 /**
  * Whether a crew GLB primitive is drawn under this palette (#672).
@@ -347,6 +392,12 @@ export const isCrewNodeVisible = (nodeName: string | undefined, palette: CrewPal
   if (!nodeName) return true;
   const hair = HAIR_NODE.exec(nodeName);
   if (hair) return hair[1]!.toLowerCase() === (palette.hairstyle ?? 'short');
+  // `puppet-rower` — balls on the puppet's joints only; the long kit covers the short one's cuffs and socks.
+  if (nodeName.endsWith('_Joint')) return (palette.look ?? DEFAULT_LOOK) === 'puppet';
+  const long = LONG_KIT.exec(nodeName);
+  if (long) return long[1] ? palette.sleeves === 'long' : palette.legs === 'trousers';
+  if (/Arm_Upper_Trim$/.test(nodeName)) return palette.sleeves !== 'long';
+  if (/Shin_Trim$/.test(nodeName)) return palette.legs !== 'trousers';
   const hat = HAT_NODE.exec(nodeName);
   if (hat) return hat[1]!.toLowerCase() === (palette.hatStyle ?? 'none');
   return true;

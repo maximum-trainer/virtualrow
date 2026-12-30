@@ -11868,6 +11868,108 @@
       "simplified": false,
       "hqCapped": true,
       "boundsDrift": 0
+    },
+    "scull-puppet-female": {
+      "path": "public/assets/boat/scull-puppet-female.glb",
+      "bytesBefore": 1822700,
+      "bytesAfter": 401924,
+      "trianglesBefore": 71416,
+      "trianglesAfter": 55354,
+      "bounds": [
+        -2.7561707038747914,
+        -0.1850000023841846,
+        -4.099999904632567,
+        2.7561707038747914,
+        1.0197819471359248,
+        4.133999824523924
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "scull-puppet-male": {
+      "path": "public/assets/boat/scull-puppet-male.glb",
+      "bytesBefore": 1750748,
+      "bytesAfter": 390536,
+      "trianglesBefore": 67648,
+      "trianglesAfter": 52790,
+      "bounds": [
+        -2.7561707038747914,
+        -0.1850000023841846,
+        -4.099999904632567,
+        2.7561707038747914,
+        1.0197819471359248,
+        4.133999824523924
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "scull-puppet-neutral": {
+      "path": "public/assets/boat/scull-puppet-neutral.glb",
+      "bytesBefore": 1801204,
+      "bytesAfter": 395276,
+      "trianglesBefore": 70174,
+      "trianglesAfter": 54442,
+      "bounds": [
+        -2.7561707038747914,
+        -0.1850000023841846,
+        -4.099999904632567,
+        2.7561707038747914,
+        1.0197819471359248,
+        4.133999824523924
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "coach-launch-female": {
+      "path": "public/assets/boat/coach-launch-female.glb",
+      "bytesBefore": 1713276,
+      "bytesAfter": 341072,
+      "trianglesBefore": 57654,
+      "trianglesAfter": 45748,
+      "bounds": [
+        -0.8902699351310726,
+        -0.2754930257797249,
+        -2.6199998855590807,
+        0.8902699351310726,
+        1.680233629226684,
+        3.021905422210692
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00001
+    },
+    "coach-launch-male": {
+      "path": "public/assets/boat/coach-launch-male.glb",
+      "bytesBefore": 1612940,
+      "bytesAfter": 321908,
+      "trianglesBefore": 53054,
+      "trianglesAfter": 42567,
+      "bounds": [
+        -0.8902699351310726,
+        -0.2754930257797249,
+        -2.6199998855590807,
+        0.8902699351310726,
+        1.680233629226684,
+        3.021905422210692
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "coach-launch-neutral": {
+      "path": "public/assets/boat/coach-launch-neutral.glb",
+      "bytesBefore": 1656620,
+      "bytesAfter": 330876,
+      "trianglesBefore": 55112,
+      "trianglesAfter": 43830,
+      "bounds": [
+        -0.8902699351310726,
+        -0.2754930257797249,
+        -2.6199998855590807,
+        0.8902699351310726,
+        1.680233629226684,
+        3.021905422210692
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00001
     }
   }
 }

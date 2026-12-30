@@ -1,6 +1,6 @@
 // #1142 FR3 / FR4 — the engine paints each boat's own club blades and the
 // remote rower's hull.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attach } from '../attach';
@@ -14,10 +14,11 @@ import { DEFAULT_ROWER_APPEARANCE } from '../../../adapters/rowerAppearanceServi
 
 type Harness = { _frameOnce: () => void; _liveDevice: GPUDevice; dispose(): void };
 
-const glbs: Record<string, Buffer> = {
-  'scull-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb')),
-  'scull-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb')),
-};
+/** Every shipped scull, the light ones of the lower tiers included. */
+const BOATS = resolve(process.cwd(), 'public/assets/boat');
+const glbs: Record<string, Buffer> = Object.fromEntries(
+  readdirSync(BOATS).filter((f) => /^scull-.*\.glb$/.test(f)).map((f) => [f, readFileSync(resolve(BOATS, f))]),
+);
 const originalFetch = globalThis.fetch;
 
 beforeAll(() => {

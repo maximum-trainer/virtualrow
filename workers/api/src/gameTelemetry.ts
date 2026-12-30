@@ -13,7 +13,7 @@
 //     routeName: string | null,
 //     selectedDurationS: integer | null,
 //     playerCount: 1..64,
-//     deviceKind: 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown',
+//     deviceKind: 'pm5-ble' | 'pm5-ftms' | 'pm5-usb' | 'ftms-ble' | 'smartrow-ble' | 'keyboard' | 'demo' | 'unknown',
 //     deviceLabel: string | null,
 //     tier: 'basic' | 'low' | 'medium' | 'high' | 'extra-high' | 'ultra' | null,
 //     deployEnv: 'production' | 'dev' | 'local' | null,
@@ -41,8 +41,10 @@ export const MAX_SESSION_BYTES = 8 * 1024;
 const ID = /^[A-Za-z0-9-]{8,64}$/;
 const DEVICE_KINDS = new Set([
   'pm5-ble',
+  'pm5-ftms',
   'pm5-usb',
   'ftms-ble',
+  'smartrow-ble',
   'keyboard',
   'demo',
   'unknown',

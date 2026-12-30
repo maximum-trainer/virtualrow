@@ -89,10 +89,10 @@ describe('poseBones', () => {
 describe('createScullPoseScratch', () => {
   it('gives every kind of boat a pose record and matrix of its own', () => {
     const s = createScullPoseScratch(crewStrokePose('male', 0));
-    const records = [s.player, s.ghost, s.extraGhost, s.fleet, s.remoteFleet];
+    const records = [s.player, s.ghost, ...s.extraGhosts, s.fleet, s.remoteFleet];
     expect(new Set(records).size).toBe(records.length);
     expect(new Set(records.map((r) => r.boatTrs)).size).toBe(records.length);
-    s.extraGhost.sweep = 0.7;
+    s.extraGhosts[0]!.sweep = 0.7;
     expect(s.ghost.sweep).toBe(0);
   });
 
@@ -107,12 +107,9 @@ describe('createScullPoseScratch', () => {
 
 describe('ghost pose scratch wiring (slot 0 vs slots 1..N)', () => {
   const source = readFileSync(path.join(__dirname, '..', 'scullPosing.ts'), 'utf8');
-  const scratchOf = (name: string): string | undefined =>
-    new RegExp(`const ${name} = scullPoseScratch\\.(\\w+);`).exec(source)?.[1];
-
-  it('extra ghosts write a pose scratch of their own, not slot 0’s', () => {
-    expect(scratchOf('ghostPoseArgs')).toBe('ghost');
-    expect(scratchOf('extraGhostPoseArgs')).toBe('extraGhost');
+  it('extra ghosts are posed in scratch of their own, one each, not slot 0’s', () => {
+    expect(source).toContain('const ghostPoseArgs = scullPoseScratch.ghost;');
+    expect(source).toContain('scullPrimitiveTransform(extra.model, prim, scullPoseScratch.extraGhosts[i]!);');
   });
 });
 

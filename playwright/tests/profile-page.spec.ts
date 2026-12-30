@@ -13,11 +13,34 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../mock-bluetooth.js');
 
+/** The device's quality tier, decided before the app looks. */
+async function pinTier(page: Page, tier: string) {
+  await page.addInitScript((value) => {
+    Object.assign(window, { __VIRTUALROW_PERFORMANCE_MODE: value });
+  }, tier);
+}
+
 async function installMocks(page: Page) {
   await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
 }
 
 test.describe('profile page', () => {
+  test('it offers the puppet crews on a modest device too, and the choice persists', async ({ page }) => {
+    await installMocks(page);
+    await pinTier(page, 'low');
+    await page.goto('./profile');
+    // A person rows unless the wooden puppet is picked.
+    await expect(page.getByRole('radio', { name: 'Human', exact: true })).toHaveAttribute('aria-checked', 'true');
+    const puppet = page.getByRole('radio', { name: 'Puppet', exact: true });
+    const female = page.getByRole('radio', { name: 'Female', exact: true });
+    await puppet.click();
+    await female.click();
+    const wood = page.getByRole('radiogroup', { name: 'Wood' }).getByRole('radio', { name: 'Walnut' });
+    await wood.click();
+    await page.reload();
+    for (const choice of [puppet, female, wood]) await expect(choice).toHaveAttribute('aria-checked', 'true');
+  });
+
   test('a guest reaches it from the header and the choice persists', async ({ page }) => {
     await installMocks(page);
     await page.goto('./');
@@ -44,7 +67,11 @@ test.describe('profile page', () => {
     const female = page.getByRole('radio', { name: 'Female', exact: true });
     await female.click();
     await expect(female).toHaveAttribute('aria-checked', 'true');
-    expect(await page.evaluate(() => localStorage.getItem('virtualrow:crew'))).toBe('female');
+    const figure = await page.evaluate((): unknown => {
+      const stored: { figure?: unknown } = JSON.parse(localStorage.getItem('virtualrow:appearance:v2') ?? '{}');
+      return stored.figure;
+    });
+    expect(figure).toBe('female');
 
     // Back to the Row screen and in again: the choice survived.
     await page.locator('.profile-page__back').click();

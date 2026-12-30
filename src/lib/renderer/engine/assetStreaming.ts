@@ -12,6 +12,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { isPerformanceMode, tierAtLeast } from '../../domain/performanceTier';
 import { lod1Wanted } from '../plan/lifeLod';
 import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
@@ -54,6 +55,8 @@ import {
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 import { scullPartUvs } from '../plan/scullSurfaceUvs';
+import { otherPuppetFigure } from '../../scene/graphicsFeatures';
+import { DEFAULT_LOOK, type FigureId, type RowerLook } from '../../scene/rowerAppearance';
 import {
   createGlbDecoderPool,
   type GlbDecoderPool,
@@ -221,6 +224,12 @@ export interface SceneryLoaderDeps {
   bakedAo?: boolean | undefined;
   /** `kit-textured` — the authored kit buildings sample the material atlas. */
   kitTextured?: boolean | undefined;
+  /** `puppet-rower` — the player's figure (`puppetFigureFor`); the others' too, but for a man's and a woman's mixed field. */
+  figure?: FigureId | null | undefined;
+  /** The tier: below high the puppet crews and the coach come from their light models. */
+  tier?: string | undefined;
+  /** Whether they are carved puppets or people: what their bodies are made of. */
+  look?: RowerLook | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -266,6 +275,17 @@ export const loaderDistanceRules = (
   return { drawFor, farBand, visibleFor: (id: string): number => farBand(id)?.drawMetres ?? drawFor(id) };
 };
 
+/** Which rung of a puppet scull or coach launch a tier draws: the light one below `fullFrom` (`scripts/build-light-boats.mjs`). */
+export const boatRung = (tier: string | undefined, fullFrom: 'high' | 'extra-high' = 'high'): '.glb' | '.lod1.glb' =>
+  isPerformanceMode(tier) && !tierAtLeast(tier, fullFrom) ? '.lod1.glb' : '.glb';
+
+/** The coach's launch: a dozen metres off at the nearest, so high draws the light one too. */
+export const coachGlbFor = (figure: FigureId, tier?: string): string => `coach-launch-${figure}${boatRung(tier, 'extra-high')}`;
+
+/** The scull GLB a crew rows: with a man or a woman aboard, each crew has its own; the neutral build rows for both. */
+export const crewGlbFor = (figure: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
+  figure ? `scull-puppet-${otherPuppetFigure(figure) ? crew : figure}${boatRung(tier)}` : `scull-${crew}.glb`;
+
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
@@ -310,7 +330,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     paint: boolean,
   ): Promise<void> => {
   try {
-    const crewGlb = crewName === 'female' ? 'scull-female.glb' : 'scull-male.glb';
+    const crewGlb = crewGlbFor(deps.figure, crewName, deps.tier);
     // #729 FR4 — fetched and decoded in the decoder pool's worker, like the
     // scenery kit, so the main thread only registers the buffers.
     {
@@ -360,6 +380,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           positions: merged.positions,
           nodeWorld: prim.nodeWorldMatrix,
           pivot: pivotPoint,
+          nodeName: slotKey,
+          look: deps.figure ? (deps.look ?? DEFAULT_LOOK) : null,
         });
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer
@@ -614,6 +636,9 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     boatScullPrimitives,
     boatScullAltPrimitives,
     loadScull,
+    /** `puppet-rower` — the coach's launch, coach aboard, for the player's build. */
+    loadCoach: (figure: FigureId) =>
+      decoderPool.decodeModel(assetUrl(`/assets/boat/${coachGlbFor(figure, deps.tier)}`), { preserveNodeTransforms: true }),
     loadSceneryModel,
     registerSceneryModel,
     dispose,

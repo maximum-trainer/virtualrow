@@ -47,19 +47,22 @@ export const SCENERY_MESH_PARAMS_BYTES = SCENERY_REVEAL_UNIFORM_BYTES + 16;
 /**
  * Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code;
  * `motion.y..z` (#1184 FR1) the metres over which a far rung dithers IN,
- * complementary to its near rung dithering out (0, 0 for none).
+ * complementary to its near rung dithering out (0, 0 for none); `motion.w` 1
+ * for a mesh that moves every frame, which is never the ground's grass.
  */
 export const packMeshParams = (
   revealAt: number,
   drawDistance: number,
   sway: SwayKind,
   fadeIn: readonly [number, number] = [0, 0],
+  moves = false,
 ): Float32Array<ArrayBuffer> => {
   const out = new Float32Array(new ArrayBuffer(SCENERY_MESH_PARAMS_BYTES));
   packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
   out[4] = SWAY_KIND_CODE[sway];
   out[5] = fadeIn[0];
   out[6] = fadeIn[1];
+  out[7] = moves ? 1 : 0;
   return out;
 };
 
@@ -988,7 +991,7 @@ export const createSceneryMeshPass = async ({
       size: SCENERY_MESH_PARAMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    const nearParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id));
+    const nearParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id), undefined, input.dynamic === true);
     device.queue.writeBuffer(revealBuffer, 0, nearParams);
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },

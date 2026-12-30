@@ -82,6 +82,8 @@ export interface PostFxOptions {
   meterHorizon?: boolean;
   /** `highlight-hue`: ease highlights under 1 before the LUT, so they keep their hue. */
   highlightHue?: boolean;
+  /** `ao-reach`: ambient shade only from what is near in depth, not from anything in front. */
+  aoReach?: boolean;
 }
 
 /** The composite shader with its auto-exposure key set (`exposureKeyFor`). */
@@ -282,6 +284,8 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     const b = new Float32Array(4);
     b[0] = 0.01; // radiusUV
     b[1] = depthTunedUniforms(near).ssaoStrength; // 4 at the 0.1 m near plane
+    b[2] = opts.aoReach === true ? near : 0;
+    b[3] = CAMERA_FAR_M;
     device.queue.writeBuffer(ssaoUniforms, 0, b as BufferSource);
   };
   writeSsaoUniforms(CAMERA_NEAR_M);

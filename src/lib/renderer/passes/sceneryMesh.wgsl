@@ -76,6 +76,45 @@ const WINDOW_B_OVER_G = 4.5;
 const WINDOW_B_OVER_R = 10.0;
 const GLASS_REFLECT_MIN = 0.3;
 // `town-furniture` — a lit lantern's colour and its strength against the dusk glow.
+// `puppet-rower` — value noise for the grain of the figure's timber and cloth.
+fn crewHash(p: vec2<f32>) -> f32 {
+  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+fn crewNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(crewHash(i), crewHash(i + vec2<f32>(1.0, 0.0)), u.x), mix(crewHash(i + vec2<f32>(0.0, 1.0)), crewHash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+// The figure's timber: long straight veins that turn from honey to red-brown
+// (a change of hue, not only of light), a slow drift, and open pores close up.
+// `uv` is metres along and across the grain; it never closes into rings.
+fn timberTone(uv: vec2<f32>, near: f32, closeUp: f32) -> vec3<f32> {
+  let v = uv.y + 0.006 * (crewNoise(uv * vec2<f32>(5.0, 9.0) + 3.0) - 0.5);
+  let vein = crewNoise(vec2<f32>(uv.x * 1.7, v * 175.0)) * 0.6 + crewNoise(vec2<f32>(uv.x * 4.0 + 17.0, v * 430.0)) * 0.4;
+  let late = smoothstep(0.30, 0.88, vein);
+  let drift = crewNoise(uv * vec2<f32>(3.0, 14.0) + 41.0) - 0.5;
+  let pore = smoothstep(0.70, 0.86, crewNoise(vec2<f32>(uv.x * 48.0, v * 820.0)));
+  let grain = mix(vec3<f32>(1.10, 1.09, 1.06), vec3<f32>(0.66, 0.50, 0.36), late * 0.55);
+  return mix(vec3<f32>(1.0), grain * (1.0 + 0.22 * drift), near) * (1.0 - 0.34 * closeUp * pore);
+}
+// Gouge marks: shallow scoops a thumb wide, longer along the grain. Gives the
+// slope along `uv`, and how far (0 to 1) the point is from its scoop's middle.
+const GOUGE_M = vec2<f32>(0.034, 0.017);
+const GOUGE_DEPTH_M = 0.0042;
+fn gougeMarks(uv: vec2<f32>) -> vec3<f32> {
+  let q = uv / GOUGE_M;
+  let cell = floor(q);
+  var best = vec2<f32>(9.0);
+  for (var i = -1; i <= 1; i++) {
+    for (var j = -1; j <= 1; j++) {
+      let c = cell + vec2<f32>(f32(i), f32(j));
+      let d = q - c - 0.5 - 0.7 * (vec2<f32>(crewHash(c), crewHash(c + 57.0)) - 0.5);
+      if (dot(d, d) < dot(best, best)) { best = d; }
+    }
+  }
+  return vec3<f32>(2.0 * GOUGE_DEPTH_M * best / GOUGE_M, clamp(dot(best, best) * 1.8, 0.0, 1.0));
+}
 const LAMP_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.82, 0.5);
 const LAMP_GLOW: f32 = 1.6;
 // The dusk glow by room: the cell size, metres, and the share lit.
@@ -270,8 +309,42 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (in.uv.z > 4.5 && in.uv.z < 5.5) {
     let cell = vec2<i32>(floor(in.uv.xy));
     let twill = ((cell.x + cell.y) & 3) < 2;
-    let k = 0.22 * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
-    albedo = albedo * select(1.0 - k, 1.0 + k, twill);
+    // The weave belongs to bare carbon. Under paint it does not show, and on a
+    // timber loom it read as rope: there the grain runs instead.
+    let bare = 1.0 - smoothstep(0.05, 0.12, max(albedo.r, max(albedo.g, albedo.b)));
+    let k = 0.22 * bare * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
+    let timberLoom = smoothstep(1.8, 2.4, albedo.r / max(albedo.b, 0.001)) * smoothstep(1.15, 1.35, albedo.g / max(albedo.b, 0.001)) * (1.0 - smoothstep(4.5, 6.0, albedo.r / max(albedo.b, 0.001))) * (1.0 - bare);
+    let loomGrain = crewNoise(vec2<f32>(in.uv.x * 0.03, in.uv.y * 0.9));
+    albedo = albedo * select(1.0 - k, 1.0 + k, twill) * mix(1.0, 0.8 + 0.32 * loomGrain, timberLoom * (1.0 - smoothstep(6.0, 18.0, in.worldDist)));
+  }
+  var gouge = vec3<f32>(0.0);
+  // `puppet-rower` — wood grain (uv.z -3) and cloth (-4), uv.xy metres along
+  // and across the part. Both fade before they can shimmer.
+  if (in.uv.z < -2.5 && in.uv.z > -4.5) {
+    let near = 1.0 - smoothstep(7.0, 22.0, in.worldDist);
+    if (in.uv.z > -3.5) {
+      let ring = crewNoise(vec2<f32>(in.uv.x * 3.0, in.uv.y * 55.0));
+      let vein = crewNoise(vec2<f32>(in.uv.x * 9.0 + 31.0, in.uv.y * 170.0));
+      let figure = ring * 0.65 + vein * 0.35;
+      if (in.uv.z > -3.2) {
+        // A deck painted white, carbon, blue or green is not warm, and shows no grain (hair, below -3.1, always does).
+        let warm = (albedo.r - albedo.b) / max(albedo.r, 1e-3);
+        let bare = select(1.0, smoothstep(0.1, 0.3, warm), in.uv.z > -3.1);
+        albedo = albedo * mix(vec3<f32>(1.0), mix(vec3<f32>(0.70, 0.62, 0.54), vec3<f32>(1.14, 1.12, 1.08), figure), near * bare);
+      } else {
+        // The figure (UV_WOOD_FINE).
+        let closeUp = 1.0 - smoothstep(2.0, 6.0, in.worldDist);
+        albedo = albedo * timberTone(in.uv.xy, near, closeUp);
+        // Oil gathers in the scoops; the ridges between them wear pale.
+        gouge = gougeMarks(in.uv.xy) * (1.0 - smoothstep(3.0, 9.0, in.worldDist));
+        albedo = albedo * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(1.14, 1.14, 1.14), gouge.z);
+      }
+    } else {
+      let fold = crewNoise(in.uv.xy * vec2<f32>(9.0, 26.0));
+      let thread = crewNoise(in.uv.xy * 420.0);
+      let closeUp = 1.0 - smoothstep(2.0, 5.0, in.worldDist);
+      albedo = albedo * (1.0 + near * 0.22 * (fold - 0.5) + closeUp * 0.35 * (thread - 0.5));
+    }
   }
   // #1194 FR5 — a kit building or masonry bridge (paint.w > 0; a blade's
   // paint.x is 0 here) wears the material atlas as detail on its own
@@ -318,16 +391,18 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       albedo = albedo * unpackRegionalMul(lane);
     }
   }
+  // Ground stands still: a green shirt, deck or rigger moves, and is no grass.
+  let kitGround = meshParams.motion.w < 0.5 && !leaf && paint.x < 0.5 && paint.w < 0.5;
   // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
   // takes the bank's grass instead of one flat colour.
-  if (KIT_GRASS && !leaf && !textured && paint.w < 0.5 && paint.x < 0.5 && in.uv.z < 0.5 && isKitGrass(albedo)) {
+  if (KIT_GRASS && kitGround && !textured && in.uv.z < 0.5 && isKitGrass(albedo)) {
     albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);
   }
   // `ground-climate` — the bank's dry-climate straw (bank.wgsl) on the kit's
   // green ground too, plain or photo-textured turf (a dike, a berm, a
   // margin), not leaves or buildings. The dryness rides in the season's
   // fraction (sceneryMesh.ts).
-  if (GROUND_CLIMATE && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+  if (GROUND_CLIMATE && kitGround && in.uv.z < 1.5 && isKitGrass(albedo)) {
     let kitDryness = fract(vegetation.x) / 0.4;
     // Straw at the grass's own brightness, as the bank's climateDry.
     let straw = vec3<f32>(0.58, 0.5, 0.3);
@@ -337,7 +412,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let season = u32(vegetation.x + 0.5);
   // `kit-ground-season` — the kit's grass follows the season as the bank's
   // ground does (bank.wgsl), not summer-green beside a winter-grey bank.
-  if (KIT_GROUND_SEASON && !leaf && paint.x < 0.5 && paint.w < 0.5 && in.uv.z < 1.5 && isKitGrass(albedo)) {
+  if (KIT_GROUND_SEASON && kitGround && in.uv.z < 1.5 && isKitGrass(albedo)) {
     albedo = seasonalGround(albedo, season);
   }
   if (leaf) {
@@ -390,7 +465,15 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
   }
   let sun = normalize(frame.sunDir);
-  let n = normalize(in.worldNormal);
+  var n = normalize(in.worldNormal);
+  if (gouge.z > 0.0) {
+    // The slope of the marks, laid on the surface through the screen derivatives.
+    let r1 = cross(dWy, n);
+    let r2 = cross(n, dWx);
+    let det = dot(dWx, r1);
+    let slope = dot(gouge.xy, uvDx / atlasTexels) * r1 + dot(gouge.xy, uvDy / atlasTexels) * r2;
+    n = normalize(abs(det) * n - sign(det) * slope);
+  }
   // Hemisphere ambient (sky above, ground below) + half-lambert for the
   // sun: the old `0.35 + 0.65*diffuse` had no sky/ground bias, so GLB
   // kit trees and buildings read as uniformly flat and foliage lost its
@@ -453,12 +536,26 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // `scenery-pbr` — a scull hull's gelcoat (uv.z -1): it mirrors the sky,
   // or the water below the horizon, by Schlick Fresnel, so the white shell
   // takes the day's colours along its flanks instead of reading as paper.
-  let gloss = in.uv.z < -0.5;
+  let gloss = in.uv.z < -0.5 && in.uv.z > -2.5;
+  let skin = in.uv.z < -4.5;
+  let cloth = in.uv.z < -3.5 && !skin;
+  let timber = in.uv.z < -2.5 && in.uv.z > -3.5;
+  // Oiled, not varnished: a gloss made the figure read as plastic.
+  let carved = timber && in.uv.z < -3.2;
   if (SCENERY_PBR && gloss) {
     let r = reflect(-v, n);
     let env = select(skyColourToward(r), GLOSS_WATER, r.y < 0.0) * lighting.ambient.rgb;
     let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
     lit = mix(lit, env, clamp(GLOSS_REFLECT_MIN + fresnel, 0.0, GLOSS_REFLECT_MAX));
+  }
+  // `puppet-rower` — cloth lifts toward its edges where the nap catches the
+  // sky; skin lets some light through, red, where it turns from the sun.
+  if (cloth) {
+    lit = lit + albedo * shade * 0.45 * pow(1.0 - nDotV, 3.0);
+  }
+  if (skin) {
+    let turn = 1.0 - smoothstep(0.0, 0.45, abs(dot(n, sun)));
+    lit = lit + albedo * (vec3<f32>(0.20, 0.06, 0.03) * turn * sunTint * sunVis + shade * 0.16 * pow(1.0 - nDotV, 3.0));
   }
   if (SCENERY_PBR && isWindow) {
     let r = reflect(-v, n);
@@ -503,8 +600,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   }
   // `town-furniture` — a lamp post's lantern glass (the decoder codes it
   // uv.z −1, `markLampGlass`) lights with the hour's window glow: dark at
-  // midday, a warm lamp at dusk. No other kit vertex carries a negative code.
-  if (in.uv.z < -0.5) {
+  // midday, a warm lamp at dusk. The scull's codes run from −2 down.
+  if (in.uv.z < -0.5 && in.uv.z > -1.5) {
     lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;
   }
   // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
@@ -524,7 +621,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let nDotL = max(dot(n, sun), 0.0);
     if (nDotL > 0.0) {
       let h = normalize(sun + v);
-      let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);
+      let rough = select(select(select(select(0.7, 0.92, cloth || carved), select(0.42, 0.58, skin), (timber && !carved) || skin), 0.08, isWindow), GLOSS_ROUGHNESS, gloss);
       let a2 = rough * rough * rough * rough;
       let nh = max(dot(n, h), 0.0);
       let dd = nh * nh * (a2 - 1.0) + 1.0;
