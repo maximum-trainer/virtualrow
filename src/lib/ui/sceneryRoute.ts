@@ -35,6 +35,8 @@ import { marginVariantId } from '../scenery/marginVariants';
 import { treelineVariantAt } from '../scenery/treelinePlan';
 import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
+import type { GroundPatch } from '../scenery/groundPatches';
+import { layRouteGround } from '../scenery/layRouteGround';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { Coordinate, WaterRoute } from '../types/index';
@@ -114,6 +116,8 @@ import {
   TREE_SPECIES_MODELS,
 } from '../scene/sceneryAssets';
 import { resolveRegion } from '../scene/sceneryRegion';
+import { streetStyleFor, type StreetStyle } from '../scenery/streetStyles';
+import { TOWN_LAMP_ID } from '../scenery/townFurniture';
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../adapters/routeEnrichmentService';
 import type { ShoreBiome } from '../scenery/biomeMap';
@@ -311,6 +315,10 @@ export interface EngineRoute {
   densityFloor?: { left: FloorSide; right: FloorSide };
   /** #725 FR10 — each bank's shoreline biome along the route, for the water-edge band. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  /** `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground. */
+  groundPatches?: readonly GroundPatch[];
+  /** `regional-streets` — the colours and lines the ground patches are drawn in. */
+  streetStyle?: StreetStyle;
   /** #1146 FR7 — the named rowing clubs beside the route (OSM). */
   rowingClubs?: readonly RowingClub[];
   /** #1146 FR3 — the towpath on each bank at a progress (0..1), or null. */
@@ -512,6 +520,20 @@ export interface EngineRouteOptions {
   regionalTrees?: boolean;
   /** `bank-berm` — a low earth bank along the bare waterline (`scenery/waterlineMargin.ts`). */
   bankBerm?: boolean;
+  /** `house-grounds` — terraces, beds, drives, lanes and car parks round the buildings (`scenery/groundPlan.ts`). */
+  houseGrounds?: boolean;
+  /** `mapped-ways` — the map's paths, streets and car parks drawn where they run (`scenery/groundPlan.ts`). */
+  mappedWays?: boolean;
+  /** `field-trails` — trodden trails on natural banks where no path was built (`scenery/groundPlan.ts`). */
+  fieldTrails?: boolean;
+  /** `way-furniture` — parked cars, benches, bins, lamps, fingerposts, signs and poles along the ways (`scenery/groundPlan.ts`). */
+  wayFurniture?: boolean;
+  /** `regional-streets` — surfaces, pavements, road lines and ground colours of the region (`scenery/streetStyles.ts`). */
+  regionalStreets?: boolean;
+  /** `regional-lamps` — the region's lamps along its paths and streets. */
+  regionalLamps?: boolean;
+  /** `regional-cars` — the cars people park there. */
+  regionalCars?: boolean;
 }
 
 /** The route's water as the layout sees it: its type, width, shores and which side is land. */
@@ -695,16 +717,19 @@ function inventedPlacementIds(
  * The model a bank or structure placement draws, after the variant flags:
  * `margin-variants` (the grass margin in one of its three lies),
  * `regional-reeds` (the reed fringe from its climate's mix) and
- * `townscape-variants` (the low town in one of three streets).
+ * `townscape-variants` (the low town in one of three streets), and
+ * `regional-lamps` (the region's own lamp).
  */
 function variantModelId(
   p: Pick<Placement, 'id' | 'position'>,
   options: EngineRouteOptions,
   routeClimate: TreeClimate,
+  streets: StreetStyle,
 ): SceneryModelId {
   const varied = options.marginVariants === true ? marginVariantId(p.id, p.position[0], p.position[2]) : p.id;
   const reeds = options.regionalReeds === true ? regionalReedAt(varied, routeClimate, p.position[0], p.position[2]) : varied;
-  return options.townscapeVariants === true ? townscapeVariantId(reeds, p.position[0], p.position[2]) : reeds;
+  const town = options.townscapeVariants === true ? townscapeVariantId(reeds, p.position[0], p.position[2]) : reeds;
+  return options.regionalLamps === true && town === TOWN_LAMP_ID ? streets.pathLamp : town;
 }
 
 type LakePolygon = { outer: { x: number; z: number }[]; holes: { x: number; z: number }[][] };
@@ -883,6 +908,7 @@ interface CurveLayoutInput {
   totalDistanceMeters: number | undefined;
   climate: TreeClimate | undefined;
   routeClimate: TreeClimate;
+  streets: StreetStyle;
   realTerrain: boolean;
   realBuilt: boolean;
   reliefMeters: number | null;
@@ -907,7 +933,7 @@ interface CurveLayout {
  * `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the pre-#542 side.
  */
 function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
-  const { route, curvePoints, isClosedLoop, tier, options, totalDistanceMeters, climate, routeClimate, realTerrain, realBuilt, reliefMeters } = input;
+  const { route, curvePoints, isClosedLoop, tier, options, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters } = input;
   const { resolvedWater, layoutEnrichment, openShoreHalfWidth, landSide, seaSide, waterEdgesForProgress } = input.water;
   const curve = new RouteCurve(
     curvePoints.map(([x, y, z]) => vec3(x, y, z)),
@@ -1074,7 +1100,7 @@ function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
     grouped.set(p.id as SceneryModelId, list);
   }
   for (const p of [...bank, ...structures]) {
-    const id = variantModelId(p, options, routeClimate);
+    const id = variantModelId(p, options, routeClimate, streets);
     const list = grouped.get(id) ?? [];
     list.push({
       position: p.position,
@@ -1182,6 +1208,7 @@ export function* engineRouteSteps(
   const routeClimate = climateOverride() ?? treeClimateFor(route.coordinates ?? null);
   const climate = options.regionalTrees === true ? routeClimate : undefined;
   const groundDryness = groundDrynessFor(routeClimate);
+  const streets = streetStyleFor(routeClimate, resolveRegion(route.coordinates ?? null));
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 
@@ -1194,7 +1221,7 @@ export function* engineRouteSteps(
   const reliefMeters = horizonReliefMeters(enrichment, landscape, realTerrain);
   const alongCurve =
     curvePoints.length >= 2
-      ? layoutAlongCurve({ route, curvePoints, isClosedLoop, tier, options, water, totalDistanceMeters, climate, routeClimate, realTerrain, realBuilt, reliefMeters })
+      ? layoutAlongCurve({ route, curvePoints, isClosedLoop, tier, options, water, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters })
       : null;
   const pools: PoolInput[] = alongCurve?.pools ?? [];
   let buildings: BuildingSpec[] = alongCurve?.buildings ?? [];
@@ -1321,6 +1348,7 @@ export function* engineRouteSteps(
   // so the engine route just carries the resolved `sceneryGlbs` entries and
   // the streaming / cull / 800 m window / #908 fetch-limit path applies to
   // them exactly as it does for every other kit model.
+  let drawnBuildings: readonly BuildingSpec[] = [];
   if (caps.drawBuildings && buildings.length > 0) {
     const course = curvePoints.length >= 2
       ? courseXZ
@@ -1336,6 +1364,7 @@ export function* engineRouteSteps(
         : null,
       halfWidthAt: waterHalfWidthAt,
     });
+    drawnBuildings = placed.kept;
     for (const group of placed.groups) addKitInstances(sceneryGlbsResult, group.id, group.instances.map(kitInstanceInModelUnits));
     for (const b of placed.gardens) {
       addKit(b.id, kitInstanceInModelUnits({ position: [b.x, b.y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
@@ -1348,6 +1377,34 @@ export function* engineRouteSteps(
   // path through `computePlacements`.
   if (relief?.placements.length) {
     sceneryGlbsResult = liftTreesOverLandforms(sceneryGlbsResult, relief.placements, KIT_TREE_IDS);
+  }
+  // `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground.
+  yield;
+  const ground = layRouteGround({
+    options,
+    course: courseXZ,
+    lengthM: courseLengthM,
+    halfWidthAt: waterHalfWidthAt,
+    landSide,
+    buildings: drawnBuildings,
+    ways: layoutEnrichment?.groundWays ?? [],
+    waterfronts: layoutEnrichment?.waterfronts,
+    streets,
+    crossingsM: (crossings ?? []).map((c) => c.progress * courseLengthM),
+    groups: sceneryGlbsResult,
+    assetScale: ASSET_SCALE,
+  });
+  if (ground) {
+    sceneryGlbsResult = ground.groups;
+    const footing = bankFootingAt({ course: courseXZ, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) });
+    for (const { id, prop } of ground.props) {
+      addKit(id, kitInstanceInModelUnits({
+        position: [prop.x, footing(prop.x, prop.z) + (prop.lift ?? 0), prop.z],
+        rotationY: prop.yaw,
+        scale: 1,
+        ...(prop.stretch ? { scaleXZ: [prop.stretch[0], prop.stretch[1]] } : {}),
+      }));
+    }
   }
   // #886 FR5, FR6 — what a browser spec checks the scene against.
   const groundingSummary = relief ? groundingSummaryOf(sceneryGlbsResult, relief, reliefClearance) : null;
@@ -1389,6 +1446,9 @@ export function* engineRouteSteps(
     ...(landSide ? { landSide } : {}),
     dominantProfile,
     ...bankSamplers(layoutEnrichment, routeTerrain),
+    ...(ground && ground.patches.length > 0
+      ? { groundPatches: ground.patches, ...(options.regionalStreets === true ? { streetStyle: streets } : {}) }
+      : {}),
   };
 }
 

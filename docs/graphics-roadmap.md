@@ -1237,3 +1237,62 @@ at rest), so a 5 s window could not judge it and only delayed the scale
 step. Still over budget, the next step follows at the next evaluation;
 between rows the scale is given back first, so a device the detail alone
 holds keeps its full scale.
+
+#### house-grounds, mapped-ways, field-trails, way-furniture (2026-12-28)
+
+All four **ready**, from high like the rest of the overhaul. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
+paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
+the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
+the river and the buildings:
+
+- **house-grounds**: a home gets a planted bed, a terrace ring and a deeper terrace to the water; a
+  block paving, a works asphalt. A drive runs straight out from a wall to the nearest mapped way no
+  other house blocks (60 m at most); homes without one share a lane laid behind them, which leaves
+  inland; a home alone has a gravel drive. About two thirds of the buildings over 260 m² get a car
+  park on a free side.
+  Shrub borders run along the walls the river sees, some riverside blocks have a café terrace, homes
+  a raised stone terrace to the water, planted along its edge, some with a parasol and table, and their
+  `garden-boundaries` hedge or fence turns the corners and leaves a gate.
+- **mapped-ways**: OSM footways, cycleways, tracks, streets and car parks within 110 m of the shore
+  (`utils/groundWays.ts`, a new `groundWays` field in the enrichment, cache v10), moved onto the bank
+  where the drawn water covers them and ended where they cross the river. The published bundles hold footpaths but few streets: the scenery query
+  asks for streets and car parks now, so they appear when a bundle is baked again.
+- **field-trails**: a pale, trodden line 3 to 8 m from the water on natural banks, by the bank's land (park
+  most often, then verge, meadow, wood), with spurs to anglers' spots; none in towns, by built edges,
+  within 24 m of a mapped way or 14 m of a house.
+  Tall planting is left out in stretches of the verge beside a path and before every bench.
+- **way-furniture**: parked cars, benches facing the river, bins, lamps in towns and parks,
+  fingerposts where paths meet, road signs, poles along country lanes. Cars, signs and the fingerpost
+  are a new kit tier, `tier-s` (`scripts/scenery_kit/tier_s.py`).
+
+The surfaces are boxes painted by the bank shader (`plan/groundPatchGrid.ts`), found through a sparse
+grid in two storage buffers; without a flag neither the code nor the buffers exist.
+
+#### `regional-streets`, `regional-lamps`, `regional-cars` (2026-12-28)
+
+Every course had one street: grey asphalt with a solid white line, grey slabs, an embankment
+lantern and a European car mix. `src/lib/scenery/streetStyles.ts` now says per region what
+pavements, small streets, terraces and drives are laid in, the colours of asphalt, stone, brick,
+concrete, gravel and earth, the road lines, the lamps and the cars. The tables and the rules are in
+[art-direction.md](art-direction.md#streets-by-region).
+
+- **Streets.** The map's `surface` tag now travels with a way (`WaySurface` in `groundWays.ts`):
+  in the published data 185 ways round Prague are setts and 423 round Hamburg paving stones. The
+  ground shader draws setts in arcs, brick, slabs, poured concrete and asphalt, in the region's
+  colours. A street with buildings within 22 m gets a pavement with a kerb, painted under the
+  street's own box.
+- **Lamps.** Five new kit models beside the lantern: a slim mast and a cobra head for streets, an
+  acorn globe, twin globes and a flat hat for paths. Their glass lights at dusk as the lantern's.
+- **Cars.** All parked cars are rebuilt from one lofted shell (tapered nose and tail, round arches,
+  windows between pillars, bumpers, lamps, plates, mirrors), about 980 triangles, with an authored
+  far form under 300. New: SUV, pickup, city car. The rebuild itself is not behind a flag.
+
+Found on the way: no lamp had ever lit at dusk. The decoder marked the glass, and the stream then
+dropped the marks of any model without window panes (`rungKeepsUvs`).
+
+`ready` since 2026-12-28, from high. The surfaces cost 0.11 ms on
+Boston at first; the ground is now painted from the top down and stops where it is covered, which
+brought all three flags to 2.912 → 2.913 ms on Boston, 2.795 → 2.805 on Prague (both with other load
+on the machine) and 3.360 → 3.364 on the demo course. Frame pacing on low, medium and high: p95
+16.8 ms, longest stall 21 ms. From mid-river the joints are far too fine to see; lamps, cars and the
+tone of the ground carry the difference.

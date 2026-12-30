@@ -228,7 +228,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // acted only where a tier lacked auto-exposure or the sky model; every
     // tier has both.
     // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
-    expect(ready.length).toBe(105);
+    // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
+    expect(ready.length).toBe(112);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual(['puppet-rower']);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);

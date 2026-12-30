@@ -543,6 +543,41 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'A hedge, picket fence, wall or paling fence between each riverside home and the water, by region',
   },
+  'house-grounds': {
+    phase: 3,
+    status: 'ready',
+    summary: 'Every house has a terrace, a planted bed and a way to it: drives, shared lanes, and car parks by big buildings',
+  },
+  'mapped-ways': {
+    phase: 3,
+    status: 'ready',
+    summary: 'The map\'s paths, streets, tracks and car parks drawn on the ground where they run',
+  },
+  'field-trails': {
+    phase: 3,
+    status: 'ready',
+    summary: 'Trodden trails and anglers\' spots on natural banks where people walk and no path was built',
+  },
+  'way-furniture': {
+    phase: 3,
+    status: 'ready',
+    summary: 'Parked cars on drives and in car parks; benches, bins, lamps, fingerposts, road signs and poles along the ways',
+  },
+  'regional-streets': {
+    phase: 3,
+    status: 'ready',
+    summary: 'Streets by region: setts, slabs, brick or concrete from the map or the region, pavements with kerbs, road lines, local stone and earth colours',
+  },
+  'regional-lamps': {
+    phase: 3,
+    status: 'ready',
+    summary: 'The region\'s lamps: lanterns, flat-hat path lights, twin globes, acorn globes, slim masts and cobra heads',
+  },
+  'regional-cars': {
+    phase: 3,
+    status: 'ready',
+    summary: 'The cars people park there: city cars round the Mediterranean, pickups and SUVs in America, estates in central Europe',
+  },
   'treeline-ridge': {
     phase: 2,
     status: 'ready',

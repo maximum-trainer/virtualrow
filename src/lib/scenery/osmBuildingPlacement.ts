@@ -31,6 +31,7 @@ export interface OsmBuildingOptions {
   readonly buildingVariety?: boolean | undefined;
   readonly bankFooting?: boolean | undefined;
   readonly gardenBoundaries?: boolean | undefined;
+  readonly houseGrounds?: boolean | undefined;
 }
 
 export interface OsmBuildingPlacementInput {
@@ -54,6 +55,8 @@ export interface OsmBuildingPlacementInput {
 export interface OsmBuildingPlacement {
   /** The kit groups, in scene metres (not yet model units). */
   readonly groups: readonly SceneryGlbGroup[];
+  /** The buildings that made it on screen, for the ground round them. */
+  readonly kept: readonly BuildingSpec[];
   /** Hedges, fences and walls around the homes, each with the ground under it. */
   readonly gardens: ReadonlyArray<GardenBoundary & { readonly y: number }>;
 }
@@ -85,7 +88,7 @@ export const placeOsmBuildings = (input: OsmBuildingPlacementInput): OsmBuilding
       }),
     };
   });
-  if (options.gardenBoundaries !== true || !course) return { groups, gardens: [] };
+  if (options.gardenBoundaries !== true || !course) return { groups, kept, gardens: [] };
   const homes = kitGroups
     .filter((g) => isGardenHome(g.id))
     .flatMap((g) => {
@@ -93,9 +96,9 @@ export const placeOsmBuildings = (input: OsmBuildingPlacementInput): OsmBuilding
       return g.instances.map((i) => ({ x: i.position[0], z: i.position[2], reach: radius * Math.max(...(i.scaleXZ ?? [1, 1])) }));
     });
   // On the drawn bank (`bankFootingAt`), as the bank props stand.
-  const gardens = planGardenBoundaries({ homes, course, halfWidthAt: input.halfWidthAt, climate }).map((b) => ({
+  const gardens = planGardenBoundaries({ homes, course, halfWidthAt: input.halfWidthAt, climate, enclose: options.houseGrounds === true }).map((b) => ({
     ...b,
     y: footing ? footing(b.x, b.z) : 0,
   }));
-  return { groups, gardens };
+  return { groups, kept, gardens };
 };
