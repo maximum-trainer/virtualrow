@@ -1,0 +1,102 @@
+name: User bundles (#1713)
+
+# Bake private landscape bundles for rownative built courses that rowers
+# imported into virtualrow. The Worker keeps the queue (D1) and the bundles
+# (R2); this workflow is only the oven, because Geofabrik, Overpass and
+# Open-Meteo are reachable from Actions and not from the Worker.
+#
+# Every 30 minutes (D4-a), for each environment: read the Worker's queue, bake
+# each course with the catalogue's own pipeline (`bake-landscape-bundles.ts
+# --course-files`), send the bundles back, and report the failures so the
+# Worker retries or lets go. Nothing is published to Pages or to the
+# landscape-bundles branch: built courses are private (D2-a, rownative/courses#36).
+#
+# Needs, per environment, the Worker URL (repo variables VITE_API_BASE_URL and
+# VITE_API_BASE_URL_DEV) and the bake token (repo secrets
+# USER_BUNDLES_BAKE_TOKEN and USER_BUNDLES_BAKE_TOKEN_DEV, the same value as
+# that Worker's BAKE_TOKEN). An environment without its token is skipped and
+# the run stays green. docs/landscape-bundles.md, "Built courses".
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-bundles
+  cancel-in-progress: false
+
+jobs:
+  bake:
+    name: Bake built courses (${{ matrix.env }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: production
+            api: VITE_API_BASE_URL
+            token: USER_BUNDLES_BAKE_TOKEN
+          - env: dev
+            api: VITE_API_BASE_URL_DEV
+            token: USER_BUNDLES_BAKE_TOKEN_DEV
+    env:
+      USER_BUNDLES_API: ${{ vars[matrix.api] }}
+      USER_BUNDLES_BAKE_TOKEN: ${{ secrets[matrix.token] }}
+    steps:
+      - name: Configured?
+        id: configured
+        run: |
+          if [ -n "$USER_BUNDLES_API" ] && [ -n "$USER_BUNDLES_BAKE_TOKEN" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "${{ matrix.env }}: Worker URL or bake token not set; skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.configured.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # The queue is read before anything is installed, so an empty queue costs seconds.
+      - name: Read the queue
+        id: queue
+        if: steps.configured.outputs.ok == 'true'
+        run: node scripts/user-bundles.mjs queue --out courses
+
+      - name: Install dependencies
+        if: steps.configured.outputs.ok == 'true' && steps.queue.outputs.count != '0'
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Install osmium
+        if: steps.configured.outputs.ok == 'true' && steps.queue.outputs.count != '0'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends osmium-tool
+
+      - name: Bake
+        if: steps.configured.outputs.ok == 'true' && steps.queue.outputs.count != '0'
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        # A course that fails is reported to the Worker in the next step; the
+        # bake's own exit code (every course failed) must not skip that.
+        run: npx vite-node scripts/bake-landscape-bundles.ts -- --course-files courses --out out --report out/report.json --osm-cache "$RUNNER_TEMP/osm" || true
+
+      - name: Send the bundles to the Worker
+        if: steps.configured.outputs.ok == 'true' && steps.queue.outputs.count != '0'
+        run: node scripts/user-bundles.mjs upload --out out --report out/report.json
+
+      # Counts only (D6-a): no course names or keys in the summary.
+      - name: Summarize
+        if: always() && steps.configured.outputs.ok == 'true' && steps.queue.outputs.count != '0'
+        run: |
+          node -e "const r=require('./out/report.json');const n=s=>r.filter(x=>x.status===s).length;console.log('${{ matrix.env }}: '+n('baked')+' baked, '+n('failed')+' failed')" >> "$GITHUB_STEP_SUMMARY" || true

@@ -22,6 +22,12 @@
 //                             answer. overpass: live servers only, as before.
 //     --osm-cache DIR         where the Geofabrik downloads and extracts go
 //                             (default .osm-cache)
+//     --course-files DIR      #1713 FR4: bake the course files in DIR instead of
+//                             mirror ids, each `built-<courseKey>.json` as
+//                             scripts/user-bundles.mjs writes them; the file
+//                             name is the bundle's courseId. Every file is
+//                             baked (no refresh plan), and nothing is fetched
+//                             from the mirror.
 //
 // For each course this runs the app's own code, exactly as a signed-in import
 // then a row of that course would: RownativeService imports the course file
@@ -46,7 +52,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
@@ -104,6 +110,18 @@ const reportPath = option('report');
 const osmSource = option('osm-source') ?? 'geofabrik';
 if (osmSource !== 'geofabrik' && osmSource !== 'overpass') throw new Error(`bad --osm-source ${osmSource}`);
 const osmCacheDir = option('osm-cache') ?? join(ROOT, '.osm-cache');
+const courseFilesDir = option('course-files');
+
+/** #1713 FR4 — the built-course files to bake, by courseId (the file name). */
+const courseFiles = (): Map<string, string> => {
+  const files = new Map<string, string>();
+  if (!courseFilesDir) return files;
+  for (const name of readdirSync(courseFilesDir).sort()) {
+    const id = /^(built-[0-9a-f]{64})\.json$/.exec(name)?.[1];
+    if (id) files.set(id, readFileSync(join(courseFilesDir, name), 'utf8'));
+  }
+  return files;
+};
 
 const catalogue = (): string[] => {
   const raw = JSON.parse(readFileSync(join(ROOT, 'public/assets/rownative/rownative-index.json'), 'utf8')) as unknown;
@@ -516,11 +534,12 @@ const knownCourses = (): string[] | null => {
   }
 };
 
-const requested = requestedCourses();
+const builtFiles = courseFiles();
+const requested = courseFilesDir ? [...builtFiles.keys()] : requestedCourses();
 const reports: CourseReport[] = [];
-const prefetched = new Map<string, string>();
+const prefetched = new Map<string, string>(builtFiles);
 let courses: string[];
-if (force) {
+if (force || courseFilesDir) {
   courses = shardSlice(requested);
 } else {
   // the maintainer 12-13 — read every requested course file once to see which changed,
