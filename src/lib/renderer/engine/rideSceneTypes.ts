@@ -18,6 +18,8 @@ import type { PoolInput } from '../plan/instancePools';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { Rower3DBuildings, Rower3DScenery } from './telemetry';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { GroundPatch } from '../../scenery/groundPatches';
+import type { StreetStyle } from '../../scenery/streetStyles';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import type { WaterDetectionSummary } from './waterDetectionSummary';
 import type { Season } from '../../scenery/vegetationPalette';
@@ -163,6 +165,10 @@ export interface SceneryRoute {
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
   /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  /** `house-grounds`, `mapped-ways`, `field-trails` — the terraces, drives, paths and trails on the ground. */
+  groundPatches?: readonly GroundPatch[];
+  /** `regional-streets` — the colours and lines of the region's streets; one look everywhere when omitted. */
+  streetStyle?: StreetStyle;
   /**
    * #1146 FR3 — the OSM footway or cycleway on each bank at a progress
    * (0..1): its distance from the route line and its kind, or null where

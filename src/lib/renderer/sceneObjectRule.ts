@@ -60,6 +60,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/plan/basinFootprint.ts', role: 'exception', reason: 'Turning-basin half-disc water at each route terminus (#1033; #748 D2-a, CLAUDE.md #627).' },
   { file: 'src/lib/renderer/plan/boatMesh.ts', role: 'exception', reason: 'SSR / test-only boat fallback, never user-facing (#623, #890 FR10).' },
   { file: 'src/lib/renderer/plan/boatMeshLoader.ts', role: 'kit', reason: 'Reads the boat GLB into vertex and index arrays.' },
+  { file: 'src/lib/renderer/plan/groundPatchGrid.ts', role: 'infrastructure', reason: 'Packs the ground patches the bank shader paints; its integer array is a lookup grid.' },
   { file: 'src/lib/renderer/plan/groundPlane.ts', role: 'exception', reason: 'Geographic ground plane under the banks.' },
   { file: 'src/lib/renderer/plan/instanceCells.ts', role: 'infrastructure', reason: 'Bins instances into cull cells; its index arrays are instance ids.' },
   { file: 'src/lib/renderer/plan/instancePools.ts', role: 'infrastructure', reason: 'Batches scenery instances into pools; its index arrays are instance ids.' },

@@ -17,6 +17,7 @@ import { lod1Wanted } from '../plan/lifeLod';
 import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
+import { LAMP_GLASS_CODE } from './sceneryMeshBuffers';
 import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
 import { kitModelMaterial } from '../../scenery/buildingMaterials';
@@ -161,8 +162,14 @@ export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
  * or it is a kit tree, whose UV lane holds the leaf codes. Without them a
  * card rung draws its cards as solid squares. Pure.
  */
-export const rungKeepsUvs = (id: string, rung: Pick<DecodedScenery, 'albedo'>): boolean =>
-  !!rung.albedo || sceneryFolderFor(id) === 'tier-e';
+export const rungKeepsUvs = (id: string, rung: Partial<Pick<DecodedScenery, 'albedo' | 'uvs'>>): boolean =>
+  !!rung.albedo || sceneryFolderFor(id) === 'tier-e' || (rung.uvs !== undefined && carriesLampGlass(rung.uvs));
+
+/** A flat rung whose decoder marked a lamp's glass (`markLampGlass`): without its UVs the lamp never lights at dusk. */
+const carriesLampGlass = (uvs: Float32Array): boolean => {
+  for (let i = 2; i < uvs.length; i += 3) if (uvs[i] === LAMP_GLASS_CODE) return true;
+  return false;
+};
 
 export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };
 

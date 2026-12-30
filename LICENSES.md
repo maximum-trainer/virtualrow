@@ -31,6 +31,7 @@ scripts named, and released under the same terms as this repository
 | `public/assets/scenery/tier-e/` | Vegetation | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-f/` | Generic biome kit | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-g/` | Additional archetypes | `scripts/build_scenery.py` |
+| `public/assets/scenery/tier-s/` | Parked cars, street lamps, road signs and a fingerpost | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-w/` | Wildlife and people on and by the water (#1146) | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-l/` | Liveried landmark heroes | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-r/` | Route-specific models, one folder per rownative course | `scripts/scenery-generation/run.mjs` (llm-cad `generate-course`, #449) |

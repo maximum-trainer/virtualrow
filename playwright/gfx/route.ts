@@ -41,6 +41,9 @@ const LANDSCAPE_CACHE = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 
 /** `name` from the deploy's bundle folder, fetched once into the cache; null when it cannot be had. */
 async function publishedLandscapeFile(name: string): Promise<string | null> {
+  // GFX_LANDSCAPE_DIR=<dir>: bundles baked here first, to see a course as the next bake will give it.
+  const baked = process.env.GFX_LANDSCAPE_DIR ? path.join(process.env.GFX_LANDSCAPE_DIR, name) : null;
+  if (baked !== null && fs.existsSync(baked)) return fs.readFileSync(baked, 'utf8');
   const file = path.join(LANDSCAPE_CACHE, `landscape-${name}`);
   if (!fs.existsSync(file)) {
     const response = await fetch(`${LANDSCAPE_ORIGIN}${name}`).catch(() => null);

@@ -398,6 +398,17 @@ fn landCoverAt(worldXZ: vec2<f32>) -> ClassWeights {
   return w;
 }
 
+// A line `halfM` wide each side of 0, for a coordinate whose pixel covers `px`
+// metres: softened to the pixel, and gone once it is far thinner than one, so
+// joints never shimmer.
+fn joint(d: f32, halfM: f32, px: f32) -> f32 {
+  return (1.0 - smoothstep(halfM, halfM + max(px, 0.004), abs(d))) * clamp(halfM * 3.0 / max(px, 0.001), 0.0, 1.0);
+}
+// Signed metres to the nearest multiple of `period`.
+fn toLine(x: f32, period: f32) -> f32 {
+  return (fract(x / period + 0.5) - 0.5) * period;
+}
+
 @fragment
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // Base palette: the pre-port damp-grass/dry-grass pair stays as a tint
@@ -549,6 +560,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let coarse = textureSample(groundDetail, groundDetailSampler, turned / GROUND_TILE_COARSE_M).rg;
     col = col * groundGrain(mix(fine.y, fine.x, shoreMix), mix(coarse.y, coarse.x, shoreMix));
   }
+  // `house-grounds`, `mapped-ways`, `field-trails` (plan/groundPatchGrid.ts).
+  // The derivatives are taken here because they need uniform control flow.
+  let xzDx = dpdx(in.worldXZ);
+  let xzDy = dpdy(in.worldXZ);
+  if (GROUND_PATCHES) { col = paintGroundPatches(col, in.worldXZ, xzDx, xzDy).rgb; }
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring
   // the term `floraSolid.wgsl` and `sceneryMesh.wgsl` already use. The
