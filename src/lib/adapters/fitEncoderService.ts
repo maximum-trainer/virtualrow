@@ -943,8 +943,8 @@ function buildSessionMessage(
   const totals = windowTotals(session, -1, Number.POSITIVE_INFINITY, session.distance);
   const totalStrokes = totals.strokes ?? strokesBetween(session.samples, -1, session.duration);
   const summary = session.deviceSummary;
-  const restTime = summary?.intervalRestTime
-    ?? sumOf(session.deviceSplits?.map((s) => s.restTime));
+  // 0x003A's interval rest time is the rest per interval, not the total.
+  const restTime = sumOf(session.deviceSplits?.map((s) => s.restTime));
   const restDistance = summary?.totalRestDistance
     ?? sumOf(session.deviceSplits?.map((s) => s.restDistance));
   const devAll: DevFieldSpec[] = [
