@@ -50,6 +50,7 @@
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
+  import BuiltCourseImport from '$lib/ui/BuiltCourseImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import RoutePresenceCount from '$lib/ui/RoutePresenceCount.svelte';
   import { PresenceCountsStore } from '$lib/ui/presenceCountsStore.svelte';
@@ -391,6 +392,7 @@
               catalogue by name.
             </p>
             <RownativeRouteImport onRouteImported={importRoute} />
+            <BuiltCourseImport onRouteImported={importRoute} />
           {:else}
             <p class="route-search-hint">
               Sign in with intervals.icu to import courses from rownative.icu.

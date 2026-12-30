@@ -167,7 +167,7 @@
   "routes": {
     "label": "Your routes",
     "title": "Add your own route with rownative.icu",
-    "intro": "VirtualRow's courses come from <a href=\"https://rownative.icu\">rownative.icu</a>, a free community library of GPS-measured rowing courses (also used by CrewNerd). If your water is in it, you can row it today. If not, you can add it.",
+    "intro": "VirtualRow's courses come from <a href=\"https://rownative.icu\">rownative.icu</a>, a free community library of GPS-measured rowing courses (also used by CrewNerd). If your water is in it, you can row it today. If not, build your own and row it, or add it to the library for everyone.",
     "paths": [
       {
         "title": "Row a course that already exists",
@@ -176,6 +176,15 @@
           "Search the rownative.icu catalogue inside VirtualRow, browse the world map for routes in an area, or paste a course ID or a <code>https://rownative.icu/…</code> link.",
           "Pick it and row. VirtualRow builds the banks, scenery and buildings around the course for you.",
           "Share it: any course opens straight from a link ending <code>?rownativeCourseId=&lt;id&gt;</code>."
+        ]
+      },
+      {
+        "title": "Row a course you built yourself",
+        "steps": [
+          "Draw your course on rownative.icu's <em>Create</em> page and download it from <em>My courses</em> as a JSON file. It stays yours: it isn't listed for anyone else.",
+          "In VirtualRow, sign in, open <em>Routes</em> and pick the file under <em>Add a rownative course</em>. You can row it straight away.",
+          "VirtualRow prepares the banks, scenery and buildings for it in the background, usually within the hour. Until then your rows draw the scenery live, as they load.",
+          "The prepared scenery is kept for your account only, and comes back on any device you sign in on. Want it on the public map? Submit it to the library as below."
         ]
       },
       {
@@ -285,7 +294,7 @@
       },
       {
         "q": "What happens to my data?",
-        "a": "Your rows go to the services you connect: intervals.icu and, if you link it, Concept2 Logbook. Live rowers share only your position on the course, and only after you opt in. There are no ad trackers."
+        "a": "Your rows go to the services you connect: intervals.icu and, if you link it, Concept2 Logbook. A course you build and import is kept on VirtualRow's server for your account only, so its scenery can be prepared; nobody else can see it. Live rowers share only your position on the course, and only after you opt in. There are no ad trackers."
       }
     ],
     "requirements": {
