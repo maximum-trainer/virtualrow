@@ -7,6 +7,22 @@ import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { getStats, ingestGameSession, runGameSessionsRetention } from './gameTelemetry';
 import { getTopRoutes } from './topRoutes';
+import {
+  BAKE_ROUTE,
+  BUILT_COURSES_ROUTE,
+  MY_BUNDLE_ROUTE,
+  bakeAuthorised,
+  bakeQueue,
+  builtCourseStatus,
+  importBuiltCourse,
+  readMyBundle,
+  recordBakeFailure,
+  removeBuiltCourse,
+  runBuiltCourseRetention,
+  storeBakedBundle,
+  type BundleStore,
+} from './builtCourses';
+import { kvBundleStore, type BundleKv } from './kvBundleStore';
 import { deleteToken, getToken, isTokenProvider, putToken, tokenKeyProblem } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { handleStravaProxy } from './stravaProxy';
@@ -80,6 +96,19 @@ export interface Env {
   LOCAL_TEST_AUTH?: string;
   /** #1654 — the published landscape bundle index the route-of-the-week pool reads. Defaults to the Pages URL. */
   LANDSCAPE_INDEX_URL?: string;
+  /**
+   * #1713 — the Workers KV namespace holding built courses' private landscape
+   * bundles (D2 decided 2026-12-30: KV, free plan; `virtualrow-user-bundles-dev`
+   * / `virtualrow-user-bundles`). Without it the built-course routes answer 503.
+   */
+  USER_BUNDLES?: BundleKv;
+  /**
+   * #1713 FR3 — bearer token for `/api/bake/*`, shared with the
+   * `user-bundles.yml` workflow as the `USER_BUNDLES_BAKE_TOKEN` repo secret.
+   * Set via `wrangler secret put BAKE_TOKEN --env <env>`. Without it the bake
+   * routes answer 503.
+   */
+  BAKE_TOKEN?: string;
 }
 
 export interface HealthResponse {
@@ -501,6 +530,66 @@ async function tokenRequest(ctx: RouteContext, provider: string): Promise<Respon
   return putToken(env.DB, user.userId, provider, request, key, user.now);
 }
 
+// #1713 — built courses: a signed-in rower's imports, the sign-in check and
+// their private bundles; the bake routes are for user-bundles.yml only.
+const builtCoursesDisabled = () => Response.json({ error: 'built-courses-disabled' }, { status: 503 });
+
+const handleBuiltCourses: RouteHandler = (ctx) => {
+  const match = BUILT_COURSES_ROUTE.exec(ctx.url.pathname);
+  if (!match) return null;
+  return builtCoursesRequest(ctx, match[1]);
+};
+
+/** The bundle store over the KV binding, or null when the Worker has none. */
+const bundleStoreOf = (env: Env): BundleStore | null => (env.USER_BUNDLES ? kvBundleStore(env.USER_BUNDLES) : null);
+
+async function builtCoursesRequest(ctx: RouteContext, sub: string | undefined): Promise<Response> {
+  const { env, request } = ctx;
+  const store = bundleStoreOf(env);
+  if (!store) return builtCoursesDisabled();
+  const method = request.method;
+  const allowed = !sub ? method === 'POST' : sub === 'status' ? method === 'GET' : method === 'DELETE';
+  if (!allowed) return methodNotAllowed();
+  const user = await signIn(ctx);
+  if (user instanceof Response) return user;
+  if (!sub) return importBuiltCourse(env.DB, user.userId, request, user.now);
+  if (sub === 'status') return builtCourseStatus(env.DB, user.userId, user.now);
+  return removeBuiltCourse(env.DB, store, user.userId, sub);
+}
+
+const handleMyBundles: RouteHandler = (ctx) => {
+  const match = MY_BUNDLE_ROUTE.exec(ctx.url.pathname);
+  if (!match?.[1]) return null;
+  if (ctx.request.method !== 'GET') return methodNotAllowed('GET, OPTIONS');
+  return myBundle(ctx, match[1], match[2] === undefined ? null : Number(match[2]));
+};
+
+async function myBundle(ctx: RouteContext, key: string, chunk: number | null): Promise<Response> {
+  const { env } = ctx;
+  const store = bundleStoreOf(env);
+  if (!store) return builtCoursesDisabled();
+  const user = await signIn(ctx);
+  if (user instanceof Response) return user;
+  return readMyBundle(env.DB, store, user.userId, key, chunk, user.now);
+}
+
+const handleBake: RouteHandler = (ctx) => {
+  const match = BAKE_ROUTE.exec(ctx.url.pathname);
+  if (!match) return null;
+  const { env, request, url, deps } = ctx;
+  const [, queue, bundleKey, chunk, failedKey] = match;
+  const store = bundleStoreOf(env);
+  if (!store || !env.BAKE_TOKEN) return builtCoursesDisabled();
+  if (!bakeAuthorised(request, env.BAKE_TOKEN)) return unauthorized();
+  if (queue) return request.method === 'GET' ? bakeQueue(env.DB, url) : methodNotAllowed('GET');
+  if (bundleKey) {
+    if (request.method !== 'PUT') return methodNotAllowed('PUT');
+    return storeBakedBundle(env.DB, store, bundleKey, chunk === undefined ? null : Number(chunk), request, deps.now());
+  }
+  if (failedKey) return request.method === 'POST' ? recordBakeFailure(env.DB, failedKey, request, deps.now()) : methodNotAllowed('POST');
+  return null;
+};
+
 const handleProfile: RouteHandler = (ctx) => {
   const field = PROFILE_ROUTE.exec(ctx.url.pathname)?.[1];
   return field ? profileRequest(ctx, field) : null;
@@ -536,6 +625,9 @@ const ROUTES: readonly RouteHandler[] = [
   handleTopRoutes,
   handleTelemetryStats,
   handleTokens,
+  handleBuiltCourses,
+  handleMyBundles,
+  handleBake,
   handleProfile,
 ];
 
@@ -571,6 +663,7 @@ export function createHandler(deps: HandlerDeps) {
       await runRetention(env.DB, deps.now());
       await runGameSessionsRetention(env.DB, deps.now());
       await runMediaRetention(env.DB, deps.now());
+      await runBuiltCourseRetention(env.DB, bundleStoreOf(env) ?? undefined, deps.now());
     },
   } satisfies ExportedHandler<Env>;
 }
