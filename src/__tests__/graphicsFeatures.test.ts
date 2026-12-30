@@ -120,13 +120,18 @@ describe('formatGraphicsFeatureSpec', () => {
 describe('graphicsFeaturesForTier', () => {
   const tierArb = fc.constantFrom<string | undefined>(...ALL_PERFORMANCE_MODES, 'auto', undefined);
 
-  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look', () => {
+  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look and the named exceptions', () => {
     fc.assert(
       fc.property(tierArb, (tier) => {
         const enabled = enabledGraphicsFeatures(graphicsFeaturesForTier(tier));
         for (const id of enabled) {
           expect(GRAPHICS_FEATURES[id].status).toBe('ready');
           if (GRAPHICS_FEATURES[id].everyTier) continue;
+          const belowHighFrom = GRAPHICS_FEATURES[id].belowHighFrom;
+          if (belowHighFrom !== undefined) {
+            expect(tierAtLeast(tier, belowHighFrom)).toBe(true);
+            continue;
+          }
           const floor = GRAPHICS_FEATURES[id].minTier ?? OVERHAUL_MIN_TIER;
           expect(tierAtLeast(tier, floor)).toBe(true);
           expect(tierAtLeast(tier, OVERHAUL_MIN_TIER)).toBe(true);
@@ -135,10 +140,16 @@ describe('graphicsFeaturesForTier', () => {
     );
   });
 
-  it('leaves basic, low and medium as they were before the overhaul, but for the rower the player chose', () => {
-    for (const tier of ['basic', 'low', 'medium'] as const) {
+  it('leaves basic and low as they were before the overhaul, but for the rower the player chose', () => {
+    for (const tier of ['basic', 'low'] as const) {
       expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(['puppet-rower']);
     }
+  });
+
+  it('gives medium the streets and the parked cars too, and nothing else of the overhaul', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium')).sort()).toEqual(
+      ['field-trails', 'house-grounds', 'mapped-ways', 'puppet-rower', 'regional-cars', 'regional-lamps', 'regional-streets', 'way-furniture'],
+    );
   });
 
   it('turns every ready feature on at high, extra-high and ultra', () => {
@@ -231,7 +242,7 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
     expect(ready.length).toBe(112);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual(['puppet-rower']);
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('low'))).toEqual(['puppet-rower']);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
 });
