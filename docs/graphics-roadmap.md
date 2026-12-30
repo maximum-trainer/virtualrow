@@ -1240,7 +1240,11 @@ holds keeps its full scale.
 
 #### house-grounds, mapped-ways, field-trails, way-furniture (2026-12-28)
 
-All four **ready**, from high like the rest of the overhaul. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
+All four **ready**, from medium: with the three regional flags below they are the one exception to the
+overhaul's floor at high (`belowHighFrom`), open for debate. On a phone-sized medium frame all seven cost
+0.06-0.07 ms from the boat (4-5 %), 0.09 ms at 40 m from a full car park and 0.18 ms at 14 m; the cars and
+the furniture are 0.01-0.04 ms of it. Below high a parked car takes its light form (290 triangles for 920)
+past 40 m, `parkedCarLodInput`. Basic and low keep neither. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
 paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
 the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
 the river and the buildings:
@@ -1290,7 +1294,7 @@ concrete, gravel and earth, the road lines, the lamps and the cars. The tables a
 Found on the way: no lamp had ever lit at dusk. The decoder marked the glass, and the stream then
 dropped the marks of any model without window panes (`rungKeepsUvs`).
 
-`ready` since 2026-12-28, from high. The surfaces cost 0.11 ms on
+`ready` since 2026-12-28, from medium. The surfaces cost 0.11 ms on
 Boston at first; the ground is now painted from the top down and stops where it is covered, which
 brought all three flags to 2.912 → 2.913 ms on Boston, 2.795 → 2.805 on Prague (both with other load
 on the machine) and 3.360 → 3.364 on the demo course. Frame pacing on low, medium and high: p95
