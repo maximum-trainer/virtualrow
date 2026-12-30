@@ -69,6 +69,19 @@ describe('AuthStore', () => {
     expect(service.handleCallback).not.toHaveBeenCalled();
   });
 
+  it.each(['/auth/strava/callback/', '/auth/c2/callback/', '/virtualrow/app/auth/strava/callback/'])(
+    'leaves a partner link callback (%s) to its own page and keeps the sign-in (#1707)',
+    (path) => {
+      window.history.replaceState({}, '', `${path}?code=partner-code&state=partner-state`);
+      const service = stubAuth({ getUser: vi.fn(() => USER) });
+      const store = new AuthStore(service);
+      store.init();
+      expect(service.handleCallback).not.toHaveBeenCalled();
+      expect(store.user).toEqual(USER);
+      expect(window.location.search).toBe('?code=partner-code&state=partner-state');
+    },
+  );
+
   it('init completes an OAuth callback and clears the query params', async () => {
     setUrl('?code=abc&state=xyz');
     const service = stubAuth({ handleCallback: vi.fn(async () => USER) });

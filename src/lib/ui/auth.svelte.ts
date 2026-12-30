@@ -14,6 +14,9 @@ import { authService, type AuthErrorClass } from '../adapters/authService';
 import type { AuthPort } from '../ports';
 import { RETURN_KEY, isSafeReturnPath, returnPathOf } from './authReturn';
 
+/** The partner OAuth callback routes (`/auth/strava/callback/`, `/auth/c2/callback/`). */
+const PARTNER_CALLBACK_PATH = /\/auth\/(strava|c2)\/callback\/?$/;
+
 export class AuthStore {
   user = $state<AuthUser | null>(null);
   /** True while the OAuth callback is being processed. */
@@ -58,7 +61,9 @@ export class AuthStore {
     const code = params.get('code');
     const state = params.get('state');
 
-    if (!code || !state) {
+    // #1707 — Strava and Concept2 return to their own callback pages with
+    // `?code=&state=` too; those belong to the partner link, not the sign-in.
+    if (!code || !state || PARTNER_CALLBACK_PATH.test(window.location.pathname)) {
       this.user = this.#service.getUser();
       return;
     }
