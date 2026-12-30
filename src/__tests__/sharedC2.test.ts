@@ -65,3 +65,37 @@ describe('shared C2 and Strava links wait for the intervals.icu bearer', () => {
     expect(new Headers(call?.[1]?.headers).get('Authorization')).toBe('Bearer intervals-bearer');
   });
 });
+
+describe('the Concept2 push setting follows the account (#1707 AC7)', () => {
+  afterEach(() => {
+    vi.doUnmock('../lib/adapters/apiBaseUrl');
+    vi.doUnmock('../lib/adapters/authService');
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('is off without a Worker', async () => {
+    vi.doMock('../lib/adapters/apiBaseUrl', () => ({ readApiBaseUrl: () => null }));
+    vi.doMock('../lib/adapters/authService', () => ({ authService: authStub() }));
+    const { sharedC2PushSync } = await import('../lib/ui/sharedC2');
+    expect(sharedC2PushSync()).toBeNull();
+  });
+
+  it('takes the account copy from the profile field `c2`', async () => {
+    vi.doMock('../lib/adapters/apiBaseUrl', () => ({ readApiBaseUrl: () => 'https://api.test' }));
+    vi.doMock('../lib/adapters/authService', () => ({ authService: authStub() }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/api/profile/c2')
+        ? new Response(JSON.stringify({ value: { enabled: true }, updatedAt: 50 }), { status: 200 })
+        : new Response('{}', { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { sharedC2PushSync } = await import('../lib/ui/sharedC2');
+    const { c2PushPreferenceStore } = await import('../lib/adapters/c2PushPreferenceStore');
+    auth.token = 'intervals-bearer';
+    expect(sharedC2PushSync()).toBe(sharedC2PushSync());
+    await sharedC2PushSync()?.sync();
+    expect(c2PushPreferenceStore.isEnabled()).toBe(true);
+  });
+});

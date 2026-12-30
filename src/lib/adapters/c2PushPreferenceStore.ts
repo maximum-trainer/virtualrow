@@ -3,9 +3,10 @@
  * saves (#999 Phase 5 / D5(a)). Default **off** — nothing goes to Logbook
  * until the athlete flips the toggle on, even while their account is linked.
  *
- * Storage mirrors `crashReportsPreferenceStore.ts`: localStorage, port-
- * friendly for a later move to D1, with a listeners set so a toggle applies
- * without a reload. A private window, blocked site data or a full quota all
+ * localStorage is what the summary reads at the end of a row; the profile
+ * field `c2` carries it to the athlete's other devices (`sharedC2PushSync`,
+ * last write wins, #1707 AC7). A listeners set applies a toggle without a
+ * reload. A private window, blocked site data or a full quota all
  * throw — the app carries on with the in-memory default rather than failing.
  */
 

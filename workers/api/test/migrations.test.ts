@@ -151,3 +151,20 @@ describe('heart_rate is a profile field (#1610)', () => {
     expect(isProfileField('heart_rate')).toBe(true);
   });
 });
+
+describe('0025 Concept2 push profile field (#1707 AC7)', () => {
+  it('stores the "push my rows to Concept2" setting as JSON and refuses anything else', () => {
+    const db = migrate();
+    db.exec(`INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u', 'i', 1, 1)`);
+    db.exec(`INSERT INTO user_profile (user_id, c2, c2_updated_at, updated_at) VALUES ('u', '{"enabled":true}', 7, 7)`);
+    const row = db.prepare("SELECT c2, c2_updated_at FROM user_profile WHERE user_id = 'u'").get() as { c2: string; c2_updated_at: number };
+    expect(JSON.parse(row.c2)).toEqual({ enabled: true });
+    expect(row.c2_updated_at).toBe(7);
+    expect(() => db.exec(`UPDATE user_profile SET c2 = 'not json' WHERE user_id = 'u'`)).toThrow();
+  });
+
+  it('is served by /api/profile/{field}', async () => {
+    const { isProfileField } = await import('../src/profile');
+    expect(isProfileField('c2')).toBe(true);
+  });
+});
