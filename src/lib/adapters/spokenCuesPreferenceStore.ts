@@ -1,4 +1,4 @@
-// #1138 — Opt-in spoken-cue preference, mirroring c2PushPreferenceStore.
+// #1138 — Opt-in spoken-cue preference (localStorage, with listeners).
 //
 // Default off: a rower who has not opted in must not have the browser speak
 // over them. A failed read or write falls back to the in-memory default and

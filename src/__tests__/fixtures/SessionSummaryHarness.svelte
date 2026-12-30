@@ -15,7 +15,7 @@
     ActivityUploadError,
     ActivityUploaded,
   } from '../../lib/adapters/intervalsIcuActivityService';
-  import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
+  import type { PartnerPushPreference } from '../../lib/adapters/partnerLinkStore';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
   import type { C2PushResult } from '../../lib/adapters/c2PushService';
   import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../../lib/adapters/stravaPushService';
@@ -44,7 +44,7 @@
     /** Stubbed uploadActivity the summary's Save button funnels through. */
     uploadActivity?: (...args: unknown[]) => Effect.Effect<ActivityUploaded, ActivityUploadError>;
     /** #999 Phase 5 — stubbed Concept2 push wiring. */
-    c2Preference?: C2PushPreferenceStore;
+    c2Preference?: Pick<PartnerPushPreference, 'isEnabled'>;
     c2Auth?: C2AuthService;
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
     /** #417 — stubbed Strava push wiring. */
