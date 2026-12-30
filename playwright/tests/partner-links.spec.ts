@@ -210,10 +210,14 @@ test.describe('partner links follow the sign-in (#1707)', () => {
     await worker.install(context);
     await signIn(page);
     await linkBoth(page);
-    await page.locator('[data-testid="profile-preference-c2-push"] input').check();
-    await page.locator('[data-testid="profile-preference-strava-push"] input').check();
-    await expect.poll(() => worker.profile.get('c2')?.value).toEqual({ enabled: true });
-    await expect.poll(() => worker.profile.get('strava')?.value).toEqual({ enabled: true });
+    // D decided (2026-12-30): a linked account uploads by default, so both
+    // boxes start ticked. Turning them off is what the server must keep.
+    await expect(page.locator('[data-testid="profile-preference-c2-push"] input')).toBeChecked();
+    await expect(page.locator('[data-testid="profile-preference-strava-push"] input')).toBeChecked();
+    await page.locator('[data-testid="profile-preference-c2-push"] input').uncheck();
+    await page.locator('[data-testid="profile-preference-strava-push"] input').uncheck();
+    await expect.poll(() => worker.profile.get('c2')?.value).toEqual({ enabled: false });
+    await expect.poll(() => worker.profile.get('strava')?.value).toEqual({ enabled: false });
     expect(worker.tokens.get('strava')).toBe('st-ref');
     expect(worker.tokens.get('c2')).toBe('c2-ref');
 
@@ -236,8 +240,9 @@ test.describe('partner links follow the sign-in (#1707)', () => {
     await openPreferences(page);
     await expect(page.locator('[data-testid="linked-account-strava"]')).toContainText('Connected as Ada Row');
     await expect(page.locator('[data-testid="linked-account-concept2"]')).toContainText('Connected as rower7');
-    await expect(page.locator('[data-testid="profile-preference-c2-push"] input')).toBeChecked();
-    await expect(page.locator('[data-testid="profile-preference-strava-push"] input')).toBeChecked();
+    // The explicit off comes back from D1, not the default on.
+    await expect(page.locator('[data-testid="profile-preference-c2-push"] input')).not.toBeChecked();
+    await expect(page.locator('[data-testid="profile-preference-strava-push"] input')).not.toBeChecked();
   });
 
   test('a second, clean browser that signs in sees both links and both push settings (AC4, AC7)', async ({ browser }) => {
@@ -247,10 +252,10 @@ test.describe('partner links follow the sign-in (#1707)', () => {
     const a = await first.newPage();
     await signIn(a);
     await linkBoth(a);
-    await a.locator('[data-testid="profile-preference-c2-push"] input').check();
-    await a.locator('[data-testid="profile-preference-strava-push"] input').check();
-    await expect.poll(() => worker.profile.get('c2')?.value).toEqual({ enabled: true });
-    await expect.poll(() => worker.profile.get('strava')?.value).toEqual({ enabled: true });
+    await a.locator('[data-testid="profile-preference-c2-push"] input').uncheck();
+    await a.locator('[data-testid="profile-preference-strava-push"] input').uncheck();
+    await expect.poll(() => worker.profile.get('c2')?.value).toEqual({ enabled: false });
+    await expect.poll(() => worker.profile.get('strava')?.value).toEqual({ enabled: false });
 
     const second = await browser.newContext();
     await worker.install(second);
@@ -259,8 +264,8 @@ test.describe('partner links follow the sign-in (#1707)', () => {
     await openPreferences(b);
     await expect(b.locator('[data-testid="linked-account-strava"]')).toContainText('Connected as Ada Row', { timeout: 15_000 });
     await expect(b.locator('[data-testid="linked-account-concept2"]')).toContainText('Connected as rower7', { timeout: 15_000 });
-    await expect(b.locator('[data-testid="profile-preference-c2-push"] input')).toBeChecked();
-    await expect(b.locator('[data-testid="profile-preference-strava-push"] input')).toBeChecked();
+    await expect(b.locator('[data-testid="profile-preference-c2-push"] input')).not.toBeChecked({ timeout: 15_000 });
+    await expect(b.locator('[data-testid="profile-preference-strava-push"] input')).not.toBeChecked({ timeout: 15_000 });
     await first.close();
     await second.close();
   });
