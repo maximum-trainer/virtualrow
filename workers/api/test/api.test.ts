@@ -111,6 +111,17 @@ describe('profile fields', () => {
     expect(c).toEqual({ value: { hull: '#fff' }, updatedAt: 2 });
   });
 
+  // The Concept2 push setting (c2) and the heart-rate profile (heart_rate) never
+  // reached D1: the route took letters only, so both 404'd and the setting lived
+  // in one browser tab (dev, 2026-12-30).
+  it.each(['c2', 'heart_rate', 'strava'])('stores and reads back the %s field', async (field) => {
+    const value = { enabled: true };
+    const saved = await put(`/api/profile/${field}`, 'tok-a', { value, updatedAt: 700 });
+    expect(saved.status).toBe(200);
+    const res = await call(`/api/profile/${field}`, { token: 'tok-a' });
+    await expect(res.json()).resolves.toEqual({ value, updatedAt: 700 });
+  });
+
   // #438 FR6 — public per-route presence counts.
   it('returns no rows, and the server clock, when no rooms have snapshots yet (#1423 FR3)', async () => {
     resetCountPrune();
