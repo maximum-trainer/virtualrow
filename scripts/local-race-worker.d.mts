@@ -14,7 +14,7 @@ export function parseArgs(argv: string[]): RaceLocalOptions;
 export function apiBase(port: number): string;
 export function appUrl(port: number): string;
 export function migrateArgs(): string[];
-export function wranglerDevArgs(port: number, presenceKey: string): string[];
+export function wranglerDevArgs(port: number, presenceKey: string, tokenKey?: string): string[];
 export function appBuildEnv(workerPort: number, env?: Record<string, string | undefined>): Record<string, string | undefined>;
 export function specEnv(opts: RaceLocalOptions, outDir: string, env?: Record<string, string | undefined>): Record<string, string | undefined>;
 export function defaultOutDir(now?: Date): string;
