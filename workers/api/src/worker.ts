@@ -136,7 +136,9 @@ async function handleHealth(env: Env): Promise<Response> {
   }
 }
 
-const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
+// Field names hold digits and underscores too (c2, heart_rate); isProfileField
+// still gates which ones exist.
+const PROFILE_ROUTE = /^\/api\/profile\/([a-z0-9_]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
 // #1431 (RR-15b) — regatta events: heats, semi-finals and finals.

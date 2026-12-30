@@ -311,6 +311,17 @@ describe('ProfilePage.svelte', () => {
     expect(pref.isEnabled()).toBe(true);
   });
 
+  it('describes the Concept2 push as automatic, not tied to a Save button (2026-12-30)', () => {
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      c2Service: stubC2({ id: '1', username: 'u' }),
+      c2Pref: memoryPref(),
+    });
+    const label = container.querySelector('[data-testid="profile-preference-c2-push"]')!.textContent ?? '';
+    expect(label).toContain('Post every finished row to Concept2 Logbook automatically.');
+    expect(label).not.toMatch(/when I save/i);
+  });
+
   it('disables the Concept2 button when the Worker feature is not available', () => {
     const service = stubC2(null, { isEnabled: false });
     const { container } = render(ProfilePageHarness, {
