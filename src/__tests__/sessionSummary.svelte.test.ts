@@ -180,37 +180,68 @@ describe('SessionSummary (issue #221, R4)', () => {
     expect(onDone).toHaveBeenCalledTimes(2);
   });
 
-  it('offers Save to intervals.icu when signed in with samples (AC4.2)', () => {
-    renderSummary();
-    const save = screen.getByRole('button', { name: /save to intervals\.icu/i }) as HTMLButtonElement;
-    expect(save.disabled).toBe(false);
-  });
-
-  it('disables Save for a row that recorded nothing (AC4.2, AC1.7)', () => {
-    renderSummary({ session: makeSession({ samples: [] }) });
-    const save = screen.getByRole('button', { name: /save to intervals\.icu/i }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-  });
-
-  it('shows no Save control when signed out (AC4.2)', () => {
-    renderSummary({ authUser: null });
+  // The user's request (2026-12-30): no Save button; a finished row is saved on its own.
+  it('saves a signed-in row to intervals.icu without a click, and offers no Save button', async () => {
+    const { uploadActivity } = renderSummary();
     expect(screen.queryByRole('button', { name: /save to intervals\.icu/i })).toBeNull();
+    await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(1));
   });
 
-  it('cannot be double-submitted, and becomes a link on success (AC4.3)', async () => {
+  it('uploads nothing for a row that recorded nothing (AC1.7)', async () => {
+    const { uploadActivity } = renderSummary({ session: makeSession({ samples: [] }) });
+    await Promise.resolve();
+    expect(uploadActivity).not.toHaveBeenCalled();
+  });
+
+  it('uploads nothing when signed out (AC4.2)', async () => {
+    const { uploadActivity } = renderSummary({ authUser: null });
+    await Promise.resolve();
+    expect(uploadActivity).not.toHaveBeenCalled();
+  });
+
+  it('keeps every push going when the summary is closed straight away', async () => {
+    let release: (result: ActivityUploaded) => void = () => {};
+    const uploadActivity = uploadMock(() =>
+      Effect.promise(() => new Promise<ActivityUploaded>((resolve) => { release = resolve; })),
+    );
+    const onSaved = vi.fn();
+    const c2 = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'https://log.concept2.com/profile/me/log/1' }));
+    const strava = vi.fn(() => Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/1' }));
+    const onDone = vi.fn();
+    const { unmount } = render(Harness, {
+      session: makeSession(),
+      onDone,
+      onSaved,
+      authUser: ATHLETE,
+      uploadActivity,
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Push: { push: c2 },
+      stravaPreference: { isEnabled: () => true },
+      syncStravaPreference: async () => undefined,
+      stravaAuth: { getFreshAccessToken: () => Effect.succeed<string | null>('strava-access') },
+      stravaPush: { push: strava },
+      screenshotFor: async () => null,
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /^done$/i }));
+    expect(onDone).toHaveBeenCalledOnce();
+    unmount();
+    await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(c2).toHaveBeenCalledOnce());
+    await waitFor(() => expect(strava).toHaveBeenCalledOnce());
+    release({ status: 'uploaded', activityId: 'i1', activityUrl: 'https://intervals.icu/activities/i1' });
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('i1'));
+  });
+
+  it('shows the save in progress, then a link (AC4.3)', async () => {
     let release: (result: ActivityUploaded) => void = () => {};
     const uploadActivity = uploadMock(() =>
       Effect.promise(() => new Promise<ActivityUploaded>((resolve) => { release = resolve; })),
     );
     renderSummary({}, { uploadActivity });
 
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(1));
-
-    const saving = screen.getByRole('button', { name: /saving/i }) as HTMLButtonElement;
-    expect(saving.disabled).toBe(true);
-    await fireEvent.click(saving);
-    expect(uploadActivity).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('session-summary-intervals-saving')).toBeTruthy();
 
     release({ status: 'uploaded', activityId: 'i9090', activityUrl: 'https://intervals.icu/activities/i9090' });
 
@@ -220,8 +251,6 @@ describe('SessionSummary (issue #221, R4)', () => {
 
   it('uploads the encoded FIT bytes for the session (AC4.4)', async () => {
     const { uploadActivity } = renderSummary();
-
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
 
     await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(1));
     const [session, bytes] = uploadActivity.mock.calls[0] as UploadArgs;
@@ -249,18 +278,10 @@ describe('SessionSummary (issue #221, R4)', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('says the row is lost before it is dismissed unsaved (AC4.6)', () => {
+  it('no longer warns that closing loses the row: it is already on its way (AC4.6)', async () => {
     renderSummary();
-    expect(screen.getByText(/not been saved to intervals\.icu/i)).toBeTruthy();
-  });
-
-  it('stops warning once the row is saved (AC4.6)', async () => {
-    renderSummary();
-
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
-
-    await screen.findByRole('link', { name: /view on intervals\.icu/i });
     expect(screen.queryByText(/not been saved to intervals\.icu/i)).toBeNull();
+    await screen.findByRole('link', { name: /view on intervals\.icu/i });
   });
 
   it('surfaces an upload failure and stays retryable (AC3.5, AC3.6)', async () => {
@@ -274,11 +295,9 @@ describe('SessionSummary (issue #221, R4)', () => {
     );
     renderSummary({}, { uploadActivity });
 
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
-
     expect((await screen.findByRole('alert')).textContent).toContain('502');
-    const save = screen.getByRole('button', { name: /save to intervals\.icu/i }) as HTMLButtonElement;
-    expect(save.disabled).toBe(false);
+    await fireEvent.click(screen.getByTestId('session-summary-intervals-retry'));
+    await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(2));
   });
 
   it('reports a session that was already saved (AC3.3)', async () => {
@@ -290,8 +309,6 @@ describe('SessionSummary (issue #221, R4)', () => {
       }),
     );
     renderSummary({}, { uploadActivity });
-
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
 
     expect(await screen.findByText(/already saved/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /view on intervals\.icu/i })).toBeTruthy();
@@ -305,8 +322,6 @@ describe('SessionSummary (issue #221, R4)', () => {
     );
     renderSummary({}, { uploadActivity });
 
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
-
     expect((await screen.findByRole('alert')).textContent).toMatch(/sign in again/i);
   });
 
@@ -314,7 +329,6 @@ describe('SessionSummary (issue #221, R4)', () => {
     const onSaved = vi.fn();
     renderSummary({ onSaved });
 
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('i9090'));
   });
 
@@ -349,7 +363,6 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     const { uploadActivity } = renderSummary();
 
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await waitFor(() => expect(uploadActivity).toHaveBeenCalledTimes(1));
     const uploadedBytes = (uploadActivity.mock.calls[0] as UploadArgs)[1];
 
@@ -372,14 +385,16 @@ describe('SessionSummary — guest and demo rows are never uploaded (issue #221,
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('offers no upload control for a guest session (AC5.1)', () => {
-    renderSummary({ session: makeSession({ isGuest: true }) });
-    expect(screen.queryByRole('button', { name: /save to intervals\.icu/i })).toBeNull();
+  it('uploads nothing for a guest session (AC5.1)', async () => {
+    const { uploadActivity } = renderSummary({ session: makeSession({ isGuest: true }) });
+    await Promise.resolve();
+    expect(uploadActivity).not.toHaveBeenCalled();
   });
 
-  it('offers no upload control for a demo row, even signed in (AC5.2)', () => {
-    renderSummary({ isDemo: true });
-    expect(screen.queryByRole('button', { name: /save to intervals\.icu/i })).toBeNull();
+  it('uploads nothing for a demo row, even signed in (AC5.2)', async () => {
+    const { uploadActivity } = renderSummary({ isDemo: true });
+    await Promise.resolve();
+    expect(uploadActivity).not.toHaveBeenCalled();
   });
 
   it('still shows a signed-in demo row with its badge and a download (AC5.3)', () => {
@@ -489,7 +504,7 @@ describe('SessionSummary — challenge standing (#415 Phase 4)', () => {
   });
 });
 
-// #999 Phase 5 — Concept2 Logbook push chained onto a successful save.
+// #999 Phase 5 — Concept2 Logbook push, on its own when the summary shows (2026-12-30).
 describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
   it('skips the push when the preference is off (D5(a) default)', async () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'https://log.concept2.com/profile/me/log/1' }));
@@ -498,7 +513,6 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
       c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
       c2Push: { push },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
     expect(push).not.toHaveBeenCalled();
     expect(screen.queryByTestId('session-summary-c2-pushed')).toBeNull();
@@ -511,7 +525,6 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
       c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null },
       c2Push: { push },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
     expect(push).not.toHaveBeenCalled();
   });
@@ -533,7 +546,6 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
       c2Auth,
       c2Push: { push },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await screen.findByTestId('session-summary-c2-pushed');
     expect(c2Auth.hydrateFromStore).toHaveBeenCalledOnce();
     expect(push).toHaveBeenCalledWith(expect.anything(), 'c2-access');
@@ -550,7 +562,6 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
       c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
       c2Push: { push },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     const pushed = await screen.findByTestId('session-summary-c2-pushed');
     expect(pushed.textContent).toContain('Pushed to your Concept2 Logbook');
     expect(push).toHaveBeenCalledOnce();
@@ -565,11 +576,22 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
       c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
       c2Push: { push },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     const err = await screen.findByTestId('session-summary-c2-error');
     expect(err.textContent).toContain('Logbook rejected it.');
-    // intervals.icu save line still appears — this is a chained push, not a replacement.
-    expect(screen.getByText(/Saved to intervals\.icu/i)).toBeTruthy();
+    // The intervals.icu save is its own push and still succeeds.
+    expect(await screen.findByText(/Saved to intervals\.icu/i)).toBeTruthy();
+  });
+
+  it('pushes to the Logbook even when the intervals.icu save fails', async () => {
+    const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 3, resultUrl: 'https://log.concept2.com/profile/me/log/3' }));
+    renderSummary({}, {
+      uploadActivity: uploadMock(() => Effect.fail(new UploadRejected({ httpStatus: 500, message: 'intervals.icu is down' }))),
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Push: { push },
+    });
+    expect(await screen.findByTestId('session-summary-c2-pushed')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('intervals.icu is down');
   });
 });
 
@@ -758,6 +780,50 @@ describe('SessionSummary — automatic Strava push (#417)', () => {
     await waitFor(() => expect(push).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId('session-summary-strava-error')).toBeNull();
+  });
+
+  // The user (2026-12-30): with no linked Strava account the upload is not activated at all.
+  it('does nothing at all, not even the screenshot upload, when no Strava account is linked', async () => {
+    const push = vi.fn();
+    const upload = vi.fn(() => Effect.succeed<string | null>('https://api.test/media/x.jpg'));
+    const screenshotFor = vi.fn(async () => new Blob([new Uint8Array([0xff])], { type: 'image/jpeg' }));
+    const getFreshAccessToken = vi.fn(() => Effect.succeed<string | null>(null));
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => true },
+      syncStravaPreference: async () => undefined,
+      stravaAuth: { getFreshAccessToken },
+      stravaPush: { push },
+      screenshotFor,
+      sessionMedia: { upload },
+    });
+    await waitFor(() => expect(getFreshAccessToken).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+    expect(screenshotFor).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-strava-pushing')).toBeNull();
+  });
+
+  it('pushes nothing to the Logbook when no Concept2 account is linked, even with the setting on', async () => {
+    const push = vi.fn();
+    const hydrateFromStore = vi.fn(async () => null);
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore },
+      c2Push: { push },
+    });
+    await waitFor(() => expect(hydrateFromStore).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-c2-pushing')).toBeNull();
   });
 
   it('shows a failure with a retry that posts again', async () => {
