@@ -360,24 +360,6 @@
     "lng": 0.163613
   },
   {
-    "id": "175",
-    "name": "Stonehaven Return",
-    "country": "United Kingdom",
-    "distanceMeters": 0,
-    "status": "established",
-    "lat": 56.959194,
-    "lng": -2.199599
-  },
-  {
-    "id": "176",
-    "name": "Catterline Return",
-    "country": "United Kingdom",
-    "distanceMeters": 22,
-    "status": "established",
-    "lat": 56.895039,
-    "lng": -2.214855
-  },
-  {
     "id": "177",
     "name": "CCRC - Catterline to Stonehaven",
     "country": "United Kingdom",
@@ -421,24 +403,6 @@
     "status": "established",
     "lat": 57.262285,
     "lng": -4.502088
-  },
-  {
-    "id": "181",
-    "name": "CCRC - Stonehaven Return",
-    "country": "United Kingdom",
-    "distanceMeters": 0,
-    "status": "established",
-    "lat": 56.959194,
-    "lng": -2.199599
-  },
-  {
-    "id": "182",
-    "name": "CCRC - Catterline Return",
-    "country": "United Kingdom",
-    "distanceMeters": 22,
-    "status": "established",
-    "lat": 56.895039,
-    "lng": -2.214855
   },
   {
     "id": "183",
