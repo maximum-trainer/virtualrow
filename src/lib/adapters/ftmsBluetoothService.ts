@@ -31,6 +31,7 @@ import {
   type BleStep,
 } from './bleConnectTelemetry';
 import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
+import { mergeRowerDataFrame, parseRowerDataFrame } from './ftmsRowerData';
 import {
   FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID,
   FITNESS_MACHINE_FEATURE_CHAR_UUID,
@@ -536,158 +537,15 @@ export class FTMSBluetoothService {
   }
 
   /**
-   * Parse a Rower Data Characteristic notification value into PM5Data.
-   *
-   * All multi-byte fields are little-endian. Byte offsets advance according
-   * to which optional fields are present (indicated by flag bits).
+   * Parse a Rower Data Characteristic notification value into PM5Data
+   * (field layout in `ftmsRowerData.ts`). A frame cut short changes nothing
+   * and emits nothing; otherwise each field it carries replaces the last
+   * reading, and the merged reading is emitted as `data`.
    */
   parseRowerData(view: DataView): PM5Data {
-    const flags = view.getUint16(0, true);
-    let offset = 2;
-
-    const hasMoreData     = (flags & 0x0001) !== 0; // bit 0 inverted: 1 = NO basic data
-    const hasAvgStroke    = (flags & 0x0002) !== 0;
-    const hasTotalDist    = (flags & 0x0004) !== 0;
-    const hasInstPace     = (flags & 0x0008) !== 0;
-    const hasAvgPace      = (flags & 0x0010) !== 0;
-    const hasInstPower    = (flags & 0x0020) !== 0;
-    const hasAvgPower     = (flags & 0x0040) !== 0;
-    const hasResistance   = (flags & 0x0080) !== 0;
-    const hasEnergy       = (flags & 0x0100) !== 0;
-    const hasHeartRate    = (flags & 0x0200) !== 0;
-    const hasMetabolic    = (flags & 0x0400) !== 0;
-    const hasElapsedTime  = (flags & 0x0800) !== 0;
-    const hasRemainingTime = (flags & 0x1000) !== 0;
-
-    let strokeRate = 0;
-    let strokeCount = 0;
-    let avgStrokeRate = 0;
-    let totalDistance = 0;
-    let instantPace = 0;
-    let avgPace = 0;
-    let instantPower = 0;
-    let calories = 0;
-    let heartRate = 0;
-    let elapsedTime = 0;
-
-    // Basic data (Stroke Rate + Stroke Count) — present when bit 0 is 0
-    if (!hasMoreData) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      // Stroke Rate: uint8, resolution 0.5 spm → actual = raw / 2
-      strokeRate = view.getUint8(offset) / 2;
-      offset += 1;
-      if (offset + 2 > view.byteLength) return this.latestData;
-      strokeCount = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgStroke) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      avgStrokeRate = view.getUint8(offset) / 2;
-      offset += 1;
-      void avgStrokeRate;
-    }
-
-    if (hasTotalDist) {
-      if (offset + 3 > view.byteLength) return this.latestData;
-      // uint24, little-endian
-      totalDistance =
-        view.getUint8(offset) |
-        (view.getUint8(offset + 1) << 8) |
-        (view.getUint8(offset + 2) << 16);
-      offset += 3;
-    }
-
-    if (hasInstPace) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // Bluetooth SIG FTMS 1.0.1, §4.9.1.5 Instantaneous Pace:
-      //   Unit = org.bluetooth.unit.time.second, Resolution = 1.
-      // Raw uint16 is already seconds per 500 m, which is what PM5Data.pace
-      // means. An earlier `/ 100` here assumed centiseconds and made every
-      // compliant FTMS rower's live pace read 100× too fast (2:00 shown as
-      // 0:01) — #1123. The matching change at #282 was the opposite error:
-      // App was dividing a seconds value by 100 and the parser was moved to
-      // match App instead of the spec.
-      instantPace = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgPace) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // Bluetooth SIG FTMS 1.0.1, §4.9.1.6 Average Pace: same unit and
-      // resolution as Instantaneous Pace, so parsed the same way.
-      avgPace = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasInstPower) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // sint16
-      instantPower = view.getInt16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgPower) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // sint16, not used in PM5Data
-    }
-
-    if (hasResistance) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // sint16
-    }
-
-    if (hasEnergy) {
-      // Total Energy (uint16) + Energy Per Hour (uint16) + Energy Per Minute (uint8)
-      if (offset + 5 > view.byteLength) return this.latestData;
-      calories = view.getUint16(offset, true);
-      offset += 5;
-    }
-
-    if (hasHeartRate) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      heartRate = view.getUint8(offset);
-      offset += 1;
-    }
-
-    if (hasMetabolic) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      offset += 1; // uint8
-    }
-
-    if (hasElapsedTime) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // uint16, seconds
-      elapsedTime = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasRemainingTime) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // uint16, seconds — not used
-    }
-
-    // Update accumulated state based on field-presence flags; explicit zeroes
-    // are preserved when a field is present. Stroke rate keeps its 0.5 spm
-    // resolution — the wire is uint8 at 0.5 spm (§4.9.1.1) and the earlier
-    // `Math.round` threw the half away; rounding, if any, is a display choice
-    // (#1123 FR4). Average pace (§4.9.1.6) is exposed here so callers can
-    // show the rower's own running average rather than only the live value.
-    // #1179 FR1 — stroke count is published so the 4-stroke compliance
-    // window sees FTMS rowers. Basic data (bit 0 = 0) carries it; a "More
-    // Data" frame keeps the last value.
-    this.latestData = {
-      pace: hasInstPace ? instantPace : this.latestData.pace,
-      averagePace: hasAvgPace ? avgPace : this.latestData.averagePace,
-      distance: hasTotalDist ? totalDistance : this.latestData.distance,
-      elapsedTime: hasElapsedTime ? elapsedTime : this.latestData.elapsedTime,
-      power: hasInstPower ? instantPower : this.latestData.power,
-      cadence: !hasMoreData ? strokeRate : this.latestData.cadence,
-      strokeCount: !hasMoreData ? strokeCount : this.latestData.strokeCount,
-      heartRate: hasHeartRate ? heartRate : this.latestData.heartRate,
-      calories: hasEnergy ? calories : this.latestData.calories,
-    };
-
+    const frame = parseRowerDataFrame(view);
+    if (!frame) return this.latestData;
+    this.latestData = mergeRowerDataFrame(this.latestData, frame);
     this.emit('data', this.latestData);
     return this.latestData;
   }
