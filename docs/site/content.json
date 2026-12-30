@@ -280,7 +280,7 @@
         "backedBy": [
           "src/lib/ui/RaceLobby.svelte#Sign in with intervals.icu to create or join a race",
           "src/lib/domain/raceSession.ts#kit",
-          "workers/api/src/worker.ts#if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });"
+          "workers/api/src/worker.ts#// #1143 — races: signed-in rowers only"
         ]
       },
       {
