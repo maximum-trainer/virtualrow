@@ -15,6 +15,14 @@ export interface RowerDataFrame {
   calories?: number;
   heartRate?: number;
   elapsedTime?: number;
+  // #1714 FR2 — the rest of the frame.
+  averageStrokeRate?: number;
+  averagePower?: number;
+  resistanceLevel?: number;
+  energyPerHour?: number;
+  energyPerMinute?: number;
+  metabolicEquivalent?: number;
+  remainingTime?: number;
 }
 
 /** One optional field of the frame, in wire order. */
@@ -28,6 +36,11 @@ interface RowerDataField {
 }
 
 const flagSet = (bit: number) => (flags: number) => (flags & bit) !== 0;
+
+/** `{ [key]: value }` unless the value is the field's "not available" sentinel. */
+function available<K extends keyof RowerDataFrame>(key: K, value: number, sentinel: number): Partial<RowerDataFrame> {
+  return value === sentinel ? {} : { [key]: value };
+}
 
 const readUint24 = (view: DataView, offset: number): number =>
   view.getUint8(offset) | (view.getUint8(offset + 1) << 8) | (view.getUint8(offset + 2) << 16);
@@ -46,8 +59,8 @@ const ROWER_DATA_FIELDS: readonly RowerDataField[] = [
     bytes: 3,
     read: (view, offset) => ({ cadence: view.getUint8(offset) / 2, strokeCount: view.getUint16(offset + 1, true) }),
   },
-  // Average Stroke Rate, uint8 — not used.
-  { present: flagSet(0x0002), bytes: 1 },
+  // §4.9.1.3 Average Stroke Rate, uint8 at 0.5 spm (#1714 FR2).
+  { present: flagSet(0x0002), bytes: 1, read: (view, offset) => ({ averageStrokeRate: view.getUint8(offset) / 2 }) },
   // Total Distance, uint24 metres.
   { present: flagSet(0x0004), bytes: 3, read: (view, offset) => ({ distance: readUint24(view, offset) }) },
   // §4.9.1.5 Instantaneous Pace: Unit = second, Resolution = 1, so the raw
@@ -59,20 +72,30 @@ const ROWER_DATA_FIELDS: readonly RowerDataField[] = [
   { present: flagSet(0x0010), bytes: 2, read: (view, offset) => ({ averagePace: view.getUint16(offset, true) }) },
   // Instantaneous Power, sint16 watts.
   { present: flagSet(0x0020), bytes: 2, read: (view, offset) => ({ power: view.getInt16(offset, true) }) },
-  // Average Power, sint16 — not used.
-  { present: flagSet(0x0040), bytes: 2 },
-  // Resistance Level, sint16 — not used.
-  { present: flagSet(0x0080), bytes: 2 },
-  // Total Energy (uint16) + Energy Per Hour (uint16) + Energy Per Minute (uint8).
-  { present: flagSet(0x0100), bytes: 5, read: (view, offset) => ({ calories: view.getUint16(offset, true) }) },
+  // §4.9.1.8 Average Power, sint16 watts (#1714 FR2).
+  { present: flagSet(0x0040), bytes: 2, read: (view, offset) => ({ averagePower: view.getInt16(offset, true) }) },
+  // §4.9.1.9 Resistance Level, sint16, unitless at resolution 1 (FTMS
+  // 1.0.1; 0.1 in the later Resistance Level Range) — kept as sent (#1714 FR2).
+  { present: flagSet(0x0080), bytes: 2, read: (view, offset) => ({ resistanceLevel: view.getInt16(offset, true) }) },
+  // Total Energy (uint16 kcal) + Energy Per Hour (uint16 kcal) + Energy Per
+  // Minute (uint8 kcal). 0xFFFF / 0xFF mean "not available" (#1714 FR2).
+  {
+    present: flagSet(0x0100),
+    bytes: 5,
+    read: (view, offset) => ({
+      calories: view.getUint16(offset, true),
+      ...available('energyPerHour', view.getUint16(offset + 2, true), 0xffff),
+      ...available('energyPerMinute', view.getUint8(offset + 4), 0xff),
+    }),
+  },
   // Heart Rate, uint8 bpm.
   { present: flagSet(0x0200), bytes: 1, read: (view, offset) => ({ heartRate: view.getUint8(offset) }) },
-  // Metabolic Equivalent, uint8 — not used.
-  { present: flagSet(0x0400), bytes: 1 },
+  // §4.9.1.13 Metabolic Equivalent, uint8 at 0.1 (#1714 FR2).
+  { present: flagSet(0x0400), bytes: 1, read: (view, offset) => ({ metabolicEquivalent: view.getUint8(offset) / 10 }) },
   // Elapsed Time, uint16 seconds.
   { present: flagSet(0x0800), bytes: 2, read: (view, offset) => ({ elapsedTime: view.getUint16(offset, true) }) },
-  // Remaining Time, uint16 seconds — not used.
-  { present: flagSet(0x1000), bytes: 2 },
+  // §4.9.1.15 Remaining Time, uint16 seconds (#1714 FR2).
+  { present: flagSet(0x1000), bytes: 2, read: (view, offset) => ({ remainingTime: view.getUint16(offset, true) }) },
 ];
 
 /**
@@ -107,5 +130,19 @@ export function mergeRowerDataFrame(previous: PM5Data, frame: RowerDataFrame): P
     strokeCount: frame.strokeCount ?? previous.strokeCount,
     heartRate: frame.heartRate ?? previous.heartRate,
     calories: frame.calories ?? previous.calories,
+    ...optional({
+      averageStrokeRate: frame.averageStrokeRate ?? previous.averageStrokeRate,
+      averagePower: frame.averagePower ?? previous.averagePower,
+      resistanceLevel: frame.resistanceLevel ?? previous.resistanceLevel,
+      energyPerHour: frame.energyPerHour ?? previous.energyPerHour,
+      energyPerMinute: frame.energyPerMinute ?? previous.energyPerMinute,
+      metabolicEquivalent: frame.metabolicEquivalent ?? previous.metabolicEquivalent,
+      remainingTime: frame.remainingTime ?? previous.remainingTime,
+    }),
   };
+}
+
+/** The entries that have a value: a field neither frame carried stays absent. */
+function optional(values: Record<string, number | undefined>): Partial<PM5Data> {
+  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
 }

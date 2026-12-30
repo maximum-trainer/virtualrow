@@ -146,6 +146,14 @@ export function streamsOf(session: WorkoutSession): WorkoutStreams {
   if (session.intervalBoundaries !== undefined) streams.intervalBoundaries = session.intervalBoundaries;
   if (session.workoutProgress !== undefined) streams.workoutProgress = session.workoutProgress;
   if (session.forceCurves !== undefined) streams.forceCurves = session.forceCurves;
+  // #1714 — kept with the streams (IndexedDB), so a retried upload rebuilds
+  // the same full file. RR intervals and the PM5's heart-rate summary are
+  // health data: they stay out of the localStorage summary.
+  if (session.strokes !== undefined) streams.strokes = session.strokes;
+  if (session.deviceSplits !== undefined) streams.deviceSplits = session.deviceSplits;
+  if (session.deviceSummary !== undefined) streams.deviceSummary = session.deviceSummary;
+  if (session.rrIntervals !== undefined) streams.rrIntervals = session.rrIntervals;
+  if (session.devices !== undefined) streams.devices = session.devices;
   return streams;
 }
 
@@ -300,6 +308,11 @@ export async function loadBestSessionOnRoute(
       session.workoutProgress = streams.workoutProgress;
     }
     if (streams.forceCurves !== undefined) session.forceCurves = streams.forceCurves;
+    if (streams.strokes !== undefined) session.strokes = streams.strokes;
+    if (streams.deviceSplits !== undefined) session.deviceSplits = streams.deviceSplits;
+    if (streams.deviceSummary !== undefined) session.deviceSummary = streams.deviceSummary;
+    if (streams.rrIntervals !== undefined) session.rrIntervals = streams.rrIntervals;
+    if (streams.devices !== undefined) session.devices = streams.devices;
   }
   return session;
 }

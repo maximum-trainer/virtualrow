@@ -43,6 +43,11 @@ export const PM5_CHARACTERISTICS = {
   forceCurve: 'ce06003d-43e5-11e4-916c-0800200c9a66',
   /** #1109: force against handle travel (2026 firmware). */
   forceCurveDistance: 'ce060043-43e5-11e4-916c-0800200c9a66',
+  /** #1714: the PM5's split/interval records and the rest of its summary. */
+  splitData: 'ce060037-43e5-11e4-916c-0800200c9a66',
+  additionalSplitData: 'ce060038-43e5-11e4-916c-0800200c9a66',
+  additionalWorkoutSummary: 'ce06003a-43e5-11e4-916c-0800200c9a66',
+  additionalWorkoutSummary2: 'ce06003c-43e5-11e4-916c-0800200c9a66',
 } as const;
 
 const FORCE_CURVE_UUIDS: readonly string[] = [
@@ -59,6 +64,10 @@ const SHORT_CODE_TO_UUID: Readonly<Record<string, string>> = {
   '0x0039': PM5_CHARACTERISTICS.endOfWorkoutSummary,
   '0x003d': PM5_CHARACTERISTICS.forceCurve,
   '0x0043': PM5_CHARACTERISTICS.forceCurveDistance,
+  '0x0037': PM5_CHARACTERISTICS.splitData,
+  '0x0038': PM5_CHARACTERISTICS.additionalSplitData,
+  '0x003a': PM5_CHARACTERISTICS.additionalWorkoutSummary,
+  '0x003c': PM5_CHARACTERISTICS.additionalWorkoutSummary2,
 };
 
 /** The pm5-base event type each characteristic's listener reports. */
@@ -69,6 +78,10 @@ const MESSAGE_TYPE_BY_UUID: Readonly<Record<string, string>> = {
   [PM5_CHARACTERISTICS.strokeData]: 'stroke-data',
   [PM5_CHARACTERISTICS.additionalStrokeData]: 'additional-stroke-data',
   [PM5_CHARACTERISTICS.endOfWorkoutSummary]: 'end-of-workout-summary',
+  [PM5_CHARACTERISTICS.splitData]: 'split-data',
+  [PM5_CHARACTERISTICS.additionalSplitData]: 'additional-split-data',
+  [PM5_CHARACTERISTICS.additionalWorkoutSummary]: 'additional-workout-summary',
+  [PM5_CHARACTERISTICS.additionalWorkoutSummary2]: 'additional-workout-summary2',
 };
 
 /** One raw PM5 BLE notification, as recorded over a real session. */
@@ -193,6 +206,14 @@ export function parseFrame(frame: PM5RecordingFrame, parser: PM5 = makeParser())
       })._extractAdditionalStrokeData(event, false);
     case PM5_CHARACTERISTICS.endOfWorkoutSummary:
       return parser._extractEndOfWorkoutSummary(event, false);
+    case PM5_CHARACTERISTICS.splitData:
+      return parser._extractSplitData(event);
+    case PM5_CHARACTERISTICS.additionalSplitData:
+      return parser._extractAdditionalSplitData(event);
+    case PM5_CHARACTERISTICS.additionalWorkoutSummary:
+      return parser._extractAdditionalWorkoutSummary(event);
+    case PM5_CHARACTERISTICS.additionalWorkoutSummary2:
+      return parser._extractAdditionalWorkoutSummary2(event);
     default:
       throw new Error(`pm5-replay: no parser wired for "${uuid}"`);
   }
