@@ -5,6 +5,7 @@
     "default:demo-route-charles.spec.ts": 45,
     "default:auth.spec.ts": 20,
     "default:profile-page.spec.ts": 25,
+    "default:partner-links.spec.ts": 60,
     "default:row-overlay-layout.spec.ts": 40,
     "default:settings-graphics.spec.ts": 30,
     "default:settings-graphics-recheck.spec.ts": 20,
