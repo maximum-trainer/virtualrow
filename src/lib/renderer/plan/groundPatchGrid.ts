@@ -14,7 +14,8 @@
 import { PATCH_KINDS, patchBox, WALK_M, type GroundPatch } from '../../scenery/groundPatches';
 import { LAID_SURFACES, linearColour, STREET_STYLES, type StreetStyle } from '../../scenery/streetStyles';
 
-export const CELL_M = 12;
+/** Small, so a pixel tests few patches: 12 m cells listed 3.5 on average, these 2.6, for 1.5 MB more on a 5 km town course. */
+export const CELL_M = 6;
 export const BLOCK_CELLS = 16;
 const BLOCK_M = CELL_M * BLOCK_CELLS;
 /** Most patches a cell paints; past it the ones painted first (beds, trails) give way. */
@@ -122,6 +123,9 @@ export const patchesAt = (grid: GroundPatchGrid, x: number, z: number): number[]
   return Array.from({ length: cell & CELL_MAX }, (_, k) => grid.patches[4 + ((cell >>> COUNT_BITS) + k) * PATCH_FLOATS + 5] ?? 0);
 };
 
+/** How the ground is painted: `full` with its stones, joints and road lines, `plain` one colour a surface. */
+export type GroundPaint = 'full' | 'plain';
+
 const surfaceConstants = LAID_SURFACES.map((k, i) => `const LAID_${k.toUpperCase()}: u32 = ${i}u;`).join('\n');
 
 /** The region's colours and road lines as the shader's constants. */
@@ -194,11 +198,15 @@ fn laidSurface(surface: u32, uv: vec2<f32>, xz: vec2<f32>, half: f32, px: f32, g
  * `paintGroundPatches(base, xz, dx, dy)` — the ground's colour with its
  * patches painted over it, and in `a` how much of it they cover. `dx`, `dy`
  * are the screen derivatives of `xz`. Without a grid the base comes back and
- * nothing is bound. Needs {@link streetSurfaceWgsl} before it.
+ * nothing is bound. Needs {@link streetSurfaceWgsl} before it. `plain` is for
+ * the tiers below high: from the boat their joints and grain are finer than a
+ * pixel, and shading them was nearly all the ground cost.
  */
-export const groundPatchWgsl = (on: boolean): string =>
-  on
-    ? /* wgsl */ `
+export const groundPatchWgsl = (on: boolean, paint: GroundPaint = 'full'): string =>
+  !on ? NO_PATCHES_WGSL : paint === 'plain' ? PATCH_HEAD_WGSL + PLAIN_PAINT_WGSL : PATCH_HEAD_WGSL + FULL_PAINT_WGSL;
+
+/** The grid, and the way from a point to the patches its cell lists. */
+const PATCH_HEAD_WGSL = /* wgsl */ `
 const GROUND_PATCHES: bool = true;
 @group(3) @binding(0) var<storage, read> groundPatches: array<vec4<f32>>;
 @group(3) @binding(1) var<storage, read> groundCells: array<u32>;
@@ -212,6 +220,22 @@ fn bandCover(x: f32, h: f32, px: f32) -> f32 {
   return (clamp(x + px * 0.5, -h, h) - clamp(x - px * 0.5, -h, h)) / px;
 }
 
+// The patches listed at xz: the first one's index and how many.
+fn patchesListed(xz: vec2<f32>) -> vec2<u32> {
+  let head = groundPatches[0];
+  let cell = vec2<i32>(floor((xz - head.xy) / PATCH_CELL_M));
+  let size = vec2<i32>(head.zw);
+  if (any(cell < vec2<i32>(0)) || any(cell >= size * PATCH_BLOCK)) { return vec2<u32>(0u); }
+  let b = cell / PATCH_BLOCK;
+  let block = groundCells[b.y * size.x + b.x];
+  if (block == 0u) { return vec2<u32>(0u); }
+  let c = cell - b * PATCH_BLOCK;
+  let entry = groundCells[u32(size.x * size.y) + (block - 1u) * u32(PATCH_BLOCK * PATCH_BLOCK) + u32(c.y * PATCH_BLOCK + c.x)];
+  return vec2<u32>(entry >> ${COUNT_BITS}u, entry & ${CELL_MAX}u);
+}
+`;
+
+const FULL_PAINT_WGSL = /* wgsl */ `
 // One kind's ground: \`uv\` metres along and across the patch, \`inner\` metres
 // in from its edge, \`half\` and \`len\` its half width and length. \`a\` is how
 // much of what is under it it hides.
@@ -287,18 +311,10 @@ fn patchGround(kind: u32, surface: u32, xz: vec2<f32>, uv: vec2<f32>, inner: f32
 }
 
 fn paintGroundPatches(base: vec3<f32>, xz: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
-  let head = groundPatches[0];
-  let cell = vec2<i32>(floor((xz - head.xy) / PATCH_CELL_M));
-  let size = vec2<i32>(head.zw);
-  if (any(cell < vec2<i32>(0)) || any(cell >= size * PATCH_BLOCK)) { return vec4<f32>(base, 0.0); }
-  let b = cell / PATCH_BLOCK;
-  let block = groundCells[b.y * size.x + b.x];
-  if (block == 0u) { return vec4<f32>(base, 0.0); }
-  let c = cell - b * PATCH_BLOCK;
-  let entry = groundCells[u32(size.x * size.y) + (block - 1u) * u32(PATCH_BLOCK * PATCH_BLOCK) + u32(c.y * PATCH_BLOCK + c.x)];
-  let count = entry & ${CELL_MAX}u;
+  let listed = patchesListed(xz);
+  let first = listed.x;
+  let count = listed.y;
   if (count == 0u) { return vec4<f32>(base, 0.0); }
-  let first = entry >> ${COUNT_BITS}u;
   let ragged = valueNoise(xz / 0.8) - 0.5;
   // From the top down: what a road hides is never shaded.
   var over = vec3<f32>(0.0);
@@ -359,8 +375,79 @@ fn paintGroundPatches(base: vec3<f32>, xz: vec2<f32>, dx: vec2<f32>, dy: vec2<f3
   }
   return vec4<f32>(over + base * open, 1.0 - open);
 }
-`
-    : /* wgsl */ `
+`;
+
+const PLAIN_PAINT_WGSL = /* wgsl */ `
+fn laidColour(surface: u32) -> vec3<f32> {
+  switch (surface) {
+    case LAID_SETTS: { return STREET_SETTS; }
+    case LAID_BRICK: { return STREET_BRICK; }
+    case LAID_CONCRETE: { return STREET_CONCRETE; }
+    case LAID_SLABS: { return STREET_SLABS; }
+    default: { return STREET_ASPHALT; }
+  }
+}
+
+// One kind's ground in one colour, the mean of what the full paint draws.
+fn plainGround(kind: u32, surface: u32) -> vec4<f32> {
+  switch (kind) {
+    case PATCH_BED: { return vec4<f32>(0.057, 0.077, 0.033, 0.92); }
+    case PATCH_TRAIL: { return vec4<f32>(STREET_EARTH, 0.8); }
+    case PATCH_GRAVEL: { return vec4<f32>(STREET_GRAVEL, 1.0); }
+    case PATCH_PAVING: { return vec4<f32>(laidColour(select(surface, LAID_SLABS, surface == LAID_PLAIN)), 1.0); }
+    case PATCH_PATH: { return vec4<f32>(select(laidColour(surface), STREET_PATH, surface == LAID_PLAIN || surface == LAID_ASPHALT), 1.0); }
+    default: { return vec4<f32>(laidColour(surface), 1.0); }
+  }
+}
+
+fn paintGroundPatches(base: vec3<f32>, xz: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+  let listed = patchesListed(xz);
+  var over = vec3<f32>(0.0);
+  var open = 1.0;
+  // From the top down, as the full paint; the pieces of one kind are one
+  // surface, so a path has no seam where two of them meet.
+  var kind = 99u;
+  var surface = 0u;
+  var cover = 0.0;
+  for (var k = 0u; k < listed.y; k = k + 1u) {
+    let at = listed.x + listed.y - 1u - k;
+    let axis = groundPatches[1u + at * 2u];
+    let more = groundPatches[2u + at * 2u];
+    let next = u32(more.y);
+    if (next != kind) {
+      if (cover > 0.002) {
+        let g = plainGround(kind, surface);
+        over += g.rgb * (g.a * cover * open);
+        open *= 1.0 - g.a * cover;
+        cover = 0.0;
+        if (open < 0.02) { break; }
+      }
+      kind = next;
+    }
+    let along = axis.zw - axis.xy;
+    let len = max(length(along), 0.01);
+    let t = along / len;
+    let n = vec2<f32>(-t.y, t.x);
+    let p = xz - axis.xy;
+    let px = vec2<f32>(abs(dot(dx, t)) + abs(dot(dy, t)), abs(dot(dx, n)) + abs(dot(dy, n))) * 0.75 + vec2<f32>(0.015);
+    let way = kind >= PATCH_TRAIL && kind <= PATCH_WALK && kind != PATCH_PAVING;
+    let widen = select(0.0, min(px.y * ${WAY_WIDEN_SHARE.toFixed(2)}, ${WAY_WIDEN_MAX_M.toFixed(2)}), way);
+    let share = bandCover(dot(p, t) - len * 0.5, len * 0.5, px.x) * bandCover(dot(p, n), more.x + widen, px.y);
+    if (share > cover) {
+      cover = share;
+      surface = u32(more.z);
+    }
+  }
+  if (cover > 0.002) {
+    let g = plainGround(kind, surface);
+    over += g.rgb * (g.a * cover * open);
+    open *= 1.0 - g.a * cover;
+  }
+  return vec4<f32>(over + base * open, 1.0 - open);
+}
+`;
+
+const NO_PATCHES_WGSL = /* wgsl */ `
 const GROUND_PATCHES: bool = false;
 fn paintGroundPatches(base: vec3<f32>, xz: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> { return vec4<f32>(base, 0.0); }
 `;
