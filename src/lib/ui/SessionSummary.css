@@ -141,16 +141,11 @@
   margin-left: 0.25em;
 }
 
-.session-summary-unsaved,
 .session-summary-saved,
 .session-summary-error {
   margin: 0;
   font-size: 0.8rem;
   text-align: center;
-}
-
-.session-summary-unsaved {
-  color: var(--text-tertiary);
 }
 
 .session-summary-saved {
@@ -177,30 +172,6 @@
 
 .session-summary-secondary .btn {
   flex: 1;
-}
-
-.btn-session-save {
-  /* 44px touch floor (issue #195, Phase 4). */
-  min-height: 44px;
-  background: var(--color-brand);
-  color: var(--color-brand-contrast);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  padding: var(--space-md) var(--space-xl);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-session-save:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-@media (hover: hover) {
-  .btn-session-save:not(:disabled):hover {
-    background: var(--color-brand-hover);
-  }
 }
 
 .btn-session-download,

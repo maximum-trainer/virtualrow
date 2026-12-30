@@ -33,17 +33,21 @@ Before merging any PR whose diff touches:
 
 1. Sign in via the intervals.icu OAuth button in the header.
 2. On the Row screen, confirm the default route is Charles River.
-3. Click **▶ Try a demo row** — the simulated erg + HR streams start.
+3. Connect a PM5 or FTMS erg (or the 🐛 simulator on the dev build) and
+   start a row. A demo row is never uploaded (AC5.2), so don't use it here.
 4. Row for at least ~30 s so the session has a lap boundary and real
    samples (a shorter row still uploads, just without splits).
-5. When the workout completes (either finish the route or let the demo
-   time out), the SessionSummary modal opens.
-6. Click **Save to intervals.icu**.
+5. When the workout completes (finish the route or press End), the SessionSummary modal opens.
+6. There is no Save button: the summary sends the row to intervals.icu
+   (and to the Concept2 Logbook and Strava, when those are linked and
+   switched on) as soon as it opens. Pressing **Done** or closing the
+   summary does not cancel the upload. A failed upload shows an error with
+   **Retry**.
 
 ## What the DevTools Network tab should show
 
-Open DevTools → Network before clicking **Save to intervals.icu**. You
-should see one request:
+Open DevTools → Network before ending the row. When the summary opens
+you should see one request:
 
 - **URL**: `${PROXY_BASE}/api/v1/athlete/0/activities?name=...&description=...&external_id=virtualrow-<session id>`
   — see the `uploadUrl` helper at `src/lib/adapters/intervalsIcuActivityService.ts:59`.
