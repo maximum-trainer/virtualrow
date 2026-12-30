@@ -50,13 +50,14 @@ export function describePartnerLinkPortContract(name: string, make: () => Partne
       h.signIn('acct-1');
       h.port.save('strava', { user: ADA, refreshToken: 'rs' });
       h.port.save('c2', { user: ADA, refreshToken: 'rc' });
-      h.port.setPushEnabled('strava', true);
+      h.port.setPushEnabled('strava', false);
       const heard = vi.fn();
       h.port.subscribe(heard);
       h.port.reset();
       expect(heard).toHaveBeenCalled();
       expect(h.port.get('strava').user).toBeNull();
-      expect(h.port.pushEnabled('strava')).toBe(false);
+      // Back to the default for a signed-in account: on (2026-12-30).
+      expect(h.port.pushEnabled('strava')).toBe(true);
       expect(h.browserKeys()).toEqual([]);
       expect(await h.port.storedRefreshToken('strava')).toBe('rs');
       expect(await h.port.storedRefreshToken('c2')).toBe('rc');
@@ -74,8 +75,17 @@ export function describePartnerLinkPortContract(name: string, make: () => Partne
     it('keeps each partner\u2019s push setting apart', () => {
       const h = make();
       h.signIn('acct-1');
-      h.port.setPushEnabled('c2', true);
+      h.port.setPushEnabled('c2', false);
+      expect(h.port.pushEnabled('c2')).toBe(false);
+      expect(h.port.pushEnabled('strava')).toBe(true);
+    });
+
+    it('uploads by default once signed in, until the user turns it off (2026-12-30)', () => {
+      const h = make();
+      h.signIn('acct-1');
+      expect(h.port.pushEnabled('strava')).toBe(true);
       expect(h.port.pushEnabled('c2')).toBe(true);
+      h.port.setPushEnabled('strava', false);
       expect(h.port.pushEnabled('strava')).toBe(false);
     });
   });

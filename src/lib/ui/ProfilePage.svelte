@@ -324,7 +324,7 @@
         onchange={toggleC2Push}
       />
       <span>
-        Also push my rows to Concept2 Logbook when I save.
+        Post every finished row to Concept2 Logbook automatically.
         {#if !c2User}
           <span class="profile-preference__hint">
             Link your Concept2 account above to enable this.
