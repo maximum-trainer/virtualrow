@@ -29,7 +29,7 @@ describe('pm5-base general status (0x0031) workout state', () => {
 
 describe('pm5MessageToData resting flag', () => {
   it('marks workout state 3 (interval rest) as resting', () => {
-    expect(pm5MessageToData({ workoutState: 3 }, 'general-status')).toEqual({ resting: true });
+    expect(pm5MessageToData({ workoutState: 3 }, 'general-status')).toEqual({ resting: true, workoutState: 3 });
   });
 
   it('marks any other workout state as not resting', () => {

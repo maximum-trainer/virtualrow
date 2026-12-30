@@ -17,6 +17,7 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
+import { isConnectedDevice } from '../domain/deviceRecords';
 import { captureRowScreenshot } from './rowScreenshot';
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
@@ -89,6 +90,8 @@ export const FINISH_BANNER_MS = 2000;
 interface RowerEventSource {
   on(event: string, listener: (data: unknown) => void): void;
   off(event: string, listener: (data: unknown) => void): void;
+  /** #1714 FR10 — the device's details, when it has said them. */
+  getDeviceInfo?(): unknown;
 }
 
 /** The slice of {@link SessionStore} this store reads and drives. */
@@ -155,7 +158,12 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace'>>;
+    Partial<
+      Pick<
+        typeof workoutService,
+        'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace' | 'noteConnectedDevice' | 'forgetConnectedDevice'
+      >
+    >;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -688,12 +696,13 @@ export class RideSessionStore {
       if (this.#session.activeRowerType === 'ftms') this.#handleData(data as PM5Data);
     };
     const onHr = (payload: unknown) => {
-      const { bpm } = (payload ?? {}) as { bpm?: number };
+      const { bpm, rrIntervals } = (payload ?? {}) as { bpm?: number; rrIntervals?: number[] };
       if (typeof bpm !== 'number') return;
       if (this.#hrProcessing) return;
       this.#hrProcessing = true;
       try {
-        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap');
+        // #1714 FR3 — the strap's RR intervals ride along with the beat.
+        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap', rrIntervals);
       } finally {
         this.#hrProcessing = false;
       }
@@ -709,6 +718,27 @@ export class RideSessionStore {
     this.#deps.bluetoothService.on('data', onPm5);
     this.#deps.ftmsBluetoothService.on('data', onFtms);
     this.#deps.heartRateBluetoothService.on('heartRate', onHr);
+    // #1714 FR10 — which rower and strap recorded the row, for the FIT
+    // device_info. A device connected before this page opened is read back.
+    const deviceSources = [
+      { source: this.#deps.bluetoothService, role: 'rower' as const, kind: 'pm5' },
+      { source: this.#deps.ftmsBluetoothService, role: 'rower' as const, kind: 'ftms' },
+      { source: this.#deps.heartRateBluetoothService, role: 'heart-rate' as const, kind: undefined },
+    ];
+    const deviceListeners = deviceSources.map(({ source, role, kind }) => {
+      const onInfo = (info: unknown) => {
+        if (isConnectedDevice(info)) this.#deps.workoutService.noteConnectedDevice?.(info);
+      };
+      const onGone = () => this.#deps.workoutService.forgetConnectedDevice?.(role, kind);
+      const known = source.getDeviceInfo?.();
+      if (known) onInfo(known);
+      source.on('device-info', onInfo);
+      source.on('disconnected', onGone);
+      return () => {
+        source.off('device-info', onInfo);
+        source.off('disconnected', onGone);
+      };
+    });
     // #1612 FR2 — a row the rower leaves by closing the tab or navigating
     // away still counts: it goes as `abandoned`. If the page comes back
     // from the back/forward cache and the row finishes, its `completed`
@@ -721,6 +751,7 @@ export class RideSessionStore {
       this.#deps.bluetoothService.off('data', onPm5);
       this.#deps.ftmsBluetoothService.off('data', onFtms);
       this.#deps.heartRateBluetoothService.off('heartRate', onHr);
+      for (const off of deviceListeners) off();
       this.#stopActivityTimer();
       this.#clearFinishTimer();
     };
