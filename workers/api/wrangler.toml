@@ -39,6 +39,14 @@ new_sqlite_classes = ["RouteRoom"]
 tag = "v2"
 new_sqlite_classes = ["RaceRoom"]
 
+# #1713 — private landscape bundles for rownative built courses (D2-a). The
+# buckets are created once by the maintainer (`wrangler r2 bucket create
+# virtualrow-user-bundles-dev` and `... virtualrow-user-bundles`); the bake
+# token is a secret (`wrangler secret put BAKE_TOKEN --env <env>`).
+[[r2_buckets]]
+binding = "USER_BUNDLES"
+bucket_name = "virtualrow-user-bundles-dev"
+
 # #421: daily telemetry retention (see src/telemetry.ts runRetention).
 [triggers]
 crons = ["17 3 * * *"]
@@ -65,6 +73,10 @@ class_name = "RouteRoom"
 [[env.dev.durable_objects.bindings]]
 name = "RACE_ROOM"
 class_name = "RaceRoom"
+
+[[env.dev.r2_buckets]]
+binding = "USER_BUNDLES"
+bucket_name = "virtualrow-user-bundles-dev"
 
 [[env.dev.migrations]]
 tag = "v1"
@@ -93,6 +105,10 @@ class_name = "RouteRoom"
 [[env.production.durable_objects.bindings]]
 name = "RACE_ROOM"
 class_name = "RaceRoom"
+
+[[env.production.r2_buckets]]
+binding = "USER_BUNDLES"
+bucket_name = "virtualrow-user-bundles"
 
 [[env.production.migrations]]
 tag = "v1"
