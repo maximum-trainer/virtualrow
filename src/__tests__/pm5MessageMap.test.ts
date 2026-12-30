@@ -7,12 +7,15 @@ import { pm5MessageToData } from '../lib/adapters/pm5MessageMap';
 // 351.7 s) were merged into the live reading after interval 3 had reset to
 // 0 and reached 230 m — a +1,000 m / +283 s jump.
 describe('pm5MessageToData', () => {
-  it('takes only the drag factor from an end-of-workout summary', () => {
+  it('takes an end-of-workout summary as a summary, not a live reading (#1714 FR1)', () => {
     const parsed = pm5MessageToData(
       { elapsedTime: 351.7, distance: 1230, dragFactor: 97, avgStrokeRate: 35 },
       'end-of-workout-summary',
     );
-    expect(parsed).toEqual({ dragFactor: 97 });
+    expect(parsed.dragFactor).toBe(97);
+    expect(parsed.elapsedTime).toBeUndefined();
+    expect(parsed.distance).toBeUndefined();
+    expect(parsed.deviceSummary).toMatchObject({ workTime: 351.7, workDistance: 1230, dragFactor: 97, averageStrokeRate: 35 });
   });
 
   it('keeps elapsed time and distance from a live status frame', () => {

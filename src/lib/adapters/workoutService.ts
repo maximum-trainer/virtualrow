@@ -15,6 +15,17 @@ import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
 import { testSeamsEnabled } from '../deployEnv';
 import { csvDocument } from '../domain/csv';
 import { sessionAveragePace, timeWeightedMeanBpm } from '../domain/rowSoFar';
+import { StrokeStream } from '../domain/strokeStream';
+import {
+  mergeDeviceSplit,
+  mergeDeviceSummary,
+  type ConnectedDevice,
+  type DeviceSplitPart,
+  type DeviceSummary,
+} from '../domain/deviceRecords';
+
+/** #1714 FR3 — RR intervals kept for one row (about 9 hours at 60 bpm). */
+export const MAX_RR_INTERVALS = 40_000;
 
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
@@ -34,6 +45,17 @@ export class WorkoutService {
   private startOffsetM = 0;
   /** #1137 — one entry per PM5 stroke curve, on `session.forceCurves`. */
   private forceCurves = new ForceCurveRecorder();
+  /** #1714 FR5 — one record per stroke, on `session.strokes`. */
+  private strokeStream = new StrokeStream();
+  /**
+   * #1714 FR4 — the last PM5 split half and summary frame taken. The live
+   * adapter keeps one mutable PM5Data, so a record stays on it after its
+   * frame; a new frame brings a new object, which is what is compared.
+   */
+  private lastDeviceSplit: DeviceSplitPart | undefined;
+  private lastDeviceSummary: DeviceSummary | undefined;
+  /** #1714 FR10 — devices connected now, by role and kind. */
+  private connectedDevices = new Map<string, ConnectedDevice>();
   /**
    * #1121 — one normaliser per session, so a mid-piece PM5 connect does not
    * launch the ghost 1250 m ahead, a mid-row reset never stalls `distance`,
@@ -146,6 +168,11 @@ export class WorkoutService {
       isGuest,
     };
     if (this.startOffsetM > 0) session.startOffsetM = this.startOffsetM;
+    // #1714 FR10 — the rower rowed on (the one of the session's type) and a strap.
+    const devices = [...this.connectedDevices.values()].filter(
+      (d) => d.role === 'heart-rate' || rowerType === undefined || d.kind === rowerType,
+    );
+    if (devices.length > 0) session.devices = devices;
 
     this.currentSession = session;
     this.normaliser.reset();
@@ -167,6 +194,9 @@ export class WorkoutService {
     this.sampler.start(routeCoordinates);
     session.samples = this.sampler.getSamples();
     this.forceCurves.reset();
+    this.strokeStream.reset();
+    this.lastDeviceSplit = undefined;
+    this.lastDeviceSummary = undefined;
     this.sessions.push(session);
     try {
       if (typeof window !== 'undefined') {
@@ -265,6 +295,9 @@ export class WorkoutService {
     if (reading.raw.dragFactor != null) {
       this.currentSession.dragFactor = reading.raw.dragFactor;
     }
+    // #1714 FR4 — the PM5's split records and summary describe work already
+    // done, and the summary lands after stop, so they are taken while paused.
+    this.takeDeviceRecords(reading.raw);
 
     if (this.isPaused) return;
 
@@ -294,6 +327,10 @@ export class WorkoutService {
 
     this.latestReading = reading;
     this.sampler.record(reading);
+    // #1714 FR5 — the same reading, cut into strokes.
+    if (this.strokeStream.push(reading)) {
+      this.currentSession.strokes = [...this.strokeStream.strokes()];
+    }
     // #1137 FR4/FR5 — keep each stroke's force curve (PM5 0x003D) with the
     // row, stamped where the stroke finished. FTMS readings never carry one.
     // #1109 D5 — only while recording is on (the default).
@@ -386,6 +423,7 @@ export class WorkoutService {
       // toward the row's average, and the PM5's strap pass-through keeps
       // notifying whether the row is paused or not.
       if (data.dragFactor != null) this.currentSession.dragFactor = data.dragFactor;
+      this.takeDeviceRecords(data);
       return;
     }
     if (this.currentSession.rowerType === 'smartrow' && !this.latestReading) {
@@ -466,7 +504,7 @@ export class WorkoutService {
    * (legacy test harnesses) default to `strap`, matching the historical
    * behaviour where the dedicated HR adapter was the only caller.
    */
-  updateSessionHeartRate(bpm: number, source: 'strap' | 'pm5' = 'strap') {
+  updateSessionHeartRate(bpm: number, source: 'strap' | 'pm5' = 'strap', rrIntervals?: readonly number[]) {
     if (!this.currentSession) return;
     const session = this.currentSession;
     if (session.rowerType === 'smartrow' && !this.latestReading) return;
@@ -498,6 +536,50 @@ export class WorkoutService {
     // downstream walks the whole series on every frame.
     const sample: HeartRateSample = { bpm, timestamp: new Date() };
     session.heartRateSamples.push(sample);
+    // #1714 FR3 — the strap's RR intervals, stamped on the row's own clock.
+    if (source === 'strap' && rrIntervals && rrIntervals.length > 0) {
+      const t = this.latestReading ? (this.latestReading.t as number) : 0;
+      const kept = session.rrIntervals ?? [];
+      for (const ms of rrIntervals) {
+        if (kept.length >= MAX_RR_INTERVALS) break;
+        if (Number.isFinite(ms) && ms > 0) kept.push({ t, ms });
+      }
+      session.rrIntervals = kept;
+    }
+  }
+
+  /**
+   * #1714 FR10 — a device connected (`device-info` from the BLE adapters).
+   * Kept while it stays connected and put on every session it rows.
+   */
+  noteConnectedDevice(device: ConnectedDevice): void {
+    const key = `${device.role}:${device.kind ?? ''}`;
+    this.connectedDevices.set(key, device);
+    const session = this.currentSession;
+    if (!session) return;
+    const others = (session.devices ?? []).filter((d) => `${d.role}:${d.kind ?? ''}` !== key);
+    if (device.role === 'heart-rate' || session.rowerType === undefined || device.kind === session.rowerType) {
+      session.devices = [...others, device];
+    }
+  }
+
+  /** #1714 FR10 — a device disconnected. Sessions that rowed on it keep it. */
+  forgetConnectedDevice(role: ConnectedDevice['role'], kind?: string): void {
+    this.connectedDevices.delete(`${role}:${kind ?? ''}`);
+  }
+
+  /** #1714 FR4 — merge a new PM5 split half or summary frame into the session. */
+  private takeDeviceRecords(raw: Pick<RowReading['raw'], 'deviceSplit' | 'deviceSummary'>): void {
+    const session = this.currentSession;
+    if (!session) return;
+    if (raw.deviceSplit && raw.deviceSplit !== this.lastDeviceSplit) {
+      this.lastDeviceSplit = raw.deviceSplit;
+      session.deviceSplits = mergeDeviceSplit(session.deviceSplits ?? [], raw.deviceSplit);
+    }
+    if (raw.deviceSummary && raw.deviceSummary !== this.lastDeviceSummary) {
+      this.lastDeviceSummary = raw.deviceSummary;
+      session.deviceSummary = mergeDeviceSummary(session.deviceSummary, raw.deviceSummary);
+    }
   }
 
   getCurrentSession(): WorkoutSession | null {

@@ -23,6 +23,7 @@
  *   Bit 12 – Remaining Time present    (2 bytes uint16, seconds)
  */
 
+import { isConnectedDevice, type ConnectedDevice } from '../domain/deviceRecords';
 import type { PM5Data } from '../types/index';
 import {
   BleUnsupportedError,
@@ -32,6 +33,7 @@ import {
 } from './bleConnectTelemetry';
 import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
 import { mergeRowerDataFrame, parseRowerDataFrame } from './ftmsRowerData';
+import { DEVICE_INFORMATION_SERVICE, connectedDevice, readDeviceInformation } from './bleDeviceInformation';
 import {
   FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID,
   FITNESS_MACHINE_FEATURE_CHAR_UUID,
@@ -133,7 +135,17 @@ export class FTMSBluetoothService {
     this.listeners.set(event, handlers.filter((h) => h !== (handler as EventCallback)));
   }
 
+  /** #1714 FR10 — what the connected device said about itself, or null. */
+  private deviceInfo: ConnectedDevice | null = null;
+
+  /** #1714 FR10 — the connected device's details, for the session's FIT device_info. */
+  getDeviceInfo(): ConnectedDevice | null {
+    return this.deviceInfo;
+  }
+
   private emit(event: string, data: unknown): void {
+    if (event === 'device-info') this.deviceInfo = isConnectedDevice(data) ? data : null;
+    if (event === 'disconnected') this.deviceInfo = null;
     const handlers = this.listeners.get(event) ?? [];
     for (const h of handlers) h(data);
   }
@@ -143,7 +155,7 @@ export class FTMSBluetoothService {
       (bluetooth) =>
         bluetooth.requestDevice({
           filters: [{ services: [FTMS_SERVICE_UUID] }],
-          optionalServices: [FTMS_SERVICE_UUID],
+          optionalServices: [FTMS_SERVICE_UUID, DEVICE_INFORMATION_SERVICE],
         }),
       false,
     );
@@ -279,6 +291,11 @@ export class FTMSBluetoothService {
     const service = await server.getPrimaryService(FTMS_SERVICE_UUID);
     setStep('getCharacteristic');
     const rowerChar = await service.getCharacteristic(ROWER_DATA_CHAR_UUID);
+    // #1714 FR10 — who made the rower, for the FIT device_info. Not awaited:
+    // a slow or missing Device Information service never holds up the row.
+    void readDeviceInformation(server).then((info) =>
+      this.emit('device-info', connectedDevice('rower', 'ftms', device.name ?? undefined, info)),
+    );
 
     // Detach the previous handler so a resubscribe doesn't double-fire.
     if (this.rowerCharacteristic && this.notificationHandler) {

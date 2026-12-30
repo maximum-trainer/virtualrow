@@ -123,6 +123,9 @@ export class ActivitySampler {
       averageDriveForce: raw.averageDriveForce,
       workPerStroke: raw.workPerStroke,
       strokeCount: reading.strokes,
+      // #1714 FR6 — native FIT record fields.
+      calories: reading.kcal,
+      resistanceLevel: raw.resistanceLevel,
       ...this.positionAt(distance + this.startOffsetM),
     });
   }
