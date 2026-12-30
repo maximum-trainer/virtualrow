@@ -9,10 +9,11 @@
  * three things are collected round it: the land-use areas just inland, the
  * buildings near the water, and the nearest path running along the bank with
  * its surface. {@link waterfrontFrom} turns that into a kind. An explicit
- * `man_made=quay` or a retaining wall at the shore settles it.
+ * `man_made=quay` or a retaining wall at the shore settles it, where the data
+ * has one: the scenery query does not ask for them yet.
  *
- * The riverside path's distance from the shore is packed beside it
- * (`bank-paths`), so the ground can draw the path where the map has it.
+ * So far the ground asks only whether a bank is `soft`, to wear a trail along
+ * it, and what its land is; the ways themselves come from `groundWays.ts`.
  */
 import type { Coordinate } from '../types/index';
 import type { OverpassElement } from '../adapters/routeEnrichmentService';
@@ -27,21 +28,14 @@ const kindOfCode = (code: string | undefined): WaterfrontKind =>
   WATERFRONT_KINDS.find((k) => KIND_CODE[k] === code) ?? 'soft';
 
 export const WATERFRONT_STEP_METERS = 25;
-/** The quantum of a packed path distance, metres from the shore. */
-export const PATH_QUANTUM_METERS = 0.75;
-/** A path further from the shore than this is not drawn on the bank. */
-export const PATH_MAX_METERS = 32;
-/** Path codes run from this character up, one a quantum; `-` is no path. */
-const PATH_CODE_BASE = 48;
+/** A path further from the shore than this does not run along the bank. */
+const PATH_MAX_METERS = 32;
 
 export interface WaterfrontStrip {
   stepMeters: number;
   /** One kind code a step per side, from the start. */
   left: string;
   right: string;
-  /** One path-distance code a step per side; `-` where no path runs along. */
-  leftPath: string;
-  rightPath: string;
   /** One land code a step per side: what grows on a soft bank. */
   leftLand: string;
   rightLand: string;
@@ -265,11 +259,6 @@ const boxOf = (points: readonly Metres[]): readonly [number, number, number, num
   return box;
 };
 
-const encodePath = (metres: number | null): string =>
-  metres === null ? '-' : String.fromCharCode(PATH_CODE_BASE + Math.round(Math.max(0, metres) / PATH_QUANTUM_METERS));
-const decodePath = (code: string | undefined): number | null =>
-  code === undefined || code === '-' || code === '' ? null : (code.charCodeAt(0) - PATH_CODE_BASE) * PATH_QUANTUM_METERS;
-
 /** How far inland the land use is read, metres from the shore. */
 const LAND_PROBES_METERS = [6, 18, 32] as const;
 const CELL_METERS = 80;
@@ -284,7 +273,7 @@ export const waterfrontsAlong = (
   const step = options.stepMeters ?? WATERFRONT_STEP_METERS;
   const half = options.halfWidthMeters ?? 20;
   const first = route[0];
-  if (route.length < 2 || !first) return { stepMeters: step, left: '', right: '', leftPath: '', rightPath: '', leftLand: '', rightLand: '' };
+  if (route.length < 2 || !first) return { stepMeters: step, left: '', right: '', leftLand: '', rightLand: '' };
   const { toMetres, toCoordinate } = localProjection(first);
 
   const lands = cellGrid<LandArea>(CELL_METERS);
@@ -342,7 +331,6 @@ export const waterfrontsAlong = (
   const length = routeLength(points);
   const sorted = [...samples].sort((a, b) => a.distanceMeters - b.distanceMeters);
   const kinds: Record<'left' | 'right', WaterfrontKind[]> = { left: [], right: [] };
-  const pathCodes = { left: '', right: '' };
   const landCodes = { left: '', right: '' };
   for (let d = 0; d <= length + 1e-6; d += step) {
     const at = Math.min(length, d + step / 2);
@@ -378,11 +366,10 @@ export const waterfrontsAlong = (
       const land = landAt(shore, inland);
       landCodes[side] += LAND_CODE[land];
       kinds[side].push(waterfrontFrom({ land, wall, buildingMetres, blockMetres, buildings: inReach.size, pathMetres, surface }));
-      pathCodes[side] += encodePath(pathMetres);
     }
   }
   const pack = (side: 'left' | 'right') => settleRuns(kinds[side]).map((k) => KIND_CODE[k]).join('');
-  return { stepMeters: step, left: pack('left'), right: pack('right'), leftPath: pathCodes.left, rightPath: pathCodes.right, leftLand: landCodes.left, rightLand: landCodes.right };
+  return { stepMeters: step, left: pack('left'), right: pack('right'), leftLand: landCodes.left, rightLand: landCodes.right };
 };
 
 /** The edge a packed strip holds at `distanceMeters` along the route; soft with no strip. */
@@ -398,26 +385,4 @@ export const waterfrontLandAt = (strip: WaterfrontStrip | undefined, side: 'left
   const codes = side === 'left' ? strip.leftLand : strip.rightLand;
   const code = codes[Math.max(0, Math.min(codes.length - 1, Math.floor(distanceMeters / strip.stepMeters)))];
   return LANDS.find((l) => LAND_CODE[l] === code) ?? 'unknown';
-};
-
-/** Neighbouring steps' paths further apart than this are two paths, not one bending. */
-export const PATH_JUMP_METERS = 5;
-
-/**
- * Metres from the shore to the riverside path at `distanceMeters`, eased
- * between the steps' middles; null where the map has none along the bank.
- * Where the nearest path becomes another one, the first ends and the second
- * begins a step on: easing between them drew a path straight across the bank.
- */
-export const bankPathAt = (strip: WaterfrontStrip | undefined, side: 'left' | 'right', distanceMeters: number): number | null => {
-  if (!strip) return null;
-  const codes = side === 'left' ? strip.leftPath : strip.rightPath;
-  const f = distanceMeters / strip.stepMeters - 0.5;
-  const i = Math.floor(f);
-  const clamp = (k: number) => Math.max(0, Math.min(codes.length - 1, k));
-  const a = decodePath(codes[clamp(i)]);
-  const b = decodePath(codes[clamp(i + 1)]);
-  if (a === null || b === null) return f - i < 0.5 ? a : b;
-  if (Math.abs(a - b) > PATH_JUMP_METERS) return null;
-  return a + (b - a) * (f - i);
 };

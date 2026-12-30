@@ -69,7 +69,9 @@ const runsOnLand = ({ input, shoreOf, beside, onLand }: GroundSite, points: read
       return;
     }
     const at = beside(s.along, s.side, halfWidthAt(s.along, s.side) + BANK_CLEAR_M + half);
-    run?.push([at.x, at.z]);
+    // Off this leg's water it may lie on another's, where the course comes back past itself.
+    if (shoreOf(at.x, at.z).fromWater > half) run?.push([at.x, at.z]);
+    else runs.push([]);
   });
   return runs.filter((run) => run.length > 1);
 };

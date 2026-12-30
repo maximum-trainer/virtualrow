@@ -1249,10 +1249,14 @@ finer than a pixel. The paint was nearly all the cost there, not the cars. On me
 all seven flags cost -0.03 to +0.07 ms with the full paint and -0.10 to +0.01 ms with the plain one on 6 m
 cells; 0.10 ms remain right beside a full car park. Below high a parked car takes its light form (290 triangles for 920)
 past 40 m, `parkedCarLodInput`. On basic and low the set costs
--0.01 to +0.04 ms in the same six views, measured on the coarser 12 m cells. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
+-0.03 to +0.03 ms in the same six views, about 1 % on average. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
 paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
 the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
-the river and the buildings:
+the river and the buildings, one module a rule under `scenery/ground/`, each stage a step of the layout
+(`layout-steps`): 55 to 110 ms of planning on the demo course on a desktop, no step over 60.
+Known gap: with a landscape its buildings are boxes square to the map's axes while streets keep their angle, so
+some streets run through a drawn house.
+
 
 - **house-grounds**: a home gets a planted bed, a terrace ring and a deeper terrace to the water; a
   block paving, a works asphalt. A drive runs straight out from a wall to the nearest mapped way no

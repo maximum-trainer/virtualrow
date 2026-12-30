@@ -18,8 +18,10 @@ export const TRAIL_RUN_M = 240;
 export const TRAIL_INSET_M: readonly [number, number] = [3.4, 7.5];
 const TRAIL_STEP_M = 8;
 const TRAIL_HALF_M = 0.6;
+/** Two steps further apart than this lie either side of a sharp bend: a line between them would cut across the water, metres. */
+const TRAIL_LEAP_M = 2 * TRAIL_STEP_M;
 /** A mapped path this near the water does the trail's job, metres. */
-const TRAIL_PATH_CLEAR_M = 23.9;
+const TRAIL_PATH_CLEAR_M = 24;
 /** No trail within this of a home's wall: that is its garden, metres. */
 const TRAIL_HOUSE_CLEAR_M = 14;
 /** The share of a trail's steps with a spur to the water. */
@@ -50,16 +52,18 @@ const wornLines = ({ input, beside, shoreOf, segments, houseIndex, lotIndex }: G
       && !houseIndex.hit(at.x, at.z, TRAIL_HOUSE_CLEAR_M)
       && !lotIndex.hit(at.x, at.z, 5)
       && shoreOf(at.x, at.z).fromWater > 1.2;
+    const before = lines[lines.length - 1]?.at(-1);
+    if (!worn || (before && Math.hypot(at.x - before[0], at.z - before[1]) > TRAIL_LEAP_M)) lines.push([]);
     if (worn) lines[lines.length - 1]?.push([at.x, at.z]);
-    else lines.push([]);
   }
   return lines.filter((line) => line.length >= 5);
 };
 
 /** A spur to the water where anglers sit, trodden bare where they stand. */
-const laySpur = ({ patches, shoreOf, beside }: GroundSite, [x, z]: Point, side: Side): void => {
+const laySpur = ({ patches, shoreOf, beside }: GroundSite, [x, z]: Point): void => {
+  // The nearest water, which may be another leg's.
   const s = shoreOf(x, z);
-  const { inland } = beside(s.along, side, 0);
+  const { inland } = beside(s.along, s.side, 0);
   const reach = s.fromWater - 0.5;
   const foot: Point = [x - inland[0] * reach, z - inland[1] * reach];
   const stand = (across: number): Point => [foot[0] + inland[0] * 0.3 - inland[1] * across, foot[1] + inland[1] * 0.3 + inland[0] * across];
@@ -67,8 +71,9 @@ const laySpur = ({ patches, shoreOf, beside }: GroundSite, [x, z]: Point, side: 
 };
 
 /** The trail's way inland from its end, where nothing is in the way. */
-const layWayInland = ({ patches, shoreOf, beside, clear, lotIndex }: GroundSite, end: Point, side: Side): void => {
-  const { inland, down } = beside(shoreOf(end[0], end[1]).along, side, 0);
+const layWayInland = ({ patches, shoreOf, beside, clear, lotIndex }: GroundSite, end: Point): void => {
+  const s = shoreOf(end[0], end[1]);
+  const { inland, down } = beside(s.along, s.side, 0);
   const path = [end, ...[0.2, 0.4, 0.6, 0.8, 1].map((t): Point => [end[0] + inland[0] * 45 * t + down[0] * 16 * Math.sqrt(t), end[1] + inland[1] * 45 * t + down[1] * 16 * Math.sqrt(t)])];
   const free = path.every((b, i) => {
     const a = path[i - 1];
@@ -85,10 +90,10 @@ export const layFieldTrails = (site: GroundSite): void => {
       for (const line of wornLines(site, side, run, salt)) {
         site.patches.push(...linePatches('trail', line, TRAIL_HALF_M));
         line.slice(1, -1).forEach((p, i) => {
-          if (cellHash(run * 97 + i + 1, STRETCH.spur, salt) <= SPUR_SHARE) laySpur(site, p, side);
+          if (cellHash(run * 97 + i + 1, STRETCH.spur, salt) <= SPUR_SHARE) laySpur(site, p);
         });
         const end = line[line.length - 1];
-        if (end) layWayInland(site, end, side);
+        if (end) layWayInland(site, end);
       }
     }
   }

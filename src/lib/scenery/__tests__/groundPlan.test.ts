@@ -9,6 +9,8 @@ import { BENCH_REACH_M, FURNITURE_REACH_M } from '../ground/wayFurniture';
 import { groundPlanSteps } from '../groundPlan';
 import { runSteps } from '../../utils/steps';
 import { housesOfModels, housesOfSpecs, isGroundPlant, isTallVerge, keptClear, mownVerge, TRODDEN_REACH_M, propModel, CAR_IDS, useOfModel } from '../routeGround';
+import { buildingSpecToKitInstance } from '../buildingKit';
+import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { packWay } from '../../utils/groundWays';
 import { STREET_STYLES } from '../streetStyles';
 import { WALK_M } from '../groundPatches';
@@ -236,6 +238,21 @@ describe('mapped-ways', () => {
     expect(at(plan({ ways: [along], crossings: [500] }).patches, 500, 40)).toContain('road');
   });
 
+  it('never moves a way, or a trail\'s spur, onto another leg\'s water', () => {
+    // Up one leg and back down another 45 m beside it: the bank between them is 5 m wide.
+    const course: GroundPlanInput['course'] = [[0, 0], [600, 0], [600, 45], [0, 45]];
+    const { patches } = plan({
+      course, lengthM: 1245, ways: [{ kind: 'cycle', hard: true, d: packWay([[50, 14], [550, 14]]) }],
+      bankAt: () => ({ kind: 'soft', land: 'park' }), options: { grounds: false, ways: true, trails: true },
+    });
+    expect(patches.some((p) => p.kind === 'trail')).toBe(true);
+    const fromLeg = (x: number, z: number) => Math.min(...course.slice(1).map((b, i) => {
+      const a = course[i] ?? b;
+      return boxDistance(patchBox({ kind: 'path', ax: a[0], az: a[1], bx: b[0], bz: b[1], half: 0 }), x, z);
+    }));
+    for (const p of patches) expect(fromLeg((p.ax + p.bx) / 2, (p.az + p.bz) / 2), JSON.stringify(p)).toBeGreaterThan(HALF - 0.5);
+  });
+
   it('draws none with the option off', () => {
     const path = { kind: 'foot' as const, hard: true, d: packWay([[100, 40], [200, 40]]) };
     expect(plan({ ways: [path], options: { grounds: true, ways: false, trails: false } }).patches).toEqual([]);
@@ -308,6 +325,20 @@ describe('way-furniture', () => {
     expect(props({ options: { ...options, furniture: false } })).toEqual([]);
   });
 
+  it('stands nothing on a way, a drive or a car park, whatever meets there', () => {
+    const crossing: GroundPlanInput['ways'] = [200, 420, 640, 860, 1080].flatMap((x) => [
+      { kind: 'foot' as const, hard: true, d: packWay([[x, 26], [x + 30, 60]]) },
+      { kind: 'cycle' as const, hard: true, d: packWay([[x + 30, 60], [x + 90, 62]]) },
+      { kind: 'lane' as const, hard: true, d: packWay([[x + 30, 60], [x + 32, 120]]) },
+      { kind: 'parking' as const, hard: true, d: packWay([[x + 95, 45], [x + 135, 45], [x + 135, 62], [x + 95, 62], [x + 95, 45]]) },
+    ]);
+    const { patches, props: all } = plan({ ways: crossing, options });
+    const things = all.filter((p) => p.what !== 'car');
+    expect(things.map((p) => p.what)).toEqual(expect.arrayContaining(['bench', 'lamp', 'fingerpost', 'sign-parking']));
+    const hard = patches.filter((p) => ['path', 'gravel', 'asphalt', 'road', 'lot'].includes(p.kind)).map(patchBox);
+    for (const p of things) expect(hard.some((b) => boxDistance(b, p.x, p.z) < 0), `${p.what} at ${p.x}, ${p.z}`).toBe(false);
+  });
+
   it('draws each from the kit', () => {
     expect(propModel({ what: 'car', pick: 1 })).toBe(CAR_IDS[CAR_IDS.length - 1]);
     expect(propModel({ what: 'car', pick: 0 })).toBe(CAR_IDS[0]);
@@ -326,6 +357,15 @@ describe('the route\'s own data', () => {
     expect(boxDistance(house!, 10, 25.5)).toBeLessThan(0);
     expect(boxDistance(house!, 15.5, 20)).toBeGreaterThan(0);
     expect(housesOfModels([{ id: 'f37-park-bench', x: 0, z: 0, rotationY: 0, scale: 1 }])).toEqual([]);
+  });
+
+  it('turns a tilted house as its ground lies, and as the map has it', () => {
+    const spec = { x: 100, z: 60, halfWidth: 10, halfDepth: 4, height: 6, tagKind: 'house', yaw: Math.PI / 6 };
+    const ground = housesOfSpecs([spec])[0];
+    const { instance } = buildingSpecToKitInstance(spec, BUILT_IN_FOOTPRINT_LOOKUP);
+    // The engine turns a model's +X to (cos r, -sin r).
+    expect(Math.cos(instance.rotationY)).toBeCloseTo(Math.cos(ground?.yaw ?? NaN), 9);
+    expect(-Math.sin(instance.rotationY)).toBeCloseTo(Math.sin(ground?.yaw ?? NaN), 9);
   });
 
   it('tells a building\'s use from its model or its map tag', () => {

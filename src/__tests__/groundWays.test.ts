@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
-import { WAYS_MAX_NUMBERS, WAYS_REACH_M, groundWayKind, groundWaysAlong, isHardWay, packWay, thinLine, wayPoints, waySurface } from '../lib/utils/groundWays';
+import { GROUND_WAY_KINDS, WAYS_MAX_NUMBERS, WAYS_REACH_M, groundWayKind, groundWaysAlong, isHardWay, packWay, packWays, thinLine, unpackWays, wayPoints, waySurface } from '../lib/utils/groundWays';
 
 const M = 1 / 111_320;
 /** A course due east along the equator, so a metre is the same both ways. */
@@ -118,5 +118,34 @@ describe('groundWaysAlong', () => {
     expect(ways.reduce((n, w) => n + w.d.length, 0)).toBeLessThanOrEqual(WAYS_MAX_NUMBERS);
     const nearest = ways.map((w) => wayPoints(w)[0]![1]);
     expect(Math.max(...nearest)).toBeLessThan(100);
+  });
+
+  it('keeps the ways after one too long to fit', () => {
+    const wiggle = Array.from({ length: WAYS_MAX_NUMBERS / 2 + 100 }, (_, i): [number, number] => [i * 0.2, 25 + (i % 2) * 3]);
+    const ways = groundWaysAlong(route, [way(1, { highway: 'footway' }, wiggle), way(2, { highway: 'footway' }, [[100, 60], [300, 60]])]);
+    expect(ways).toHaveLength(1);
+    expect(wayPoints(ways[0]!)[0]![1]).toBeCloseTo(60, 0);
+  });
+});
+
+describe('packWays', () => {
+  const packed = fc.record({
+    kind: fc.constantFrom(...GROUND_WAY_KINDS), hard: fc.boolean(),
+    d: fc.array(fc.integer({ min: -30000, max: 30000 }), { minLength: 4, maxLength: 12 }),
+  });
+  const extras = fc.record({
+    surface: fc.constantFrom('asphalt' as const, 'setts' as const, 'slabs' as const, 'brick' as const, 'concrete' as const),
+    service: fc.constant(true as const), widthM: fc.constantFrom(0.5, 2, 3.25, 12),
+  }, { requiredKeys: [] });
+
+  it('gives back every way it was given', () => {
+    fc.assert(fc.property(fc.array(fc.tuple(packed, extras).map(([a, b]) => ({ ...a, ...b })), { maxLength: 8 }), (ways) => {
+      expect(unpackWays(packWays(ways))).toEqual(ways);
+    }));
+  });
+
+  it('leaves out what does not read as a way', () => {
+    expect(unpackWays('')).toEqual([]);
+    expect(unpackWays('9100:1,2,3,4;0100:1,2;0100:1,x,3,4;0100:1,2,3,4')).toEqual([{ kind: 'foot', hard: true, d: [1, 2, 3, 4] }]);
   });
 });
