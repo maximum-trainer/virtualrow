@@ -11,12 +11,13 @@
 //   3. `.github/workflows/user-bundles.yml` reads the queue, bakes each course
 //      with the catalogue's own pipeline and uploads the bundle (FR3–FR5),
 //      authenticated with BAKE_TOKEN;
-//   4. the bundle sits in the USER_BUNDLES R2 bucket (FR6, D2-a) and is served
+//   4. the bundle sits in the USER_BUNDLES KV namespace (FR6; D2 decided
+//      2026-12-30: Workers KV, free plan, see kvBundleStore.ts) and is served
 //      only to accounts that imported the course (FR7, D3-a);
 //   5. at sign-in the client asks for its courses' states, which re-queues
 //      missing and stale ones (FR9).
 
-/** The slice of an R2 bucket the Worker uses; a Map in tests. */
+/** What the built-course routes need of bundle storage; `kvBundleStore` adapts the KV binding. */
 export interface BundleStore {
   get(key: string): Promise<{ text(): Promise<string>; size: number } | null>;
   put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
@@ -26,7 +27,7 @@ export interface BundleStore {
 
 export interface BuiltCourseEnv {
   DB: D1Database;
-  USER_BUNDLES?: BundleStore;
+  USER_BUNDLES?: import('./kvBundleStore').BundleKv;
   BAKE_TOKEN?: string;
 }
 

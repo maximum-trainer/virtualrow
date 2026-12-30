@@ -285,7 +285,7 @@ public bundle. VirtualRow bakes it privately instead:
 2. `.github/workflows/user-bundles.yml` runs every 30 minutes (D4-a). It
    reads the queue from each Worker (`scripts/user-bundles.mjs queue`), bakes
    those files with this same script (`--course-files DIR`), and uploads the
-   bundles and chunks to the Worker's R2 store, or the failure reason.
+   bundles and chunks to the Worker's KV store, or the failure reason.
 3. The loader (`landscapeBundleLoader.ts`) reads a `built-` course's bundle
    from `/api/me/bundles/<key>` with the rower's bearer, never from Pages, and
    keeps it in the same Cache API cache. Signed out, it goes live.

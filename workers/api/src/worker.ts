@@ -22,6 +22,7 @@ import {
   storeBakedBundle,
   type BundleStore,
 } from './builtCourses';
+import { kvBundleStore, type BundleKv } from './kvBundleStore';
 import { deleteToken, getToken, isTokenProvider, putToken, tokenKeyProblem } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { handleStravaProxy } from './stravaProxy';
@@ -96,11 +97,11 @@ export interface Env {
   /** #1654 — the published landscape bundle index the route-of-the-week pool reads. Defaults to the Pages URL. */
   LANDSCAPE_INDEX_URL?: string;
   /**
-   * #1713 — the R2 bucket holding built courses' private landscape bundles
-   * (D2-a; `virtualrow-user-bundles-dev` / `virtualrow-user-bundles`). Without
-   * it the built-course routes answer 503.
+   * #1713 — the Workers KV namespace holding built courses' private landscape
+   * bundles (D2 decided 2026-12-30: KV, free plan; `virtualrow-user-bundles-dev`
+   * / `virtualrow-user-bundles`). Without it the built-course routes answer 503.
    */
-  USER_BUNDLES?: BundleStore;
+  USER_BUNDLES?: BundleKv;
   /**
    * #1713 FR3 — bearer token for `/api/bake/*`, shared with the
    * `user-bundles.yml` workflow as the `USER_BUNDLES_BAKE_TOKEN` repo secret.
@@ -539,9 +540,13 @@ const handleBuiltCourses: RouteHandler = (ctx) => {
   return builtCoursesRequest(ctx, match[1]);
 };
 
+/** The bundle store over the KV binding, or null when the Worker has none. */
+const bundleStoreOf = (env: Env): BundleStore | null => (env.USER_BUNDLES ? kvBundleStore(env.USER_BUNDLES) : null);
+
 async function builtCoursesRequest(ctx: RouteContext, sub: string | undefined): Promise<Response> {
   const { env, request } = ctx;
-  if (!env.USER_BUNDLES) return builtCoursesDisabled();
+  const store = bundleStoreOf(env);
+  if (!store) return builtCoursesDisabled();
   const method = request.method;
   const allowed = !sub ? method === 'POST' : sub === 'status' ? method === 'GET' : method === 'DELETE';
   if (!allowed) return methodNotAllowed();
@@ -549,7 +554,7 @@ async function builtCoursesRequest(ctx: RouteContext, sub: string | undefined): 
   if (user instanceof Response) return user;
   if (!sub) return importBuiltCourse(env.DB, user.userId, request, user.now);
   if (sub === 'status') return builtCourseStatus(env.DB, user.userId, user.now);
-  return removeBuiltCourse(env.DB, env.USER_BUNDLES, user.userId, sub);
+  return removeBuiltCourse(env.DB, store, user.userId, sub);
 }
 
 const handleMyBundles: RouteHandler = (ctx) => {
@@ -561,10 +566,11 @@ const handleMyBundles: RouteHandler = (ctx) => {
 
 async function myBundle(ctx: RouteContext, key: string, chunk: number | null): Promise<Response> {
   const { env } = ctx;
-  if (!env.USER_BUNDLES) return builtCoursesDisabled();
+  const store = bundleStoreOf(env);
+  if (!store) return builtCoursesDisabled();
   const user = await signIn(ctx);
   if (user instanceof Response) return user;
-  return readMyBundle(env.DB, env.USER_BUNDLES, user.userId, key, chunk, user.now);
+  return readMyBundle(env.DB, store, user.userId, key, chunk, user.now);
 }
 
 const handleBake: RouteHandler = (ctx) => {
@@ -572,12 +578,13 @@ const handleBake: RouteHandler = (ctx) => {
   if (!match) return null;
   const { env, request, url, deps } = ctx;
   const [, queue, bundleKey, chunk, failedKey] = match;
-  if (!env.USER_BUNDLES || !env.BAKE_TOKEN) return builtCoursesDisabled();
+  const store = bundleStoreOf(env);
+  if (!store || !env.BAKE_TOKEN) return builtCoursesDisabled();
   if (!bakeAuthorised(request, env.BAKE_TOKEN)) return unauthorized();
   if (queue) return request.method === 'GET' ? bakeQueue(env.DB, url) : methodNotAllowed('GET');
   if (bundleKey) {
     if (request.method !== 'PUT') return methodNotAllowed('PUT');
-    return storeBakedBundle(env.DB, env.USER_BUNDLES, bundleKey, chunk === undefined ? null : Number(chunk), request, deps.now());
+    return storeBakedBundle(env.DB, store, bundleKey, chunk === undefined ? null : Number(chunk), request, deps.now());
   }
   if (failedKey) return request.method === 'POST' ? recordBakeFailure(env.DB, failedKey, request, deps.now()) : methodNotAllowed('POST');
   return null;
@@ -656,7 +663,7 @@ export function createHandler(deps: HandlerDeps) {
       await runRetention(env.DB, deps.now());
       await runGameSessionsRetention(env.DB, deps.now());
       await runMediaRetention(env.DB, deps.now());
-      await runBuiltCourseRetention(env.DB, env.USER_BUNDLES, deps.now());
+      await runBuiltCourseRetention(env.DB, bundleStoreOf(env) ?? undefined, deps.now());
     },
   } satisfies ExportedHandler<Env>;
 }
