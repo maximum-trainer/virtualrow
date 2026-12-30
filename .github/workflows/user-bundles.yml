@@ -2,7 +2,7 @@ name: User bundles (#1713)
 
 # Bake private landscape bundles for rownative built courses that rowers
 # imported into virtualrow. The Worker keeps the queue (D1) and the bundles
-# (R2); this workflow is only the oven, because Geofabrik, Overpass and
+# (Workers KV); this workflow is only the oven, because Geofabrik, Overpass and
 # Open-Meteo are reachable from Actions and not from the Worker.
 #
 # Every 30 minutes (D4-a), for each environment: read the Worker's queue, bake
@@ -17,10 +17,19 @@ name: User bundles (#1713)
 # that Worker's BAKE_TOKEN). An environment without its token is skipped and
 # the run stays green. docs/landscape-bundles.md, "Built courses".
 
+# A push to dev that changes the bake runs the dev leg only, so the bake can
+# be checked against the dev Worker before promotion (GitHub runs schedules
+# and manual dispatches only from main). Decided 2026-12-30 (#1713).
 on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/user-bundles.yml
+      - scripts/user-bundles.mjs
+      - scripts/bake-landscape-bundles.ts
 
 permissions:
   contents: read
@@ -51,7 +60,10 @@ jobs:
       - name: Configured?
         id: configured
         run: |
-          if [ -n "$USER_BUNDLES_API" ] && [ -n "$USER_BUNDLES_BAKE_TOKEN" ]; then
+          if [ "${{ github.event_name }}" = push ] && [ "${{ matrix.env }}" != dev ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "${{ matrix.env }}: a push to dev bakes for the dev Worker only; skipped." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$USER_BUNDLES_API" ] && [ -n "$USER_BUNDLES_BAKE_TOKEN" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
