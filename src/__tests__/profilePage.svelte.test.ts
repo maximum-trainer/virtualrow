@@ -47,6 +47,7 @@ const USER: AuthUser = { id: 'i1', name: 'Dana Rower', email: 'dana@example.com'
 function stubAuth(user: AuthUser | null = null, startLogin = vi.fn(async () => {})): AuthPort {
   return {
     getUser: () => user,
+    onSessionChange: () => () => {},
     startLogin,
     handleCallback: vi.fn(async () => null),
     logout: vi.fn(),

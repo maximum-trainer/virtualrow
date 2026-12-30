@@ -142,6 +142,7 @@ export type AuthPort = Pick<
   | 'refreshAccessToken'
   | 'scheduleRefresh'
   | 'isAuthenticated'
+  | 'onSessionChange'
 >;
 
 /** Port for rownative course discovery/import. */

@@ -10,6 +10,7 @@ const USER: AuthUser = { id: 'u1', name: 'Dana Rower', email: 'dana@example.com'
 function stubAuth(over: Partial<AuthPort> = {}): AuthPort {
   return {
     getUser: vi.fn(() => null),
+    onSessionChange: () => () => {},
     startLogin: vi.fn(async () => {}),
     handleCallback: vi.fn(async () => null),
     logout: vi.fn(),
@@ -35,6 +36,27 @@ describe('AuthStore', () => {
     const store = new AuthStore(stubAuth({ getUser: vi.fn(() => USER) }));
     expect(store.user).toEqual(USER);
     expect(store.isAuthenticated).toBe(true);
+  });
+
+  it('follows sign-outs it did not start: another tab, an expired session (#1707 AC9)', () => {
+    let announce: (signedIn: boolean) => void = () => {};
+    let user: AuthUser | null = USER;
+    const store = new AuthStore(
+      stubAuth({
+        getUser: vi.fn(() => user),
+        onSessionChange: vi.fn((listener: (signedIn: boolean) => void) => {
+          announce = listener;
+          return () => {};
+        }),
+      }),
+    );
+    expect(store.isAuthenticated).toBe(true);
+    user = null;
+    announce(false);
+    expect(store.user).toBeNull();
+    user = USER;
+    announce(true);
+    expect(store.user).toEqual(USER);
   });
 
   it('init without OAuth params restores the service session', () => {

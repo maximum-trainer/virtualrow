@@ -35,6 +35,11 @@ export class AuthStore {
   constructor(service: AuthPort = authService) {
     this.#service = service;
     this.user = service.getUser();
+    // #1707 AC9 — a sign-out this store did not start (another tab, an
+    // intervals.icu session that expired) still reaches the header.
+    service.onSessionChange(() => {
+      this.user = service.getUser();
+    });
   }
 
   get isAuthenticated(): boolean {

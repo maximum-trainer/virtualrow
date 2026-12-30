@@ -53,6 +53,13 @@ export const RETRYABLE_AUTH_ERROR_CLASSES: ReadonlySet<AuthErrorClass> = new Set
   'unknown',
 ]);
 
+/**
+ * #1707 AC9 — written to localStorage on sign-out. Every other tab of the
+ * origin gets a `storage` event for it and signs out too, so no tab keeps
+ * showing partner links for an account that left.
+ */
+export const SIGNED_OUT_BROADCAST_KEY = 'virtualrow:signedOutAt';
+
 export const PROXY_BASE = 'https://mt-intervals-proxy.intervals-login.workers.dev/proxy';
 const ICU_AUTHORIZE_URL = 'https://intervals.icu/oauth/authorize';
 const ICU_TOKEN_PATH = '/api/oauth/token';
@@ -183,9 +190,46 @@ export class AuthService {
    * only via `D2(c)`. Lazily created so tests can replace it.
    */
   private tokensClient: TokensApiClient | null = null;
+  /** #1707 — who hears about sign-in and sign-out, and what they last heard. */
+  private readonly sessionListeners = new Set<(signedIn: boolean) => void>();
+  private announcedSignedIn = false;
 
   constructor() {
     this.restoreSession();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        // Another tab signed out (#1707 AC9): this tab's sign-in is gone too.
+        if (event.key === SIGNED_OUT_BROADCAST_KEY && event.newValue !== null && this.currentUser !== null) {
+          this.endSession();
+        }
+      });
+    }
+  }
+
+  /**
+   * #1707 — be told when the athlete becomes signed in (an access token and a
+   * user) or signed out, including a sign-out in another tab and an
+   * intervals.icu session that can no longer be refreshed. Returns an
+   * unsubscribe.
+   */
+  onSessionChange(listener: (signedIn: boolean) => void): () => void {
+    this.sessionListeners.add(listener);
+    return () => {
+      this.sessionListeners.delete(listener);
+    };
+  }
+
+  private announceSession(): void {
+    const signedIn = this.isAuthenticated;
+    if (signedIn === this.announcedSignedIn) return;
+    this.announcedSignedIn = signedIn;
+    for (const listener of this.sessionListeners) {
+      try {
+        listener(signedIn);
+      } catch (err) {
+        console.warn('[AuthService] Session listener threw:', err);
+      }
+    }
   }
 
   /** Test seam: inject a mock or alternate client. */
@@ -337,6 +381,9 @@ export class AuthService {
 
       if (!res.ok) {
         console.warn('[AuthService] Token refresh failed:', res.status);
+        // #1707 AC9 — intervals.icu refused the refresh token: the session
+        // has expired for good, so sign out rather than look signed in.
+        if ((res.status === 400 || res.status === 401) && this.currentUser !== null) this.logout();
         return false;
       }
 
@@ -359,8 +406,27 @@ export class AuthService {
     }
   }
 
-  /** Sign out: clear all stored tokens and user data, cancel refresh timer. */
+  /**
+   * Sign out: clear all stored tokens and user data, cancel refresh timer,
+   * and tell the other tabs (#1707 AC9).
+   */
   logout(): void {
+    this.endSession();
+    try {
+      localStorage.setItem(SIGNED_OUT_BROADCAST_KEY, String(Date.now()));
+    } catch {
+      // No localStorage: other tabs find out at their next refresh.
+    }
+    // Clear the Worker-backed copy too, so the stored refresh token can't
+    // silently re-authenticate after a logout (issue #999 FR5).
+    const client = this.getTokensClient();
+    if (client) {
+      void client.delete('intervals').catch(() => { /* soft-fail */ });
+    }
+  }
+
+  /** Forget this tab's sign-in. */
+  private endSession(): void {
     this.cancelRefreshTimer();
     this.accessToken = null;
     this.currentUser = null;
@@ -371,12 +437,7 @@ export class AuthService {
     sessionStorage.removeItem(SK_SESSION_KEY);
     sessionStorage.removeItem(SK_ACCESS_TOKEN);
     this.clearAuthCookie();
-    // Clear the Worker-backed copy too, so the stored refresh token can't
-    // silently re-authenticate after a logout (issue #999 FR5).
-    const client = this.getTokensClient();
-    if (client) {
-      void client.delete('intervals').catch(() => { /* soft-fail */ });
-    }
+    this.announceSession();
   }
 
   /** Returns the in-memory access token, or null if not authenticated. */
@@ -587,6 +648,7 @@ export class AuthService {
     await this.persistAccessToken(tokens.accessToken, tokens.expiresAt);
 
     this.scheduleRefresh(tokens.expiresAt);
+    this.announceSession();
   }
 
   /** Store the access token encrypted, so a reload in this tab keeps it (#1571). */
@@ -616,6 +678,7 @@ export class AuthService {
     // A sign-in that finished meanwhile wins over the stored copy.
     if (this.accessToken === null) this.accessToken = stored.token;
     if (stored.expiresAt !== null) this.scheduleRefresh(stored.expiresAt);
+    this.announceSession();
     return true;
   }
 
