@@ -239,8 +239,11 @@ export class PartnerLinkStore implements PartnerLinkPort {
     return before.oauthState;
   }
 
+  // D decided (2026-12-30): a linked account uploads by default. Only an
+  // explicit off, here or on the server, stops it. Signed out: never.
   pushEnabled(partner: PartnerId): boolean {
-    return this.#entry(partner)?.push?.enabled ?? false;
+    if (this.account() === null) return false;
+    return this.#entry(partner)?.push?.enabled ?? true;
   }
 
   setPushEnabled(partner: PartnerId, enabled: boolean): boolean {

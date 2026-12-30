@@ -115,7 +115,7 @@ describe('PartnerLinkStore (#1707)', () => {
     const { store } = make({ tokens: t, profile: p });
     store.save('strava', { user: ADA, accessToken: 'a', refreshToken: 'r', expiresAt: 1 });
     store.save('c2', { user: ADA, accessToken: 'a', refreshToken: 'r' });
-    store.setPushEnabled('c2', true);
+    store.setPushEnabled('c2', false);
     for (const key of LEGACY_PARTNER_SESSION_KEYS) sessionStorage.setItem(key, 'x');
     for (const key of LEGACY_PARTNER_LOCAL_KEYS) localStorage.setItem(key, 'true');
     const heard = vi.fn();
@@ -125,7 +125,7 @@ describe('PartnerLinkStore (#1707)', () => {
 
     expect(store.get('strava').user).toBeNull();
     expect(store.get('c2').accessToken).toBeNull();
-    expect(store.pushEnabled('c2')).toBe(false);
+    expect(store.pushEnabled('c2')).toBe(true); // the explicit off is gone: back to the default
     const leftovers = [...Object.keys(sessionStorage), ...Object.keys(localStorage)].filter((k) =>
       /strava|c2|C2/.test(k),
     );
@@ -145,10 +145,10 @@ describe('PartnerLinkStore (#1707)', () => {
   it('a push setting is stamped and pushed to its profile field (AC7)', () => {
     const p = profile();
     const { store } = make({ profile: p });
-    expect(store.pushEnabled('c2')).toBe(false);
-    store.setPushEnabled('c2', true);
     expect(store.pushEnabled('c2')).toBe(true);
-    expect(p.put).toHaveBeenCalledWith('c2', { enabled: true }, 5_000);
+    store.setPushEnabled('c2', false);
+    expect(store.pushEnabled('c2')).toBe(false);
+    expect(p.put).toHaveBeenCalledWith('c2', { enabled: false }, 5_000);
     store.setPushEnabled('strava', true);
     expect(p.put).toHaveBeenCalledWith('strava', { enabled: true }, 5_000);
   });
@@ -254,7 +254,7 @@ describe('PartnerLinkStore law (#1707 AC1/AC2)', () => {
               store.get(p).refreshToken === null &&
               fresh.get(p).user === null &&
               store.takeOAuthState(p) === null &&
-              !store.pushEnabled(p),
+              store.pushEnabled(p) === (after !== null),
           )
         );
       }),

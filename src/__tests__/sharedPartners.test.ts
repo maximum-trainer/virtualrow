@@ -87,9 +87,9 @@ describe('shared partner wiring (#1707)', () => {
     expect(mod.sharedPartnerLinks().account()).toBe('i9');
     mod.sharedPartnerLinks().save('c2', { user: { id: '1', name: 'rower' } });
     expect(mod.sharedC2Auth().getUser()?.username).toBe('rower');
-    mod.sharedC2PushPreference.setEnabled(true);
-    expect(mod.sharedC2PushPreference.isEnabled()).toBe(true);
-    expect(mod.sharedStravaPushPreference.isEnabled()).toBe(false);
+    mod.sharedC2PushPreference.setEnabled(false);
+    expect(mod.sharedC2PushPreference.isEnabled()).toBe(false);
+    expect(mod.sharedStravaPushPreference.isEnabled()).toBe(true);
     user.current = null;
     expect(mod.sharedC2Auth().isLinked).toBe(false);
   });
