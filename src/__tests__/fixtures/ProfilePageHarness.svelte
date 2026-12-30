@@ -9,9 +9,8 @@
   import type { CrewPreferenceStore } from '../../lib/ui/useCrewPreference.svelte';
   import type { RowerAppearanceStore } from '../../lib/ui/useRowerAppearance.svelte';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
-  import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
   import type { StravaAuthService } from '../../lib/adapters/stravaAuthService';
-  import type { StravaPushPreferenceStore } from '../../lib/adapters/stravaPushPreferenceStore';
+  import type { PartnerLinkPort, PartnerPushPreference } from '../../lib/adapters/partnerLinkStore';
   import ProfilePage from '../../lib/ui/ProfilePage.svelte';
 
   const props: {
@@ -20,10 +19,10 @@
     crew?: CrewPreferenceStore;
     rowerAppearance?: RowerAppearanceStore;
     c2Service?: C2AuthService;
-    c2Pref?: C2PushPreferenceStore;
+    c2Pref?: PartnerPushPreference;
     stravaService?: StravaAuthService;
-    stravaPref?: StravaPushPreferenceStore;
-    syncStravaPref?: () => Promise<void>;
+    stravaPref?: PartnerPushPreference;
+    links?: Pick<PartnerLinkPort, 'subscribe'>;
     onOpenSettings?: () => void;
   } = $props();
   // svelte-ignore state_referenced_locally
@@ -38,6 +37,6 @@
   c2Pref={props.c2Pref}
   stravaService={props.stravaService}
   stravaPref={props.stravaPref}
-  syncStravaPref={props.syncStravaPref ?? (() => Promise.resolve())}
+  links={props.links ?? { subscribe: () => () => {} }}
   onOpenSettings={props.onOpenSettings}
 />

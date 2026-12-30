@@ -6,7 +6,8 @@
  * resolves to `null` so callers fall back to their local copy: the server is
  * a sync target, never a hard dependency.
  */
-export type ProfileField = 'appearance' | 'colours' | 'presence' | 'strava' | 'heart_rate';
+/** #1707 — `c2` carries the Concept2 push setting, as `strava` carries Strava's. */
+export type ProfileField = 'appearance' | 'colours' | 'presence' | 'strava' | 'heart_rate' | 'c2';
 
 export interface StoredProfileValue<T = unknown> {
   value: T | null;
