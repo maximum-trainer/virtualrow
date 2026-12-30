@@ -24,8 +24,8 @@ No Cloudflare account is required to build the client (`npm run build` in the re
 
 Binding name is `DB` in both environments. IDs live in `wrangler.toml` (not secrets).
 
-`USER_BUNDLES` is the R2 bucket for built courses' private bundles (#1713):
-`virtualrow-user-bundles-dev` on dev, `virtualrow-user-bundles` on production.
+`USER_BUNDLES` is the Workers KV namespace for built courses' private bundles
+(#1713): `virtualrow-user-bundles-dev` on dev, `virtualrow-user-bundles` on production.
 It and the `BAKE_TOKEN` secret are optional; without them the built-course
 routes answer 503 `built-courses-disabled`. Setup and API:
 [docs/d1.md](../../docs/d1.md#built-courses-1713).

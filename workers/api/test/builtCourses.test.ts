@@ -6,8 +6,8 @@ import {
   BUNDLE_UNUSED_MS,
   courseKey,
   runBuiltCourseRetention,
-  type BundleStore,
 } from '../src/builtCourses';
+import { kvBundleStore, type BundleKv } from '../src/kvBundleStore';
 import { migratedDb } from './helpers/sqliteD1';
 
 // #1713 — rownative built courses get a private landscape bundle: imported by
@@ -20,21 +20,21 @@ const READ_KEY = 'stats-key-for-tests';
 const DAY = 86_400_000;
 
 /** An in-memory stand-in for the slice of R2 the Worker uses. */
-class MemoryBundles implements BundleStore {
+/** A Workers KV namespace double, the binding the Worker reads (D2: KV). */
+class MemoryBundles implements BundleKv {
   readonly objects = new Map<string, string>();
   async get(key: string) {
-    const text = this.objects.get(key);
-    return text === undefined ? null : { text: async () => text, size: text.length };
+    return this.objects.get(key) ?? null;
   }
   async put(key: string, value: string) {
     this.objects.set(key, value);
-    return {};
   }
-  async delete(keys: string | string[]) {
-    for (const k of Array.isArray(keys) ? keys : [keys]) this.objects.delete(k);
+  async delete(key: string) {
+    this.objects.delete(key);
   }
   async list(options: { prefix: string }) {
-    return { objects: [...this.objects.keys()].filter((k) => k.startsWith(options.prefix)).map((key) => ({ key })) };
+    const keys = [...this.objects.keys()].filter((k) => k.startsWith(options.prefix)).map((name) => ({ name }));
+    return { keys, list_complete: true };
   }
 }
 
@@ -309,10 +309,10 @@ describe('lifecycle (FR10)', () => {
     await call('PUT', `/api/bake/bundles/${key}`, { token: BAKE_TOKEN, body: bundleFor(key) });
     await call('GET', `/api/me/bundles/${key}`, { token: 'ada' });
     now += BUNDLE_UNUSED_MS - DAY;
-    await runBuiltCourseRetention(db.d1, bundles, now);
+    await runBuiltCourseRetention(db.d1, kvBundleStore(bundles), now);
     expect(bundles.objects.size).toBe(1);
     now += 2 * DAY;
-    await runBuiltCourseRetention(db.d1, bundles, now);
+    await runBuiltCourseRetention(db.d1, kvBundleStore(bundles), now);
     expect(bundles.objects.size).toBe(0);
     const { courses } = (await (await call('GET', '/api/me/built-courses/status', { token: 'ada' })).json()) as {
       courses: { state: string }[];
@@ -323,7 +323,7 @@ describe('lifecycle (FR10)', () => {
   it('deletes a course whose last account was deleted', async () => {
     await importCourse('ada');
     db.raw.exec('DELETE FROM users');
-    await runBuiltCourseRetention(db.d1, bundles, now);
+    await runBuiltCourseRetention(db.d1, kvBundleStore(bundles), now);
     expect(db.raw.prepare('SELECT count(*) AS n FROM built_courses').get()).toEqual({ n: 0 });
   });
 });

@@ -39,13 +39,12 @@ new_sqlite_classes = ["RouteRoom"]
 tag = "v2"
 new_sqlite_classes = ["RaceRoom"]
 
-# #1713 — private landscape bundles for rownative built courses (D2-a). The
-# buckets are created once by the maintainer (`wrangler r2 bucket create
-# virtualrow-user-bundles-dev` and `... virtualrow-user-bundles`); the bake
-# token is a secret (`wrangler secret put BAKE_TOKEN --env <env>`).
-[[r2_buckets]]
+# #1713 — private landscape bundles for rownative built courses, in Workers
+# KV (D2 decided 2026-12-30: KV, free plan with no card). Namespace ids are not
+# secrets; the bake token is (`wrangler secret put BAKE_TOKEN --env <env>`).
+[[kv_namespaces]]
 binding = "USER_BUNDLES"
-bucket_name = "virtualrow-user-bundles-dev"
+id = "fce84abebc904465979c1a71fb3981fd"
 
 # #421: daily telemetry retention (see src/telemetry.ts runRetention).
 [triggers]
@@ -74,9 +73,9 @@ class_name = "RouteRoom"
 name = "RACE_ROOM"
 class_name = "RaceRoom"
 
-[[env.dev.r2_buckets]]
+[[env.dev.kv_namespaces]]
 binding = "USER_BUNDLES"
-bucket_name = "virtualrow-user-bundles-dev"
+id = "fce84abebc904465979c1a71fb3981fd" # virtualrow-user-bundles-dev
 
 [[env.dev.migrations]]
 tag = "v1"
@@ -106,9 +105,9 @@ class_name = "RouteRoom"
 name = "RACE_ROOM"
 class_name = "RaceRoom"
 
-[[env.production.r2_buckets]]
+[[env.production.kv_namespaces]]
 binding = "USER_BUNDLES"
-bucket_name = "virtualrow-user-bundles"
+id = "4abcef5653f345658fb211cb8a005b21" # virtualrow-user-bundles
 
 [[env.production.migrations]]
 tag = "v1"
