@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { C2AuthService, type C2AuthServiceDeps } from '../lib/adapters/c2AuthService';
 import type { TokensApiClient } from '../lib/adapters/tokensApiClient';
+import { createPartnerLinkStore, linkKey } from '../lib/adapters/partnerLinkStore';
 
 /**
  * Concept2 Logbook OAuth flow (#999 Phase 4). The service drives the login
@@ -32,16 +33,19 @@ function tokensClientMock(): TokensApiClient & { calls: { method: string; args: 
   } as TokensApiClient & { calls: { method: string; args: unknown[] }[] };
 }
 
-function makeDeps(overrides: Partial<C2AuthServiceDeps> = {}): C2AuthServiceDeps {
+/** #1707 — the link lives in the partner link store; the D1 mirror is its token client. */
+function makeDeps(
+  overrides: Partial<C2AuthServiceDeps> & { tokensClient?: TokensApiClient | null } = {},
+): C2AuthServiceDeps {
+  const { tokensClient = tokensClientMock(), ...rest } = overrides;
   return {
-    tokensClient: tokensClientMock(),
-    getIntervalsBearer: () => 'intervals-bearer',
+    links: createPartnerLinkStore({ tokensClient, accountId: () => 'i1' }),
     apiBaseUrl: 'https://api.test',
     fetch: vi.fn(),
     redirect: vi.fn(),
     generateState: () => 'deterministic-state',
     getRedirectUri: () => 'https://app.test/auth/c2/callback/',
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -117,9 +121,9 @@ describe('C2AuthService.handleCallback', () => {
     expect(putCall?.args[0]).toBe('c2');
     expect(putCall?.args[1]).toBe('ref');
 
-    // sessionStorage copy
-    expect(sessionStorage.getItem('vr_c2_user')).toContain('rower1');
-    expect(sessionStorage.getItem('vr_c2_refresh_token')).toBe('ref');
+    // The tab's copy, stamped with the signed-in account (#1707)
+    const cached = JSON.parse(sessionStorage.getItem(linkKey('c2')) ?? '{}');
+    expect(cached).toMatchObject({ accountId: 'i1', user: { username: 'rower1' }, refreshToken: 'ref' });
   });
 
   it('returns null and clears state on a state mismatch (CSRF)', async () => {
@@ -143,17 +147,15 @@ describe('C2AuthService.handleCallback', () => {
 
 describe('C2AuthService.disconnect', () => {
   it('clears local state and deletes the D1 row', async () => {
-    sessionStorage.setItem('vr_c2_user', JSON.stringify({ id: '1', username: 'u' }));
-    sessionStorage.setItem('vr_c2_access_token', 'acc');
-    sessionStorage.setItem('vr_c2_refresh_token', 'ref');
     const tokensClient = tokensClientMock();
-    const svc = new C2AuthService(makeDeps({ tokensClient }));
+    const deps = makeDeps({ tokensClient });
+    deps.links.write('c2', { user: { id: '1', username: 'u' }, accessToken: 'acc', refreshToken: 'ref', expiresAt: null });
+    const svc = new C2AuthService(deps);
     expect(svc.isLinked).toBe(true);
 
     await svc.disconnect();
     expect(svc.isLinked).toBe(false);
-    expect(sessionStorage.getItem('vr_c2_user')).toBeNull();
-    expect(sessionStorage.getItem('vr_c2_refresh_token')).toBeNull();
+    expect(sessionStorage.getItem(linkKey('c2'))).toBeNull();
     const delCall = tokensClient.calls.find((c) => c.method === 'delete');
     expect(delCall?.args[0]).toBe('c2');
   });
@@ -184,6 +186,14 @@ describe('C2AuthService.hydrateFromStore', () => {
     const body = new URLSearchParams(tokenInit.body as string);
     expect(body.get('grant_type')).toBe('refresh_token');
     expect(body.get('refresh_token')).toBe('stored-refresh');
+  });
+
+  it('keeps a link the tab already holds without a round trip', async () => {
+    const fetchMock = vi.fn();
+    const deps = makeDeps({ fetch: fetchMock });
+    deps.links.write('c2', { user: { id: '1', username: 'u' }, accessToken: 'acc', refreshToken: 'ref', expiresAt: null });
+    expect(await new C2AuthService(deps).hydrateFromStore()).toEqual({ id: '1', username: 'u' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('is a no-op when the D1 row is empty', async () => {

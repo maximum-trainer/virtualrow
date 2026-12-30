@@ -19,16 +19,11 @@
  */
 
 import { readApiBaseUrl } from './apiBaseUrl';
-import { createTokensApiClient, type TokensApiClient } from './tokensApiClient';
+import type { PartnerLinkStore } from './partnerLinkStore';
 
 const C2_AUTHORIZE_URL = 'https://log.concept2.com/oauth/authorize';
 /** Scopes Phase 4 needs. `results:write` is retained ahead of Phase 5's push toggle. */
 const C2_SCOPES = ['user:read', 'results:write'];
-
-const SK_C2_STATE = 'vr_c2_oauth_state';
-const SK_C2_USER = 'vr_c2_user';
-const SK_C2_ACCESS_TOKEN = 'vr_c2_access_token';
-const SK_C2_REFRESH_TOKEN = 'vr_c2_refresh_token';
 
 export interface C2User {
   id: string;
@@ -36,12 +31,21 @@ export interface C2User {
   avatarUrl?: string;
 }
 
+export const isC2User = (value: unknown): value is C2User =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
+  'username' in value &&
+  typeof value.username === 'string';
+
 export interface C2AuthServiceDeps {
-  /** `null` → feature is disabled. */
-  tokensClient: TokensApiClient | null;
-  /** Access token for the token-store calls (the athlete's intervals.icu bearer). */
-  getIntervalsBearer: () => string | null | Promise<string | null>;
-  /** Base URL of the virtualrow-api Worker, from `readApiBaseUrl`. */
+  /**
+   * #1707 — where the link lives: the account's D1 token row and the tab's
+   * cache, keyed to the signed-in account. The service keeps no copy.
+   */
+  links: PartnerLinkStore;
+  /** Base URL of the virtualrow-api Worker, from `readApiBaseUrl`. `null` → feature is disabled. */
   apiBaseUrl: string | null;
   fetch?: typeof fetch;
   /** Injection for tests. Defaults to `window.location.href = …`. */
@@ -65,40 +69,42 @@ interface RawC2User {
 
 export class C2AuthService {
   #deps: C2AuthServiceDeps;
-  /** Access token held in memory for the duration of the page view. Phase 5 reads it to push rows. */
-  #accessToken: string | null = null;
-  #user: C2User | null = null;
 
   constructor(deps: C2AuthServiceDeps) {
     this.#deps = deps;
-    this.#restoreSession();
   }
 
   /** True when the SPA has `VITE_API_BASE_URL` wired (otherwise everything is a no-op). */
   get isEnabled(): boolean {
-    return this.#deps.apiBaseUrl !== null && this.#deps.tokensClient !== null;
+    return this.#deps.apiBaseUrl !== null && this.#deps.links.hasMirror;
   }
 
   get isLinked(): boolean {
-    return this.#user !== null;
+    return this.getUser() !== null;
   }
 
   getUser(): C2User | null {
-    return this.#user;
+    return this.#deps.links.read('c2', isC2User)?.user ?? null;
   }
 
   /** Access token the Logbook `/results` endpoint needs. Phase 5 push reads this. */
   getAccessToken(): string | null {
-    return this.#accessToken;
+    return this.#deps.links.read('c2', isC2User)?.accessToken ?? null;
   }
 
-  /** Begin the OAuth flow by redirecting to log.concept2.com. */
+  /**
+   * Begin the OAuth flow by redirecting to log.concept2.com. #1707 AC5: only
+   * a signed-in athlete can link, since the link belongs to their account.
+   */
   startLogin(): void {
     if (typeof window === 'undefined') return;
+    if (this.#deps.links.accountId() === null) {
+      throw new Error('Sign in with intervals.icu first, then link Concept2.');
+    }
     const clientId = getClientId();
     if (!clientId) throw new Error('VITE_C2_CLIENT_ID is not set');
     const state = (this.#deps.generateState ?? generateDefaultState)();
-    sessionStorage.setItem(SK_C2_STATE, state);
+    this.#deps.links.beginOAuth('c2', state);
     const redirect = this.#deps.getRedirectUri?.() ?? defaultRedirectUri();
     const params = new URLSearchParams({
       client_id: clientId,
@@ -115,13 +121,12 @@ export class C2AuthService {
   /**
    * Exchange the callback code for tokens, fetch the user, and mirror the
    * refresh token into the encrypted D1 store. Returns the linked user, or
-   * null when the flow fails.
+   * null when the flow fails or nobody is signed in.
    */
   async handleCallback(code: string, state: string): Promise<C2User | null> {
-    const stored = sessionStorage.getItem(SK_C2_STATE);
-    sessionStorage.removeItem(SK_C2_STATE);
+    const stored = this.#deps.links.takeOAuthState('c2');
     if (!stored || stored !== state) return null;
-    if (!this.#deps.apiBaseUrl) return null;
+    if (!this.#deps.apiBaseUrl || this.#deps.links.accountId() === null) return null;
 
     const redirect = this.#deps.getRedirectUri?.() ?? defaultRedirectUri();
     const tokens = await this.#exchangeCode(code, redirect);
@@ -129,80 +134,43 @@ export class C2AuthService {
 
     const user = await this.#fetchUser(tokens.access_token);
     if (!user) return null;
-
-    this.#accessToken = tokens.access_token;
-    this.#user = user;
-    sessionStorage.setItem(SK_C2_USER, JSON.stringify(user));
-    sessionStorage.setItem(SK_C2_ACCESS_TOKEN, tokens.access_token);
-    if (tokens.refresh_token) {
-      sessionStorage.setItem(SK_C2_REFRESH_TOKEN, tokens.refresh_token);
-      const expiresAt =
-        typeof tokens.expires_in === 'number' ? Date.now() + tokens.expires_in * 1000 : null;
-      // Guests have no intervals.icu bearer, so the mirror is a soft no-op.
-      const client = this.#deps.tokensClient;
-      if (client) {
-        void client.put('c2', tokens.refresh_token, expiresAt).catch(() => { /* soft-fail */ });
-      }
-    }
-    return user;
+    return this.#save(user, tokens.access_token, tokens) ? user : null;
   }
 
-  /** Clear the stored link. Deletes the D1 row and the sessionStorage copies. */
+  /** Clear the link: this tab's copy and the D1 row. */
   async disconnect(): Promise<void> {
-    this.#accessToken = null;
-    this.#user = null;
-    sessionStorage.removeItem(SK_C2_USER);
-    sessionStorage.removeItem(SK_C2_ACCESS_TOKEN);
-    sessionStorage.removeItem(SK_C2_REFRESH_TOKEN);
-    const client = this.#deps.tokensClient;
-    if (client) {
-      await client.delete('c2').catch(() => { /* soft-fail */ });
-    }
+    await this.#deps.links.forget('c2');
   }
 
   /**
-   * Hydrate the C2 session from the Worker-backed store. Called when the
-   * athlete signs in (so another device's link picks up here) or when the
-   * sessionStorage copy is empty on page load. Returns the user on success.
+   * Recover the link from the account's D1 copy: after a sign-in on this or
+   * another device (#1707). A link this tab already holds is kept. Returns
+   * the user on success.
    */
   async hydrateFromStore(): Promise<C2User | null> {
-    const client = this.#deps.tokensClient;
-    if (!client) return null;
-    const stored = await client.get('c2').catch(() => null);
-    if (!stored?.refreshToken) return null;
-    const refreshed = await this.#refresh(stored.refreshToken);
+    const known = this.getUser();
+    if (known) return known;
+    const refreshToken = await this.#deps.links.mirrored('c2');
+    if (!refreshToken) return null;
+    const refreshed = await this.#refresh(refreshToken);
     if (!refreshed?.access_token) return null;
     const user = await this.#fetchUser(refreshed.access_token);
     if (!user) return null;
-    this.#accessToken = refreshed.access_token;
-    this.#user = user;
-    sessionStorage.setItem(SK_C2_USER, JSON.stringify(user));
-    sessionStorage.setItem(SK_C2_ACCESS_TOKEN, refreshed.access_token);
-    if (refreshed.refresh_token) {
-      sessionStorage.setItem(SK_C2_REFRESH_TOKEN, refreshed.refresh_token);
-      const expiresAt =
-        typeof refreshed.expires_in === 'number'
-          ? Date.now() + refreshed.expires_in * 1000
-          : null;
-      void client.put('c2', refreshed.refresh_token, expiresAt).catch(() => { /* soft-fail */ });
-    }
-    return user;
+    const rotated: RawTokenResponse = { ...refreshed, refresh_token: refreshed.refresh_token ?? refreshToken };
+    return this.#save(user, refreshed.access_token, rotated, refreshToken) ? user : null;
+  }
+
+  /** Cache the link for the signed-in account and mirror a new refresh token to D1. */
+  #save(user: C2User, accessToken: string, tokens: RawTokenResponse, mirroredAlready: string | null = null): boolean {
+    const expiresAt = typeof tokens.expires_in === 'number' ? Date.now() + tokens.expires_in * 1000 : null;
+    const refreshToken = tokens.refresh_token ?? null;
+    const links = this.#deps.links;
+    if (!links.write('c2', { user, accessToken, refreshToken, expiresAt })) return false;
+    if (refreshToken && refreshToken !== mirroredAlready) links.mirror('c2', refreshToken, expiresAt);
+    return true;
   }
 
   // ─── internals ───────────────────────────────────────────────────────────
-
-  #restoreSession(): void {
-    if (typeof sessionStorage === 'undefined') return;
-    const json = sessionStorage.getItem(SK_C2_USER);
-    if (json) {
-      try {
-        this.#user = JSON.parse(json) as C2User;
-      } catch {
-        sessionStorage.removeItem(SK_C2_USER);
-      }
-    }
-    this.#accessToken = sessionStorage.getItem(SK_C2_ACCESS_TOKEN);
-  }
 
   async #exchangeCode(code: string, redirectUri: string): Promise<RawTokenResponse | null> {
     const body = new URLSearchParams({
@@ -278,17 +246,9 @@ function generateDefaultState(): string {
 /** Lazily-constructed singleton used by the Svelte shell. */
 let singleton: C2AuthService | null = null;
 
-export function getC2AuthService(getIntervalsBearer: () => string | null | Promise<string | null>): C2AuthService {
+export function getC2AuthService(links: PartnerLinkStore): C2AuthService {
   if (singleton) return singleton;
-  const apiBaseUrl = readApiBaseUrl();
-  const tokensClient = apiBaseUrl
-    ? createTokensApiClient({ baseUrl: apiBaseUrl, getToken: getIntervalsBearer })
-    : null;
-  singleton = new C2AuthService({
-    tokensClient,
-    getIntervalsBearer,
-    apiBaseUrl,
-  });
+  singleton = new C2AuthService({ links, apiBaseUrl: readApiBaseUrl() });
   return singleton;
 }
 

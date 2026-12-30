@@ -11,6 +11,7 @@ import { awaitAccessToken } from '../adapters/profileSync';
 import { getStravaAuthService, type StravaAuthService } from '../adapters/stravaAuthService';
 import { StravaPushService } from '../adapters/stravaPushService';
 import { createSessionMediaClient, type SessionMediaClient } from '../adapters/sessionMediaClient';
+import { sharedPartnerLinks } from './sharedPartnerLinks';
 import { STRAVA_PUSH_ENABLED_KEY, stravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
 
 const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
@@ -21,7 +22,7 @@ const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
   }
 };
 
-export const sharedStravaAuth = (): StravaAuthService => getStravaAuthService(() => awaitAccessToken(authService));
+export const sharedStravaAuth = (): StravaAuthService => getStravaAuthService(sharedPartnerLinks());
 
 let pushService: StravaPushService | null = null;
 export const sharedStravaPush = (): StravaPushService => {

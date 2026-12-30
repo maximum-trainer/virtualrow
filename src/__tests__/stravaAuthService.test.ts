@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Effect, Either } from 'effect';
 import { StravaAuthService, toStravaUser } from '../lib/adapters/stravaAuthService';
 import type { TokensApiClient } from '../lib/adapters/tokensApiClient';
+import { createPartnerLinkStore } from '../lib/adapters/partnerLinkStore';
+
+/** #1707 — the link lives in the partner link store; the D1 mirror is its token client. */
+const linksOver = (client: TokensApiClient | null) => createPartnerLinkStore({ tokensClient: client, accountId: () => 'i1' });
 
 // #417 — the Strava link: consent redirect, code exchange through the Worker,
 // rotating refresh tokens mirrored into the encrypted D1 store.
@@ -21,7 +25,7 @@ function tokensClient(stored: string | null = null) {
 
 function make(fetchImpl = vi.fn(), client: TokensApiClient | null = tokensClient(), redirect = vi.fn()) {
   return new StravaAuthService({
-    tokensClient: client,
+    links: linksOver(client),
     apiBaseUrl: API,
     clientId: '12345',
     fetch: fetchImpl as unknown as typeof fetch,
@@ -116,7 +120,7 @@ describe('StravaAuthService (#417)', () => {
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(`${API}/proxy/strava/oauth/deauthorize`);
     expect(client.delete).toHaveBeenCalledWith('strava');
     expect(svc.isLinked).toBe(false);
-    expect(sessionStorage.getItem('vr_strava_refresh_token')).toBeNull();
+    expect(sessionStorage.getItem('vr_strava_link')).toBeNull();
   });
 
   it('without a client id in the build, links through the Worker, which holds it', () => {
@@ -124,7 +128,7 @@ describe('StravaAuthService (#417)', () => {
     // VITE_STRAVA_CLIENT_ID; the Worker's authorize route fills it in.
     const redirect = vi.fn();
     const svc = new StravaAuthService({
-      tokensClient: null,
+      links: linksOver(null),
       apiBaseUrl: `${API}/`,
       clientId: undefined,
       redirect,
@@ -142,7 +146,7 @@ describe('StravaAuthService (#417)', () => {
   });
 
   it('is disabled without a Worker', () => {
-    const svc = new StravaAuthService({ tokensClient: null, apiBaseUrl: null, clientId: '12345' });
+    const svc = new StravaAuthService({ links: linksOver(null), apiBaseUrl: null, clientId: '12345' });
     expect(svc.isEnabled).toBe(false);
     expect(() => svc.startLogin()).toThrow(/Worker/);
   });
