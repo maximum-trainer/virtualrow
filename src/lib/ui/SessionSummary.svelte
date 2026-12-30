@@ -226,6 +226,11 @@
   const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
+  // The user's request (2026-12-30): a finished signed-in row goes to intervals.icu,
+  // the Concept2 Logbook and Strava on its own, as soon as the summary shows,
+  // with no Save button. Each push runs on its own: one failing never stops
+  // another, and closing the summary (Done, Escape, backdrop) does not cancel
+  // them, since they are plain promises that outlive the component.
   async function handleSave() {
     if (!canUpload || !hasSamples || save.phase === 'saving') return;
     save = { phase: 'saving' };
@@ -248,12 +253,16 @@
       wasAlreadySaved: uploaded.status === 'already-uploaded',
     };
     onSaved?.(uploaded.activityId);
+  }
 
-    // Phase 5 — chain the Logbook push onto a successful save when the
-    // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
-    // Guest and demo rows are already ruled out by `canUpload` above.
-    // A new tab has no link in sessionStorage yet: recover it from D1 first.
-    if (c2Preference.isEnabled() && (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null)) {
+  /**
+   * The Logbook push, when the athlete has opted in and the Concept2 account
+   * is linked (#999 D5(a)). No longer waits on the intervals.icu save. A new
+   * tab has no link in sessionStorage yet: recover it from D1 first.
+   */
+  async function maybePushToC2(): Promise<void> {
+    if (!c2Preference.isEnabled()) return;
+    if (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null) {
       await pushToC2();
     }
   }
@@ -304,6 +313,8 @@
 
   onMount(() => {
     if (!canUpload || !hasSamples) return;
+    void handleSave();
+    void maybePushToC2();
     void syncStravaPreference()
       .catch(() => undefined)
       .then(() => (stravaPreference.isEnabled() ? pushToStrava() : undefined));
@@ -484,8 +495,13 @@
       </div>
     {/if}
 
-    {#if save.phase === 'error'}
-      <p class="session-summary-error" role="alert">{save.message}</p>
+    {#if save.phase === 'saving'}
+      <p class="session-summary-saved" data-testid="session-summary-intervals-saving">Saving to intervals.icu…</p>
+    {:else if save.phase === 'error'}
+      <p class="session-summary-error" role="alert">
+        {save.message}
+        <button type="button" class="btn-session-retry" data-testid="session-summary-intervals-retry" onclick={handleSave}>Retry</button>
+      </p>
     {/if}
 
     {#if isSaved && save.phase === 'saved'}
@@ -530,23 +546,7 @@
       </p>
     {/if}
 
-    {#if !isSaved && canUpload}
-      <p class="session-summary-unsaved">
-        This row has not been saved to intervals.icu. Dismissing it now loses it.
-      </p>
-    {/if}
-
     <div class="session-summary-actions">
-      {#if canUpload && !isSaved}
-        <button
-          class="btn btn-session-save"
-          onclick={handleSave}
-          disabled={!hasSamples || save.phase === 'saving'}
-          type="button"
-        >
-          {save.phase === 'saving' ? 'Saving…' : '☁ Save to intervals.icu'}
-        </button>
-      {/if}
       <div class="session-summary-secondary">
         <button class="btn btn-session-download" onclick={handleDownload} type="button">
           ⤓ Download .fit

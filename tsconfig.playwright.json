@@ -29,6 +29,10 @@
     "src/lib/adapters/autoTierStore.ts",
     "src/lib/adapters/overpassEndpoints.ts",
     "src/lib/domain/tierProbeSearch.ts",
-    "src/lib/domain/performanceTier.ts"
+    "src/lib/domain/performanceTier.ts",
+    "src/lib/domain/deviceRecords.ts",
+    "src/lib/domain/units.ts",
+    "src/lib/domain/rowReading.ts",
+    "src/lib/domain/strokeStream.ts"
   ]
 }
