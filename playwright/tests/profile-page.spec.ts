@@ -108,8 +108,10 @@ test.describe('profile page', () => {
     await page.locator('.auth-dropdown-item--profile').click();
 
     await expect(page).toHaveURL(/\/profile\/?$/);
-    await expect(page.locator('[data-testid="linked-account-intervals-icu"]')).toContainText(
-      'Connected as Alice',
-    );
+    // #1707 AC8 — intervals.icu is the sign-in itself, shown in the header,
+    // not a linked account: the list holds only Concept2 and Strava.
+    await expect(trigger).toHaveAttribute('aria-label', 'Account menu for Alice');
+    await expect(page.locator('[data-testid="profile-section-linked-accounts"] .linked-account')).toHaveCount(2);
+    await expect(page.locator('[data-testid="linked-account-intervals-icu"]')).toHaveCount(0);
   });
 });

@@ -160,67 +160,87 @@ describe('ProfilePage.svelte', () => {
     expect(localStorage.getItem(CREW_PREFERENCE_STORAGE_KEY)).toBe('female');
   });
 
-  it('offers a guest the intervals.icu connect, which starts the sign-in', async () => {
-    const startLogin = vi.fn(async () => {});
-    const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
-    });
-
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]');
-    expect(row?.textContent).toContain('Sign in to save your rows');
-    const connect = row?.querySelector<HTMLButtonElement>('.linked-account__action--primary');
-    expect(connect?.textContent).toContain('Connect intervals.icu');
-    await fireEvent.click(connect!);
-    expect(startLogin).toHaveBeenCalledTimes(1);
+  it('#1707 AC8: Linked accounts lists only Strava and Concept2; intervals.icu is the sign-in, in the header', () => {
+    for (const user of [null, USER]) {
+      const { container, unmount } = render(ProfilePageHarness, {
+        store: new AuthStore(stubAuth(user)),
+        c2Service: stubC2(),
+        stravaService: stubStrava(),
+      });
+      const rows = Array.from(container.querySelectorAll('[data-testid="profile-section-linked-accounts"] .linked-account'));
+      expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['linked-account-concept2', 'linked-account-strava']);
+      expect(container.querySelector('[data-testid="linked-account-intervals-icu"]')).toBeNull();
+      unmount();
+    }
   });
 
-  it('reports a failed connect next to the row', async () => {
-    const startLogin = vi.fn(async () => {
-      throw new Error('popup blocked');
-    });
-    const { container, findByRole } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
-    });
-    await fireEvent.click(container.querySelector('.linked-account__action--primary')!);
-    expect((await findByRole('alert')).textContent).toContain('popup blocked');
-  });
-
-  it('falls back to a generic message for a non-Error rejection', async () => {
-    const startLogin = vi.fn(() => Promise.reject('nope'));
-    const { container, findByRole } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
-    });
-    await fireEvent.click(container.querySelector('.linked-account__action--primary')!);
-    expect((await findByRole('alert')).textContent).toContain('Login failed');
-  });
-
-  it('shows a signed-in athlete as connected, and disconnects', async () => {
-    const service = stubAuth(USER);
-    const store = new AuthStore(service);
-    const { container } = render(ProfilePageHarness, { store });
-
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]')!;
-    expect(row.textContent).toContain('Connected as Dana Rower');
-    const disconnect = row.querySelector<HTMLButtonElement>('.linked-account__action')!;
-    expect(disconnect.textContent).toContain('Disconnect');
-    await fireEvent.click(disconnect);
-    expect(service.logout).toHaveBeenCalledTimes(1);
-    expect(store.user).toBeNull();
-  });
-
-  it('shows the sign-in in progress without an action', () => {
-    const store = new AuthStore(stubAuth(null));
-    store.isLoading = true;
-    const { container } = render(ProfilePageHarness, { store });
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]')!;
-    expect(row.textContent).toContain('Signing in…');
-    expect(row.querySelector('.linked-account__action')).toBeNull();
-  });
-
-  it('offers an unlinked Concept2 row that starts the OAuth flow', async () => {
-    const service = stubC2(null);
+  it('#1707 AC1: signed out, both partners show not connected with Connect disabled and a sign-in hint', () => {
+    // Even a service that still answers a user (a stale copy) is not shown.
     const { container } = render(ProfilePageHarness, {
       store: new AuthStore(stubAuth(null)),
+      c2Service: stubC2({ id: '42', username: 'rower1' }),
+      stravaService: stubStrava({ id: '9', name: 'Ada Row' }),
+    });
+    for (const [id, partner] of [['concept2', 'Concept2'], ['strava', 'Strava']] as const) {
+      const row = container.querySelector(`[data-testid="linked-account-${id}"]`)!;
+      expect(row.textContent).not.toContain('Connected as');
+      expect(row.textContent).toContain(`Sign in with intervals.icu first, then link ${partner}.`);
+      const button = row.querySelector<HTMLButtonElement>('button')!;
+      expect(button.textContent).toContain(`Connect ${partner}`);
+      expect(button.disabled).toBe(true);
+    }
+    expect(container.textContent).not.toContain('rower1');
+    expect(container.textContent).not.toContain('Ada Row');
+  });
+
+  it('#1707: a sign-out while the page is open shows both partners not connected', async () => {
+    let announce: (signedIn: boolean) => void = () => {};
+    let user: AuthUser | null = USER;
+    const service = {
+      ...stubAuth(USER),
+      getUser: () => user,
+      onSessionChange: (listener: (signedIn: boolean) => void) => {
+        announce = listener;
+        return () => {};
+      },
+    } as unknown as AuthPort;
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(service),
+      c2Service: stubC2({ id: '42', username: 'rower1' }),
+      stravaService: stubStrava({ id: '9', name: 'Ada Row' }),
+    });
+    expect(container.querySelector('[data-testid="linked-account-concept2"]')!.textContent).toContain('Connected as rower1');
+    user = null;
+    announce(false);
+    await vi.waitFor(() => expect(container.textContent).not.toContain('Connected as'));
+  });
+
+  it('#1707: shows links and settings restored (or reset) while the page is open', async () => {
+    let changed: () => void = () => {};
+    const links = { subscribe: vi.fn((listener: () => void) => { changed = listener; return () => {}; }) };
+    let stravaUser: StravaUser | null = null;
+    let c2User: C2User | null = null;
+    const pref = new StravaPushPreferenceStore();
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      c2Service: stubC2(null, { getUser: vi.fn(() => c2User) }),
+      stravaService: stubStrava(null, { getUser: vi.fn(() => stravaUser) }),
+      stravaPref: pref,
+      links,
+    });
+    stravaUser = { id: '9', name: 'Ada Row' };
+    c2User = { id: '42', username: 'rower1' };
+    localStorage.setItem(STRAVA_PUSH_ENABLED_KEY, 'true');
+    changed();
+    await vi.waitFor(() => expect(container.textContent).toContain('Connected as Ada Row'));
+    expect(container.textContent).toContain('Connected as rower1');
+    expect(container.querySelector<HTMLInputElement>('[data-testid="profile-preference-strava-push"] input')!.checked).toBe(true);
+  });
+
+  it('offers a signed-in athlete an unlinked Concept2 row that starts the OAuth flow', async () => {
+    const service = stubC2(null);
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
@@ -234,7 +254,7 @@ describe('ProfilePage.svelte', () => {
   it('shows a linked Concept2 account with a Disconnect that clears it', async () => {
     const service = stubC2({ id: '42', username: 'rower1' });
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
@@ -262,7 +282,7 @@ describe('ProfilePage.svelte', () => {
   it('enables the Concept2-push toggle for a linked account and flips the preference on tick (D5(a))', async () => {
     const pref = new C2PushPreferenceStore();
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: stubC2({ id: '1', username: 'u' }),
       c2Pref: pref,
     });
@@ -307,19 +327,6 @@ describe('ProfilePage.svelte', () => {
     expect(connect.textContent).toContain('Connect Strava');
     await fireEvent.click(connect);
     expect(strava.startLogin).toHaveBeenCalledTimes(1);
-  });
-
-  it('recovers a link made on another device and pulls the setting', async () => {
-    const strava = stubStrava(null, { hydrateFromStore: vi.fn(() => Effect.succeed({ id: '9', name: 'Ada Row' })) });
-    const sync = vi.fn(async () => undefined);
-    const { container, findByText } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(USER)),
-      stravaService: strava,
-      syncStravaPref: sync,
-    });
-    await findByText('Connected as Ada Row');
-    expect(container.querySelector('[data-testid="linked-account-strava"]')!.textContent).toContain('Ada Row');
-    expect(sync).toHaveBeenCalledTimes(1);
   });
 
   it('turns the Strava push on for a linked account, and disconnects', async () => {

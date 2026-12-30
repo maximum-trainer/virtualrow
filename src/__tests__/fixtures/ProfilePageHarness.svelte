@@ -23,7 +23,7 @@
     c2Pref?: C2PushPreferenceStore;
     stravaService?: StravaAuthService;
     stravaPref?: StravaPushPreferenceStore;
-    syncStravaPref?: () => Promise<void>;
+    links?: { subscribe(listener: () => void): () => void };
     onOpenSettings?: () => void;
   } = $props();
   // svelte-ignore state_referenced_locally
@@ -38,6 +38,6 @@
   c2Pref={props.c2Pref}
   stravaService={props.stravaService}
   stravaPref={props.stravaPref}
-  syncStravaPref={props.syncStravaPref ?? (() => Promise.resolve())}
+  links={props.links ?? { subscribe: () => () => {} }}
   onOpenSettings={props.onOpenSettings}
 />
