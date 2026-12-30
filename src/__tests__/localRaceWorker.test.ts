@@ -22,6 +22,8 @@ describe('local-race-worker runner', () => {
     expect(dev).not.toContain('--env');
     expect(dev.join(' ')).toContain('--var LOCAL_TEST_AUTH:1');
     expect(dev.join(' ')).toContain('--ip 127.0.0.1 --port 8787');
+    // #1707: /health/db (which the runner waits on) needs a token key.
+    expect(wranglerDevArgs(8787, 'k', 'tk').join(' ')).toContain('--var TOKEN_ENCRYPTION_KEY:tk');
     expect(migrateArgs()).toEqual(['wrangler', 'd1', 'migrations', 'apply', 'virtualrow-dev', '--local']);
   });
 
