@@ -170,6 +170,16 @@ export default defineConfig({
         statements: 88,
         branches: 84,
         functions: 89,
+        // #1714 AC8 — the new capture and export modules, pinned a point or
+        // more under their first reading (fitRowingData 100/97.8/100,
+        // c2LogbookDetail 100/84/100, deviceRecords 100/93.8/100, strokeStream,
+        // heartRateMeasurement and bleDeviceInformation 100/100/100).
+        'src/lib/adapters/fitRowingData.ts': { lines: 99, statements: 99, branches: 96, functions: 100 },
+        'src/lib/adapters/c2LogbookDetail.ts': { lines: 99, statements: 99, branches: 83, functions: 100 },
+        'src/lib/domain/deviceRecords.ts': { lines: 99, statements: 99, branches: 92, functions: 100 },
+        'src/lib/domain/strokeStream.ts': { lines: 99, statements: 99, branches: 99, functions: 100 },
+        'src/lib/adapters/heartRateMeasurement.ts': { lines: 99, statements: 99, branches: 99, functions: 100 },
+        'src/lib/adapters/bleDeviceInformation.ts': { lines: 99, statements: 99, branches: 99, functions: 100 },
         // #542 AC1 — the per-file 100-floors below used to pin the React scene's
         // pure helpers (wakeTexture, foliageMaterial, foliageTexture, foliagePlan,
         // landscapeLayout, sceneryClearance) and the per-component gates on the
