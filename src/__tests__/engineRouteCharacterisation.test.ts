@@ -98,9 +98,15 @@ function syntheticLandscape(): Landscape {
   } as unknown as Landscape;
 }
 
-/** A canonical JSON of the layout: typed arrays as plain arrays, functions left out. */
+/**
+ * A canonical JSON of the layout: typed arrays as plain arrays, functions
+ * left out, and every non-integer rounded to 6 significant digits. Node
+ * versions differ in the last bits of Math.sin and friends, so a raw float
+ * digest changes with the runtime rather than with the code.
+ */
 function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, v: unknown) => {
+    if (typeof v === 'number' && !Number.isInteger(v) && Number.isFinite(v)) return Number(v.toPrecision(6));
     if (ArrayBuffer.isView(v)) return Array.from(v as unknown as ArrayLike<number>);
     if (typeof v === 'function') return '<fn>';
     if (v instanceof Map) return Array.from(v.entries());
