@@ -7,7 +7,7 @@ import type { StreetStyle } from './streetStyles';
 import { cellHash } from './seededRandom';
 import { buildingKitKeyForSpec, type BuildingSpec } from './buildingKit';
 import { patchBox, boxIndex, type GroundPatch } from './groundPatches';
-import type { GroundHouse, GroundProp, HouseUse } from './groundPlan';
+import type { GroundHouse, GroundProp, HouseUse } from './ground/types';
 import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
 
 /** A kit instance as the route lists it: `scale` in metres per metre of model. */

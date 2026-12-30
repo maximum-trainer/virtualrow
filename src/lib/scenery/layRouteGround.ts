@@ -6,10 +6,12 @@
  */
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import { waterfrontAt, waterfrontLandAt, type WaterfrontStrip } from '../utils/waterfronts';
+import type { Steps } from '../utils/steps';
 import type { GroundWay } from '../utils/groundWays';
 import type { BuildingSpec } from './buildingKit';
 import type { GroundPatch } from './groundPatches';
-import { planGround, type GroundPlanInput, type GroundProp } from './groundPlan';
+import type { GroundPlanInput, GroundProp } from './ground/types';
+import { groundPlanSteps } from './groundPlan';
 import { housesOfModels, housesOfSpecs, isGardenBoundary, isGroundPlant, isTallVerge, isTerrace, keptClear, mownVerge, PLANT_WAY_CLEAR_M, propModel } from './routeGround';
 import type { StreetStyle } from './streetStyles';
 
@@ -55,8 +57,8 @@ const bankOf = (strip: WaterfrontStrip | undefined, lengthM: number): GroundPlan
   };
 };
 
-/** Null where nothing is laid: every flag off, or a route without a course. */
-export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
+/** The route's ground in stages, a task each; null where nothing is laid: every flag off, or a route without a course. */
+export function* routeGroundSteps(input: RouteGroundInput): Steps<RouteGround | null> {
   const { options, lengthM, groups, streets } = input;
   const grounds = options.houseGrounds === true;
   // A car park goes with its building: alone it is a dark strip in the grass.
@@ -65,7 +67,7 @@ export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
   const trails = options.fieldTrails === true;
   const furniture = options.wayFurniture === true;
   if (!(grounds || ways || trails) || lengthM <= 0) return null;
-  const { patches, props } = planGround({
+  const { patches, props } = yield* groundPlanSteps({
     course: input.course,
     lengthM,
     halfWidthAt: input.halfWidthAt,
@@ -80,6 +82,7 @@ export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
     bankAt: bankOf(input.waterfronts, lengthM),
     options: { grounds, ways, trails, furniture },
   });
+  yield;
   const look = { lamps: options.regionalLamps === true ? streets : undefined, cars: options.regionalCars === true ? streets.cars : undefined };
   return {
     patches,
@@ -87,7 +90,7 @@ export const layRouteGround = (input: RouteGroundInput): RouteGround | null => {
     props: props.filter((p) => (isTerrace(p) ? grounds : furniture)).map((prop) => ({ id: propModel(prop, look), prop })),
     groups: patches.length > 0 ? clearedOf(groups, patches, furniture ? props : []) : groups,
   };
-};
+}
 
 /** Nothing grows through a path or a car park, and the verge beside one is mown in places. */
 const clearedOf = (groups: SceneryGlbGroup[], patches: readonly GroundPatch[], props: readonly GroundProp[]): SceneryGlbGroup[] => {

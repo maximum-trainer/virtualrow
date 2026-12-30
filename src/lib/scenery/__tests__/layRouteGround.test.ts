@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneryGlbGroup } from '../../ui/sceneryRoute';
 import { packWay } from '../../utils/groundWays';
-import { layRouteGround, type RouteGroundInput } from '../layRouteGround';
+import { runSteps } from '../../utils/steps';
+import { routeGroundSteps, type RouteGroundInput } from '../layRouteGround';
 import { STREET_STYLES } from '../streetStyles';
 
 const STEPS = 40;
@@ -13,9 +14,10 @@ const base: RouteGroundInput = {
   ways: [{ kind: 'foot', hard: true, d: packWay([[0, 40], [1000, 40]]) }], waterfronts: undefined, streets: STREET_STYLES.other, crossingsM: [], groups: [], assetScale: 1,
 };
 const plant = (z: number): SceneryGlbGroup => ({ id: 'f51-garden-hedge', instances: [{ position: [500, 0, z], rotationY: 0, scale: 1 }] });
+const layRouteGround = (input: RouteGroundInput) => runSteps(routeGroundSteps(input));
 const ids = (input: Partial<RouteGroundInput>) => new Set(layRouteGround({ ...base, ...input })?.props.map((p) => p.id));
 
-describe('layRouteGround', () => {
+describe('routeGroundSteps', () => {
   it('lays nothing with every flag off, without ways to lay or without a course', () => {
     expect(layRouteGround(base)).toBeNull();
     expect(layRouteGround({ ...base, options: { mappedWays: true }, ways: [] })).toBeNull();

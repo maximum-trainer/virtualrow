@@ -63,14 +63,14 @@ export const boxPatch = (kind: PatchKind, box: Box): GroundPatch => {
   return { kind, ax: box.x - dx, az: box.z - dz, bx: box.x + dx, bz: box.z + dz, half: box.halfAcross };
 };
 
-/**
- * A line of ground `half` wide each side. Each piece runs on past its ends by
- * its half width, so two that meet at an angle leave no notch between them.
- */
 /** The patches laid in `surface`; as they were without one. */
 export const surfaced = (patches: readonly GroundPatch[], surface: LaidSurface | undefined): readonly GroundPatch[] =>
   surface === undefined ? patches : patches.map((p) => ({ ...p, surface }));
 
+/**
+ * A line of ground `half` wide each side. Each piece runs on past its ends by
+ * most of its half width, so two that meet at an angle leave no notch between them.
+ */
 export const linePatches = (kind: PatchKind, points: readonly Point[], half: number): GroundPatch[] =>
   points.flatMap(([bx, bz], i): GroundPatch[] => {
     const from = points[i - 1];
@@ -83,31 +83,49 @@ export const linePatches = (kind: PatchKind, points: readonly Point[], half: num
     return [{ kind, ax: ax - ex, az: az - ez, bx: bx + ex, bz: bz + ez, half }];
   });
 
+/** Cells each way from the origin a {@link boxIndex} tells apart: hundreds of kilometres. */
+const CELL_SPAN = 1 << 20;
+
 /** Things filed by the square cells their box covers. */
 export const boxIndex = <T>(cell = 24) => {
-  const cells = new Map<string, { box: Box; item: T }[]>();
+  interface Entry { readonly box: Box; readonly item: T; readonly order: number }
+  const cells = new Map<number, Entry[]>();
+  let count = 0;
+  const cellAt = (i: number, j: number): number => (i + CELL_SPAN) * 2 * CELL_SPAN + j + CELL_SPAN;
   return {
     add: (box: Box, item: T): void => {
       const reach = Math.hypot(box.halfAlong, box.halfAcross);
-      const entry = { box, item };
+      const entry = { box, item, order: count };
+      count += 1;
       for (let i = Math.floor((box.x - reach) / cell); i <= Math.floor((box.x + reach) / cell); i += 1) {
         for (let j = Math.floor((box.z - reach) / cell); j <= Math.floor((box.z + reach) / cell); j += 1) {
-          const list = cells.get(`${i},${j}`);
+          const key = cellAt(i, j);
+          const list = cells.get(key);
           if (list) list.push(entry);
-          else cells.set(`${i},${j}`, [entry]);
+          else cells.set(key, [entry]);
         }
       }
     },
-    /** The first thing whose box comes within `margin` metres of (x, z), or null. `margin` up to a cell. */
+    /** A thing whose box comes within `margin` metres of (x, z), or null. */
     hit: (x: number, z: number, margin: number, except?: T): T | null => {
       for (let i = Math.floor((x - margin) / cell); i <= Math.floor((x + margin) / cell); i += 1) {
         for (let j = Math.floor((z - margin) / cell); j <= Math.floor((z + margin) / cell); j += 1) {
-          for (const { box, item } of cells.get(`${i},${j}`) ?? []) {
+          for (const { box, item } of cells.get(cellAt(i, j)) ?? []) {
             if (item !== except && boxDistance(box, x, z) < margin) return item;
           }
         }
       }
       return null;
+    },
+    /** Everything whose box comes within `margin` metres of (x, z), as it was added. */
+    near: (x: number, z: number, margin: number): T[] => {
+      const found = new Set<Entry>();
+      for (let i = Math.floor((x - margin) / cell); i <= Math.floor((x + margin) / cell); i += 1) {
+        for (let j = Math.floor((z - margin) / cell); j <= Math.floor((z + margin) / cell); j += 1) {
+          for (const entry of cells.get(cellAt(i, j)) ?? []) if (boxDistance(entry.box, x, z) < margin) found.add(entry);
+        }
+      }
+      return [...found].sort((a, b) => a.order - b.order).map(({ item }) => item);
     },
   };
 };

@@ -36,7 +36,7 @@ import { treelineVariantAt } from '../scenery/treelinePlan';
 import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
 import type { GroundPatch } from '../scenery/groundPatches';
-import { layRouteGround } from '../scenery/layRouteGround';
+import { routeGroundSteps } from '../scenery/layRouteGround';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { Coordinate, WaterRoute } from '../types/index';
@@ -55,6 +55,7 @@ import {
 } from '../scenery/waterType';
 import { DEFAULT_WATER_WIDTH_METERS } from '../scenery/waterHalfWidth';
 import { latLngToMeters } from '../utils/geoUtils';
+import { runSteps, type Steps } from '../utils/steps';
 import type { Landscape } from '../adapters/landscapeService';
 import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverMask';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
@@ -1199,7 +1200,7 @@ export function* engineRouteSteps(
   tier: PerformanceMode = DEFAULT_SCENERY_TIER,
   landscape?: Landscape | null,
   options: EngineRouteOptions = {},
-): Generator<void, EngineRoute | null, void> {
+): Steps<EngineRoute | null> {
   if (!route) return null;
 
   const curvePoints = routeCurvePoints(route.coordinates ?? []);
@@ -1380,7 +1381,7 @@ export function* engineRouteSteps(
   }
   // `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground.
   yield;
-  const ground = layRouteGround({
+  const ground = yield* routeGroundSteps({
     options,
     course: courseXZ,
     lengthM: courseLengthM,
@@ -1460,10 +1461,7 @@ export const toEngineRoute = (
   landscape?: Landscape | null,
   options: EngineRouteOptions = {},
 ): EngineRoute | null => {
-  const steps = engineRouteSteps(route, enrichment, tier, landscape, options);
-  let next = steps.next();
-  while (next.done !== true) next = steps.next();
-  return next.value;
+  return runSteps(engineRouteSteps(route, enrichment, tier, landscape, options));
 };
 
 /**
