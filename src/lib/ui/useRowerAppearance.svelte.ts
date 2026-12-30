@@ -58,6 +58,14 @@ export class RowerAppearanceStore {
     publishForTests(next);
   }
 
+  /** Set several slots at once: a matching kit is one choice, and one write. */
+  apply(patch: Partial<RowerAppearancePreference>): void {
+    const next = { ...this.appearance, ...patch };
+    this.#service.write(next);
+    this.appearance = next;
+    publishForTests(next);
+  }
+
   reset(): void {
     this.#service.write(DEFAULT_ROWER_APPEARANCE);
     this.appearance = { ...DEFAULT_ROWER_APPEARANCE };

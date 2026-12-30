@@ -26,7 +26,8 @@
  * left to right; unknown names are reported and change nothing.
  */
 
-import { isPerformanceMode, tierRank, type PerformanceMode } from '../domain/performanceTier';
+import type { FigureId } from './rowerAppearance';
+import { ALL_PERFORMANCE_MODES, isPerformanceMode, tierRank, type PerformanceMode } from '../domain/performanceTier';
 
 export type GraphicsFeatureStatus = 'experimental' | 'ready';
 
@@ -44,6 +45,12 @@ export interface GraphicsFeatureInfo {
    * {@link OVERHAUL_MIN_TIER} when not given, and never below it.
    */
   readonly minTier?: PerformanceMode;
+  /**
+   * On at every tier, below the overhaul's floor too: for what the user chose
+   * in the picker, which has to show whatever the device. Such a feature must
+   * cost the low tiers no more than what it replaces.
+   */
+  readonly everyTier?: true;
   readonly summary: string;
 }
 
@@ -51,12 +58,14 @@ export interface GraphicsFeatureInfo {
  * The weakest tier the overhaul draws at: high. Basic, low and medium keep
  * the look and the GPU cost they had before it, so the low-end phones and
  * laptops they are for keep their frame budget (maintainer, 26 Dec 2026). A
- * feature may start higher (`minTier`), never lower.
+ * feature may start higher (`minTier`), never lower, unless it is the
+ * player's own choice of look (`everyTier`).
  */
 export const OVERHAUL_MIN_TIER: PerformanceMode = 'high';
 
 /** The tier from which a feature is on by default. */
 const featureFloor = (info: GraphicsFeatureInfo): PerformanceMode =>
+  info.everyTier ? ALL_PERFORMANCE_MODES[0] :
   info.minTier !== undefined && tierRank(info.minTier) > tierRank(OVERHAUL_MIN_TIER) ? info.minTier : OVERHAUL_MIN_TIER;
 
 /** Every flag, declared once: its id is the key. */
@@ -639,6 +648,28 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'A racing shell\'s faint, short wake instead of a white foam trail like a launch\'s',
   },
+  'puppet-rower': {
+    // Below high (the coach on high too) from the light models (`*.lod1.glb`): a third of the first crews' triangles.
+    phase: 4,
+    status: 'ready',
+    everyTier: true,
+    summary: 'A person or a carved puppet in rowing kit rows a cedar-decked shell: full slide, 98 degrees of oar, hands on the handles, blades that square, bury, lift and feather',
+  },
+  'boat-float': {
+    phase: 4,
+    status: 'ready',
+    summary: 'The hull heaves, pitches and rocks with the crew sliding in it, and rocks gently at rest',
+  },
+  'ao-reach': {
+    phase: 4,
+    status: 'ready',
+    summary: 'Ambient shading only where surfaces are close in depth: no dark outline round a head, an oar or a tree with water or sky behind it',
+  },
+  'oar-water': {
+    phase: 4,
+    status: 'ready',
+    summary: 'Splashes and puddles start where the blades enter and leave the water, not abeam of the seat',
+  },
   'boat-waterline': {
     phase: 4,
     status: 'ready',
@@ -739,6 +770,14 @@ export const applyGraphicsFeatureSpec = (
  */
 export const formatGraphicsFeatureSpec = (flags: GraphicsFeatureFlags): string =>
   GRAPHICS_FEATURE_IDS.map((id) => (flags[id] ? id : `-${id}`)).join(',');
+
+/** The build that rows, or null for the first crews. */
+export const puppetFigureFor = (flags: GraphicsFeatureFlags | undefined, figure: FigureId = 'neutral'): FigureId | null =>
+  flags?.['puppet-rower'] ? figure : null;
+
+/** The other crew's build in a mixed field: a man and a woman row together; a neutral crew rows with its own kind. */
+export const otherPuppetFigure = (figure: FigureId): 'male' | 'female' | null =>
+  figure === 'male' ? 'female' : figure === 'female' ? 'male' : null;
 
 export const enabledGraphicsFeatures = (flags: GraphicsFeatureFlags): GraphicsFeature[] =>
   GRAPHICS_FEATURE_IDS.filter((id) => flags[id]);

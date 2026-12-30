@@ -97,6 +97,15 @@ describe('POST /api/telemetry/session (#1086)', () => {
     expect(stored.outcome).toBe('completed');
   });
 
+  it('accepts a PM5 over FTMS and a SmartRow as their own device kinds', async () => {
+    for (const [id, deviceKind] of [['kind-pm5-ftms-1', 'pm5-ftms'], ['kind-smartrow-1', 'smartrow-ble']] as const) {
+      const res = await post('/api/telemetry/session', session({ id, deviceKind }));
+      expect(res.status).toBe(202);
+    }
+    const kinds = raw.prepare('SELECT device_kind FROM game_sessions ORDER BY device_kind').all() as { device_kind: string }[];
+    expect(kinds.map((k) => k.device_kind)).toEqual(['pm5-ftms', 'smartrow-ble']);
+  });
+
   it('rejects an unknown deviceKind', async () => {
     const res = await post('/api/telemetry/session', session({ deviceKind: 'rogue-device' }));
     expect(res.status).toBe(400);

@@ -4,10 +4,12 @@
  * only wires them (#1141).
  */
 
-import type { GraphicsFeature, GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+import { puppetFigureFor, type GraphicsFeature, type GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
+import type { FigureId } from '../../scene/rowerAppearance';
 import type { SceneryLoaderDeps } from './assetStreaming';
 import type { CoursePlacementInput } from './coursePlacement';
 import type { PostFxOptions } from './postFx';
+import { PUPPET_WATERLINE_Y } from '../plan/puppetRig';
 import { exposureKeyFor, gradeContrastFor } from './postFxMath';
 import { taaSharpen } from './taa';
 
@@ -42,10 +44,14 @@ export type SceneryLoaderFeatureOptions = Pick<
   | 'lifeLod'
   | 'buildingFar'
   | 'kitTextured'
+  | 'figure'
 >;
 
+/** The puppet's hull lies in the water to its painted waterline; the first hull rests on it. */
+export const hullSitFor = (flags: Flags): number | undefined => (puppetFigureFor(flags) === null ? undefined : -PUPPET_WATERLINE_Y);
+
 /** What the scenery GLB loader (`assetStreaming.ts`) takes from the flags. */
-export const sceneryLoaderFeatures = (flags: Flags): SceneryLoaderFeatureOptions => ({
+export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryLoaderFeatureOptions => ({
   foliageCards: on(flags, 'foliage-cards'),
   barkNatural: on(flags, 'bark-natural'),
   rampTurf: on(flags, 'ramp-turf'),
@@ -71,6 +77,7 @@ export const sceneryLoaderFeatures = (flags: Flags): SceneryLoaderFeatureOptions
   lifeLod: on(flags, 'life-lod'),
   buildingFar: on(flags, 'building-far'),
   kitTextured: on(flags, 'kit-textured'),
+  figure: puppetFigureFor(flags, figure),
 });
 
 export type CoursePlacementFeatureOptions = Pick<
@@ -93,7 +100,7 @@ export const coursePlacementFeatures = (
 
 export type PostFxFeatureOptions = Pick<
   PostFxOptions,
-  'sharpen' | 'contrast' | 'exposureKey' | 'bloomQuarter' | 'meterHorizon' | 'highlightHue'
+  'sharpen' | 'contrast' | 'exposureKey' | 'bloomQuarter' | 'meterHorizon' | 'highlightHue' | 'aoReach'
 >;
 
 /** What the post-effects chain (`postFx.ts`) takes from the flags. */
@@ -104,4 +111,5 @@ export const postFxFeatures = (flags: Flags): PostFxFeatureOptions => ({
   bloomQuarter: on(flags, 'bloom-quarter'),
   meterHorizon: on(flags, 'meter-horizon'),
   highlightHue: on(flags, 'highlight-hue'),
+  aoReach: on(flags, 'ao-reach'),
 });

@@ -3,8 +3,11 @@
   the Male / Female / Auto rower (#672, above the disclosure) and the
   clothing, hair, hairstyle, hat and hat colour, inside a `<details>` disclosure
   so the pre-row panel stays compact. The hat-colour row is hidden when the hat
-  slot is 'none'. DOM, class names, data-testids and copy are kept verbatim so
-  the Playwright selectors keep resolving.
+  slot is 'none'. With the puppet crew (`puppet`) it starts with a style (carved
+  puppet or person), a build and a wood or skin tone, then matching kits that
+  set every colour at once; the clothes gain a jacket and trousers, the boat a
+  deck and blades that match the hat. DOM, class names, data-testids and copy are
+  kept verbatim so the Playwright selectors keep resolving.
 -->
 <script lang="ts">
   import {
@@ -15,6 +18,17 @@
     HAT_PALETTE,
     HAIRSTYLE_OPTIONS,
     HAT_OPTIONS,
+    BODY_PALETTE,
+    TRIM_PALETTE,
+    SKIN_PALETTE,
+    DECK_PALETTE,
+    FIGURE_OPTIONS,
+    LOOK_OPTIONS,
+    SLEEVES_OPTIONS,
+    LEGS_OPTIONS,
+    BLADE_MATCH_OPTIONS,
+    optionId,
+    resolveBoatColors,
     BOAT_SLOT_PALETTE,
     type PaletteOption,
     type HairstyleId,
@@ -27,6 +41,7 @@
     bladeAccentAt,
     type BladePatternId,
   } from '../domain/bladePattern';
+  import { APPEARANCE_KITS, kitOf, type AppearanceKit } from '../scene/appearanceKits';
   import CrewPicker from './CrewPicker.svelte';
   import type { CrewPreference } from './useCrewPreference.svelte';
   import './RowerAppearancePicker.css';
@@ -40,14 +55,30 @@
     /** Male / Female / Auto rower (#672). Shown above the disclosure, for everyone. */
     crew?: CrewPreference;
     onCrewChange?: (preference: CrewPreference) => void;
+    /** `puppet-rower` — the carved puppets and people row. */
+    puppet?: boolean;
+    /** Wear a matching kit: every colour in one change. */
+    onKit?: (colours: AppearanceKit['colours']) => void;
   }
 
-  let { appearance, onChange, crew, onCrewChange }: Props = $props();
+  let { appearance, onChange, crew, onCrewChange, puppet = false, onKit }: Props = $props();
+
+  const wornKit = $derived(kitOf(appearance)?.id);
+  /** The colours that tell a kit from the others: wood, shirt, trim, hull and blades. */
+  const kitDots = ({ colours }: AppearanceKit): string[] =>
+    [
+      // A kit picks the puppet's wood; a person's skin is theirs.
+      ...(appearance.look === 'human' ? [] : [[BODY_PALETTE, colours.body]]),
+      [TOP_PALETTE, colours.top],
+      [TRIM_PALETTE, colours.trim],
+      [BOAT_SLOT_PALETTE.hull, colours.hull],
+      [BOAT_SLOT_PALETTE.oarBlade, colours.oarBlade],
+    ].map(([palette, id]) => hexIn(palette as readonly PaletteOption[], id as string));
 
   // #1142 FR3 — club blades: pattern chips, and a preview of the spoon.
   const PATTERN_OPTIONS = BLADE_PATTERNS.map((id) => ({ id, label: BLADE_PATTERN_LABELS[id] }));
-  const hexOf = (id: string): string =>
-    BOAT_SLOT_PALETTE.oarBlade.find((o) => o.id === id)?.hex ?? BOAT_SLOT_PALETTE.oarBlade[0]!.hex;
+  const hexIn = (palette: readonly PaletteOption[], id: string): string => (palette.find((o) => o.id === id) ?? palette[0]!).hex;
+  const hexOf = (id: string): string => hexIn(BOAT_SLOT_PALETTE.oarBlade, id);
   // The hatchet outline (scripts/build_crew.py HATCHET_OUTLINE), 0.48 x 0.23 m,
   // drawn tip right, 250 px a metre.
   const OUTLINE: readonly (readonly [number, number])[] = [
@@ -115,7 +146,55 @@
   </div>
 {/snippet}
 
-{#if crew && onCrewChange}
+{#snippet shoesRow()}
+  {@render swatchRow('Shoes', SHOES_PALETTE, appearance.shoes, (id) => onChange('shoes', id))}
+{/snippet}
+
+{#snippet hairRows()}
+  {@render swatchRow('Hair', HAIR_PALETTE, appearance.hair, (id) => onChange('hair', id))}
+  {@render textRow('Hairstyle', HAIRSTYLE_OPTIONS, appearance.hairstyle, (id) => onChange('hairstyle', id as HairstyleId))}
+{/snippet}
+
+{#snippet hatRows()}
+  {@render textRow('Hat', HAT_OPTIONS, appearance.hat, (id) => onChange('hat', id as HatId))}
+  {#if appearance.hat !== 'none'}
+    {@render swatchRow('Hat colour', HAT_PALETTE, appearance.hatColor, (id) => onChange('hatColor', id))}
+  {/if}
+{/snippet}
+
+{#snippet bladeColour()}
+  {@render swatchRow('Oar blades', BOAT_SLOT_PALETTE.oarBlade, appearance.oarBlade, (id) => onChange('oarBlade', id))}
+{/snippet}
+
+{#if puppet}
+  {@render textRow('Style', LOOK_OPTIONS, appearance.look, (id) => onChange('look', optionId(LOOK_OPTIONS, id)))}
+  {@render textRow('Build', FIGURE_OPTIONS, appearance.figure, (id) => onChange('figure', optionId(FIGURE_OPTIONS, id)))}
+  {#if appearance.look === 'human'}
+    {@render swatchRow('Skin tone', SKIN_PALETTE, appearance.skin, (id) => onChange('skin', id))}
+  {:else}
+    {@render swatchRow('Wood', BODY_PALETTE, appearance.body, (id) => onChange('body', id))}
+  {/if}
+{/if}
+
+{#if puppet && onKit}
+  <div class="rower-kits" role="group" aria-label="Matching kits" data-testid="appearance-kits">
+    {#each APPEARANCE_KITS as kit (kit.id)}
+      <button
+        type="button"
+        class="rower-kit{wornKit === kit.id ? ' is-selected' : ''}"
+        aria-pressed={wornKit === kit.id}
+        onclick={() => onKit(kit.colours)}
+      >
+        <span class="rower-kit-colours" aria-hidden="true">
+          {#each kitDots(kit) as hex, i (i)}<span style="background-color: {hex};"></span>{/each}
+        </span>
+        {kit.label}
+      </button>
+    {/each}
+  </div>
+{/if}
+
+{#if crew && onCrewChange && !puppet}
   <!-- Outside the <details>: a closed disclosure hides its content, and the
        rower choice should be one click away (#672). -->
   <CrewPicker preference={crew} onChange={onCrewChange} />
@@ -124,24 +203,21 @@
 <details class="rower-appearance" data-testid="rower-appearance">
   <summary class="rower-appearance-summary">Rower appearance</summary>
   <div class="rower-appearance-rows">
-    {@render swatchRow('Top', TOP_PALETTE, appearance.top, (id) => onChange('top', id))}
-    {@render swatchRow('Shorts', SHORTS_PALETTE, appearance.shorts, (id) => onChange('shorts', id))}
-    {@render swatchRow('Shoes', SHOES_PALETTE, appearance.shoes, (id) => onChange('shoes', id))}
-    {@render swatchRow('Hair', HAIR_PALETTE, appearance.hair, (id) => onChange('hair', id))}
-    {@render textRow(
-      'Hairstyle',
-      HAIRSTYLE_OPTIONS,
-      appearance.hairstyle,
-      (id) => onChange('hairstyle', id as HairstyleId),
-    )}
-    {@render textRow('Hat', HAT_OPTIONS, appearance.hat, (id) => onChange('hat', id as HatId))}
-    {#if appearance.hat !== 'none'}
-      {@render swatchRow(
-        'Hat colour',
-        HAT_PALETTE,
-        appearance.hatColor,
-        (id) => onChange('hatColor', id),
-      )}
+    {#if puppet}
+      {@render hatRows()}
+      {@render textRow('Top', SLEEVES_OPTIONS, appearance.sleeves, (id) => onChange('sleeves', optionId(SLEEVES_OPTIONS, id)))}
+      {@render swatchRow('Top colour', TOP_PALETTE, appearance.top, (id) => onChange('top', id))}
+      {@render textRow('Legs', LEGS_OPTIONS, appearance.legs, (id) => onChange('legs', optionId(LEGS_OPTIONS, id)))}
+      {@render swatchRow('Legs colour', SHORTS_PALETTE, appearance.shorts, (id) => onChange('shorts', id))}
+      {@render hairRows()}
+      {@render shoesRow()}
+      {@render swatchRow('Trim', TRIM_PALETTE, appearance.trim, (id) => onChange('trim', id))}
+    {:else}
+      {@render swatchRow('Top', TOP_PALETTE, appearance.top, (id) => onChange('top', id))}
+      {@render swatchRow('Shorts', SHORTS_PALETTE, appearance.shorts, (id) => onChange('shorts', id))}
+      {@render shoesRow()}
+      {@render hairRows()}
+      {@render hatRows()}
     {/if}
   </div>
 </details>
@@ -151,6 +227,11 @@
   <summary class="rower-appearance-summary">Boat appearance</summary>
   <div class="rower-appearance-rows">
     {@render swatchRow('Hull', BOAT_SLOT_PALETTE.hull, appearance.hull, (id) => onChange('hull', id))}
+    {#if puppet}
+      {@render swatchRow('Deck', DECK_PALETTE, appearance.deck, (id) => onChange('deck', id))}
+      {@render textRow('Blades', BLADE_MATCH_OPTIONS, appearance.bladeMatch, (id) => onChange('bladeMatch', optionId(BLADE_MATCH_OPTIONS, id)))}
+      {#if appearance.bladeMatch === 'own'}{@render bladeColour()}{/if}
+    {/if}
     {@render swatchRow(
       'Hull underside',
       BOAT_SLOT_PALETTE.hullUnderside,
@@ -159,7 +240,7 @@
     )}
     {@render swatchRow('Riggers', BOAT_SLOT_PALETTE.riggers, appearance.riggers, (id) => onChange('riggers', id))}
     {@render swatchRow('Oar shafts', BOAT_SLOT_PALETTE.oarShaft, appearance.oarShaft, (id) => onChange('oarShaft', id))}
-    {@render swatchRow('Oar blades', BOAT_SLOT_PALETTE.oarBlade, appearance.oarBlade, (id) => onChange('oarBlade', id))}
+    {#if !puppet}{@render bladeColour()}{/if}
     {@render textRow(
       'Blade pattern',
       PATTERN_OPTIONS,
@@ -188,7 +269,7 @@
         <clipPath id="rower-appearance-blade-clip"><polygon points={outlinePoints} /></clipPath>
       </defs>
       <g clip-path="url(#rower-appearance-blade-clip)">
-        <rect x="0" y="0" width="120" height="58" fill={hexOf(appearance.oarBlade)} />
+        <rect x="0" y="0" width="120" height="58" fill={resolveBoatColors(appearance).oarBlade} />
         {#each accentCells as cell (cell.i * ROWS + cell.j)}
           <rect
             x={(cell.i * 120) / COLS}

@@ -5,6 +5,8 @@ import { createSceneLife, type SceneLifeModel } from '../sceneLife';
 import { BIRD_KIT_IDS } from '../wildlifeScene';
 import { COACH_FIGURE_KIT_IDS, FIGURE_KIT_IDS } from '../figuresScene';
 import { COACH_LAUNCH_MESH_ID, LAUNCH_COCKPIT_M } from '../../plan/coachLaunch';
+import { COACH_PARTS, coachMeshId } from '../../plan/coachCrew';
+import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
 
 const straight = (): RouteCurve => new RouteCurve(Array.from({ length: 21 }, (_, i) => vec3(0, 0, -i * 100)));
 const telemetry = () => ({
@@ -187,6 +189,74 @@ describe('the coach in the coach launch (#1324)', () => {
     expect(t.coachLaunch.visible).toBe(false);
     expect(t.coachLaunch.coach.drawn).toBe(false);
     expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toEqual([]);
+  });
+});
+
+// `puppet-rower` — the coach and launch in the crew's style.
+describe('the coach in the crew\u2019s style', () => {
+  const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const prim = (nodeName: string) => ({ nodeName, nodeWorldMatrix: IDENTITY, positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint16Array([0, 1, 2]), baseColor: [1, 1, 1, 1] as const });
+  const setup = (load: () => Promise<{ primitives: ReturnType<typeof prim>[] }>) => {
+    const t = telemetry();
+    const life = createSceneLife({
+      routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'high', telemetry: t,
+      coachCrew: { load, palette: () => DEFAULT_CREW_PALETTE },
+    });
+    const register = vi.fn();
+    const setInstances = vi.fn();
+    const kit = vi.fn(async () => model);
+    life.loadKits(kit, { register }, () => false);
+    const frame = (time: number, structuredWorkout: boolean, coachPosed = false, boatS = 400) =>
+      life.update({ time, boatS, direction: 1, structuredWorkout, finished: false, coachPosed }, { setInstances });
+    const last = (id: string): number[][] => setInstances.mock.calls.filter((c) => c[0] === id).at(-1)?.[1] as number[][];
+    return { t, register, setInstances, kit, frame, last };
+  };
+  const crew = async () => ({ primitives: ['Launch_Hull', 'Torso_Spine', 'Megaphone_Horn'].map(prim) });
+
+  it('is fetched once, when the launch first comes out, in place of the kit\u2019s', async () => {
+    const load = vi.fn(crew);
+    const s = setup(load);
+    s.frame(0, false);
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    s.frame(0.1, true);
+    await flush();
+    s.frame(0.2, true);
+    s.frame(0.3, true);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(s.kit.mock.calls.flat()).not.toContain('a08-umpire-launch');
+    expect(s.kit.mock.calls.flat()).not.toContain(FIGURE_KIT_IDS.torsoCoach);
+    for (const part of COACH_PARTS) expect(s.last(coachMeshId(part)), part).toHaveLength(1);
+    expect(s.t.coachLaunch.coach).toMatchObject({ drawn: true });
+    expect(s.last(FIGURE_KIT_IDS.torsoCoach) ?? []).toHaveLength(0);
+  });
+
+  it('points the bow up the course, stands the coach on the floor facing the rower, and goes with the launch', async () => {
+    const s = setup(crew);
+    s.frame(0, true);
+    await flush();
+    s.frame(0.1, true, true);
+    const [launch, body] = [s.last(coachMeshId('launch'))[0]!, s.last(coachMeshId('body'))[0]!];
+    // The course runs toward -Z, 400 m along it; the launch waits ahead, to port.
+    expect(launch[14]!).toBeCloseTo(-416, 0);
+    expect(-launch[10]!).toBeCloseTo(-1, 3);
+    expect(body[13]! - launch[13]!).toBeCloseTo(LAUNCH_COCKPIT_M.floorY, 3);
+    // Forward is -Z of the model; the boat is at (0, -400).
+    const to = [0 - body[12]!, -400 - body[14]!];
+    const facing = (-body[8]! * to[0]! - body[10]! * to[1]!) / Math.hypot(to[0]!, to[1]!);
+    expect(facing).toBeGreaterThan(0.95);
+    for (let i = 1; i < 120 && s.t.coachLaunch.visible; i++) s.frame(i, false, false, 400 + 4 * i);
+    expect(s.t.coachLaunch.visible).toBe(false);
+    for (const part of COACH_PARTS) expect(s.last(coachMeshId(part)), part).toEqual([]);
+  });
+
+  it('counts a failed fetch and draws nobody', async () => {
+    const s = setup(() => Promise.reject(new Error('404')));
+    s.frame(0, true);
+    await flush();
+    s.frame(0.1, true);
+    expect(s.t.coachLaunch.kitFailed).toBe(true);
+    expect(s.t.coachLaunch.coach.drawn).toBe(false);
   });
 });
 

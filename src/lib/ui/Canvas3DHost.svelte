@@ -126,6 +126,12 @@
      * Off by default so a test-mode run still creates exactly one device.
      */
     rebuildOnRouteChange?: boolean;
+    /**
+     * Who the scene is built for (`rowerSceneKey`). Their build and look are in
+     * the models, so a choice that arrives from another device mid-row takes a
+     * new scene, where a colour goes through `appearancePatch`.
+     */
+    rebuildKey?: string;
     /** #1083 Phase 4 — published once per frame, if provided. */
     publishLocalPresence?: RideRendererOptions['publishLocalPresence'];
     /** #1083 Phase 4 — remote rowers pulled once per frame, if provided. */
@@ -156,6 +162,7 @@
     onWarmupCost,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
+    rebuildKey,
     reversible = false,
     publishLocalPresence,
     remoteRowersSource,
@@ -262,6 +269,7 @@
   let mounted = false;
   let currentHandle: RideRenderer | null = null;
   let attachedRoute: unknown = undefined;
+  let attachedKey: string | undefined = undefined;
 
   const startAttach = (
     routeForAttach: unknown,
@@ -271,6 +279,7 @@
     if (!attach || !target) return;
     const mine = (generation += 1);
     attachedRoute = routeForAttach;
+    attachedKey = rebuildKey;
     const run = attach;
     // Wrap in Promise.resolve(fn).then so a sync throw inside `attach` lands
     // in the catch path alongside a rejected promise, instead of escaping the
@@ -367,14 +376,15 @@
   });
 
   // Late route data (enrichment landing, a tier change that re-plans the
-  // scenery): swap the scene for one built from it. Skipped once the engine
+  // scenery) or another rower: swap the scene for one built from it. Skipped once the engine
   // has declined — a new route does not make WebGPU appear, and asking again
   // would only request another adapter.
   $effect(() => {
     const next = route;
-    if (!rebuildOnRouteChange) return;
+    const key = rebuildKey;
+    const followsRoute = rebuildOnRouteChange;
     untrack(() => {
-      if (!mounted || next === attachedRoute) return;
+      if (!mounted || (key === attachedKey && (!followsRoute || next === attachedRoute))) return;
       if (backend === 'unavailable') return;
       // #753 FR5: a spec counts the rebuilds a late route causes.
       if (typeof window !== 'undefined') window.__ROWER3D_REBUILDS = (window.__ROWER3D_REBUILDS ?? 0) + 1;

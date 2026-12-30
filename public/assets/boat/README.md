@@ -33,6 +33,34 @@ The oars carry `<Side>Oar_Shaft` (carbon loom, woven in the shader) and
 accent are painted per boat, #1142 FR1/FR3). Each `<Side>Rigger` is one half of
 a back-mounted wing rigger (`<Side>Rig_Stay1..5`) plus its `<Side>Gate`.
 
+## The puppet crews (`puppet-rower`)
+
+One jointed figure in three builds, each a person (the default) or a carved
+puppet as the picker's Style says; "puppet" names the rig, not the look.
+`scull-puppet-{neutral,female,male}.glb` come from `scripts/build_puppet.py`
+and are posed by `src/lib/renderer/plan/puppetRig.ts`,
+which mirrors the script's joints (`puppetRig.test.ts` holds them together).
+Node names end in what paints them: `_Wood` the timber, `_Joint` the balls,
+`_Trim` the kit's second colour; `Hair_<Style>_*` and `Hat_<Style>_*` are
+siblings of which one shows.
+
+`coach-launch-{neutral,female,male}.glb` are the coach and their launch, from
+`scripts/build_coach.py` on the same figure, painted and moved by
+`src/lib/renderer/plan/coachCrew.ts`.
+
+Each has a light rung, `<name>.lod1.glb`: the crews' below high, the coach's on
+high too. `scripts/build-light-boats.mjs` makes both rungs from the freshly
+built model and trims the full one in place, so a new trim tolerance also needs
+the models built afresh.
+
+```bash
+python3 scripts/build_puppet.py public/assets/boat   # needs cadquery
+python3 scripts/build_coach.py public/assets/boat
+npm run build:assets                                 # compress, palette, light rungs, manifest
+```
+
+`build:assets` may touch unrelated scenery files; leave those out of the commit.
+
 ## Bounding Box Requirements
 
 The model **must** fit within these bounds to preserve route-following logic:

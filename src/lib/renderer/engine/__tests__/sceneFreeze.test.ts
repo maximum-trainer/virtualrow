@@ -45,6 +45,11 @@ describe('readSceneFreeze', () => {
     expect(readSceneFreeze({ __ROWER3D_FREEZE: payload })).toBeNull();
   });
 
+  it('carries the coach only when asked for', () => {
+    expect(readSceneFreeze({ __ROWER3D_FREEZE: { time: 1, progress: 0.5, coach: true } })).toEqual({ time: 1, progress: 0.5, coach: true });
+    expect(readSceneFreeze({ __ROWER3D_FREEZE: { time: 1, progress: 0.5, coach: 'yes' } })).toEqual({ time: 1, progress: 0.5 });
+  });
+
   it('holds progress inside the route and time at or after its start', () => {
     expect(readSceneFreeze({ __ROWER3D_FREEZE: { time: -3, progress: 1.4 } })).toEqual({
       time: 0,

@@ -14,7 +14,7 @@ import {
   createLocalStorageRowerAppearanceService,
   ROWER_APPEARANCE_STORAGE_KEY,
   ROWER_APPEARANCE_V1_STORAGE_KEY,
-  sanitizeAppearance,
+  storedAppearance,
   type RowerAppearancePreference,
   type RowerAppearanceService,
 } from './rowerAppearanceService';
@@ -76,7 +76,7 @@ export function createSyncedRowerAppearanceService(options: SyncedAppearanceOpti
         return null;
       }
       if (mine == null || server.updatedAt > mine) {
-        const next = sanitizeAppearance(server.value);
+        const next = storedAppearance(server.value, local.read());
         local.write(next);
         stamp(server.updatedAt);
         return next;

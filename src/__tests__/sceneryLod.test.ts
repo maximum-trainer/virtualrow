@@ -53,9 +53,12 @@ describe('scenery LOD1 (#727 FR4)', () => {
     }
   });
 
-  it('never lists an LOD1 file as a model of its own, and leaves boats alone', () => {
+  it('never lists an LOD1 file as a model of its own, and gives boats none but the light crews and coach', () => {
     expect(Object.keys(models).filter((id) => id.endsWith('.lod1'))).toEqual([]);
-    expect(Object.values(models).filter((m) => m.path.startsWith('assets/boat/') && m.lod1)).toEqual([]);
+    // A boat's is not for the distance: it is the whole boat on the lower tiers (`scripts/build-light-boats.mjs`).
+    const boats = Object.keys(models).filter((id) => models[id]!.path.startsWith('assets/boat/') && models[id]!.lod1);
+    const light = ['coach-launch', 'scull-puppet'].flatMap((m) => ['female', 'male', 'neutral'].map((f) => `${m}-${f}`));
+    expect(boats.sort()).toEqual(light);
   });
 
   it('wires LOD emission into build:assets between compression and the manifest', () => {

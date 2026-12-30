@@ -7,6 +7,8 @@ import { AuthStore } from '../lib/ui/auth.svelte';
 import { CrewPreferenceStore, CREW_PREFERENCE_STORAGE_KEY } from '../lib/ui/useCrewPreference.svelte';
 import { RowerAppearanceStore } from '../lib/ui/useRowerAppearance.svelte';
 import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/adapters/rowerAppearanceService';
+import { ALL_PERFORMANCE_MODES } from '../lib/domain/performanceTier';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../lib/scene/graphicsFeatures';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
 import type { C2AuthService, C2User } from '../lib/adapters/c2AuthService';
@@ -58,6 +60,7 @@ function stubAuth(user: AuthUser | null = null, startLogin = vi.fn(async () => {
 }
 
 beforeEach(() => {
+  localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
   localStorage.removeItem(CREW_PREFERENCE_STORAGE_KEY);
   localStorage.removeItem(ROWER_APPEARANCE_STORAGE_KEY);
   localStorage.removeItem(C2_PUSH_ENABLED_KEY);
@@ -100,37 +103,60 @@ describe('ProfilePage.svelte', () => {
     expect(container.querySelector('.profile-page__back')?.getAttribute('href')).toBe('/');
   });
 
-  it('hosts the rower appearance picker, Male / Female / Auto included', () => {
+  it('hosts the rower appearance picker, Neutral / Female / Male included', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
     const section = container.querySelector('[data-testid="profile-section-rower-appearance"]');
     expect(section?.querySelector('[data-testid="rower-appearance"]')).not.toBeNull();
-    expect(section?.querySelector('[aria-label="Rower appearance"][role="radiogroup"]')).not.toBeNull();
+    const builds = section?.querySelectorAll('[aria-label="Build"][role="radiogroup"] [role="radio"]');
+    expect(Array.from(builds ?? []).map((el) => el.textContent?.trim())).toEqual(['Neutral', 'Female', 'Male']);
   });
 
-  it('persists a crew and an appearance change through the shared stores', async () => {
-    const crew = new CrewPreferenceStore();
-    const rowerAppearance = new RowerAppearanceStore();
-    const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
-      crew,
-      rowerAppearance,
-    });
+  it('offers the crew the next row draws: the puppets at every quality, the first crews with them switched off', () => {
+    const labels = (mode: string): (string | undefined)[] => {
+      vi.stubGlobal('__VIRTUALROW_PERFORMANCE_MODE', mode);
+      const { container, unmount } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
+      const radios = Array.from(container.querySelectorAll('[role="radio"]')).map((el) => el.textContent?.trim());
+      unmount();
+      return radios;
+    };
+    for (const mode of ALL_PERFORMANCE_MODES) {
+      expect(labels(mode), mode).toEqual(expect.arrayContaining(['Puppet', 'Human', 'Neutral', 'Female', 'Male']));
+    }
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-puppet-rower');
+    expect(labels('medium')).toEqual(expect.arrayContaining(['Auto', 'Female', 'Male']));
+    expect(labels('medium')).not.toContain('Neutral');
+    vi.unstubAllGlobals();
+  });
 
+  it('persists a build and a colour through the shared store', async () => {
+    const rowerAppearance = new RowerAppearanceStore();
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), rowerAppearance });
+    const stored = (): unknown => JSON.parse(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY) ?? 'null');
+
+    const female = Array.from(container.querySelectorAll<HTMLElement>('[role="radio"]')).find(
+      (el) => el.textContent?.trim() === 'Female',
+    );
+    await fireEvent.click(female!);
+    expect(rowerAppearance.appearance.figure).toBe('female');
+
+    const swatch = container.querySelector<HTMLElement>(
+      '.rower-appearance-swatches[aria-label="Top colour"] [role="radio"]:not(.is-selected)',
+    );
+    await fireEvent.click(swatch!);
+    expect(rowerAppearance.appearance.top).not.toBe('navy');
+    expect(stored()).toMatchObject({ figure: 'female', top: rowerAppearance.appearance.top });
+  });
+
+  it('persists a first crew, where those row', async () => {
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-puppet-rower');
+    const crew = new CrewPreferenceStore();
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), crew });
     const female = Array.from(container.querySelectorAll<HTMLElement>('[role="radio"]')).find(
       (el) => el.textContent?.includes('Female'),
     );
     await fireEvent.click(female!);
     expect(crew.preference).toBe('female');
     expect(localStorage.getItem(CREW_PREFERENCE_STORAGE_KEY)).toBe('female');
-
-    const swatch = container.querySelector<HTMLElement>(
-      '.rower-appearance-swatches[aria-label="Top"] [role="radio"]:not(.is-selected)',
-    );
-    await fireEvent.click(swatch!);
-    expect(rowerAppearance.appearance.top).not.toBe('navy');
-    expect(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY)).toContain(
-      rowerAppearance.appearance.top,
-    );
   });
 
   it('offers a guest the intervals.icu connect, which starts the sign-in', async () => {

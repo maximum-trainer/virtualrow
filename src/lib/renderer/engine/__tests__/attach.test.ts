@@ -1495,8 +1495,8 @@ describe('the fleet rows the scull GLB (#713)', () => {
     const { resolve } = await import('node:path');
     const { FLEET_HULL_PALETTE } = await import('../fleet');
     const glbs: Record<string, Buffer> = {
-      'scull-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb')),
-      'scull-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb')),
+      'scull-puppet-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-puppet-male.glb')),
+      'scull-puppet-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-puppet-female.glb')),
     };
     const fetched: string[] = [];
     const original = globalThis.fetch;
@@ -1514,6 +1514,7 @@ describe('the fleet rows the scull GLB (#713)', () => {
       const renderer = (await attach(canvas, {
         testMode: true,
         tier: 'extra-high',
+        appearance: { ...DEFAULT_CREW_PALETTE, figure: 'male' },
         getFrame: () => ({
           paceSPer500: 120,
           distanceMeters: 40,
@@ -1527,8 +1528,8 @@ describe('the fleet rows the scull GLB (#713)', () => {
         }),
       })) as unknown as WithTest;
       for (let i = 0; i < 10; i++) renderer._frameOnce();
-      // Both crews are loaded once each, whatever the player rows.
-      expect(new Set(fetched)).toEqual(new Set(['scull-male.glb', 'scull-female.glb']));
+      // The player rows as the carved man, so both crews are loaded, once each.
+      expect([...fetched].sort()).toEqual(['scull-puppet-female.glb', 'scull-puppet-male.glb']);
       const fleet = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_FLEET'] as {
         model: string;
         members: {

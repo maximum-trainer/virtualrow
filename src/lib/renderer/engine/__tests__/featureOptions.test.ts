@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { DEFAULT_GRAPHICS_FEATURES, GRAPHICS_FEATURE_IDS, type GraphicsFeature } from '../../../scene/graphicsFeatures';
-import { coursePlacementFeatures, postFxFeatures, sceneryLoaderFeatures } from '../featureOptions';
+import { coursePlacementFeatures, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from '../featureOptions';
 
 const only = (...ids: GraphicsFeature[]) => ({ ...DEFAULT_GRAPHICS_FEATURES, ...Object.fromEntries(ids.map((id) => [id, true])) });
 
@@ -31,7 +31,7 @@ describe('sceneryLoaderFeatures', () => {
     fc.assert(
       fc.property(fc.constantFrom(...GRAPHICS_FEATURE_IDS), (id) => {
         const options = sceneryLoaderFeatures(only(id));
-        const set = Object.values(options).filter((v) => v !== false);
+        const set = Object.values(options).filter((v) => v !== false && v !== null);
         expect(set.length).toBeLessThanOrEqual(1);
       }),
     );
@@ -42,6 +42,15 @@ describe('sceneryLoaderFeatures', () => {
     expect(sceneryLoaderFeatures(only('treeline-cards')).treeline).toBe('cards');
     expect(sceneryLoaderFeatures(only()).woodhill).toBe(false);
     expect(sceneryLoaderFeatures(only('woodhill-cards')).woodhill).toBe('cards');
+  });
+});
+
+describe('hullSitFor', () => {
+  it('sinks only the puppet\'s hull, whichever figure rows it', () => {
+    expect(hullSitFor(undefined)).toBeUndefined();
+    expect(hullSitFor(only())).toBeUndefined();
+    const sit = hullSitFor(only('puppet-rower'));
+    expect(sit).toBeGreaterThan(0);
   });
 });
 
@@ -68,6 +77,6 @@ describe('postFxFeatures', () => {
     expect(trueFields(off)).toEqual([]);
     expect(postFxFeatures(only('taa-sharpen')).sharpen).toBe(0);
     expect(postFxFeatures(only('taa', 'taa-sharpen')).sharpen).toBeGreaterThan(0);
-    expect(trueFields(postFxFeatures(only('bloom-quarter', 'highlight-hue')))).toEqual(['bloomQuarter', 'highlightHue']);
+    expect(trueFields(postFxFeatures(only('bloom-quarter', 'highlight-hue', 'ao-reach')))).toEqual(['bloomQuarter', 'highlightHue', 'aoReach']);
   });
 });

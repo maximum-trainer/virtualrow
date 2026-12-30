@@ -71,6 +71,115 @@ export const TOP_PALETTE: readonly PaletteOption[] = [
   { id: 'forest', label: 'Forest', hex: '#1E6B3C' },
   { id: 'yellow', label: 'Yellow', hex: '#F2C53C' },
   { id: 'magenta', label: 'Magenta', hex: '#C83A74' },
+  // Dyed-cloth tones beside the flag colours above: they sit with a wooden
+  // figure and a river bank, and with each other.
+  { id: 'terracotta', label: 'Terracotta', hex: '#B5533C' },
+  { id: 'ochre', label: 'Ochre', hex: '#C98A2B' },
+  { id: 'cream', label: 'Cream', hex: '#EFE3C8' },
+  { id: 'sage', label: 'Sage', hex: '#8FA67A' },
+  { id: 'teal', label: 'Teal', hex: '#17706F' },
+  { id: 'sky', label: 'Sky', hex: '#76B4E3' },
+  { id: 'plum', label: 'Plum', hex: '#5E2F56' },
+  { id: 'charcoal', label: 'Charcoal', hex: '#3A3B3E' },
+];
+
+/** The kit's second colour: chest band, cuffs, collar, sweatband, the boat's sheer line. */
+export const TRIM_PALETTE: readonly PaletteOption[] = [
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'cream', label: 'Cream', hex: '#EFE3C8' },
+  { id: 'black', label: 'Black', hex: '#1A1A1A' },
+  { id: 'navy', label: 'Navy', hex: '#1E3A5F' },
+  { id: 'red', label: 'Red', hex: '#C8102E' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#B5533C' },
+  { id: 'ochre', label: 'Ochre', hex: '#C98A2B' },
+  { id: 'yellow', label: 'Yellow', hex: '#F2C53C' },
+  { id: 'sage', label: 'Sage', hex: '#8FA67A' },
+  { id: 'teal', label: 'Teal', hex: '#17706F' },
+  { id: 'sky', label: 'Sky', hex: '#76B4E3' },
+  { id: 'magenta', label: 'Magenta', hex: '#C83A74' },
+];
+
+/** `puppet-rower` — the rower's build. */
+export type FigureId = 'neutral' | 'female' | 'male';
+/** `puppet-rower` — a carved puppet with a ball at every joint, or a person with elbows, knees and skin. */
+export type RowerLook = 'puppet' | 'human';
+export type SleevesId = 'short' | 'long';
+export type LegsId = 'shorts' | 'trousers';
+/** The blades' colour: their own pick, or the hat's (the top's with no hat on). */
+export type BladeMatchId = 'own' | 'hat';
+
+interface Choice<Id extends string> {
+  readonly id: Id;
+  readonly label: string;
+}
+export const FIGURE_OPTIONS: readonly Choice<FigureId>[] = [
+  { id: 'neutral', label: 'Neutral' },
+  { id: 'female', label: 'Female' },
+  { id: 'male', label: 'Male' },
+];
+/** Who rows, and who a palette that does not say is. */
+export const DEFAULT_LOOK: RowerLook = 'human';
+/** A person first, the default; the wooden puppet is there for fun. */
+export const LOOK_OPTIONS: readonly Choice<RowerLook>[] = [
+  { id: 'human', label: 'Human' },
+  { id: 'puppet', label: 'Puppet' },
+];
+export const SLEEVES_OPTIONS: readonly Choice<SleevesId>[] = [
+  { id: 'short', label: 'T-shirt' },
+  { id: 'long', label: 'Jacket' },
+];
+export const LEGS_OPTIONS: readonly Choice<LegsId>[] = [
+  { id: 'shorts', label: 'Shorts' },
+  { id: 'trousers', label: 'Trousers' },
+];
+export const BLADE_MATCH_OPTIONS: readonly Choice<BladeMatchId>[] = [
+  { id: 'own', label: 'Own colour' },
+  { id: 'hat', label: 'Match hat' },
+];
+/** The option a stored value names, or the first. */
+export const optionId = <Id extends string>(options: readonly Choice<Id>[], value: unknown): Id =>
+  (options.find((option) => option.id === value) ?? options[0]!).id;
+
+export interface BodyOption extends PaletteOption {
+  /** Its joints: a timber (or paint) that shows against it. */
+  readonly joints: string;
+}
+
+/** What the puppet is carved from. The first is as `scripts/build_puppet.py` authors it. */
+export const BODY_PALETTE: readonly BodyOption[] = [
+  { id: 'beech', label: 'Beech', hex: '#C49468', joints: '#6B4228' },
+  { id: 'birch', label: 'Birch', hex: '#EAD7B4', joints: '#B08455' },
+  { id: 'cherry', label: 'Cherry', hex: '#B0603C', joints: '#4E2A1C' },
+  { id: 'walnut', label: 'Walnut', hex: '#9C6A44', joints: '#3F2718' },
+  { id: 'ebony', label: 'Ebony', hex: '#2E2724', joints: '#B08455' },
+  { id: 'driftwood', label: 'Driftwood', hex: '#A79C8C', joints: '#5C534A' },
+  { id: 'chalk', label: 'Chalk paint', hex: '#EDEAE2', joints: '#D0703C' },
+  { id: 'indigo', label: 'Indigo paint', hex: '#3B4A7A', joints: '#D9B07C' },
+];
+
+/** Skin, light to dark. */
+export const SKIN_PALETTE: readonly PaletteOption[] = [
+  { id: 'very-light', label: 'Very light skin', hex: '#F3D6C2' },
+  { id: 'light', label: 'Light skin', hex: '#E6BD9E' },
+  { id: 'light-medium', label: 'Light medium skin', hex: '#D7A47E' },
+  { id: 'medium', label: 'Medium skin', hex: '#C58C62' },
+  { id: 'olive', label: 'Olive skin', hex: '#AD7F54' },
+  { id: 'tan', label: 'Tan skin', hex: '#976341' },
+  { id: 'brown', label: 'Brown skin', hex: '#7A4A2E' },
+  { id: 'dark', label: 'Dark skin', hex: '#5A3523' },
+  { id: 'very-dark', label: 'Very dark skin', hex: '#3E2419' },
+];
+
+/** The scull's deck: oiled woods, then paint. The first is as authored. */
+export const DECK_PALETTE: readonly PaletteOption[] = [
+  { id: 'cedar', label: 'Cedar', hex: '#A97B4E' },
+  { id: 'spruce', label: 'Spruce', hex: '#D3AE78' },
+  { id: 'mahogany', label: 'Mahogany', hex: '#8A4426' },
+  { id: 'walnut', label: 'Walnut', hex: '#5F412C' },
+  { id: 'white', label: 'White paint', hex: '#F2F2F0' },
+  { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+  { id: 'oxford-blue', label: 'Oxford blue paint', hex: '#1C2A4A' },
+  { id: 'racing-green', label: 'Racing green paint', hex: '#1F4D35' },
 ];
 
 export const SHORTS_PALETTE: readonly PaletteOption[] = TOP_PALETTE;
@@ -80,6 +189,8 @@ export const SHOES_PALETTE: readonly PaletteOption[] = [
   { id: 'white', label: 'White', hex: '#F2F2F0' },
   { id: 'red', label: 'Red', hex: '#C8102E' },
   { id: 'silver', label: 'Silver', hex: '#C8CCD0' },
+  { id: 'tan', label: 'Tan', hex: '#B08455' },
+  { id: 'navy', label: 'Navy', hex: '#1E3A5F' },
 ];
 
 export const HAIR_PALETTE: readonly PaletteOption[] = [
@@ -87,23 +198,28 @@ export const HAIR_PALETTE: readonly PaletteOption[] = [
   { id: 'dark-brown', label: 'Dark brown', hex: '#4A3626' },
   { id: 'light-brown', label: 'Light brown', hex: '#8A6238' },
   { id: 'blond', label: 'Blond', hex: '#D7B378' },
-  { id: 'auburn', label: 'Auburn', hex: '#8E3A1F' },
+  { id: 'auburn', label: 'Auburn', hex: '#7A4128' },
   { id: 'grey', label: 'Grey', hex: '#B8B8B4' },
 ];
 
-/** Hat palette — the standard 4 colours plus the 'match top' alias (D4). */
+/** Hat palette — the kit colours plus the 'match top' alias (D4). */
 export const HAT_PALETTE: readonly PaletteOption[] = [
   { id: 'black', label: 'Black', hex: '#1A1A1A' },
   { id: 'white', label: 'White', hex: '#F2F2F0' },
   { id: 'navy', label: 'Navy', hex: '#1E3A5F' },
   { id: 'red', label: 'Red', hex: '#C8102E' },
+  { id: 'cream', label: 'Cream', hex: '#EFE3C8' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#B5533C' },
+  { id: 'ochre', label: 'Ochre', hex: '#C98A2B' },
+  { id: 'sage', label: 'Sage', hex: '#8FA67A' },
+  { id: 'teal', label: 'Teal', hex: '#17706F' },
   { id: 'match-top', label: 'Match top', hex: '#1E3A5F' },
 ];
 
 // ============================================================================
 // BOAT PALETTE (#650 FR1 / FR7 / D9-a)
 //
-// Five slots on the scull, eight club-livery options each. The first entry of
+// Five slots on the scull, eight or more club-livery options each. The first entry of
 // every slot is the colour `scripts/build_crew.py` authors (DECK, UNDER, RAIL,
 // OAR_SHAFT, OAR_BLADE), so a never-touched picker draws the shipped look
 // (FR8). The engine decodes these hex values from sRGB to linear, the space
@@ -132,6 +248,11 @@ export const HULL_PALETTE: readonly PaletteOption[] = [
   { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
   { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
   { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+  { id: 'cedar', label: 'Cedar', hex: '#8E4F2C' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#B5533C' },
+  { id: 'sage', label: 'Sage', hex: '#8FA67A' },
+  { id: 'teal', label: 'Teal', hex: '#17706F' },
+  { id: 'plum', label: 'Plum', hex: '#5E2F56' },
 ];
 
 export const HULL_UNDERSIDE_PALETTE: readonly PaletteOption[] = [
@@ -167,6 +288,7 @@ export const OAR_SHAFT_PALETTE: readonly PaletteOption[] = [
   { id: 'cambridge-blue', label: 'Cambridge blue', hex: '#8FC1B5' },
   { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
   { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
+  { id: 'spruce', label: 'Spruce', hex: '#C79A63' },
 ];
 
 export const OAR_BLADE_PALETTE: readonly PaletteOption[] = [
@@ -178,6 +300,11 @@ export const OAR_BLADE_PALETTE: readonly PaletteOption[] = [
   { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
   { id: 'black', label: 'Black', hex: '#141414' },
   { id: 'purple', label: 'Purple', hex: '#5B2C83' },
+  { id: 'cream', label: 'Cream', hex: '#EFE3C8' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#B5533C' },
+  { id: 'ochre', label: 'Ochre', hex: '#C98A2B' },
+  { id: 'sage', label: 'Sage', hex: '#8FA67A' },
+  { id: 'teal', label: 'Teal', hex: '#17706F' },
 ];
 
 export const BOAT_SLOT_PALETTE: Record<BoatSlot, readonly PaletteOption[]> = {
@@ -193,9 +320,15 @@ export const classifyBoatSlot = (nodeName: string): BoatSlot | undefined =>
   BOAT_SLOTS.find((slot) => BOAT_SLOT_NODE_PATTERNS[slot].test(nodeName));
 
 /** Hex colour of each boat slot for a stored choice; an unknown id is the slot's first (authored) entry. */
-export const resolveBoatColors = (preference: Record<BoatSlot, string>): Record<BoatSlot, string> => {
+export const resolveBoatColors = (
+  preference: Record<BoatSlot, string> & { bladeMatch?: BladeMatchId; hat?: HatId; hatColor?: string; top?: string },
+): Record<BoatSlot, string> => {
   const out = {} as Record<BoatSlot, string>;
   for (const slot of BOAT_SLOTS) out[slot] = hexById(BOAT_SLOT_PALETTE[slot], preference[slot]);
+  if (preference.bladeMatch === 'hat') {
+    const top = hexById(TOP_PALETTE, preference.top ?? '');
+    out.oarBlade = (preference.hat ?? 'none') === 'none' ? top : resolveHatHex(preference.hatColor ?? '', top);
+  }
   return out;
 };
 
@@ -260,5 +393,22 @@ export const resolveAppearanceColors = (preference: {
     hairstyle: preference.hairstyle,
     hat: preference.hat,
     hatColor: resolveHatHex(preference.hatColor, topHex),
+  };
+};
+
+/** The body (wood or skin, by the look), the puppet's joints, the kit's second colour and the deck, as hex. */
+export const resolveFigureColors = (preference: {
+  look: RowerLook;
+  body: string;
+  skin: string;
+  trim: string;
+  deck: string;
+}): { body: string; joints: string; trim: string; deck: string } => {
+  const wood = BODY_PALETTE.find((option) => option.id === preference.body) ?? BODY_PALETTE[0]!;
+  return {
+    body: preference.look === 'human' ? hexById(SKIN_PALETTE, preference.skin) : wood.hex,
+    joints: wood.joints,
+    trim: hexById(TRIM_PALETTE, preference.trim),
+    deck: hexById(DECK_PALETTE, preference.deck),
   };
 };

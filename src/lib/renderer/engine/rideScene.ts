@@ -39,6 +39,7 @@ import { createBoatPass } from '../passes/boat';
 // #890 FR3 — buildings pass retired: the kit-mesh pass draws every building.
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
 import { createSceneLife } from './sceneLife';
+import { coachPalette } from '../plan/coachCrew';
 import {
   DEFAULT_WATER_STATE,
   isWaterState,
@@ -92,6 +93,7 @@ import {
   tintPrimitiveColors,
   isCrewNodeVisible,
   type CrewPalette,
+  rowerSceneKey,
 } from '../plan/crewPalette';
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
@@ -137,7 +139,8 @@ import {
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
-import { coursePlacementFeatures, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
+import { otherPuppetFigure, puppetFigureFor } from '../../scene/graphicsFeatures';
+import { coursePlacementFeatures, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
 import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
@@ -467,16 +470,21 @@ export const createRideScene = async (
     tierCaps,
     distanceTier: opts.distanceTier,
     instanceCountFor: (id: string) => course.sceneryInstanceMats.get(id)?.length ?? 0,
-    ...sceneryLoaderFeatures(opts.graphicsFeatures),
+    ...sceneryLoaderFeatures(opts.graphicsFeatures, currentAppearance.figure),
+    look: currentAppearance.look,
+    tier: opts.tier,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
   });
   const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
-  const playerCrew: 'male' | 'female' = opts.crew === 'female' ? 'female' : 'male';
+  // `puppet-rower` — the build chosen in the picker says who rows; a man and a woman have each other for company.
+  const puppet = puppetFigureFor(opts.graphicsFeatures, currentAppearance.figure);
+  const builtFor = rowerSceneKey(currentAppearance);
+  const playerCrew: 'male' | 'female' = (puppet === 'male' || puppet === 'female' ? puppet : opts.crew) === 'female' ? 'female' : 'male';
   await measureAttachAsync('crew', () => loadScull(playerCrew, BOAT_SCULL_PREFIX, boatScullPrimitives, true));
   // #713 D2a — the fleet rows both crews; the player's is already loaded.
-  if (tierCaps.fleetCount > 0 && boatScullPrimitives.length > 0) {
+  if (tierCaps.fleetCount > 0 && boatScullPrimitives.length > 0 && (!puppet || otherPuppetFigure(puppet))) {
     await loadScull(playerCrew === 'male' ? 'female' : 'male', BOAT_SCULL_ALT_PREFIX, boatScullAltPrimitives, false);
   }
   opts.onLoadPhase?.('crew', boatScullPrimitives.length > 0 ? 'done' : 'failed');
@@ -779,6 +787,7 @@ export const createRideScene = async (
     towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
     rowingClubs: isSceneryRoute(opts.route) ? opts.route.rowingClubs : undefined,
     telemetry,
+    coachCrew: puppet ? { load: () => loader.loadCoach(puppet), palette: () => coachPalette(currentAppearance, puppet) } : undefined,
   });
   telemetry.route.curveLength = curveLength;
   telemetry.route.selfParallel = parallelLegs.selfParallel;
@@ -860,6 +869,7 @@ export const createRideScene = async (
     boatScullAltPrimitives,
     boatScullMeshIds,
     playerCrew,
+    floatOnWater,
     appearance: () => currentAppearance,
     cameraRig,
     oarSplashState,
@@ -990,7 +1000,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       smoothedFrame?.laneOffsetM ?? 0, // #1404 FR1 — a regatta boat rows in its own lane
-      { reversible: !!opts.reversible, motion: playerMotion, basinTurn, surface: floatOnWater },
+      { reversible: !!opts.reversible, motion: playerMotion, basinTurn, surface: floatOnWater, sitMetres: hullSitFor(opts.graphicsFeatures) },
     );
     // #1146 — the birds, the coach launch and the people on the bank.
     sceneLife.update(
@@ -998,7 +1008,8 @@ export const createRideScene = async (
         time: frame.time,
         boatS: boatPlacement.progress * totalDistanceMeters,
         direction: boatPlacement.direction === -1 ? -1 : 1,
-        structuredWorkout: !!rideFrame?.structuredWorkout,
+        structuredWorkout: !!rideFrame?.structuredWorkout || freeze?.coach === true,
+        coachPosed: freeze?.coach === true,
         finished: !!rideFrame?.finished,
       },
       sceneryMeshPass,
@@ -1153,20 +1164,21 @@ export const createRideScene = async (
       // A spec's seek teleports the boat; the camera goes with it.
       snap: cameraSnaps(freeze, seekMeters !== null),
     });
-    aimCamera(cameraRig.applied, camBoat); // the gfx lab's GFX_AIM, test seams only
+    // The gfx lab's GFX_AIM and close-ups, test seams only; a close-up fills the canvas.
+    const drawInsets = aimCamera(cameraRig.applied, camBoat, camTangent) ? sanitiseInsets(undefined) : viewportInsets;
     const eye = cameraRig.applied.position;
     const target = cameraRig.applied.lookAt;
     mat4LookAt(frame.view, eye, target, up);
     const fovY = (cameraRig.applied.fov * Math.PI) / 180;
-    projectionWithInsets(frame.proj, fovY, width, height, viewportInsets, cameraNearFor(cameraRig.view ?? 'chase', opts.graphicsFeatures), CAMERA_FAR_M);
+    projectionWithInsets(frame.proj, fovY, width, height, drawInsets, cameraNearFor(cameraRig.view ?? 'chase', opts.graphicsFeatures), CAMERA_FAR_M);
     mat4Multiply(frame.viewProj, frame.proj, frame.view);
     // #727 FR1 — kit scenery draws only the cells inside this view.
     sceneryMeshPass.setView(frame.viewProj, eye);
-    overlays.update(rideFrame, ghostInfo, ghostSuppressed, extraGhostsActive, frame.viewProj, width, height, viewportInsets);
+    overlays.update(rideFrame, ghostInfo, ghostSuppressed, extraGhostsActive, frame.viewProj, width, height, drawInsets);
     postFx.prepareFrame({ ...frame, camPos: eye }, targets.pixelWidth, targets.pixelHeight);
     uniforms.writeFrame(eye);
     // #1187 FR5 — the governor may shed the farthest cascade.
-    uniforms.writeShadows(eye, target, up, fovY, width, height, viewportInsets, governor.cascadesShed);
+    uniforms.writeShadows(eye, target, up, fovY, width, height, drawInsets, governor.cascadesShed);
 
     const outputTexture = context.getCurrentTexture();
     const outputView = targets.presentView(outputTexture.createView());
@@ -1200,6 +1212,8 @@ export const createRideScene = async (
   });
 
   const setAppearance = (palette: CrewPalette): void => {
+    // Another build or look needs other models: the host builds a new scene, and this one stays whole until then.
+    if (puppet && rowerSceneKey(palette) !== builtFor) return;
     currentAppearance = palette;
     for (const prim of boatScullPrimitives) {
       // #736 FR4 — hair and hat visibility only change with the palette.
