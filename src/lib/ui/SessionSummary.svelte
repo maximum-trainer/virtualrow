@@ -311,13 +311,22 @@
     }
   }
 
+  // The user (2026-12-30): no linked account, no upload. Check the link before
+  // encoding or sending the finish screenshot anywhere.
+  async function maybePushToStrava(): Promise<void> {
+    if (!stravaPreference.isEnabled()) return;
+    const token = await Effect.runPromise(stravaAuth.getFreshAccessToken()).catch(() => null);
+    if (token === null) return;
+    await pushToStrava();
+  }
+
   onMount(() => {
     if (!canUpload || !hasSamples) return;
     void handleSave();
     void maybePushToC2();
     void syncStravaPreference()
       .catch(() => undefined)
-      .then(() => (stravaPreference.isEnabled() ? pushToStrava() : undefined));
+      .then(() => maybePushToStrava());
   });
 
   async function handleDownload() {

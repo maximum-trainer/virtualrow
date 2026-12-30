@@ -782,6 +782,50 @@ describe('SessionSummary — automatic Strava push (#417)', () => {
     expect(screen.queryByTestId('session-summary-strava-error')).toBeNull();
   });
 
+  // The user (2026-12-30): with no linked Strava account the upload is not activated at all.
+  it('does nothing at all, not even the screenshot upload, when no Strava account is linked', async () => {
+    const push = vi.fn();
+    const upload = vi.fn(() => Effect.succeed<string | null>('https://api.test/media/x.jpg'));
+    const screenshotFor = vi.fn(async () => new Blob([new Uint8Array([0xff])], { type: 'image/jpeg' }));
+    const getFreshAccessToken = vi.fn(() => Effect.succeed<string | null>(null));
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => true },
+      syncStravaPreference: async () => undefined,
+      stravaAuth: { getFreshAccessToken },
+      stravaPush: { push },
+      screenshotFor,
+      sessionMedia: { upload },
+    });
+    await waitFor(() => expect(getFreshAccessToken).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+    expect(screenshotFor).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-strava-pushing')).toBeNull();
+  });
+
+  it('pushes nothing to the Logbook when no Concept2 account is linked, even with the setting on', async () => {
+    const push = vi.fn();
+    const hydrateFromStore = vi.fn(async () => null);
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore },
+      c2Push: { push },
+    });
+    await waitFor(() => expect(hydrateFromStore).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-c2-pushing')).toBeNull();
+  });
+
   it('shows a failure with a retry that posts again', async () => {
     const push = vi
       .fn()
