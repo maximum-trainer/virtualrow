@@ -1,3 +1,4 @@
+import { builtCourseSummary } from './builtCourses';
 // #1086: session-level game telemetry. One row per rowing session, written
 // on session end. Fire-and-forget beacon from the client, no auth, bounded
 // by the same per-IP rate limiter as #421. The client IP is never stored.
@@ -297,7 +298,9 @@ export async function getStats(db: D1Database, request: Request, env: { TELEMETR
     )
     .bind(Date.now() - days * DAY_MS)
     .first<GuestSummary>();
-  return Response.json({ days, rows: results, guest });
+  // #1713 FR11 — built courses: imports, the bake queue and bundle use, counts only (D6-a).
+  const builtCourses = await builtCourseSummary(db, Date.now() - days * DAY_MS);
+  return Response.json({ days, rows: results, guest, builtCourses });
 }
 
 /**
