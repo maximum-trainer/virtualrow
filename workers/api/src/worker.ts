@@ -7,7 +7,7 @@ import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { getStats, ingestGameSession, runGameSessionsRetention } from './gameTelemetry';
 import { getTopRoutes } from './topRoutes';
-import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
+import { deleteToken, getToken, isTokenProvider, putToken, tokenKeyProblem } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { handleStravaProxy } from './stravaProxy';
 import { MEDIA_GET_ROUTE, MEDIA_UPLOAD_ROUTE, getMedia, putSessionMedia, runMediaRetention } from './media';
@@ -97,9 +97,10 @@ export interface HandlerDeps {
 async function handleHealth(env: Env): Promise<Response> {
   try {
     const row = await env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
-    const ok = row?.ok === 1;
-    const body: HealthResponse = ok ? { ok: true } : { ok: false, error: 'unexpected-result' };
-    return Response.json(body, { status: ok ? 200 : 500 });
+    if (row?.ok !== 1) return Response.json({ ok: false, error: 'unexpected-result' } satisfies HealthResponse, { status: 500 });
+    const keyProblem = tokenKeyProblem(env.TOKEN_ENCRYPTION_KEY);
+    if (keyProblem) return Response.json({ ok: false, error: keyProblem } satisfies HealthResponse, { status: 500 });
+    return Response.json({ ok: true } satisfies HealthResponse);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ ok: false, error: message } satisfies HealthResponse, { status: 500 });
