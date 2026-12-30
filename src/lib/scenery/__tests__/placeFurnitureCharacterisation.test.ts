@@ -38,8 +38,12 @@ const SYNTHETIC: Furniture[] = [
   { id: 'a01-buoy-lane-sphere', progress: 0.3, side: 'left', kind: 'buoy', laneBuoyOffsetMeters: 3, alongMeters: -5 },
 ] as unknown as Furniture[];
 
+/** Rounds every non-integer to 6 significant digits: Node versions differ in the last bits of Math.sin and friends. */
+const roundFloats = (_key: string, v: unknown): unknown =>
+  typeof v === 'number' && !Number.isInteger(v) && Number.isFinite(v) ? Number(v.toPrecision(6)) : v;
+
 const describePlaced = (list: unknown[]): string =>
-  `${createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16)} n=${list.length}`;
+  `${createHash('sha256').update(JSON.stringify(list, roundFloats)).digest('hex').slice(0, 16)} n=${list.length}`;
 
 describe('placeFurniture — characterisation', () => {
   it('gives the recorded placements on every scenario', () => {
