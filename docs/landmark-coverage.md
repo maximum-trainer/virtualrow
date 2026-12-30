@@ -111,14 +111,10 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | 172 | Cambridge Cam courses - Cantabs Winter Head | 1 | 1 | 4 | 0 |
 | 173 | Cambridge Cam courses - H2H 1 | 1 | 0 | 1 | 0 |
 | 174 | Cambridge Cam courses - H2H 2 | 1 | 1 | 2 | 0 |
-| 175 | Stonehaven Return | 0 | 0 | 0 | 0 |
-| 176 | Catterline Return | 0 | 0 | 0 | 0 |
 | 177 | CCRC - Catterline to Stonehaven | 0 | 2 | 2 | 0 |
 | 178 | CCRC - Stonehaven to Catterline | 0 | 2 | 2 | 0 |
 | 179 | CCRC - Castle to Crane | 0 | 2 | 2 | 50 |
 | 180 | CCRC - Loch Ness - Ft Augustus | 0 | 0 | 0 | 0 |
-| 181 | CCRC - Stonehaven Return | 0 | 0 | 0 | 0 |
-| 182 | CCRC - Catterline Return | 0 | 0 | 0 | 0 |
 | 183 | Bush R. 2K - Bush R 2K | 0 | 0 | 0 | 0 |
 | 184 | Seekonk R HOTS Course | 0 | 0 | 5 | 11 |
 | 186 | Seekonk R Henderson to Stadium | 0 | 0 | 0 | 0 |
