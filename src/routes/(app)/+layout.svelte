@@ -16,7 +16,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
-  import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
+  import { startPartnerSession } from '$lib/ui/sharedPartners';
   import { refreshRowingZones, sharedHeartRateProfileSync } from '$lib/ui/sharedHeartRate';
   import { page } from '$app/state';
   import { base } from '$app/paths';
@@ -316,10 +316,10 @@
   $effect(() => {
     if (auth.user?.id) void sharedPresenceOptInSync()?.sync();
   });
-  // #417 — so is the "post my rows to Strava" setting.
-  $effect(() => {
-    if (auth.user?.id) void sharedStravaPushSync()?.sync();
-  });
+  // #417, #1707 — so are the Strava and Concept2 links and their push
+  // settings: restored from D1 on every sign-in, reset on every sign-out
+  // (the button, another tab, an expired session).
+  onMount(() => startPartnerSession());
   // #1610 — so is the heart-rate profile; the rowing zones come fresh from
   // intervals.icu on each sign-in (D1).
   $effect(() => {
