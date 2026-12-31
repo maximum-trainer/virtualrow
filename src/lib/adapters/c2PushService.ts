@@ -24,12 +24,17 @@ export interface C2PushPayload extends C2Detail {
   distance: number;
   /** Row duration in **deciseconds** — Logbook's unit (seconds × 10). */
   time: number;
-  /** Logbook's workout-type tag. `other` keeps the row off C2's leaderboards. */
-  workout_type: 'fixed_distance_split' | 'other';
+  /**
+   * One of the Logbook's own workout types. `other` was never one, so every
+   * push was refused (2026-12-31): a free row is a JustRow, a row with the
+   * PM5's intervals a VariableInterval.
+   */
+  workout_type: 'JustRow' | 'VariableInterval';
   comments?: string;
   stroke_count?: number;
   drag_factor?: number;
-  weight_class?: 'H' | 'L';
+  /** Required by the Logbook on every result. */
+  weight_class: 'H' | 'L';
 }
 
 export type C2PushResult =
@@ -61,16 +66,20 @@ export function buildC2Payload(
     date: formatLogbookDate(date),
     distance: Math.round(session.distance),
     time: Math.round(session.duration * 10),
-    // The row was rowed on a simulator route, so it is `other` — Concept2
-    // leaderboards want on-the-water-or-erg rows only (NFR), and we have no
-    // mandate from the athlete to claim a leaderboard entry on their behalf.
-    workout_type: 'other',
+    workout_type: 'JustRow',
+    // The Logbook needs a weight class on every result. We hold no weight or
+    // category to claim lightweight from, so heavyweight (open), as the PM5's
+    // own default.
+    weight_class: 'H',
     comments: `VirtualRow — ${session.routeName}${forceAnalysisComment(session)}`,
   };
   if (typeof strokeCount === 'number' && strokeCount > 0) payload.stroke_count = strokeCount;
   if (typeof session.dragFactor === 'number') payload.drag_factor = Math.round(session.dragFactor);
   // #1714 FR13 — calories, heart rate, intervals or splits, rest and strokes.
-  return detail ? { ...payload, ...buildC2Detail(session) } : payload;
+  if (!detail) return payload;
+  const more = buildC2Detail(session);
+  const intervals = (more.workout?.intervals?.length ?? 0) > 0;
+  return { ...payload, ...more, workout_type: intervals ? 'VariableInterval' : 'JustRow' };
 }
 
 /**

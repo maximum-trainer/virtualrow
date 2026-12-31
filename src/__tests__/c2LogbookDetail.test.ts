@@ -60,6 +60,10 @@ describe('#1714 FR13: Logbook detail from a replayed PM5 row', () => {
     }
   });
 
+  it('marks a row with PM5 intervals a VariableInterval workout', () => {
+    expect(buildC2Payload(session, new Date()).workout_type).toBe('VariableInterval');
+  });
+
   it('sends the PM5 average rate and leaves out a heart rate it never had (no belt)', () => {
     expect(detail.stroke_rate).toBe(35);
     expect(detail.heart_rate).toBeUndefined();
@@ -91,9 +95,27 @@ describe('#1714 FR13: Logbook detail without a PM5', () => {
     expect(detail.stroke_data).toBeUndefined();
   });
 
+  // The Logbook checks that the splits add up to the row: the metres after the
+  // last whole 500 m go in a last, shorter split.
+  it('adds the tail after the last 500 m as a final split, so the splits add up to the row', () => {
+    const session = makeSession({
+      duration: 300,
+      distance: 1180,
+      splits: [
+        { distance: 500, time: 120, pace: 120, timestamp: new Date(0) },
+        { distance: 1000, time: 245, pace: 125, timestamp: new Date(0) },
+      ],
+    });
+    const splits = buildC2Detail(session).workout?.splits ?? [];
+    expect(splits.at(-1)).toEqual({ type: 'distance', time: 550, distance: 180 });
+    expect(splits.reduce((s, x) => s + x.distance, 0)).toBe(1180);
+    expect(splits.reduce((s, x) => s + x.time, 0)).toBe(3000);
+  });
+
   it('the summary-only payload is what it was before #1714', () => {
     const payload = buildC2Payload(makeSession({ calories: 64 }), new Date(), { detail: false });
-    expect(Object.keys(payload).sort()).toEqual(['comments', 'date', 'distance', 'time', 'type', 'workout_type']);
+    expect(Object.keys(payload).sort()).toEqual(['comments', 'date', 'distance', 'time', 'type', 'weight_class', 'workout_type']);
+    expect(payload).toMatchObject({ weight_class: 'H', workout_type: 'JustRow' });
   });
 });
 
