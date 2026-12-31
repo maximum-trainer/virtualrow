@@ -38,6 +38,7 @@ describe('buildC2Payload', () => {
     expect(payload).toMatchObject({
       type: 'rower',
       date: '2026-12-05 08:20:00',
+      timezone: 'UTC',
       distance: 5000,
       time: 12000,
       workout_type: 'JustRow',
