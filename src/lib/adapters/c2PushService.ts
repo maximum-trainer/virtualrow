@@ -126,8 +126,9 @@ export class C2PushService {
     try {
       res = await post(buildC2Payload(session, now));
       // #1714 FR13 — a Logbook that refuses the detail still gets the row:
-      // the summary-only result is what it took before.
-      if (res.status === 400 || res.status === 422) res = await post(buildC2Payload(session, now, { detail: false }));
+      // the summary-only result is what it took before. 413 too: a body too
+      // large for the Worker or the Logbook must not lose the row (2026-12-31).
+      if (res.status === 400 || res.status === 413 || res.status === 422) res = await post(buildC2Payload(session, now, { detail: false }));
     } catch (err) {
       return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
     }
