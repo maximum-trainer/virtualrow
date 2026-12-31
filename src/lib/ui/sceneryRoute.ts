@@ -36,6 +36,8 @@ import { treelineVariantAt } from '../scenery/treelinePlan';
 import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
+import { drawnWaterAt, landSpan, type DrawnWaterAt } from '../scenery/spanLanding';
+import { BRIDGE_SPANS } from '../scenery/bridgeSpans.generated';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { Coordinate, WaterRoute } from '../types/index';
 import { isClosedRoute } from './rideLoop';
@@ -592,6 +594,33 @@ function horizonReliefMeters(
   });
 }
 
+/**
+ * Every bridge with land at both ends (`scenery/spanLanding.ts`): a span
+ * whose deck end stands in the water drawn for any leg is fitted again to
+ * the land along its axis, or left out when no model can reach it.
+ */
+function landedSpans(structures: readonly Placement[], curve: RouteCurve, wet: DrawnWaterAt): Placement[] {
+  const at = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  return structures.flatMap((p) => {
+    if (p.footing !== 'water' || !(p.id in BRIDGE_SPANS)) return [p];
+    curve.sample(p.progress, at);
+    const landed = landSpan({
+      span: { id: p.id, position: p.position, rotationY: p.rotationY, scale: p.scale / ASSET_SCALE },
+      centre: [at.position[0]!, at.position[2]!],
+      tangent: [at.tangent[0]!, at.tangent[2]!],
+      wet,
+    });
+    if (!landed) return [];
+    return [{
+      ...p,
+      id: landed.id as SceneryModelId,
+      position: [landed.position[0], landed.position[1], landed.position[2]],
+      rotationY: landed.rotationY,
+      scale: landed.scale * ASSET_SCALE,
+    }];
+  });
+}
+
 /** Which bank a point beside the curve stands on, by the side of the course line it falls. */
 function bankSideOf(curve: RouteCurve, progress: number, x: number, z: number, clampTo: number): 'left' | 'right' {
   const at = curve.sample(Math.max(0, Math.min(clampTo, progress)), { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 });
@@ -1018,8 +1047,12 @@ function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
   const sidedRequests = landSide
     ? requests.map((r) => (r.kind === 'furniture' || r.kind === 'landmark' ? { ...r, side: landSide } : r))
     : requests;
-  const structures: Placement[] = computeStructurePlacements(curve, sidedRequests, terrain, layoutEnrichment).filter(
-    (p) => p.footing === 'water' || onLandSide(p.progress, p.position[0], p.position[2]),
+  const structures: Placement[] = landedSpans(
+    computeStructurePlacements(curve, sidedRequests, terrain, layoutEnrichment).filter(
+      (p) => p.footing === 'water' || onLandSide(p.progress, p.position[0], p.position[2]),
+    ),
+    curve,
+    drawnWaterAt(sampledCentreline(curve), waterEdgesForProgress),
   );
   const grouped = new Map<SceneryModelId, SceneryInstance[]>();
   // #760 — a bank placement on one leg must not stand in another leg's lane.

@@ -18,6 +18,7 @@ import { vec3 } from '../renderer/math/vec3';
 import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
 import { LANDMARK_SPAN_SCALE_MAX, placeSpan } from './bridgeSpan';
+import { landSpan, type DrawnWaterAt } from './spanLanding';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
@@ -484,6 +485,12 @@ export interface PlaceFurnitureInput {
   footprintLookup?: FootprintLookup | null;
   /** #1410 (RR-13) FR2 — a race's course marks in place of the route's own (`raceCourseFurniture`). */
   course?: readonly Furniture[] | undefined;
+  /**
+   * The water the scene draws on every leg (`drawnWaterAt`). When given, a
+   * span with a deck end in it is fitted again to the land or left out
+   * (`landSpan`), so every bridge has land at both ends.
+   */
+  drawnWater?: DrawnWaterAt | undefined;
 }
 
 /** The course at one item's progress: its centre, unit perpendicular and tangent. */
@@ -533,6 +540,26 @@ function placeSpanAt(f: Furniture, frame: CourseFrame, shore: (t: number, side: 
     ceiling: span.ceiling,
     placement: 'bank',
     distanceToWaterlineMeters: 0,
+  };
+}
+
+/** The span with land at both ends (`landSpan`), its ceiling refitted with it; null when it cannot be. */
+function landedSpanAt(span: FurniturePlacement, frame: CourseFrame, wet: DrawnWaterAt): FurniturePlacement | null {
+  const landed = landSpan({
+    span: { id: span.id, position: span.position, rotationY: span.rotationY, scale: span.scale ?? 1 },
+    centre: [frame.x, frame.z],
+    tangent: [frame.tx, frame.tz],
+    wet,
+  });
+  if (!landed) return null;
+  if (landed.position === span.position) return span;
+  return {
+    ...span,
+    id: landed.id as SceneryModelId,
+    position: [landed.position[0], landed.position[1], landed.position[2]],
+    rotationY: landed.rotationY,
+    scale: landed.scale,
+    ...(landed.ceiling !== undefined ? { ceiling: landed.ceiling } : {}),
   };
 }
 
@@ -692,6 +719,7 @@ export const placeFurniture = ({
   extras,
   course,
   footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
+  drawnWater,
 }: PlaceFurnitureInput): FurniturePlacement[] => {
   const shore = shoreHalfWidth ?? ((): number => 10);
   const corridor = keepClearHalfWidth();
@@ -704,7 +732,8 @@ export const placeFurniture = ({
     const frame = courseFrameAt(curve, f.progress);
     if (f.kind === 'span') {
       const span = placeSpanAt(f, frame, shore);
-      if (span) out.push(span);
+      const landed = span && drawnWater ? landedSpanAt(span, frame, drawnWater) : span;
+      if (landed) out.push(landed);
       continue;
     }
     const halfWidth = shore(f.progress, f.side);
