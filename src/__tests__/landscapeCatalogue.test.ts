@@ -103,6 +103,29 @@ describe('landscape catalogue (#1327)', () => {
       expect(plan.omitted).toEqual({ ok: 'unchanged' });
     });
 
+    it('re-bakes a bundle the buildings-only trim packed, before the stale ones', () => {
+      // Before the farthest-of-anything trim (2026-12-21), an over-budget file lost only buildings:
+      // Hamburg's tagged street trees filled the budget and all 10,769 buildings went. Such an index
+      // entry counts trimmed buildings and no trimmed scenery.
+      const plan = refreshPlan({
+        catalogue: ['hollow', 'packed', 'whole', 'old'],
+        published: {
+          hollow: { bakedAt: daysAgo(16), sourceSha: 'a', trimmed: { buildings: 10769 } },
+          packed: { bakedAt: daysAgo(5), sourceSha: 'b', trimmed: { buildings: 8882, scenery: 15000 } },
+          whole: { bakedAt: daysAgo(16), sourceSha: 'c' },
+          old: { bakedAt: daysAgo(REFRESH_STALE_DAYS + 1), sourceSha: 'd' },
+        },
+        known: ['hollow', 'packed', 'whole', 'old'],
+        sourceShas: { hollow: 'a', packed: 'b', whole: 'c', old: 'd' },
+        now,
+      });
+      expect(plan.order).toEqual([
+        { id: 'hollow', reason: 'trimmed' },
+        { id: 'old', reason: 'stale' },
+      ]);
+      expect(plan.omitted).toEqual({ packed: 'unchanged', whole: 'unchanged' });
+    });
+
     it('counts every course with no bundle as unpublished when no earlier index says what was known', () => {
       const plan = refreshPlan({ catalogue: ['a', 'b'], published: {}, known: null, sourceShas: {}, now });
       expect(plan.order).toEqual([

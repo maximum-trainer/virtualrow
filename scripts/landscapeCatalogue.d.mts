@@ -25,8 +25,11 @@ export const REFRESH_STALE_DAYS: number;
 export interface PublishedBundle {
   readonly bakedAt: string;
   readonly sourceSha: string;
+  /** The index entry's trim count: buildings and, since 2026-12-21, the rest of the scenery. */
+  readonly trimmed?: { readonly buildings?: number; readonly scenery?: number } | undefined;
 }
-export type RefreshReason = 'new' | 'unpublished' | 'edited' | 'stale';
+export type RefreshReason = 'new' | 'unpublished' | 'edited' | 'trimmed' | 'stale';
+export function trimmedByBuildingsOnly(trimmed: PublishedBundle['trimmed']): boolean;
 export function refreshPlan(input: {
   readonly catalogue: readonly string[];
   readonly published: Readonly<Record<string, PublishedBundle>>;

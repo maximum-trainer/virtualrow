@@ -64,8 +64,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * course keeps its bundle until it is `staleDays` old: then it is refreshed
  * last of all (4.), so it never reaches the client's 180-day limit
  * (LANDSCAPE_BUNDLE_MAX_AGE_DAYS), past which the app ignores a bundle.
+ * A bundle the buildings-only trim packed (`trimmedByBuildingsOnly`) is
+ * refreshed before the stale ones, whatever its age.
  *
- * `published`: id → { bakedAt, sourceSha } of the bundles already published.
+ * `published`: id → { bakedAt, sourceSha, trimmed? } of the bundles already published.
  * `known`: ids the last published index listed (bundled or missing), or null
  * when there is no index yet. `sourceShas`: id → sha of today's course file
  * (absent when the file could not be read).
@@ -73,9 +75,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Refresh an unchanged bundle this old: 30 days inside the client's 180-day limit. */
 export const REFRESH_STALE_DAYS = 150;
 
+/**
+ * Before the farthest-of-anything trim (2026-12-21), a bundle over its budget
+ * lost only buildings, so a city whose trees are mapped one by one with their
+ * species, age and girth (Hamburg's street-tree cadastre) lost every one of
+ * them: course 124 kept no building at all. Those index entries count trimmed
+ * buildings and, unlike today's, no trimmed scenery.
+ */
+export const trimmedByBuildingsOnly = (trimmed) =>
+  trimmed !== undefined && trimmed !== null && (trimmed.buildings ?? 0) > 0 && trimmed.scenery === undefined;
+
 export const refreshPlan = ({ catalogue, published, known, sourceShas, now = Date.now(), freshDays = REFRESH_FRESH_DAYS, staleDays = REFRESH_STALE_DAYS }) => {
   const knownSet = known ? new Set(known) : null;
-  const buckets = { new: [], unpublished: [], edited: [], stale: [] };
+  const buckets = { new: [], unpublished: [], edited: [], trimmed: [], stale: [] };
   const omitted = {};
   for (const id of catalogue) {
     const bundle = published[id];
@@ -88,6 +100,8 @@ export const refreshPlan = ({ catalogue, published, known, sourceShas, now = Dat
     const ageDays = Number.isFinite(baked) ? (now - baked) / DAY_MS : Infinity;
     if (sha !== undefined && sha !== bundle.sourceSha && ageDays >= freshDays) {
       buckets.edited.push(id);
+    } else if (trimmedByBuildingsOnly(bundle.trimmed)) {
+      buckets.trimmed.push(id);
     } else if (ageDays >= staleDays) {
       buckets.stale.push(id);
     } else if (sha === undefined) {
@@ -102,6 +116,7 @@ export const refreshPlan = ({ catalogue, published, known, sourceShas, now = Dat
     ...buckets.new.map((id) => ({ id, reason: 'new' })),
     ...buckets.unpublished.map((id) => ({ id, reason: 'unpublished' })),
     ...buckets.edited.map((id) => ({ id, reason: 'edited' })),
+    ...buckets.trimmed.map((id) => ({ id, reason: 'trimmed' })),
     ...buckets.stale.map((id) => ({ id, reason: 'stale' })),
   ];
   return { order, omitted };
