@@ -51,11 +51,14 @@ export const OSM_FILTER_EXPRESSIONS: readonly string[] = [
   'nwr/historic',
   'nwr/tourism=attraction',
   'nwr/amenity=place_of_worship',
+  'w/amenity=parking',
+  'nwr/amenity=grave_yard',
   'nwr/leisure',
   'nwr/power=tower',
   'nwr/generator:source',
   'nwr/height',
   'w/barrier=hedge',
+  'w/barrier=retaining_wall',
 ];
 
 /** Every gate point of a rownative course file; empty when it cannot be read. */

@@ -88,3 +88,14 @@ export const lodBySizeInput = (radiusM: number): { lod1Metres: number; cullCellM
   const lod1Metres = lod1MetresBySize(radiusM);
   return lod1Metres < SCENERY_LOD1_METRES ? { lod1Metres, cullCellMetres: Math.round(lod1Metres / 3) } : { lod1Metres };
 };
+
+/** `way-furniture` — metres from the eye past which a parked car takes its light form below high: mirrors, grille and plate are a pixel or two there. */
+export const PARKED_CAR_LOD1_METRES = 40;
+
+const PARKED_CAR = /^s\d\d-(car|van)-/;
+
+/** The registration fields for a parked car below high; none for anything else, whose LOD1 waits for {@link SCENERY_LOD1_METRES}. */
+export const parkedCarLodInput = (id: string, tier: string | undefined): { lod1Metres?: number; cullCellMetres?: number } =>
+  PARKED_CAR.test(id) && !tierAtLeast(tier, 'high')
+    ? { lod1Metres: PARKED_CAR_LOD1_METRES, cullCellMetres: Math.round(PARKED_CAR_LOD1_METRES / 3) }
+    : {};

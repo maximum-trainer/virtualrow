@@ -175,6 +175,18 @@ describe('the budget weighs every kind by distance (course 179)', () => {
     expect(near.every((t) => kept.has(t))).toBe(true);
   });
 
+  it('drops far streets and car parks, but never one that leads onto a bridge', () => {
+    const line = (tags: Record<string, string>, from: number, to: number) => ({ type: 'way' as const, tags, geometry: [north(3, from), north(3, to)] });
+    const deck = line({ highway: 'primary', bridge: 'yes' }, 1_900, 1_950);
+    const approach = line({ highway: 'primary' }, 1_950, 2_100);
+    const streets = Array.from({ length: 200 }, (_, i) => way({ highway: 'residential', name: `street ${i}` }, i, 1_500));
+    const lots = Array.from({ length: 50 }, (_, i) => way({ amenity: 'parking' }, i, 1_600));
+    const full = doc([deck, approach, ...streets, ...lots]);
+    const kept = new Set(withinBudget(full, route, 1).doc.scenery);
+    expect(kept.has(deck) && kept.has(approach)).toBe(true);
+    expect([...streets, ...lots].some((e) => kept.has(e))).toBe(false);
+  });
+
   it('never drops a bridge, the water, a path or a rowing club, however far', () => {
     const full = doc([...farLand, ...farKeep]);
     const fitted = withinBudget(full, route, 1);

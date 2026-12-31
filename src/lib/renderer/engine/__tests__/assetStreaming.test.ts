@@ -18,6 +18,7 @@ import {
   type DecodedSceneryLods,
   type SceneryStreamingDeps,
 } from '../assetStreaming';
+import { LAMP_GLASS_CODE } from '../sceneryMeshBuffers';
 import { createCameraRig } from '../camera';
 import { createPlacement } from '../characterPlacement';
 import { MAX_EXTRA_GHOSTS } from '../scullPosing';
@@ -143,6 +144,12 @@ describe('rung UVs', () => {
     expect(rungKeepsUvs('f45-treeline-strip', { albedo: { uri: '../../flora/leaf-cards.png' } })).toBe(true);
     expect(rungKeepsUvs('f45-treeline-strip', {})).toBe(false);
     expect(rungKeepsUvs('e04-english-oak', {})).toBe(true);
+  });
+
+  // The stream dropped the decoder's marks of a model without a texture, which kept every lamp dark at dusk.
+  it('keeps the UVs of a lamp whose glass the decoder marked', () => {
+    expect(rungKeepsUvs('s23-lamp-acorn', { uvs: new Float32Array([0, 0, 0, 0, 0, LAMP_GLASS_CODE]) })).toBe(true);
+    expect(rungKeepsUvs('s23-lamp-acorn', { uvs: new Float32Array(6) })).toBe(false);
   });
 });
 

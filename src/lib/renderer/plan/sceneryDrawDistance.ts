@@ -49,6 +49,8 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   if (BACKDROP_STRIP_IDS.has(id)) return BACKDROP_DRAW_METRES;
   if (WOODLAND_BLOCK_IDS.has(id)) return WOODLAND_BLOCK_DRAW_METRES;
   const tier = id[0];
+  // Street furniture and parked cars, the longest pickup too.
+  if (tier === 's') return DETAIL_DRAW_METRES;
   if (tier !== 'e' && tier !== 'f') return 0;
   // Scrub is understory, not a tree: low and dense, so it counts as detail.
   if (/^e\d\d-/.test(id) && !/reed|grass|litter|scrub/.test(id)) return TREE_DRAW_METRES;

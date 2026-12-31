@@ -60,14 +60,17 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * crossings their span (#1194). v8: a lake route's outlines are every water
  * area it rows on, not only the lake ones (a bay or cut between two lakes was
  * drawn as land). v9: a crossing's progress is its share of the route's
- * length, not of its points, and a bridge's sidewalks merge into it.
+ * length, not of its points, and a bridge's sidewalks merge into it. v10: the
+ * bank's edge and land (`waterfronts`) and the ways beside the water.
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v9:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v10:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
 import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
+import { waterfrontsAlong, type WaterfrontStrip } from '../utils/waterfronts';
+import { groundWaysAlong, packWays, unpackWays, type GroundWay } from '../utils/groundWays';
 import { hasTowpath, towpathsAlong, type TowpathStrip } from '../utils/towpaths';
 import { rowingClubsAlong, type RowingClub } from '../utils/rowingClubs';
 import { readOverpassElements } from './overpassReply';
@@ -167,6 +170,13 @@ export interface RouteEnrichmentData {
    */
   shoreBiomes?: ShoreBiomeStrip | undefined;
   /**
+   * `waterfront` — what each bank's edge is built of and where its riverside
+   * path runs, every 25 m (`utils/waterfronts.ts`).
+   */
+  waterfronts?: WaterfrontStrip | undefined;
+  /** `mapped-ways` — the paths, streets and car parks beside the water (`utils/groundWays.ts`). */
+  groundWays?: readonly GroundWay[] | undefined;
+  /**
    * #1146 FR3 — the OSM footway, path or cycleway on each bank every 25 m
    * (`utils/towpaths.ts`), where the bank-side figures walk and ride.
    * Absent when neither bank has one, on fallback data and on entries cached
@@ -253,6 +263,8 @@ interface CachedRouteEnrichment {
    * as an empty answer, so it is refreshed (or, when empty, ignored).
    */
   overpassCheck?: number;
+  /** `data.groundWays`, packed: as objects they took room the buildings needed. */
+  ways?: string;
 }
 
 /** #1297 — the stamp on records whose Overpass answers were checked (#1233). */
@@ -692,6 +704,8 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   way(bn.bridgeNodes)["railway"];
   // Towpaths beside the route, for the bank-side figures (#1146 FR3).
   way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
+  way["highway"~"^(residential|service|living_street|unclassified|track|pedestrian|steps|tertiary|secondary|primary)$"](${towpathCorridor});
+  way["amenity"="parking"](${towpathCorridor});
   // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
   nwr["sport"~"rowing"](${corridor});
   // Landmarks a rower would name, for the coverage report (#1194 FR1).
@@ -1062,12 +1076,14 @@ const LAKE_STORE_FLOOR_VERTICES = 256;
  * (NFR3). An entry still over budget is written whole; the browser's own quota
  * decides whether it fits.
  */
-const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route: Coordinate[]) => {
+const serializeWithinBudget = (savedAt: number, { groundWays, ...data }: RouteEnrichmentData, route: Coordinate[]) => {
+  const ways = groundWays ? packWays(groundWays) : undefined;
   const serialize = (candidate: RouteEnrichmentData) =>
     JSON.stringify({
       savedAt,
       data: candidate,
       overpassCheck: ROUTE_ENRICHMENT_OVERPASS_CHECK,
+      ...(ways ? { ways } : {}),
     } satisfies CachedRouteEnrichment);
   let json = serialize(data);
   if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET) return json;
@@ -1141,6 +1157,7 @@ export const loadCachedRouteEnrichment = (
     return {
       data: {
         ...parsed.data,
+        ...(typeof parsed.ways === 'string' ? { groundWays: unpackWays(parsed.ways) } : {}),
         segmentProfiles: parsed.data.segmentProfiles.map((segment) => ({
           ...SCENERY_PROFILE_CONFIG[segment.sceneryProfile],
           ...segment,
@@ -2004,10 +2021,10 @@ export class RouteEnrichmentService {
 
         const buildings = buildingsFromElements(nearElements);
         // #725 FR10 — the shoreline biomes every 25 m, from the land beside the measured shores.
-        const shoreBiomes = shoreBiomesAlong(route.coordinates, elements, detection.samples, {
-          routeId: route.id,
-          halfWidthMeters: (segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters) / 2,
-        });
+        const halfWidthMeters = (segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters) / 2;
+        const shoreBiomes = shoreBiomesAlong(route.coordinates, elements, detection.samples, { routeId: route.id, halfWidthMeters });
+        const groundWays = groundWaysAlong(route.coordinates, elements, { halfWidthMeters });
+        const waterfronts = waterfrontsAlong(route.coordinates, elements, detection.samples, { halfWidthMeters });
         // #1146 FR3 — the towpath on each bank, for the walkers and cyclists.
         const towpaths = towpathsAlong(route.coordinates, elements);
         const rowingClubs = rowingClubsAlong(route.coordinates, elements);
@@ -2018,6 +2035,8 @@ export class RouteEnrichmentService {
           crossings: findCrossings(route.coordinates, nearElements),
           ...(buildings.length > 0 ? { buildings } : {}),
           shoreBiomes,
+          waterfronts,
+          ...(groundWays.length > 0 ? { groundWays } : {}),
           ...(hasTowpath(towpaths) ? { towpaths } : {}),
           ...(rowingClubs.length > 0 ? { rowingClubs } : {}),
           waterBodyType: resolvedWaterBodyType,
