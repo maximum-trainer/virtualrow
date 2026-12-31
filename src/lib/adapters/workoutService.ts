@@ -457,6 +457,11 @@ export class WorkoutService {
   updateWorkoutProgress(progress: WorkoutProgress): void {
     if (!this.currentSession) return;
     const previous = this.currentSession.workoutProgress;
+    // The controller returns a fresh object per reading. Once the workout is
+    // complete the ride session keeps handing in the final one, still carrying
+    // its last boundary: a real interval row exported 2,016 empty laps that
+    // way (2026-12-31). The same object again is nothing new.
+    if (progress === previous) return;
     this.currentSession.workoutProgress = progress;
 
     // #1180 FR4 — the controller stamps interpolated (t, d) for every
