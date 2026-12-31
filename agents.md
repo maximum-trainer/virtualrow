@@ -235,7 +235,14 @@ See §6 for the full gate and its escape hatches.
 
 **Naming is the design.** A well-named function doesn't need a comment. Name functions for what they return or what effect they have. Name variables for what they hold. Name types for what they represent. If you can't name it clearly, the abstraction is wrong.
 
-**Small functions, each doing one thing.** A function should be short enough to hold in your head. If it needs a section comment, it needs extraction. Prefer pure functions — given the same input, same output, no side effects.
+**Small functions, each doing one thing.** A function should be short enough to hold in your head. If it needs a section comment, it needs extraction. Prefer pure functions — given the same input, same output, no side effects. Concretely (see the [`small-functions`](.claude/skills/small-functions/SKILL.md) skill):
+
+- **Aim for under 30 lines; 60 is the hard limit.** `scripts/function-length-ratchet.mjs` (in `npm run verify`, pre-push and the unit suite) fails a new function over 60 lines and a listed one that grew. The functions already over it are in `ratchet/function-length.json`, which may only shrink; after splitting one, `npm run ratchet:functions -- --write` lowers or drops its entry. Never add an entry.
+- **Compose, don't nest.** A long function becomes a short one that names its steps (`readLines → validateHeader → validateStructure → buildPlan`), each step a function of its inputs. Lift closures that capture nothing mutable to module level; pass a small context object (`DetectionContext`, `LineSearch`) rather than closing over a dozen locals.
+- **Pure core, thin shell.** Rules (judging a target, parsing a frame, building an enrichment) go in pure functions — in `src/lib/domain/` when they are framework-free domain rules — and the adapter or class keeps only I/O, state and ordering. A pure function is tested with plain inputs and `fast-check` laws, no mocks.
+- **Tables over branches.** When a function is a list of `if (type === …)` or `copy(field)` lines, make it a lookup table or a field table (`pm5MessageMap.ts`, `ftmsBluetoothService.ts`).
+- **One question per function.** A function either answers a question (returns a value) or does one thing (changes state); a helper that does both is two helpers.
+- **Refactor under a pinned test.** No behaviour change without a test proving it: before splitting a function, commit a characterisation test that pins its current output over a seeded or recorded corpus (`*Characterisation.test.ts` + snapshot; round non-integers with `toPrecision(6)` and digest big outputs so Node 22 and 24 agree), then refactor with that snapshot unchanged.
 
 **Fluent chains over imperative steps.** Prefer `coordinates.filter(isValid).map(toLatLng)` over a for-loop with conditionals and a push. Let the data flow read like a sentence.
 
@@ -293,7 +300,7 @@ Three gates run the same checks at widening scope. Each one is the previous one 
 | Gate | Runs | Roughly |
 |---|---|---|
 | `pre-commit` (`.githooks/pre-commit`) | TDD guard → ESLint on staged files → `tsc --noEmit` → `vitest related` for the staged files | seconds |
-| `pre-push` (`.githooks/pre-push`) | `npm run lint` → `npm run build` → `npm run coverage` (full suite + thresholds) | ~2 minutes |
+| `pre-push` (`.githooks/pre-push`) | `npm run lint` → strict, lint-allowlist and small-functions ratchets → `npm run build` → `npm run coverage` (full suite + thresholds) | ~5 minutes |
 | CI (`.github/workflows/next-branch-ci.yml`, "CI (Svelte + WebGPU)") | preflight, scaffold smoke, Playwright E2E shards (Linux SwiftShader + Windows + macOS), plus the self-hosted GPU-runner engine smokes and the labelled visual-baseline job | minutes |
 
 **Installation is automatic.** `npm install` runs `prepare` → `scripts/install-hooks.mjs`, which sets `core.hooksPath` to `.githooks`. Wire an existing clone up by hand with `npm run hooks:install`. The hooks are version-controlled, so a change to the gate arrives with a `git pull` rather than a wiki page nobody reads.
