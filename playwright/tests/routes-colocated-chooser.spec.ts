@@ -12,10 +12,27 @@ const mockBluetoothPath = path.resolve(path.dirname(fileURLToPath(import.meta.ur
  * guest's map draws the bundled outlines with no OSM tile requests (AC8).
  *
  * Fixture: rownative courses 175 "Stonehaven Return" and 181 "CCRC - Stonehaven
- * Return" share one centre in `public/assets/rownative/rownative-index.json`.
+ * Return" share one centre. The committed snapshot in
+ * `public/assets/rownative/rownative-index.json` is refreshed nightly from the
+ * upstream mirror, which dropped both on 2026-12-30, so the spec adds the pair
+ * to the served snapshot instead of depending on what upstream lists today.
  */
 
 const STONEHAVEN = { lng: -2.199599, lat: 56.959194 };
+
+const STONEHAVEN_PAIR = [
+  { id: '175', name: 'Stonehaven Return', country: 'United Kingdom', distanceMeters: 0, status: 'established', lat: STONEHAVEN.lat, lng: STONEHAVEN.lng },
+  { id: '181', name: 'CCRC - Stonehaven Return', country: 'United Kingdom', distanceMeters: 0, status: 'established', lat: STONEHAVEN.lat, lng: STONEHAVEN.lng },
+];
+
+async function serveIndexWithStonehavenPair(page: Page): Promise<void> {
+  await page.route('**/assets/rownative/rownative-index.json', async (route) => {
+    const response = await route.fetch();
+    const parsed: unknown = await response.json();
+    const rows = Array.isArray(parsed) ? parsed.filter((row: { id?: unknown }) => row.id !== '175' && row.id !== '181') : [];
+    await route.fulfill({ response, json: [...rows, ...STONEHAVEN_PAIR] });
+  });
+}
 
 test('a co-located pair opens the chooser; Escape closes it; a guest loads no OSM tiles (#822)', async ({
   page,
@@ -25,6 +42,7 @@ test('a co-located pair opens the chooser; Escape closes it; a guest loads no OS
     if (/tile\.openstreetmap\.org/i.test(req.url())) tileRequests.push(req.url());
   });
 
+  await serveIndexWithStonehavenPair(page);
   await page.goto('/virtualrow/app/search', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('route-overview-credit')).toBeVisible();
 
