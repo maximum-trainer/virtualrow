@@ -43,4 +43,20 @@ test.describe('#1608 pause card on a demo row', () => {
     await expect(page.getByTestId('pause-card')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '⏸ Pause' })).toBeVisible();
   });
+
+  test('Restart row starts the row again rather than leaving it paused', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
+
+    const pause = page.getByRole('button', { name: '⏸ Pause' });
+    await expect(pause).toBeVisible({ timeout: 30_000 });
+    await pause.dispatchEvent('click');
+    await expect(page.getByTestId('pause-card')).toBeVisible();
+
+    await press(page, 'pause-card-restart');
+    await press(page, 'pause-card-restart-yes');
+    await expect(page.getByTestId('pause-card')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '⏸ Pause' })).toBeVisible();
+  });
 });
