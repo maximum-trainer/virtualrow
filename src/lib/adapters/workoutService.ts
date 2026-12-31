@@ -539,7 +539,13 @@ export class WorkoutService {
     // roughly 18,000 samples — a few hundred kB of plain objects. The chart
     // reads only the last 120 (`HeartRateChart`'s maxPoints), so nothing
     // downstream walks the whole series on every frame.
-    const sample: HeartRateSample = { bpm, timestamp: new Date() };
+    const sample: HeartRateSample = {
+      bpm,
+      timestamp: new Date(),
+      // On the row's clock, so the FIT records and the Logbook strokes line
+      // the beat up with what was rowed even after a pause.
+      ...(this.latestReading ? { t: Number(this.latestReading.t) } : {}),
+    };
     session.heartRateSamples.push(sample);
     // #1714 FR3 — the strap's RR intervals, stamped on the row's own clock.
     if (source === 'strap' && rrIntervals && rrIntervals.length > 0) {

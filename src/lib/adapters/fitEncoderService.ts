@@ -23,6 +23,7 @@
  */
 import type { ActivitySample, Split, WorkoutSession } from '../types/index';
 import { sessionIdToSerialNumber } from '../utils/exporters';
+import { withSessionHeartRate } from '../domain/heartRateStream';
 import {
   CURVE_SCALE,
   RITA_APPLICATION_ID,
@@ -750,6 +751,11 @@ function timeWeightedMean(
   return weightedSum / totalWeight;
 }
 
+/** A heart rate something measured: 0 means no belt, so it is left out. */
+function measured(bpm: number | undefined): number | undefined {
+  return bpm !== undefined && bpm > 0 ? bpm : undefined;
+}
+
 /** What one lap covers, as the lap message carries it. */
 interface Lap {
   startT: number;
@@ -789,7 +795,7 @@ function buildLaps(session: WorkoutSession): Lap[] {
       const lap = makeLap(session, l.start, l.end, l.distance, l.intensity);
       lap.pace = l.pace ?? lap.pace;
       lap.power = l.power ?? lap.power;
-      lap.heartRate = l.heartRate ?? lap.heartRate;
+      lap.heartRate = measured(l.heartRate) ?? lap.heartRate;
       lap.cadence = l.cadence ?? lap.cadence;
       lap.calories = l.calories ?? lap.calories;
       return lap;
@@ -823,7 +829,7 @@ function buildLaps(session: WorkoutSession): Lap[] {
   for (const b of boundaries) {
     const lap = makeLap(session, previousTime, b.time, b.distance - previousDistance, b.intensity ?? 'active');
     if (b.snap) {
-      if (lap.heartRate === undefined) lap.heartRate = b.snap.heartRate;
+      if (lap.heartRate === undefined) lap.heartRate = measured(b.snap.heartRate);
       if (lap.power === undefined) lap.power = b.snap.power;
     }
     laps.push(lap);
@@ -1090,7 +1096,8 @@ function writeHrv(writer: ByteWriter, chunks: ReadonlyArray<ReadonlyArray<number
  * Pure: given the same session it returns the same bytes, and it touches
  * neither the DOM nor the network (AC2.7).
  */
-export function encodeSession(session: WorkoutSession): Uint8Array {
+export function encodeSession(recorded: WorkoutSession): Uint8Array {
+  const session = withSessionHeartRate(recorded);
   const start = new Date(session.startTime);
   const end = session.endTime
     ? new Date(session.endTime)

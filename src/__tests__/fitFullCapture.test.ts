@@ -12,15 +12,12 @@ import { describe, it, expect } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import { encodeSession } from '../lib/adapters/fitEncoderService';
 import { WorkoutService } from '../lib/adapters/workoutService';
-import { replaySession, type PM5Recording, type PM5RecordingFrame } from './__helpers__/pm5Replay';
+import { replaySession, type PM5Recording } from './__helpers__/pm5Replay';
+import { recording, splitFrames, whenWorkReaches } from './__helpers__/pm5SplitFrames';
 import { makeSample, makeSession } from './__helpers__/fitFixture';
 import type { ForceCurveStroke, WorkoutSession } from '../lib/types/index';
 import type { StrokeRecord } from '../lib/domain/strokeStream';
 import { recordTimeline, splitSeconds, deviceInfoRows, hrvChunks, windowTotals } from '../lib/adapters/fitRowingData';
-
-const recording = JSON.parse(
-  readFileSync(resolve(__dirname, 'fixtures/pm5/recorded-2x500-60rest-230tail.json'), 'utf8'),
-) as PM5Recording;
 
 interface Description { developerDataIndex: number; fieldDefinitionNumber: number; key: number; fieldName?: string }
 interface Rec {
@@ -50,23 +47,6 @@ function decode(bytes: Uint8Array) {
 }
 
 const RITA = { driveLength: 0, driveTime: 1, drag: 2, recovery: 3, avgForce: 6, peakForce: 7, work: 19, ms: 97 } as const;
-
-const le = (n: number, bytes: number): string =>
-  Array.from({ length: bytes }, (_, i) => ((n >> (8 * i)) & 0xff).toString(16).padStart(2, '0')).join('');
-
-function splitFrames(t: number, n: number, seconds: number, metres: number, rest: number, restMetres: number, spm: number): PM5RecordingFrame[] {
-  return [
-    { t, char: '0x0037', hex: le(Math.round(seconds * 100), 3) + le(metres * 10, 3) + le(Math.round(seconds * 10), 3) + le(metres, 3) + le(rest, 2) + le(restMetres, 2) + le(1, 1) + le(n, 1) },
-    { t: t + 0.01, char: '0x0038', hex: le(0, 3) + le(spm, 1) + le(255, 1) + le(255, 1) + le(Math.round(seconds * 5000 / metres), 2) + le(0, 2) + le(0, 2) + le(0, 2) + le(0, 2) + le(97, 1) + le(n, 1) + le(0, 1) },
-  ];
-}
-
-/** When the first 0x0031 frame shows `metres` of work done. */
-function whenWorkReaches(metres: number): number {
-  const f = recording.frames.find((x) => x.char === '0x0031'
-    && Number.parseInt(x.hex.slice(26, 28) + x.hex.slice(24, 26) + x.hex.slice(22, 24), 16) >= metres);
-  return f ? f.t : 0;
-}
 
 describe('#1714 AC3: a replayed PM5 row decodes with one record per stroke', () => {
   const { session, fit } = replaySession(recording);
