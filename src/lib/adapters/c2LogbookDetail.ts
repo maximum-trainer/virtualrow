@@ -96,10 +96,10 @@ function intervalsFrom(splits: readonly DeviceSplit[]): C2Split[] {
 }
 
 /** Our 500 m splits (cumulative time and distance) as Logbook splits of their own length. */
-function splitsFrom(session: Pick<WorkoutSession, 'splits'>): C2Split[] {
+function splitsFrom(session: Pick<WorkoutSession, 'splits' | 'distance' | 'duration'>): C2Split[] {
   let time = 0;
   let distance = 0;
-  return session.splits.map((s) => {
+  const whole = session.splits.map((s) => {
     const split = compact<C2Split>({
       type: 'distance',
       time: tenths(s.time - time),
@@ -110,6 +110,14 @@ function splitsFrom(session: Pick<WorkoutSession, 'splits'>): C2Split[] {
     distance = s.distance;
     return split;
   });
+  // The Logbook checks that the splits add up to the row (2026-12-31): the
+  // metres after the last whole 500 m are a last, shorter split.
+  const tailMetres = Math.round(session.distance - distance);
+  const tailTime = tenths(session.duration - time);
+  if (whole.length > 0 && tailMetres >= 1 && tailTime > 0) {
+    whole.push({ type: 'distance', time: tailTime, distance: tailMetres });
+  }
+  return whole;
 }
 
 /** The Logbook detail for a row. Absent parts are left out, never sent as zero. */
