@@ -89,9 +89,11 @@ describe('#1714 FR13: Logbook detail without a PM5', () => {
       samples: [makeSample(0, { heartRate: 121 }), makeSample(100, { heartRate: 161 }), makeSample(245, { heartRate: 155 })],
     });
     const detail = buildC2Detail(session);
+    // The 5 s after the last split cover no metres: they go on that split,
+    // so the splits add up to the row's 250 s (the Logbook's rule).
     expect(detail.workout?.splits).toEqual([
       { time: 1200, distance: 500, heart_rate: { average: 138 } },
-      { time: 1250, distance: 500, heart_rate: { average: 150 } },
+      { time: 1300, distance: 500, heart_rate: { average: 150 } },
     ]);
     expect(detail.calories_total).toBe(64);
     expect(detail.heart_rate).toEqual({ average: 140, min: 121, max: 161, ending: 155 });
