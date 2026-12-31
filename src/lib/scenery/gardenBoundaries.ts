@@ -92,9 +92,11 @@ export interface GardenPlanInput {
   /** The water's half-width at `along` metres on `side`, metres. */
   halfWidthAt: (along: number, side: 'left' | 'right') => number;
   climate: TreeClimate;
+  /** `house-grounds` — the boundary turns the corners and runs back beside the house, in half tiles. */
+  enclose?: boolean | undefined;
 }
 
-export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate }: GardenPlanInput): GardenBoundary[] => {
+export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate, enclose }: GardenPlanInput): GardenBoundary[] => {
   if (course.length < 2) return [];
   const out: GardenBoundary[] = [];
   const centres: Array<{ x: number; z: number; half: number }> = [];
@@ -121,6 +123,25 @@ export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate }: Ga
     const tz = ux;
     const yaw = Math.atan2(-tz, tx);
     const id = boundaryFor(climate, Math.round(home.x * 10) * 73856093 + Math.round(home.z * 10) * 19349663);
+    if (enclose === true) {
+      const tile = GARDEN_TILE_M / 2;
+      const across = Math.max(2, Math.round(length / tile));
+      const s = length / (across * GARDEN_TILE_M);
+      // A gate's width is left open where the garden path meets it.
+      const gate = across > 3 ? Math.floor(across / 2) : -1;
+      for (let k = 0; k < across; k += 1) {
+        const a = (k + 0.5 - across / 2) * GARDEN_TILE_M * s;
+        if (k !== gate) out.push({ id, x: cx + tx * a, z: cz + tz * a, yaw, scaleX: s });
+      }
+      const deep = Math.max(2, Math.round((GARDEN_DEPTH_M + home.reach * 1.6) / tile));
+      for (const end of [-1, 1]) {
+        for (let k = 0; k < deep; k += 1) {
+          const back = (k + 0.5) * tile;
+          out.push({ id, x: cx + tx * end * (length / 2) - ux * back, z: cz + tz * end * (length / 2) - uz * back, yaw: yaw + Math.PI / 2, scaleX: 0.5 });
+        }
+      }
+      continue;
+    }
     for (let k = 0; k < tiles; k += 1) {
       const a = (k - (tiles - 1) / 2) * GARDEN_TILE_M * scaleX;
       out.push({ id, x: cx + tx * a, z: cz + tz * a, yaw, scaleX });

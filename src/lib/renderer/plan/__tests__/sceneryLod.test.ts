@@ -12,6 +12,8 @@ import {
   pickSceneryLod,
   lod1MetresBySize,
   lodBySizeInput,
+  PARKED_CAR_LOD1_METRES,
+  parkedCarLodInput,
   SCENERY_LOD0_HQ_METRES,
   SCENERY_LOD1_METRES,
   type SceneryLodRung,
@@ -151,5 +153,17 @@ describe('lodBySizeInput', () => {
   it('shrinks the cull cells with a nearer switch, and leaves an oak alone', () => {
     expect(lodBySizeInput(8.6)).toEqual({ lod1Metres: SCENERY_LOD1_METRES });
     expect(lodBySizeInput(3.4)).toEqual({ lod1Metres: 48, cullCellMetres: 16 });
+  });
+});
+
+describe('parkedCarLodInput', () => {
+  it('hands a parked car to its light form nearer than a tree, below high only', () => {
+    expect(parkedCarLodInput('s01-car-hatch-silver', 'medium')).toEqual({ lod1Metres: PARKED_CAR_LOD1_METRES, cullCellMetres: 13 });
+    expect(parkedCarLodInput('s07-van-white', 'low')).toEqual({ lod1Metres: PARKED_CAR_LOD1_METRES, cullCellMetres: 13 });
+    for (const tier of ['high', 'extra-high', 'ultra']) expect(parkedCarLodInput('s01-car-hatch-silver', tier)).toEqual({});
+  });
+
+  it('leaves everything that is no car alone', () => {
+    for (const id of ['s08-fingerpost', 's21-lamp-mast', 'e01-oak', 'd-osm-house-small']) expect(parkedCarLodInput(id, 'medium')).toEqual({});
   });
 });

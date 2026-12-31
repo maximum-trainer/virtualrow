@@ -51,6 +51,11 @@ export interface GraphicsFeatureInfo {
    * cost the low tiers no more than what it replaces.
    */
   readonly everyTier?: true;
+  /**
+   * The tier it starts at, below the overhaul's floor: a named exception to
+   * {@link OVERHAUL_MIN_TIER}, measured at that tier and agreed on.
+   */
+  readonly belowHighFrom?: PerformanceMode;
   readonly summary: string;
 }
 
@@ -59,13 +64,15 @@ export interface GraphicsFeatureInfo {
  * the look and the GPU cost they had before it, so the low-end phones and
  * laptops they are for keep their frame budget (maintainer, 26 Dec 2026). A
  * feature may start higher (`minTier`), never lower, unless it is the
- * player's own choice of look (`everyTier`).
+ * player's own choice of look (`everyTier`) or a named exception
+ * (`belowHighFrom`: the streets and paths, and from low the parked cars).
  */
 export const OVERHAUL_MIN_TIER: PerformanceMode = 'high';
 
 /** The tier from which a feature is on by default. */
 const featureFloor = (info: GraphicsFeatureInfo): PerformanceMode =>
   info.everyTier ? ALL_PERFORMANCE_MODES[0] :
+  info.belowHighFrom !== undefined ? info.belowHighFrom :
   info.minTier !== undefined && tierRank(info.minTier) > tierRank(OVERHAUL_MIN_TIER) ? info.minTier : OVERHAUL_MIN_TIER;
 
 /** Every flag, declared once: its id is the key. */
@@ -542,6 +549,48 @@ const FEATURE_INFO = {
     phase: 2,
     status: 'ready',
     summary: 'A hedge, picket fence, wall or paling fence between each riverside home and the water, by region',
+  },
+  'house-grounds': {
+    belowHighFrom: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Every house has a terrace, a planted bed and a way to it: drives, shared lanes, and car parks by big buildings',
+  },
+  'mapped-ways': {
+    belowHighFrom: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'The map\'s paths, streets and tracks drawn on the ground where they run, and with house-grounds its car parks',
+  },
+  'field-trails': {
+    belowHighFrom: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'Trodden trails and anglers\' spots on natural banks where people walk and no path was built',
+  },
+  'way-furniture': {
+    belowHighFrom: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'Parked cars on drives and in car parks; benches, bins, lamps, fingerposts, road signs and poles along the ways',
+  },
+  'regional-streets': {
+    belowHighFrom: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'Streets by region: setts, slabs, brick or concrete from the map or the region, pavements with kerbs, road lines, local stone and earth colours',
+  },
+  'regional-lamps': {
+    belowHighFrom: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'The region\'s lamps: lanterns, flat-hat path lights, twin globes, acorn globes, slim masts and cobra heads',
+  },
+  'regional-cars': {
+    belowHighFrom: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'The cars people park there: city cars round the Mediterranean, pickups and SUVs in America, estates in central Europe',
   },
   'treeline-ridge': {
     phase: 2,

@@ -328,6 +328,13 @@ describe('route enrichment helpers', () => {
     expect(query).toContain('way["bridge"]');
   });
 
+  it('asks for the streets, tracks and car parks by the bank, for the ground round the houses', () => {
+    const query = buildOverpassSceneryQuery(routeFixture.coordinates);
+
+    expect(query).toMatch(/way\["highway"~"\^\([^"]*residential[^"]*track[^"]*\)\$"\]\(around:/);
+    expect(query).toContain('way["amenity"="parking"](around:');
+  });
+
   it('asks for the roads and railways joined to each bridge deck, for its approach ramps (#1323)', () => {
     const query = buildOverpassQuery(routeFixture.coordinates);
 
@@ -1248,7 +1255,7 @@ describe('route enrichment cache version (#493 D9 b)', () => {
   afterEach(() => localStorage.clear());
 
   it('keys entries under a versioned prefix, so pre-detection water types are refetched', () => {
-    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v9:route-1');
+    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v10:route-1');
   });
 
   it('prunes entries written under the old prefix and leaves everything else', () => {
@@ -1260,7 +1267,7 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     localStorage.setItem('virtualrow:route-enrichment:v6:route-5', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v7:route-7', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v8:route-8', '{"savedAt":0}');
-    localStorage.setItem('virtualrow:route-enrichment:v9:route-4', '{"savedAt":0}');
+    localStorage.setItem('virtualrow:route-enrichment:v10:route-4', '{"savedAt":0}');
     localStorage.setItem('virtualrow:unrelated', 'keep me');
 
     new RouteEnrichmentService(createFetchStub().fetch, localStorage);
@@ -1280,7 +1287,7 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     expect(localStorage.getItem('virtualrow:route-enrichment:v7:route-7')).toBeNull();
     // v8 entries place crossings by point index and keep a bridge's sidewalks as bridges of their own.
     expect(localStorage.getItem('virtualrow:route-enrichment:v8:route-8')).toBeNull();
-    expect(localStorage.getItem('virtualrow:route-enrichment:v9:route-4')).not.toBeNull();
+    expect(localStorage.getItem('virtualrow:route-enrichment:v10:route-4')).not.toBeNull();
     expect(localStorage.getItem('virtualrow:unrelated')).toBe('keep me');
   });
 

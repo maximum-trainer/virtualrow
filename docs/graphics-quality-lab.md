@@ -192,7 +192,8 @@ one capture in eleven caught a stretch of skyline strips the others did
 not have. A route rides its published landscape bundle (#1181: terrain,
 land cover, built form), as a rower on the course gets it: the lab fetches
 `<id>.json` and `index.json` from the deploy once into `reports/gfx/.cache/`
-(ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE=0` rides
+(ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE_DIR=<dir>` takes
+freshly baked `<id>.json` files from there first; `GFX_LANDSCAPE=0` rides
 without, on the invented backdrop ring (#725). A variant run is a fresh
 import each time, so it costs the import's minute.
 
