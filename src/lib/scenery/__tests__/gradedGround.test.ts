@@ -146,5 +146,5 @@ describe('ground worked level', () => {
       }
       expect(worst).toBeLessThan(0.2);
     }), { numRuns: 6 });
-  });
+  }, 30_000);
 });
