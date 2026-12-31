@@ -13,6 +13,7 @@
 //
 // Pure: unit-tested without a network.
 
+import { withSessionHeartRate } from '../domain/heartRateStream';
 import type { WorkoutSession } from '../types/index';
 import type { DeviceSplit } from '../domain/deviceRecords';
 
@@ -151,7 +152,8 @@ function splitsFrom(session: Pick<WorkoutSession, 'splits' | 'distance' | 'durat
 }
 
 /** The Logbook detail for a row. Absent parts are left out, never sent as zero. */
-export function buildC2Detail(session: WorkoutSession): C2Detail {
+export function buildC2Detail(recorded: WorkoutSession): C2Detail {
+  const session = withSessionHeartRate(recorded);
   const summary = session.deviceSummary;
   const heartRates = session.samples.map((s) => bpm(s.heartRate)).filter((n): n is number => n !== undefined);
   const lastHr = heartRates[heartRates.length - 1];
