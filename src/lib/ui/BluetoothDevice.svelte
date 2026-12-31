@@ -10,6 +10,7 @@
   workout view, so no data/connection callbacks are reintroduced here.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { bluetoothService } from '../adapters/bluetoothService';
   import DragFactorHint from './DragFactorHint.svelte';
@@ -26,9 +27,11 @@
      * often after the PM5 connected elsewhere: start from the shared state.
      */
     initiallyConnected?: boolean;
+    /** Drawn at the end of the header row: the pop-up's PM5 / FTMS toggle. */
+    headerExtra?: Snippet | undefined;
   }
 
-  let { gender, lastDragFactor = null, initiallyConnected = false }: Props = $props();
+  let { gender, lastDragFactor = null, initiallyConnected = false, headerExtra }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let deviceState = $state<BluetoothDeviceState>({ isConnected: initiallyConnected });
@@ -121,6 +124,7 @@
         {deviceState.isConnected ? '● Connected' : '● Disconnected'}
       </p>
     </div>
+    {@render headerExtra?.()}
   </div>
 
   <!-- #1627 D4 — one live value, to test the machine; the row HUD has the rest. -->

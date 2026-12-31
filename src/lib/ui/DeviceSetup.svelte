@@ -3,7 +3,8 @@
   type, whether they row with a heart-rate strap, and a pair / test panel for
   each device they use (one live value per device, D4; the drag factor hint
   for a PM5). The profile's Devices section (FR1) and the pre-row pop-up (FR2)
-  both render it, so the two never disagree.
+  both render it, so the two never disagree. A remembered PM5 or FTMS can be
+  switched in the pop-up with a compact toggle in the machine card's header.
 
   The machine type and the strap choice persist in this browser (D2) through
   {@link DevicePreferencesStore}; the session store follows the machine type so
@@ -36,12 +37,17 @@
     { type: 'ftms', label: 'FTMS' },
     { type: 'smartrow', label: 'SmartRow' },
   ];
+  // The pop-up's compact toggle: PM5 or FTMS, in the machine card's own header
+  // row so the pop-up grows no taller.
+  const TOGGLE_TYPES = ROWER_TYPES.filter((option) => option.type !== 'smartrow');
 
   // A visitor with no choice yet keeps the choice in view while the pop-up is
   // open, so a wrong pick can be undone there.
   // svelte-ignore state_referenced_locally
   const chosenOnOpen = prefs.prefs.chosen;
   const showTypeChoice = $derived(variant === 'profile' || !chosenOnOpen);
+  // A remembered PM5 or FTMS can still be switched from the pop-up.
+  const showToggle = $derived(!showTypeChoice && session.activeRowerType !== 'smartrow');
   const showHrChoice = $derived(variant === 'profile');
   const showHr = $derived(prefs.prefs.usesHr);
   const rowerStatus = $derived(
@@ -82,12 +88,37 @@
         {/each}
       </div>
     {/if}
+    {#snippet rowerToggle()}
+      <div class="device-setup__toggle" role="radiogroup" aria-label="Rowing machine type" data-testid="rower-type-toggle">
+        {#each TOGGLE_TYPES as option (option.type)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={session.activeRowerType === option.type}
+            class:active={session.activeRowerType === option.type}
+            data-testid="device-type-{option.type}"
+            disabled={session.sessionActive}
+            onclick={() => chooseRower(option.type)}
+          >
+            {option.label}
+          </button>
+        {/each}
+      </div>
+    {/snippet}
     {#if session.activeRowerType === 'pm5'}
-      <BluetoothDevice {gender} {lastDragFactor} initiallyConnected={pm5Live} />
+      <BluetoothDevice
+        {gender}
+        {lastDragFactor}
+        initiallyConnected={pm5Live}
+        headerExtra={showToggle ? rowerToggle : undefined}
+      />
     {:else if session.activeRowerType === 'smartrow'}
       <SmartRowDevice pulleyState={session.smartRow} sessionActive={session.sessionActive} />
     {:else}
-      <FTMSDevice initiallyConnected={session.ftmsConnected && !session.rowerSimulated} />
+      <FTMSDevice
+        initiallyConnected={session.ftmsConnected && !session.rowerSimulated}
+        headerExtra={showToggle ? rowerToggle : undefined}
+      />
     {/if}
   </section>
 
@@ -138,6 +169,44 @@
 
   .device-setup__heading :global(.panel-title) {
     margin: 0;
+  }
+
+  /* A segmented switch no taller than the card's icon + name block. Each half
+     keeps the 44px touch floor (#195): 42px plus the 1px border each side, so
+     the row is no taller than the name + status beside it. */
+  .device-setup__toggle {
+    flex-shrink: 0;
+    display: inline-flex;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+
+  .device-setup__toggle button {
+    min-width: 52px;
+    min-height: 42px;
+    padding: 0 var(--space-sm);
+    border: none;
+    background: var(--color-bg-card);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .device-setup__toggle button + button {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .device-setup__toggle button.active {
+    background: var(--color-brand);
+    color: var(--color-brand-contrast);
+    font-weight: 600;
+  }
+
+  .device-setup__toggle button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .device-setup__uses-hr {
