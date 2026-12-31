@@ -93,8 +93,10 @@ describe('DevicesDialog', () => {
     });
     const names = Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent);
     expect(names).toEqual(['Concept2 PM5', 'Heart Rate Monitor']);
-    // The athlete chose a machine on the profile: no type choice here.
-    expect(queryByTestId('device-type-ftms')).toBeNull();
+    // The athlete chose a machine on the profile: no full type strip here,
+    // only the compact PM5 / FTMS toggle in the machine's card.
+    expect(container.querySelector('.device-selector-tabs')).toBeNull();
+    expect(queryByTestId('rower-type-toggle')).not.toBeNull();
     const start = getByTestId('devices-dialog-start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
 
@@ -145,6 +147,45 @@ describe('DevicesDialog', () => {
     // The choice stays while the pop-up is open, so a wrong pick can be undone.
     await fireEvent.click(getByTestId('device-type-pm5'));
     expect(session.activeRowerType).toBe('pm5');
+  });
+
+  it('a remembered machine can be switched between PM5 and FTMS in the pop-up', async () => {
+    const prefs = new DevicePreferencesStore();
+    prefs.setRowerType('ftms');
+    setup('ftms');
+    const { getByTestId, getByRole, container } = render(DevicesDialog, {
+      prefs,
+      session,
+      mode: 'start',
+      onClose: vi.fn(),
+    });
+    const toggle = getByTestId('rower-type-toggle');
+    // The toggle sits in the machine card's own header row, so the pop-up grows no taller.
+    expect(toggle.closest('.device-header')).not.toBeNull();
+    expect(Array.from(toggle.querySelectorAll('[role="radio"]')).map((b) => b.textContent?.trim())).toEqual([
+      'PM5',
+      'FTMS',
+    ]);
+    expect(getByTestId('device-type-ftms').getAttribute('aria-checked')).toBe('true');
+
+    await fireEvent.click(getByTestId('device-type-pm5'));
+    expect(session.activeRowerType).toBe('pm5');
+    expect(prefs.prefs).toMatchObject({ rowerType: 'pm5', chosen: true });
+    expect(getByRole('button', { name: 'Connect PM5' })).toBeTruthy();
+    expect(Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent)).toContain('Concept2 PM5');
+
+    await fireEvent.click(getByTestId('device-type-ftms'));
+    expect(session.activeRowerType).toBe('ftms');
+    expect(getByRole('button', { name: 'Connect FTMS Rower' })).toBeTruthy();
+  });
+
+  it('the PM5 / FTMS toggle locks while a row is under way', () => {
+    const prefs = new DevicePreferencesStore();
+    prefs.setRowerType('pm5');
+    setup('pm5');
+    session.sessionActive = true;
+    const { getByTestId } = render(DevicesDialog, { prefs, session, mode: 'manage', onClose: vi.fn() });
+    expect((getByTestId('device-type-ftms') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('FR5 — asks for the remembered devices again without the picker on opening', () => {
