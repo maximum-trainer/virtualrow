@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeSpan, type BridgeSpanProfile } from '../lib/scenery/bridgeSpan';
-import { drawnWaterAt, landSpan, spanDeckEnds, type PlacedSpan } from '../lib/scenery/spanLanding';
+import { drawnWaterAt, landSpan, spanDeckEnds, spanLanded, type PlacedSpan } from '../lib/scenery/spanLanding';
 
 // A plain 80 m deck with one wide opening, like the road bridge kit model.
 const SPANS: Record<string, BridgeSpanProfile> = {
@@ -82,4 +82,19 @@ describe('landSpan — every bridge has land at both ends', () => {
     const span = { ...placed(10), id: 'r-real-bridge' };
     expect(landSpan({ span, centre: [0, -500], tangent: [0, -1], wet, spans: SPANS })).toBe(span);
   });
+
+  it('wants room for a ramp past each deck end, not only a dry end', () => {
+    // 5 m of land past the 45 m east bank, then another leg's water from 50 m out.
+    const outAndBack: [number, number, number][] = [
+      ...Array.from({ length: 11 }, (_, i): [number, number, number] => [0, 0, -i * 100]),
+      ...Array.from({ length: 11 }, (_, i): [number, number, number] => [60, 0, -1000 + i * 100]),
+    ];
+    const wet = drawnWaterAt(outAndBack, (p) => (p < 0.5 ? { left: 10, right: 45 } : { left: 10, right: 10 }));
+    const landed = landSpan({ span: placed(10), centre: [0, -500], tangent: [0, -1], wet, spans: SPANS });
+    expect(landed).not.toBeNull();
+    expect(spanLanded(landed!, wet, SPANS)).toBe(true);
+    // Its east end clears the other leg's water, past 70 m out.
+    expect(Math.max(...spanDeckEnds(landed!, SPANS)!.map(([x]) => x))).toBeGreaterThan(70);
+  });
 });
+

@@ -50,6 +50,8 @@ describe('coursePlacement and courseRamps land every span', () => {
     }
     expect(ramps).toHaveLength(spans.length * 2);
     expect(ramps.map((r) => r.spanId).sort()).toEqual(spans.flatMap((s) => [s.id, s.id]).sort());
+    // Each deck end has room on land for its ramp: none is cut back to an abutment.
+    expect(ramps.filter((r) => r.kind === 'abutment-only')).toEqual([]);
     renderer.dispose();
   }, 60_000);
 });

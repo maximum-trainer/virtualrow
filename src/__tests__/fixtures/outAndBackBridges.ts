@@ -21,12 +21,14 @@ const geometry = (points: Array<[number, number]>) => points.map(([x, y]) => {
   return { lat, lon: lng };
 });
 
-// A canal 30 m wide (x from -15 to 15), running north for 1.7 km.
+// A canal 30 m wide (x from -15 to 15), running north for 2.2 km. The
+// bridges stand well back from the turn, where the turn's own rays run
+// along the canal and open the water there.
 const canal: OverpassElement = {
   type: 'way',
   id: 1,
   tags: { natural: 'water', water: 'canal', name: 'Test Canal' },
-  geometry: geometry([[-15, -100], [15, -100], [15, 1600], [-15, 1600], [-15, -100]]),
+  geometry: geometry([[-15, -100], [15, -100], [15, 2100], [-15, 2100], [-15, -100]]),
 };
 // Road bridges across it, 40 m of deck each side of the centreline.
 const bridge = (id: number, y: number): OverpassElement => ({
@@ -38,15 +40,15 @@ const bridge = (id: number, y: number): OverpassElement => ({
 
 // Out up the middle, back along a line 5 m over the east bank.
 const coordinates: Coordinate[] = [
-  ...[0, 250, 500, 750, 1000, 1250, 1500].map((y) => at(0, y)),
-  ...[1500, 1250, 1000, 750, 500, 250, 0].map((y) => at(20, y)),
+  ...[0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000].map((y) => at(0, y)),
+  ...[2000, 1750, 1500, 1250, 1000, 750, 500, 250, 0].map((y) => at(20, y)),
 ];
 
 export const route: WaterRoute = {
   id: 'bridge-land-test',
   name: 'Out and back',
   description: '',
-  distance: 3,
+  distance: 4,
   difficulty: 'easy',
   location: '',
   coordinates,
@@ -65,7 +67,7 @@ export const enrich = async (): Promise<RouteEnrichmentData> => {
     bakedAt: new Date().toISOString(),
     coordinatesKey: coordinatesKey(coordinates),
     water: [canal],
-    scenery: [bridge(10, 400), bridge(11, 1100)],
+    scenery: [bridge(10, 400), bridge(11, 900)],
     elevation: [],
   } as unknown as LandscapeBundleV1;
   const bundles = { load: async () => ({ bundle }) } as unknown as LandscapeBundleSource;

@@ -15,6 +15,7 @@
 
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { isGenericSpan } from './spanCover';
+import { MIN_RAMP_METRES } from './bridgeRamps';
 import {
   LANDMARK_SPAN_SCALE_MAX,
   SPAN_FALLBACK_MODELS,
@@ -23,6 +24,11 @@ import {
   type BridgeSpanProfile,
 } from './bridgeSpan';
 
+/**
+ * Land a deck end needs beyond it, metres: room for the shortest approach
+ * ramp, or the ramp planner leaves that bank with a bare abutment.
+ */
+export const SPAN_LANDING_RUN_METRES = MIN_RAMP_METRES;
 /** How far out along a bridge's axis to look for land, metres. */
 export const SPAN_LANDING_SEARCH_METRES = 200;
 const SEARCH_STEP_METRES = 1;
@@ -70,6 +76,16 @@ export const drawnWaterAt = (
   };
 };
 
+/**
+ * The drawn water as the engine builds it: the strip test, and the built
+ * water's own footprint (the ribbon's quads and the turning basins), so a
+ * deck end in a basin disc counts as in the water too.
+ */
+export const drawnWaterWith = (
+  strip: DrawnWaterAt,
+  footprint: { contains: (x: number, z: number) => boolean },
+): DrawnWaterAt => (x, z) => footprint.contains(x, z) || strip(x, z);
+
 export interface PlacedSpan {
   id: string;
   position: readonly [number, number, number];
@@ -95,15 +111,47 @@ export const spanDeckEnds = (
   return [end(profile.start), end(profile.start + profile.length)];
 };
 
+/** Whether there is land from `d` metres out along (dx, dz) for the landing run. */
+const landedAt = (wet: DrawnWaterAt, x: number, z: number, dx: number, dz: number, d: number): boolean => {
+  for (let k = 0; k <= SPAN_LANDING_RUN_METRES; k += SEARCH_STEP_METRES) {
+    if (wet(x + dx * (d + k), z + dz * (d + k))) return false;
+  }
+  return true;
+};
+
 /**
  * Metres out from (x, z) along (dx, dz), starting `from` metres out, to the
- * first point off the drawn water, or null past the search.
+ * first point with land for the landing run beyond it, or null past the search.
  */
 const landFrom = (wet: DrawnWaterAt, x: number, z: number, dx: number, dz: number, from: number): number | null => {
   for (let d = Math.ceil(from); d <= SPAN_LANDING_SEARCH_METRES; d += SEARCH_STEP_METRES) {
-    if (!wet(x + dx * d, z + dz * d)) return d;
+    if (landedAt(wet, x, z, dx, dz, d)) return d;
   }
   return null;
+};
+
+/** Each deck end, with the unit direction pointing away from the span's centre. */
+const endsOutward = (
+  span: PlacedSpan,
+  spans: Readonly<Record<string, BridgeSpanProfile>>,
+): Array<{ x: number; z: number; dx: number; dz: number }> | null => {
+  const ends = spanDeckEnds(span, spans);
+  if (!ends) return null;
+  const [ax, az] = spanAxisWorld(span, spans);
+  return [
+    { x: ends[0][0], z: ends[0][1], dx: -ax, dz: -az },
+    { x: ends[1][0], z: ends[1][1], dx: ax, dz: az },
+  ];
+};
+
+/** Whether both deck ends stand on land with room for a ramp beyond. */
+export const spanLanded = (
+  span: PlacedSpan,
+  wet: DrawnWaterAt,
+  spans: Readonly<Record<string, BridgeSpanProfile>> = BRIDGE_SPANS,
+): boolean => {
+  const ends = endsOutward(span, spans);
+  return ends !== null && ends.every((e) => landedAt(wet, e.x, e.z, e.dx, e.dz, 0));
 };
 
 export interface SpanLandingInput {
@@ -114,6 +162,8 @@ export interface SpanLandingInput {
   tangent: readonly [number, number];
   wet: DrawnWaterAt;
   spans?: Readonly<Record<string, BridgeSpanProfile>>;
+  /** False keeps the span's own model: it may grow, never be swapped. */
+  swap?: boolean;
 }
 
 /**
@@ -121,13 +171,9 @@ export interface SpanLandingInput {
  * the land along its axis (another model if its own cannot reach); else null
  * for a kit bridge. A curated (tier-r) span that cannot reach is kept.
  */
-export const landSpan = ({ span, centre, tangent, wet, spans = BRIDGE_SPANS }: SpanLandingInput): PlacedSpan | null => {
-  const dry = (s: PlacedSpan) => {
-    const ends = spanDeckEnds(s, spans);
-    return ends !== null && ends.every(([x, z]) => !wet(x, z));
-  };
-  if (dry(span)) return span;
-  const landed = landedOrNull(span, centre, tangent, wet, spans);
+export const landSpan = ({ span, centre, tangent, wet, spans = BRIDGE_SPANS, swap = true }: SpanLandingInput): PlacedSpan | null => {
+  if (spanLanded(span, wet, spans)) return span;
+  const landed = landedOrNull(span, centre, tangent, wet, spans, swap);
   // A curated span is the real bridge: rather than lose it, keep it as fitted.
   return landed ?? (isGenericSpan(span.id) ? null : span);
 };
@@ -138,6 +184,7 @@ const landedOrNull = (
   tangent: readonly [number, number],
   wet: DrawnWaterAt,
   spans: Readonly<Record<string, BridgeSpanProfile>>,
+  swap: boolean,
 ): PlacedSpan | null => {
   const length = Math.hypot(tangent[0], tangent[1]);
   if (!(length > 0)) return null;
@@ -151,13 +198,13 @@ const landedOrNull = (
   // another leg): look for land past each wet end and fit again, a few times.
   for (let attempt = 0; attempt < LANDING_ATTEMPTS; attempt += 1) {
     if (right === null || left === null) return null;
-    const landed = refitTo(span.id, centre, tangent, left, right, spans);
+    const landed = refitTo(span.id, centre, tangent, left, right, spans, swap);
     if (!landed) return null;
-    const ends = spanDeckEnds(landed, spans);
+    const ends = endsOutward(landed, spans);
     if (!ends) return null;
-    const wetEnds = ends.filter(([x, z]) => wet(x, z));
+    const wetEnds = ends.filter((e) => !landedAt(wet, e.x, e.z, e.dx, e.dz, 0));
     if (wetEnds.length === 0) return landed;
-    for (const [x, z] of wetEnds) {
+    for (const { x, z } of wetEnds) {
       const out = (x - centre[0]) * rightDir[0] + (z - centre[1]) * rightDir[1];
       if (out >= 0) right = landFrom(wet, centre[0], centre[1], rightDir[0], rightDir[1], out);
       else left = landFrom(wet, centre[0], centre[1], leftDir[0], leftDir[1], -out);
@@ -181,10 +228,11 @@ const refitTo = (
   left: number,
   right: number,
   spans: Readonly<Record<string, BridgeSpanProfile>>,
+  swap: boolean,
 ): PlacedSpan | null => {
   const fit = { centre, tangent, leftHalfWidth: left, rightHalfWidth: right, spans };
   // A curated model is the real bridge: it may grow, never become a kit bridge.
-  if (!isGenericSpan(id)) {
+  if (!swap || !isGenericSpan(id)) {
     const own = placeSpan({ id, ...fit, maxScale: LANDMARK_SPAN_SCALE_MAX, fallbacks: [] });
     return own && { id: own.id, position: own.position, rotationY: own.rotationY, scale: own.scale, ceiling: own.ceiling };
   }
