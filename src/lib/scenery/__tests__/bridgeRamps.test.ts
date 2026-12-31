@@ -128,6 +128,19 @@ describe('#1323 planBridgeRamps — a road bridge has ramps on both banks', () =
   });
 });
 
+describe('planBridgeRamps — the abutment carries the deck slab', () => {
+  it('tops the abutment under the slab, so its coping never shows through the road', () => {
+    for (const carriage of ['road', 'rail', 'foot'] as const) {
+      for (const plan of planBridgeRamps([span({ carriage })], river(), spans())) {
+        const abutment = plan.pieces.find((p) => p.role === 'abutment')!;
+        const deck = plan.pieces.find((p) => p.role === 'deck-flat')!;
+        const slab = { road: 0.6, rail: 0.6, foot: 0.4 }[carriage];
+        expect(abutment.position[1]).toBeCloseTo(deck.position[1] - slab, 6);
+      }
+    }
+  });
+});
+
 describe('#1323 planBridgeRamps — real-world data', () => {
   it('follows the mapped approach bearing', () => {
     const [plan] = planBridgeRamps(
@@ -404,5 +417,36 @@ describe('embankment-scrub: scrub over the tall upper slope by the bridge', () =
       }),
       { numRuns: 20 },
     );
+  });
+});
+
+describe('planBridgeRamps — each ramp is as wide as its bridge and on its centreline', () => {
+  // A footbridge 9 m wide whose deck centre sits 2 m off the model origin.
+  const wide = { 'test-bridge': profile([3, 3]) };
+  const footprint = () => ({ minX: -30, maxX: 30, minZ: -2.5, maxZ: 6.5, extentX: 60, extentZ: 9, radius: 30, centreX: 0, centreZ: 2 });
+  const rotations = [0, Math.PI / 2, 2.13, -2.13, Math.PI];
+
+  it.each(rotations)('meets the deck full width and centred at both ends (rotationY %f)', (rotationY) => {
+    const plans = planBridgeRamps([span({ carriage: 'foot', rotationY })], river(), wide, footprint);
+    expect(plans).toHaveLength(2);
+    // Model +Z in world, and where the deck's centreline runs.
+    const lat: [number, number] = [Math.sin(rotationY), Math.cos(rotationY)];
+    const axis: [number, number] = [Math.cos(rotationY), -Math.sin(rotationY)];
+    for (const plan of plans) {
+      for (const piece of plan.pieces.filter((p) => p.role.startsWith('deck'))) {
+        // 10 m authored width (c22 is 3.5 m) scaled to the bridge's 9 m.
+        expect(piece.scaleZ * 3.5).toBeCloseTo(9, 6);
+        const offCentre = piece.position[0] * lat[0] + piece.position[2] * lat[1];
+        expect(offCentre).toBeCloseTo(2, 6);
+      }
+      const flat = plan.pieces.find((p) => p.role === 'deck-flat')!;
+      const along = flat.position[0] * axis[0] + flat.position[2] * axis[1];
+      expect(Math.abs(along)).toBeCloseTo(33, 6);
+    }
+  });
+
+  it('keeps the kit width for a bridge with no footprint', () => {
+    const plans = planBridgeRamps([span({ carriage: 'foot' })], river(), wide, () => null);
+    expect(plans[0]!.pieces.find((p) => p.role === 'deck-flat')!.scaleZ).toBeCloseTo(1, 6);
   });
 });
