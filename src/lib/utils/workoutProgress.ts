@@ -124,7 +124,18 @@ export class WorkoutProgressController {
   private boundaryTimes: number[] = [];
   private boundaryDistances: number[] = [];
 
-  constructor(workout: StructuredWorkout) {
+  /** Wall clock in ms; a test injects its own. */
+  private readonly now: () => number;
+  /**
+   * When the current rest segment began on the wall clock, or null off a
+   * rest. A rest counts down on the wall clock (2026-12-31, the owner's
+   * pick): on Just Row a stopped PM5 holds its elapsed time, so a rest timed
+   * on the erg's clock never ran out while the rower sat it out.
+   */
+  private restWallStartMs: number | null = null;
+
+  constructor(workout: StructuredWorkout, options: { readonly now?: () => number } = {}) {
+    this.now = options.now ?? (() => Date.now());
     this.workout = workout;
     this.segments = expandRepeats(workout.segments);
     this.progress = {
@@ -191,6 +202,9 @@ export class WorkoutProgressController {
     const readingD = reading.d as number;
 
     const boundariesCrossed: IntervalBoundaryEvent[] = [];
+    if (this.progress.currentSegment.type === 'rest' && this.restWallStartMs === null) {
+      this.restWallStartMs = this.now();
+    }
     // Loop until the reading sits inside the current segment. Each
     // iteration either emits one boundary (segment ended, interpolated
     // t/d) or exits.
@@ -203,6 +217,13 @@ export class WorkoutProgressController {
           const boundaryD = this.interpolateDistance(boundaryT, readingT, readingD);
           boundariesCrossed.push(this.recordBoundary(boundaryT, boundaryD, segment));
           this.advance(boundaryT, boundaryD);
+          continue;
+        }
+        // A rest also ends on the wall clock. Its boundary is stamped at
+        // this reading, on the erg's clock, where the row's laps live.
+        if (this.restWallSeconds() >= segment.duration) {
+          boundariesCrossed.push(this.recordBoundary(readingT, readingD, segment));
+          this.advance(readingT, readingD);
           continue;
         }
       } else if (segment.distance) {
@@ -219,7 +240,12 @@ export class WorkoutProgressController {
 
     const segment = this.progress.currentSegment;
     this.progress.totalElapsedTime = readingT;
-    this.progress.segmentElapsedTime = readingT - this.segmentStartElapsedSec;
+    // On a rest the wall clock counts too, so the countdown runs while the
+    // rower sits still.
+    this.progress.segmentElapsedTime = Math.max(
+      readingT - this.segmentStartElapsedSec,
+      segment.type === 'rest' ? this.restWallSeconds() : 0,
+    );
     if (segment.duration) {
       this.progress.segmentProgress = Math.min(
         100,
@@ -267,6 +293,12 @@ export class WorkoutProgressController {
     return this.progress;
   }
 
+  /** Seconds of wall time since the current rest began; 0 off a rest. */
+  private restWallSeconds(): number {
+    if (this.restWallStartMs === null) return 0;
+    return Math.max(0, (this.now() - this.restWallStartMs) / 1000);
+  }
+
   /** Linear interpolation between (lastReadingT, lastReadingD) and the new reading. */
   private interpolateDistance(targetT: number, readingT: number, readingD: number): number {
     const dt = readingT - this.lastReadingT;
@@ -312,7 +344,9 @@ export class WorkoutProgressController {
       this.hrSamples = [];
       this.timeSamples = [];
       this.segmentStartT = elapsedSeconds;
+      this.restWallStartMs = next?.type === 'rest' ? this.now() : null;
     } else {
+      this.restWallStartMs = null;
       this.progress.isComplete = true;
       this.progress.segmentProgress = 100;
       this.progress.totalProgress = 100;
