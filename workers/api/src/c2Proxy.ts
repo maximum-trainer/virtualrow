@@ -28,8 +28,13 @@ const C2_TOKEN_URL = 'https://log.concept2.com/oauth/access_token';
 const C2_USER_URL = 'https://log.concept2.com/api/users/me';
 const C2_RESULTS_URL = 'https://log.concept2.com/api/users/me/results';
 
-/** Hard cap on a single pushed-row body — Logbook rejects anything larger. */
-const MAX_RESULTS_BODY_BYTES = 32 * 1024;
+/**
+ * Cap on a single pushed-row body. It has to carry per-stroke data for a 50 km
+ * row (~6,000 strokes, ~300 KB of JSON); the old 32 KB cap refused a 4.3 km row
+ * (2026-12-31). 2 MB leaves headroom and still stops a runaway body. If Logbook
+ * itself refuses the size, the browser retries with the summary only.
+ */
+const MAX_RESULTS_BODY_BYTES = 2 * 1024 * 1024;
 
 /** Form fields the proxy forwards verbatim. Anything else is dropped. */
 const FORWARDED_TOKEN_FIELDS: readonly string[] = [
