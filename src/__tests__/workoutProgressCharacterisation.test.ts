@@ -110,5 +110,6 @@ describe('WorkoutProgressController — characterisation', () => {
       else lines.push(`${w} ${createHash('sha256').update(rows.join('\n')).digest('hex').slice(0, 16)}`);
     }
     expect(lines.join('\n')).toMatchSnapshot();
-  });
+    // Heavy corpus: give CI's coverage run room.
+  }, 30_000);
 });

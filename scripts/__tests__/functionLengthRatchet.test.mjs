@@ -13,5 +13,6 @@ describe('small-functions ratchet (ratchet/function-length.json)', () => {
     const measured = files.flatMap((f) => measureFunctions(readFileSync(f, 'utf8'), f));
     const ratchet = JSON.parse(readFileSync('ratchet/function-length.json', 'utf8'));
     expect(checkFunctionLengths(measured, ratchet)).toEqual([]);
-  });
+    // Parses every production file: ~1.5 s here, longer under CI coverage.
+  }, 60_000);
 });

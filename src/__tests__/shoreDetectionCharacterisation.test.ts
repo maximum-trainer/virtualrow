@@ -47,5 +47,6 @@ describe('detectRoute — characterisation', () => {
       return `${f.courseId} ${plain.samples.length} ${JSON.stringify(plain.summary)} ${digest(plain)} | ${probed.samples.length} ${digest(probed)}`;
     });
     expect(lines.join('\n')).toMatchSnapshot();
-  });
+    // Heavy corpus: give CI's coverage run room.
+  }, 30_000);
 });

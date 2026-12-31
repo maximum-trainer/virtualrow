@@ -137,5 +137,6 @@ describe('enrichRoute — characterisation', () => {
     const empty = new RouteEnrichmentService(fakeFetch(fixtures[0]!, SCENARIOS[0]![1], emptyCalls), null, runDetectionInline);
     lines.push(`empty ${await describeEnrich(empty, { ...route(fixtures[0]!), coordinates: [] }, emptyCalls)}`);
     expect(lines.join('\n')).toMatchSnapshot();
-  });
+    // 49 enrichments with detection run inline: ~2 s here, longer under CI coverage.
+  }, 60_000);
 });
