@@ -22,7 +22,7 @@ const screenshot = vi.hoisted(() => ({ captureRowScreenshot: vi.fn() }));
 vi.mock('../lib/ui/rowScreenshot', () => screenshot);
 
 import { WorkoutService } from '../lib/adapters/workoutService';
-import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
+import { RideSessionStore, FINISH_BANNER_MS, REST_PADDLE_FACTOR } from '../lib/ui/rideSession.svelte';
 import type {
   RideSessionSession,
   RideSessionRoutes,
@@ -730,6 +730,68 @@ describe('RideSessionStore', () => {
     ride.activityElapsedMs = 5000;
     ride.resetWorkout();
     expect(ride.activityElapsedMs).toBe(0);
+  });
+
+  describe('pausing and resting (2026-12-31 frozen rower)', () => {
+    /** Start a live PM5 row and take `strokes` strokes, 5 m and 2.5 s apart. */
+    function rowing() {
+      const t = setup();
+      t.ride.init();
+      t.session.sessionActive = true;
+      t.session.sessionState = 'active';
+      let strokes = 0;
+      const stroke = (n = 1) => {
+        for (let i = 0; i < n; i++) {
+          strokes += 1;
+          t.pm5.emit('data', packet({ distance: strokes * 5, elapsedTime: strokes * 2.5, strokeCount: strokes, cadence: 24, pace: 120 }));
+        }
+      };
+      return { ...t, stroke };
+    }
+
+    it('Restart row on the pause card starts the row again', () => {
+      const { ride, session, deps, stroke } = rowing();
+      stroke(3);
+      ride.pauseWorkout();
+      ride.resetWorkout();
+      expect(session.sessionState).toBe('active');
+      expect(deps.workoutService.resumeSession).toHaveBeenCalled();
+      expect(ride.frame().isPlaying).toBe(true);
+    });
+
+    /** Put the running workout on its rest ("Drift") segment. */
+    function onRest(session: SessionStub) {
+      session.currentWorkout.isRunning = true;
+      session.currentWorkout.speedFactor = 0;
+      session.currentWorkout.progress = { currentSegment: { type: 'rest', duration: 120 } } as unknown as WorkoutProgress;
+    }
+
+    it('the crew paddles on a rest segment while the rower is stroking', () => {
+      const { ride, session, pm5 } = rowing();
+      onRest(session);
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29, power: 40, powerStale: false }));
+      expect(ride.frame().intensityFactor).toBe(REST_PADDLE_FACTOR);
+      expect(REST_PADDLE_FACTOR).toBeGreaterThan(0);
+    });
+
+    it('the crew sits easy on a rest segment once the rower has stopped', () => {
+      const { ride, session, pm5 } = rowing();
+      onRest(session);
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 0 }));
+      expect(ride.frame().intensityFactor).toBe(0);
+      // The PM5 holds its last stroke rate; stale stroke power says it stopped.
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29, power: 0, powerStale: true }));
+      expect(ride.frame().intensityFactor).toBe(0);
+    });
+
+    it('a work segment keeps its own intensity', () => {
+      const { ride, session, pm5 } = rowing();
+      session.currentWorkout.isRunning = true;
+      session.currentWorkout.speedFactor = 0.9;
+      session.currentWorkout.progress = { currentSegment: { type: 'work', duration: 120 } } as unknown as WorkoutProgress;
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29 }));
+      expect(ride.frame().intensityFactor).toBe(0.9);
+    });
   });
 
   it('#1147 FR1 — pause, resume and end send FTMS Control Point commands', () => {

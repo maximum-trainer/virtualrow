@@ -85,6 +85,13 @@ export type { RideFrame };
 
 /** The finish banner stays up this long, then the session ends (App FINISH_BANNER_MS). */
 export const FINISH_BANNER_MS = 2000;
+/**
+ * The crew's stroke on a rest segment while the rower paddles through it
+ * (2026-12-31 frozen-rower bug): the "recovery" intensity. A rest that the
+ * rower sits out still shows a crew sitting easy (#1139 FR3).
+ */
+export const REST_PADDLE_FACTOR = 0.6;
+
 
 /** A rower BLE service, down to the slice the pipeline subscribes to. */
 interface RowerEventSource {
@@ -987,6 +994,10 @@ export class RideSessionStore {
     this.activityElapsedMs = 0;
     this.ghostElapsedMs = 0;
     this.#ghostTickAt = this.#session.sessionState === 'active' ? Date.now() : null;
+    // Restart row lives on the pause card (#1608), so the row is paused when
+    // it is pressed. Restarting means rowing again: leaving it paused kept
+    // the boat still while the erg counted (2026-12-31 bug).
+    if (this.#session.sessionState === 'paused') this.resumeWorkout();
   }
 
   /**
@@ -1223,7 +1234,7 @@ export class RideSessionStore {
       laneOffsetM: race ? race.laneOffsetM : 0,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
-      intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
+      intensityFactor: this.#crewIntensity(),
       // #1146 FR4 — the coach launch shadows a structured workout.
       structuredWorkout: this.#session.currentWorkout.isRunning === true,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
@@ -1400,6 +1411,31 @@ export class RideSessionStore {
       this.#restStartedAtMs = null;
       this.#restEndedAtMs = nowMs;
     }
+  }
+
+  /**
+   * The crew's stroke amplitude for the engine. A rest segment's speed
+   * factor is 0, so the crew sat still through the whole rest, even while
+   * the rower paddled it ("Easy paddle", 29 spm on the HUD) and after a
+   * stop: the rest counts on the erg's clock, which a stopped PM5 holds, so
+   * the rower who stopped and rowed on saw a frozen crew until the rest ran
+   * out (2026-12-31 bug). On a rest the crew now paddles whenever the erg
+   * reports strokes, and sits easy once it has stopped.
+   */
+  #crewIntensity(): number {
+    const factor = this.#session.currentWorkout.speedFactor ?? 1;
+    if (!this.#isResting()) return factor;
+    return this.#stroking() ? REST_PADDLE_FACTOR : factor;
+  }
+
+  /**
+   * The erg reports a live stroke: a stroke rate, and (on a PM5) stroke
+   * power that has not gone stale. The PM5 holds its last stroke rate after
+   * the rower stops; stale stroke power (#1178 FR3) is what says so.
+   */
+  #stroking(): boolean {
+    const data = this.pm5Data;
+    return (data?.cadence ?? 0) > 0 && data?.powerStale !== true;
   }
 
   /** #1139 FR3 — a structured workout is running and its current segment is a rest. */
