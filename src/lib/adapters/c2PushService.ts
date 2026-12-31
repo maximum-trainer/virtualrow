@@ -156,23 +156,42 @@ export class C2PushService {
       return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
     }
     if (res.status === 201 || res.status === 200) {
-      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const body = (await safeJson(res)) as { data?: LogbookResult } | null;
       const id = body?.data?.id;
       if (typeof id === 'number') {
-        return { status: 'ok', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+        return { status: 'ok', resultId: id, resultUrl: logbookResultUrl(body?.data ?? { id }) };
       }
       return { status: 'error', message: 'Logbook accepted the row but returned no id.' };
     }
     if (res.status === 409) {
-      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const body = (await safeJson(res)) as { data?: LogbookResult } | null;
       const id = body?.data?.id;
       if (typeof id === 'number') {
-        return { status: 'duplicate', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+        return { status: 'duplicate', resultId: id, resultUrl: logbookResultUrl(body?.data ?? { id }) };
       }
     }
     const message = await extractErrorMessage(res);
     return { status: 'error', message };
   }
+}
+
+/** The fields of a Logbook result this reads. */
+interface LogbookResult {
+  id?: number;
+  user_id?: number;
+}
+
+/**
+ * The result's page on the Logbook. The page lives under the owner's
+ * numeric profile id, which the result carries as `user_id`: there is no
+ * `profile/me` page (2026-12-31). Without it, the rower's own log.
+ */
+export function logbookResultUrl(result: LogbookResult): string {
+  const { id, user_id: userId } = result;
+  if (typeof userId === 'number' && Number.isInteger(userId) && userId > 0 && typeof id === 'number') {
+    return `https://log.concept2.com/profile/${userId}/log/${id}`;
+  }
+  return 'https://log.concept2.com/log';
 }
 
 function formatLogbookDate(d: Date): string {
