@@ -11,6 +11,8 @@ export const AISLE_M = 6;
 /** A building with this much ground under it may have a car park, m². */
 export const LOT_MIN_AREA_M2 = 260;
 export const LOT_CHANCE = 0.65;
+/** An invented car park or a parked car lies on no steeper ground than this, metres a metre. */
+export const LOT_SLOPE_MAX = 0.16;
 
 /** A car park on the first side of `h` with room for one, those beside it as the river sees it first. */
 export const lotBeside = (h: GroundHouse, inland: Point, free: (x: number, z: number) => boolean): Box | null => {
@@ -61,7 +63,7 @@ export const parkedCars = (lot: Box, roll: Roll): GroundProp[] => {
 export const layCarParks = (site: GroundSite): void => {
   for (const lot of site.lots) {
     site.patches.push(boxPatch('lot', lot));
-    site.props.push(...parkedCars(lot, site.roll));
+    site.props.push(...parkedCars(lot, site.roll).filter((car) => site.slopeAt(car.x, car.z) <= LOT_SLOPE_MAX));
     const reach = DRIVE_MAX_M + lot.halfAlong;
     const way = site.segments.near(lot.x, lot.z, reach).filter((s) => s.drivable).map((s) => closest(lot.x, lot.z, s.a, s.b)).sort((p, q) => p.d - q.d)[0];
     if (!way || way.d >= reach) continue;

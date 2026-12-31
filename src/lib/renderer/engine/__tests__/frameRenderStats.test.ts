@@ -48,6 +48,15 @@ describe('assembleRenderStats', () => {
     expect(s.residentMeshBytes).toBe(9000);
   });
 
+  it('counts the land mesh towards the frame, and nothing without one', () => {
+    const [plain, hilly] = [fresh(), fresh()];
+    assembleRenderStats(plain, inputs());
+    assembleRenderStats(hilly, { ...inputs(), land: { draws: 9, triangles: 70_000 } });
+    expect(plain.groups.land).toEqual({ draws: 0, instances: 0, triangles: 0 });
+    expect(hilly.triangles - plain.triangles).toBe(70_000);
+    expect(hilly.drawCalls - plain.drawCalls).toBe(9);
+  });
+
   it('breaks the frame down by group, with the scene as the lit groups together', () => {
     const s = fresh();
     assembleRenderStats(s, inputs());

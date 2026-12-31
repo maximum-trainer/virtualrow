@@ -12,6 +12,8 @@ import type { FrameContext, Pass } from './frameGraph';
 import { renderPipelineAsync } from './pipelineAsync';
 import { tierCapsFor } from './tierCaps';
 import { AERIAL_FOG_WGSL, HORIZON_HAZE_WGSL, lightingBindingWgsl, SKY_COLOUR_WGSL } from './shaderSnippets';
+import type { TerrainGeometry } from '../passes/bankTerrain';
+import { HIGHLAND_WGSL } from '../plan/highland';
 import type { SceneryMeshPass } from '../passes/sceneryMesh';
 import panoramaWgsl from '../passes/horizonPanorama.wgsl?raw';
 import {
@@ -23,7 +25,7 @@ import {
   type PanoramaFx,
 } from '../plan/horizonPanorama';
 
-export const HORIZON_PANORAMA_SHADER_CODE = lightingBindingWgsl(1) + SKY_COLOUR_WGSL + HORIZON_HAZE_WGSL + AERIAL_FOG_WGSL + panoramaWgsl;
+export const HORIZON_PANORAMA_SHADER_CODE = lightingBindingWgsl(1) + SKY_COLOUR_WGSL + HORIZON_HAZE_WGSL + AERIAL_FOG_WGSL + HIGHLAND_WGSL + panoramaWgsl;
 export const HORIZON_PANORAMA_FORMAT: GPUTextureFormat = 'rgba16float';
 
 /** A water pass the panorama can be handed to. */
@@ -35,6 +37,13 @@ export interface PanoramaSources {
   frameUniforms: GPUBuffer;
   lightingUniforms: GPUBuffer;
   scenery: Pick<SceneryMeshPass, 'forEachShadowCasterIn' | 'staticCasterVersion'>;
+  /** `terrain-heightmap` — the land beyond the bank, once its pass is built; null without it. */
+  terrain?: Promise<TerrainGeometry | null> | undefined;
+}
+
+interface TerrainBake {
+  readonly geometry: TerrainGeometry;
+  readonly pipeline: GPURenderPipeline;
 }
 
 export interface HorizonPanorama {
@@ -72,7 +81,25 @@ export const createHorizonPanorama = (
     label: 'horizon-panorama:mesh',
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } }],
   });
-  return renderPipelineAsync(device, {
+  const terrain = (sources.terrain ?? Promise.resolve(null)).then((geometry): Promise<TerrainBake | null> | null =>
+    geometry &&
+    renderPipelineAsync(device, {
+      label: 'horizon-panorama:terrain',
+      layout: device.createPipelineLayout({ bindGroupLayouts: [frameLayout] }),
+      vertex: {
+        module,
+        entryPoint: 'vs_terrain',
+        buffers: [
+          { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+          { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
+        ],
+      },
+      fragment: { module, entryPoint: 'fs_terrain', targets: [{ format: HORIZON_PANORAMA_FORMAT }] },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth32float' },
+    }).then((pipeline) => ({ geometry, pipeline })),
+  );
+  const kit = renderPipelineAsync(device, {
     label: 'horizon-panorama',
     layout: device.createPipelineLayout({ bindGroupLayouts: [frameLayout, meshLayout] }),
     vertex: {
@@ -87,12 +114,14 @@ export const createHorizonPanorama = (
     fragment: { module, entryPoint: 'fs_main', targets: [{ format: HORIZON_PANORAMA_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'back' },
     depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth32float' },
-  }).then((pipeline) => buildPanorama(device, pipeline, meshLayout, frameLayout, sources, width, height));
+  });
+  return Promise.all([kit, terrain]).then(([pipeline, land]) => buildPanorama(device, pipeline, land, meshLayout, frameLayout, sources, width, height));
 };
 
 const buildPanorama = (
   device: GPUDevice,
   pipeline: GPURenderPipeline,
+  land: TerrainBake | null,
   meshLayout: GPUBindGroupLayout,
   frameLayout: GPUBindGroupLayout,
   { frameUniforms, lightingUniforms, scenery }: PanoramaSources,
@@ -144,7 +173,7 @@ const buildPanorama = (
     viewData[16] = eye[0];
     viewData[17] = eye[1];
     viewData[18] = eye[2];
-    viewData[19] = 1;
+    viewData[19] = land?.geometry.treelineY ?? 1;
     device.queue.writeBuffer(viewBuffer, 0, viewData);
     const pass = ctx.encoder.beginRenderPass({
       label: 'horizon-panorama',
@@ -187,6 +216,10 @@ const buildPanorama = (
       },
       'static',
     );
+    if (land) {
+      pass.setPipeline(land.pipeline);
+      land.geometry.drawTiles(pass, { viewProj, camPos: viewData.subarray(16, 19) });
+    }
     pass.end();
     stats.slices += 1;
   };

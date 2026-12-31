@@ -11970,6 +11970,159 @@
       ],
       "simplified": true,
       "boundsDrift": 0.00001
+    },
+    "f55-rock-face": {
+      "path": "public/assets/scenery/tier-f/f55-rock-face.glb",
+      "bytesBefore": 29412,
+      "bytesAfter": 5340,
+      "trianglesBefore": 1134,
+      "trianglesAfter": 679,
+      "bounds": [
+        -10000,
+        0,
+        -3978.5615234375,
+        10000,
+        16000,
+        4889.71484375
+      ],
+      "simplified": true,
+      "boundsDrift": 0.0001
+    },
+    "f56-foundation": {
+      "path": "public/assets/scenery/tier-f/f56-foundation.glb",
+      "bytesBefore": 3664,
+      "bytesAfter": 6384,
+      "trianglesBefore": 12,
+      "trianglesAfter": 12,
+      "bounds": [
+        -5000,
+        -1.1102230246251565e-12,
+        -4999.999999999999,
+        5000,
+        10000,
+        5000.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f57-broken-rock": {
+      "path": "public/assets/scenery/tier-f/f57-broken-rock.glb",
+      "bytesBefore": 32868,
+      "bytesAfter": 10292,
+      "trianglesBefore": 852,
+      "trianglesAfter": 833,
+      "bounds": [
+        -6000,
+        -550,
+        -2700,
+        6000,
+        2910.67626953125,
+        2967.95947265625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f55-rock-face.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f55-rock-face.lod0_hq.glb",
+      "bytesBefore": 88260,
+      "bytesAfter": 16736,
+      "trianglesBefore": 3545,
+      "trianglesAfter": 3545,
+      "bounds": [
+        -10000,
+        0,
+        -3957.89013671875,
+        10000,
+        16000,
+        4889.69287109375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f57-broken-rock.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f57-broken-rock.lod0_hq.glb",
+      "bytesBefore": 106128,
+      "bytesAfter": 22772,
+      "trianglesBefore": 4148,
+      "trianglesAfter": 4148,
+      "bounds": [
+        -6000,
+        -550,
+        -2700,
+        6000,
+        2910.67626953125,
+        2967.95947265625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f58-rock-face-gullied": {
+      "path": "public/assets/scenery/tier-f/f58-rock-face-gullied.glb",
+      "bytesBefore": 42572,
+      "bytesAfter": 7072,
+      "trianglesBefore": 1672,
+      "trianglesAfter": 1038,
+      "bounds": [
+        -10000,
+        0,
+        -3427.61474609375,
+        10000,
+        16000,
+        4885.76123046875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "f58-rock-face-gullied.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f58-rock-face-gullied.lod0_hq.glb",
+      "bytesBefore": 130068,
+      "bytesAfter": 23360,
+      "trianglesBefore": 5271,
+      "trianglesAfter": 5271,
+      "bounds": [
+        -10000,
+        0,
+        -3417.19384765625,
+        10000,
+        16000,
+        4886.44677734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "f59-rock-face-ledged": {
+      "path": "public/assets/scenery/tier-f/f59-rock-face-ledged.glb",
+      "bytesBefore": 21824,
+      "bytesAfter": 4868,
+      "trianglesBefore": 821,
+      "trianglesAfter": 578,
+      "bounds": [
+        -10000,
+        0,
+        -3526.53076171875,
+        10000,
+        16000,
+        4892.17724609375
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00002
+    },
+    "f59-rock-face-ledged.lod0_hq": {
+      "path": "public/assets/scenery/tier-f/f59-rock-face-ledged.lod0_hq.glb",
+      "bytesBefore": 64728,
+      "bytesAfter": 13440,
+      "trianglesBefore": 2570,
+      "trianglesAfter": 2570,
+      "bounds": [
+        -10000,
+        0,
+        -3523.037353515625,
+        10000,
+        16000,
+        4892.27294921875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     }
   }
 }

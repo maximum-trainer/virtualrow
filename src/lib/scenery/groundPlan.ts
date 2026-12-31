@@ -30,14 +30,28 @@ import { layCarParks } from './ground/carParks';
 import { layFieldTrails } from './ground/fieldTrails';
 import { layHouseGrounds } from './ground/houseGrounds';
 import { layMappedWays } from './ground/mappedWays';
-import { groundSite } from './ground/site';
-import type { GroundPlan, GroundPlanInput } from './ground/types';
+import { grown } from './ground/geometry';
+import { groundSite, type GroundSite } from './ground/site';
+import type { GroundHouse, GroundPlan, GroundPlanInput } from './ground/types';
+import type { LevelGround } from './gradedGround';
 import { furnishWays } from './ground/wayFurniture';
+
+/** `terrain-ways` — the level ground round a house reaches this far from its walls, metres: what is laid round it, as `standingGround` has it. */
+const YARD_M: Record<GroundHouse['use'], number> = { home: 1.4, block: 3.4, works: 5, other: 2 };
+
+/** What the ground is worked level for: the ways, and the yard round each house with its terrace. */
+const levelFor = ({ input, patches, inYard, decks }: GroundSite): LevelGround => ({
+  ways: patches.filter((p) => p.kind !== 'trail' && p.kind !== 'bed' && !inYard.has(p)),
+  yards: input.houses.map((h) => {
+    const deck = decks.get(h);
+    return { x: h.x, z: h.z, house: h, boxes: [grown(h, YARD_M[h.use]), ...(deck ? [grown(deck, 0.4)] : [])] };
+  }),
+});
 
 /** The plan in stages, so a caller can lay each in a task of its own (`layout-steps`). */
 export function* groundPlanSteps(input: GroundPlanInput): Steps<GroundPlan> {
   const { options } = input;
-  if (input.course.length < 2 || !(input.lengthM > 0)) return { patches: [], props: [] };
+  if (input.course.length < 2 || !(input.lengthM > 0)) return { patches: [], props: [], level: { ways: [], yards: [] }, yards: new Map() };
   const site = groundSite(input);
   if (options.ways) {
     layMappedWays(site);
@@ -53,5 +67,5 @@ export function* groundPlanSteps(input: GroundPlanInput): Steps<GroundPlan> {
     yield;
   }
   if (options.furniture === true) furnishWays(site);
-  return { patches: site.patches, props: site.props };
+  return { patches: site.patches, props: site.props, yards: site.inYard, level: levelFor(site) };
 }

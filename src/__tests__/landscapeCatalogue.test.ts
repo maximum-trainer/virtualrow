@@ -42,8 +42,8 @@ describe('landscape catalogue (#1327)', () => {
   });
 
   it('FR3: a course that left the catalogue loses its bundle and chunks, nothing else does', () => {
-    const files = ['1.json', '3.json', '3.c0.json', '3.c1.json', '31.json', 'index.json', 'README.md'];
-    expect(prunableFiles(files, ['1', '31'])).toEqual(['3.json', '3.c0.json', '3.c1.json']);
+    const files = ['1.json', '1.terrain.json', '3.json', '3.c0.json', '3.c1.json', '3.terrain.json', '31.json', 'index.json', 'README.md'];
+    expect(prunableFiles(files, ['1', '31'])).toEqual(['3.json', '3.c0.json', '3.c1.json', '3.terrain.json']);
   });
 
   it('FR2/FR3: the workflow re-bakes on a catalogue change on main and prunes at publish', () => {

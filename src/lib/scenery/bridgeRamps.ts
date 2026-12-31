@@ -194,6 +194,8 @@ export interface RampWorld {
   };
   /** True when the point is on any of the course's water. */
   onWater: (x: number, z: number) => boolean;
+  /** `terrain-heightmap` — the drawn ground's height; omitted, the bank's relief and then flat land. */
+  landAt?: ((x: number, z: number) => number) | undefined;
 }
 
 export const rampGradientFor = (carriage: RampCarriage): number => RAMP_GRADIENT[carriage];
@@ -466,13 +468,13 @@ export const planBridgeRamps = (
     const across = deckAcross(span, profile, footprints);
     const width = across?.width ?? RAMP_DECK_MODEL[carriage].width * Math.min(1.25, Math.max(1, span.scale));
     const [lx, lz] = across?.lateral ?? [0, 0];
-    const groundAt = (x: number, z: number): number => {
+    const groundAt = world.landAt ?? ((x: number, z: number): number => {
       const lateral = (x - frame.cx) * px + (z - frame.cz) * pz;
       const halfWidth = lateral > 0 ? frame.rightHalfWidth : frame.leftHalfWidth;
       const shore = Math.abs(lateral) - halfWidth;
       if (shore <= 0 || shore > BANK_STRIP_METRES) return 0;
       return bankReliefAt(frame.relief, shore);
-    };
+    });
     const ends: Array<{ along: number; sign: 1 | -1; deck: number }> = [
       { along: profile.start, sign: -1, deck: d0 },
       { along: profile.start + profile.length, sign: 1, deck: d1 },

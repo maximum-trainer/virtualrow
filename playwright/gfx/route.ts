@@ -110,6 +110,13 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     await page.route(`**/landscape/v1/${id}.json`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: landscape.bundle }),
     );
+    // The 30 m terrain (`terrain-heightmap`): the deploy's, or the recorded one until it has any.
+    await page.route(`**/landscape/v1/${id}.terrain.json`, async (route) => {
+      const recorded = path.join(FIXTURES, 'terrain', `${id}.json`);
+      const terrain = process.env.GFX_TERRAIN === '0' ? null
+        : (await publishedLandscapeFile(`${id}.terrain.json`)) ?? (fs.existsSync(recorded) ? fs.readFileSync(recorded, 'utf8') : null);
+      return terrain === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: terrain });
+    });
     // A course longer than the chunking length keeps its scenery in chunks
     // (<id>.c<n>.json): without them the lab rode it bare.
     await page.route(new RegExp(`/landscape/v1/${id}\\.c\\d+\\.json$`), async (route) => {

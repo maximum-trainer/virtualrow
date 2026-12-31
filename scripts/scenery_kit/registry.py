@@ -122,6 +122,15 @@ from .tier_f import (  # noqa: F401
     f52,
     f53,
     f54,
+    f55,
+    f55_far,
+    f56,
+    f57,
+    f57_far,
+    f58,
+    f58_far,
+    f59,
+    f59_far,
 )
 from .tier_d import (  # noqa: F401
     d_ce_01,
@@ -325,6 +334,11 @@ MODELS.update({
     "f52-garden-picket": f52,
     "f53-garden-wall": f53,
     "f54-garden-paling": f54,
+    "f55-rock-face": f55,
+    "f56-foundation": f56,
+    "f57-broken-rock": f57,
+    "f58-rock-face-gullied": f58,
+    "f59-rock-face-ledged": f59,
 })
 
 MODELS.update({
@@ -427,7 +441,14 @@ MODELS.update({
 })
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
-LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+LOD1_MODELS = {
+    "e30-woodland-block-broadleaved": e30_far,
+    "e31-woodland-block-coniferous": e31_far,
+    "f55-rock-face": f55_far,
+    "f57-broken-rock": f57_far,
+    "f58-rock-face-gullied": f58_far,
+    "f59-rock-face-ledged": f59_far,
+}
 
 # #1323 — the approach ramps that join a bridge deck to the land.
 from .tier_c_ramps import (  # noqa: E402

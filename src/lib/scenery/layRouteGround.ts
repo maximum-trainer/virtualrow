@@ -12,7 +12,11 @@ import type { BuildingSpec } from './buildingKit';
 import type { GroundPatch } from './groundPatches';
 import type { GroundPlanInput, GroundProp } from './ground/types';
 import { groundPlanSteps } from './groundPlan';
-import { housesOfModels, housesOfSpecs, isGardenBoundary, isGroundPlant, isTallVerge, isTerrace, keptClear, mownVerge, PLANT_WAY_CLEAR_M, propModel } from './routeGround';
+import { offCliffs } from './cliffs';
+import { workedAt } from './gradedGround';
+import { gradedTerrainSteps, type Terrain } from './terrain';
+import type { PerformanceMode } from '../domain/performanceTier';
+import { gardenEdges, housesOfModels, housesOfSpecs, laidLevel, withoutHousesAt, isGardenBoundary, isGroundPlant, isTallVerge, isTerrace, keptClear, mownVerge, PLANT_WAY_CLEAR_M, propModel } from './routeGround';
 import type { StreetStyle } from './streetStyles';
 
 export interface RouteGroundOptions {
@@ -38,6 +42,16 @@ export interface RouteGroundInput extends Pick<GroundPlanInput, 'course' | 'leng
   readonly groups: SceneryGlbGroup[];
   /** Model units a metre: the instances' scale over their size in metres. */
   readonly assetScale: number;
+  /** `terrain-heightmap` — the land beyond the banks; flat ground without. */
+  readonly land?: RouteLand | null | undefined;
+}
+
+export interface RouteLand {
+  readonly terrain: Terrain;
+  /** `terrain-ways` — the tier to work the land level for, round the ways and the houses; left as it is without. */
+  readonly level?: PerformanceMode | undefined;
+  /** How far a placed piece reaches, metres. */
+  readonly reachOf: (id: string, instance: SceneryInstance) => number;
 }
 
 export interface RouteGround {
@@ -45,6 +59,8 @@ export interface RouteGround {
   readonly props: ReadonlyArray<{ readonly id: string; readonly prop: GroundProp }>;
   /** The kit pieces, less the plants and fences that stood on a way. */
   readonly groups: SceneryGlbGroup[];
+  /** The land, worked level where something is laid. */
+  readonly terrain: Terrain | null;
 }
 
 /** What each bank's edge is built of and used for, where the map tells. */
@@ -67,30 +83,47 @@ export function* routeGroundSteps(input: RouteGroundInput): Steps<RouteGround | 
   const trails = options.fieldTrails === true;
   const furniture = options.wayFurniture === true;
   if (!(grounds || ways || trails) || lengthM <= 0) return null;
-  const { patches, props } = yield* groundPlanSteps({
+  const { land } = input;
+  // A house on a cliff's face is not drawn, so with `terrain-ways` nothing is laid round it either.
+  const { drawn, onRock } = land?.level ? offTheRock(groups, land) : { drawn: groups, onRock: [] };
+  const plan = yield* groundPlanSteps({
     course: input.course,
     lengthM,
     halfWidthAt: input.halfWidthAt,
     landSide: input.landSide,
     houses: [
-      ...housesOfSpecs(input.buildings),
-      ...housesOfModels(groups.flatMap((g) => g.instances.map((i) => ({ id: g.id, x: i.position[0], z: i.position[2], rotationY: i.rotationY, scale: i.scale / input.assetScale })))),
+      ...withoutHousesAt(housesOfSpecs(input.buildings), onRock),
+      ...housesOfModels(drawn.flatMap((g) => g.instances.map((i) => ({ id: g.id, x: i.position[0], z: i.position[2], rotationY: i.rotationY, scale: i.scale / input.assetScale })))),
     ],
     ways: laidWays,
     streets: options.regionalStreets === true ? streets : undefined,
     crossings: input.crossingsM,
+    groundAt: land?.terrain.groundHeightAt,
+    levelledAt: land?.level ? workedAt(land.terrain.field, land.level) : undefined,
     bankAt: bankOf(input.waterfronts, lengthM),
     options: { grounds, ways, trails, furniture },
   });
   yield;
+  const { props } = plan;
+  const terrain = land?.level ? yield* gradedTerrainSteps(land.terrain, { ...plan.level, edges: gardenEdges(groups, input.assetScale) }, land.level) : land?.terrain ?? null;
+  const patches = terrain && land?.level ? laidLevel(plan, terrain.groundHeightAt) : plan.patches;
   const look = { lamps: options.regionalLamps === true ? streets : undefined, cars: options.regionalCars === true ? streets.cars : undefined };
   return {
     patches,
+    terrain,
     // The terraces belong to the houses' grounds, the rest is `way-furniture`.
     props: props.filter((p) => (isTerrace(p) ? grounds : furniture)).map((prop) => ({ id: propModel(prop, look), prop })),
     groups: patches.length > 0 ? clearedOf(groups, patches, furniture ? props : []) : groups,
   };
 }
+
+/** The pieces but the houses' that stand on a cliff's face, and where those houses are. */
+const offTheRock = (groups: SceneryGlbGroup[], { terrain, reachOf }: RouteLand): { drawn: SceneryGlbGroup[]; onRock: (readonly [number, number])[] } => {
+  const drawn = offCliffs(groups, terrain.cliffs, reachOf);
+  const onRock = drawn === groups ? [] : groups.flatMap((g, k) =>
+    g.id.startsWith('d-osm-') ? g.instances.filter((i) => !drawn[k]?.instances.includes(i)).map((i) => [i.position[0], i.position[2]] as const) : []);
+  return { drawn, onRock };
+};
 
 /** Nothing grows through a path or a car park, and the verge beside one is mown in places. */
 const clearedOf = (groups: SceneryGlbGroup[], patches: readonly GroundPatch[], props: readonly GroundProp[]): SceneryGlbGroup[] => {

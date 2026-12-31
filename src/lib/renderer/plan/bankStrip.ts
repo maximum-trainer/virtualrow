@@ -124,6 +124,11 @@ export interface BuildBankStripsOptions {
    * none.
    */
   basins?: TerminusBasins | null;
+  /**
+   * `terrain-heightmap` — the height of the land beyond at (x, z), which the
+   * strip's outer edge takes so the two meet; null where there is none.
+   */
+  outerHeightAt?: ((x: number, z: number) => number | null) | undefined;
 }
 
 /** Steps round each basin's half-ring; matches the water disc's rim. */
@@ -214,6 +219,12 @@ export const buildBankStrips = (
   // dropped from the index list, so no grass is drawn (or cast into the
   // shadow maps) over another leg's water.
   let droppedTriangles = 0;
+  /** The outer edge's vertex `v`, moved to the height of the land beyond it. */
+  const joinOuter = (v: number, column: number, sunk: boolean): void => {
+    if (column !== columns - 1 || sunk) return;
+    const y = options.outerHeightAt?.(positions[v * 3]!, positions[v * 3 + 2]!) ?? null;
+    if (y !== null) positions[v * 3 + 1] = y;
+  };
   let written = 0;
   const emit = (i0: number, i1: number, i2: number): void => {
     if (footprint !== null) {
@@ -259,6 +270,7 @@ export const buildBankStrips = (
         positions[v * 3 + 1] = WATER_SURFACE_Y
           + (sunk ? -BANK_SUNK_METRES : lipVertex ? -lipMetres : BANK_LIFT_METRES + bankReliefAt(relief, bankWidth * cols[c]!));
         positions[v * 3 + 2] = z;
+        joinOuter(v, c, sunk);
         // (sign, shoreDistMetres): bank.wgsl mixes grass vs earth /
         // wet-shore vs lush-mid off the distance from the waterline.
         sides[v * 2] = sign;
@@ -334,6 +346,7 @@ export const buildBankStrips = (
         positions[v * 3 + 1] = WATER_SURFACE_Y
           + (sunk ? -BANK_SUNK_METRES : lipVertex ? -lipMetres : BANK_LIFT_METRES + bankReliefAt(relief, dist));
         positions[v * 3 + 2] = z;
+        joinOuter(v, c, sunk);
         sides[v * 2] = sign;
         sides[v * 2 + 1] = dist;
         if (biomes) biomes.set(sign < 0 ? rowLeft : rowRight, v * BANK_BIOME_WEIGHTS);

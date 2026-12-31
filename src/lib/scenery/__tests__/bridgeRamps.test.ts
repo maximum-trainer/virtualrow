@@ -99,6 +99,12 @@ describe('#1323 planBridgeRamps — a road bridge has ramps on both banks', () =
     }
   });
 
+  it('ends sooner where the land itself rises (terrain-heightmap)', () => {
+    const [plan] = planBridgeRamps([span({ carriage: 'road' })], { ...river(), landAt: (x) => Math.max(0, (Math.abs(x) - 30) * 0.05) }, spans());
+    expect(plan!.length).toBeLessThan(100);
+    expect(plan!.footHeight).toBeGreaterThan(3);
+  });
+
   it('runs away from the water, outward along the deck', () => {
     const right = plans.find((p) => p.side === 'right')!;
     const left = plans.find((p) => p.side === 'left')!;

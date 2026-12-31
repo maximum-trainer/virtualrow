@@ -82,6 +82,15 @@ describe('#1323 planCourseRamps', () => {
     expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
   });
 
+  it('terrain-heightmap: brings the ramps down on the terrain instead of flat land', () => {
+    // `SceneryRoute.terrain` in rideSceneTypes.
+    const terrain = { groundHeightAt: () => 4 };
+    const opts = { route: { ...route([{ progress: 0.5, kind: 'road', carriage: 'road' }]), terrain }, routeId: 'ramp-test' };
+    const raised = planCourseRamps(input({ opts: opts as never })).plans;
+    expect(raised).toHaveLength(2);
+    raised.forEach((plan, k) => expect(plan.footHeight - planCourseRamps(input()).plans[k]!.footHeight).toBeCloseTo(4, 1));
+  });
+
   it('embankment-scrub: adds the upper-slope scrub as kit instances only when asked', () => {
     const alone = planCourseRamps(input({ scrub: true })).instanceMats.get('e09-alder-scrub')!;
     expect(alone.length).toBeGreaterThan(4);

@@ -329,7 +329,9 @@ earlier note here that called it missing posts.)
 
 | Flag | What |
 |---|---|
-| `terrain-heightmap` | DEM relief for banks and hills (Copernicus 30 m where licensed; Open-Meteo 90 m today). Mostly in the engine outside the flag: the bank follows the route's elevation profile (#745, `plan/bankRelief.ts`) and the horizon hills are kit landforms placed from the #762 elevation grid (#763, `scenery/horizonRelief.ts`). Left: a true heightfield mesh for the land between, which the GLB-first rule would need to allow as a geographic strip |
+| `terrain-heightmap` | The land from the bank to 2 km as a mesh over the elevation grid: 30 m from the course's terrain file, else the live 90 m. See "Real terrain" below |
+| `terrain-cliffs` | The map's `natural=cliff` lines as breaks in that mesh, with rock faces from the kit. Needs `terrain-heightmap` |
+| `terrain-ways` | Ways on a hillside level across, houses in level yards, cut and filled into the slope. Needs `terrain-heightmap` and the ground plan (`house-grounds`, `mapped-ways`) |
 | `terrain-splat` | Splat-textured ground (grass, soil, mud, rock) with a wet band at the shoreline |
 
 **Decision needed (team):** the art direction bans textures on tier-f hills.
@@ -337,6 +339,152 @@ Splatting needs textured ground: relax the rule for the terrain path.
 (Settled for foliage only, 2026-12-25: a tier-f model may draw leaf cards
 through the card atlas, as the graduated `treeline-cards` do; any other
 texture still fails the lint, in `scenery/tier-f/` and in `backdrop/`.)
+
+#### Real terrain (`terrain-heightmap`, `terrain-cliffs`, 2026-12-29, #1663)
+
+- **One ground.** `scenery/terrain.ts` plans the field and the mesh and gives
+  `groundHeightAt(x, z)`, which buildings, trees and props stand on. On the
+  strip the bank's own height holds; the strip's outer edge takes the mesh's.
+- **Mesh.** `plan/terrainMesh.ts`: right-angled triangles, split where the
+  land bends. The allowed error grows with distance from the course and by
+  tier. It depends on the course, not the camera, so nothing changes while
+  rowing and nothing can pop.
+- **Water.** Mapped water caps the ground, so land never rises through it.
+- **Hills.** Kit landforms are left out where the mesh shows the hill. The
+  silhouettes past the data stay.
+- **Reflection.** The horizon panorama the water reflects draws the mesh too.
+- **Data.** `<id>.terrain.json` beside the landscape bundle
+  ([landscape-bundles.md](landscape-bundles.md)). With no file the 90 m grid
+  is used, and with no complete grid the scene is as before.
+- **High relief.** Where the file has a grid out to 5 km, the hills are drawn
+  that far with a haze of their own (`landAlpha`, `frame.fog.z`), and the
+  kit's silhouettes give way to them. The water keeps its 1.7 km haze.
+- **Steep shores.** Land that rises 22 to 38 % and more over its first 80 m
+  leaves the water in one line, over the bank strip and past its 8 m cap. The
+  line comes from below the surface, so it crosses it on the land's side.
+- **Slope and height.** `plan/highland.ts`: rock from 40 to 50 degrees, wood on
+  hillsides the map says nothing about, heath over the treeline (by latitude),
+  snow well above it. The reflection uses the same rule.
+- **Cliffs.** Low ground is on the right of an OSM cliff line. The height is
+  the `height` tag, else the step across the line; under 4 m there is no
+  cliff, and the kit stands up to 60 m. The wall is the hill's own: the mesh is
+  cut along the line (`scenery/cliffCut.ts`, 2 m cells from high, 4 m below)
+  and leans back 0.4 m for each metre up, as jointed rock does. So the edge is
+  the hill's line, and both ends run out into the slope. Three kit models
+  (`f55`, `f58`, `f59`), slanted beds of slabs, are let into it every 14 m, and
+  `fitFaces` fits each to the drawn ground: no slab stands over the edge, and
+  where a cliff has no wall there is no rock. Wall and models are one stone.
+  `f57-broken-rock` is what has come off them: blocks at the foot of most
+  faces, and along steep shores (`shoreRocks.ts`). Bushes stand in clumps
+  against the foot, more of them where the cliff runs low
+  (`scenery/cliffScrub.ts`), off ways, houses and water.
+- **Rock.** `scenery/rockSurface.ts` gives the kit's rock and the mesh's bare
+  slopes one stone: a photographed rock face (`scenery/rockPhoto.ts`, 425 kB,
+  loaded with the first cliff or terrain) laid on from three sides at 2.7 m
+  and 10.3 m a tile, for the breaks, cracks and grain down to 3 mm. Beds, rain
+  stains, lichen, turf on what lies flat and a dark wet foot are noise in
+  world space, so copies of a model differ and the tile does not show. The
+  models are shaded smooth and creased only at real edges (`CREASED` in the
+  scenery kit). Both have an HQ rung (from high, inside 40 m). At 4K on ultra,
+  course 14, the photo in place of the computed cracks and grain: 16.6 to
+  15.4 ms at the shore blocks, 14.2 to 13.4 ms by a cliff.
+- **No holes.** Land below the water's surface fades with the water's own
+  haze instead of being cut away: where the map has water the scene does not
+  draw, the sky showed through.
+- **Slopes.** A building stands level at its middle; `f56-foundation` fills the
+  gap under its downhill side (`scenery/foundations.ts`).
+- **Ways and yards** (`terrain-ways`, 2026-12-31). `scenery/gradedGround.ts`
+  works the ground level across each way, drive and car park, which still climb
+  along their line, and round each house at the height of its floor. Grass
+  banks take it back to the hill. No more than 3 m is dug or filled: a large
+  hall on a steep hill keeps its foundation wall. Where outlines overlap, the
+  smaller house has its own height. The mesh's cells there are drawn finer (2 m
+  from high, 4 m below; `FineCells`), and squares of them that are flat and
+  evenly lit are drawn as one (`plan/fineCells.ts`); past 60 m on high 4 m is
+  enough. They come in blocks of 128 m, left out when out of view. In view that
+  is 42k triangles where an even grid had 283k. So there is one ground and
+  `groundHeightAt` includes it. Flat land gets no triangle more. What is laid
+  round a house because it is there (paving, beds) is left out at the sides
+  that stay steeper than 0.3 m a metre, and all of it where the house itself
+  is dropped for standing on a cliff. Rock faces,
+  the first 2 m by the water and the bank strip on gentle shores stay as they
+  are, as does what lies far off (80 m past the strip on basic, 320 m on ultra).
+- **Far hills.** Models fade out with the ground at 1.7 km. Left standing they
+  hung in the sky, whose drawn colour they do not match up a hillside.
+
+**Measured** on course 14, the hilliest with cliffs, both flags against none
+(GPU p50, measured alone; triangles without shadows):
+
+| Tier | GPU ms | Triangles | Draws, shadows aside |
+|---|---|---|---|
+| basic | 0.81 to 1.05 | 99k to 100k | 101 to 101 |
+| low | 0.88 to 1.07 | 181k to 177k | 137 to 140 |
+| medium | 1.21 to 1.59 | unchanged within 1k | 343 to 352 |
+| high | 3.16 to 4.02 | 961k to 956k | 549 to 565 |
+| extra-high | 3.17 to 3.74 | 535k to 501k | 481 to 477 |
+| ultra | 3.36 to 4.30 | 562k to 567k | 455 to 465 |
+
+These counts are the kit's alone: until 2026-12-31 the frame's triangles left the
+land mesh out. It is now a group of its own (`land` in the render stats) and
+counts towards the budget. On high, course 14, with shadows and land:
+
+| View | No terrain | All three flags | Of that, land |
+|---|---|---|---|
+| bank, golden | 1,125k | 1,153k | 42k |
+| bridge, midday | 1,292k | 1,351k | 63k |
+| side, overcast | 780k | 764k | 18k |
+| high water, dawn | 684k | 708k | 29k |
+
+The bridge view is over high's 1.2M without the terrain as well: trees, houses
+and meadows, no single one of them large. Low and medium draw 4k to 5k of land.
+
+`terrain-ways` on top of both, course 14: no change on basic to medium in these
+shots, +0.21 ms on high (8k triangles), +0.17 ms on extra-high and ultra.
+Course 237: within 0.1 ms on every tier. The layout takes 0.3 to 0.4 s longer,
+in steps of mostly under 15 ms, the longest about 60 ms.
+
+`terrain-cliffs` as rebuilt on 2026-12-31, course 14, against the other two
+flags alone: no change on basic to medium, +0.37 ms on high (9k triangles),
++0.28 ms on extra-high, +0.37 ms on ultra. Over a 90 s row
+with all three flags the p95 is 16.8 ms from basic to extra-high, as without
+them; the longest stall is 30 ms, on medium (one round).
+
+| Asphalt tilted sideways by over 8 % | without | with |
+|---|---|---|
+| course 14 | 40 % | 4 % |
+| course 13 | 52 % | 8 % |
+| course 237 | 42 % | 4 % |
+| course 1 | 40 % | 3 % |
+
+Unpaved ways still tilt in places (37 % of course 14's gravel): by the cliffs
+and at the water's edge the ground is left alone.
+
+On Loch Ness (course 180, 512 m of relief, shown to 5 km), measured alone, with
+the budget for each tier (`RENDER_BUDGET`):
+
+| Tier | GPU ms (budget) | Triangles with shadows (budget) | Draws, shadows aside (budget) |
+|---|---|---|---|
+| basic | 0.84 to 1.22 (6) | 16k to 16k (400k) | 87 to 85 (450) |
+| low | 0.81 to 1.11 (9) | 131k to 54k (500k) | 99 to 87 (600) |
+| medium | 1.35 to 1.76 (12) | 171k to 165k (600k) | 300 to 298 (800) |
+| high | 2.22 to 2.90 (18) | 530k to 524k (1.2M) | 326 to 309 (900) |
+| extra-high | 2.56 to 3.45 (24) | 862k to 830k (2M) | 299 to 292 (1,100) |
+| ultra | 2.88 to 3.61 (33) | 888k to 843k (3.5M) | 356 to 346 (1,600) |
+
+90 s rows pass the pacing budget on every tier. Course 14, basic to extra-high:
+p95 16.8 ms, longest stall 22 ms. Loch Ness, basic to ultra: p95 16.8 ms,
+longest stall 36 ms (ultra with other load on the machine). The layout takes
+40-200 ms longer on course 14, and about a second on the 33 km of Loch Ness, in
+steps of mostly under 100 ms.
+
+Flags off, the frame is as before on all 23 lab shots, at the low, medium
+and high tiers: 21 match a frame of the branch point with no pixel more than 8/255 off, two
+differ in 0.03 % of the pixels or less. A frozen shot settles in one of several
+anti-aliasing phases, up to 5.9 % apart, so compare against several renders.
+
+Not done: cliffs within 15 m of the shore are skipped, since the bank strip
+draws the water's edge. Imported routes stay at 2 km: their live source has a
+point limit.
 
 ### Phase 4: Water edge, 2–3 weeks
 
