@@ -114,6 +114,33 @@ describe('#1714 AC9: the push against a mocked Logbook', () => {
     expect(bodies[1]).not.toHaveProperty('heart_rate');
   });
 
+  // 2026-12-31: a 4.3 km row came back "too-large" (413). Whatever refuses the
+  // size, the row still reaches the Logbook as a summary.
+  it('falls back to the summary when the detail is refused as too large (413)', async () => {
+    const bodies: unknown[] = [];
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return bodies.length === 1
+        ? new Response(JSON.stringify({ error: 'too-large' }), { status: 413 })
+        : new Response(JSON.stringify({ data: { id: 11 } }), { status: 201 });
+    });
+    const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
+    const result = await svc.push(makeSession({ heartRateAvg: 140, calories: 20 }), 'token');
+    expect(result).toMatchObject({ status: 'ok', resultId: 11 });
+    expect(bodies[1]).not.toHaveProperty('stroke_data');
+  });
+
+  it('a 50 km row with every stroke fits under the Worker limit (2 MB)', () => {
+    const strokes = Array.from({ length: 6_000 }, (_, i) => ({
+      count: i + 1, t: 14_400 * (i / 6_000), d: 50_000 * (i / 6_000), spm: 24, pace: 144, heartRate: 150, power: 120,
+      driveLength: 1.4, driveTime: 0.8, recoveryTime: 1.7, strokeDistance: 8.3, peakForce: 500, averageForce: 300,
+    }));
+    const session = { ...makeSession({ heartRateAvg: 150, calories: 3_000 }), strokes };
+    const body = JSON.stringify(buildC2Payload(session, new Date()));
+    expect(body).toContain('stroke_data');
+    expect(new TextEncoder().encode(body).byteLength).toBeLessThan(2 * 1024 * 1024);
+  });
+
   it('posts once when the Logbook takes the detail', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 3 } }), { status: 201 }));
     const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
