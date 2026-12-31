@@ -7,12 +7,14 @@ import { boxIndex, type Box, type BoxIndex, type GroundPatch, type Point } from 
 import { nearestAlongCourse } from '../horizonRelief';
 import { cellHash } from '../seededRandom';
 import { courseFrame } from './geometry';
-import type { GroundHouse, GroundPlanInput, GroundProp, Roll, Side } from './types';
+import type { GroundHeight, GroundHouse, GroundPlanInput, GroundProp, Roll, Side } from './types';
 
 /** Ground this near the water is bank, not garden: nothing is laid on it but a path to the water, metres. */
 export const BANK_CLEAR_M = 2.4;
 /** A drive is no longer than this; past it the home is given a lane instead, metres. */
 export const DRIVE_MAX_M = 60;
+/** An invented drive or lane climbs no steeper than this, metres a metre. */
+export const DRIVE_SLOPE_MAX = 0.3;
 
 /** A stretch of way to furnish. */
 export interface Walk {
@@ -47,7 +49,9 @@ export interface GroundSite {
   readonly onLand: (side: Side) => boolean;
   readonly roll: Roll;
   readonly houseIndex: BoxIndex<GroundHouse>;
-  /** Whether a straight way `half` wide from a to b is clear of every house but `own`, and of the water. */
+  /** The ground's steepness, metres a metre; 0 on flat land. */
+  readonly slopeAt: (x: number, z: number) => number;
+  /** Whether a straight way `half` wide from a to b is clear of every house but `own`, of the water, and of steep ground. */
   readonly clear: (a: Point, b: Point, half: number, own?: GroundHouse) => boolean;
   readonly segments: BoxIndex<WaySegment>;
   readonly addSegment: (a: Point, b: Point, drivable: boolean) => void;
@@ -57,7 +61,16 @@ export interface GroundSite {
   readonly addLot: (lot: Box) => void;
   readonly patches: GroundPatch[];
   readonly props: GroundProp[];
+  /** What is laid round a house, level with its floor and not a way, with the house. */
+  readonly inYard: Map<GroundPatch, Box>;
+  /** The terrace each house has room for. */
+  readonly decks: Map<GroundHouse, Box>;
 }
+
+/** The ground's steepness at (x, z), metres a metre, over four metres. */
+const slopeOf = (groundAt: GroundHeight | undefined) => (x: number, z: number): number =>
+  groundAt ? Math.hypot(groundAt(x + 2, z) - groundAt(x - 2, z), groundAt(x, z + 2) - groundAt(x, z - 2)) / 4 : 0;
+
 
 export const groundSite = (input: GroundPlanInput): GroundSite => {
   const { course, halfWidthAt, landSide } = input;
@@ -65,6 +78,7 @@ export const groundSite = (input: GroundPlanInput): GroundSite => {
     const near = nearestAlongCourse(course, x, z);
     return { ...near, fromWater: near.distance - halfWidthAt(near.along, near.side) };
   };
+  const slopeAt = slopeOf(input.groundAt);
   const houseIndex = boxIndex<GroundHouse>();
   for (const h of input.houses) houseIndex.add(h, h);
   const segments = boxIndex<WaySegment>();
@@ -77,12 +91,13 @@ export const groundSite = (input: GroundPlanInput): GroundSite => {
     onLand: (side) => landSide === undefined || side === landSide,
     roll: (x, z, salt) => cellHash(Math.round(x * 2), Math.round(z * 2), salt),
     houseIndex,
+    slopeAt,
     clear: (a, b, half, own) => {
       const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
       for (let k = 0; k <= steps; k += 1) {
         const x = a[0] + ((b[0] - a[0]) * k) / steps;
         const z = a[1] + ((b[1] - a[1]) * k) / steps;
-        if (houseIndex.hit(x, z, half + 0.3, own) || shoreOf(x, z).fromWater < BANK_CLEAR_M) return false;
+        if (houseIndex.hit(x, z, half + 0.3, own) || shoreOf(x, z).fromWater < BANK_CLEAR_M || slopeAt(x, z) > DRIVE_SLOPE_MAX) return false;
       }
       return true;
     },
@@ -98,5 +113,7 @@ export const groundSite = (input: GroundPlanInput): GroundSite => {
     },
     patches: [],
     props: [],
+    inYard: new Map(),
+    decks: new Map(),
   };
 };

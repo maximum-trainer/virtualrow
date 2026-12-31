@@ -262,6 +262,7 @@ export const createRideScene = async (
   const routeLandSide = isSceneryRoute(opts.route) ? opts.route.landSide : undefined;
   // #745 FR1 — the route's land relief; the bank strips climb to it.
   const routeRelief = isSceneryRoute(opts.route) ? opts.route.reliefForProgress : undefined;
+  const terrain = isSceneryRoute(opts.route) ? opts.route.terrain : undefined;
   // #742 VP-22 FR2 — the water and bank strips close the gap between legs
   // that run beside each other. Fleet lanes and course furniture keep the
   // measured shores (`waterEdgesForProgress`).
@@ -473,6 +474,7 @@ export const createRideScene = async (
     ...sceneryLoaderFeatures(opts.graphicsFeatures, currentAppearance.figure),
     look: currentAppearance.look,
     tier: opts.tier,
+    onTerrain: !!terrain,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
@@ -508,6 +510,7 @@ export const createRideScene = async (
     bankFootprint,
     bankLandSide: routeLandSide,
     bankReliefForProgress: routeRelief,
+    bankOuterHeightAt: terrain?.meshHeightAt,
     // #591-fu P1c: tier-gated flora + GLB-scenery shadow casters. Each
     // input stays null below medium so the depth stage adds nothing on
     // basic/low; at medium+ the stage picks up every solid-flora pool
@@ -557,6 +560,7 @@ export const createRideScene = async (
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     ...(isSceneryRoute(opts.route) ? { groundPatches: opts.route.groundPatches, streetStyle: opts.route.streetStyle, groundPaint: tierCaps.leanPasses ? 'plain' : 'full' } : {}),
+    terrain: terrain?.mesh,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
     ...(isSceneryRoute(opts.route) && opts.route.landCover ? { landCover: opts.route.landCover } : {}),
     // #745 FR2 — a shore round each drawn lake, open where the ribbon runs out.
@@ -719,7 +723,7 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
-    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }, opts.graphicsFeatures?.['water-spectrum'] === true, opts.testMode ? { maxShoreFieldSize: TEST_SHORE_FIELD_SIZE } : {}),
+    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass, terrain: terrain ? bankPassPending.then((bank) => bank.terrain) : undefined }, opts.graphicsFeatures?.['water-spectrum'] === true, opts.testMode ? { maxShoreFieldSize: TEST_SHORE_FIELD_SIZE } : {}),
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, ...postFxFeatures(opts.graphicsFeatures) })
       .then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
@@ -750,7 +754,7 @@ export const createRideScene = async (
   // unchanged.
   const gpuTimer = createGpuFrameTimer(device);
   const graph: FrameGraph = createFrameGraph(passes, gpuTimer);
-  stats.bind({ graph, gpuTimer, boatPass, sceneryMeshPass });
+  stats.bind({ graph, gpuTimer, boatPass, bankPass, sceneryMeshPass });
 
   uniforms.bind({ postFx, sceneryMeshPass, shadowStage });
   applyLighting(conditionsToFrameLighting(opts.conditions));

@@ -101,6 +101,10 @@ export interface ElevationGrid {
   heights: Float32Array;
   /** False while some points inside the buffer are still unfetched (FR3d). */
   complete: boolean;
+  /** `terrain-heightmap` — a finer grid of the same heights near the course. */
+  near?: ElevationGrid | undefined;
+  /** `terrain-heightmap` — a coarser grid of the same heights reaching further out, on a high-relief course. */
+  outer?: ElevationGrid | undefined;
 }
 
 export type LandCoverKind =
@@ -123,6 +127,8 @@ export type LandCoverKind =
   | 'beach'
   | 'sand'
   | 'coastline'
+  /** `terrain-cliffs` — low ground on the line's right. */
+  | 'cliff'
   /** Mown grass under scattered trees: `leisure=park|garden`. */
   | 'park'
   /** `landuse=cemetery`, `amenity=grave_yard`. */
@@ -138,6 +144,8 @@ export interface LandCoverFeature {
   points: ScenePoint[];
   /** OSM `leaf_type` on a wood (#764 FR5): which kit trees stand in it. */
   leafType?: LeafType | undefined;
+  /** A cliff's mapped `height`, metres. */
+  heightM?: number | undefined;
 }
 
 export type LeafType = 'broadleaved' | 'needleleaved' | 'mixed';
@@ -193,6 +201,10 @@ export interface Landscape {
   elevation: LandscapeLayer<ElevationGrid>;
   landCover: LandscapeLayer<LandCoverFeature[]>;
   built: LandscapeLayer<BuiltForm>;
+  /** `terrain-heightmap` — the course's own terrain file (GLO-30, `terrainGrid.ts`), used instead of `elevation`. */
+  terrain?: ElevationGrid | undefined;
+  /** `terrain-cliffs` — that file's cliffs, used instead of the land cover's. */
+  cliffs?: LandCoverFeature[] | undefined;
 }
 
 /** FR9 — what `window.__ROWER3D_LANDSCAPE` carries. */
@@ -230,6 +242,9 @@ export const reoriginLandscape = (landscape: Landscape, origin: Coordinate): Lan
   return {
     ...landscape,
     origin,
+    // Laid out from its file again (`terrainElevation`), which knows its place exactly.
+    terrain: undefined,
+    cliffs: undefined,
     elevation: elevation.data ? { ...elevation, data: { ...elevation.data, originX: elevation.data.originX + dx, originZ: elevation.data.originZ + dz } } : elevation,
     landCover: landCover.data ? { ...landCover, data: landCover.data.map((f) => ({ ...f, points: move(f.points) })) } : landCover,
     built: built.data
@@ -287,6 +302,9 @@ export const landscapeKey = (frame: RouteFrame | null): string => {
 
 // ── land cover (FR4) ──────────────────────────────────────────────────────
 
+/** A cliff's rock stands on its line, which is kept closer than a wood's edge, metres. */
+const CLIFF_TOLERANCE_M = 4;
+
 const NATURAL_COVER = new Set<LandCoverKind>([
   'wood',
   'tree_row',
@@ -309,7 +327,7 @@ const LANDUSE_COVER = new Set<LandCoverKind>([
   'commercial',
   'retail',
 ]);
-const LINE_COVER = new Set<LandCoverKind>(['tree_row', 'hedge', 'coastline']);
+const LINE_COVER = new Set<LandCoverKind>(['tree_row', 'hedge', 'coastline', 'cliff']);
 
 /** FR4 — the land-cover kind an element's tags give, or null. */
 export const landCoverKindOf = (tags: Record<string, string> | undefined): LandCoverKind | null => {
@@ -321,7 +339,8 @@ export const landCoverKindOf = (tags: Record<string, string> | undefined): LandC
   if (tags['barrier'] === 'hedge') return 'hedge';
   if (tags['landuse'] === 'cemetery' || tags['amenity'] === 'grave_yard') return 'cemetery';
   if (tags['leisure'] === 'park' || tags['leisure'] === 'garden') return 'park';
-  return null;
+  // Last: a cliff along a wood or a hedge is still that wood or hedge.
+  return natural === 'cliff' ? 'cliff' : null;
 };
 
 /** The kinds a park answer adds: open green land with scattered trees. */
@@ -344,7 +363,7 @@ const withBundleParkland = (
   return parks.length === 0 ? landCover : [...landCover, ...landCoverFromElements(parks, origin)];
 };
 
-const NATURAL_PATTERN = [...NATURAL_COVER].join('|');
+const NATURAL_PATTERN = [...NATURAL_COVER, 'cliff'].join('|');
 const LANDUSE_PATTERN = [...LANDUSE_COVER].join('|');
 
 /** FR4 — one Overpass query for the land cover within `LANDSCAPE_REACH_M`. */
@@ -382,20 +401,28 @@ const toScene = (coordinates: Coordinate[], origin: Coordinate): ScenePoint[] =>
 const isClosedRing = (ring: Coordinate[]) =>
   ring.length >= 4 && ring[0]!.lat === ring[ring.length - 1]!.lat && ring[0]!.lng === ring[ring.length - 1]!.lng;
 
+/** A cliff's mapped height: "25" or "25 m". Feet and ranges are left to the elevation data. */
+export const cliffHeightOf = (tags: Record<string, string> | undefined): number | undefined => {
+  const height = Number(/^\s*(\d+(?:\.\d+)?)\s*m?\s*$/.exec(tags?.['height'] ?? '')?.[1]);
+  return height > 0 ? height : undefined;
+};
+
 /** FR4 — typed polygons and lines in scene XZ, simplified to 20 m. */
 export const landCoverFromElements = (elements: OverpassElement[], origin: Coordinate): LandCoverFeature[] => {
   const out: LandCoverFeature[] = [];
   let leafType: LeafType | undefined;
+  let heightM: number | undefined;
   const push = (kind: LandCoverKind, shape: 'polygon' | 'line', coordinates: Coordinate[]) => {
-    const simplified = simplifyCoordinates(coordinates, LAND_COVER_TOLERANCE_M);
+    const simplified = simplifyCoordinates(coordinates, kind === 'cliff' ? CLIFF_TOLERANCE_M : LAND_COVER_TOLERANCE_M);
     if (shape === 'polygon' && simplified.length < 4) return;
     if (shape === 'line' && simplified.length < 2) return;
-    out.push({ kind, shape, points: toScene(simplified, origin), ...(leafType ? { leafType } : {}) });
+    out.push({ kind, shape, points: toScene(simplified, origin), ...(leafType ? { leafType } : {}), ...(heightM === undefined ? {} : { heightM }) });
   };
   for (const element of elements) {
     const kind = landCoverKindOf(element.tags);
     if (!kind) continue;
     const leaf = element.tags?.['leaf_type'];
+    heightM = kind === 'cliff' ? cliffHeightOf(element.tags) : undefined;
     leafType = leaf && LEAF_TYPES.has(leaf) ? (leaf as LeafType) : undefined;
     if (element.type === 'way') {
       const coordinates = toCoordinates(element.geometry);
@@ -573,7 +600,7 @@ export const waterSamplesFor = (frame: RouteFrame): Coordinate[] => {
 };
 
 /** The median of each sample and its two neighbours either side, NaN skipped. */
-const smoothWaterLevels = (levels: Float32Array): Float32Array => {
+export const smoothWaterLevels = (levels: Float32Array): Float32Array => {
   const out = new Float32Array(levels.length);
   for (let i = 0; i < levels.length; i += 1) {
     const window: number[] = [];
@@ -1150,6 +1177,9 @@ export const offlineLandscapeService = {
 /** FR10 — the offline stub when the page is under test, else the real service. */
 export const pickLandscapeService = (testing: boolean) => (testing ? offlineLandscapeService : landscapeService);
 
+const GLO30_CREDIT = 'Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the EU and ESA';
+const GLO90_CREDIT = 'Elevation: Copernicus DEM GLO-90 © ESA / EU, via Open-Meteo';
+
 /** FR8 — the credits a landscape needs on screen: none while nothing is in use. */
 export const landscapeAttribution = (landscape: Landscape | null | undefined): string[] => {
   if (!landscape) return [];
@@ -1157,8 +1187,10 @@ export const landscapeAttribution = (landscape: Landscape | null | undefined): s
   if (landscape.landCover.source !== 'unavailable' || landscape.built.source !== 'unavailable') {
     credits.push('© OpenStreetMap contributors');
   }
-  if (landscape.elevation.source !== 'unavailable') {
-    credits.push('Elevation: Copernicus DEM GLO-90 © ESA / EU, via Open-Meteo');
+  if (landscape.terrain) {
+    credits.push(GLO30_CREDIT);
+  } else if (landscape.elevation.source !== 'unavailable') {
+    credits.push(GLO90_CREDIT);
   }
   return credits;
 };
@@ -1166,7 +1198,8 @@ export const landscapeAttribution = (landscape: Landscape | null | undefined): s
 /** #1524 (UX-16) FR4 — the full credits, as the gear panel lists them. */
 export const LANDSCAPE_CREDITS_FULL: readonly string[] = [
   '© OpenStreetMap contributors',
-  'Elevation: Copernicus DEM GLO-90 © ESA / EU, via Open-Meteo',
+  GLO30_CREDIT,
+  GLO90_CREDIT,
 ];
 
 /**

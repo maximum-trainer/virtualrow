@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import rawManifest from '../../public/assets/scenery/manifest.json';
 import type { SceneryManifest, SceneryManifestEntry } from '../lib/utils/sceneryManifest';
+import { CLIFF_ROCK_MODELS } from '../lib/scenery/cliffs';
 import { HERO_HQ_IDS } from '../lib/scenery/heroHqIds';
 
 // #890 NFR3/AC7, AC11 and #891 AC2-AC4: the kit's shape, size caps and licences
@@ -168,7 +169,7 @@ describe('asset licences (#890 AC11, #891 AC3)', () => {
 });
 
 /** The JSON chunk of a GLB: what a primitive carries is listed there even when the buffers are meshopt-compressed. */
-const glbJson = (file: string): { meshes?: { primitives: { attributes: Record<string, number>; indices?: number }[] }[] } => {
+const glbJson = (file: string): { meshes?: { primitives: { attributes: Record<string, number>; indices?: number }[] }[]; accessors?: { count: number }[] } => {
   const bytes = fs.readFileSync(path.join(PUBLIC, file));
   const length = bytes.readUInt32LE(12);
   return JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
@@ -232,5 +233,20 @@ describe('HQ near-rung detail', () => {
       }))
       .filter(({ primitives }) => primitives > 16);
     expect(fragmented).toEqual([]);
+  });
+});
+
+// `terrain-cliffs` — worn stone, not folded card: neighbouring faces share
+// their corners, so the light runs over them, and only real edges are creased.
+describe('the cliffs\' rock is shaded smooth', () => {
+  it.each([...CLIFF_ROCK_MODELS])('%s, on every rung', (id) => {
+    const model = manifest.models[id]!;
+    for (const file of [model.path, model.lod0_hq!.path, model.lod1!.path]) {
+      const { meshes = [], accessors = [] } = glbJson(file);
+      const parts = meshes.flatMap((mesh) => mesh.primitives);
+      const count = (of: (part: (typeof parts)[number]) => number | undefined): number => parts.reduce((sum, part) => sum + accessors[of(part)!]!.count, 0);
+      // Three corners a triangle would be flat all over.
+      expect(count((part) => part.attributes['POSITION']) / (count((part) => part.indices) / 3), file).toBeLessThan(2.2);
+    }
   });
 });

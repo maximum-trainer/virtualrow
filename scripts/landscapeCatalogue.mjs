@@ -42,11 +42,11 @@ export const missingBundles = (catalogue, bundleIds, reports = []) => {
   return missing;
 };
 
-/** FR3 — `<id>.json` and its `<id>.c<k>.json` chunks for every id no longer in the catalogue. */
+/** FR3 — `<id>.json`, its `<id>.c<k>.json` chunks and its `<id>.terrain.json` for every id no longer in the catalogue. */
 export const prunableFiles = (fileNames, catalogue) => {
   const keep = new Set(catalogue);
   return fileNames.filter((name) => {
-    const match = /^([^.]+)(?:\.c\d+)?\.json$/.exec(name);
+    const match = /^([^.]+)(?:\.c\d+|\.terrain)?\.json$/.exec(name);
     return match !== null && match[1] !== 'index' && !keep.has(match[1]);
   });
 };

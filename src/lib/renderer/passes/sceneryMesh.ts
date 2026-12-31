@@ -15,6 +15,7 @@ import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { KIT_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
 import { REGIONAL_MULTIPLIER_WGSL } from '../../scenery/regionalBuildings';
 import { KIT_WEATHERING_WGSL } from '../../scenery/kitWeathering';
+import { ROCK_SURFACE_WGSL } from '../../scenery/rockSurface';
 import { SEASONAL_GROUND_WGSL, VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
 import type { ShadowResources } from './bank';
@@ -616,7 +617,9 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   // `kit-ground-season` — the kit grass takes the bank's seasonal ground tint.
   `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n` +
   // `winter-bare` — fewer winter leaf cells near the camera, darkened to twigs.
-  `const WINTER_BARE: bool = ${graphics?.['winter-bare'] === true};\n`;
+  `const WINTER_BARE: bool = ${graphics?.['winter-bare'] === true};\n` +
+  // `terrain-cliffs` — the kit's rock takes the rock surface (`rockSurface.ts`).
+  `const ROCK_SURFACE: bool = ${graphics?.['terrain-cliffs'] === true};\n`;
 
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
 export const SCENERY_SHADOW_GROUP = 2 as const;
@@ -674,7 +677,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + ROCK_SURFACE_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
   });
   const { pipeline, cutoutPipeline, cardsLitPipeline, translucentPipeline } = await createSceneryMeshPipelines(
     device,

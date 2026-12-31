@@ -115,6 +115,13 @@ fn gougeMarks(uv: vec2<f32>) -> vec3<f32> {
   }
   return vec3<f32>(2.0 * GOUGE_DEPTH_M * best / GOUGE_M, clamp(dot(best, best) * 1.8, 0.0, 1.0));
 }
+// Turf on the rock as the bank's ground beside it in the sun and, by the second
+// number, in the shade; it holds up to the slope of the third. Then the kit's
+// CLIFF where stone shows through; both linear.
+const ROCK_TURF: vec3<f32> = vec3<f32>(0.042, 0.135, 0.02);
+const ROCK_TURF_SHADOW: f32 = 0.65;
+const ROCK_TURF_UP: f32 = 0.5;
+const ROCK_STONE: vec3<f32> = vec3<f32>(0.254, 0.223, 0.168);
 const LAMP_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.82, 0.5);
 const LAMP_GLOW: f32 = 1.6;
 // The dusk glow by room: the cell size, metres, and the share lit.
@@ -391,6 +398,25 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
       albedo = albedo * unpackRegionalMul(lane);
     }
   }
+  // `terrain-cliffs` — a rock face or fallen blocks (paint.w below 0): the
+  // photographed stone, its beds, stains and lichen, and turf where the model
+  // has it and it lies flat, which then takes the grass detail and season below.
+  let rock = ROCK_SURFACE && paint.w < -0.5;
+  var rockBump = vec3<f32>(0.0);
+  var turfed = false;
+  if (rock) {
+    let side = normalize(in.worldNormal);
+    let photo = rockPhoto(albedoTex, albedoSampler, in.worldPos, side, dWx, dWy);
+    let surface = rockSurface(in.worldPos, side.y, max(length(dWx), length(dWy)), photo);
+    turfed = isKitGrass(in.color.rgb) && side.y > ROCK_TURF_UP;
+    if (turfed) {
+      albedo = ROCK_TURF * (0.65 + 0.4 * rkNoise(in.worldPos / 2.3).x + 0.3 * rkNoise(in.worldPos / 0.4).x);
+    } else {
+      // The kit's turf too, where it is steep: the edge of a cliff is stone.
+      albedo = select(albedo, ROCK_STONE, isKitGrass(in.color.rgb)) * surface.tone;
+      rockBump = surface.bump;
+    }
+  }
   // Ground stands still: a green shirt, deck or rigger moves, and is no grass.
   let kitGround = meshParams.motion.w < 0.5 && !leaf && paint.x < 0.5 && paint.w < 0.5;
   // `bank-detail` — plain green kit ground (a ramp embankment, a sedge mat)
@@ -474,6 +500,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let slope = dot(gouge.xy, uvDx / atlasTexels) * r1 + dot(gouge.xy, uvDy / atlasTexels) * r2;
     n = normalize(abs(det) * n - sign(det) * slope);
   }
+  if (rock) {
+    n = rockNormal(n, rockBump);
+  }
   // Hemisphere ambient (sky above, ground below) + half-lambert for the
   // sun: the old `0.35 + 0.65*diffuse` had no sky/ground bias, so GLB
   // kit trees and buildings read as uniformly flat and foliage lost its
@@ -515,6 +544,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let side = 1.0 - abs(n.y);
     ambientLit = ambient * lighting.ambient.rgb * mix(vec3<f32>(1.0), clamp(hue, vec3<f32>(0.6), vec3<f32>(1.6)), 0.45 * side);
   }
+  if (turfed) { sunVis = mix(1.0, sunVis, ROCK_TURF_SHADOW); }
   let leafShade = foliageShade(n.y, halfLambert, sunVis) * select(vec3<f32>(1.0), mix(lighting.ambient.rgb, sunTint, halfLambert * sunVis), SKY_IBL);
   let shade = select(ambientLit + halfLambert * halfLambert * 0.75 * sunVis * sunTint, leafShade, leaf) * aoMul;
   let inst = instances[in.instance];
@@ -671,6 +701,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let land = toSky * vec3<f32>(0.62, 0.68, 0.78) * (0.85 + 0.3 * halfLambert);
     return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x * cardCoverage);
   }
-  let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));
+  let hazed = mix(toSky, fogged, landAlpha(in.worldDist, frame.fog.z));
   return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x * cardCoverage);
 }

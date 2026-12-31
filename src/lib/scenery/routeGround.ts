@@ -6,8 +6,9 @@
 import type { StreetStyle } from './streetStyles';
 import { cellHash } from './seededRandom';
 import { buildingKitKeyForSpec, type BuildingSpec } from './buildingKit';
-import { patchBox, boxIndex, type GroundPatch } from './groundPatches';
-import type { GroundHouse, GroundProp, HouseUse } from './ground/types';
+import { GARDEN_TILE_M } from './gardenBoundaries';
+import { boxPatch, patchBox, boxIndex, type Box, type GroundPatch } from './groundPatches';
+import type { GroundHeight, GroundHouse, GroundPlan, GroundProp, HouseUse } from './ground/types';
 import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
 
 /** A kit instance as the route lists it: `scale` in metres per metre of model. */
@@ -62,6 +63,60 @@ export const housesOfModels = (models: readonly PlacedModel[]): GroundHouse[] =>
     const cz = fp.centreZ * m.scale;
     // The model's +X lies along (cos r, -sin r), its +Z along (sin r, cos r).
     return [{ x: m.x + c * cx + s * cz, z: m.z - s * cx + c * cz, yaw: -m.rotationY, halfAlong: (fp.extentX * m.scale) / 2, halfAcross: (fp.extentZ * m.scale) / 2, use }];
+  });
+
+/** The houses but those whose model was taken away at one of `gone`. */
+export const withoutHousesAt = <H extends { readonly x: number; readonly z: number }>(houses: readonly H[], gone: readonly (readonly [number, number])[]): readonly H[] =>
+  gone.length === 0 ? houses : houses.filter((h) => !gone.some(([x, z]) => Math.hypot(h.x - x, h.z - z) < 1));
+
+/** Paving and beds lie on ground no steeper than this, metres a metre, but for this share of their edge. */
+const YARD_SLOPE_MAX = 0.3;
+const YARD_STEEP_SHARE = 0.25;
+/** Their edge is looked at this often and this far inside it, metres. */
+const YARD_LOOK_M = 2;
+const YARD_INSET_M = 0.4;
+
+/** Whether what is laid on `box` lies level enough on the drawn ground, by its edge: its middle is under the house. */
+export const yardLiesLevel = (box: Box, groundAt: GroundHeight): boolean => {
+  const [c, s] = [Math.cos(box.yaw), Math.sin(box.yaw)];
+  const [a, b] = [Math.max(0, box.halfAlong - YARD_INSET_M), Math.max(0, box.halfAcross - YARD_INSET_M)];
+  let looks = 0;
+  let steep = 0;
+  const look = (u: number, v: number): void => {
+    const [x, z] = [box.x + c * u - s * v, box.z + s * u + c * v];
+    looks += 1;
+    if (Math.hypot(groundAt(x + 0.7, z) - groundAt(x - 0.7, z), groundAt(x, z + 0.7) - groundAt(x, z - 0.7)) / 1.4 > YARD_SLOPE_MAX) steep += 1;
+  };
+  const [n, m] = [Math.max(1, Math.ceil((2 * a) / YARD_LOOK_M)), Math.max(1, Math.ceil((2 * b) / YARD_LOOK_M))];
+  for (let k = 0; k < n; k += 1) for (const side of [-1, 1]) look(side * (-a + (2 * a * k) / n), side * b);
+  for (let k = 0; k < m; k += 1) for (const side of [-1, 1]) look(-side * a, side * (-b + (2 * b * k) / m));
+  return steep / looks <= YARD_STEEP_SHARE;
+};
+
+/** The strips of `yard` along each wall of the house in its middle. */
+const sidesOf = (yard: GroundPatch, house: Box): GroundPatch[] => {
+  const box = patchBox(yard);
+  const [c, s] = [Math.cos(house.yaw), Math.sin(house.yaw)];
+  const [wide, deep] = [box.halfAlong - house.halfAlong, box.halfAcross - house.halfAcross];
+  if (Math.hypot(box.x - house.x, box.z - house.z) > 0.1 || wide <= 0 || deep <= 0) return [];
+  const strip = (u: number, v: number, halfAlong: number, halfAcross: number): GroundPatch =>
+    ({ ...yard, ...boxPatch(yard.kind, { x: house.x + c * u - s * v, z: house.z + s * u + c * v, yaw: house.yaw, halfAlong, halfAcross }) });
+  return [-1, 1].flatMap((side) => [
+    strip(0, side * (house.halfAcross + deep / 2), box.halfAlong, deep / 2),
+    strip(side * (house.halfAlong + wide / 2), 0, wide / 2, box.halfAcross),
+  ]);
+};
+
+/**
+ * What is laid, without what would hang down a slope too steep to work level:
+ * of a yard only the sides of the house that lie level, and at the others the
+ * hill's grass goes up to its wall.
+ */
+export const laidLevel = ({ patches, yards }: Pick<GroundPlan, 'patches' | 'yards'>, groundAt: GroundHeight): readonly GroundPatch[] =>
+  patches.flatMap((p) => {
+    const house = yards.get(p);
+    if (!house || yardLiesLevel(patchBox(p), groundAt)) return [p];
+    return sidesOf(p, house).filter((side) => yardLiesLevel(patchBox(side), groundAt));
   });
 
 /** Whether (x, z) lies within `margin` metres of ground that is kept clear: everything but beds and trails. */
@@ -137,3 +192,12 @@ export const mownVerge = (patches: readonly GroundPatch[], props: readonly Groun
     benches.hit(x, z, BENCH_VIEW_M) !== null
     || (cellHash(Math.floor(x / MOWN_RUN_M), Math.floor(z / MOWN_RUN_M), 91) < MOWN_SHARE && (paths.hit(x, z, MOWN_REACH_M) !== null || trails.hit(x, z, TRODDEN_REACH_M) !== null));
 };
+
+/** The hedges, fences and walls round the gardens as boxes, metres. */
+export const gardenEdges = (
+  groups: readonly { readonly id: string; readonly instances: readonly { readonly position: readonly [number, number, number]; readonly rotationY: number; readonly scale: number; readonly scaleXZ?: readonly [number, number] }[] }[],
+  assetScale: number,
+): Box[] =>
+  groups.filter(({ id }) => isGardenBoundary(id)).flatMap(({ instances }) =>
+    instances.map((i) => ({ x: i.position[0], z: i.position[2], yaw: -i.rotationY, halfAlong: ((i.scaleXZ?.[0] ?? i.scale) / assetScale) * (GARDEN_TILE_M / 2), halfAcross: 0.3 })),
+  );

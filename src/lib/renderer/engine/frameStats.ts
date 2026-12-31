@@ -13,6 +13,7 @@
 
 import { DETAIL_DRAW_METRES } from '../plan/sceneryDrawDistance';
 import type { BoatPass } from '../passes/boat';
+import type { BankPass } from '../passes/bank';
 import type { SceneryMeshPass } from '../passes/sceneryMesh';
 import { createDisplayInterval, createGpuGovernor, type GovernorAction } from '../plan/gpuGovernor';
 import { recordRenderStats } from '../renderStats';
@@ -85,6 +86,7 @@ export interface FrameStatsTargets {
   graph: Pick<FrameGraph, 'passes'>;
   gpuTimer: Pick<GpuFrameTimer, 'gpuMs'> & Partial<Pick<GpuFrameTimer, 'perPass' | 'passMs'>> | null;
   boatPass: Pick<BoatPass, 'boatVisible' | 'ghostVisible'>;
+  bankPass?: Pick<BankPass, 'terrain'>;
   sceneryMeshPass: Pick<SceneryMeshPass, 'stats'> & Partial<Pick<SceneryMeshPass, 'setDetailDistanceScale'>>;
 }
 
@@ -238,6 +240,7 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
       sprites: { draws: telemetry.scenery.spriteDraws, pools: telemetry.scenery.pools },
       buildings: telemetry.buildings,
       shadows: telemetry.shadows,
+      land: bound.bankPass?.terrain?.drawn,
       shadowAtlasBytes: telemetry.shadows.atlasBytes,
     });
     // #737 FR3 — the debug panel's frame cost and pacing, against the tier's budget.

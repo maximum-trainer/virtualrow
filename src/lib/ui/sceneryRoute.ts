@@ -37,6 +37,7 @@ import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
 import type { GroundPatch } from '../scenery/groundPatches';
 import { routeGroundSteps } from '../scenery/layRouteGround';
+import { keptClear } from '../scenery/routeGround';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { drawnWaterAt, landSpan, type DrawnWaterAt } from '../scenery/spanLanding';
 import { BRIDGE_SPANS } from '../scenery/bridgeSpans.generated';
@@ -58,7 +59,7 @@ import {
 import { DEFAULT_WATER_WIDTH_METERS } from '../scenery/waterHalfWidth';
 import { latLngToMeters } from '../utils/geoUtils';
 import { runSteps, type Steps } from '../utils/steps';
-import type { Landscape } from '../adapters/landscapeService';
+import type { ElevationGrid, Landscape } from '../adapters/landscapeService';
 import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverMask';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
 import {
@@ -69,6 +70,12 @@ import {
   type HorizonReliefInput,
   type ReliefPlan,
 } from '../scenery/horizonRelief';
+import { courseTerrainSteps } from '../scenery/courseTerrain';
+import { FOUNDATION_MODEL, foundationsOn } from '../scenery/foundations';
+import { BROKEN_ROCK_MODEL, brokenRockInstances, cliffFaceInstances, cliffLines, offCliffs } from '../scenery/cliffs';
+import { cliffScrub } from '../scenery/cliffScrub';
+import { offShownHills, poolsOnTerrain, standOnTerrain, type StandsOn } from '../scenery/terrainStanding';
+import type { Terrain } from '../scenery/terrain';
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { plantWoodland } from '../scenery/woodlandPlanting';
 import { placeOsmBuildings } from '../scenery/osmBuildingPlacement';
@@ -208,12 +215,16 @@ export interface SceneryInstance {
    * waterline tree whose +Z faces the water leans out over it.
    */
   leanRad?: number;
+  /** `terrain-cliffs` — how a rock face climbs along its own x, metres a metre. */
+  climb?: number;
   /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour` (d-osm kit). */
   osmTint?: [number, number, number, number];
   /** #1194 FR5 — a kit building's facade/roof atlas tiles (`packKitMaterial`). */
   materialCode?: number;
   /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`). */
   regionPaint?: [number, number];
+  /** `terrain-heightmap` — it stands on a building, not the ground: the building's centre and reach, and metres over its foot. */
+  standsOn?: StandsOn;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -255,6 +266,8 @@ export interface EngineRoute {
    * the ring's and not a hill the elevation data put there.
    */
   ringRidgesInvented?: boolean;
+  /** `terrain-heightmap` — the land beyond the banks; omitted without the flag or complete elevation data. */
+  terrain?: Terrain;
   /** #765 FR10 — what the map's built form put in the scene. */
   builtSummary?: BuiltFormPlan['summary'] & { source: 'network' | 'cache' | 'bundle' | 'unavailable' };
   /** #885 FR6 — the tier budget each real-map layer was planned to. */
@@ -521,6 +534,12 @@ export interface EngineRouteOptions {
   shoreTreeline?: boolean;
   /** `regional-trees` — kit trees of the course's climate (`scenery/treeClimate.ts`). */
   regionalTrees?: boolean;
+  /** `terrain-heightmap` — the land beyond the banks as the map's elevation has it (`scenery/courseTerrain.ts`). */
+  terrainHeightmap?: boolean;
+  /** `terrain-cliffs` — the map's cliffs break the terrain (`scenery/cliffs.ts`). */
+  terrainCliffs?: boolean;
+  /** `terrain-ways` — that land worked level across its ways and round its houses (`scenery/gradedGround.ts`). */
+  terrainWays?: boolean;
   /** `bank-berm` — a low earth bank along the bare waterline (`scenery/waterlineMargin.ts`). */
   bankBerm?: boolean;
   /** `house-grounds` — terraces, beds, drives, lanes and car parks round the buildings (`scenery/groundPlan.ts`). */
@@ -603,11 +622,10 @@ function resolveLayoutWater(
 /** #1181 FR6 — how far the real land rises, for the far row's mountains. */
 function horizonReliefMeters(
   enrichment: RouteEnrichmentData | null | undefined,
-  landscape: Landscape | null | undefined,
-  realTerrain: boolean,
+  elevationGrid: ElevationGrid | null,
 ): number | null {
   return realReliefMeters({
-    gridHeights: realTerrain ? landscape?.elevation.data?.heights ?? null : null,
+    gridHeights: elevationGrid?.heights ?? null,
     routeElevations:
       enrichment && enrichment.elevationSource !== 'unavailable' && enrichment.source !== 'fallback'
         ? enrichment.elevations
@@ -1179,7 +1197,7 @@ function rownativeCourseOf(route: WaterRoute): Pick<EngineRoute, 'courseId' | 'c
 /** The per-progress readings the bank pass asks of the route: biome profile, shore, clubs, towpath and relief. */
 function bankSamplers(
   layoutEnrichment: RouteEnrichmentData | null,
-  routeTerrain: ReturnType<typeof buildTerrainProfile>,
+  reliefForProgress: ((progress: number) => number) | undefined,
 ): Pick<EngineRoute, 'profileForProgress' | 'shoreForProgress' | 'rowingClubs' | 'towpathForProgress' | 'reliefForProgress'> {
   const shore = layoutEnrichment?.shoreBiomes;
   const towpaths = layoutEnrichment?.towpaths;
@@ -1201,9 +1219,7 @@ function bankSamplers(
             towpathAt(towpaths, side, Math.max(0, Math.min(0.9999, progress)) * towpaths.left.length * towpaths.stepMeters),
         }
       : {}),
-    ...(routeTerrain.relief.length > 0
-      ? { reliefForProgress: (progress: number): number => getTerrainReliefForProgress(routeTerrain, progress) }
-      : {}),
+    ...(reliefForProgress ? { reliefForProgress } : {}),
   };
 }
 
@@ -1250,9 +1266,11 @@ export function* engineRouteSteps(
   const { resolvedWater, layoutEnrichment, landSide, waterEdgesForProgress } = water;
 
   // Real terrain and built form stand in for the invented ones (`inventedPlacementIds`).
-  const realTerrain = landscape?.elevation.source !== 'unavailable' && !!landscape?.elevation.data;
+  const elevationGrid = (options.terrainHeightmap === true ? landscape?.terrain : undefined) ??
+    (landscape && landscape.elevation.source !== 'unavailable' ? landscape.elevation.data : null);
+  const realTerrain = !!elevationGrid;
   const realBuilt = landscape?.built.source !== 'unavailable' && !!landscape?.built.data;
-  const reliefMeters = horizonReliefMeters(enrichment, landscape, realTerrain);
+  const reliefMeters = horizonReliefMeters(enrichment, elevationGrid);
   const alongCurve =
     curvePoints.length >= 2
       ? layoutAlongCurve({ route, curvePoints, isClosedLoop, tier, options, water, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters })
@@ -1306,10 +1324,30 @@ export function* engineRouteSteps(
     ...(landSide ? { landSide } : {}),
     halfWidthAt: waterHalfWidthAt,
   };
+  yield;
+  const reliefForProgress = routeTerrain.relief.length > 0
+    ? (progress: number): number => getTerrainReliefForProgress(routeTerrain, progress)
+    : undefined;
+  const land = options.terrainHeightmap === true && curvePoints.length >= 2
+    ? yield* courseTerrainSteps({
+        grid: elevationGrid,
+        curve: new RouteCurve(curvePoints.map(([x, y, z]) => vec3(x, y, z)), isClosedLoop),
+        edgesForProgress: waterEdgesForProgress,
+        reliefForProgress,
+        landSide,
+        lakes: lakePolygons,
+        mask: fromLandscape?.landCover,
+        latitude: originCoord?.lat,
+        elevations: layoutEnrichment?.elevations,
+        cliffs: options.terrainCliffs === true ? cliffLines(landscape?.cliffs ?? landscape?.landCover.data) : undefined,
+        tier,
+      })
+    : null;
+  // With the land itself drawn, no kit hill stands in for it.
   const relief =
-    landscape?.elevation.source !== 'unavailable' && landscape?.elevation.data
+    !land && elevationGrid
       ? planHorizonRelief({
-          grid: landscape.elevation.data,
+          grid: elevationGrid,
           tier,
           landCover: fromLandscape?.landCover ?? null,
           water: lakeOutlines,
@@ -1341,9 +1379,10 @@ export function* engineRouteSteps(
       routeId: route.id,
       climate,
       woodlandStands: options.woodlandStands === true,
-      grid: landscape.elevation.source !== 'unavailable' ? landscape.elevation.data ?? null : null,
+      grid: elevationGrid,
       reliefPlacements: relief?.placements ?? [],
       // wood-drawn-ground — the bank's relief, the ground the scene draws where no landform stands.
+      groundHeightAt: land?.groundHeightAt,
       drawnTerrain: options.woodDrawnGround === true ? buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres) : null,
     });
     for (const p of planted.placements) addKit(p.id, { position: [p.x, p.y, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
@@ -1362,7 +1401,7 @@ export function* engineRouteSteps(
           landCover: landscape.landCover.source !== 'unavailable' ? landscape.landCover.data : null,
           mask: fromLandscape?.landCover ?? null,
           water: lakeOutlines,
-          grid: landscape.elevation.source !== 'unavailable' ? landscape.elevation.data : null,
+          grid: elevationGrid,
           relief: relief?.placements ?? [],
           maxSkylines: caps.maxSkylineInstances,
           maxLandmarks: caps.maxLandmarks,
@@ -1414,6 +1453,7 @@ export function* engineRouteSteps(
   }
   // `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground.
   yield;
+  const reachOf = (id: string, i: SceneryInstance): number => ((BUILT_IN_FOOTPRINT_LOOKUP(id)?.radius ?? 1) * Math.max(...(i.scaleXZ ?? [i.scale]))) / ASSET_SCALE;
   const ground = yield* routeGroundSteps({
     options,
     course: courseXZ,
@@ -1427,7 +1467,9 @@ export function* engineRouteSteps(
     crossingsM: (crossings ?? []).map((c) => c.progress * courseLengthM),
     groups: sceneryGlbsResult,
     assetScale: ASSET_SCALE,
+    land: land ? { terrain: land, level: options.terrainWays === true ? tier : undefined, reachOf } : null,
   });
+  const terrain = ground?.terrain ?? land;
   if (ground) {
     sceneryGlbsResult = ground.groups;
     const footing = bankFootingAt({ course: courseXZ, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) });
@@ -1437,8 +1479,24 @@ export function* engineRouteSteps(
         rotationY: prop.yaw,
         scale: 1,
         ...(prop.stretch ? { scaleXZ: [prop.stretch[0], prop.stretch[1]] } : {}),
+        ...(prop.house ? { standsOn: { x: prop.house[0], z: prop.house[1], radius: prop.house[2], overM: prop.lift ?? 0 } } : {}),
       }));
     }
+  }
+  // Last, so roads' furniture, terraces and roofs come onto the land with the rest.
+  if (terrain) {
+    yield;
+    const kept = keptClear(ground?.patches ?? []);
+    sceneryGlbsResult = offCliffs(standOnTerrain(offShownHills(sceneryGlbsResult, terrain), terrain, ASSET_SCALE), terrain.cliffs, reachOf);
+    yield;
+    for (const f of foundationsOn(sceneryGlbsResult, terrain, ASSET_SCALE)) addKit(FOUNDATION_MODEL, kitInstanceInModelUnits(f));
+    yield;
+    const built = sceneryGlbsResult.flatMap(({ id, instances }) => (/^[ds]/.test(id) ? instances.map((i) => ({ at: i.position, reach: reachOf(id, i) })) : []));
+    for (const { model, ...bush } of cliffScrub(terrain.cliffs, terrain.groundHeightAt, (x, z, radius) =>
+      terrain.shoreAt(x, z).shoreM > radius + 2 && !kept(x, z, radius) && !built.some(({ at, reach }) => Math.hypot(at[0] - x, at[2] - z) < reach + radius))) addKit(model, kitInstanceInModelUnits(bush));
+    yield;
+    for (const { model, ...face } of cliffFaceInstances(terrain.cliffs)) addKit(model, kitInstanceInModelUnits(face));
+    for (const rock of brokenRockInstances(terrain.cliffs, terrain.groundHeightAt)) addKit(BROKEN_ROCK_MODEL, kitInstanceInModelUnits(rock));
   }
   // #886 FR5, FR6 — what a browser spec checks the scene against.
   const groundingSummary = relief ? groundingSummaryOf(sceneryGlbsResult, relief, reliefClearance) : null;
@@ -1458,7 +1516,8 @@ export function* engineRouteSteps(
     ...rownativeCourseOf(route),
     ...(groundingSummary ? { groundingSummary } : {}),
     ...(built && landscape ? { builtSummary: { ...built.summary, source: landscape.built.source } } : {}),
-    pools,
+    pools: terrain ? poolsOnTerrain(pools, terrain) : pools,
+    ...(terrain ? { terrain } : {}),
     // #890 FR3 — `buildings` is no longer surfaced on the engine route;
     // every building ships through `sceneryGlbs` as a `d-osm-*` kit entry.
     ...(sceneryGlbsResult.length > 0 ? { sceneryGlbs: sceneryGlbsResult } : {}),
@@ -1479,7 +1538,7 @@ export function* engineRouteSteps(
     waterEdgesForProgress,
     ...(landSide ? { landSide } : {}),
     dominantProfile,
-    ...bankSamplers(layoutEnrichment, routeTerrain),
+    ...bankSamplers(layoutEnrichment, reliefForProgress),
     ...(ground && ground.patches.length > 0
       ? { groundPatches: ground.patches, ...(options.regionalStreets === true ? { streetStyle: streets } : {}) }
       : {}),

@@ -4,7 +4,11 @@ import { flushSync } from 'svelte';
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
 import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { Effect } from 'effect';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
+import { type TerrainGridFile } from '../lib/adapters/terrainGrid';
+import { TerrainGridUnavailable } from '../lib/adapters/terrainGridLoader';
+import { bakeTerrainGrid } from '../../scripts/terrainGridBake';
 import type { WaterRoute } from '../lib/types/index';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
@@ -610,6 +614,31 @@ describe('RoutesStore landscape', () => {
     );
     // Its parks come from the bundle's scenery answer when the bake predates them.
     expect(load).toHaveBeenCalledWith(coords, expect.objectContaining({ sceneryElements: bundle.scenery }));
+  });
+
+  // `terrain-heightmap` — the 30 m terrain file beside the bundle.
+  const withTerrain = (terrain: Effect.Effect<TerrainGridFile, TerrainGridUnavailable>) => {
+    const base = withBundle(coordinatesKey(coords));
+    const grids = { load: vi.fn(() => terrain) };
+    const landed = { origin: coords[0], key: 'k', elevation: { source: 'bundle', ms: 0, count: 0, data: null }, landCover: { source: 'unavailable' }, built: { source: 'unavailable' } };
+    const store = new RoutesStore({ ...base.services, terrainGrids: grids, landscapeService: { load: async () => landed } } as unknown as Services);
+    store.load();
+    store.selectRoute(store.routes[0]!);
+    return { store, grids };
+  };
+
+  it('hands a course its own terrain file with the landscape', async () => {
+    const file = await bakeTerrainGrid('142', coords, async (lat) => (lat - coords[0]!.lat) * 1000, { sourceSha: 's' });
+    const { store, grids } = withTerrain(Effect.succeed(file));
+    await vi.waitFor(() => expect(store.routeLandscapes['7']?.terrain?.near?.spacingM).toBe(30));
+    expect(grids.load).toHaveBeenCalledWith('142');
+  });
+
+  it('keeps the landscape as it is without the file', async () => {
+    const { store } = withTerrain(Effect.fail(new TerrainGridUnavailable({ reason: 'missing' })));
+    await vi.waitFor(() => expect(store.routeLandscapes['7']).toBeDefined());
+    expect(store.routeLandscapes['7']!.terrain).toBeUndefined();
+    expect(store.routeLandscapes['7']!.elevation.source).toBe('bundle');
   });
 
   it('loads live when the bundle was baked from another line (#1181)', async () => {
