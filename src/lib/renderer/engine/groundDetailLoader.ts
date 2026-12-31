@@ -40,7 +40,11 @@ const rockPhotos = new WeakMap<GPUDevice, Promise<GPUTexture | null>>();
 export const loadRockPhoto = (device: GPUDevice, bitmap: LoadBitmap = bitmapOf): Promise<GPUTexture | null> => {
   const known = rockPhotos.get(device);
   if (known) return known;
-  const photo = loadDetailMap(device, 'rock-photo', rockPhotoUrl(), bitmap).catch(() => null);
+  const photo = loadDetailMap(device, 'rock-photo', rockPhotoUrl(), bitmap).catch(() => null).then((texture) => {
+    // Not for good: the next scene asks again.
+    if (!texture) rockPhotos.delete(device);
+    return texture;
+  });
   rockPhotos.set(device, photo);
   return photo;
 };

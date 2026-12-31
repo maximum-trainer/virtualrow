@@ -96,14 +96,23 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isInteger = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 /** No course needs a side or a grid larger than this; a corrupt file must not allocate one. */
 const MAX_POINTS = 4_000_000;
+/** No grid is coarser than this, degrees, and no land higher, metres: a damaged file must not set the size of the layout's work. */
+const MAX_STEP_DEG = 0.1;
+const MAX_HEIGHT_M = 9000;
 
 const isPackedGrid = (v: unknown): v is PackedTerrainGrid => {
   if (!isRecord(v)) return false;
-  const { cols, rows, runs, heights } = v;
+  const { cols, rows, runs, heights, dLat, dLng } = v;
   if (![v['spacingM'], v['dLat'], v['dLng']].every((n) => typeof n === 'number' && n > 0 && Number.isFinite(n))) return false;
+  if (Number(dLat) > MAX_STEP_DEG || Number(dLng) > MAX_STEP_DEG) return false;
   if (!isInteger(v['lat0Index']) || !isInteger(v['lng0Index']) || !isInteger(cols) || !isInteger(rows)) return false;
   if (cols < 2 || rows < 2 || cols * rows > MAX_POINTS) return false;
   if (!Array.isArray(runs) || !runs.every(isInteger) || runs.length % 3 !== 0 || !Array.isArray(heights) || !heights.every(isInteger)) return false;
+  let height = 0;
+  for (const step of heights) {
+    height += step;
+    if (Math.abs(height) * TERRAIN_HEIGHT_STEP_M > MAX_HEIGHT_M) return false;
+  }
   let count = 0;
   for (let k = 0; k < runs.length; k += 3) {
     const [row, start, n] = [Number(runs[k]), Number(runs[k + 1]), Number(runs[k + 2])];

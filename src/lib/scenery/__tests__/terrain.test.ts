@@ -47,16 +47,6 @@ describe('courseShore', () => {
     }
   });
 
-  it('stands the ground behind a quay as high as its wall', () => {
-    const quay = courseShore({ curve, edgesForProgress, reliefForProgress: relief, basins, frontLiftAt: (_p, side, shoreM) => (side === 'right' && shoreM < 10 ? 1.3 : 0) });
-    const [soft, built] = [planned(), planned({ shore: quay })];
-    const lift = (x: number) => built.groundHeightAt(x, -600) - soft.groundHeightAt(x, -600);
-    const xOn = (side: 'left' | 'right') => Array.from({ length: 200 }, (_, i) => i - 100).find((x) => { const s = quay.at(x, -600); return s.side === side && s.shoreM > 2 && s.shoreM < 6; })!;
-    expect(lift(xOn('right'))).toBeCloseTo(1.3);
-    expect(lift(xOn('left'))).toBe(0);
-    expect(lift(400)).toBe(0);
-  });
-
   it('counts the far side of a coastal course as water', () => {
     const coast = courseShore({ curve, edgesForProgress, landSide: 'left' });
     expect(coast.at(300, -600).shoreM).toBeLessThan(0);
@@ -76,6 +66,13 @@ describe('buildTerrainField', () => {
       expect(f.ceiling[at(f, x, -800)], `${x} m across`).toBe(0);
       expect(f.heights[at(f, x, -800)]).toBeGreaterThan(30);
     }
+  });
+
+  it('lies under the water of a broad reach, out to its far shore', () => {
+    const line = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -1200)], false);
+    const f = field({ grid: gridOf(() => 1), shore: courseShore({ curve: line, edgesForProgress: () => ({ left: 605, right: 605 }) }) });
+    for (let x = -590; x <= 590; x += 30) expect(f.heights[at(f, x, -600)], `${x} m across`).toBeLessThan(WATER_SURFACE_Y);
+    expect(f.heights[at(f, 900, -600)]).toBeGreaterThan(WATER_SURFACE_Y);
   });
 
   it('keeps below the shore band a lake is drawn with', () => {

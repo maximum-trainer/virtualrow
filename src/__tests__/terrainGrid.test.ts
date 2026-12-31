@@ -92,6 +92,8 @@ describe('the terrain file', () => {
       { ...file, far: { ...file.far, runs: file.far.runs.map((n) => n + 1e6) } },
       { ...file, far: { ...file.far, cols: 1e9 } },
     ];
+    // Steps no map has, which the layout would walk for ever, and heights no hill has.
+    for (const near of [{ ...file.near, dLat: 1e160 }, { ...file.near, dLng: 40 }, { ...file.near, heights: file.near.heights.map(() => 1e9) }]) expect(parseTerrainGrid({ ...file, near }, '14')).toBeNull();
     for (const raw of damaged) expect(parseTerrainGrid(raw, '14')).toBeNull();
     expect(parseTerrainGrid(file, '15')).toBeNull();
     expect(parseTerrainGrid(file, '14')).toBe(file);

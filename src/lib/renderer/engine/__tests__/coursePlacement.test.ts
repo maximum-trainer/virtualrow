@@ -71,6 +71,22 @@ describe('placeCourse', () => {
     expect(heightWith(land(10))).toBeCloseTo(heightWith());
   });
 
+  it('terrain-cliffs — places no furniture in a cliff’s face', () => {
+    const racks = (length: number): number => {
+      const cliffs = [-21, 21].map((x) => ({ x, z: 0, yaw: Math.PI / 2, length, depth: 30, base: 0, top: 20 }));
+      const terrain = { groundHeightAt: () => 12, shoreAt: () => ({ shoreM: 100 }), cliffs };
+      const course = placeCourse(
+        input({
+          opts: { route: sceneryRoute({ terrain }) as never, routeId: 'test-route' },
+          extraFurniture: () => [{ id: 'b04-boat-rack-outdoor' as never, progress: 0.5, side: 'left', kind: 'furniture' }],
+        }),
+      );
+      releaseTelemetry();
+      return course.sceneryInstanceMats.get('b04-boat-rack-outdoor')?.length ?? 0;
+    };
+    expect([racks(1), racks(20_000)]).toEqual([1, 0]);
+  });
+
   it('terrain-heightmap — leaves out the model of a hill where the land shows it, and keeps it on flat land and without the flag', () => {
     const ridges = (groundM?: number): number => {
       const terrain = groundM === undefined ? undefined : { groundHeightAt: () => groundM, shoreAt: () => ({ shoreM: 100 }) };

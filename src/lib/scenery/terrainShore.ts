@@ -13,9 +13,6 @@ import { WATER_SURFACE_Y, type WaterEdges } from '../renderer/plan/waterStrip';
 import type { ScenePoint } from '../adapters/landscapeService';
 import { visitNearSegments } from './courseIndex';
 
-/** Metres a built edge lifts the bank strip at a progress, `shoreM` in from the water. */
-export type FrontLiftAt = (progress: number, side: 'left' | 'right', shoreM: number) => number;
-
 export interface CourseShoreInput {
   readonly curve: RouteCurve;
   /** The drawn water's half-widths at a progress. */
@@ -25,8 +22,6 @@ export interface CourseShoreInput {
   /** A coastal course: all on the other side is sea. */
   readonly landSide?: 'left' | 'right' | undefined;
   readonly basins?: TerminusBasins | null | undefined;
-  /** `waterfront` — quays and promenades stand over the soft bank. */
-  readonly frontLiftAt?: FrontLiftAt | undefined;
 }
 
 export interface ShorePoint {
@@ -35,21 +30,21 @@ export interface ShorePoint {
   readonly progress: number;
   readonly side: 'left' | 'right';
   readonly relief: number;
-  /** Metres a built edge lifts the bank here. */
-  readonly liftM: number;
 }
 
 export interface CourseShore {
   /** The course as the strips draw it: one point a row. */
   readonly points: readonly ScenePoint[];
+  /** The water's wider half at each of them, metres. */
+  readonly halfWidths: readonly number[];
   readonly at: (x: number, z: number) => ShorePoint;
 }
 
 /** World y of the bank strip `shoreM` metres in from the water. */
-export const bankSurfaceY = ({ relief, shoreM, liftM }: Pick<ShorePoint, 'relief' | 'shoreM' | 'liftM'>): number =>
-  WATER_SURFACE_Y + BANK_LIFT_METRES + bankReliefAt(relief, Math.max(0, shoreM)) + liftM;
+export const bankSurfaceY = ({ relief, shoreM }: Pick<ShorePoint, 'relief' | 'shoreM'>): number =>
+  WATER_SURFACE_Y + BANK_LIFT_METRES + bankReliefAt(relief, Math.max(0, shoreM));
 
-export const courseShore = ({ curve, edgesForProgress, reliefForProgress, landSide, basins, frontLiftAt }: CourseShoreInput): CourseShore => {
+export const courseShore = ({ curve, edgesForProgress, reliefForProgress, landSide, basins }: CourseShoreInput): CourseShore => {
   const rows = stripSchedule(curve);
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const points: ScenePoint[] = Array.from(rows, (t) => {
@@ -88,13 +83,13 @@ export const courseShore = ({ curve, edgesForProgress, reliefForProgress, landSi
     const side = across < 0 ? 'left' : 'right';
     const progress = mix(rows[row]!, rows[next]!);
     const relief = mix(reliefs[row]!, reliefs[next]!);
-    if (landSide !== undefined && side !== landSide) return { shoreM: -best, progress, side, relief, liftM: 0 };
+    if (landSide !== undefined && side !== landSide) return { shoreM: -best, progress, side, relief };
     // Past an end of the course the water is the turning basin's half-disc.
     const basin = row === 0 && part === 0 ? basins?.start : next === last && part === 1 ? basins?.finish : undefined;
     const shoreM = basin
       ? Math.hypot(x - basin.center[0]!, z - basin.center[2]!) - basin.radius
       : best - mix(edges[row]![side], edges[next]![side]);
-    return { shoreM, progress, side, relief, liftM: shoreM > 0 ? (frontLiftAt?.(progress, side, shoreM) ?? 0) : 0 };
+    return { shoreM, progress, side, relief };
   };
-  return { points, at };
+  return { points, halfWidths: edges.map(({ left, right }) => Math.max(left, right)), at };
 };

@@ -28,7 +28,7 @@ describe('planCourseTerrain', () => {
 
   it('cuts the dear passes over the raster into many small steps', () => {
     const points: [number, number][] = [[0, 0], [0, -900]];
-    const shore = { points, at: (x: number) => ({ shoreM: Math.abs(x) - 20, progress: 0, side: 'left' as const, relief: 0, liftM: 0 }) };
+    const shore = { points, halfWidths: points.map(() => 20), at: (x: number) => ({ shoreM: Math.abs(x) - 20, progress: 0, side: 'left' as const, relief: 0 }) };
     expect([...terrainFieldSteps({ grid: grid(), shore, lakes: [], tier: 'high' })].length).toBeGreaterThan(8);
   });
 

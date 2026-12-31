@@ -14,7 +14,7 @@ import type { CliffLine } from './cliffs';
 import { LandCoverClass, type LandCoverMask } from './landCoverMask';
 import { terrainSteps, type Terrain } from './terrain';
 import { finish, type TerrainLake } from './terrainField';
-import { courseShore, type FrontLiftAt } from './terrainShore';
+import { courseShore } from './terrainShore';
 
 export interface CourseTerrainInput {
   readonly grid: ElevationGrid | null | undefined;
@@ -22,8 +22,6 @@ export interface CourseTerrainInput {
   readonly edgesForProgress: (progress: number) => WaterEdges;
   readonly reliefForProgress?: ((progress: number) => number) | undefined;
   readonly landSide?: 'left' | 'right' | undefined;
-  /** `waterfront` — metres a built edge lifts the bank, `shoreM` in from the water. */
-  readonly frontLiftAt?: FrontLiftAt | undefined;
   readonly lakes: ReadonlyArray<{ outer: { x: number; z: number }[]; holes: { x: number; z: number }[][] }>;
   readonly mask?: LandCoverMask | null | undefined;
   /** `terrain-cliffs` — the map's cliffs. */
@@ -61,7 +59,6 @@ export function* courseTerrainSteps(input: CourseTerrainInput): Generator<void, 
       edgesForProgress,
       reliefForProgress: input.reliefForProgress,
       landSide: input.landSide,
-      frontLiftAt: input.frontLiftAt,
       basins: basinsForCurve(input.curve, { edgesForProgress }),
     }),
     lakes,

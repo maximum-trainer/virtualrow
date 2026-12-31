@@ -5,9 +5,20 @@ import { isShownHill, offShownHills, onTerrain, poolsOnTerrain, standOnTerrain, 
 /** Land rising half a metre a metre away from a river along x = 0, 20 m wide. */
 const terrain = {
   groundHeightAt: (x: number) => Math.max(0, (Math.abs(x) - 70) * 0.5),
-  shoreAt: (x: number) => ({ shoreM: Math.abs(x) - 10, progress: 0, side: 'left' as const, relief: 0, liftM: 0 }),
+  shoreAt: (x: number) => ({ shoreM: Math.abs(x) - 10, progress: 0, side: 'left' as const, relief: 0 }),
 };
 const at = (x: number) => ({ position: [x, 1, 5] as [number, number, number], rotationY: 0, scale: 0.001 });
+
+describe('poolsOnTerrain on a cliff', () => {
+  it('drops the sprites on its face, each with its own metadata, and the pool with none left', () => {
+    const cliffs = [{ x: 200, z: 5, yaw: 0, length: 30, depth: 8, base: 0, top: 20 }];
+    const pools = [{ positions: Float32Array.from([200, 1, 5, 300, 1, 5]), metadata: Uint32Array.from([7, 8]) }, { positions: Float32Array.from([200, 1, 5]) }];
+    const out = poolsOnTerrain(pools, { ...terrain, cliffs });
+    expect(out).toHaveLength(1);
+    expect(Array.from(out[0]!.positions)).toEqual([300, terrain.groundHeightAt(300), 5]);
+    expect(Array.from(out[0]!.metadata!)).toEqual([8]);
+  });
+});
 
 describe('isShownHill', () => {
   it('knows a venue’s ridge beside the real one, and no pier or arch of its', () => {
