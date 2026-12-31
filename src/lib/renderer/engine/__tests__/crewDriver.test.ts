@@ -60,7 +60,7 @@ describe('the puppet flag', () => {
     expect(puppetFigureFor(undefined)).toBeNull();
     expect(hullSitFor(undefined)).toBeUndefined();
     expect(sceneryLoaderFeatures(only('puppet-rower'))).toMatchObject({ figure: 'neutral' });
-    expect(hullSitFor(only('puppet-rower'))).toBeCloseTo(0.04, 9);
+    expect(hullSitFor({ ...only('puppet-rower'), 'water-flat-strip': true })).toBeCloseTo(0.04, 9);
   });
   it('the rower chooses the build', () => {
     expect(puppetFigureFor(DEFAULT_GRAPHICS_FEATURES, 'male')).toBeNull();

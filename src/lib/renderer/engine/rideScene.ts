@@ -140,7 +140,7 @@ import {
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
 import { otherPuppetFigure, puppetFigureFor } from '../../scene/graphicsFeatures';
-import { coursePlacementFeatures, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
+import { coursePlacementFeatures, floatsOnDrawnWater, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
 import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
@@ -285,8 +285,8 @@ export const createRideScene = async (
   const hasRouteCurve = waterCurveSource !== fallbackCurveSource;
   const routeStrip = buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress });
   const routeWater = routeWaterFootprint(routeStrip);
-  // `boat-waterline` — the player's boat floats on the strip the water draws (`plan/waterSwell.ts`).
-  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
+  // The player's boat floats on the strip the water draws (`plan/waterSwell.ts`, `floatsOnDrawnWater`).
+  const floatOn = floatsOnDrawnWater(opts.graphicsFeatures) && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
   const floatOnWater = floatOn ? (x: number, z: number) => floatOn.at(x, z, frame.time) : undefined;
   // #748 FR2 — the two turning-basin discs are water too: scenery and bank
   // triangles over them give way to the water pass that draws the discs
