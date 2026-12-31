@@ -15,6 +15,8 @@ import { vec3 } from '../math/vec3';
 import type { RouteCurve } from '../math/curve';
 import type { WaterFootprint } from '../plan/waterFootprint';
 import { placeFurniture } from '../../scenery/courseFurniture';
+import { drawnWaterAt } from '../../scenery/spanLanding';
+import { sampledCentreline } from '../../scenery/everyLegClearance';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
@@ -102,6 +104,8 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     shoreHalfWidth: shore,
     routeId: opts.routeId ?? null,
     extras: composedFurniture,
+    // The same landing `placeCourse` gives each span, so the ramps meet the drawn deck.
+    ...(waterEdgesForProgress ? { drawnWater: drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress) } : {}),
   }).filter((p) => p.kind === 'span');
   const spans: RampSpan[] = furnitureSpans.map((p) => {
     const crossing = crossings.find((c) => Math.abs(c.progress - p.progress) < 1e-6);

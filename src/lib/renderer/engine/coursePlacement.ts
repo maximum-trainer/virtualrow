@@ -34,6 +34,8 @@ import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
+import { drawnWaterAt } from '../../scenery/spanLanding';
+import { sampledCentreline } from '../../scenery/everyLegClearance';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { TREE_SPECIES_MODELS } from '../../scene/sceneryAssets';
 
@@ -270,6 +272,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       return side === 'left' ? edges.left : edges.right;
     },
     routeId: opts.routeId ?? null,
+    // Every bridge with land at both ends, against the water of every leg.
+    ...(waterEdgesForProgress ? { drawnWater: drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress) } : {}),
     // RR-14 — no moored launch on a regatta's start lanes.
     extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
     ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
