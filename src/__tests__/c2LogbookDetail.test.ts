@@ -36,9 +36,11 @@ describe('#1714 FR13: Logbook detail from a replayed PM5 row', () => {
   it('sends the PM5 intervals in tenths of a second with their rest', () => {
     expect(detail.workout?.splits).toBeUndefined();
     expect(detail.workout?.intervals).toEqual([
-      { type: 'distance', time: 1503, distance: 500, calories_total: 31, stroke_rate: 34, heart_rate: { average: 152, ending: 118 }, rest_time: 600, rest_distance: 16 },
-      { type: 'distance', time: 1333, distance: 500, calories_total: 33, stroke_rate: 37, heart_rate: { average: 152, ending: 118 } },
-      { type: 'distance', time: 681, distance: 230, calories_total: 15, stroke_rate: 35, heart_rate: { average: 152, ending: 118 } },
+      // Every interval carries rest_time (0 for none); the heart rate at the end
+      // of the rest is the Logbook's `rest`, not `ending` (documentation, 2026-12-31).
+      { type: 'distance', time: 1503, distance: 500, calories_total: 31, stroke_rate: 34, heart_rate: { average: 152, rest: 118 }, rest_time: 600, rest_distance: 16 },
+      { type: 'distance', time: 1333, distance: 500, calories_total: 33, stroke_rate: 37, heart_rate: { average: 152, rest: 118 }, rest_time: 0 },
+      { type: 'distance', time: 681, distance: 230, calories_total: 15, stroke_rate: 35, heart_rate: { average: 152, rest: 118 }, rest_time: 0 },
     ]);
     // The intervals add up to the PM5's own work total (its 0x0039 summary).
     const work = (detail.workout?.intervals ?? []).reduce((s, i) => s + i.time, 0);
@@ -47,17 +49,23 @@ describe('#1714 FR13: Logbook detail from a replayed PM5 row', () => {
     expect(detail.rest_distance).toBe(16);
   });
 
-  it('sends one stroke per stroke, in tenths, decimetres and tenths per 500 m', () => {
-    const strokes = session.strokes ?? [];
+  it('sends one stroke per work stroke, in tenths, decimetres and tenths per 500 m, restarting at 0 each interval', () => {
+    const strokes = (session.strokes ?? []).filter((s) => s.pace !== undefined && s.spm !== undefined);
     const sent = detail.stroke_data ?? [];
-    expect(sent.length).toBe(strokes.filter((s) => s.pace !== undefined && s.spm !== undefined).length);
-    expect(sent.length).toBeGreaterThan(200);
-    const first = strokes.find((s) => s.pace !== undefined && s.spm !== undefined)!;
+    // Strokes taken in the 1:00 rest are not sent; every work stroke is.
+    expect(sent.length).toBeGreaterThan(150);
+    expect(sent.length).toBeLessThan(strokes.length);
+    const first = strokes[0]!;
     expect(sent[0]).toEqual({ t: Math.round(first.t * 10), d: Math.round(first.d * 10), p: Math.round(first.pace! * 10), spm: Math.round(first.spm!) });
-    for (let i = 1; i < sent.length; i++) {
-      expect(sent[i]!.t).toBeGreaterThanOrEqual(sent[i - 1]!.t);
-      expect(sent[i]!.d).toBeGreaterThanOrEqual(sent[i - 1]!.d);
-    }
+    // "For interval workouts, time and distance start again at 0 for each interval."
+    const restarts = sent.filter((s, i) => i > 0 && s.t < sent[i - 1]!.t).length;
+    expect(restarts).toBe((detail.workout?.intervals?.length ?? 1) - 1);
+    const longest = Math.max(...(detail.workout?.intervals ?? []).map((i) => i.time));
+    expect(Math.max(...sent.map((s) => s.t))).toBeLessThanOrEqual(longest);
+  });
+
+  it('marks a row with PM5 intervals a VariableInterval workout', () => {
+    expect(buildC2Payload(session, new Date()).workout_type).toBe('VariableInterval');
   });
 
   it('sends the PM5 average rate and leaves out a heart rate it never had (no belt)', () => {
@@ -82,8 +90,8 @@ describe('#1714 FR13: Logbook detail without a PM5', () => {
     });
     const detail = buildC2Detail(session);
     expect(detail.workout?.splits).toEqual([
-      { type: 'distance', time: 1200, distance: 500, heart_rate: { average: 138 } },
-      { type: 'distance', time: 1250, distance: 500, heart_rate: { average: 150 } },
+      { time: 1200, distance: 500, heart_rate: { average: 138 } },
+      { time: 1250, distance: 500, heart_rate: { average: 150 } },
     ]);
     expect(detail.calories_total).toBe(64);
     expect(detail.heart_rate).toEqual({ average: 140, min: 121, max: 161, ending: 155 });
@@ -91,9 +99,27 @@ describe('#1714 FR13: Logbook detail without a PM5', () => {
     expect(detail.stroke_data).toBeUndefined();
   });
 
+  // The Logbook checks that the splits add up to the row: the metres after the
+  // last whole 500 m go in a last, shorter split.
+  it('adds the tail after the last 500 m as a final split, so the splits add up to the row', () => {
+    const session = makeSession({
+      duration: 300,
+      distance: 1180,
+      splits: [
+        { distance: 500, time: 120, pace: 120, timestamp: new Date(0) },
+        { distance: 1000, time: 245, pace: 125, timestamp: new Date(0) },
+      ],
+    });
+    const splits = buildC2Detail(session).workout?.splits ?? [];
+    expect(splits.at(-1)).toEqual({ time: 550, distance: 180 });
+    expect(splits.reduce((s, x) => s + x.distance, 0)).toBe(1180);
+    expect(splits.reduce((s, x) => s + x.time, 0)).toBe(3000);
+  });
+
   it('the summary-only payload is what it was before #1714', () => {
     const payload = buildC2Payload(makeSession({ calories: 64 }), new Date(), { detail: false });
-    expect(Object.keys(payload).sort()).toEqual(['comments', 'date', 'distance', 'time', 'type', 'workout_type']);
+    expect(Object.keys(payload).sort()).toEqual(['comments', 'date', 'distance', 'time', 'timezone', 'type', 'weight_class', 'workout_type']);
+    expect(payload).toMatchObject({ weight_class: 'H', workout_type: 'JustRow' });
   });
 });
 
