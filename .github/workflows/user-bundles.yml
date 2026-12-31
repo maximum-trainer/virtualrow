@@ -49,13 +49,14 @@ jobs:
         include:
           - env: production
             api: VITE_API_BASE_URL
-            token: USER_BUNDLES_BAKE_TOKEN
           - env: dev
             api: VITE_API_BASE_URL_DEV
-            token: USER_BUNDLES_BAKE_TOKEN_DEV
     env:
       USER_BUNDLES_API: ${{ vars[matrix.api] }}
-      USER_BUNDLES_BAKE_TOKEN: ${{ secrets[matrix.token] }}
+      # Named secrets, not secrets[matrix.token]: a dynamic index hands every
+      # repository secret to the runner (CodeQL actions/excessive-secrets-exposure).
+      # Each leg gets only its own token, or none (never the other's).
+      USER_BUNDLES_BAKE_TOKEN: ${{ matrix.env == 'production' && secrets.USER_BUNDLES_BAKE_TOKEN || matrix.env == 'dev' && secrets.USER_BUNDLES_BAKE_TOKEN_DEV || '' }}
     steps:
       - name: Configured?
         id: configured
