@@ -31,14 +31,18 @@ function sampleSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession 
 }
 
 describe('buildC2Payload', () => {
-  it('maps distance (whole metres), time (deciseconds), date (Logbook format) and marks it rower/other', () => {
+  // 2026-12-31: Logbook pushes never landed. The Logbook needs a weight class
+  // on every result and takes only its own workout types; `other` is not one.
+  it('maps distance (whole metres), time (deciseconds), date (Logbook format) and marks it a rower JustRow, heavyweight', () => {
     const payload = buildC2Payload(sampleSession());
     expect(payload).toMatchObject({
       type: 'rower',
       date: '2026-12-05 08:20:00',
+      timezone: 'UTC',
       distance: 5000,
       time: 12000,
-      workout_type: 'other',
+      workout_type: 'JustRow',
+      weight_class: 'H',
       stroke_count: 12,
     });
     expect(payload.comments).toContain('Loch Ness');
