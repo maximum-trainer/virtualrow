@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchElevationBatch, retryWaitMs, RATE_LIMIT_WAIT_MS } from '../../scripts/elevationRetry';
+import { fetchElevationBatch, retryWaitMs, RATE_LIMIT_WAIT_MS, reusablePublishedElevation } from '../../scripts/elevationRetry';
 
 const ok = (elevation: unknown[]) => new Response(JSON.stringify({ elevation }), { status: 200 });
 
@@ -37,5 +37,25 @@ describe('bake elevation retry (Open-Meteo 429s left 65 bundles without hills)',
     const bad = vi.fn(async () => new Response('', { status: 400 }));
     expect(await fetchElevationBatch('u', { fetch: bad, pause })).toBeNull();
     expect(bad).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('published elevation stands in when Open-Meteo refuses (bake check 12-31: 429 on every attempt)', () => {
+  const published = { coordinatesKey: '3:abc', elevation: [4, 5.5, null] };
+
+  it('reuses the published profile for the same line', () => {
+    expect(reusablePublishedElevation(published, '3:abc')).toEqual([4, 5.5, null]);
+  });
+
+  it('refuses a profile baked for another line', () => {
+    expect(reusablePublishedElevation(published, '3:abd')).toBeNull();
+  });
+
+  it('refuses a profile with a point missing', () => {
+    expect(reusablePublishedElevation({ coordinatesKey: '3:abc', elevation: [4, 5.5] }, '3:abc')).toBeNull();
+  });
+
+  it('refuses when nothing is published', () => {
+    expect(reusablePublishedElevation(null, '3:abc')).toBeNull();
   });
 });
