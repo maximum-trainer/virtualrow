@@ -507,6 +507,12 @@ export interface PM5Data {
 export interface HeartRateSample {
   bpm: number;
   timestamp: Date;
+  /**
+   * Seconds on the row's own clock (the record timeline) when the beat
+   * arrived, so it lines up with the records across pauses and rests. Absent
+   * before the rower's first reading and on rows saved before it existed.
+   */
+  t?: number | undefined;
   /** #1714 FR3 — RR intervals (ms) the strap sent with this beat, when it sends them. */
   rrIntervals?: number[] | undefined;
   /** #1714 FR3 — the strap's cumulative energy expended, kJ, when it sends it. */
