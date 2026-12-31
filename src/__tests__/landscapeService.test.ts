@@ -632,6 +632,10 @@ describe('land cover (FR4)', () => {
     expect(landCoverKindOf({ landuse: 'forest' })).toBe('forest');
     expect(landCoverKindOf({ landuse: 'vineyard' })).toBe('vineyard');
     expect(landCoverKindOf({ barrier: 'hedge' })).toBe('hedge');
+    expect(landCoverKindOf({ natural: 'cliff' })).toBe('cliff');
+    // A cliff along the edge of a wood or under a hedge leaves both on the ground.
+    expect(landCoverKindOf({ natural: 'cliff', landuse: 'forest' })).toBe('forest');
+    expect(landCoverKindOf({ natural: 'cliff', barrier: 'hedge' })).toBe('hedge');
     expect(landCoverKindOf({ natural: 'water' })).toBeNull();
     expect(landCoverKindOf({ landuse: 'railway' })).toBeNull();
     expect(landCoverKindOf(undefined)).toBeNull();

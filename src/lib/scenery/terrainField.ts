@@ -301,9 +301,8 @@ function* spread({ cols, rows, cell }: Raster, d: Float32Array): Generator<void,
 }
 
 /** Calls `visit` for every raster vertex within `reach` of the line, once each. */
-const verticesNear = (raster: Raster, line: readonly ScenePoint[], reach: number, visit: (i: number, x: number, z: number) => void): void => {
+const verticesNear = (raster: Raster, line: readonly ScenePoint[], reach: number, visit: (i: number, x: number, z: number) => void, seen = new Uint8Array(raster.cols * raster.rows)): void => {
   const { originX, originZ, cell, cols, rows } = raster;
-  const seen = new Uint8Array(cols * rows);
   let fromX = Infinity;
   let fromZ = Infinity;
   const stride = reach / 2;
@@ -371,6 +370,24 @@ const flipInside = ({ originX, originZ, cell, cols, rows }: Raster, ring: readon
 const LAKE_BLEND_M = 80;
 /** The bank is measured exactly this far out from the course; beyond, distances only set the detail. */
 const EXACT_M = BANK_STRIP_METRES + TERRAIN_BLEND_M + 60;
+/** …where the water is no wider than this each side, metres; a broader reach is measured further out, in steps of so much. */
+const EXACT_WIDTH_M = 60;
+const EXACT_WIDTH_STEP_M = 150;
+
+/** Every vertex the bank is measured at: out to the far shore of a broad reach, and no further than needed by a narrow one. */
+const verticesByShore = (raster: Raster, { points, halfWidths }: CourseShore): number[] => {
+  const near: number[] = [];
+  const seen = new Uint8Array(raster.cols * raster.rows);
+  const extraAt = (k: number): number => Math.ceil(Math.max(0, halfWidths[k]! - EXACT_WIDTH_M) / EXACT_WIDTH_STEP_M) * EXACT_WIDTH_STEP_M;
+  for (let from = 0; from < points.length; ) {
+    let to = from + 1;
+    while (to < points.length && extraAt(to) === extraAt(from)) to += 1;
+    // A row over either end, so two stretches meet.
+    verticesNear(raster, points.slice(Math.max(0, from - 1), to + 1), EXACT_M + EXACT_WIDTH_M + extraAt(from), (i) => near.push(i), seen);
+    from = to;
+  }
+  return near;
+};
 
 /** The dear work over the vertices is handed out this many at a time. */
 const STEP_VERTICES = 4000;
@@ -572,8 +589,8 @@ export function* terrainFieldSteps({ grid, shore, lakes, sea, cliffs, tier, reac
   // The bank and the land it passes into, measured exactly along the course.
   const course = new Float32Array(n).fill(Infinity);
   const bank = new Float32Array(n);
-  const near: number[] = [];
-  verticesNear(raster, shore.points, EXACT_M + 60, (i) => near.push(i));
+  const near = verticesByShore(raster, shore);
+  yield;
   for (const [done, i] of near.entries()) {
     if (done % STEP_VERTICES === STEP_VERTICES - 1) yield;
     const s = shore.at(originX + (i % cols) * cell, originZ + Math.floor(i / cols) * cell);

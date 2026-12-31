@@ -292,8 +292,9 @@ jobs:
           mkdir -p "published/${BUNDLE_SCHEMA}"
           if [ -d "shards/${BUNDLE_SCHEMA}" ]; then cp shards/${BUNDLE_SCHEMA}/*.json "published/${BUNDLE_SCHEMA}/" 2>/dev/null || true; fi
           # The 30 m terrain files (`terrain-heightmap`): courses without one, or
-          # whose course file changed. A failure keeps the published file.
-          npx vite-node scripts/bake-terrain-grids.ts -- --bundles "published/${BUNDLE_SCHEMA}" || echo "::warning::terrain bake failed"
+          # whose course file changed. A failure keeps the published file, and the
+          # time limit leaves the job enough to publish what is done: the next run goes on.
+          timeout 12m npx vite-node scripts/bake-terrain-grids.ts -- --bundles "published/${BUNDLE_SCHEMA}" || echo "::warning::terrain bake failed"
           # #1327 FR1 / FR3 — prune courses that left the catalogue, and name
           # every catalogue course that still has no bundle, with the reason.
           shopt -s nullglob

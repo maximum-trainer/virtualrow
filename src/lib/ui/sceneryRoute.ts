@@ -1470,7 +1470,6 @@ export function* engineRouteSteps(
     land: land ? { terrain: land, level: options.terrainWays === true ? tier : undefined, reachOf } : null,
   });
   const terrain = ground?.terrain ?? land;
-  const kept = keptClear(ground?.patches ?? []);
   if (ground) {
     sceneryGlbsResult = ground.groups;
     const footing = bankFootingAt({ course: courseXZ, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) });
@@ -1486,11 +1485,16 @@ export function* engineRouteSteps(
   }
   // Last, so roads' furniture, terraces and roofs come onto the land with the rest.
   if (terrain) {
+    yield;
+    const kept = keptClear(ground?.patches ?? []);
     sceneryGlbsResult = offCliffs(standOnTerrain(offShownHills(sceneryGlbsResult, terrain), terrain, ASSET_SCALE), terrain.cliffs, reachOf);
+    yield;
     for (const f of foundationsOn(sceneryGlbsResult, terrain, ASSET_SCALE)) addKit(FOUNDATION_MODEL, kitInstanceInModelUnits(f));
+    yield;
     const built = sceneryGlbsResult.flatMap(({ id, instances }) => (/^[ds]/.test(id) ? instances.map((i) => ({ at: i.position, reach: reachOf(id, i) })) : []));
     for (const { model, ...bush } of cliffScrub(terrain.cliffs, terrain.groundHeightAt, (x, z, radius) =>
       terrain.shoreAt(x, z).shoreM > radius + 2 && !kept(x, z, radius) && !built.some(({ at, reach }) => Math.hypot(at[0] - x, at[2] - z) < reach + radius))) addKit(model, kitInstanceInModelUnits(bush));
+    yield;
     for (const { model, ...face } of cliffFaceInstances(terrain.cliffs)) addKit(model, kitInstanceInModelUnits(face));
     for (const rock of brokenRockInstances(terrain.cliffs, terrain.groundHeightAt)) addKit(BROKEN_ROCK_MODEL, kitInstanceInModelUnits(rock));
   }

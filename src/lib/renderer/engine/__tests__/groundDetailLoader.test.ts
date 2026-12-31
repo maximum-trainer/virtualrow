@@ -44,6 +44,12 @@ describe('loadRockPhoto', () => {
   it('is null when it does not load', async () => {
     expect(await loadRockPhoto(makeMockDevice(), () => Promise.reject(new Error('offline')))).toBeNull();
   });
+
+  it('is asked for again after it did not load', async () => {
+    const device = makeMockDevice();
+    expect(await loadRockPhoto(device, () => Promise.resolve(null))).toBeNull();
+    expect(await loadRockPhoto(device, () => Promise.resolve({ width: 1024, height: 1024, close: () => undefined } as ImageBitmap))).not.toBeNull();
+  });
 });
 
 describe('bitmapOf (buildingAtlasLoader)', () => {

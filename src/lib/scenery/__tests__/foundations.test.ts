@@ -3,7 +3,7 @@ import { FOUNDATION_MODEL, foundationsOn } from '../foundations';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 
 /** Land rising half a metre a metre along x, beyond the bank. */
-const slope = { groundHeightAt: (x: number) => x * 0.5, shoreAt: () => ({ shoreM: 200, progress: 0, side: 'left' as const, relief: 0, liftM: 0 }) };
+const slope = { groundHeightAt: (x: number) => x * 0.5, shoreAt: () => ({ shoreM: 200, progress: 0, side: 'left' as const, relief: 0 }) };
 const flat = { ...slope, groundHeightAt: () => 3 };
 const house = (rotationY = 0, y = 100) => ({ position: [200, y, 5] as [number, number, number], rotationY, scale: 0.001 });
 const ID = 'd-osm-apartments-large';
@@ -36,7 +36,7 @@ describe('foundationsOn', () => {
     for (const id of ['e04-english-oak', 'd-nl-05-wind-turbine', 'd-it-04-orchard-tree-row', 'g14-radio-mast']) {
       expect(foundationsOn([{ id, instances: [house()] }], slope, 0.001)).toEqual([]);
     }
-    const bank = { ...slope, groundHeightAt: () => 0, shoreAt: () => ({ shoreM: 10, progress: 0, side: 'left' as const, relief: 0, liftM: 0 }) };
+    const bank = { ...slope, groundHeightAt: () => 0, shoreAt: () => ({ shoreM: 10, progress: 0, side: 'left' as const, relief: 0 }) };
     expect(foundationsOn([{ id: ID, instances: [house()] }], bank, 0.001)).toEqual([]);
   });
 });

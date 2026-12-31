@@ -27,6 +27,7 @@ import {
   type RaceCourse,
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
+import { faceTest } from '../../scenery/cliffs';
 import { isShownHill, onTerrain, standingHeight } from '../../scenery/terrainStanding';
 import { pushAshore } from '../../scenery/pushAshore';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
@@ -323,6 +324,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       inWater: (x, z) => rejectOnWater.contains(x, z),
     });
   };
+  const inFace = terrain?.cliffs?.length ? faceTest(terrain.cliffs) : null;
   for (const place of furniture) {
     // `terrain-heightmap` — no model of a hill in front of the hill itself.
     if (terrain && isShownHill(place.id, place.position[0], place.position[2], terrain)) continue;
@@ -342,6 +344,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       rejectedOnRamps += 1;
       continue;
     }
+    // `terrain-cliffs` — nor in a rock face.
+    if (place.kind === 'furniture' && inFace?.(place.position[0], place.position[2], (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1))) continue;
     const footprint = place.kind === 'furniture' && place.id.startsWith('r-') ? SCENERY_FOOTPRINTS[place.id] : undefined;
     if (footprint) {
       const k = place.scale ?? 1;

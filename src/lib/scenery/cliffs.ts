@@ -328,7 +328,7 @@ const SQUARE_M = 128;
 const squareOf = (x: number, z: number): string => `${Math.floor(x / SQUARE_M)},${Math.floor(z / SQUARE_M)}`;
 
 /** Whether a model reaching `radius` from (x, z) touches the rock or the ground at its foot. */
-const faceTest = (faces: readonly CliffFace[]): ((x: number, z: number, radius: number) => boolean) => {
+export const faceTest = (faces: readonly CliffFace[]): ((x: number, z: number, radius: number) => boolean) => {
   const squares = new Map<string, CliffFace[]>();
   let widest = 0;
   for (const f of faces) {

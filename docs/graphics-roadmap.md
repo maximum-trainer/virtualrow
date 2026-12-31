@@ -441,7 +441,7 @@ and meadows, no single one of them large. Low and medium draw 4k to 5k of land.
 `terrain-ways` on top of both, course 14: no change on basic to medium in these
 shots, +0.21 ms on high (8k triangles), +0.17 ms on extra-high and ultra.
 Course 237: within 0.1 ms on every tier. The layout takes 0.3 to 0.4 s longer,
-in steps of mostly under 15 ms, the longest about 60 ms.
+in steps of mostly under 15 ms, the longest 50 to 160 ms, on the broad courses the most.
 
 `terrain-cliffs` as rebuilt on 2026-12-31, course 14, against the other two
 flags alone: no change on basic to medium, +0.37 ms on high (9k triangles),

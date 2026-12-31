@@ -4,6 +4,7 @@
  */
 import { GROUND_HAZE_END_M } from '../renderer/plan/groundPlane';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
+import { faceTest } from './cliffs';
 import { silhouetteRowOf } from './distantSilhouettes';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from './sceneryFootprints';
 import { BANK_JOIN_METRES, type Terrain } from './terrain';
@@ -114,14 +115,22 @@ export const isShownHill = (id: string, x: number, z: number, terrain: Pick<Terr
   [0.33, 0.66, 1].some((r) => Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).some((a) =>
     terrain.groundHeightAt(x + Math.cos(a) * r * HILL_NEAR_M, z + Math.sin(a) * r * HILL_NEAR_M) > HILL_SHOWN_M));
 
-/** Sprite pools (x, y, z triples) beyond the bank on the terrain. */
-export const poolsOnTerrain = <P extends { readonly positions: Float32Array }>(pools: readonly P[], terrain: Ground): P[] =>
-  pools.map((pool) => {
-    const positions = Float32Array.from(pool.positions);
+/** Sprite pools (x, y, z triples) beyond the bank on the terrain, without what would stand in a cliff's face. */
+export const poolsOnTerrain = <P extends { readonly positions: Float32Array; readonly metadata?: Uint32Array }>(
+  pools: readonly P[],
+  terrain: Ground & Partial<Pick<Terrain, 'cliffs'>>,
+): P[] => {
+  const onFace = terrain.cliffs?.length ? faceTest(terrain.cliffs) : () => false;
+  return pools.flatMap((pool) => {
+    const stays = (_: unknown, i: number): boolean => !onFace(pool.positions[i * 3]!, pool.positions[i * 3 + 2]!, 0);
+    const kept = Array.from({ length: pool.positions.length / 3 }, (_, i) => i).filter(stays);
+    if (kept.length === 0 && pool.positions.length > 0) return [];
+    const positions = Float32Array.from(kept.flatMap((i) => [...pool.positions.subarray(i * 3, i * 3 + 3)]));
     for (let i = 0; i < positions.length; i += 3) {
       const x = positions[i]!;
       const z = positions[i + 2]!;
       if (onTerrain(terrain, x, z)) positions[i + 1] = terrain.groundHeightAt(x, z);
     }
-    return { ...pool, positions };
+    return { ...pool, positions, ...(pool.metadata ? { metadata: pool.metadata.filter(stays) } : {}) };
   });
+};

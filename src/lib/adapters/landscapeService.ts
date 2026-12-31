@@ -315,7 +315,6 @@ const NATURAL_COVER = new Set<LandCoverKind>([
   'beach',
   'sand',
   'coastline',
-  'cliff',
 ]);
 const LANDUSE_COVER = new Set<LandCoverKind>([
   'forest',
@@ -340,7 +339,8 @@ export const landCoverKindOf = (tags: Record<string, string> | undefined): LandC
   if (tags['barrier'] === 'hedge') return 'hedge';
   if (tags['landuse'] === 'cemetery' || tags['amenity'] === 'grave_yard') return 'cemetery';
   if (tags['leisure'] === 'park' || tags['leisure'] === 'garden') return 'park';
-  return null;
+  // Last: a cliff along a wood or a hedge is still that wood or hedge.
+  return natural === 'cliff' ? 'cliff' : null;
 };
 
 /** The kinds a park answer adds: open green land with scattered trees. */
@@ -363,7 +363,7 @@ const withBundleParkland = (
   return parks.length === 0 ? landCover : [...landCover, ...landCoverFromElements(parks, origin)];
 };
 
-const NATURAL_PATTERN = [...NATURAL_COVER].join('|');
+const NATURAL_PATTERN = [...NATURAL_COVER, 'cliff'].join('|');
 const LANDUSE_PATTERN = [...LANDUSE_COVER].join('|');
 
 /** FR4 — one Overpass query for the land cover within `LANDSCAPE_REACH_M`. */
