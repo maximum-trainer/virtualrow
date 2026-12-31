@@ -82,5 +82,6 @@ describe('resolveCourseGeometry — characterisation', () => {
       lines.push(`overpass-${id} ${await describeResolve(read(`overpass/course-${id}.json`) as RownativeCourseGeometryInput, { osmProvider })}`);
     }
     expect(lines.join('\n')).toMatchSnapshot();
-  });
+    // Heavy corpus: give CI's coverage run room.
+  }, 30_000);
 });
