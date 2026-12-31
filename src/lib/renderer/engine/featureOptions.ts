@@ -47,8 +47,28 @@ export type SceneryLoaderFeatureOptions = Pick<
   | 'figure'
 >;
 
-/** The puppet's hull lies in the water to its painted waterline; the first hull rests on it. */
-export const hullSitFor = (flags: Flags): number | undefined => (puppetFigureFor(flags) === null ? undefined : -PUPPET_WATERLINE_Y);
+/**
+ * Whether the water pass rolls the strip with the ±0.27 m swell
+ * (`plan/waterSwell.ts`): every tier below `water-flat-strip`'s.
+ */
+const waterSwells = (flags: Flags): boolean => !on(flags, 'water-flat-strip');
+
+/**
+ * The puppet's hull lies in the water to its painted waterline; the first
+ * hull rests on it. That is only right on water drawn flat: on a rolling
+ * strip the drawn surface bends between bow, middle and stern, and a hull
+ * that deep took the crests over its deck (basic, low and medium). There it
+ * keeps the lifts the first hull had (`HULL_SIT_M` afloat, else 20 cm).
+ */
+export const hullSitFor = (flags: Flags): number | undefined =>
+  puppetFigureFor(flags) === null || waterSwells(flags) ? undefined : -PUPPET_WATERLINE_Y;
+
+/**
+ * Whether the player's boat floats on the strip the water pass draws:
+ * `boat-waterline`, and every tier whose strip rolls with the swell, so the
+ * boat rides each crest instead of the crest coming up through it.
+ */
+export const floatsOnDrawnWater = (flags: Flags): boolean => on(flags, 'boat-waterline') || waterSwells(flags);
 
 /** What the scenery GLB loader (`assetStreaming.ts`) takes from the flags. */
 export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryLoaderFeatureOptions => ({
