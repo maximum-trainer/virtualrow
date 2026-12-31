@@ -73,6 +73,15 @@ describe('PM5 simulator rows meet the Concept2 Logbook upload rules', () => {
     expect(JSON.stringify(payload).length).toBeLessThan(2 * 1024 * 1024);
   });
 
+  it('a row that starts and ends paused (fast-check seed 175837006, CI 12-31)', () => {
+    const session = rowSimulator([
+      { seconds: 5, pace: 95, heartRate: 0, rowing: false },
+      { seconds: 254, pace: 127, heartRate: 0, rowing: true },
+      { seconds: 5, pace: 95, heartRate: 0, rowing: false },
+    ]);
+    expect(errorsFor(session)).toEqual({ detail: [], summary: [] });
+  });
+
   it('any mix of simulator legs', () => {
     const leg = fc.record({
       seconds: fc.integer({ min: 5, max: 400 }),
