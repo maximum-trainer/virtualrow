@@ -30,6 +30,14 @@
   import { overviewFit } from './routeOverviewFit';
   import type { MapView } from '../utils/routesInView';
   import {
+    USER_ZOOM_EVENT_DATA,
+    historyActionForMove,
+    isUserMove,
+    sameMapView,
+    trackMapInput,
+    type MapHistoryView,
+  } from '../utils/mapViewHistory';
+  import {
     chooserMembersForCluster,
     chooserMembersForPin,
     type ChooserMember,
@@ -64,6 +72,14 @@
      * guest fetches no map data. Offline (`navigator.onLine === false`) does too.
      */
     offlineBasemap?: boolean;
+    /**
+     * Back/forward on the map: the view the current browser-history entry holds
+     * (null for an entry without one, which shows the opening fit). The map
+     * moves there when it changes. Used together with `onHistoryStep`.
+     */
+    historyView?: MapHistoryView | null;
+    /** A user zoom asks for a new history entry ('push'); a pan updates the current one ('replace'). */
+    onHistoryStep?: (view: MapHistoryView, action: 'push' | 'replace') => void;
   }
 
   let {
@@ -75,6 +91,8 @@
     onRownativeSelect,
     onViewChange,
     offlineBasemap = false,
+    historyView = null,
+    onHistoryStep,
   }: Props = $props();
 
   // #1519 (UX-11) FR3 — outlines that cannot load hand over to the online tiles.
@@ -121,8 +139,17 @@
   let canvasEl = $state<HTMLDivElement | undefined>(undefined);
   // Untracked holder for the live MapLibre instance (the pre-#542 scene's mapInstanceRef).
   let mapInstanceRef: {
-    flyTo: (opts: { center: [number, number]; zoom: number; animate?: boolean }) => void;
+    flyTo: (
+      opts: { center: [number, number]; zoom: number; animate?: boolean },
+      eventData?: Record<string, unknown>,
+    ) => void;
+    jumpTo: (opts: { center: [number, number]; zoom: number }) => void;
   } | null = null;
+  // Back/forward: the view the map last settled on, the opening fit's view, and
+  // a way to fit the opening view again (set while a live map is showing).
+  let settledView: MapHistoryView | null = null;
+  let openingView: MapHistoryView | null = null;
+  let refitOpening: (() => void) | null = null;
 
   let mapReady = $state(false);
   let projection = $state<((c: Coordinate) => { x: number; y: number }) | null>(null);
@@ -186,6 +213,7 @@
     const el = canvasEl;
 
     let cancelled = false;
+    let stopInput: (() => void) | null = null;
     let mapInstance: { remove: () => void } | null = null;
     const firstPoint = currentPins[0]?.centroid ?? currentPreviews[0];
     if (!el || !firstPoint) {
@@ -211,11 +239,15 @@
               bounds: [[number, number], [number, number]],
               opts?: Record<string, unknown>,
             ) => void;
-            flyTo: (opts: { center: [number, number]; zoom: number; animate?: boolean }) => void;
+            flyTo: (
+              opts: { center: [number, number]; zoom: number; animate?: boolean },
+              eventData?: Record<string, unknown>,
+            ) => void;
             jumpTo: (opts: { center: [number, number]; zoom: number }) => void;
             on: (ev: string, cb: (event: unknown) => void) => void;
             off: (ev: string, cb: () => void) => void;
             getZoom: () => number;
+            getCenter: () => { lng: number; lat: number };
             getBounds: () => {
               getWest: () => number;
               getSouth: () => number;
@@ -273,27 +305,59 @@
 
         // #738: a lone route fits to its own course; every fit is capped.
         const fit = overviewFit(currentPins, currentPreviews);
-        if (fit) {
+        // `openingFit` marks a move that shows the opening view, which is not
+        // the user's (the first fit, and Back to the entry before any zoom).
+        let openingFit = true;
+        const fitOpening = () => {
+          if (!fit) return;
+          openingFit = true;
           map.fitBounds(fit.bounds, { padding: fit.padding, maxZoom: fit.maxZoom, animate: false });
+        };
+        // A rebuilt map, or Back into this page, keeps the view its history entry holds.
+        const startView = untrack(() => historyView);
+        if (startView) {
+          openingFit = false;
+          map.jumpTo({ center: [startView.lng, startView.lat], zoom: startView.zoom });
+        } else {
+          fitOpening();
         }
+        refitOpening = fitOpening;
 
         mapReady = true;
         if (!useBundled) liveMap = map;
         projection = (c: Coordinate) => map.project([c.lng, c.lat]);
 
-        let openingFit = true;
-        const readViewport = () => {
+        settledView = null;
+        openingView = null;
+        let moveStartedByUser = false;
+        const input = trackMapInput(el);
+        stopInput = input.stop;
+        const readViewport = (event?: unknown) => {
           const b = map.getBounds();
           viewport = {
             zoom: map.getZoom(),
             bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
           };
+          const center = map.getCenter();
+          const view: MapHistoryView = { lng: center.lng, lat: center.lat, zoom: viewport.zoom };
+          // A wheel zoom ends on a timer, so its `moveend` carries no DOM event:
+          // the gesture's start says whether the user began it.
+          const byUser = isUserMove(event) || moveStartedByUser;
+          moveStartedByUser = false;
+          const action = historyActionForMove(settledView, view, byUser);
+          settledView = view;
+          if (openingFit && !startView) openingView = view;
+          if (action !== 'none') onHistoryStep?.(view, action);
           onViewChange?.({ bbox: viewport.bbox, userMoved: !openingFit });
           openingFit = false;
         };
         readViewport();
         map.on('moveend', readViewport);
-        map.on('movestart', () => (chooser = null));
+        map.on('movestart', (event) => {
+          chooser = null;
+          // MapLibre's wheel zoom starts with no DOM event: the input on the map says.
+          moveStartedByUser = isUserMove(event) || input.byUser(performance.now());
+        });
         // Playwright seam: put the map on a known spot without dragging it.
         (window as unknown as { __ROUTE_OVERVIEW_JUMP?: unknown }).__ROUTE_OVERVIEW_JUMP = (
           lng: number,
@@ -307,9 +371,13 @@
 
     return () => {
       cancelled = true;
+      stopInput?.();
       mapInstance?.remove();
       mapInstance = null;
       mapInstanceRef = null;
+      refitOpening = null;
+      settledView = null;
+      openingView = null;
       liveMap = null;
       mapReady = false;
       projection = null;
@@ -317,6 +385,24 @@
       delete (window as unknown as { __ROUTE_OVERVIEW_JUMP?: unknown }).__ROUTE_OVERVIEW_JUMP;
       onViewChange?.(null);
     };
+  });
+
+  // Back/forward: move the map to the view the current history entry holds. A
+  // view the map already shows (the entry this map just pushed) is left alone.
+  $effect(() => {
+    const target = historyView;
+    if (!mapReady || !onHistoryStep) return;
+    untrack(() => {
+      const map = mapInstanceRef;
+      if (!map) return;
+      if (target) {
+        if (!sameMapView(target, settledView)) {
+          map.jumpTo({ center: [target.lng, target.lat], zoom: target.zoom });
+        }
+      } else if (!sameMapView(openingView, settledView)) {
+        refitOpening?.();
+      }
+    });
   });
 
   // Equirectangular projection for the fallback: a world sketch bounded by the
@@ -359,7 +445,12 @@
   const activeProjection = $derived(mapReady && projection ? projection : fallbackProjection);
 </script>
 
-<div class="route-overview-map" bind:this={canvasEl} data-testid="route-overview-map">
+<div
+  class="route-overview-map"
+  bind:this={canvasEl}
+  data-testid="route-overview-map"
+  data-map-zoom={mapReady ? viewport.zoom.toFixed(3) : undefined}
+>
   {#if !mapReady}
     <svg
       class="route-overview-map__fallback"
@@ -394,11 +485,15 @@
             }
             const map = mapInstanceRef;
             if (map) {
-              map.flyTo({
-                center: [entry.lng, entry.lat],
-                zoom: Math.min(viewport.zoom + 2, 16),
-                animate: false,
-              });
+              // Tagged as the user's zoom, so it is a Back step.
+              map.flyTo(
+                {
+                  center: [entry.lng, entry.lat],
+                  zoom: Math.min(viewport.zoom + 2, 16),
+                  animate: false,
+                },
+                { ...USER_ZOOM_EVENT_DATA },
+              );
             }
           }}
         >
