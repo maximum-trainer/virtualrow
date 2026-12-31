@@ -14,6 +14,7 @@
  */
 
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
+import { isGenericSpan } from './spanCover';
 import {
   LANDMARK_SPAN_SCALE_MAX,
   SPAN_FALLBACK_MODELS,
@@ -75,6 +76,8 @@ export interface PlacedSpan {
   rotationY: number;
   /** Uniform scale on top of the authored size (no asset scale). */
   scale: number;
+  /** World height of the deck underside over the racing line, when fitted. */
+  ceiling?: number;
 }
 
 /** The world XZ of a placed span's two deck ends, or null for a model with no span profile. */
@@ -115,7 +118,8 @@ export interface SpanLandingInput {
 
 /**
  * The span as placed when both deck ends are on land; else fitted again to
- * the land along its axis (another model if its own cannot reach); else null.
+ * the land along its axis (another model if its own cannot reach); else null
+ * for a kit bridge. A curated (tier-r) span that cannot reach is kept.
  */
 export const landSpan = ({ span, centre, tangent, wet, spans = BRIDGE_SPANS }: SpanLandingInput): PlacedSpan | null => {
   const dry = (s: PlacedSpan) => {
@@ -123,6 +127,18 @@ export const landSpan = ({ span, centre, tangent, wet, spans = BRIDGE_SPANS }: S
     return ends !== null && ends.every(([x, z]) => !wet(x, z));
   };
   if (dry(span)) return span;
+  const landed = landedOrNull(span, centre, tangent, wet, spans);
+  // A curated span is the real bridge: rather than lose it, keep it as fitted.
+  return landed ?? (isGenericSpan(span.id) ? null : span);
+};
+
+const landedOrNull = (
+  span: PlacedSpan,
+  centre: readonly [number, number],
+  tangent: readonly [number, number],
+  wet: DrawnWaterAt,
+  spans: Readonly<Record<string, BridgeSpanProfile>>,
+): PlacedSpan | null => {
   const length = Math.hypot(tangent[0], tangent[1]);
   if (!(length > 0)) return null;
   const tx = tangent[0] / length;
@@ -167,10 +183,15 @@ const refitTo = (
   spans: Readonly<Record<string, BridgeSpanProfile>>,
 ): PlacedSpan | null => {
   const fit = { centre, tangent, leftHalfWidth: left, rightHalfWidth: right, spans };
+  // A curated model is the real bridge: it may grow, never become a kit bridge.
+  if (!isGenericSpan(id)) {
+    const own = placeSpan({ id, ...fit, maxScale: LANDMARK_SPAN_SCALE_MAX, fallbacks: [] });
+    return own && { id: own.id, position: own.position, rotationY: own.rotationY, scale: own.scale, ceiling: own.ceiling };
+  }
   const placed = placeSpan({ id, ...fit })
     ?? [id, ...SPAN_FALLBACK_MODELS.filter((f) => f !== id)]
       .map((candidate) => placeSpan({ id: candidate, ...fit, maxScale: LANDMARK_SPAN_SCALE_MAX, fallbacks: [] }))
       .find((candidate) => candidate !== null)
     ?? null;
-  return placed && { id: placed.id, position: placed.position, rotationY: placed.rotationY, scale: placed.scale };
+  return placed && { id: placed.id, position: placed.position, rotationY: placed.rotationY, scale: placed.scale, ceiling: placed.ceiling };
 };

@@ -5,6 +5,7 @@ import { drawnWaterAt, landSpan, spanDeckEnds, type PlacedSpan } from '../lib/sc
 // A plain 80 m deck with one wide opening, like the road bridge kit model.
 const SPANS: Record<string, BridgeSpanProfile> = {
   deck: { axis: 'x', start: -40, length: 80, openings: [{ centre: 0, width: 37, underside: 8.5 }] },
+  'r-real-bridge': { axis: 'x', start: -40, length: 80, openings: [{ centre: 0, width: 37, underside: 8.5 }] },
 };
 
 // A straight course north (−z) along x = 0, 1 km long, sampled every 10 m.
@@ -74,5 +75,11 @@ describe('landSpan — every bridge has land at both ends', () => {
   it('leaves out a span that no model can carry to land', () => {
     const wet = drawnWaterAt(northward, everywhere(150));
     expect(landSpan({ span: placed(10), centre: [0, -500], tangent: [0, -1], wet, spans: SPANS })).toBeNull();
+  });
+
+  it('keeps a curated (tier-r) span it cannot land rather than lose the real bridge', () => {
+    const wet = drawnWaterAt(northward, everywhere(150));
+    const span = { ...placed(10), id: 'r-real-bridge' };
+    expect(landSpan({ span, centre: [0, -500], tangent: [0, -1], wet, spans: SPANS })).toBe(span);
   });
 });
