@@ -5,9 +5,10 @@
  */
 import type { Steps } from '../../utils/steps';
 import { linePatches, surfaced, type PatchKind, type Point } from '../groundPatches';
-import { lotBeside, LOT_CHANCE, LOT_MIN_AREA_M2 } from './carParks';
+import { WORK_MAX_M } from '../gradedGround';
+import { lotBeside, LOT_CHANCE, LOT_MIN_AREA_M2, LOT_SLOPE_MAX } from './carParks';
 import { closest, extentAlong, rayHit, rounded, wallPoint, wallsOf, yawAlong } from './geometry';
-import { SHRUB_REACH_M, shrubsOf, standingGround, terraceOf } from './houseTerraces';
+import { SHRUB_REACH_M, shrubsOf, standingGround, terraceBox, terraceFits, terraceOf } from './houseTerraces';
 import { ROLL } from './rolls';
 import { BANK_CLEAR_M, DRIVE_MAX_M, type GroundSite } from './site';
 import type { GroundHouse, Side } from './types';
@@ -165,20 +166,25 @@ const layLane = (site: GroundSite, doors: Doors, group: readonly Plot[]): void =
 };
 
 /** A free side of a big building for a car park, more often than not; null without. */
-const carParkOf = ({ roll, houseIndex, shoreOf, segments, lotIndex }: GroundSite, { h, inland }: Plot) =>
+const carParkOf = ({ roll, houseIndex, shoreOf, segments, lotIndex, slopeAt }: GroundSite, { h, inland }: Plot) =>
   h.use !== 'home' && 4 * h.halfAlong * h.halfAcross >= LOT_MIN_AREA_M2 && roll(h.x, h.z, ROLL.carPark) < LOT_CHANCE
-    ? lotBeside(h, inland, (x, z) => !houseIndex.hit(x, z, 1) && shoreOf(x, z).fromWater > 9 && !segments.hit(x, z, 2.5) && !lotIndex.hit(x, z, 1))
+    ? lotBeside(h, inland, (x, z) => !houseIndex.hit(x, z, 1) && shoreOf(x, z).fromWater > 9 && !segments.hit(x, z, 2.5) && !lotIndex.hit(x, z, 1) && slopeAt(x, z) <= LOT_SLOPE_MAX)
     : null;
 
 export function* layHouseGrounds(site: GroundSite): Steps<void> {
-  const { input, patches, props, roll, houseIndex, segments, lotIndex, addLot } = site;
+  const { input, patches, props, roll, houseIndex, segments, lotIndex, addLot, inYard, decks } = site;
   const plots = plotsOf(site);
   const doors: Doors = new Map();
   const stranded: Plot[] = [];
   for (const plot of plots) {
     const { h, inland, room } = plot;
-    patches.push(...standingGround(h, inland, room, roll).map((p) => (p.kind === 'paving' && input.streets ? { ...p, surface: input.streets.terrace } : p)));
-    props.push(...terraceOf(h, inland, room, roll));
+    const laid = standingGround(h, inland, room, roll).map((p) => (p.kind === 'paving' && input.streets ? { ...p, surface: input.streets.terrace } : p));
+    patches.push(...laid);
+    for (const p of laid) inYard.set(p, h);
+    const deck = terraceBox(h, inland, room, roll);
+    if (deck) decks.set(h, deck);
+    const isWorked = input.levelledAt?.(h.x, h.z) === true && (!deck || input.levelledAt(deck.x, deck.z));
+    if (terraceFits(h, deck, input.groundAt, isWorked ? WORK_MAX_M : 0)) props.push(...terraceOf(h, inland, room, roll));
     const lot = carParkOf(site, plot);
     if (lot) addLot(lot);
     const way = reachWay(site, h);

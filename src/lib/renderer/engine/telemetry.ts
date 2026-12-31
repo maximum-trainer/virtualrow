@@ -25,6 +25,8 @@ export interface Rower3DRenderGroups {
   sprites: Rower3DRenderGroup;
   buildings: Rower3DRenderGroup;
   shadows: Rower3DRenderGroup;
+  /** `terrain-heightmap` — the land beyond the bank; nothing without it. */
+  land: Rower3DRenderGroup;
 }
 
 /**

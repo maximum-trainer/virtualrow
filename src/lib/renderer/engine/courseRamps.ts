@@ -158,6 +158,7 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       };
     },
     onWater: (x, z) => water.contains(x, z),
+    landAt: route.terrain?.groundHeightAt,
   });
   const instanceMats = new Map<string, Mat4[]>();
   for (const plan of plans) {

@@ -66,6 +66,41 @@ loads the other chunks one at a time, each kept in the Cache API like the
 head, and reads the scenery again once they are all in; the scene swaps
 with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
+### The terrain file (`terrain-heightmap`)
+
+`<id>.terrain.json` beside the bundle holds the course's ground heights from
+Copernicus DEM GLO-30. It has its own `schemaVersion` and budget (100 kB
+gzipped; the whole catalogue of 166 courses bakes, the largest at 52 kB), and a bundle without one stays valid.
+
+| Field | What |
+|---|---|
+| `schemaVersion`, `courseId`, `bakedAt` | as the bundle's; another version is ignored |
+| `sourceSha` | the bundle's when this was baked; when they differ, or `cliffs` is missing, the next run bakes it again |
+| `dataset` | `GLO-30`, which the credits name while the file is in use |
+| `near` | heights every 30 m out to 800 m from the course (600, 400 or 250 m if the budget asks for it) |
+| `far` | heights every 90 m out to 2 km (127 or 180 m if the budget asks for it) |
+| `outer` | heights every 250 m out to 5 km, only where the land rises 250 m or more over the water within 2 km (Loch Ness, Turin): such a course is drawn that far |
+| `cliffs` | OSM's `natural=cliff` lines within 2 km, low ground on the right, with `heightM` where it is mapped in metres |
+
+A grid is `runs` (row, first column, count) of known points and `heights` over
+the water in steps of 0.25 m, each the difference from the one before. The
+dataset is a surface model: the bake takes humps one or two cells wide (houses,
+lone trees) off the 30 m grid; a wood still stands on it as higher ground.
+
+`scripts/bake-terrain-grids.ts` writes the files. The publish job runs it over
+the merged bundles, so it needs no bundle to be baked again:
+
+```bash
+npx vite-node scripts/bake-terrain-grids.ts -- --bundles DIR [--courses 1,14] [--force] [--limit N]
+```
+
+It reads only the blocks it needs of the public GeoTIFFs
+(`copernicus-dem-30m`, no key) and asks Overpass for the cliffs. The client
+(`TerrainGridLoader`) asks for the file only while the flag is on, waits at
+most 3 s for it, and keeps the landscape's own 90 m grid when there is none, when it
+is damaged, or when it does not cover the course's line. Imported routes always
+use the 90 m grid.
+
 ### When the client uses a bundle
 
 - The course was edited upstream: its gate chain changes, the gates key no

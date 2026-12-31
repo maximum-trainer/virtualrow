@@ -125,6 +125,8 @@ git unless their licence is recorded.
   at the contact sheet before believing a delta.
 - **Cost numbers are relative**: forced frames on one machine. Pacing and
   stalls are the frame-pacing spec's job (`webgpu-frame-pacing.spec.ts`).
+  It rows the demo river, which has no land data there; `GFX_ROUTE=<id>` rows a
+  recorded course with its terrain instead.
 
 ## For agents
 
@@ -192,8 +194,9 @@ one capture in eleven caught a stretch of skyline strips the others did
 not have. A route rides its published landscape bundle (#1181: terrain,
 land cover, built form), as a rower on the course gets it: the lab fetches
 `<id>.json` and `index.json` from the deploy once into `reports/gfx/.cache/`
-(ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE_DIR=<dir>` takes
-freshly baked `<id>.json` files from there first; `GFX_LANDSCAPE=0` rides
+(ignored, 1-2 MB a course) and serves them, with the course's terrain file
+(the published one, or the recorded one in `src/__tests__/fixtures/terrain/`; `GFX_TERRAIN=0` rides without);
+`GFX_LANDSCAPE_DIR=<dir>` takes freshly baked `<id>.json` files from there first; `GFX_LANDSCAPE=0` rides
 without, on the invented backdrop ring (#725). A variant run is a fresh
 import each time, so it costs the import's minute.
 

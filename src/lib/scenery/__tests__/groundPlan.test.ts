@@ -140,6 +140,27 @@ describe('house-grounds', () => {
     expect(plan({ houses: blocks.map((b) => ({ ...b, use: 'home' as const })) }).patches.some((p) => p.kind === 'lot')).toBe(false);
   });
 
+  it('on a hill, lays no drive up a wall, no car park on a slope, and no terrace on stilts', () => {
+    const blocks = Array.from({ length: 12 }, (_, i) => home(100 + i * 150, 60, { use: 'block', halfAlong: 14, halfAcross: 8 }));
+    const homes = Array.from({ length: 40 }, (_, i) => home(60 + i * 45, 50));
+    const hill = (rise: number) => (_x: number, z: number) => Math.max(0, z - HALF) * rise;
+    const counts = (rise: number) => {
+      const lots = plan({ houses: blocks, groundAt: hill(rise) });
+      const { patches, props } = plan({ houses: homes, groundAt: hill(rise) });
+      return {
+        lots: lots.patches.filter((p) => p.kind === 'lot').length,
+        // Drives and lanes, not the strip of gravel round a house.
+        drives: patches.filter((p) => (p.kind === 'gravel' || p.kind === 'asphalt') && [1.45, 1.8, 2.4].includes(p.half)).length,
+        terraces: props.filter((p) => p.what === 'terrace').length,
+      };
+    };
+    const [flat, gentle, steep] = [counts(0), counts(0.08), counts(0.7)];
+    expect(gentle.lots).toBe(flat.lots);
+    expect(gentle.drives).toBe(flat.drives);
+    expect(gentle.terraces).toBeGreaterThan(flat.terraces / 2);
+    expect(steep).toEqual({ lots: 0, drives: 0, terraces: 0 });
+  });
+
   it('parks cars inside their bays, some bays empty', () => {
     const lot = { x: 0, z: 0, yaw: 0.4, halfAlong: 20, halfAcross: 8 };
     const cars = parkedCars(lot, (x, z, salt) => Math.abs(Math.sin(x * 12.9 + z * 78.2 + salt)));

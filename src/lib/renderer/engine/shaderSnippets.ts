@@ -151,6 +151,9 @@ fn sampleShadowKernel(worldPos: vec3<f32>, viewSpaceZ: f32, taps: i32) -> f32 {
 }
 `;
 
+/** Hills drawn further than the ground's haze start and finish dissolving at these shares of their reach. */
+export const LAND_HAZE_SHARE = [0.45, 0.97] as const;
+
 /**
  * `horizonAlpha(distance) -> f32`: 1 near the camera, falling to 0 as the
  * land and water dissolve into whatever was drawn behind them (sky, sun,
@@ -171,6 +174,13 @@ fn horizonAlpha(dist: f32) -> f32 {
   let h = smoothstep(HAZE_START_M, HAZE_END_M, dist);
   // Ease out: most of the fade happens in the last third, so the middle
   // distance keeps its colour.
+  return 1.0 - h * h;
+}
+// \`terrain-heightmap\` — the same for land and what stands on it, where a
+// high-relief course's hills reach further (\`frame.fog.z\`, metres; 0: they do not).
+fn landAlpha(dist: f32, reach: f32) -> f32 {
+  if (reach <= HAZE_END_M) { return horizonAlpha(dist); }
+  let h = smoothstep(reach * ${LAND_HAZE_SHARE[0]}, reach * ${LAND_HAZE_SHARE[1]}, dist);
   return 1.0 - h * h;
 }
 `;

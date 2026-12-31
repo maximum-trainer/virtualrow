@@ -775,6 +775,31 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     expect(toEngineRouteCached(r, null, 'medium', land, { woodDrawnGround: true })).toBe(on);
   });
 
+  it('terrain-heightmap: draws the plateau itself, stands every tree beyond the bank on it, and plans no kit hill', () => {
+    const land = landscape(12);
+    const r = toEngineRoute(makeRoute(), null, 'medium', land, { terrainHeightmap: true })!;
+    expect(r.terrain).toBeDefined();
+    expect(r.reliefSummary).toBeUndefined();
+    let beyond = 0;
+    for (const g of (r.sceneryGlbs ?? []).filter((s) => !s.id.includes('@') && !s.id.startsWith('c'))) {
+      for (const { position: [x, y, z] } of g.instances) {
+        if (r.terrain!.shoreAt(x, z).shoreM <= 60) continue;
+        beyond += 1;
+        expect(Math.abs(y - r.terrain!.groundHeightAt(x, z))).toBeLessThanOrEqual(0.5);
+      }
+    }
+    expect(beyond).toBeGreaterThan(20);
+  });
+
+  it('terrain-heightmap: with no elevation, or a grid with holes, the layout is exactly today\'s', () => {
+    const holed = landscape(8) as unknown as { elevation: { data: { complete: boolean } } };
+    holed.elevation.data.complete = false;
+    for (const land of [null, holed as never]) {
+      const strip = (o: object) => JSON.stringify(toEngineRoute(makeRoute(), null, 'medium', land, o));
+      expect(strip({ terrainHeightmap: true })).toBe(strip({}));
+    }
+  });
+
   it('leaves woodland trees at y=0 where the terrain is flat', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', landscape(0))!;
     const wooded = kitInsideWood(route);

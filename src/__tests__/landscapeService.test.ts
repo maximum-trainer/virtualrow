@@ -632,6 +632,10 @@ describe('land cover (FR4)', () => {
     expect(landCoverKindOf({ landuse: 'forest' })).toBe('forest');
     expect(landCoverKindOf({ landuse: 'vineyard' })).toBe('vineyard');
     expect(landCoverKindOf({ barrier: 'hedge' })).toBe('hedge');
+    expect(landCoverKindOf({ natural: 'cliff' })).toBe('cliff');
+    // A cliff along the edge of a wood or under a hedge leaves both on the ground.
+    expect(landCoverKindOf({ natural: 'cliff', landuse: 'forest' })).toBe('forest');
+    expect(landCoverKindOf({ natural: 'cliff', barrier: 'hedge' })).toBe('hedge');
     expect(landCoverKindOf({ natural: 'water' })).toBeNull();
     expect(landCoverKindOf({ landuse: 'railway' })).toBeNull();
     expect(landCoverKindOf(undefined)).toBeNull();
@@ -646,10 +650,19 @@ describe('land cover (FR4)', () => {
     expect(landCoverKindOf({ leisure: 'pitch' })).toBeNull();
   });
 
+  it('reads a cliff as a line, with its height where that is mapped in metres', () => {
+    const geometry = [{ lat: 51.502, lon: -0.1 }, { lat: 51.503, lon: -0.1 }];
+    const way = (id: number, height?: string): OverpassElement => ({ type: 'way', id, tags: { natural: 'cliff', ...(height ? { height } : {}) }, geometry });
+    const cliffs = landCoverFromElements([way(1), way(2, '12.5 m'), way(3, '40 ft'), way(4, '10-20')], COURSE[0]!);
+    expect(cliffs.map(({ kind, shape, heightM }) => [kind, shape, heightM])).toEqual([
+      ['cliff', 'line', undefined], ['cliff', 'line', 12.5], ['cliff', 'line', undefined], ['cliff', 'line', undefined],
+    ]);
+  });
+
   it('asks once for every kind, 2 km around the course', () => {
     const q = buildLandCoverQuery(COURSE);
     expect(q).toContain('around:2000,');
-    for (const word of ['wood', 'tree_row', 'coastline', 'forest', 'farmland', 'retail', 'hedge', 'park', 'garden', 'cemetery', 'grave_yard']) expect(q).toContain(word);
+    for (const word of ['wood', 'tree_row', 'coastline', 'cliff', 'forest', 'farmland', 'retail', 'hedge', 'park', 'garden', 'cemetery', 'grave_yard']) expect(q).toContain(word);
   });
 
   it('returns polygons and lines in scene XZ, simplified to 20 m, with relations joined', () => {

@@ -31,6 +31,7 @@ import type { GhostLabel, GhostMarker } from '../plan/ghostStyle';
 import type { ViewportInsets } from '../math/projectionWithInsets';
 import type { RemoteRower } from '../../adapters/presenceService';
 import type { RemoteRowerLabel } from '../plan/remoteRowerLabel';
+import type { Terrain } from '../../scenery/terrain';
 import type { ProbeResult } from '../plan/gpuGovernor';
 import type { LightingConditions } from '../plan/conditionsLighting';
 import type { GlbDecoderPoolOptions } from '../../scenery/glbDecoderPool';
@@ -111,6 +112,8 @@ export interface SceneryRoute {
       /** #890 FR3 — optional vertical scale (overrides `scale` on Y). */
       scaleY?: number;
       leanRad?: number;
+      /** `terrain-cliffs` — how a rock face climbs along its own x, metres a metre. */
+      climb?: number;
       osmTint?: [number, number, number, number];
       materialCode?: number;
       regionPaint?: [number, number];
@@ -182,6 +185,8 @@ export interface SceneryRoute {
    * progress, from its elevation profile. Omitted → flat.
    */
   reliefForProgress?: (progress: number) => number;
+  /** `terrain-heightmap` — the land beyond the banks (`scenery/terrain.ts`). Omitted → the flat ground plane. */
+  terrain?: Terrain;
 }
 
 export const isSceneryRoute = (route: unknown): route is SceneryRoute =>

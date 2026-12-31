@@ -37,6 +37,7 @@ import {
 } from './cascadedShadows';
 import type { FrameUniforms } from './frameGraph';
 import type { PostFxHandle } from './postFx';
+import { GROUND_HAZE_END_M } from '../plan/groundPlane';
 import { isSceneryRoute, type RideSceneOpts } from './rideSceneTypes';
 import { createShadowAtlas } from './shadowAtlas';
 import { shadowConfigFor } from './shadowConfig';
@@ -99,6 +100,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     const look = waterTypeLook(type, { canalOlive: opts.graphicsFeatures?.['water-canal-olive'] === true });
     return { tint: look.tint, still: look.still };
   })();
+  const landReachM = isSceneryRoute(opts.route) ? opts.route.terrain?.mesh.reachM ?? 0 : 0;
   const waterWakeTrail = createWakeTrail();
   let waterWakeLastX = Number.NaN;
   let waterWakeLastZ = Number.NaN;
@@ -151,7 +153,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     viewProj: mat4(),
     camPos: vec3(0, 2.6, 7),
     sunDir: vec3(0.3, 0.8, 0.5),
-    fog: new Float32Array([0.001, 0.0005, 0, 0]),
+    // z: how far the land shows, where a high-relief course's hills reach past the ground's haze (`landAlpha`).
+    fog: new Float32Array([0.001, 0.0005, landReachM > GROUND_HAZE_END_M ? landReachM : 0, 0]),
     time: 0,
     // #567 "Animated cloud flow": prevailing wind in UV / second. Slightly
     // livelier than the pre-#567 hard-coded (0.012, 0.004) so the sky reads

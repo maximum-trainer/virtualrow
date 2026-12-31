@@ -228,6 +228,21 @@ const FEATURE_INFO = {
     status: 'experimental',
     summary: 'Electricity pylons read as braced transmission towers with arms, not as scaffolding',
   },
+  'terrain-cliffs': {
+    phase: 3,
+    status: 'experimental',
+    summary: 'The map\'s cliffs break the real terrain, with rock faces from the kit along them; needs `terrain-heightmap`',
+  },
+  'terrain-ways': {
+    phase: 3,
+    status: 'experimental',
+    summary: 'Roads and paths on a hillside lie level across, and houses stand in level yards, cut and filled into the slope; needs `terrain-heightmap`',
+  },
+  'terrain-heightmap': {
+    phase: 3,
+    status: 'experimental',
+    summary: 'The land beyond the bank follows the map\'s elevation, and trees, buildings and props stand on it, instead of a flat plane with kit hills on the horizon',
+  },
   'wood-drawn-ground': {
     phase: 2,
     status: 'experimental',
