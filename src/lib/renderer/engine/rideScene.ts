@@ -790,6 +790,8 @@ export const createRideScene = async (
     waterEdgesForProgress,
     reliefForProgress: routeRelief,
     towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
+    // Walkers keep off every leg's drawn water and the lakes, not only the measured shore.
+    onDrawnWater: hasRouteCurve ? (x, z) => rejectOnWater.contains(x, z) || (drawnLakeWater?.(x, z) ?? false) : undefined,
     rowingClubs: isSceneryRoute(opts.route) ? opts.route.rowingClubs : undefined,
     telemetry,
     coachCrew: puppet ? { load: () => loader.loadCoach(puppet), palette: () => coachPalette(currentAppearance, puppet) } : undefined,
