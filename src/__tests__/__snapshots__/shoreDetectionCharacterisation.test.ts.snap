@@ -1,0 +1,23 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`detectRoute — characterisation > gives the recorded detection for every reference course 1`] = `
+"1 228 {"water":159,"land":69,"unknown":0} 6eacbde7ce907875 | 201 eff96a25e94f67e3
+104 167 {"water":167,"land":0,"unknown":0} 8d661125e410c719 | 147 e10033dce58fbf8f
+114 95 {"water":95,"land":0,"unknown":0} 0d61d4d08bd9caa6 | 60 5e253564e89569ab
+124 513 {"water":513,"land":0,"unknown":0} 4fe3d666d8539974 | 516 81de6ccd9140a8e6
+13 20 {"water":20,"land":0,"unknown":0} ef87cd98860103e6 | 13 9f74f9de60ededd4
+14 81 {"water":81,"land":0,"unknown":0} 719681e409154761 | 84 a72c9e24b3370a46
+146 118 {"water":118,"land":0,"unknown":0} 727cbe1c661b8e7e | 92 70ec29baaee2775a
+153 500 {"water":500,"land":0,"unknown":0} 41a73f34520e9f7b | 476 46d734384440653d
+17 21 {"water":21,"land":0,"unknown":0} 7e41ee4144a0bf8a | 13 66e148124f6bd74a
+171 58 {"water":13,"land":45,"unknown":0} c5773a887ae3325c | 45 06a22300617f46ec
+175 177 {"water":167,"land":10,"unknown":0} 8d5582c2578e3a47 | 149 e13d2d6bec73c059
+179 489 {"water":489,"land":0,"unknown":0} 1959eb564e72ef59 | 332 70ccb600a9697244
+180 674 {"water":674,"land":0,"unknown":0} e49ba33cea642836 | 421 5de4decddd767089
+237 174 {"water":150,"land":24,"unknown":0} 509081f0fda22b73 | 146 4b4e9ccd1bd0b3e7
+243 221 {"water":221,"land":0,"unknown":0} e1356d7c44045972 | 138 c374df6a61f66197
+257 1678 {"water":1480,"land":198,"unknown":0} 226c5073b2079f55 | 1660 274eb5d1c3dfbe51
+277 346 {"water":259,"land":87,"unknown":0} 8dd200ef66105d10 | 311 e41dcc8894024588
+61 263 {"water":263,"land":0,"unknown":0} 62d23210627c8f89 | 258 670f90f7a3a78018
+72 41 {"water":41,"land":0,"unknown":0} 01e91ff4e2dea6a5 | 26 9666021329ac996a"
+`;
