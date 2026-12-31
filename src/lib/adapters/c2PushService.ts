@@ -20,6 +20,8 @@ export interface C2PushPayload extends C2Detail {
   type: 'rower';
   /** `YYYY-MM-DD HH:MM:SS` — Logbook's own format, not ISO 8601. */
   date: string;
+  /** tz database name for `date`. */
+  timezone: 'UTC';
   /** Row distance in whole metres. */
   distance: number;
   /** Row duration in **deciseconds** — Logbook's unit (seconds × 10). */
@@ -64,6 +66,9 @@ export function buildC2Payload(
   const payload: C2PushPayload = {
     type: 'rower',
     date: formatLogbookDate(date),
+    // The date is written in UTC; without a zone the Logbook would read it as
+    // the user's local time and file the row hours out.
+    timezone: 'UTC',
     distance: Math.round(session.distance),
     time: Math.round(session.duration * 10),
     workout_type: 'JustRow',
@@ -78,8 +83,17 @@ export function buildC2Payload(
   // #1714 FR13 — calories, heart rate, intervals or splits, rest and strokes.
   if (!detail) return payload;
   const more = buildC2Detail(session);
-  const intervals = (more.workout?.intervals?.length ?? 0) > 0;
-  return { ...payload, ...more, workout_type: intervals ? 'VariableInterval' : 'JustRow' };
+  const intervals = more.workout?.intervals ?? [];
+  if (intervals.length === 0) return { ...payload, ...more, workout_type: 'JustRow' };
+  // An interval workout's distance and time are "work distance / work time
+  // only" (Logbook documentation): the PM5's own interval totals.
+  return {
+    ...payload,
+    ...more,
+    workout_type: 'VariableInterval',
+    distance: intervals.reduce((s, i) => s + i.distance, 0),
+    time: intervals.reduce((s, i) => s + i.time, 0),
+  };
 }
 
 /**
