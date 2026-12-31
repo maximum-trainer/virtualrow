@@ -114,8 +114,11 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     await settled(store);
     const stored = await sealedCopy();
     expect(stored).toMatch(/^v1\./);
-    expect(stored).not.toContain('188');
+    // The plaintext's own text, not a bare '188': base64 ciphertext can hold
+    // those three characters by chance (CI 12-31, shuffle seed 23933).
+    expect(stored).not.toContain('"maxHr":188');
     expect(stored).not.toContain('maxHr');
+    expect(stored).not.toContain('130,145,160,172,185');
     const reloaded = newStore();
     const seen = vi.fn();
     reloaded.subscribe(seen);
