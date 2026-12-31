@@ -9,7 +9,7 @@ import { sceneryFolderFor } from '../lib/renderer/engine/sceneryFolder';
 import { DETAIL_DRAW_METRES, sceneryDrawDistanceFor } from '../lib/renderer/plan/sceneryDrawDistance';
 import { STREET_STYLES } from '../lib/scenery/streetStyles';
 import { packWay } from '../lib/utils/groundWays';
-import { CAR_IDS } from '../lib/scenery/routeGround';
+import { CAR_IDS, gardenEdges } from '../lib/scenery/routeGround';
 import type { SceneryRoute } from '../lib/renderer/engine/rideSceneTypes';
 
 const route = {
@@ -98,5 +98,13 @@ describe('the street kit (tier-s)', () => {
       expect(sceneryFolderFor(id)).toBe('tier-s');
       expect(sceneryDrawDistanceFor(id)).toBe(DETAIL_DRAW_METRES);
     }
+  });
+});
+
+describe('gardenEdges', () => {
+  it('gives the hedges round the gardens as boxes in metres, and nothing else', () => {
+    const at = { position: [10, 2, -40], rotationY: 0.3, scale: 0.004, scaleXZ: [0.002, 0.004] } as const;
+    const edges = gardenEdges([{ id: 'f51-garden-hedge', instances: [at] }, { id: 'f37-park-bench', instances: [at] }], 0.004);
+    expect(edges).toEqual([{ x: 10, z: -40, yaw: -0.3, halfAlong: 1.5, halfAcross: 0.3 }]);
   });
 });

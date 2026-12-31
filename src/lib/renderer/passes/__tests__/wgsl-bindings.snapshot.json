@@ -59,6 +59,12 @@
       "binding": 7,
       "name": "groundDetailSampler",
       "resourceType": 4
+    },
+    {
+      "group": 2,
+      "binding": 8,
+      "name": "rockPhotoTex",
+      "resourceType": 3
     }
   ],
   "bankDepth.wgsl": [

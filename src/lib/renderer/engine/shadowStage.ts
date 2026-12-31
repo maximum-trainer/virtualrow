@@ -124,6 +124,8 @@ export interface ShadowStageOptions {
   bankLandSide?: 'left' | 'right' | undefined;
   /** #745 FR1 — the route's land relief for the bank caster. */
   bankReliefForProgress?: ((progress: number) => number) | undefined;
+  /** `terrain-heightmap` — the land the bank's outer edge joins. */
+  bankOuterHeightAt?: ((x: number, z: number) => number | null) | undefined;
   /**
    * #591-fu P1c GLB-kit depth cast. When provided and the tier allows,
    * the shadow stage iterates each active registered mesh with
@@ -239,6 +241,7 @@ export const createShadowStage = async (
       footprint: opts.bankFootprint,
       landSide: opts.bankLandSide,
       reliefForProgress: opts.bankReliefForProgress,
+      outerHeightAt: opts.bankOuterHeightAt,
     }),
     createSceneryDepthPipeline(device),
     charactersMesh ? createCharactersDepthPipeline(device, charactersMesh) : null,

@@ -11,11 +11,13 @@ import { FLEET_INSTANCE_CAPACITY } from '../../passes/boat';
 import { REMOTE_FLEET_CAPACITY } from '../../plan/remoteBoatFleet';
 import {
   SHADOW_NEUTRAL_MODEL_IDS,
+  createSceneryLoader,
   createSceneryStreaming,
   rungKeepsUvs,
   scullInstanceCount,
   usesBuildingAtlas,
   type DecodedSceneryLods,
+  type SceneryLoaderDeps,
   type SceneryStreamingDeps,
 } from '../assetStreaming';
 import { LAMP_GLASS_CODE } from '../sceneryMeshBuffers';
@@ -124,6 +126,39 @@ describe('createSceneryStreaming', () => {
   });
 });
 
+describe('the cliffs\' stone (`terrain-cliffs`)', () => {
+  const mesh = { positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint32Array([0, 1, 2]), colors: new Float32Array(9) } as unknown as DecodedSceneryLods;
+  const loaderWith = (photo: GPUTexture | null) => {
+    const setAlbedo = vi.fn();
+    const loadRockPhoto = vi.fn(() => Promise.resolve(photo));
+    const loader = createSceneryLoader({
+      device: makeMockDevice(),
+      sceneryMeshPass: { register: vi.fn(), setAlbedo } as unknown as SceneryLoaderDeps['sceneryMeshPass'],
+      tierCaps: { fleetCount: 0, drawSceneryHq: false, shadowSceneryHq: false, farTreeMetres: 0 } as unknown as SceneryLoaderDeps['tierCaps'],
+      loadRockPhoto,
+    } as unknown as SceneryLoaderDeps);
+    return { loader, setAlbedo, loadRockPhoto };
+  };
+
+  it('is the photo on the rock models, and fetched for nothing else', async () => {
+    const photo = { destroy: vi.fn() } as unknown as GPUTexture;
+    const { loader, setAlbedo, loadRockPhoto } = loaderWith(photo);
+    loader.registerSceneryModel('e01-london-plane', mesh);
+    expect(loadRockPhoto).not.toHaveBeenCalled();
+    loader.registerSceneryModel('f55-rock-face', mesh);
+    loader.registerSceneryModel('f57-broken-rock', mesh);
+    await Promise.resolve();
+    expect(setAlbedo.mock.calls).toEqual([['f55-rock-face', photo], ['f57-broken-rock', photo]]);
+  });
+
+  it('stays plain when the photo does not load', async () => {
+    const { loader, setAlbedo } = loaderWith(null);
+    loader.registerSceneryModel('f55-rock-face', mesh);
+    await Promise.resolve();
+    expect(setAlbedo).not.toHaveBeenCalled();
+  });
+});
+
 describe('building material atlas (#1194 FR5)', () => {
   it('binds the atlas on kit buildings and masonry bridges, nothing else', () => {
     expect(usesBuildingAtlas('d-osm-house-small')).toBe(true);
@@ -204,6 +239,16 @@ describe('loader distance rules (`scrub-far`)', () => {
     expect(off.farBand('e09-alder-scrub')).toBeNull();
     expect(on.visibleFor('e09-alder-scrub')).toBe(1500);
     expect(off.visibleFor('e09-alder-scrub')).toBe(250);
+  });
+
+  it('`terrain-heightmap`: end a model where the hill under it has dissolved, and leave the silhouettes', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    const land = loaderDistanceRules(false, trees, 'medium', true);
+    const plain = loaderDistanceRules(false, trees, 'medium');
+    expect([plain.drawFor('d-osm-apartments-large'), land.drawFor('d-osm-office-small')]).toEqual([0, 1700]);
+    expect(land.drawFor('g01-skyscraper-tower@far')).toBe(plain.drawFor('g01-skyscraper-tower@far'));
+    expect(land.drawFor('f37-park-bench')).toBe(plain.drawFor('f37-park-bench'));
+    expect(land.farBand('e04-english-oak')).toEqual(plain.farBand('e04-english-oak'));
   });
 
   it('give a kit tree its tier band either way, and no band where the tier draws none', async () => {

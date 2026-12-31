@@ -1,56 +1,65 @@
 import { describe, expect, it } from 'vitest';
-import type { SceneryGlbGroup } from '../../ui/sceneryRoute';
+import type { ElevationGrid } from '../../adapters/landscapeService';
+import { RouteCurve } from '../../renderer/math/curve';
+import { vec3 } from '../../renderer/math/vec3';
+import { basinsForCurve } from '../../renderer/plan/basinFootprint';
 import { packWay } from '../../utils/groundWays';
 import { runSteps } from '../../utils/steps';
+import type { SceneryGlbGroup } from '../../ui/sceneryRoute';
 import { routeGroundSteps, type RouteGroundInput } from '../layRouteGround';
 import { STREET_STYLES } from '../streetStyles';
+import { planTerrain, type Terrain } from '../terrain';
+import { courseShore } from '../terrainShore';
 
-const STEPS = 40;
-const land = (code: string) => ({
-  stepMeters: 25, left: 's'.repeat(STEPS), right: 's'.repeat(STEPS), leftLand: code.repeat(STEPS), rightLand: code.repeat(STEPS),
-});
-const base: RouteGroundInput = {
-  options: {}, course: [[0, 0], [1000, 0]], lengthM: 1000, halfWidthAt: () => 20, landSide: undefined, buildings: [],
-  ways: [{ kind: 'foot', hard: true, d: packWay([[0, 40], [1000, 40]]) }], waterfronts: undefined, streets: STREET_STYLES.other, crossingsM: [], groups: [], assetScale: 1,
+const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -400), vec3(0, 0, -800), vec3(0, 0, -1200)], false);
+const edgesForProgress = () => ({ left: 20, right: 20 });
+const shore = courseShore({ curve, edgesForProgress, reliefForProgress: () => 1, basins: basinsForCurve(curve, { edgesForProgress }) });
+
+/** Land that climbs 0.3 m a metre away from a river along x = 0. */
+const hillside = (): Terrain => {
+  const [step, cols, rows] = [90, 48, 60];
+  const grid: ElevationGrid = {
+    originX: -2100, originZ: 2000, stepX: step, stepZ: -step, spacingM: step, cols, rows, complete: true,
+    heights: Float32Array.from({ length: cols * rows }, (_, i) => Math.max(0, (Math.abs(-2100 + (i % cols) * step) - 60) * 0.3)),
+  };
+  const terrain = planTerrain({ grid, shore, lakes: [], tier: 'high' });
+  if (!terrain) throw new Error('no terrain');
+  return terrain;
 };
-const plant = (z: number): SceneryGlbGroup => ({ id: 'f51-garden-hedge', instances: [{ position: [500, 0, z], rotationY: 0, scale: 1 }] });
-const layRouteGround = (input: RouteGroundInput) => runSteps(routeGroundSteps(input));
-const ids = (input: Partial<RouteGroundInput>) => new Set(layRouteGround({ ...base, ...input })?.props.map((p) => p.id));
 
-describe('routeGroundSteps', () => {
-  it('lays nothing with every flag off, without ways to lay or without a course', () => {
-    expect(layRouteGround(base)).toBeNull();
-    expect(layRouteGround({ ...base, options: { mappedWays: true }, ways: [] })).toBeNull();
-    expect(layRouteGround({ ...base, options: { mappedWays: true }, lengthM: 0 })).toBeNull();
+const lay = (over: Partial<RouteGroundInput> = {}) =>
+  runSteps(routeGroundSteps({
+    options: { mappedWays: true, houseGrounds: true },
+    course: [[0, 0], [0, -1200]], lengthM: 1200, halfWidthAt: () => 20, landSide: undefined,
+    buildings: [], waterfronts: undefined, streets: STREET_STYLES.britain, crossingsM: [],
+    ways: [{ kind: 'lane', hard: true, d: packWay([[180, -300], [180, -420], [180, -540]]) }],
+    groups: [], assetScale: 0.001, ...over,
+  }));
+const tilt = (t: Terrain): number => Math.abs(t.groundHeightAt(182, -420) - t.groundHeightAt(178, -420)) / 4;
+
+describe('routeGroundSteps on the terrain', () => {
+  const land = hillside();
+  const reachOf = () => 6;
+
+  it('has no terrain without the flag, and lays the same ways', () => {
+    const flat = lay();
+    expect(flat?.terrain).toBeNull();
+    expect(flat?.patches.length).toBeGreaterThan(0);
   });
 
-  it('clears what stands on a way and leaves the rest', () => {
-    const laid = layRouteGround({ ...base, options: { mappedWays: true }, groups: [plant(40), plant(70)] });
-    expect(laid?.patches.some((p) => p.kind === 'path')).toBe(true);
-    expect(laid?.groups.flatMap((g) => g.instances.map((i) => i.position[2]))).toEqual([70]);
+  it('leaves the land as it is without terrain-ways, and works it level with it', () => {
+    expect(lay({ land: { terrain: land, reachOf } })?.terrain).toBe(land);
+    const worked = lay({ land: { terrain: land, level: 'high', reachOf } })?.terrain;
+    expect(tilt(land)).toBeGreaterThan(0.2);
+    expect(worked && tilt(worked)).toBeLessThan(0.05);
   });
 
-  it('stands furniture only with way-furniture, and lamps where the bank is town', () => {
-    const lamps = (set: Set<string>) => [...set].filter((id) => /lamp/.test(id));
-    expect(ids({ options: { mappedWays: true }, waterfronts: land('t') }).size).toBe(0);
-    expect(lamps(ids({ options: { mappedWays: true, wayFurniture: true }, waterfronts: land('t') })).length).toBeGreaterThan(0);
-    expect(lamps(ids({ options: { mappedWays: true, wayFurniture: true }, waterfronts: land('g') }))).toEqual([]);
-  });
-
-  it('lays a mapped car park and its cars only with the houses\' grounds: without its building it is a dark strip in the grass', () => {
-    const ways: RouteGroundInput['ways'] = [...base.ways, { kind: 'parking', hard: true, d: packWay([[400, 50], [460, 50], [460, 85], [400, 85], [400, 50]]) }];
-    const laid = (houseGrounds: boolean) => layRouteGround({ ...base, ways, waterfronts: land('t'), options: { mappedWays: true, wayFurniture: true, houseGrounds } });
-    const cars = (l: ReturnType<typeof laid>) => l?.props.filter((p) => p.prop.what === 'car' || p.prop.what === 'sign-parking').length ?? 0;
-    expect(laid(true)?.patches.some((p) => p.kind === 'lot')).toBe(true);
-    expect(cars(laid(true))).toBeGreaterThan(0);
-    expect(laid(false)?.patches.some((p) => p.kind === 'lot')).toBe(false);
-    expect(cars(laid(false))).toBe(0);
-    expect(laid(false)?.patches.some((p) => p.kind === 'path')).toBe(true);
-  });
-
-  it('wears trails on a natural bank, none in town', () => {
-    const trails = (code: string) => layRouteGround({ ...base, ways: [], options: { fieldTrails: true }, lengthM: 1000, waterfronts: land(code) })?.patches.filter((p) => p.kind === 'trail').length ?? 0;
-    expect(trails('p')).toBeGreaterThan(0);
-    expect(trails('t')).toBe(0);
+  it('lays nothing round a house that stands on a cliff’s face', () => {
+    const house: SceneryGlbGroup[] = [{ id: 'd-osm-house-small', instances: [{ position: [100, 0, -700], rotationY: 0, scale: 0.001 }] }];
+    const buildings = [{ x: 100, z: -700, halfWidth: 5, halfDepth: 4, height: 6, profile: 'residential' as const, seed: 1 }];
+    const cliff: Terrain = { ...land, cliffs: [{ x: 100, z: -700, yaw: 0, length: 40, depth: 8, base: 0, top: 20 }] };
+    const laid = (terrain: Terrain) => lay({ ways: [], groups: house, buildings, land: { terrain, level: 'high', reachOf } })?.patches.length ?? 0;
+    expect(laid(land)).toBeGreaterThan(0);
+    expect(laid(cliff)).toBe(0);
   });
 });

@@ -351,7 +351,7 @@ describe('createSceneryMeshPass', () => {
   });
 
   it('fades far models into the sky over the ground\'s horizon range (#763 FR5, #764 FR7)', () => {
-    expect(sceneryMeshWgsl).toContain('let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));');
+    expect(sceneryMeshWgsl).toContain('let hazed = mix(toSky, fogged, landAlpha(in.worldDist, frame.fog.z));');
     expect(sceneryMeshWgsl).toContain('mix(col, hazed, inst.fx.w)');
   });
 
@@ -775,11 +775,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -796,6 +796,17 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(sceneryFeatureWgsl(worn)).toContain('const KIT_WEATHERING: bool = true;');
     expect(sceneryMeshWgsl).toContain('if (KIT_WEATHERING && !up) {');
     expect(sceneryMeshWgsl).toContain('kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u)');
+    // `terrain-cliffs`: the kit's rock, told by its paint lane, wears the rock surface before the grass and season rules.
+    const rocky = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'terrain-cliffs').flags;
+    expect(sceneryFeatureWgsl(rocky)).toContain('const ROCK_SURFACE: bool = true;');
+    expect(sceneryMeshWgsl).toContain('let rock = ROCK_SURFACE && paint.w < -0.5;');
+    expect(sceneryMeshWgsl.indexOf('rockSurface(in.worldPos')).toBeLessThan(sceneryMeshWgsl.indexOf('let kitGround ='));
+    expect(sceneryMeshWgsl).toContain('n = rockNormal(n, rockBump);');
+    expect(sceneryMeshWgsl).toContain('if (turfed) { sunVis = mix(1.0, sunVis, ROCK_TURF_SHADOW); }');
+    // Its turf is lit and shaded as the land's, stone where it is steep, and only where the model has it: none on the ledges.
+    expect(sceneryMeshWgsl).toContain('turfed = isKitGrass(in.color.rgb) && side.y > ROCK_TURF_UP;');
+    expect(sceneryMeshWgsl).toContain('const ROCK_TURF: vec3<f32> = vec3<f32>(0.042, 0.135, 0.02);');
+    expect(sceneryMeshWgsl).toContain('select(albedo, ROCK_STONE, isKitGrass(in.color.rgb)) * surface.tone');
     // `bank-detail` carries its grass onto the kit's grassy ground.
     const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
     expect(sceneryFeatureWgsl(bank)).toContain('const KIT_GRASS: bool = true;');

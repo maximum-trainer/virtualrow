@@ -62,6 +62,7 @@ scripts named, and released under the same terms as this repository
 | `public/assets/buildings/` | Poly Haven wall and roof textures (the `albedo-*` and `normal-*` images), resampled and re-encoded by `scripts/build_building_materials.py` (assets listed in `sources.json`); the models in its subfolders are own work, above | CC0 1.0 | Poly Haven (polyhaven.com) |
 | `public/assets/flora/leaf-cards-photo.png` | Single leaves cut from ambientCG LeafSet004, LeafSet005, LeafSet014 and LeafSet024 by `scripts/tree-cards/extract_leaf_photos.py` (`assets-src/flora/leaf-photos/`), packed into the card atlas by `scripts/build-tree-cards.mjs` (`leaf-photo`) | CC0 1.0 | ambientCG (ambientcg.com) |
 | `public/assets/flora/ground-detail.png` | Poly Haven `leafy_grass` and `brown_mud_02` textures, turned into grey detail by `scripts/build_ground_detail.py` (`ground-photo`) | CC0 1.0 | Poly Haven (polyhaven.com) |
+| `public/assets/scenery/rock-photo.jpg` | Poly Haven `rock_face_03` texture, its light and the slopes of its relief, by `scripts/build_rock_photo.py` (`terrain-cliffs`) | CC0 1.0 | Poly Haven (polyhaven.com) |
 | `src/lib/renderer/plan/skyModelTable.json` | Hosek-Wilkie sky model RGB coefficients, baked by `scripts/bake_sky_model.py` from the authors' sample implementation 1.4a (#893) | BSD-3-Clause (below) | Lukas Hosek and Alexander Wilkie, Charles University in Prague |
 
 ### Hosek-Wilkie sky model

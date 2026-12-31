@@ -54,6 +54,11 @@ describe('plantWoodland (#764 FR5)', () => {
     for (const p of plantWoodland(input({ grid: flatGrid(12) })).placements) expect(p.y).toBeCloseTo(12, 5);
   });
 
+  it('with terrain-heightmap, stands them on the terrain whatever the map or the hills say', () => {
+    const planted = plantWoodland(input({ grid: flatGrid(500), groundHeightAt: (x) => x / 10 }));
+    for (const p of planted.placements) expect(p.y).toBeCloseTo(p.x / 10, 5);
+  });
+
   it('with wood-drawn-ground, stands them on the drawn bank instead of the map', () => {
     const drawnTerrain = buildTerrainProfile([0, 0, 0], 4000);
     const low = plantWoodland(input({ grid: flatGrid(12), drawnTerrain }));

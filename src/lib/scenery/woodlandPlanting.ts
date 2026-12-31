@@ -29,6 +29,8 @@ export interface WoodlandPlantingInput {
   readonly reliefPlacements: readonly ReliefPlacement[];
   /** `wood-drawn-ground`: the bank relief the scene draws; null without the flag. */
   readonly drawnTerrain: TerrainProfile | null;
+  /** `terrain-heightmap`: the drawn ground, the only one that counts where there is terrain. */
+  readonly groundHeightAt?: ((x: number, z: number) => number) | undefined;
 }
 
 /** A kit model placed in scene metres. */
@@ -90,7 +92,7 @@ export const plantWoodland = (input: WoodlandPlantingInput): WoodlandPlanting =>
     climate: input.climate,
     woodlandStands: input.woodlandStands,
   });
-  const groundUnder = groundUnderFor(input);
+  const groundUnder = input.groundHeightAt ?? groundUnderFor(input);
   const placements: WoodlandKitPlacement[] = woodTrees.map((t) => ({
     id: t.id,
     x: t.x,

@@ -188,7 +188,7 @@ export const planElevationLattice = (
 
 /** Scene XZ of lattice point (col, row), against the route's origin. */
 export const latticeSceneXZ = (
-  lattice: ElevationLattice,
+  lattice: Pick<ElevationLattice, 'dLat' | 'dLng' | 'lat0Index' | 'lng0Index'>,
   origin: Coordinate,
 ): { originX: number; originZ: number; stepX: number; stepZ: number } => {
   // Unrounded: the 6-decimal request coordinates would put a step out by up

@@ -2,7 +2,8 @@
 import { boxDistance, boxPatch, linePatches, type Box, type GroundPatch, type Point } from '../groundPatches';
 import { grown, wallPoint, wallsOf, yawAlong } from './geometry';
 import { ROLL } from './rolls';
-import type { GroundHouse, GroundProp, Roll } from './types';
+import { standingHeight } from '../terrainStanding';
+import type { GroundHeight, GroundHouse, GroundProp, Roll } from './types';
 
 /** What a building stands on. `room` is the metres between its wall and the bank. */
 export const standingGround = (h: GroundHouse, inland: Point, room: number, roll: Roll): GroundPatch[] => {
@@ -82,12 +83,32 @@ const terraceEdge = (h: GroundHouse, box: Box, lift: number, roll: Roll): Ground
   });
 };
 
+/** A raised terrace is built where the ground is this far under the house's floor at most, metres; its deck covers a little more. */
+export const TERRACE_DROP_MAX_M = 1.4;
+const TERRACE_CUT_MAX_M = 0.3;
+
+
+/** Whether a terrace at the floor's height meets the land round it, worked by up to `workM`: no deck on stilts, none in the hillside. */
+export const terraceFits = (h: GroundHouse, box: Box | null, groundAt: GroundHeight | undefined, workM: number): boolean => {
+  if (!groundAt || !box) return true;
+  const floor = standingHeight({ groundHeightAt: groundAt }, h.x, h.z, Math.hypot(h.halfAlong, h.halfAcross));
+  const c = Math.cos(box.yaw);
+  const s = Math.sin(box.yaw);
+  return [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].every(([i = 0, j = 0]) => {
+    const [u, v] = [i * box.halfAlong, j * box.halfAcross];
+    const over = floor - groundAt(box.x + c * u - s * v, box.z + s * u + c * v);
+    return over <= TERRACE_DROP_MAX_M + workM && over >= -TERRACE_CUT_MAX_M - workM;
+  });
+};
+
 /** The raised deck of a home's terrace, and the parasol some have on it. */
 export const terraceOf = (h: GroundHouse, inland: Point, room: number, roll: Roll): GroundProp[] => {
   const box = terraceBox(h, inland, room, roll);
   if (!box) return [];
   const out: GroundProp[] = [];
   const raised = roll(h.x, h.z, ROLL.terraceRaised) < 0.7;
+  const level = (props: readonly GroundProp[]): GroundProp[] =>
+    raised ? props.map((p) => ({ ...p, house: [h.x, h.z, Math.hypot(h.halfAlong, h.halfAcross)] })) : [...props];
   if (raised) out.push({ what: 'terrace', x: box.x, z: box.z, yaw: -box.yaw, pick: 0, stretch: [box.halfAlong / 2, box.halfAcross / 1.5] });
   out.push(...terraceEdge(h, box, raised ? TERRACE_DECK_M : 0, roll));
   if (h.use === 'block') {
@@ -102,12 +123,12 @@ export const terraceOf = (h: GroundHouse, inland: Point, room: number, roll: Rol
       const [u, v] = long ? [t, 0] : [0, t];
       out.push({ what: 'parasol', x: box.x + c * u - s * v, z: box.z + s * u + c * v, yaw: k, pick: roll(h.x, h.z, ROLL.parasolColour), lift: raised ? TERRACE_DECK_M : 0 });
     }
-    return out;
+    return level(out);
   }
   if (Math.min(box.halfAlong, box.halfAcross) > 1.4 && roll(h.x, h.z, ROLL.parasol) < 0.45) {
     out.push({ what: 'parasol', x: box.x, z: box.z, yaw: roll(h.x, h.z, ROLL.parasolYaw) * Math.PI, pick: roll(h.x, h.z, ROLL.parasolColour), lift: raised ? TERRACE_DECK_M : 0 });
   }
-  return out;
+  return level(out);
 };
 
 /** Shrubs are planted at buildings this near the shore, where their foot can be seen, metres. */

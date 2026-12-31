@@ -99,6 +99,18 @@ describe('#1600 horizon panorama', () => {
     expect(water.setPanorama.mock.calls[0]![0]).not.toBe(water.setPanorama.mock.calls[1]![0]);
   });
 
+  it('terrain-heightmap: draws the land beyond the bank into every slice, seen from the bake eye', async () => {
+    const device = makeMockDevice();
+    const drawTiles = vi.fn();
+    const pano = await createHorizonPanorama(device, 'medium', {
+      frameUniforms: buffer('frame'), lightingUniforms: buffer('lighting'), scenery: fakeScenery(), terrain: Promise.resolve({ drawTiles, treelineY: 800 }),
+    });
+    for (let i = 0; i < PANORAMA_SLICES; i += 1) frame(device, pano!, 5, 40);
+    expect(drawTiles).toHaveBeenCalledTimes(PANORAMA_SLICES);
+    const { camPos } = drawTiles.mock.calls[0]![1] as { camPos: Float32Array };
+    expect([camPos[0], camPos[2]]).toEqual([5, 40]);
+  });
+
   it('shades with the scene fog and haze snippets', () => {
     expect(HORIZON_PANORAMA_SHADER_CODE).toMatch(/fn applyFog/);
     expect(HORIZON_PANORAMA_SHADER_CODE).toMatch(/fn horizonAlpha/);

@@ -3,6 +3,7 @@ import type { ScenePoint } from '../../adapters/landscapeService';
 import type { GroundWay } from '../../utils/groundWays';
 import type { WaterfrontKind, WaterfrontLand } from '../../utils/waterfronts';
 import type { Box, GroundPatch } from '../groundPatches';
+import type { LevelGround } from '../gradedGround';
 import type { StreetStyle } from '../streetStyles';
 
 /** What a building is used for, as far as its ground cares. */
@@ -27,14 +28,22 @@ export interface GroundProp {
   readonly stretch?: readonly [number, number];
   /** Metres it stands over the ground; 0 when omitted. */
   readonly lift?: number;
+  /** The house whose raised terrace it is or stands on, level with its floor: x, z and reach, metres. */
+  readonly house?: readonly [number, number, number];
 }
 
 export interface GroundPlan {
   readonly patches: readonly GroundPatch[];
   readonly props: readonly GroundProp[];
+  /** `terrain-ways` — what the ground is worked level for. */
+  readonly level: LevelGround;
+  /** Those of the patches laid round a house because it is there, with the house; the map has none of them. */
+  readonly yards: ReadonlyMap<GroundPatch, Box>;
 }
 
 export type Side = 'left' | 'right';
+
+export type GroundHeight = (x: number, z: number) => number;
 
 export interface GroundPlanInput {
   readonly course: readonly ScenePoint[];
@@ -50,6 +59,10 @@ export interface GroundPlanInput {
   readonly bankAt: (along: number, side: Side) => { readonly kind: WaterfrontKind; readonly land: WaterfrontLand };
   /** `regional-streets` — what the region lays and paints; every way its kind's own look without it. */
   readonly streets?: StreetStyle | undefined;
+  /** `terrain-heightmap` — the drawn ground's height; flat without. What the map does not have is laid only where people would build it. */
+  readonly groundAt?: GroundHeight | undefined;
+  /** `terrain-ways` — whether the ground at (x, z) will be worked level: there a terrace fits a steeper hill. */
+  readonly levelledAt?: ((x: number, z: number) => boolean) | undefined;
   readonly options: { readonly grounds: boolean; readonly ways: boolean; readonly trails: boolean; readonly furniture?: boolean };
 }
 
