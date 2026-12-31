@@ -35,6 +35,7 @@ import type { CrewPalette } from '../plan/crewPalette';
 import { figurePose, phaseStep } from '../../scenery/figurePose';
 import { BANK_LIFT_METRES } from '../plan/bankStrip';
 import { bankReliefAt } from '../plan/bankRelief';
+import { FIGURE_SHORE_CLEARANCE_M, dryBankOffset } from '../plan/dryBank';
 import {
   BIRD_KIT_IDS,
   WILDLIFE_DRAW_AHEAD_M,
@@ -74,6 +75,13 @@ export interface SceneLifeInput {
   waterEdgesForProgress?: ((progress: number) => { left: number; right: number }) | undefined;
   reliefForProgress?: ((progress: number) => number) | undefined;
   towpathForProgress?: ((progress: number, side: 'left' | 'right') => TowpathSample | null) | undefined;
+  /**
+   * Whether scene (x, z) is on water the scene draws: the route's strip on
+   * every leg (bridged where legs run side by side), its basins and its lake
+   * polygons. People on the bank stand clear of it. Omitted: the measured
+   * shore (`waterEdgesForProgress`) is the only water.
+   */
+  onDrawnWater?: ((x: number, z: number) => boolean) | undefined;
   rowingClubs?: readonly RowingClub[] | undefined;
   telemetry: Pick<TelemetryHandles, 'wildlife' | 'coachLaunch' | 'figures'>;
   /** `life-lod` — figures and birds past `LIFE_LOD1_METRES` draw from their LOD1. */
@@ -142,16 +150,37 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
   let loadCrew: (() => void) | null = null;
   const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const towpathForProgress = input.towpathForProgress;
+  const onDrawnWater = input.onDrawnWater;
+  const bankPoint: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  // The ray out across the bank `dryOut` tests, kept here so a frame allocates no closure.
+  const ray = { x: 0, z: 0, nx: 0, nz: 0 };
+  const wetAlongRay = (o: number): boolean => onDrawnWater?.(ray.x + ray.nx * o, ray.z + ray.nz * o) ?? false;
+  /** The lateral distance a figure at `from` stands at, clear of the drawn water; null where no land is near. */
+  const dryOut = (progress: number, side: 'left' | 'right', from: number): number | null => {
+    if (!onDrawnWater) return from;
+    const p = routeCurve.sample(progress, bankPoint);
+    const [ptx = 0, , ptz = -1] = p.tangent;
+    const len = Math.hypot(ptx, ptz) || 1;
+    // placeBoat's + lateral side (routeFrameMatrix): the right bank.
+    const sign = side === 'left' ? -1 : 1;
+    ray.x = p.position[0] ?? 0;
+    ray.z = p.position[2] ?? 0;
+    ray.nx = (-ptz / len) * sign;
+    ray.nz = (ptx / len) * sign;
+    return dryBankOffset(wetAlongRay, from);
+  };
   const figures = createFiguresScene({
     curve: routeCurve,
     totalMetres: totalDistanceMeters,
     routeKey: input.routeKey,
     towpathAt: towpathForProgress ? (s, side) => towpathForProgress(s / totalDistanceMeters, side) : undefined,
-    // Past the drawn water's edge, on the bank's relief.
+    // Past the measured shore and clear of any water the scene draws there,
+    // on the bank's relief.
     placeOnBank: (s, side, offsetMeters) => {
       const progress = Math.max(0, Math.min(1, s / totalDistanceMeters));
       const edge = edgeOn(input.waterEdgesForProgress, progress, side);
-      const out = Math.max(offsetMeters, edge + 1.5);
+      const out = dryOut(progress, side, Math.max(offsetMeters, edge + FIGURE_SHORE_CLEARANCE_M));
+      if (out === null) return null;
       return {
         d: side === 'left' ? -out : out,
         y: BANK_LIFT_METRES + bankReliefAt(input.reliefForProgress?.(progress) ?? 0, out - edge),

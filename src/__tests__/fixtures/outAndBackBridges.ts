@@ -60,14 +60,22 @@ export const route: WaterRoute = {
   externalId: '9999',
 };
 
-export const enrich = async (): Promise<RouteEnrichmentData> => {
+/** A footpath along the east bank, 22 m east of the outbound line: under the return leg's drawn water. */
+export const eastTowpath: OverpassElement = {
+  type: 'way',
+  id: 20,
+  tags: { highway: 'footway', name: 'Towpath' },
+  geometry: geometry([[22, -80], [22, 2080]]),
+};
+
+export const enrich = async (extraScenery: readonly OverpassElement[] = []): Promise<RouteEnrichmentData> => {
   const bundle = {
     schemaVersion: 1,
     courseId: '9999',
     bakedAt: new Date().toISOString(),
     coordinatesKey: coordinatesKey(coordinates),
     water: [canal],
-    scenery: [bridge(10, 400), bridge(11, 900)],
+    scenery: [bridge(10, 400), bridge(11, 900), ...extraScenery],
     elevation: [],
   } as unknown as LandscapeBundleV1;
   const bundles = { load: async () => ({ bundle }) } as unknown as LandscapeBundleSource;
@@ -83,8 +91,8 @@ export const enrich = async (): Promise<RouteEnrichmentData> => {
   return enrichment;
 };
 
-export const layOut = async (tier: 'medium' | 'high' = 'high'): Promise<EngineRoute> => {
-  const engineRoute = toEngineRoute(route, await enrich(), tier);
+export const layOut = async (tier: 'medium' | 'high' = 'high', extraScenery: readonly OverpassElement[] = []): Promise<EngineRoute> => {
+  const engineRoute = toEngineRoute(route, await enrich(extraScenery), tier);
   if (!engineRoute) throw new Error('no engine route');
   return engineRoute;
 };
