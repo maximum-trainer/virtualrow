@@ -34,7 +34,8 @@ import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
-import { drawnWaterAt } from '../../scenery/spanLanding';
+import { drawnWaterAt, drawnWaterWith } from '../../scenery/spanLanding';
+import { landRouteGroups, routeSpanLanding } from './routeSpanLanding';
 import { sampledCentreline } from '../../scenery/everyLegClearance';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { TREE_SPECIES_MODELS } from '../../scene/sceneryAssets';
@@ -261,7 +262,17 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   let rejectedOnRamps = 0;
   const ramps = input.ramps;
   const onRamps = (x: number, z: number, margin = 0): boolean => ramps?.footprint.contains(x, z, margin) ?? false;
-  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+  // Every bridge with land at both ends, against the water this scene built
+  // on every leg: the course's spans (`drawnWater`) and the route's own
+  // bridge GLBs alike, exactly as `planCourseRamps` lands them.
+  const drawnWater = waterEdgesForProgress
+    ? drawnWaterWith(drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress), rejectOnWater)
+    : undefined;
+  const curvePoints = isSceneryRoute(opts.route) ? opts.route.curvePoints ?? [] : [];
+  const sceneryGlbList = landRouteGroups(
+    isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [],
+    drawnWater && curvePoints.length > 1 ? routeSpanLanding(curvePoints, routeCurve, drawnWater) : null,
+  );
   const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry, input.venueFacing === true);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
@@ -273,7 +284,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     },
     routeId: opts.routeId ?? null,
     // Every bridge with land at both ends, against the water of every leg.
-    ...(waterEdgesForProgress ? { drawnWater: drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress) } : {}),
+    ...(drawnWater ? { drawnWater } : {}),
     // RR-14 — no moored launch on a regatta's start lanes.
     extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
     ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
