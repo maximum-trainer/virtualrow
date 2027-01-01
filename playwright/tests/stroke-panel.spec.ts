@@ -93,7 +93,7 @@ test.describe('#1607 stroke panel on a replayed PM5 row', () => {
       await page.goto('./');
       await wsUp;
       await openDevices(page);
-      await page.click('button:has-text("Connect PM5")');
+      await page.click('button:has-text("Connect rowing machine")');
       await page.waitForFunction(() => {
         const c = Array.from(document.querySelectorAll('.bluetooth-device-container')).find((el) => String(el.querySelector('.device-name')?.textContent).includes('Concept2 PM5'));
         return String(c?.querySelector('.device-status')?.textContent).includes('Connected');

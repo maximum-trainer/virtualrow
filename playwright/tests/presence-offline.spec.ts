@@ -120,7 +120,7 @@ async function connectDevices(page: Page): Promise<void> {
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
   await openDevices(page);
-  await page.click('button:has-text("Connect PM5")');
+  await page.click('button:has-text("Connect rowing machine")');
   await connected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await connected('Heart Rate Monitor');

@@ -229,10 +229,26 @@
       const services = options?.filters?.flatMap(f => f.services || []) || [];
       // Determine device name based on requested services
       // PM5 uses ce060000-43e5-11e4-916c-0800200c9a66, HR uses 0000180d-0000-1000-8000-00805f9b34fb
-      const isPM5 = services.some(s => uuidMatches(s, 'ce060000'));
+      let isPM5 = services.some(s => uuidMatches(s, 'ce060000'));
       const isHR = services.some(s => uuidMatches(s, '180d'));
-      const isFTMS = services.some(s => uuidMatches(s, '1826'));
-      const deviceName = isPM5 ? 'Concept2 PM5' : (isFTMS ? 'FTMS Rower' : (isHR ? 'Heart Rate Monitor' : 'SimulatorDevice'));
+      let isFTMS = services.some(s => uuidMatches(s, '1826'));
+      // #1738 — the one rower chooser lists PM5, FTMS and SmartRow together;
+      // the machine the "rower" picks there is `window.__MOCK_ROWER_KIND`:
+      // 'pm5' (default), 'ftms', 'pm5+ftms' (a PM5 that also speaks FTMS) or
+      // 'unsupported' (exposes no rowing service).
+      const unifiedChooser = isPM5 && isFTMS;
+      const rowerKind = unifiedChooser ? (window.__MOCK_ROWER_KIND || 'pm5') : null;
+      if (unifiedChooser) {
+        isPM5 = rowerKind === 'pm5' || rowerKind === 'pm5+ftms';
+        isFTMS = rowerKind === 'ftms';
+      }
+      const exposedServices = rowerKind === 'unsupported' ? ['0000180f-0000-1000-8000-00805f9b34fb']
+        : rowerKind === 'pm5+ftms' ? ['ce060030-43e5-11e4-916c-0800200c9a66', '00001826-0000-1000-8000-00805f9b34fb']
+        : isPM5 ? ['ce060010-43e5-11e4-916c-0800200c9a66', 'ce060020-43e5-11e4-916c-0800200c9a66', 'ce060030-43e5-11e4-916c-0800200c9a66']
+        : isFTMS ? ['00001826-0000-1000-8000-00805f9b34fb', '0000180a-0000-1000-8000-00805f9b34fb']
+        : isHR ? ['0000180d-0000-1000-8000-00805f9b34fb'] : [];
+      const deviceName = rowerKind === 'unsupported' ? 'Battery Gadget'
+        : isPM5 ? 'Concept2 PM5' : (isFTMS ? 'FTMS Rower' : (isHR ? 'Heart Rate Monitor' : 'SimulatorDevice'));
       // Build a device that simulates the Web Bluetooth API minimal surface
       const device = {
         name: deviceName,
@@ -250,11 +266,16 @@
         },
         gatt: {
           connected: false,
+          disconnect: function () {
+            if (device.gatt._server) device.gatt._server.disconnect();
+            else device.gatt.connected = false;
+          },
           connect: async function () {
             console.log('mock gatt.connect called', options?.filters);
             device.gatt.connected = true;
             const server = {
               connected: true,
+              getPrimaryServices: async () => exposedServices.map((uuid) => ({ uuid })),
               getPrimaryService: async (uuid) => {
                 return {
                   getCharacteristic: async (charUuid) => {
@@ -286,6 +307,7 @@
                 handlers.slice().forEach((h) => { try { h(); } catch (_) { } });
               }
             };
+            device.gatt._server = server;
             return server;
           }
         }

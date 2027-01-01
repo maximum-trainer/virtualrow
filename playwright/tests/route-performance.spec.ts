@@ -94,7 +94,7 @@ async function rowGeneratedCourse(
   await loadTestRoute(page, routeName, coordinates);
 
   await openDevices(page);
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
 
   // DOM click: the locator retry loop would toggle Connect/Disconnect.

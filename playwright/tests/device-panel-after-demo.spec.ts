@@ -13,7 +13,7 @@ test('after a demo row the chip reads "Not connected" and Start asks for the PM5
   await page.goto('./');
   // #1522 FR3 / #1627 FR3: both devices are shown before the first press.
   const chip = page.getByTestId('device-status-chip');
-  await expect(chip).toContainText('PM5: Not connected');
+  await expect(chip).toContainText('Rowing machine: Not connected');
   await expect(chip).toContainText('HR: Not connected');
 
   const demo = page.locator('.btn-try-demo');
@@ -29,10 +29,10 @@ test('after a demo row the chip reads "Not connected" and Start asks for the PM5
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Row', exact: true }).click();
   }
 
-  await expect(chip).toContainText('PM5: Not connected', { timeout: 10_000 });
+  await expect(chip).toContainText('Rowing machine: Not connected', { timeout: 10_000 });
   // #1627 FR6 — the demo skipped the pop-up; a real start now asks for the machine.
   await page.locator('.btn-start-workout').click();
   await expect(page.getByTestId('rower-device-status')).toHaveText('Not connected');
-  await expect(page.getByRole('button', { name: 'Connect PM5', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect rowing machine', exact: true })).toBeVisible();
   await expect(page.getByTestId('devices-dialog-start')).toBeDisabled();
 });

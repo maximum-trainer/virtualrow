@@ -114,7 +114,7 @@ test.describe('route setup (#1517 UX-09)', () => {
     await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
     await page.goto('/virtualrow/app/');
     await openDevices(page);
-    await page.click('button:has-text("Connect PM5")');
+    await page.click('button:has-text("Connect rowing machine")');
     await expect(page.locator('.device-panel-status.connected').first()).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => {
       const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
