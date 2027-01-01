@@ -189,6 +189,7 @@
   // #1739 — the workout bar sits on the stage's bottom edge and the stack
   // stands on it, so the HUD is padded up by the bar's measured height.
   let hubHeight = $state(0);
+  let hubReach = $state(0);
   let stageToViewportFoot = $state(0);
   $effect(() => {
     const el = stageEl;
@@ -199,14 +200,17 @@
       stageWidth = stage.width;
       bottomStack = stage.bottomStack;
       hubHeight = stage.hub;
+      hubReach = stage.hubReach;
       stageToViewportFoot = stage.stageToViewportFoot;
     });
   });
   // #1739 D1 — controls fixed to the viewport's bottom-right corner (the
   // Debug button, which lives in the app layout, outside the stage) lift
-  // clear of the workout bar and the Pause / End bar above it.
+  // clear of the workout bar and the Pause / End bar, in whichever order
+  // they stand (a phone with its strokes sheet at the bottom keeps the bar on
+  // top, 01-01).
   $effect(() => {
-    const lift = viewportLiftForStack(bottomStack, stageToViewportFoot);
+    const lift = viewportLiftForStack(Math.max(bottomStack, hubReach), stageToViewportFoot);
     const root = document.documentElement;
     if (lift > 0) root.style.setProperty('--row-hud-viewport-lift', `${lift}px`);
     else root.style.removeProperty('--row-hud-viewport-lift');

@@ -127,8 +127,13 @@ describe('observeHudInsets', () => {
     rect(hub, { left: 0, top: 652, right: 1280, bottom: 700 });
     stage.append(hub);
     await flush();
-    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, bottomStack: 104 });
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, hubReach: 48, bottomStack: 104 });
     expect(onChange.mock.calls.at(-1)![0].bottom).toBe(104);
+
+    // A phone with its strokes sheet at the bottom keeps the bar on top (01-01).
+    rect(hub, { left: 0, top: 548, right: 1280, bottom: 596 });
+    window.dispatchEvent(new Event('resize'));
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, hubReach: 152 });
     stop();
     stage.remove();
   });

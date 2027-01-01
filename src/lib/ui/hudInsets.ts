@@ -33,6 +33,8 @@ export interface HudStageMetrics {
   readonly bottomStack: number;
   /** #1739 — the workout bar's height (0 with none), which the stack above it clears. */
   readonly hub: number;
+  /** #1739 — how far up the stage the workout bar's top reaches (0 with none). */
+  readonly hubReach: number;
   /** #1739 — viewport bottom minus stage bottom, for controls fixed to the viewport. */
   readonly stageToViewportFoot: number;
 }
@@ -55,15 +57,18 @@ const inBottomStackOf = (stageRect: HudRect) => {
   };
 };
 
+/** The workout bar's height, and how far up the stage its top reaches. */
+const hubMetrics = (stageRect: HudRect, hubs: readonly HudRect[]): { hub: number; hubReach: number } => ({
+  hub: hubs.reduce((h, r) => Math.max(h, r.bottom - r.top), 0),
+  hubReach: hubs.reduce((h, r) => Math.max(h, stageRect.bottom - r.top), 0),
+});
+
 /** The stage's size, its bottom stack, and (#1739) the workout bar and the viewport gap below it. */
 const stageMetrics = (stageRect: HudRect, panels: readonly Element[]): HudStageMetrics => ({
   width: stageRect.right - stageRect.left,
   height: stageRect.bottom - stageRect.top,
   bottomStack: bottomStackHeight(stageRect, panels.filter(inBottomStackOf(stageRect)).map(toRect)),
-  hub: panels.filter((p) => p.matches(HUD_HUB_SELECTOR)).reduce((h, p) => {
-    const r = toRect(p);
-    return Math.max(h, r.bottom - r.top);
-  }, 0),
+  ...hubMetrics(stageRect, panels.filter((p) => p.matches(HUD_HUB_SELECTOR)).map(toRect)),
   stageToViewportFoot: window.innerHeight - stageRect.bottom,
 });
 
@@ -99,7 +104,7 @@ export const observeHudInsets = (
     const stageRect = toRect(stage);
     const insets = hudInsetsFromRects(stageRect, panels.map(toRect));
     const metrics = stageMetrics(stageRect, panels);
-    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack},${metrics.hub},${metrics.stageToViewportFoot}`;
+    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack},${metrics.hub},${metrics.hubReach},${metrics.stageToViewportFoot}`;
     if (key === last) return;
     last = key;
     onChange(insets, metrics);
