@@ -954,6 +954,15 @@ declare global {
     __VIRTUALROW_TELEMETRY?: boolean;
     /** #1629 — the Auto device check's measurements and pick, when telemetry is published. */
     __VIRTUALROW_TIER_PROBE?: import('../domain/tierProbeSearch').TierProbeSnapshot;
+    /**
+     * #1751 AC3 — where the chase camera puts the boat on the row stage for the
+     * current HUD insets (CSS px from the stage's top-left), with camera-framing
+     * off and on. Test seams only.
+     */
+    __HUD_BOAT_BOX?: {
+      plain: import('../renderer/math/projectionWithInsets').ScreenRect;
+      framed: import('../renderer/math/projectionWithInsets').ScreenRect;
+    };
     /** `false` leaves the billboard foliage out, so a spec can measure its cost (#333). */
     __VIRTUALROW_FOLIAGE?: boolean;
     /**
