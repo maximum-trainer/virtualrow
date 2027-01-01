@@ -42,7 +42,7 @@ const GROUPS = {
   'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 4 }, // ~62 min then; a third ran past the hour (27 Dec)
   'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 4 }, // 45 min then; a half ran past the hour with the ripple field (27 Dec)
   'plan-s': { dir: PLAN, first: /^s/, parts: 5 }, // ~115 min (one quarter took 56 min)
-  'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
+  'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 3 }, // ~62 min; a half ran past the hour once terrainMesh grew (1 Jan)
   'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
   'domain-m-p': { dir: DOMAIN, first: /^[m-p]/, parts: 1 }, // 9 min
   'domain-race': { dir: DOMAIN, first: /^race/, parts: 1 }, // 13 min
@@ -79,7 +79,8 @@ const cut = (files, parts) => {
 /** Files too slow for one shard: mutated in line ranges (`path:from-to`). */
 // bankStrip: its middle third took 57 min (17 Dec). gpuGovernor: its shard
 // (with grass, ground plane, instance cells) ran past the hour on main.
-const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 5, [`${PLAN}/gpuGovernor.ts`]: 2 };
+// terrainMesh: its plan-t-z third still ran past the hour on main (1 Jan).
+const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 5, [`${PLAN}/gpuGovernor.ts`]: 2, [`${PLAN}/terrainMesh.ts`]: 3 };
 
 const byLines = (file, parts) => {
   const lines = linesOf(file);

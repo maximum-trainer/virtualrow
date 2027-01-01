@@ -106,6 +106,8 @@
   import { enrichmentSourceOf } from '$lib/adapters/routeEnrichmentService';
   import LoopConfigPanel from '$lib/ui/LoopConfigPanel.svelte';
   import { currentLap } from '$lib/ui/rideLoop';
+  import { chaseBoatScreenBox } from '$lib/renderer/engine/boatScreenBox';
+  import { NO_INSETS } from '$lib/renderer/math/projectionWithInsets';
 
   const session = getSessionStore();
   const ride = getRideSession();
@@ -216,6 +218,14 @@
     if (lift > 0) root.style.setProperty('--row-hud-viewport-lift', `${lift}px`);
     else root.style.removeProperty('--row-hud-viewport-lift');
     return () => root.style.removeProperty('--row-hud-viewport-lift');
+  });
+  // #1751 AC3 — a spec checks that no HUD panel covers the boat.
+  $effect(() => {
+    if (!testMode || stageWidth <= 0 || stageHeight <= 0) return;
+    window.__HUD_BOAT_BOX = {
+      plain: chaseBoatScreenBox(stageWidth, stageHeight, hudInsets ?? NO_INSETS, false),
+      framed: chaseBoatScreenBox(stageWidth, stageHeight, hudInsets ?? NO_INSETS, true),
+    };
   });
   const compactHud = $derived(isCompactHud(stageHeight, stageWidth));
   const condensedWorkout = $derived(isCondensedWorkout(stageHeight, stageWidth));

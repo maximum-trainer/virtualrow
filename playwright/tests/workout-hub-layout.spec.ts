@@ -8,8 +8,10 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
  *   #1739 AC2  Pause and End Workout are in the viewport and wholly above the
  *              hub's top edge, straight on it (0–4 px gap);
  *   01-01      except on a small phone whose strokes data is a bottom sheet
- *              (upright under 600 px, or on its side under 560 px tall): the
- *              hub keeps its #1640 place, straight on top of that sheet;
+ *              (upright under 600 px): the hub keeps its #1640 place,
+ *              straight on top of that sheet;
+ *   #1751 FR3  a phone on its side has the strokes data down the left edge,
+ *              so its hub is on the foot like a laptop's;
  *   #1739 AC3  the "Live" row and the Debug button are wholly above the hub
  *              and cover neither it nor End Workout;
  *   #1640 AC2  it is at most 64 px tall on a laptop and 48 px on a phone;
@@ -55,12 +57,11 @@ const LAPTOPS = [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
   { width: 768, height: 1024 },
-] as const;
-
-const PHONES = [
-  { width: 390, height: 844 },
+  // #1751 FR3 — the strokes data is a card on the left edge here, not a sheet.
   { width: 844, height: 390 },
 ] as const;
+
+const PHONES = [{ width: 390, height: 844 }] as const;
 
 /** #1739 AC1–AC3, for any viewport; returns the hub and the Pause / End controls. */
 const expectHubAtFootControlsAbove = async (page: Page): Promise<{ hub: Box; controls: Box }> => {
@@ -94,7 +95,7 @@ test.describe('workout hub layout (#1640, #1739)', () => {
     test(`${width}x${height} — slim, on the stage's foot, Pause / End straight on it`, async ({ page }) => {
       await startDemoWorkout(page, width, height);
       const { hub, controls } = await expectHubAtFootControlsAbove(page);
-      expect(hub.height).toBeLessThanOrEqual(64);
+      expect(hub.height).toBeLessThanOrEqual(height < 560 ? 48 : 64);
       const gap = hub.top - controls.bottom;
       expect(gap).toBeGreaterThanOrEqual(-0.5);
       expect(gap).toBeLessThanOrEqual(4.5);

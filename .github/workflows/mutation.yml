@@ -57,6 +57,7 @@ jobs:
           - plan-s-5
           - plan-t-z-1
           - plan-t-z-2
+          - plan-t-z-3
           - domain-a-l-1
           - domain-a-l-2
           - domain-m-p
@@ -70,6 +71,9 @@ jobs:
           - bankstrip-5
           - gpugovernor-1
           - gpugovernor-2
+          - terrainmesh-1
+          - terrainmesh-2
+          - terrainmesh-3
     env:
       CI: true
       STRYKER_SHARD: ${{ matrix.shard }}

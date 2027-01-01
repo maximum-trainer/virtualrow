@@ -199,7 +199,9 @@ body {
   outline-offset: 2px;
 }
 
-@media (max-width: 767px) {
+/* #1751 FR2 — a landscape phone is wide enough for none of the inline nav,
+   the settings and the sign-in control at once: it takes the hamburger too. */
+@media (max-width: 767px), (max-height: 560px) and (orientation: landscape) and (max-width: 1023.98px) {
   .nav-toggle {
     display: flex;
   }
@@ -493,6 +495,59 @@ body {
   border-radius: var(--radius-control);
   font-size: 0.8rem;
   color: var(--color-text-secondary);
+}
+
+/* #1751 D2 (b) — on phones, portrait and landscape, and on any screen too
+   narrow for the name and the Start block side by side over the map, the
+   Start block is pinned to the bottom of the screen: within thumb reach, and
+   covering neither the route name nor the map. The routes view pads itself
+   by the measured dock (`startDock.ts`), so the page's end scrolls clear. */
+@media (max-width: 899.98px), (max-height: 560px) and (orientation: landscape) {
+  .route-map-start-overlay {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--layer-header);
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
+    background: var(--color-bg-card);
+    border-top: 1px solid var(--color-border-card);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .route-map-start-overlay .btn-start-workout {
+    flex: 1 1 100%;
+  }
+
+  /* The dock is the card: its rows drop their own. */
+  .route-map-start-overlay .device-status-chip,
+  .route-map-start-overlay .start-guest-note {
+    flex: 1 1 14rem;
+    max-width: none;
+    margin: 0;
+    padding: 0 var(--space-2xs);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .view-container--routes {
+    padding-bottom: calc(var(--space-view) + var(--start-dock-height, 0px));
+  }
+}
+
+/* A landscape phone has height to spare least: the button and the rows
+   beside it share one line where they fit. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .route-map-start-overlay .btn-start-workout {
+    flex: 0 1 14rem;
+  }
 }
 
 /* ============================================================================
@@ -1263,11 +1318,23 @@ body {
    top-left corner buttons there, as #1251 FR2 placed it, still clear of the
    top centre (#1524 UX-16 FR3), and stops at 40vw so it never meets the
    minimap's credits. */
+/* #1751 FR3 — the numbers card holds that corner now (RowHud.css), so a
+   phone on its side has the chip bottom-left on the workout bar, beside
+   Pause / End. */
 @media (max-height: 560px) and (orientation: landscape) {
   .activity-demo-badge {
-    top: calc(var(--space-sm) + 44px + var(--space-xs));
-    bottom: auto;
+    bottom: calc(var(--row-hud-hub-height, 0px) + var(--space-sm));
     max-width: 40vw;
+  }
+}
+
+/* #1751 AC3 — a portrait phone's camera button is in the top corner, so the
+   chip needs no room for it: it rests right on the HUD's bottom stack, one
+   line wide, below the boat. */
+@media (max-width: 599px) {
+  .activity-demo-badge {
+    bottom: calc(var(--row-hud-bottom-inset, var(--row-hud-stack-height, 9.5rem)) + var(--space-xs));
+    max-width: calc(100% - 2 * var(--space-sm));
   }
 }
 
