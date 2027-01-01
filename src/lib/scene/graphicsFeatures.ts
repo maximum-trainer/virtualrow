@@ -230,17 +230,22 @@ const FEATURE_INFO = {
   },
   'terrain-cliffs': {
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The map\'s cliffs break the real terrain, with rock faces from the kit along them; needs `terrain-heightmap`',
   },
   'terrain-ways': {
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Roads and paths on a hillside lie level across, and houses stand in level yards, cut and filled into the slope; needs `terrain-heightmap`',
   },
   'terrain-heightmap': {
+    // Graduated from high (2027-01-02), with terrain-cliffs and terrain-ways. On
+    // courses 14, 237, 13 and 124 the three together cost +8 to +15 % GPU on
+    // high (+0.25 to +0.45 ms) and +19 to +30 % on low and medium, with
+    // triangles nearly unchanged: the cost is the land's shading, so low and
+    // medium wait for it to get cheaper.
     phase: 3,
-    status: 'experimental',
+    status: 'ready',
     summary: 'The land beyond the bank follows the map\'s elevation, and trees, buildings and props stand on it, instead of a flat plane with kit hills on the horizon',
   },
   'wood-drawn-ground': {
