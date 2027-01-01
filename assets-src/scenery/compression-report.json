@@ -2212,10 +2212,10 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 1238064,
-      "bytesAfter": 296852,
+      "bytesBefore": 1238072,
+      "bytesAfter": 296836,
       "trianglesBefore": 52876,
-      "trianglesAfter": 41336,
+      "trianglesAfter": 41334,
       "bounds": [
         -2.7568652966993117,
         -0.1602365831929371,
@@ -2229,8 +2229,8 @@
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 1270532,
-      "bytesAfter": 298536,
+      "bytesBefore": 1270516,
+      "bytesAfter": 298592,
       "trianglesBefore": 54728,
       "trianglesAfter": 41678,
       "bounds": [
@@ -2246,9 +2246,9 @@
     },
     "scull": {
       "path": "public/assets/boat/scull.glb",
-      "bytesBefore": 247228,
-      "bytesAfter": 57972,
-      "trianglesBefore": 8256,
+      "bytesBefore": 236308,
+      "bytesAfter": 57976,
+      "trianglesBefore": 8152,
       "trianglesAfter": 5490,
       "bounds": [
         -2.7568652966993117,
@@ -5313,8 +5313,8 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2887640,
-      "bytesAfter": 662856,
+      "bytesBefore": 2887648,
+      "bytesAfter": 662880,
       "trianglesBefore": 140072,
       "trianglesAfter": 140072,
       "bounds": [
@@ -5330,8 +5330,8 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2920104,
-      "bytesAfter": 674916,
+      "bytesBefore": 2920084,
+      "bytesAfter": 674972,
       "trianglesBefore": 141924,
       "trianglesAfter": 141924,
       "bounds": [
@@ -5347,9 +5347,9 @@
     },
     "scull.lod0_hq": {
       "path": "public/assets/boat/scull.lod0_hq.glb",
-      "bytesBefore": 1896852,
-      "bytesAfter": 414420,
-      "trianglesBefore": 95452,
+      "bytesBefore": 1885852,
+      "bytesAfter": 414680,
+      "trianglesBefore": 95348,
       "trianglesAfter": 95348,
       "bounds": [
         -2.7568652966993117,
