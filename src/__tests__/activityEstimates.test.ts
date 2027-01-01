@@ -6,6 +6,8 @@ import {
   estimateDescriptionLines,
   activityDescription,
   activityFieldMap,
+  activityFieldDefinition,
+  definedFieldCodes,
   type ActivityEstimate,
 } from '../lib/domain/activityEstimates';
 
@@ -95,5 +97,36 @@ describe('activityFieldMap', () => {
 
   it('drops non-finite values instead of sending NaN', () => {
     expect(activityFieldMap([{ ...vo2, value: Number.NaN }, ftp])).toEqual({ VirtualRowFTP: 232 });
+  });
+});
+
+describe('activityFieldDefinition / definedFieldCodes', () => {
+  it('defines a private numeric activity field named for the estimate', () => {
+    expect(activityFieldDefinition(vo2)).toEqual({
+      type: 'ACTIVITY_FIELD',
+      visibility: 'PRIVATE',
+      name: 'VO2max (est.)',
+      description: 'VO2max estimated by VirtualRow from rows of 2 km or more (ml/kg/min).',
+      content: {
+        code: 'VirtualRowVO2max',
+        name: 'VO2max (est.)',
+        type: 'numeric',
+        inline: true,
+        units: 'ml/kg/min',
+        suffix: 'ml/kg/min',
+        number_format: '.1f',
+      },
+    });
+  });
+
+  it('reads the codes of existing activity fields only', () => {
+    const items = [
+      { type: 'ACTIVITY_FIELD', content: { code: 'VirtualRowFTP' } },
+      { type: 'FITNESS_CHART', content: { code: 'VirtualRowVO2max' } },
+      { type: 'ACTIVITY_FIELD', content: null },
+      'junk',
+    ];
+    expect([...definedFieldCodes(items)]).toEqual(['VirtualRowFTP']);
+    expect(definedFieldCodes({}).size).toBe(0);
   });
 });
