@@ -5,7 +5,12 @@ name: CI (Svelte + WebGPU)
 # (pre-#542 cutover) is gone; its triggers were dropped in #1363. It replaced
 # the pre-#542 `Playwright E2E Tests` workflow (`playwright-e2e-clean.yml`),
 # retired with that scene at the cutover.
-#   * `preflight` runs lint, build, unit suite, shuffled run, coverage gate.
+#   * `lint`, `build` and `unit` (one shuffled run with the coverage gate)
+#     run in parallel; `preflight` is green only when all three are
+#     (#1764 FR0.2).
+#   * `build` makes the app once; the e2e and mobile jobs serve its output
+#     (#1764 FR0.3). `changes` skips the browser jobs for docs/Worker-only
+#     changes (#1764 FR0.5).
 #   * `smoke` boots the SvelteKit scaffold.
 #   * Mutation testing moved out to its own scheduled workflow,
 #     `mutation.yml`, four times a day (maintainer, 2026-11-23): it outgrew the
@@ -60,17 +65,134 @@ jobs:
           fi
           echo "Promotion from dev: OK"
 
+  # #1764 FR0.5: which of the heavier jobs this change needs. The browser
+  # jobs (smoke, e2e shards, mobile) skip when every changed file is one that
+  # cannot reach the built app (docs other than docs/site and docs/evolution,
+  # top-level *.md, workers/, db/, .claude/); see scripts/ci-changes.mjs. The
+  # unit suite always runs: unit tests read docs/ and the Worker's code.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      browser: ${{ steps.diff.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Commits and trees only: enough to diff, without the asset blobs.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Decide
+        id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/ci-changes.mjs "$BASE" "$HEAD"
+
+  # #1764 FR0.2: what `preflight` did in one serial job (lint, build, unit
+  # suite with coverage gate) now runs as three parallel jobs with the same
+  # gates: lint clean, the app builds, every unit test passes in shuffled
+  # order, and the vitest.config.ts coverage thresholds hold.
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        # Kept at zero by #203.
+        run: npm run lint
+
+  build:
+    # Builds the app once, exactly as every e2e job's Playwright webServer
+    # used to (same command, same env), and hands the output to the e2e and
+    # mobile jobs (#1764 FR0.3). `vite preview` serves .svelte-kit/output.
+    name: Build app
+    runs-on: ubuntu-24.04
+    env:
+      CI: true
+      VITE_INTERVALS_CLIENT_ID: playwright-e2e-client
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Build app
+        run: npm run build -- --base=/virtualrow/app/
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-build
+          path: .svelte-kit/output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  unit:
+    # The same single run preflight made before (#1765): every unit test,
+    # shuffled (#201), with the vitest.config.ts coverage thresholds as a hard
+    # gate. Kept as one process on purpose: merging sharded v8 coverage was
+    # measured to over-count branches (89.77% single vs 91.25% merged on the
+    # same tree), which would loosen the gate (#1764).
+    name: Unit tests (shuffled, with coverage gate)
+    runs-on: ubuntu-24.04
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests (shuffled, with coverage gate)
+        # The seed is echoed so a failure is reproducible locally:
+        #   npm run coverage -- --sequence.shuffle --sequence.seed=<seed>
+        run: |
+          SEED=$RANDOM
+          echo "vitest shuffle seed: $SEED"
+          npm run coverage -- --sequence.shuffle --sequence.seed=$SEED
+
+  # Kept under its old name so the GPU jobs below (and anyone watching the
+  # check) still see one "preflight" result: green only when lint, the build
+  # and the unit suite with its coverage gate are all green.
   preflight:
-    uses: ./.github/workflows/npm-preflight.yml
+    name: preflight
+    needs: [lint, build, unit]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All preflight gates passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "lint, build, unit: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
 
   smoke:
     # #588 FR8 / AC8 — the SvelteKit scaffold boot runs on every supported
     # SwiftShader-safe OS (Linux / Windows / macOS). The engine declines
     # software adapters, so this job stays about the shell: the title and
     # the base path. A Linux-only run would miss path-separator or
-    # process-environment bugs that only show up on Windows.
+    # process-environment bugs that only show up on Windows. It keeps its
+    # own build on each OS (#1764), so the build itself is still exercised
+    # on Windows and macOS.
     name: Scaffold smoke (SvelteKit boots at base path, ${{ matrix.os }})
-    needs: preflight
+    needs: changes
+    if: ${{ needs.changes.outputs.browser == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -116,8 +238,12 @@ jobs:
     # path-separator, process-environment, filesystem-case and font-metric
     # bugs the others would miss. The real-GPU engine smokes stay on the
     # single `linux-nvidia-gpu-runner` for continuity with its baseline.
+    #
+    # #1764 FR0.3: the app is built once by `build` and served here with
+    # E2E_PREBUILT=1, instead of every cell building it again.
     name: e2e shards ${{ matrix.shard }}/2 (${{ matrix.os }}, SwiftShader)
-    needs: preflight
+    needs: [changes, build]
+    if: ${{ needs.changes.outputs.browser == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -127,9 +253,10 @@ jobs:
     env:
       CI: true
       E2E_SHARDS_CONFIG: playwright/playwright.config.next.ts
+      E2E_PREBUILT: '1'
       # The auth-related specs call `authService.getClientId()` through
-      # `.auth-button--signin`; Vite reads VITE_* at build time. The main
-      # workflow (playwright-e2e-clean.yml) uses the same placeholder.
+      # `.auth-button--signin`; Vite reads VITE_* at build time, so `build`
+      # bakes in this placeholder. Kept here too for any spec that reads it.
       VITE_INTERVALS_CLIENT_ID: playwright-e2e-client
       # SwiftShader fallback for WebGL contexts the UI still mounts (e.g. the
       # route detail map's WebGL leaflet / MapLibre layer). Linux-only env
@@ -146,6 +273,11 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      - name: Download build
+        uses: actions/download-artifact@v7
+        with:
+          name: app-build
+          path: .svelte-kit/output
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run shard
@@ -175,10 +307,12 @@ jobs:
     # `docs/mobile-parity-matrix.md` records which rows are owned by the
     # follow-up real-device pass.
     name: mobile parity (#1045)
-    needs: preflight
+    needs: [changes, build]
+    if: ${{ needs.changes.outputs.browser == 'true' }}
     runs-on: ubuntu-24.04
     env:
       CI: true
+      E2E_PREBUILT: '1'
       VITE_INTERVALS_CLIENT_ID: playwright-e2e-client
     timeout-minutes: 25
     steps:
@@ -190,6 +324,11 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      - name: Download build
+        uses: actions/download-artifact@v7
+        with:
+          name: app-build
+          path: .svelte-kit/output
       - name: Install Playwright Chromium + WebKit
         # WebKit is needed for the iOS profiles (iPhone 14, iPad Pro 11).
         # `--with-deps` pulls in the WebKit system libs on Linux.
