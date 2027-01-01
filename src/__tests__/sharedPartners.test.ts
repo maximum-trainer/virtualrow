@@ -11,14 +11,15 @@ function deps(authenticated = false) {
   const d = {
     auth: {
       isAuthenticated: authenticated,
+      revalidateAccessToken: vi.fn(async () => true),
       subscribe: vi.fn((fn: (e: 'signed-in' | 'signed-out') => void) => {
         listener = fn;
         return () => { listener = null; };
       }),
     },
     links: { reset: vi.fn(), syncPush: vi.fn(async (_partner: 'strava' | 'c2') => undefined) },
-    c2: { hydrateFromStore: vi.fn(async () => null) },
-    strava: { hydrateFromStore: vi.fn(() => Effect.succeed(null)) },
+    c2: { hydrateFromStore: vi.fn(async () => null), revalidate: vi.fn(async () => true) },
+    strava: { hydrateFromStore: vi.fn(() => Effect.succeed(null)), revalidate: vi.fn(() => Effect.succeed(true)) },
   } satisfies PartnerSessionDeps;
   return { d, emit: (e: 'signed-in' | 'signed-out') => listener?.(e) };
 }
@@ -47,6 +48,28 @@ describe('startPartnerSession (#1707)', () => {
     const { d } = deps(true);
     startPartnerSession(d);
     await vi.waitFor(() => expect(d.c2.hydrateFromStore).toHaveBeenCalled());
+  });
+
+  // 01-01 (the owner): "refresh when a user logs back in". A link this tab
+  // already held was kept as it was, however stale; now every token is
+  // checked (and refreshed if refused) after the restore, in the background.
+  it('revalidates every token once the links are restored on sign-in', async () => {
+    const { d, emit } = deps();
+    startPartnerSession(d);
+    emit('signed-in');
+    await vi.waitFor(() => expect(d.strava.revalidate).toHaveBeenCalledOnce());
+    expect(d.c2.revalidate).toHaveBeenCalledOnce();
+    expect(d.auth.revalidateAccessToken).toHaveBeenCalledOnce();
+    // After the restore, never racing it with the same refresh token.
+    expect(d.c2.hydrateFromStore.mock.invocationCallOrder[0]!).toBeLessThan(d.c2.revalidate.mock.invocationCallOrder[0]!);
+  });
+
+  it('still revalidates when the restore fails', async () => {
+    const { d, emit } = deps();
+    d.c2.hydrateFromStore.mockRejectedValueOnce(new Error('offline'));
+    startPartnerSession(d);
+    emit('signed-in');
+    await vi.waitFor(() => expect(d.c2.revalidate).toHaveBeenCalledOnce());
   });
 
   it('a failed restore is soft: nothing throws', async () => {

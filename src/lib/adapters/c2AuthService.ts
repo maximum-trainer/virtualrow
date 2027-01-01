@@ -149,6 +149,20 @@ export class C2AuthService {
       .catch(() => null);
   }
 
+  /**
+   * Check with Concept2 that the link still works, refreshing when it refuses
+   * the held token (expired or not). Run in the background once a row starts
+   * (01-01, the owner), so the upload at the summary has a token it will
+   * take. False when not linked or no refresh helps. Never throws.
+   */
+  revalidate(): Promise<boolean> {
+    if (!this.isLinked) return Promise.resolve(false);
+    return this.freshAccessToken()
+      .then((token) => (token ? this.#fetchUser(token) : null))
+      .then((user) => (user ? true : this.refreshAccessToken().then((token) => token !== null)))
+      .catch(() => false);
+  }
+
   /** Begin the OAuth flow by redirecting to log.concept2.com. Refused while signed out (#1707 AC5). */
   startLogin(): void {
     if (typeof window === 'undefined') return;
