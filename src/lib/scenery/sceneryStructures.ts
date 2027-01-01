@@ -14,11 +14,8 @@ import { vec3 } from '../renderer/math/vec3';
 import type { Coordinate } from '../types/index';
 import { distanceBetweenLatLng } from '../utils/geoUtils';
 import type { Crossing } from '../utils/bridgeCrossings';
-import {
-  getTerrainReliefForProgress,
-  type RouteEnrichmentData,
-  type TerrainProfile,
-} from '../adapters/routeEnrichmentService';
+import { getTerrainReliefForProgress, type TerrainProfile } from '../scene/terrainProfile';
+import { type RouteEnrichmentData } from '../scene/routeEnrichment';
 import type { SceneryModelId } from '../scene/sceneryAssets';
 import { bridgeModelFor } from '../scene/sceneryCrossings';
 import { ASSET_SCALE, type Placement } from './sceneryPlacement';

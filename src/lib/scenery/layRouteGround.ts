@@ -4,7 +4,7 @@
  * the patches the bank pass paints, the kit pieces that stand along them, and
  * the layout with nothing left growing through a path or a car park.
  */
-import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
+import type { SceneryGlbGroup, SceneryInstance } from './engineRoute';
 import { waterfrontAt, waterfrontLandAt, type WaterfrontStrip } from '../utils/waterfronts';
 import type { Steps } from '../utils/steps';
 import type { GroundWay } from '../utils/groundWays';

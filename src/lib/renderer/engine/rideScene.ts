@@ -125,7 +125,7 @@ import { createFrameGraph, type FrameGraph, type Pass } from './frameGraph';
 import { createGpuFrameTimer } from './gpuFrameTimer';
 import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
-import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../../types/index';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { antialiasWithTaa, postFxaaFor, taaOn } from './msaa';
 import { measureAttachAsync } from './attachMeasure';

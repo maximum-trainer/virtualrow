@@ -6,9 +6,9 @@
  * layout (`src/lib/ui/sceneryRoute.ts`) as one stage with its own inputs.
  */
 
-import type { ScenePoint } from '../adapters/landscapeService';
-import { ROUTE_SEGMENT_LENGTH_METERS } from '../adapters/routeEnrichmentService';
-import type { SceneryGlbGroup } from '../ui/sceneryRoute';
+import type { ScenePoint } from '../types/landscape';
+import { ROUTE_SEGMENT_LENGTH_METERS } from '../scene/routeEnrichment';
+import type { SceneryGlbGroup } from './engineRoute';
 import {
   REPEAT_NEAR_METRES,
   applyMaxBuildingsPerSegment,

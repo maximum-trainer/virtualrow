@@ -9,7 +9,7 @@
  * seven profiles everywhere else so cached v5 enrichments stay valid and
  * existing callers see a strict superset.
  */
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 
 /** Parks and other open, grassed leisure ground read as `parkland`. #712 D1 kept. */
 const PARKLAND = new Set(['park', 'garden', 'recreation_ground', 'golf_course', 'common']);

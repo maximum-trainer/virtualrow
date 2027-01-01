@@ -10,8 +10,8 @@
 // adapter and callers that depend on the port stay unchanged.
 // ============================================================================
 
-import type { AppearanceSlot, BladeMatchId, BoatSlot, FigureId, HairstyleId, HatId, LegsId, RowerLook, SleevesId } from '../scene/rowerAppearance';
-import { isBladePattern, type BladePatternId } from '../domain/bladePattern';
+import type { AppearanceSlot, BoatSlot, HairstyleId, HatId } from '../scene/rowerAppearance';
+import { isBladePattern } from '../domain/bladePattern';
 import {
   BOAT_SLOTS,
   BOAT_SLOT_PALETTE,
@@ -26,7 +26,6 @@ import {
   SKIN_PALETTE,
   DECK_PALETTE,
   FIGURE_OPTIONS,
-  DEFAULT_LOOK,
   LOOK_OPTIONS,
   SLEEVES_OPTIONS,
   LEGS_OPTIONS,
@@ -38,76 +37,16 @@ export const ROWER_APPEARANCE_STORAGE_KEY = 'virtualrow:appearance:v2';
 /** The pre-#650 key: rower slots only. Read once, lifted onto v2, then removed. */
 export const ROWER_APPEARANCE_V1_STORAGE_KEY = 'virtualrow:appearance:v1';
 
-export interface RowerAppearancePreference {
-  top: string;
-  shorts: string;
-  shoes: string;
-  hair: string;
-  /** Hairstyle variant (#474 Phase 2). */
-  hairstyle: HairstyleId;
-  /** Hat geometry (#474 Phase 2). 'none' hides the hat subtree. */
-  hat: HatId;
-  /** Hat colour (#474 Phase 2). 'match-top' tracks the top slot. */
-  hatColor: string;
-  /** #650 FR1 — the scull: deck, below the waterline, rigger stays, oar shafts, oar blades. */
-  hull: string;
-  hullUnderside: string;
-  riggers: string;
-  oarShaft: string;
-  oarBlade: string;
-  /** #1142 FR3 — club blades: the pattern, and its accent (an `OAR_BLADE_PALETTE` id) over `oarBlade`. */
-  bladePattern: BladePatternId;
-  bladeAccent: string;
-  /** `puppet-rower` — what the puppet is carved from (`BODY_PALETTE`), and the kit's second colour (`TRIM_PALETTE`). */
-  body: string;
-  trim: string;
-  /** `puppet-rower` — the build (`FIGURE_OPTIONS`), and whether a puppet or a person has it. */
-  figure: FigureId;
-  look: RowerLook;
-  /** The person's skin tone (`SKIN_PALETTE`); kept beside the puppet's wood. */
-  skin: string;
-  sleeves: SleevesId;
-  legs: LegsId;
-  /** The scull's deck (`DECK_PALETTE`), and whether the blades take the hat's colour. */
-  deck: string;
-  bladeMatch: BladeMatchId;
-}
+import {
+  DEFAULT_BLADE_ACCENT,
+  DEFAULT_BLADE_PATTERN,
+  DEFAULT_ROWER_APPEARANCE,
+  DEFAULT_SCULL_APPEARANCE,
+  type RowerAppearancePreference,
+} from '../scene/rowerAppearance';
 
-/** #1142 FR3 — a plain blade until the rower picks a pattern; white is the commonest accent. */
-export const DEFAULT_BLADE_PATTERN: BladePatternId = 'plain';
-export const DEFAULT_BLADE_ACCENT = 'white';
-
-/** #650 FR8 — the authored scull colours: the first option of each boat palette. */
-export const DEFAULT_SCULL_APPEARANCE: Record<BoatSlot, string> = {
-  hull: BOAT_SLOT_PALETTE.hull[0]!.id,
-  hullUnderside: BOAT_SLOT_PALETTE.hullUnderside[0]!.id,
-  riggers: BOAT_SLOT_PALETTE.riggers[0]!.id,
-  oarShaft: BOAT_SLOT_PALETTE.oarShaft[0]!.id,
-  oarBlade: BOAT_SLOT_PALETTE.oarBlade[0]!.id,
-};
-
-/** The baked-in look (`scripts/build_crew.py:54`) — unchanged on a cold load (D7). */
-export const DEFAULT_ROWER_APPEARANCE: RowerAppearancePreference = {
-  top: 'navy',
-  shorts: 'navy',
-  shoes: 'black',
-  hair: 'black',
-  hairstyle: 'short',
-  hat: 'none',
-  hatColor: 'black',
-  ...DEFAULT_SCULL_APPEARANCE,
-  bladePattern: DEFAULT_BLADE_PATTERN,
-  bladeAccent: DEFAULT_BLADE_ACCENT,
-  body: BODY_PALETTE[0]!.id,
-  trim: TRIM_PALETTE[0]!.id,
-  figure: 'neutral',
-  look: DEFAULT_LOOK,
-  skin: 'medium',
-  sleeves: 'short',
-  legs: 'shorts',
-  deck: DECK_PALETTE[0]!.id,
-  bladeMatch: 'own',
-};
+export { DEFAULT_BLADE_ACCENT, DEFAULT_BLADE_PATTERN, DEFAULT_ROWER_APPEARANCE, DEFAULT_SCULL_APPEARANCE };
+export type { RowerAppearancePreference };
 
 const idSet = (palette: readonly { id: string }[]): Set<string> =>
   new Set(palette.map((option) => option.id));

@@ -9,7 +9,7 @@
  * the start to life when a club stands at the start.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { localProjection, type Metres } from './shoreDetection';
 
 /** A club further than this from the rowed line is not on this water. */

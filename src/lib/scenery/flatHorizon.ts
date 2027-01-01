@@ -1,4 +1,4 @@
-import type { EngineRoute, SceneryGlbGroup } from '../ui/sceneryRoute';
+import type { EngineRoute, SceneryGlbGroup } from './engineRoute';
 import { SILHOUETTE_SUFFIX, silhouetteBaseId, silhouetteRowOf } from './distantSilhouettes';
 import { RING_RIDGE_ID } from './sceneryPlacement';
 

@@ -3,7 +3,7 @@
  * water (#1663 FR19): the walls above it are the height field's own, and
  * this is the detail at their foot. Behind the water's edge, never in it.
  */
-import type { ScenePoint } from '../adapters/landscapeService';
+import type { ScenePoint } from '../types/landscape';
 import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BROKEN_ROCK, rockHash, type CliffFace } from './cliffs';
 

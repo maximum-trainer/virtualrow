@@ -10,7 +10,7 @@
  * smoother and plans the fleet on the rowers' own clock.
  */
 
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { RemoteRower } from '../../types/presence';
 import { createRemoteSmoother } from '../plan/remoteTrack';
 import { planRemoteBoatFleet, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
 

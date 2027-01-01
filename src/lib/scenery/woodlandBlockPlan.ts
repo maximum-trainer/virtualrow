@@ -13,7 +13,7 @@
  * Pure. The lattice is anchored to world multiples of the block size, so a
  * wood plants the same blocks whatever else is on the map.
  */
-import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../types/landscape';
 import type { PerformanceMode } from './sceneryPlacement';
 import { nearestOnCourse } from './treelinePlan';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';

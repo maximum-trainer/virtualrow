@@ -14,7 +14,7 @@
  *   - entries older than `EVICT_AFTER_MS` are dropped (visibility 'gone')
  */
 
-import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../../types/presence';
 import { srgbToLinear } from './crewPalette';
 import { glideAfter, MAX_EXTRAPOLATION_MS } from './remoteTrack';
 

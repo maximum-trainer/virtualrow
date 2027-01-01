@@ -27,7 +27,7 @@ import {
   type HatId,
   type RowerLook,
 } from '../../scene/rowerAppearance';
-import { DEFAULT_ROWER_APPEARANCE, DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
+import { DEFAULT_ROWER_APPEARANCE, DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../scene/rowerAppearance';
 import { BLADE_PATTERNS } from '../../domain/bladePattern';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 

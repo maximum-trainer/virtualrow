@@ -9,7 +9,7 @@
  * in the grass, its doors and ground-floor windows under it. Pure.
  */
 
-import type { ScenePoint } from '../adapters/landscapeService';
+import type { ScenePoint } from '../types/landscape';
 import { BANK_LIFT_METRES } from '../renderer/plan/bankStrip';
 import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { nearestAlongCourse } from './horizonRelief';

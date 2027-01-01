@@ -20,12 +20,8 @@
 import type { Coordinate } from '../types/index';
 import { latLngToMeters } from '../utils/geoUtils';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
-/**
- * FR2 — how far from the course line the landscape reaches: the 2 km the
- * camera saw when this was written. It stayed at 2 km when the far plane
- * moved out for the distant silhouettes (#725 FR9), which need no data.
- */
-export const LANDSCAPE_REACH_M = 2000;
+import { LANDSCAPE_REACH_M } from '../scene/landscapeReach';
+export { LANDSCAPE_REACH_M };
 /** FR3a — the most elevation points one route asks for (20 calls of 100). */
 export const LANDSCAPE_GRID_MAX_POINTS = 2000;
 /** FR3 — the finest grid spacing. Copernicus GLO-90 is no finer. */

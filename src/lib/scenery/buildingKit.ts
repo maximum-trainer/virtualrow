@@ -32,7 +32,7 @@ import {
   type OsmBuildingKitKey,
   type OsmBuildingProfile,
 } from './osmBuildingKit';
-import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
+import type { SceneryGlbGroup, SceneryInstance } from './engineRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
 import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';

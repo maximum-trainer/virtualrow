@@ -18,7 +18,7 @@
  * `docs/landmark-coverage.md`.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { findCrossings, bridgeKindFromTags, deckUseFromTags, type BridgeKind } from '../utils/bridgeCrossings';
 import { BRIDGE_MODELS } from '../scene/sceneryCrossings';
 import { osmBuildingKitKey } from './osmBuildingKit';

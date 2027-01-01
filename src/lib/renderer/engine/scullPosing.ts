@@ -59,7 +59,7 @@ import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/rem
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { RemoteRower } from '../../types/presence';
 
 /** #438 FR5 — one remote hull this frame, as the name chip needs it. */
 export interface RemoteLabelSource {

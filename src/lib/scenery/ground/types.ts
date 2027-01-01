@@ -1,5 +1,5 @@
 /** What the ground's planner takes and gives (`../groundPlan.ts`). Scene metres (x, z). */
-import type { ScenePoint } from '../../adapters/landscapeService';
+import type { ScenePoint } from '../../types/landscape';
 import type { GroundWay } from '../../utils/groundWays';
 import type { WaterfrontKind, WaterfrontLand } from '../../utils/waterfronts';
 import type { Box, GroundPatch } from '../groundPatches';

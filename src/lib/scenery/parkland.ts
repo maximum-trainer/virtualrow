@@ -1,4 +1,5 @@
-import { PARKLAND_KINDS, type Landscape } from '../adapters/landscapeService';
+import { PARKLAND_KINDS } from '../scene/parklandKinds';
+import { type Landscape } from '../types/landscape';
 
 /**
  * The `parkland` graphics flag (docs/graphics-roadmap.md): parks and

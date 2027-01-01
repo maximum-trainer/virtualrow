@@ -1,5 +1,5 @@
 /** Lines, boxes and angles the ground's planners share. Pure, scene metres (x, z). */
-import type { ScenePoint } from '../../adapters/landscapeService';
+import type { ScenePoint } from '../../types/landscape';
 import type { Box, Point } from '../groundPatches';
 import type { Side } from './types';
 
