@@ -525,6 +525,11 @@ body {
     flex: 1 1 100%;
   }
 
+  /* The dock's gap spaces the VR button. */
+  .route-map-start-overlay .btn-start-vr {
+    margin-top: 0;
+  }
+
   /* The dock is the card: its rows drop their own. */
   .route-map-start-overlay .device-status-chip,
   .route-map-start-overlay .start-guest-note {
@@ -547,6 +552,18 @@ body {
 @media (max-height: 560px) and (orientation: landscape) {
   .route-map-start-overlay .btn-start-workout {
     flex: 0 1 14rem;
+  }
+
+  /* With a VR button there are four to a line, so each starts narrower. */
+  .route-map-start-overlay .btn-start-vr,
+  .route-map-start-overlay:has(.btn-start-vr) .btn-start-workout {
+    flex: 0 1 10rem;
+    padding-inline: var(--space-xs);
+  }
+
+  .route-map-start-overlay:has(.btn-start-vr) .device-status-chip,
+  .route-map-start-overlay:has(.btn-start-vr) .start-guest-note {
+    flex-basis: 10rem;
   }
 }
 

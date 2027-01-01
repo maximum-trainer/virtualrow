@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { expect, type Page, test } from '../fixtures/crash-watch';
+import { LAYOUT_SIZES, horizontalFit, intersects, startMenuBoxes } from '../utils/responsive-layout';
 import { GPU_RIDE_LAUNCH_OPTIONS, installRideHarness, pinTier, startDemoRide, waitForRideOutcome } from './helpers/engineRide';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -70,6 +71,26 @@ test('a device without a headset sees no VR buttons', async ({ page }) => {
   await expect(page.getByTestId('start-vr')).toHaveCount(0);
   await expect(page.getByTestId('start-vr-demo')).toHaveCount(0);
 });
+
+for (const size of LAYOUT_SIZES) {
+  test(`with the VR button, the start menu at ${size.width}x${size.height} keeps the route name clear (#1751)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openHome(page, '');
+    await expect(page.getByTestId('start-vr')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const { name, start } = await startMenuBoxes(page);
+        return intersects(name, start);
+      }, { message: 'the route name and the Start block overlap' })
+      .toBe(false);
+    expect(await horizontalFit(page)).toEqual({ overflowPx: 0, cutOff: [] });
+    if (size.height > 560) return;
+    // A phone on its side has little height: VR shares the line with Start.
+    const start = await page.locator('.btn-start-workout').boundingBox();
+    const vr = await page.getByTestId('start-vr').boundingBox();
+    expect(vr?.y).toBe(start?.y);
+  });
+}
 
 test('on a desktop the VR button leaves the route name clear', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
