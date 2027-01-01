@@ -1405,7 +1405,10 @@ describe('AuthService', () => {
       await vi.waitFor(async () => {
         const refreshed = await readAuthCookiePayload();
         expect((refreshed?.expiresAt ?? 0)).toBeGreaterThan(originalExpiresAt);
-      }, { timeout: 500 });
+        // Restore decrypts then re-encrypts the cookie (WebCrypto): past 500 ms
+        // in the shuffled, coverage-instrumented CI suite (seed 7630, 1 Jan).
+        // waitFor returns as soon as it holds, so the wider ceiling costs nothing.
+      }, { timeout: 5000 });
       const refreshed = await readAuthCookiePayload();
       const now = Date.now();
       expect(refreshed?.user.name).toBe('Reload User');
@@ -1454,7 +1457,7 @@ describe('AuthService', () => {
       // After async cookie restore, user should be populated.
       await vi.waitFor(() => {
         expect(service.getUser()?.name).toBe('Cookie User');
-      }, { timeout: 500 });
+      }, { timeout: 5000 });
     });
   });
 });

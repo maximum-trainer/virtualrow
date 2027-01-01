@@ -12,6 +12,11 @@
   import type { WorkoutSession } from '../types/index';
   import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
+  import FtpSummary from './FtpSummary.svelte';
+  import { estimateSessionFtp } from '../domain/ftpEstimate';
+  import Vo2maxStat from './Vo2maxStat.svelte';
+  import { loadRowVo2max } from './vo2maxLoader';
+  import type { RowVo2max } from '../domain/rowVo2max';
   import RaceSummaryBlock from './RaceSummaryBlock.svelte';
   import type { RaceRowRecord } from './raceRowSummary';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
@@ -33,6 +38,8 @@
     encode?: ((session: WorkoutSession) => Promise<Uint8Array>) | undefined;
     /** Saves the bytes as a file. Defaults to a browser download; tests pass a spy. */
     download?: ((bytes: Uint8Array, filename: string) => void) | undefined;
+    /** #1761 D4 — a guest's VO2max from the local profile only, never intervals.icu. Tests pass a stub. */
+    vo2maxFor?: ((session: WorkoutSession) => Promise<RowVo2max>) | undefined;
   }
 
   /** The encoder is dynamically imported so it stays out of the main chunk. */
@@ -55,7 +62,16 @@
     onFullResults,
     encode = encodeFit,
     download = saveFile,
+    vo2maxFor = (s) => loadRowVo2max(s, { latestWeight: () => Promise.resolve(null) }),
   }: Props = $props();
+
+  let vo2max = $state<RowVo2max>({ kind: 'ineligible' });
+  // svelte-ignore state_referenced_locally
+  void vo2maxFor(session)
+    .catch((): RowVo2max => ({ kind: 'ineligible' }))
+    .then((loaded) => {
+      vo2max = loaded;
+    });
 
   const hasSamples = $derived(session.samples.length > 0);
   let downloaded = $state(false);
@@ -182,6 +198,11 @@
         </div>
       {/if}
     </div>
+
+    <!-- #1762 AC7 — a guest sees the FTP estimate; nothing is read from or sent to intervals.icu. -->
+    <FtpSummary result={estimateSessionFtp(session)} canSave={false} athleteId={null} />
+    <!-- #1761 D4 — a guest sees the VO2max estimate too, from the weight in Settings. -->
+    <Vo2maxStat {vo2max} />
 
     <!-- #1574 FR4/FR5 — above the breakdown, so a phone shows it without scrolling. -->
     <div class="guest-summary-download">
