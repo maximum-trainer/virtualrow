@@ -5,8 +5,8 @@
  *
  * Pure. `renderer/plan/terrainMesh.ts` turns it into triangles.
  */
-import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
-import type { ElevationGrid, ScenePoint } from '../adapters/landscapeService';
+import { LANDSCAPE_REACH_M } from '../scene/landscapeReach';
+import type { ElevationGrid, ScenePoint } from '../types/landscape';
 import type { PerformanceMode } from '../domain/performanceTier';
 import { BANK_LIFT_METRES, BANK_SUNK_METRES } from '../renderer/plan/bankStrip';
 import { LAKE_SHORE_WIDTH_METRES } from '../renderer/plan/lakeShore';

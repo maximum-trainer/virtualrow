@@ -10,7 +10,7 @@ import { bankReliefAt } from '../renderer/plan/bankRelief';
 import type { TerminusBasins } from '../renderer/plan/basinFootprint';
 import { stripSchedule } from '../renderer/plan/stripSchedule';
 import { WATER_SURFACE_Y, type WaterEdges } from '../renderer/plan/waterStrip';
-import type { ScenePoint } from '../adapters/landscapeService';
+import type { ScenePoint } from '../types/landscape';
 import { visitNearSegments } from './courseIndex';
 
 export interface CourseShoreInput {

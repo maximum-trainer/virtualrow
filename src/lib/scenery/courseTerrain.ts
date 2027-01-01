@@ -2,8 +2,8 @@
  * `terrain-heightmap` — the terrain of a laid-out course: the same curve,
  * shores and basins the engine draws its water and bank strips from.
  */
-import type { ElevationGrid } from '../adapters/landscapeService';
-import { OUTER_REACH_M } from '../adapters/terrainGrid';
+import type { ElevationGrid } from '../types/landscape';
+import { OUTER_REACH_M } from '../scene/landscapeReach';
 import type { PerformanceMode } from '../domain/performanceTier';
 import type { RouteCurve } from '../renderer/math/curve';
 import { treelineM } from '../renderer/plan/highland';

@@ -2,10 +2,8 @@
 // Per-segment scenery lookups. Split out of bankComponents.tsx so that file
 // exports components only and keeps working fast refresh.
 // ============================================================================
-import type {
-  RouteEnrichmentData,
-  SceneryProfile,
-} from '../adapters/routeEnrichmentService';
+import type { RouteEnrichmentData } from './routeEnrichment';
+import type { SceneryProfile } from '../types/index';
 import type { BankSide } from './sceneryClearance';
 
 /**

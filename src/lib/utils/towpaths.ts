@@ -14,7 +14,7 @@
  * route costs 800 bytes in the cached enrichment.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { localProjection, pointAlong, routeLength, type Metres } from './shoreDetection';
 
 export const TOWPATH_STEP_METERS = 25;

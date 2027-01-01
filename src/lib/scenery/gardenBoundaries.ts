@@ -14,7 +14,7 @@
  * water's edge, and none stands over another (neighbouring homes share one).
  */
 
-import type { ScenePoint } from '../adapters/landscapeService';
+import type { ScenePoint } from '../types/landscape';
 import { nearestAlongCourse } from './horizonRelief';
 import { nearestOnCourse } from './treelinePlan';
 import type { TreeClimate } from './treeClimate';

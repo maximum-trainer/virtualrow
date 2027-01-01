@@ -12,7 +12,7 @@
  * Coordinates are scene metres: x east, z south of the route's first point.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { latLngToMeters } from './geoUtils';
 
 /** What a way is to walk or drive on. */

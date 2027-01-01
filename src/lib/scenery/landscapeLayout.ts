@@ -20,14 +20,10 @@ import { vec3 } from '../renderer/math/vec3';
 import type { BuildingSpec } from './buildingKit';
 import { seededRandom } from './seededRandom';
 import { getSegmentSceneryProfile } from '../scene/segmentScenery';
-import {
-  buildTerrainProfile,
-  getTerrainReliefForProgress,
-  SCENERY_PROFILE_CONFIG,
-  type RouteEnrichmentData,
-  type RouteSegmentEnrichment,
-  type SceneryProfile,
-} from '../adapters/routeEnrichmentService';
+import { buildTerrainProfile, getTerrainReliefForProgress } from '../scene/terrainProfile';
+import { SCENERY_PROFILE_CONFIG } from '../scene/sceneryProfileConfig';
+import { type RouteEnrichmentData, type RouteSegmentEnrichment } from '../scene/routeEnrichment';
+import { type SceneryProfile } from '../types/index';
 import { waterHalfWidthAt } from './waterHalfWidth';
 
 export const LANDSCAPE_OFFSET = 50;

@@ -26,7 +26,7 @@
  * stays within the route.
  */
 
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { RemoteRower } from '../../types/presence';
 
 export const INTERP_DELAY_MS = 300;
 export const MAX_EXTRAPOLATION_MS = 1500;

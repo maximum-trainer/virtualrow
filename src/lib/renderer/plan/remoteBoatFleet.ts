@@ -14,7 +14,7 @@
  * to the local boat so the drop order is deterministic across frames).
  */
 
-import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../../types/presence';
 import { hashPlayerId as hashPlayerIdU32, remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
 import { boatHexToRgba } from './crewPalette';
 import { cadenceForPace } from '../../domain/concept2';

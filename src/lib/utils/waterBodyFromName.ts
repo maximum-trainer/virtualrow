@@ -1,4 +1,4 @@
-import type { WaterBodyType } from '../adapters/routeEnrichmentService';
+import type { WaterBodyType } from '../types/water';
 
 /**
  * Classify a water body from a course name (#413).

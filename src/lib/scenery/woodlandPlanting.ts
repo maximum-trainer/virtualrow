@@ -4,8 +4,8 @@
  * (`src/lib/ui/sceneryRoute.ts`) as one stage with its own inputs.
  */
 
-import type { ElevationGrid, LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
-import { getTerrainReliefForProgress, type TerrainProfile } from '../adapters/routeEnrichmentService';
+import type { ElevationGrid, LandCoverFeature, ScenePoint } from '../types/landscape';
+import { getTerrainReliefForProgress, type TerrainProfile } from '../scene/terrainProfile';
 import type { PerformanceMode } from '../scene/constants';
 import { heightAt, landformSurfaceAt, nearestAlongCourse, type ReliefPlacement } from './horizonRelief';
 import type { TreeClimate } from './treeClimate';
