@@ -87,6 +87,20 @@ describe('placeCourse', () => {
     expect([racks(1), racks(20_000)]).toEqual([1, 0]);
   });
 
+  it('terrain-cliffs — keeps the landmark that brings its own rock where a cliff’s face runs', () => {
+    const id = 'r-14-vysehrad-basilica-on-rock';
+    const cliffs = [{ x: 0, z: -1000, yaw: 0, length: 4000, depth: 4000 }];
+    const terrain = { groundHeightAt: () => 12, shoreAt: () => ({ shoreM: 100 }), cliffs };
+    const course = placeCourse(
+      input({
+        opts: { route: sceneryRoute({ terrain }) as never, routeId: 'test-route' },
+        extraFurniture: () => [{ id: id as never, progress: 0.5, side: 'left', kind: 'furniture' }],
+      }),
+    );
+    releaseTelemetry();
+    expect(course.sceneryInstanceMats.get(id)).toHaveLength(1);
+  });
+
   it('terrain-heightmap — leaves out the model of a hill where the land shows it, and keeps it on flat land and without the flag', () => {
     const ridges = (groundM?: number): number => {
       const terrain = groundM === undefined ? undefined : { groundHeightAt: () => groundM, shoreAt: () => ({ shoreM: 100 }) };
