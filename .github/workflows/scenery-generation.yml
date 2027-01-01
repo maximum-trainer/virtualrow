@@ -66,8 +66,12 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # Work from dev and open the PR into dev, like every change (#1047): the
+      # January run opened into main and its OSM snap broke main's CI (#1755).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: dev
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -200,6 +204,7 @@ jobs:
           commit-message: "chore(scenery): monthly run ${{ steps.venues.outputs.month }}"
           title: "Scenery generation — ${{ steps.venues.outputs.month }} (${{ steps.generate.outputs.landed || 0 }} new courses, ${{ steps.venues.outputs.tagged || 0 }} variations tagged, ${{ steps.snap.outputs.snapped || 0 }} kits snapped to OSM)"
           branch: scenery/generate-${{ github.run_id }}
+          base: dev
           delete-branch: true
           labels: scenery-generation,automated
           add-paths: |
