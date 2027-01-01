@@ -36,6 +36,8 @@ export interface StravaPushed {
 /** What the push needs from the Strava link. */
 export interface StravaPushAuth {
   getFreshAccessToken(): Effect.Effect<string | null>;
+  /** A new access token whatever the held one's expiry: used once after a 401 (01-01). */
+  refreshAccessToken?(): Effect.Effect<string | null>;
 }
 
 export interface StravaPushServiceDeps {
@@ -136,7 +138,10 @@ export class StravaPushService {
       return auth.getFreshAccessToken().pipe(
         Effect.flatMap((token) =>
           token
-            ? this.#upload(session, fileBytes, token, options.description ?? DEFAULT_DESCRIPTION)
+            ? this.#upload(session, fileBytes, token, options.description ?? DEFAULT_DESCRIPTION).pipe(
+                // A 401 on a token the clock still calls good: one refresh, one retry.
+                Effect.catchTag('StravaNotLinked', (refused) => this.#retryRefused(session, fileBytes, auth, options, refused)),
+              )
             : Effect.fail(new StravaNotLinked({ message: 'Link your Strava account on your profile to push rows.' })),
         ),
         Effect.tap((pushed) => {
@@ -144,6 +149,21 @@ export class StravaPushService {
         }),
       );
     });
+  }
+
+  #retryRefused(
+    session: WorkoutSession,
+    fileBytes: Uint8Array,
+    auth: StravaPushAuth,
+    options: StravaPushOptions,
+    refused: StravaNotLinked,
+  ): Effect.Effect<StravaPushed, StravaPushError> {
+    const refresh = auth.refreshAccessToken?.() ?? Effect.succeed<string | null>(null);
+    return refresh.pipe(
+      Effect.flatMap((token) =>
+        token ? this.#upload(session, fileBytes, token, options.description ?? DEFAULT_DESCRIPTION) : Effect.fail(refused),
+      ),
+    );
   }
 
   #base(): string {

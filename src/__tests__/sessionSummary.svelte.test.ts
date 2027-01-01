@@ -108,13 +108,13 @@ function renderSummary(
   options: {
     uploadActivity?: ReturnType<typeof uploadMock>;
     c2Preference?: { isEnabled: () => boolean; setEnabled: (v: boolean) => void; subscribe: (fn: (v: boolean) => void) => () => void };
-    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null; hydrateFromStore?: () => Promise<unknown> };
+    c2Auth?: { isLinked: boolean; freshAccessToken: () => Promise<string | null>; refreshAccessToken?: () => Promise<string | null>; hydrateFromStore?: () => Promise<unknown> };
     c2Push?: { push: ReturnType<typeof vi.fn> };
   } = {},
 ) {
   const uploadActivity = options.uploadActivity ?? uploadMock();
   const c2Preference = options.c2Preference ?? { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} };
-  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null };
+  const c2Auth = options.c2Auth ?? { isLinked: false, freshAccessToken: async () => null, hydrateFromStore: async () => null };
   const c2Push = options.c2Push ?? { push: vi.fn(async () => ({ status: 'not-linked' as const })) };
   render(Harness, {
     session: makeSession(),
@@ -215,7 +215,7 @@ describe('SessionSummary (issue #221, R4)', () => {
       authUser: ATHLETE,
       uploadActivity,
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'c2-access' },
       c2Push: { push: c2 },
       stravaPreference: { isEnabled: () => true },
       syncStravaPreference: async () => undefined,
@@ -510,7 +510,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'https://log.concept2.com/profile/me/log/1' }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'c2-access' },
       c2Push: { push },
     });
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
@@ -522,7 +522,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'u' }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null },
+      c2Auth: { isLinked: false, freshAccessToken: async () => null, hydrateFromStore: async () => null },
       c2Push: { push },
     });
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
@@ -535,7 +535,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 7, resultUrl: 'https://log.concept2.com/profile/me/log/7' }));
     const c2Auth = {
       isLinked: false,
-      getAccessToken: () => (c2Auth.isLinked ? 'c2-access' : null),
+      freshAccessToken: async () => (c2Auth.isLinked ? 'c2-access' : null),
       hydrateFromStore: vi.fn(async () => {
         c2Auth.isLinked = true;
         return { id: '1', username: 'dan' };
@@ -548,7 +548,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     });
     await screen.findByTestId('session-summary-c2-pushed');
     expect(c2Auth.hydrateFromStore).toHaveBeenCalledOnce();
-    expect(push).toHaveBeenCalledWith(expect.anything(), 'c2-access');
+    expect(push).toHaveBeenCalledWith(expect.anything(), 'c2-access', expect.any(Function));
   });
 
   it('pushes to the Logbook and shows the link when preference is on and the account is linked', async () => {
@@ -559,7 +559,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'c2-access' },
       c2Push: { push },
     });
     const pushed = await screen.findByTestId('session-summary-c2-pushed');
@@ -573,7 +573,7 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'error' as const, message: 'Logbook rejected it.' }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'c2-access' },
       c2Push: { push },
     });
     const err = await screen.findByTestId('session-summary-c2-error');
@@ -582,12 +582,33 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     expect(await screen.findByText(/Saved to intervals\.icu/i)).toBeTruthy();
   });
 
+  // 01-01 on main: a token Concept2 no longer took showed as "push failed:
+  // Invalid OAuth access token". The push now refreshes first, and when no
+  // refresh helps the rower is told to reconnect, not shown the raw error.
+  it('sends a fresh token, hands the push a refresh, and asks to reconnect when none helps', async () => {
+    const refreshAccessToken = vi.fn(async () => null);
+    const push = vi.fn(async (_s: unknown, _t: unknown, refresh?: () => Promise<string | null>) => {
+      await refresh?.();
+      return { status: 'reconnect' as const };
+    });
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'fresh-access', refreshAccessToken },
+      c2Push: { push },
+    });
+    const err = await screen.findByTestId('session-summary-c2-reconnect');
+    expect(err.textContent).toMatch(/reconnect Concept2/i);
+    expect(err.textContent).not.toMatch(/Invalid OAuth/i);
+    expect(push).toHaveBeenCalledWith(expect.anything(), 'fresh-access', expect.any(Function));
+    expect(refreshAccessToken).toHaveBeenCalledOnce();
+  });
+
   it('pushes to the Logbook even when the intervals.icu save fails', async () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 3, resultUrl: 'https://log.concept2.com/profile/me/log/3' }));
     renderSummary({}, {
       uploadActivity: uploadMock(() => Effect.fail(new UploadRejected({ httpStatus: 500, message: 'intervals.icu is down' }))),
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Auth: { isLinked: true, freshAccessToken: async () => 'c2-access' },
       c2Push: { push },
     });
     expect(await screen.findByTestId('session-summary-c2-pushed')).toBeTruthy();
@@ -817,7 +838,7 @@ describe('SessionSummary — automatic Strava push (#417)', () => {
       authUser: ATHLETE,
       uploadActivity: uploadMock(),
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore },
+      c2Auth: { isLinked: false, freshAccessToken: async () => null, hydrateFromStore },
       c2Push: { push },
     });
     await waitFor(() => expect(hydrateFromStore).toHaveBeenCalled());

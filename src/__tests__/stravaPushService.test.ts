@@ -84,6 +84,34 @@ describe('StravaPushService (#417)', () => {
     expect(Either.isLeft(expired) && expired.left._tag).toBe('StravaNotLinked');
   });
 
+  // 01-01 (the owner): tokens are revalidated, not only checked for expiry.
+  // A 401 on a token the clock still calls good gets one refresh and retry.
+  it('on a 401 refreshes the token once and uploads again with the new one', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ message: 'Authorization Error' }, 401))
+      .mockResolvedValueOnce(json({ id: 1, status: 'Your activity is ready.', activity_id: 77, error: null }))
+    const refreshAccessToken = vi.fn(() => Effect.succeed<string | null>('fresh'));
+    const pushed = await Effect.runPromise(
+      service(fetchImpl).push(session, bytes, { getFreshAccessToken: () => Effect.succeed<string | null>('stale'), refreshAccessToken }),
+    );
+    expect(pushed.status).toBe('uploaded');
+    expect(refreshAccessToken).toHaveBeenCalledOnce();
+    const auths = fetchImpl.mock.calls.map(([, init]) => new Headers((init as RequestInit).headers).get('Authorization'));
+    expect(auths.slice(0, 2)).toEqual(['Bearer stale', 'Bearer fresh']);
+  });
+
+  it('stays StravaNotLinked when the refresh gives nothing', async () => {
+    const fetch401 = vi.fn().mockResolvedValue(json({ message: 'Authorization Error' }, 401));
+    const out = await Effect.runPromise(
+      Effect.either(
+        service(fetch401).push(session, bytes, { getFreshAccessToken: () => Effect.succeed<string | null>('stale'), refreshAccessToken: () => Effect.succeed(null) }),
+      ),
+    );
+    expect(Either.isLeft(out) && out.left._tag).toBe('StravaNotLinked');
+    expect(fetch401).toHaveBeenCalledOnce();
+  });
+
   it('surfaces a processing error and a network failure as typed errors', async () => {
     const bad = vi.fn().mockResolvedValue(json({ id: 3, error: 'Corrupt file.' }));
     const rejected = await Effect.runPromise(Effect.either(service(bad).push(session, bytes, auth())));
