@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { LAND_CROSSING_MIN_M, findLandCrossings, landCrossingNote } from '../lib/adapters/landCrossings';
+import { LAND_CROSSING_MIN_M, findLandCrossings, landCrossingNote, longestLandRunMeters } from '../lib/adapters/landCrossings';
 import type { Coordinate } from '../lib/types/index';
 
 // #752 FR1: a gate-chain leg tested against the water around it.
@@ -109,5 +109,31 @@ describe('landCrossingNote (#752 FR2)', () => {
     expect(
       landCrossingNote({ fromGate: 'Start', toGate: 'Finish', metres: 296.4, from: at(0, 0), to: at(1, 1) }),
     ).toBe('Crosses land between Start and Finish (300 m)');
+  });
+});
+
+describe('longestLandRunMeters (#1744)', () => {
+  it('finds no land along a line that follows the river round the peninsula', () => {
+    const line = [at(0, 0), at(0, 1000), at(1100, 1000), at(1100, 1900)];
+    expect(longestLandRunMeters(line, [U_RIVER])).toBe(0);
+  });
+
+  it('measures the land a line crosses when it cuts across the peninsula', () => {
+    const line = [at(0, 500), at(1100, 500)];
+    // From x = 50 to x = 1050 the line is on the peninsula.
+    expect(longestLandRunMeters(line, [U_RIVER])).toBeGreaterThan(990);
+    expect(longestLandRunMeters(line, [U_RIVER])).toBeLessThan(1010);
+  });
+
+  it('reports the longest run, not the sum of short ones', () => {
+    // Two 30 m dry steps off the channel, either side of 200 m of water.
+    const channel = area([-50, -100], [50, -100], [50, 400], [-50, 400]);
+    const line = [at(80, 0), at(0, 0), at(0, 200), at(80, 200)];
+    expect(longestLandRunMeters(line, [channel])).toBeGreaterThan(25);
+    expect(longestLandRunMeters(line, [channel])).toBeLessThan(35);
+  });
+
+  it('is null with no water to judge by', () => {
+    expect(longestLandRunMeters([at(0, 0), at(0, 100)], [])).toBeNull();
   });
 });

@@ -160,6 +160,11 @@ export interface ResolvedGeometry {
   source: GeometrySource;
   /** 0–1. How closely the polyline hugs the gates; 0 for a bare gate chain. */
   confidence: number;
+  /**
+   * Gate centres in the course's order, the long zones folded in as gates
+   * included (#1744): the same chain the waterway walk was asked about, so
+   * a bundle keyed by it is found again.
+   */
   gates: Coordinate[];
   /** Human-readable notes about candidates that were tried and rejected. */
   warnings: string[];
@@ -531,7 +536,6 @@ type PassingFit = Extract<CandidateFit, { ok: true }>;
 /** What every source is judged against, and the notes gathered on the way. */
 interface LineSearch {
   readonly gates: CourseGate[];
-  readonly gateCenters: Coordinate[];
   readonly warnings: string[];
 }
 
@@ -539,7 +543,7 @@ const fittedLine = (search: LineSearch, fit: PassingFit, source: GeometrySource)
   coordinates: fit.coordinates,
   source,
   confidence: confidenceFor(fit.meanOffsetMeters),
-  gates: search.gateCenters,
+  gates: orderedGateCenters(search.gates),
   warnings: search.warnings,
 });
 
@@ -600,7 +604,6 @@ function foldCandidatesIntoGates(search: LineSearch, candidates: readonly PathCa
     const center = centroid(candidate.vertices);
     if (center) {
       search.gates.push({ name: candidate.name, order: candidate.order, center });
-      search.gateCenters.push(center);
     }
   }
 }
@@ -652,7 +655,7 @@ const gateChainLine = (search: LineSearch, chain: Coordinate[]): ResolvedLine =>
   coordinates: roundedWithinTolerance(chain, search.gates, orderedGates(search.gates)),
   source: 'gate-chain',
   confidence: 0,
-  gates: search.gateCenters,
+  gates: orderedGateCenters(search.gates),
   warnings: search.warnings,
 });
 
@@ -661,7 +664,7 @@ async function resolveLine(
   options: ResolveCourseGeometryOptions,
 ): Promise<ResolvedLine> {
   const { gates, candidates } = classifyPolygons(course);
-  const search: LineSearch = { gates, gateCenters: gates.map((gate) => gate.center), warnings: [] };
+  const search: LineSearch = { gates, warnings: [] };
   const fromFile =
     fromAttachedTrack(search, options.attachedTrack) ??
     fromUpstreamPath(search, course) ??
