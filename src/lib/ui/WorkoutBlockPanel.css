@@ -290,7 +290,10 @@
    upright, or on its side), the bar keeps its #1640 place: on top of the
    sheet and the buttons, not under them. Every other screen has it on the
    stage's foot. */
-@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
+/* #1739 D3 (b) — where the numbers are a bottom sheet (a portrait phone) the
+   bar rests on it. #1751 FR3 — a phone on its side has them down the left
+   edge instead, so its bar keeps the bottom edge like every other screen. */
+@media (max-width: 599px) {
   .activity-route-stage:has(.row-hud-stroke-panel) .workout-block-panel {
     bottom: var(--row-hud-stack-height, var(--row-hud-strip-height, 0));
     padding-bottom: var(--hub-pad-y);
@@ -307,8 +310,3 @@
   }
 }
 
-@media (max-height: 560px) and (orientation: landscape) {
-  .activity-route-stage:has(.row-hud-stroke-panel) .row-hud-strip {
-    padding-bottom: calc(var(--space-2xs) + env(safe-area-inset-bottom, 0px));
-  }
-}
