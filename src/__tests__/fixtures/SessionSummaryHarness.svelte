@@ -45,8 +45,10 @@
     uploadActivity?: (...args: unknown[]) => Effect.Effect<ActivityUploaded, ActivityUploadError>;
     /** #999 Phase 5 — stubbed Concept2 push wiring. */
     c2Preference?: Pick<PartnerPushPreference, 'isEnabled'>;
-    c2Auth?: C2AuthService;
-    c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    c2Auth?: Pick<C2AuthService, 'isLinked' | 'hydrateFromStore' | 'freshAccessToken' | 'refreshAccessToken'>;
+    c2Push?: {
+      push: (session: WorkoutSession, accessToken: string | null, refresh?: () => Promise<string | null>) => Promise<C2PushResult>;
+    };
     /** #417 — stubbed Strava push wiring. */
     stravaPreference?: { isEnabled: () => boolean };
     syncStravaPreference?: () => Promise<void>;

@@ -189,6 +189,38 @@ export const createPresencePublisher = (
     seenFailureClasses = new Set();
   };
 
+  /** The connect answered for the route the rower is still on: this is the session now. */
+  const adoptSession = (opened: PresenceSession): void => {
+    session = opened;
+    retryDelayMs = CONNECT_RETRY_INITIAL_MS;
+    setStatus(opened.status?.() ?? 'live');
+    unsubscribeStatus = opened.subscribeStatus?.((next) => setStatus(next)) ?? null;
+    startKeepAlive();
+    options.onSession?.(opened);
+  };
+
+  /** #1422 FR4 — the rower moved on mid-connect: drop this one and open for where they are now. */
+  const discardLateSession = (opened: PresenceSession): void => {
+    try {
+      opened.close();
+    } catch {
+      // ignore
+    }
+    if (sessionRouteId !== null && options.optInGate()) openSession(sessionRouteId);
+  };
+
+  /** A refused connect: signed out, or try again after a back-off. */
+  const connectRefused = (err: PresenceError): void => {
+    logFailure(err);
+    setStatus(err._tag === 'PresenceAuthFailed' ? 'signed-out' : 'reconnecting');
+    if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
+  };
+
+  const connectThrew = (defect: unknown): void => {
+    console.warn('[PresencePublisher] connect threw:', defect);
+    if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
+  };
+
   const openSession = (routeId: string): void => {
     if (connecting) return;
     if (!options.optInGate()) return;
@@ -197,35 +229,14 @@ export const createPresencePublisher = (
     void runEither(options.service.connect(routeId, options.auth)).then(
       (result) => {
         connecting = false;
-        if (Either.isRight(result)) {
-          // The route may have changed while the connect was in flight.
-          if (sessionRouteId === routeId && options.optInGate()) {
-            const opened = result.right;
-            session = opened;
-            retryDelayMs = CONNECT_RETRY_INITIAL_MS;
-            setStatus(opened.status?.() ?? 'live');
-            unsubscribeStatus = opened.subscribeStatus?.((next) => setStatus(next)) ?? null;
-            startKeepAlive();
-            options.onSession?.(opened);
-          } else {
-            try {
-              result.right.close();
-            } catch {
-              // ignore
-            }
-            // #1422 FR4 — the rower moved on mid-connect: open for where they are now.
-            if (sessionRouteId !== null && options.optInGate()) openSession(sessionRouteId);
-          }
-        } else {
-          logFailure(result.left);
-          setStatus(result.left._tag === 'PresenceAuthFailed' ? 'signed-out' : 'reconnecting');
-          if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
-        }
+        if (Either.isLeft(result)) connectRefused(result.left);
+        // The route may have changed while the connect was in flight.
+        else if (sessionRouteId === routeId && options.optInGate()) adoptSession(result.right);
+        else discardLateSession(result.right);
       },
       (defect) => {
         connecting = false;
-        console.warn('[PresencePublisher] connect threw:', defect);
-        if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
+        connectThrew(defect);
       },
     );
   };

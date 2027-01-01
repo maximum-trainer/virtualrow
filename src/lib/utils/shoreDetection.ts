@@ -308,182 +308,222 @@ const islandsOf = (mask: WaterMask): DetectedIsland[] => [
   ),
 ];
 
-export const detectRoute = (
-  route: Coordinate[],
-  mask: WaterMask,
-  options: DetectionOptions = {},
-): RouteDetection => {
-  const { spacingMeters, maxRayMeters, landToleranceMeters, landAt } = { ...DEFAULTS, ...options };
-  const { toMetres, toCoordinate } = localProjection(route[0]!);
-  const points = route.map(toMetres);
+/** Everything one detection run asks its questions against, built once per route. */
+interface DetectionContext {
+  readonly mask: WaterMask;
+  readonly options: Required<DetectionOptions>;
+  readonly points: Metres[];
+  readonly toMetres: (point: Coordinate) => Metres;
+  readonly toCoordinate: (point: Metres) => Coordinate;
+  /** Every shoreline a ray can stop at: water outlines, their holes, and islands. */
+  readonly shores: SegmentGrid<null>;
+  /** Water outlines and holes, each segment owned by its water body. */
+  readonly waters: SegmentGrid<MaskFeature>;
+}
 
-  // Everything any question below can reach: the route plus a ray's length.
+/** Everything any question can reach: the route plus a ray's length. */
+const regionAround = (points: readonly Metres[], maxRayMeters: number): Region => {
   const reach = maxRayMeters + GRID_CELL_METERS;
-  const region: Region = {
+  return {
     minX: Math.min(...points.map((p) => p.x)) - reach,
     maxX: Math.max(...points.map((p) => p.x)) + reach,
     minY: Math.min(...points.map((p) => p.y)) - reach,
     maxY: Math.max(...points.map((p) => p.y)) + reach,
   };
+};
 
-  // Every shoreline a ray can stop at: water outlines, their holes, and islands.
-  const shores = new SegmentGrid<null>(
-    [
-      ...mask.water.flatMap((feature) =>
-        feature.polygons.flatMap((polygon) => [polygon.outer, ...polygon.inner]),
-      ),
-      ...mask.land.flatMap((feature) => feature.polygons.map((polygon) => polygon.outer)),
-    ].flatMap((ring) => ringSegments(ring.map(toMetres)).map((segment) => ({ segment, owner: null }))),
-    region,
-  );
-  const waters = new SegmentGrid<MaskFeature>(
-    mask.water.flatMap((feature) =>
-      feature.polygons
-        .flatMap((polygon) => [polygon.outer, ...polygon.inner])
-        .flatMap((ring) => ringSegments(ring.map(toMetres)).map((segment) => ({ segment, owner: feature }))),
+/** A water feature's outer outlines and holes. */
+const waterRings = (feature: MaskFeature): Coordinate[][] =>
+  feature.polygons.flatMap((polygon) => [polygon.outer, ...polygon.inner]);
+
+const ownedSegments = <T>(ring: Coordinate[], toMetres: (point: Coordinate) => Metres, owner: T) =>
+  ringSegments(ring.map(toMetres)).map((segment) => ({ segment, owner }));
+
+const detectionContext = (route: Coordinate[], mask: WaterMask, options: DetectionOptions): DetectionContext => {
+  const resolved = { ...DEFAULTS, ...options };
+  const { toMetres, toCoordinate } = localProjection(route[0]!);
+  const points = route.map(toMetres);
+  const region = regionAround(points, resolved.maxRayMeters);
+  const shoreRings = [
+    ...mask.water.flatMap(waterRings),
+    ...mask.land.flatMap((feature) => feature.polygons.map((polygon) => polygon.outer)),
+  ];
+  return {
+    mask,
+    options: resolved,
+    points,
+    toMetres,
+    toCoordinate,
+    shores: new SegmentGrid<null>(shoreRings.flatMap((ring) => ownedSegments(ring, toMetres, null)), region),
+    waters: new SegmentGrid<MaskFeature>(
+      mask.water.flatMap((feature) => waterRings(feature).flatMap((ring) => ownedSegments(ring, toMetres, feature))),
+      region,
     ),
-    region,
+  };
+};
+
+const castRay = (ctx: DetectionContext, origin: Metres, direction: Metres): number | null =>
+  ctx.shores.cast(origin, direction, ctx.options.maxRayMeters);
+
+/** The nearest water within the drift tolerance, if any. */
+const nearestWater = (ctx: DetectionContext, position: Metres) =>
+  ctx.waters
+    .near(position, ctx.options.landToleranceMeters)
+    .map(({ segment, owner }) => ({ feature: owner, segment, distance: distanceToSegment(position, segment) }))
+    .sort((a, b) => a.distance - b.distance)[0];
+
+/**
+ * The shores either side of a sample that sits on land within the drift
+ * tolerance, measured from the route line: rays cast from just inside the
+ * nearest water, then shifted back to the sample. A return leg drawn along
+ * one bank thus gets the water it is beside, rather than nothing measured.
+ */
+const driftedShores = (ctx: DetectionContext, position: Metres, segment: Segment, left: Metres, right: Metres) => {
+  const shore = closestOnSegment(position, segment);
+  const away = { x: shore.x - position.x, y: shore.y - position.y };
+  const length = Math.hypot(away.x, away.y);
+  // On the shoreline itself: cast from where it stands.
+  const origin = length > 0
+    ? {
+        x: shore.x + (away.x / length) * DRIFT_RAY_INSET_METERS,
+        y: shore.y + (away.y / length) * DRIFT_RAY_INSET_METERS,
+      }
+    : position;
+  const offset = { x: origin.x - position.x, y: origin.y - position.y };
+  const fromRoute = (direction: Metres) => {
+    const hit = castRay(ctx, origin, direction);
+    return hit === null ? null : Math.max(0, hit + offset.x * direction.x + offset.y * direction.y);
+  };
+  return { leftShoreMeters: fromRoute(left), rightShoreMeters: fromRoute(right) };
+};
+
+/** FR18: the land just beyond a shore, when the caller asked for it. */
+const landBeyond = (ctx: DetectionContext, position: Metres, direction: Metres, shore: number | null): SceneryProfile | null => {
+  const { landAt } = ctx.options;
+  if (shore === null || !landAt) return null;
+  return landAt(
+    ctx.toCoordinate({
+      x: position.x + direction.x * (shore + LAND_PROBE_METERS),
+      y: position.y + direction.y * (shore + LAND_PROBE_METERS),
+    }),
   );
+};
 
-  const castRay = (origin: Metres, direction: Metres): number | null =>
-    shores.cast(origin, direction, maxRayMeters);
+type SampleBase = Pick<DetectedSample, 'distanceMeters' | 'coordinate' | 'leftShoreMeters' | 'rightShoreMeters'>;
 
-  /** The nearest water within the drift tolerance, if any. */
-  const nearestWater = (position: Metres) =>
-    waters
-      .near(position, landToleranceMeters)
-      .map(({ segment, owner }) => ({ feature: owner, segment, distance: distanceToSegment(position, segment) }))
-      .sort((a, b) => a.distance - b.distance)[0];
-
-  /**
-   * The shores either side of a sample that sits on land within the drift
-   * tolerance, measured from the route line: rays cast from just inside the
-   * nearest water, then shifted back to the sample. A return leg drawn along
-   * one bank thus gets the water it is beside, rather than nothing measured.
-   */
-  const driftedShores = (position: Metres, segment: Segment, left: Metres, right: Metres) => {
-    const shore = closestOnSegment(position, segment);
-    const away = { x: shore.x - position.x, y: shore.y - position.y };
-    const length = Math.hypot(away.x, away.y);
-    // On the shoreline itself: cast from where it stands.
-    const origin = length > 0
-      ? {
-          x: shore.x + (away.x / length) * DRIFT_RAY_INSET_METERS,
-          y: shore.y + (away.y / length) * DRIFT_RAY_INSET_METERS,
-        }
-      : position;
-    const offset = { x: origin.x - position.x, y: origin.y - position.y };
-    const fromRoute = (direction: Metres) => {
-      const hit = castRay(origin, direction);
-      return hit === null ? null : Math.max(0, hit + offset.x * direction.x + offset.y * direction.y);
-    };
-    return { leftShoreMeters: fromRoute(left), rightShoreMeters: fromRoute(right) };
+/** A sample on land: counted as water, with drifted shores, when water is within the tolerance. */
+const landSample = (ctx: DetectionContext, base: SampleBase, position: Metres, onIsland: boolean, left: Metres, right: Metres): DetectedSample => {
+  const closest = onIsland ? undefined : nearestWater(ctx, position);
+  if (!closest || closest.distance > ctx.options.landToleranceMeters) return { ...base, kind: 'land' };
+  return {
+    ...base,
+    kind: 'water',
+    featureId: closest.feature.id,
+    driftMeters: closest.distance,
+    ...driftedShores(ctx, position, closest.segment, left, right),
   };
+};
 
-  const sampleAt = (distanceMeters: number): DetectedSample => {
-    const { position, heading } = pointAlong(points, distanceMeters);
-    const coordinate = toCoordinate(position);
-    const base = { distanceMeters, coordinate, leftShoreMeters: null, rightShoreMeters: null };
-    const point = classifyPoint(mask, coordinate);
-
-    if (point.kind === 'unknown') return { ...base, kind: 'unknown' };
-
-    const left = { x: -heading.y, y: heading.x };
-    const right = { x: heading.y, y: -heading.x };
-
-    if (point.kind === 'land') {
-      const closest = point.island ? undefined : nearestWater(position);
-      if (!closest || closest.distance > landToleranceMeters) return { ...base, kind: 'land' };
-      return {
-        ...base,
-        kind: 'water',
-        featureId: closest.feature.id,
-        driftMeters: closest.distance,
-        ...driftedShores(position, closest.segment, left, right),
-      };
-    }
-
-    const leftShoreMeters = castRay(position, left);
-    const rightShoreMeters = castRay(position, right);
-    const beyond = (direction: Metres, shore: number | null) =>
-      shore === null || !landAt
-        ? null
-        : landAt(
-            toCoordinate({
-              x: position.x + direction.x * (shore + LAND_PROBE_METERS),
-              y: position.y + direction.y * (shore + LAND_PROBE_METERS),
-            }),
-          );
-    return {
-      ...base,
-      kind: 'water',
-      featureId: point.feature.id,
-      leftShoreMeters,
-      rightShoreMeters,
-      ...(landAt && { leftLand: beyond(left, leftShoreMeters), rightLand: beyond(right, rightShoreMeters) }),
-    };
+/** A sample on water: a ray to each shore, and the land beyond it when asked. */
+const waterSample = (ctx: DetectionContext, base: SampleBase, position: Metres, featureId: string, left: Metres, right: Metres): DetectedSample => {
+  const leftShoreMeters = castRay(ctx, position, left);
+  const rightShoreMeters = castRay(ctx, position, right);
+  return {
+    ...base,
+    kind: 'water',
+    featureId,
+    leftShoreMeters,
+    rightShoreMeters,
+    ...(ctx.options.landAt && {
+      leftLand: landBeyond(ctx, position, left, leftShoreMeters),
+      rightLand: landBeyond(ctx, position, right, rightShoreMeters),
+    }),
   };
+};
 
-  const islandList = islandsOf(mask);
+const sampleAt = (ctx: DetectionContext, distanceMeters: number): DetectedSample => {
+  const { position, heading } = pointAlong(ctx.points, distanceMeters);
+  const coordinate = ctx.toCoordinate(position);
+  const base: SampleBase = { distanceMeters, coordinate, leftShoreMeters: null, rightShoreMeters: null };
+  const point = classifyPoint(ctx.mask, coordinate);
+  if (point.kind === 'unknown') return { ...base, kind: 'unknown' };
+  const left = { x: -heading.y, y: heading.x };
+  const right = { x: heading.y, y: -heading.x };
+  if (point.kind === 'land') return landSample(ctx, base, position, Boolean(point.island), left, right);
+  return waterSample(ctx, base, position, point.feature.id, left, right);
+};
+
+/** Whether a sample sits by an island or in a narrows, where a coarse step could miss one. */
+const detailNeeded = (ctx: DetectionContext, islands: readonly DetectedIsland[]): ((sample: DetectedSample) => boolean) => {
   const islandGrid = new SegmentGrid<number>(
-    islandList.flatMap((island, index) =>
-      ringSegments(island.outline.map(toMetres)).map((segment) => ({ segment, owner: index })),
-    ),
-    region,
+    islands.flatMap((island, index) => ownedSegments(island.outline, ctx.toMetres, index)),
+    regionAround(ctx.points, ctx.options.maxRayMeters),
   );
-  const islandsWithin = (point: Metres, radius: number) =>
-    islandGrid
-      .near(point, radius)
-      .filter(({ segment }) => distanceToSegment(point, segment) <= radius)
-      .map(({ owner }) => owner);
-  const nearIsland = (sample: DetectedSample) =>
-    islandsWithin(toMetres(sample.coordinate), NEAR_ISLAND_METERS).length > 0;
-  // A drifted sample's near side reads 0 because it stands on the bank, not
-  // because the water pinches there.
-  const inNarrows = (sample: DetectedSample) =>
-    sample.driftMeters === undefined &&
-    sample.leftShoreMeters !== null &&
-    sample.rightShoreMeters !== null &&
-    sample.leftShoreMeters + sample.rightShoreMeters < NARROWS_WIDTH_METERS;
-  const needsDetail = (sample: DetectedSample) => nearIsland(sample) || inNarrows(sample);
+  const nearIsland = (sample: DetectedSample) => {
+    const point = ctx.toMetres(sample.coordinate);
+    return islandGrid.near(point, NEAR_ISLAND_METERS).some(({ segment }) => distanceToSegment(point, segment) <= NEAR_ISLAND_METERS);
+  };
+  return (sample) => nearIsland(sample) || inNarrows(sample);
+};
 
-  // D22 (c): a first pass at the segment spacing, then 10 m steps through any
-  // stretch that starts or ends beside an island or in a narrows, where a
-  // 50 m step could pass a whole island or pinch without seeing it.
-  const coarse = sampleDistances(routeLength(points), spacingMeters).map(sampleAt);
-  const samples = coarse.flatMap((sample, index) => {
+/**
+ * A drifted sample's near side reads 0 because it stands on the bank, not
+ * because the water pinches there.
+ */
+const inNarrows = (sample: DetectedSample): boolean =>
+  sample.driftMeters === undefined &&
+  sample.leftShoreMeters !== null &&
+  sample.rightShoreMeters !== null &&
+  sample.leftShoreMeters + sample.rightShoreMeters < NARROWS_WIDTH_METERS;
+
+/**
+ * D22 (c): after the first pass at the segment spacing, 10 m steps through
+ * any stretch that starts or ends beside an island or in a narrows, where a
+ * 50 m step could pass a whole island or pinch without seeing it.
+ */
+const refineSamples = (ctx: DetectionContext, coarse: readonly DetectedSample[], needsDetail: (sample: DetectedSample) => boolean): DetectedSample[] =>
+  coarse.flatMap((sample, index) => {
     const next = coarse[index + 1];
     if (!next || !(needsDetail(sample) || needsDetail(next))) return [sample];
     const extra: DetectedSample[] = [];
     for (let distance = sample.distanceMeters + DETAIL_SPACING_METERS; distance < next.distanceMeters - 0.5; distance += DETAIL_SPACING_METERS) {
-      extra.push(sampleAt(distance));
+      extra.push(sampleAt(ctx, distance));
     }
     return [sample, ...extra];
   });
 
-  // Islands within view of the route: a cheap box test first, the exact distance only for those that pass.
-  const samplePoints = coarse.map((sample) => toMetres(sample.coordinate));
-  const inReach = new Set(
-    islandList.flatMap((island, index) => {
-      const outline = island.outline.map(toMetres);
-      const xs = outline.map((p) => p.x);
-      const ys = outline.map((p) => p.y);
-      const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const candidates = samplePoints.filter(
-        (p) => p.x >= minX - maxRayMeters && p.x <= maxX + maxRayMeters && p.y >= minY - maxRayMeters && p.y <= maxY + maxRayMeters,
-      );
-      const segments = ringSegments(outline);
-      return candidates.some((p) => segments.some((segment) => distanceToSegment(p, segment) <= maxRayMeters)) ? [index] : [];
-    }),
+/** Whether any of the points is within `reach` of the island: a cheap box test first, the exact distance only for those that pass. */
+const islandWithinReach = (outline: readonly Metres[], points: readonly Metres[], reach: number): boolean => {
+  const xs = outline.map((p) => p.x);
+  const ys = outline.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const candidates = points.filter(
+    (p) => p.x >= minX - reach && p.x <= maxX + reach && p.y >= minY - reach && p.y <= maxY + reach,
   );
+  const segments = ringSegments([...outline]);
+  return candidates.some((p) => segments.some((segment) => distanceToSegment(p, segment) <= reach));
+};
 
-  return {
-    samples,
-    islands: islandList.filter((_island, index) => inReach.has(index)),
-    summary: {
-      water: samples.filter((sample) => sample.kind === 'water').length,
-      land: samples.filter((sample) => sample.kind === 'land').length,
-      unknown: samples.filter((sample) => sample.kind === 'unknown').length,
-    },
-  };
+/** Islands within view of the coarse samples. */
+const islandsInView = (ctx: DetectionContext, islands: readonly DetectedIsland[], coarse: readonly DetectedSample[]): DetectedIsland[] => {
+  const samplePoints = coarse.map((sample) => ctx.toMetres(sample.coordinate));
+  return islands.filter((island) => islandWithinReach(island.outline.map(ctx.toMetres), samplePoints, ctx.options.maxRayMeters));
+};
+
+const summarise = (samples: readonly DetectedSample[]): RouteDetection['summary'] => ({
+  water: samples.filter((sample) => sample.kind === 'water').length,
+  land: samples.filter((sample) => sample.kind === 'land').length,
+  unknown: samples.filter((sample) => sample.kind === 'unknown').length,
+});
+
+export const detectRoute = (
+  route: Coordinate[],
+  mask: WaterMask,
+  options: DetectionOptions = {},
+): RouteDetection => {
+  const ctx = detectionContext(route, mask, options);
+  const islands = islandsOf(mask);
+  const coarse = sampleDistances(routeLength(ctx.points), ctx.options.spacingMeters).map((distance) => sampleAt(ctx, distance));
+  const samples = refineSamples(ctx, coarse, detailNeeded(ctx, islands));
+  return { samples, islands: islandsInView(ctx, islands, coarse), summary: summarise(samples) };
 };

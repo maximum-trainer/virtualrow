@@ -1,8 +1,9 @@
 // #1627 — which devices the athlete rows with, and whether Start can go
 // straight onto the water.
 //
-// The athlete sets their rowing machine type and whether they use a heart-rate
-// strap once, on the profile (FR1). The choice lives in this browser only
+// The athlete says whether they use a heart-rate strap once, on the profile
+// (FR1). #1738 — the rowing machine type is no longer asked for: the one
+// "Connect rowing machine" button detects it and saves it here. The choice lives in this browser only
 // (D2: Bluetooth pairing is per browser anyway). Start skips the devices
 // pop-up only when every device the athlete uses is connected (FR2); heart
 // rate stays optional (#1509), so the pop-up offers "Row without HR".
@@ -10,6 +11,7 @@
 // Pure, framework-free, strict-ready.
 
 import type { RowerType } from '../types/index';
+import { isRowerConnectionPreference, type RowerConnectionPreference } from './rowerDetection';
 
 export interface DevicePreferences {
   readonly rowerType: RowerType;
@@ -17,12 +19,15 @@ export interface DevicePreferences {
   readonly usesHr: boolean;
   /** False until the athlete (or a guest in the pop-up) has picked a machine. */
   readonly chosen: boolean;
+  /** #1738 D2 — the profile's "Connect as": 'auto' detects, otherwise that protocol when offered. */
+  readonly connectAs: RowerConnectionPreference;
 }
 
 export const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
   rowerType: 'pm5',
   usesHr: true,
   chosen: false,
+  connectAs: 'auto',
 };
 
 export function isRowerType(value: unknown): value is RowerType {
@@ -42,16 +47,18 @@ export function parseDevicePreferences(raw: string | null): DevicePreferences {
   const record: Record<string, unknown> = { ...parsed };
   const rowerType = record['rowerType'];
   const usesHr = record['usesHr'];
+  const connectAs = record['connectAs'];
   if (!isRowerType(rowerType)) return DEFAULT_DEVICE_PREFERENCES;
   return {
     rowerType,
     usesHr: typeof usesHr === 'boolean' ? usesHr : DEFAULT_DEVICE_PREFERENCES.usesHr,
     chosen: true,
+    connectAs: isRowerConnectionPreference(connectAs) ? connectAs : 'auto',
   };
 }
 
 export function serializeDevicePreferences(prefs: DevicePreferences): string {
-  return JSON.stringify({ rowerType: prefs.rowerType, usesHr: prefs.usesHr });
+  return JSON.stringify({ rowerType: prefs.rowerType, usesHr: prefs.usesHr, connectAs: prefs.connectAs });
 }
 
 export interface StartInput {

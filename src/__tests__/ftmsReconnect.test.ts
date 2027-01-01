@@ -196,8 +196,11 @@ describe('FTMSBluetoothService auto-reconnect (#1126)', () => {
     });
 
     await svc.connect();
-    // Jump past the suppression window so the disconnect is honored.
-    vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    // Jump past the suppression window so the disconnect is honored. Relative
+    // to the clock at connect: a long-lived runner (Stryker) is already past
+    // 10 s of process time, so a fixed 10_000 could land inside the window.
+    const connectedAt = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(connectedAt + 10_000);
     await svc.disconnect();
     fake.fireDisconnect();
 

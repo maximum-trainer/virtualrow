@@ -98,7 +98,7 @@ for (const route of ROUTES) {
     await expect(page.getByTestId('race-in-hand-status')).toHaveText('Waiting for the host');
     await expect(page.locator('.btn-start-workout')).toHaveText(/Go to the start line/);
     // #1627 FR3 — the chip says the machine is not connected yet.
-    await expect(page.getByTestId('device-status-chip-rower')).toContainText('PM5: Not connected');
+    await expect(page.getByTestId('device-status-chip-rower')).toContainText('Rowing machine: Not connected');
     await page.getByTestId('race-in-hand-lobby').click();
     await expect(page.getByTestId('race-lobby')).toBeVisible();
 

@@ -394,6 +394,25 @@ export class AuthService {
     }
   }
 
+  /**
+   * Check with intervals.icu that the held token still works, refreshing when
+   * it is refused. Run in the background once a row starts (01-01, the
+   * owner), so the save at the summary has a token intervals.icu takes. A
+   * network failure leaves the session as it is. False when signed out or
+   * no refresh helps.
+   */
+  revalidateAccessToken(): Promise<boolean> {
+    const user = this.currentUser;
+    const token = this.accessToken;
+    if (!user || !token) return Promise.resolve(false);
+    const [profilePath] = this.getProfilePaths(user.id);
+    return fetch(`${PROXY_BASE}${profilePath ?? `${ICU_PROFILE_PATH}/0`}`, {
+      headers: { Authorization: 'Bearer '.concat(token) },
+    })
+      .then((res) => (res.status === 401 || res.status === 403 ? this.refreshAccessToken() : true))
+      .catch(() => false);
+  }
+
   /** Sign out: clear all stored tokens and user data, cancel refresh timer. */
   logout(): void {
     this.lastError = null;

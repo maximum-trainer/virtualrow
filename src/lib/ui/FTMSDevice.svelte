@@ -23,7 +23,14 @@
   let { initiallyConnected = false, headerExtra }: Props = $props();
 
   // svelte-ignore state_referenced_locally
-  let deviceState = $state<BluetoothDeviceState>({ isConnected: initiallyConnected });
+  let deviceState = $state<BluetoothDeviceState>(
+    // #1738 — the one rower button connects before this panel mounts: take the name from the adapter.
+    initiallyConnected ? withName(ftmsBluetoothService.getDeviceName()) : { isConnected: false },
+  );
+
+  function withName(name: string | null): BluetoothDeviceState {
+    return name === null ? { isConnected: true } : { isConnected: true, deviceName: name };
+  }
   let isConnecting = $state(false);
   let rowerData = $state<PM5Data | null>(null);
 
@@ -34,7 +41,7 @@
   $effect(() => {
     const handleConnected = (data: unknown) => {
       const d = data as { deviceName?: string };
-      const deviceName = d.deviceName ?? 'FTMS Rower';
+      const deviceName = d.deviceName ?? 'Rowing machine (FTMS)';
       requestAnimationFrame(() => {
         deviceState = { ...deviceState, isConnected: true, deviceName };
         isConnecting = false;
@@ -106,7 +113,7 @@
       </svg>
     </div>
     <div class="device-info">
-      <h3 class="device-name">{deviceState.deviceName ?? 'FTMS Rower'}</h3>
+      <h3 class="device-name">{deviceState.deviceName ?? 'Rowing machine (FTMS)'}</h3>
       <p class="device-status {deviceState.isConnected ? 'connected' : 'disconnected'}">
         {deviceState.isConnected ? '● Connected' : '● Disconnected'}
       </p>

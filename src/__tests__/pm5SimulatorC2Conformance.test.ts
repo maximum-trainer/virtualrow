@@ -82,6 +82,17 @@ describe('PM5 simulator rows meet the Concept2 Logbook upload rules', () => {
     expect(errorsFor(session)).toEqual({ detail: [], summary: [] });
   });
 
+  // fast-check seed 1414464771 (01-01): the last 2 m came in under a tenth
+  // of a second, so the tail split had no time and its metres were dropped.
+  it('a row whose last metres take no time', () => {
+    const session = rowSimulator([
+      { seconds: 5, pace: 95, heartRate: 0, rowing: false },
+      { seconds: 32, pace: 114, heartRate: 0, rowing: true },
+      { seconds: 73, pace: 101, heartRate: 0, rowing: true },
+    ]);
+    expect(errorsFor(session)).toEqual({ detail: [], summary: [] });
+  });
+
   it('any mix of simulator legs', () => {
     const leg = fc.record({
       seconds: fc.integer({ min: 5, max: 400 }),

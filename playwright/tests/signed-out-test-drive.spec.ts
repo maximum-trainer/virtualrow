@@ -38,20 +38,17 @@ test.describe('signed-out test drive', () => {
     expect(errors).toEqual([]);
   });
 
-  test('TD-1: Start names the missing device in a pop-up that offers PM5 or FTMS', async ({ page }) => {
+  test('TD-1: Start names the missing device in a pop-up with one "Connect rowing machine" button', async ({ page }) => {
     await page.goto('./');
 
     // #1627 — a guest with no stored choice: Start opens the devices pop-up.
     const chip = page.getByTestId('device-status-chip-rower');
-    await expect(chip).toContainText('PM5: Not connected');
+    await expect(chip).toContainText('Rowing machine: Not connected');
     await page.locator('.btn-start-workout').click();
-    await expect(page.getByRole('button', { name: 'Connect PM5', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Connect rowing machine', exact: true })).toBeVisible();
     await expect(page.getByTestId('devices-dialog-start')).toBeDisabled();
-
-    // Switching rower type changes which device the chip and the pop-up name.
-    await page.getByTestId('device-type-ftms').click();
-    await expect(page.getByRole('button', { name: 'Connect FTMS Rower', exact: true })).toBeVisible();
-    await expect(chip).toContainText('FTMS: Not connected');
+    // #1738 — no PM5 / FTMS / SmartRow choice: the machine's kind is detected.
+    await expect(page.getByTestId('device-type-ftms')).toHaveCount(0);
   });
 
   test('TD-3: guest limits are stated in visible copy, and sign-in is above the fold', async ({ page }) => {
