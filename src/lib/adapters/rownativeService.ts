@@ -2,7 +2,7 @@ import type { WaterBodyType } from './routeEnrichmentService';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import { OsmWaterwayPathProvider } from './osmWaterwayPathProvider';
 import { overpassWaterCache } from './overpassWaterCache';
-import { findLandCrossings } from './landCrossings';
+import { LAND_CROSSING_MIN_M, findLandCrossings, longestLandRunMeters } from './landCrossings';
 import type { Coordinate, LandCrossing, WaterRoute } from '../types/index';
 import { routeService, type RownativeRouteImportData } from './routeService';
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
@@ -11,6 +11,7 @@ import {
   classifyPolygons,
   type RownativeCourseGeometryInput,
   type RownativeCoursePolygon,
+  type ResolvedGeometry,
   type WaterwayPathProvider,
 } from './rownativeGeometry';
 import { withTracedPath } from './rownativeTracedPaths';
@@ -167,6 +168,17 @@ function landCrossingsFor(
   return findLandCrossings(chain.map((center, i) => ({ name: nameOf(center, i), center })), water) ?? undefined;
 }
 
+/**
+ * #1744 — whether a walked line runs over land for more than
+ * {@link LAND_CROSSING_MIN_M}, judged against the water the walk had. A
+ * line with no water to judge it by is trusted, as before.
+ */
+function walkedLineLeavesWater(geometry: ResolvedGeometry, provider: WaterwayPathProvider): boolean {
+  const water = provider.waterAround?.(geometry.gates);
+  if (!water) return false;
+  return (longestLandRunMeters(geometry.coordinates, water) ?? 0) > LAND_CROSSING_MIN_M;
+}
+
 export class RownativeService {
   private courseIndexCache: RownativeCourseSummary[] | null = null;
   private courseIndexPromise: Promise<RownativeCourseSummary[]> | null = null;
@@ -314,6 +326,8 @@ export class RownativeService {
         const walker = this.waterwayProviderFor(provider, courseId);
         const geometry = await resolveCourseGeometry(course, { osmProvider: walker });
         if (geometry.coordinates.length < 2) return;
+        // #1744: a walked line that leaves the water is not rowed.
+        if (geometry.source === 'osm-derived' && walkedLineLeavesWater(geometry, walker)) return;
         // Still water keeps its straight lanes unless they cross land, and
         // with no water to judge by.
         if (geometry.source === 'osm-derived' && STILL_WATER_TYPES.has(waterBodyFromName(course.name))) {

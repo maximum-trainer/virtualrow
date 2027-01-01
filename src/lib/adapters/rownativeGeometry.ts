@@ -160,6 +160,11 @@ export interface ResolvedGeometry {
   source: GeometrySource;
   /** 0–1. How closely the polyline hugs the gates; 0 for a bare gate chain. */
   confidence: number;
+  /**
+   * Gate centres in the course's order, the long zones folded in as gates
+   * included (#1744): the same chain the waterway walk was asked about, so
+   * a bundle keyed by it is found again.
+   */
   gates: Coordinate[];
   /** Human-readable notes about candidates that were tried and rejected. */
   warnings: string[];
@@ -530,7 +535,6 @@ async function resolveLine(
   options: ResolveCourseGeometryOptions,
 ): Promise<Omit<ResolvedGeometry, 'stakeTurns'>> {
   const { gates, candidates } = classifyPolygons(course);
-  const gateCenters = gates.map((gate) => gate.center);
   const warnings: string[] = [];
 
   // 1. A track the rower attached outranks everything, under the strict rule.
@@ -542,7 +546,7 @@ async function resolveLine(
         coordinates: fit.coordinates,
         source: 'track',
         confidence: confidenceFor(fit.meanOffsetMeters),
-        gates: gateCenters,
+        gates: orderedGateCenters(gates),
         warnings,
       };
     }
@@ -558,7 +562,7 @@ async function resolveLine(
         coordinates: fit.coordinates,
         source: 'path',
         confidence: confidenceFor(fit.meanOffsetMeters),
-        gates: gateCenters,
+        gates: orderedGateCenters(gates),
         warnings,
       };
     }
@@ -593,7 +597,7 @@ async function resolveLine(
         coordinates: best!.fit.coordinates,
         source: 'polygon-path',
         confidence: confidenceFor(best!.fit.meanOffsetMeters),
-        gates: gateCenters,
+        gates: orderedGateCenters(gates),
         warnings,
       };
     }
@@ -607,7 +611,6 @@ async function resolveLine(
       const center = centroid(candidate.vertices);
       if (center) {
         gates.push({ name: candidate.name, order: candidate.order, center });
-        gateCenters.push(center);
       }
     }
   }
@@ -638,7 +641,7 @@ async function resolveLine(
             coordinates: fit.coordinates,
             source: 'osm-derived',
             confidence: confidenceFor(fit.meanOffsetMeters),
-            gates: gateCenters,
+            gates: orderedGateCenters(gates),
             warnings,
           };
         }
@@ -660,7 +663,7 @@ async function resolveLine(
     coordinates: roundedWithinTolerance(chain, gates, orderedGates(gates)),
     source: 'gate-chain',
     confidence: 0,
-    gates: gateCenters,
+    gates: orderedGateCenters(gates),
     warnings,
   };
 }
