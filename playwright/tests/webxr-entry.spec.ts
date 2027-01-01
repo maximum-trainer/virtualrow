@@ -1,7 +1,7 @@
 /**
- * WebXR entry (#1418): the "Row in VR" switch, the in-tap session request,
- * and the engine presenting into the fake session. The first two cases need
- * no GPU; the third runs on a real WebGPU adapter against a fake session +
+ * WebXR entry: the "Start in VR" buttons, the in-tap session request,
+ * and the engine presenting into the fake session. The first three cases need
+ * no GPU; the last runs on a real WebGPU adapter against a fake session +
  * fake binding whose layer textures come from the real device
  * (playwright/mock-webxr.js).
  */
@@ -15,7 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockWebXrPath = path.resolve(__dirname, '../mock-webxr.js');
 
 // The GPU case needs WebGPU on; the extra Chrome args are harmless to the
-// two no-GPU cases. Top-level: this Playwright refuses `test.use` inside a
+// no-GPU cases. Top-level: this Playwright refuses `test.use` inside a
 // describe group.
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -29,49 +29,83 @@ type FakeXrWindow = Window & {
   __ROWER3D_XR_STATE?: { state?: string; eyeWidth?: number; eyeHeight?: number; eyes?: number; hud?: string };
 };
 
-test('the switch needs the flag and a headset-capable device', async ({ page }) => {
+const openHome = async (page: Page, query: string): Promise<void> => {
+  await page.goto(`./${query}`);
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
+};
+
+const sessionCalls = (page: Page): Promise<unknown[][] | undefined> =>
+  page.evaluate(() => (window as FakeXrWindow).__fakeXr?.requestSessionCalls);
+
+const startVrDemo = async (page: Page): Promise<void> => {
+  await page.getByTestId('start-vr-demo').evaluate((el) => (el as HTMLElement).click());
+  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
+  await page.waitForSelector('.rower3d-canvas-container canvas', { timeout: 20_000, state: 'attached' });
+};
+
+test.beforeEach(async ({ page }) => {
   await installRideHarness(page);
   await installWebXrMock(page);
-  await page.goto('./');
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
-  await expect(page.locator('[data-testid=vr-entry-checkbox]')).toHaveCount(0);
-
-  await page.goto('./?gfx=xr');
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
-  await expect(page.locator('[data-testid=vr-entry-checkbox]')).toBeVisible();
 });
 
-test('Start asks for the session inside the tap', async ({ page }) => {
-  await installRideHarness(page);
-  await installWebXrMock(page);
-  await page.goto('./?gfx=xr');
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
-  await page.check('[data-testid=vr-entry-checkbox]');
+test('the VR buttons need the flag and a headset-capable device', async ({ page }) => {
+  await openHome(page, '');
+  await expect(page.locator('.btn-start-workout')).toBeVisible();
+  await expect(page.getByTestId('start-vr')).toHaveCount(0);
+  await expect(page.getByTestId('start-vr-demo')).toHaveCount(0);
+
+  await openHome(page, '?gfx=xr');
+  await expect(page.getByTestId('start-vr')).toHaveText('Start in VR (alpha)');
+  await expect(page.getByTestId('start-vr-demo')).toHaveText('Try the demo in VR (alpha)');
+});
+
+test('on a desktop the VR button leaves the route name clear', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openHome(page, '?gfx=xr');
+  const button = await page.getByTestId('start-vr').boundingBox();
+  const name = await page.getByTestId('route-map-info-overlay').boundingBox();
+  expect(button!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+});
+
+test('Start in VR goes through the devices pop-up, and asks for no session before its Start', async ({ page }) => {
+  await openHome(page, '?gfx=xr');
+  await page.getByTestId('start-vr').click();
+  await expect(page.getByTestId('devices-dialog-start')).toHaveText('▶ Start in VR');
+  expect(await sessionCalls(page)).toEqual([]);
+  await page.getByTestId('devices-dialog-close').click();
+  await page.locator('.btn-start-workout').click();
+  await expect(page.getByTestId('devices-dialog-start')).toHaveText('▶ Start row');
+});
+
+test('the VR demo asks for the session inside the tap; the flat demo never does', async ({ page }) => {
+  await openHome(page, '?gfx=xr');
+  await startVrDemo(page);
+  expect(await sessionCalls(page)).toEqual([
+    ['immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['layers'] }],
+  ]);
+
+  await openHome(page, '?gfx=xr');
+  await expect(page.getByTestId('start-vr')).toBeVisible();
   await startDemoRide(page, { inApp: true });
-  const calls = await page.evaluate(() => (window as FakeXrWindow).__fakeXr?.requestSessionCalls);
-  expect(calls).toEqual([['immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['layers'] }]]);
+  expect(await sessionCalls(page)).toEqual([]);
 });
 
-test.describe('the engine presents into the session', () => {
-  test('draws once per eye and reports presenting', async ({ page }) => {
-    test.setTimeout(180_000);
-    await pinTier(page, 'basic');
-    await installRideHarness(page);
-    await installWebXrMock(page);
-    await page.goto('./?review=1&gfx=xr');
-    await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
-    await page.check('[data-testid=vr-entry-checkbox]');
-    await startDemoRide(page, { inApp: true });
-    if ((await waitForRideOutcome(page, 60_000)) === 'fallback') {
-      test.skip(true, 'needs WebGPU');
-      return;
-    }
-    await expect
-      .poll(() => page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE?.state), { timeout: 30_000 })
-      .toBe('presenting');
-    const state = await page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE);
-    expect(state?.eyeWidth).toBe(640);
-    expect(state?.hud).toBe('quad-layer');
-    expect(state?.eyes).toBe(2);
-  });
+test('the engine draws once per eye and reports presenting', async ({ page }) => {
+  test.setTimeout(180_000);
+  await pinTier(page, 'basic');
+  await openHome(page, '?review=1&gfx=xr');
+  await startVrDemo(page);
+  if ((await waitForRideOutcome(page, 60_000)) === 'fallback') {
+    test.skip(true, 'needs WebGPU');
+    return;
+  }
+  await expect
+    .poll(() => page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE?.state), { timeout: 30_000 })
+    .toBe('presenting');
+  const state = await page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE);
+  expect(state?.eyeWidth).toBe(640);
+  expect(state?.hud).toBe('quad-layer');
+  await expect
+    .poll(() => page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE?.eyes), { timeout: 30_000 })
+    .toBe(2);
 });

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installXrStub, type XrStub } from '../lib/renderer/__tests__/_mockWebXR';
 import { resetXrCapabilityForTests } from '../lib/renderer/engine/xrCapability';
 import {
-  VR_ENTRY_STORAGE_KEY,
   VrEntryStore,
+  beginStart,
   endVrSession,
   requestVrSession,
   resetVrSessionForTests,
@@ -20,7 +20,6 @@ describe('VrEntryStore', () => {
     resetVrSessionForTests();
     resetXrCapabilityForTests();
     delete (globalThis as unknown as { __ROWER3D_XR_STATE?: unknown }).__ROWER3D_XR_STATE;
-    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -29,22 +28,9 @@ describe('VrEntryStore', () => {
     resetXrCapabilityForTests();
   });
 
-  it('reads the stored choice, and persists the switch', () => {
-    window.localStorage.setItem(VR_ENTRY_STORAGE_KEY, '1');
-    expect(new VrEntryStore(true).rowInVr).toBe(true);
-    window.localStorage.setItem(VR_ENTRY_STORAGE_KEY, '0');
-    expect(new VrEntryStore(true).rowInVr).toBe(false);
-    const store = new VrEntryStore(true);
-    store.setRowInVr(true);
-    expect(store.rowInVr).toBe(true);
-    expect(window.localStorage.getItem(VR_ENTRY_STORAGE_KEY)).toBe('1');
-    store.setRowInVr(false);
-    expect(window.localStorage.getItem(VR_ENTRY_STORAGE_KEY)).toBe('0');
-  });
-
-  // `visible` gates the switch; the constructor may take the flag explicitly
+  // `visible` gates the VR buttons; the constructor may take the flag explicitly
   // (the default reads the page's resolved graphics features).
-  it('shows the switch only once a VR-ready probe ran under the flag', async () => {
+  it('shows the VR buttons only once a VR-ready probe ran under the flag', async () => {
     stub = installXrStub({ supported: true, binding: true });
     const store = new VrEntryStore(true);
     expect(store.visible).toBe(false);
@@ -53,7 +39,7 @@ describe('VrEntryStore', () => {
     expect(store.vrReady).toBe(true);
     expect(store.visible).toBe(true);
 
-    // No VR: probed but not ready, so the switch stays hidden.
+    // No VR: probed but not ready, so the buttons stay hidden.
     stub.restore();
     stub = installXrStub({ supported: false, binding: true });
     resetXrCapabilityForTests();
@@ -71,7 +57,7 @@ describe('VrEntryStore', () => {
     expect(flaggedOff.visible).toBe(false);
   });
 
-  it('probing without WebXR keeps the switch hidden', async () => {
+  it('probing without WebXR keeps the buttons hidden', async () => {
     const store = new VrEntryStore(true);
     store.probe(undefined);
     await vi.waitFor(() => expect(store.probed).toBe(true));
@@ -164,5 +150,52 @@ describe('endVrSession', () => {
     resolveSession(stub.session);
     const session = await pending;
     await vi.waitFor(() => expect(session?.ended).toBe(true));
+  });
+});
+
+describe('beginStart', () => {
+  let stub: XrStub | null = null;
+  const xr = () => (navigator as unknown as { xr?: XRSystem }).xr;
+
+  beforeEach(() => {
+    resetVrSessionForTests();
+    resetXrCapabilityForTests();
+    stub = installXrStub();
+  });
+
+  afterEach(() => {
+    stub?.restore();
+    stub = null;
+    resetXrCapabilityForTests();
+  });
+
+  it('asks for a session only when the VR button was pressed', () => {
+    beginStart(false, xr());
+    expect(stub!.requestSession).not.toHaveBeenCalled();
+    expect(takeVrSession()).toBeNull();
+    beginStart(true, xr());
+    expect(stub!.requestSession).toHaveBeenCalledOnce();
+  });
+
+  it('a flat start closes a session an earlier VR press left open', async () => {
+    beginStart(true, xr());
+    const session = await takeVrSession();
+    beginStart(false, xr());
+    expect(session?.ended).toBe(true);
+    expect(takeVrSession()).toBeNull();
+  });
+
+  it('asks again after the rower left VR, and after a refusal', async () => {
+    beginStart(true, xr());
+    const session = await takeVrSession();
+    await session?.end();
+    expect(takeVrSession()).toBeNull();
+
+    stub!.requestSession.mockRejectedValueOnce(new Error('NotAllowedError'));
+    beginStart(true, xr());
+    await takeVrSession();
+    expect(takeVrSession()).toBeNull();
+    beginStart(true, xr());
+    expect(stub!.requestSession).toHaveBeenCalledTimes(3);
   });
 });
