@@ -9,9 +9,9 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 49 authored, 561 typed, 662 generic, 1106 missing.
+Totals: 53 authored, 825 typed, 829 generic, 672 missing.
 
-Top-20 check (FR4): skipped until the weekly usage file has data.
+Top-20 check (FR4, weekly usage): no missing feature on a top course.
 
 | course | name | authored | typed | generic | missing |
 |---|---|---|---|---|---|
@@ -32,13 +32,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 18 | Munich Regatta | 0 | 0 | 5 | 2 |
 | 19 | Munich 1k | 0 | 0 | 3 | 1 |
 | 21 | Naarden - 500m | 0 | 0 | 0 | 1 |
-| 22 | Vets HORR - Mortlake to Putney | 0 | 4 | 5 | 53 |
-| 23 | The Boat Race - Championship Course | 0 | 4 | 6 | 52 |
+| 22 | Vets HORR - Mortlake to Putney | 0 | 15 | 29 | 18 |
+| 23 | The Boat Race - Championship Course | 0 | 15 | 29 | 18 |
 | 24 | Textile River Regatta Course | 0 | 0 | 1 | 0 |
 | 25 | Merrimack Chase | 0 | 0 | 2 | 1 |
 | 26 | Quinsigmond Snake Regatta | 1 | 1 | 4 | 0 |
 | 28 | Naarden - 1k | 0 | 1 | 0 | 0 |
-| 29 | Naarden - Clubkampioenschappen | 0 | 2 | 5 | 11 |
+| 29 | Naarden - Clubkampioenschappen | 0 | 11 | 6 | 1 |
 | 30 | Trafford RC 1000m Time Trial | 0 | 0 | 1 | 0 |
 | 32 | Schuylkill 400m Dash | 0 | 2 | 1 | 1 |
 | 35 | Nottingham Regatta Lake 1k | 0 | 0 | 12 | 4 |
@@ -48,17 +48,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 42 | Potomac R - Roos Is Northbound | 0 | 9 | 2 | 5 |
 | 43 | Wien Regattastrecke Neue Donau 1km | 0 | 0 | 0 | 34 |
 | 44 | Carnegie Lake 1k | 0 | 0 | 0 | 0 |
-| 47 | Potomac R - Scullers Head | 0 | 0 | 2 | 10 |
+| 47 | Potomac R - Scullers Head | 0 | 2 | 5 | 3 |
 | 48 | Potomac R - Key to 14th St | 0 | 0 | 2 | 3 |
 | 49 | Potomac R - 14th St to Key | 0 | 2 | 6 | 5 |
 | 50 | Prygl 6k | 0 | 0 | 1 | 0 |
 | 51 | Uherské Hradiště | 0 | 0 | 1 | 14 |
-| 53 | Kalfje - Hoop | 0 | 3 | 2 | 48 |
+| 53 | Kalfje - Hoop | 0 | 15 | 8 | 30 |
 | 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
-| 57 | Head of Prague | 1 | 129 | 29 | 46 |
+| 57 | Head of Prague | 1 | 156 | 41 | 8 |
 | 58 | Hodonin 1k | 0 | 1 | 1 | 0 |
 | 61 | HOCR Rev C - HOCR with gates | 3 | 9 | 25 | 2 |
-| 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | 3 | 12 | 25 | 1 |
+| 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | 3 | 11 | 26 | 1 |
 | 67 | Lake Quinsigamond - South Cove to DRC Docks | 1 | 0 | 4 | 0 |
 | 69 | DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint | 1 | 0 | 2 | 0 |
 | 71 | NBP 1K Sprint - Rev B - NBP 1K Sprint | 0 | 1 | 0 | 0 |
@@ -87,18 +87,18 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 115 | LOL! - Lake Quinsigamond - Lap of the Lake | 1 | 1 | 5 | 0 |
 | 116 | 2K - Lake Quinsigamond - 2K Classic | 3 | 0 | 2 | 0 |
 | 117 | 500M - Lake Quinsigmond - 500M | 1 | 0 | 0 | 0 |
-| 123 | Hamburg - Fari 4200 Rev A | 1 | 22 | 22 | 130 |
-| 124 | Hamburg - Fari 7500 Rev A | 1 | 4 | 9 | 187 |
+| 123 | Hamburg - Fari 4200 Rev A | 1 | 121 | 39 | 14 |
+| 124 | Hamburg - Fari 7500 Rev A | 1 | 29 | 38 | 133 |
 | 125 | Cambridge - Head of the Q | 0 | 1 | 10 | 1 |
 | 126 | Head of the Pond - Rev A | 0 | 0 | 0 | 0 |
-| 140 | Alphen aan den Rijn - Aarkanaal | 0 | 3 | 0 | 6 |
+| 140 | Alphen aan den Rijn - Aarkanaal | 0 | 3 | 2 | 4 |
 | 141 | House of Wines | 0 | 6 | 20 | 3 |
 | 142 | Charles River - DeWolfe to Soldiers Field Rev F | 3 | 10 | 26 | 1 |
 | 143 | Hudson Champlain Head Race | 1 | 0 | 0 | 0 |
-| 146 | Thyro | 0 | 1 | 1 | 2 |
-| 147 | Thyro Andersom | 0 | 1 | 1 | 2 |
+| 146 | Thyro | 1 | 1 | 0 | 2 |
+| 147 | Thyro Andersom | 1 | 1 | 0 | 2 |
 | 149 | Thyro - Titanenbokaal | 1 | 0 | 0 | 0 |
-| 150 | Thyro Oefenbaantje | no bundle or no coverage yet | | | |
+| 150 | Thyro Oefenbaantje | 1 | 0 | 0 | 0 |
 | 153 | CharlesSkiff - Rev 4 | 3 | 10 | 21 | 2 |
 | 154 | Head of the Red | 0 | 0 | 1 | 0 |
 | 156 | Mini-HOTR | 0 | 0 | 1 | 0 |
@@ -111,14 +111,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 172 | Cambridge Cam courses - Cantabs Winter Head | 1 | 1 | 4 | 0 |
 | 173 | Cambridge Cam courses - H2H 1 | 1 | 0 | 1 | 0 |
 | 174 | Cambridge Cam courses - H2H 2 | 1 | 1 | 2 | 0 |
-| 175 | Stonehaven Return | no bundle or no coverage yet | | | |
-| 176 | Catterline Return | no bundle or no coverage yet | | | |
 | 177 | CCRC - Catterline to Stonehaven | 0 | 2 | 2 | 0 |
 | 178 | CCRC - Stonehaven to Catterline | 0 | 2 | 2 | 0 |
-| 179 | CCRC - Castle to Crane | 0 | 2 | 2 | 50 |
+| 179 | CCRC - Castle to Crane | 0 | 22 | 19 | 16 |
 | 180 | CCRC - Loch Ness - Ft Augustus | 0 | 0 | 0 | 0 |
-| 181 | CCRC - Stonehaven Return | no bundle or no coverage yet | | | |
-| 182 | CCRC - Catterline Return | no bundle or no coverage yet | | | |
 | 183 | Bush R. 2K - Bush R 2K | 0 | 0 | 0 | 0 |
 | 184 | Seekonk R HOTS Course | 0 | 0 | 5 | 11 |
 | 186 | Seekonk R Henderson to Stadium | 0 | 0 | 0 | 0 |
@@ -130,10 +126,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 197 | Head of the Schuylkill | 1 | 8 | 7 | 21 |
 | 198 | Head of the Schuylkill | 1 | 8 | 8 | 14 |
 | 199 | Head of the Schuylkill | 1 | 8 | 9 | 14 |
-| 202 | DDS Trial 4k | 0 | 3 | 4 | 13 |
+| 202 | DDS Trial 4k | 0 | 3 | 5 | 12 |
 | 204 | Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 5 | 3 | 1 |
-| 205 | Thyro 4.000m | 0 | 1 | 1 | 3 |
-| 209 | Skiffhead | 0 | 2 | 2 | 49 |
+| 205 | Thyro 4.000m | 1 | 1 | 1 | 2 |
+| 209 | Skiffhead | 0 | 8 | 4 | 41 |
 | 210 | Avon Head Long - Avon Head - Long | 0 | 1 | 4 | 0 |
 | 211 | Cooper River - Untitled project | 0 | 0 | 0 | 4 |
 | 212 | Cooper River - Cooper | 0 | 0 | 0 | 4 |
@@ -153,7 +149,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 233 | HOTS Stake race Aug 9 - Untitled project | 0 | 0 | 1 | 0 |
 | 234 | HOTS Stake Race 8 2025 - Untitled project | 0 | 0 | 1 | 0 |
 | 236 | Tiber Upstream - Head of the Charles | 3 | 10 | 26 | 1 |
-| 237 | Tiber Upstream - Head of the Lake | 0 | 6 | 16 | 2 |
+| 237 | Tiber Upstream - Head of the Lake | 0 | 7 | 14 | 2 |
 | 238 | Tiber Upstream - Tail of the Lake | 0 | 0 | 5 | 0 |
 | 243 | River Tiber above the dam - Tiber Upstream Practice | 0 | 0 | 0 | 0 |
 | 245 | Seekonk NBC-RR-Pawtucket-NBC - Seekonk | 0 | 0 | 1 | 0 |
@@ -164,19 +160,19 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 254 | Turin Silver Skiff Modded | 0 | 14 | 10 | 11 |
 | 256 | Seekonk R - TOTS | 0 | 0 | 1 | 0 |
 | 257 | LaSalle Rowing Club course | 0 | 0 | 0 | 0 |
-| 258 | Rijnland 10km Challenge | 0 | 0 | 1 | 6 |
+| 258 | Rijnland 10km Challenge | 0 | 0 | 2 | 5 |
 | 259 | Oakland Estuary - Head of the Estuary | 0 | 2 | 20 | 25 |
-| 260 | Nottingham Head | 0 | 4 | 10 | 24 |
+| 260 | Nottingham Head | 0 | 4 | 31 | 3 |
 | 261 | Isle of Ely Head | 0 | 1 | 1 | 0 |
 | 262 | Rijnland Vliethead 6km | 0 | 0 | 1 | 8 |
-| 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | 0 | 0 | 1 | 6 |
-| 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
-| 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
-| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 1 | 1 | 3 |
-| 267 | Winter01 - Winter | 0 | 17 | 10 | 25 |
-| 268 | Winter_02 - Winter | 0 | 15 | 10 | 33 |
-| 269 | D'Inverno sul Po - Winter | 0 | 16 | 11 | 28 |
-| 270 | D'Inverno sul Po EXT - Winter | 0 | 16 | 10 | 29 |
+| 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | 0 | 0 | 2 | 5 |
+| 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | 0 | 1 | 1 | 2 |
+| 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 1 | 1 | 2 |
+| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 0 | 2 | 2 |
+| 267 | Winter01 - Winter | 0 | 23 | 13 | 16 |
+| 268 | Winter_02 - Winter | 0 | 28 | 13 | 17 |
+| 269 | D'Inverno sul Po - Winter | 0 | 27 | 12 | 16 |
+| 270 | D'Inverno sul Po EXT - Winter | 0 | 27 | 12 | 16 |
 | 271 | TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 4 | 3 | 1 |
 | 272 | Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug | 0 | 1 | 1 | 2 |
 | 273 | Twentekanaal 1km | 0 | 1 | 0 | 0 |
@@ -458,63 +454,63 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | bridge | Chiswick Bridge | generic | c02-bridge-road-concrete |  |
-| 23 | historic | University Stone | missing |  |  |
-| 181 | tower | way/1287004505 | missing |  |  |
+| 23 | historic | University Stone | typed | d-osm-house-medium | 0 |
+| 181 | tower | way/1287004505 | typed | d-osm-industrial-small |  |
 | 548 | worship | St Mary Magdalen RC Church | missing |  |  |
-| 551 | worship | St Mary the Virgin | missing |  |  |
+| 551 | worship | St Mary the Virgin | generic | d-osm-residential-small |  |
 | 562 | historic | Burton Mausoleum | missing |  |  |
 | 1051 | worship | St Michael And All Angels | missing |  |  |
 | 1137 | bridge | Barnes Bridge | typed | c04-bridge-rail-girder |  |
-| 1173 | historic | Ninette de Valois | typed | d-osm-house-small | 0 |
+| 1173 | historic | Ninette de Valois | typed | d-osm-house-medium | 0 |
 | 1200 | historic | Gustav Holst | typed | d-osm-house-medium | 0 |
 | 1241 | rowing-club | Emanuel School Boat Club | generic | d-osm-residential-small | 0 |
-| 1257 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small | 0 |
-| 1257 | boathouse | way/506064617 | missing |  |  |
-| 1258 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small | 0 |
+| 1257 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small |  |
+| 1257 | boathouse | way/506064617 | generic | d-osm-residential-small | 0 |
+| 1258 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small |  |
 | 1609 | historic | King's House Sports Ground | missing |  |  |
-| 2585 | worship | Chiswick Parish Church | missing |  |  |
+| 2585 | worship | Chiswick Parish Church | typed | d-osm-church-small |  |
 | 2740 | historic | Alexander Pope | missing |  |  |
-| 3212 | historic | A P Herbert | missing |  |  |
-| 3236 | historic | Emery Walker | missing |  |  |
-| 3260 | historic | Edward Johnston | missing |  |  |
+| 3212 | historic | A P Herbert | typed | d-osm-house-small |  |
+| 3236 | historic | Emery Walker | typed | d-osm-house-small |  |
+| 3260 | historic | Edward Johnston | typed | d-osm-house-small |  |
 | 3319 | worship | Parish church of St Peter | missing |  |  |
 | 3417 | historic | John Colet statue | missing |  |  |
-| 3472 | rowing-club | Sons of the Thames Rowing Club | missing |  |  |
+| 3472 | rowing-club | Sons of the Thames Rowing Club | typed | d-osm-house-small |  |
 | 3493 | tower | Race Box | generic | d-osm-residential-small |  |
-| 3534 | historic | Eric Ravilious | missing |  |  |
-| 3559 | boathouse | Latymer Boathouse | missing |  |  |
-| 3652 | rowing-club | Boat House | missing |  |  |
-| 3700 | worship | way/115596284 | missing |  |  |
-| 3724 | historic | Thomas James Cobden-Sanderson | missing |  |  |
+| 3534 | historic | Eric Ravilious | typed | d-osm-house-small |  |
+| 3559 | boathouse | Latymer Boathouse | generic | d-osm-residential-small |  |
+| 3652 | rowing-club | Boat House | generic | d-osm-residential-small |  |
+| 3700 | worship | way/115596284 | generic | d-osm-residential-small |  |
+| 3724 | historic | Thomas James Cobden-Sanderson | generic | d-osm-residential-small |  |
 | 3823 | worship | way/115596288 | missing |  |  |
-| 3899 | rowing-club | Furnivall Sculling Club | missing |  |  |
-| 3942 | rowing-club | Auriol Kensington Rowing Club | missing |  |  |
-| 3986 | historic | George Devine | missing |  |  |
+| 3899 | rowing-club | Furnivall Sculling Club | generic | d-osm-residential-small |  |
+| 3942 | rowing-club | Auriol Kensington Rowing Club | generic | d-osm-residential-small |  |
+| 3986 | historic | George Devine | generic | d-osm-residential-small |  |
 | 4064 | bridge | way/38526078 | typed | c06-bridge-foot-suspension |  |
 | 4071 | attraction | Hammersmith bridge | missing |  |  |
-| 4281 | historic | Lancelot 'Capability' Brown | missing |  |  |
-| 4286 | rowing-club | Fulham Reach Boat Club | missing |  |  |
+| 4281 | historic | Lancelot 'Capability' Brown | generic | d-osm-residential-small |  |
+| 4286 | rowing-club | Fulham Reach Boat Club | typed | d-osm-commercial-small |  |
 | 5241 | historic | Steve Fairbairn Memorial | missing |  |  |
-| 5726 | rowing-club | Barn Elms Boathouse | missing |  |  |
-| 6243 | boathouse | Imperial College Boat Club | missing |  |  |
-| 6274 | boathouse | Thames Rowing Club | missing |  |  |
-| 6306 | boathouse | Vesta Rowing Club | missing |  |  |
-| 6323 | rowing-club | Ranelagh Sailing Club | missing |  |  |
-| 6329 | rowing-club | Westminster School Boat Club | missing |  |  |
-| 6346 | rowing-club | Crabtree Boat Club | missing |  |  |
-| 6354 | rowing-club | Dulwich College Boat Club | missing |  |  |
+| 5726 | rowing-club | Barn Elms Boathouse | generic | d-osm-residential-small |  |
+| 6243 | boathouse | Imperial College Boat Club | generic | d-osm-residential-small |  |
+| 6274 | boathouse | Thames Rowing Club | generic | d-osm-residential-small |  |
+| 6306 | boathouse | Vesta Rowing Club | generic | d-osm-residential-small |  |
+| 6323 | rowing-club | Ranelagh Sailing Club | generic | d-osm-residential-small |  |
+| 6329 | rowing-club | Westminster School Boat Club | generic | d-osm-residential-small |  |
+| 6346 | rowing-club | Crabtree Boat Club | generic | d-osm-residential-small |  |
+| 6354 | rowing-club | Dulwich College Boat Club | generic | d-osm-residential-small |  |
 | 6364 | historic | The Stables | missing |  |  |
-| 6364 | rowing-club | HSBC Rowing Club | missing |  |  |
-| 6375 | rowing-club | King's College School Boat Club | missing |  |  |
-| 6383 | boathouse | London Rowing Club Annex | missing |  |  |
+| 6364 | rowing-club | HSBC Rowing Club | generic | d-osm-residential-small |  |
+| 6375 | rowing-club | King's College School Boat Club | generic | d-osm-residential-small |  |
+| 6383 | boathouse | London Rowing Club Annex | generic | d-osm-residential-small |  |
 | 6437 | historic | Fulham Palace | missing |  |  |
-| 6456 | worship | Fulham Palace Chapel | missing |  |  |
-| 6500 | rowing-club | Putney High School Boat Club | missing |  |  |
-| 6642 | historic | J. R. Ackerley | missing |  |  |
+| 6456 | worship | Fulham Palace Chapel | typed | d-osm-church-small |  |
+| 6500 | rowing-club | Putney High School Boat Club | typed | d-osm-commercial-small |  |
+| 6642 | historic | J. R. Ackerley | generic | d-osm-residential-small |  |
 | 6697 | historic | Spanish Civil War memorial | missing |  |  |
-| 6697 | historic | University Boat Race Stone | missing |  |  |
+| 6697 | historic | University Boat Race Stone | generic | d-osm-residential-small |  |
 | 6697 | historic | node/6681870409 | missing |  |  |
-| 6697 | historic | Fred Russell | missing |  |  |
+| 6697 | historic | Fred Russell | generic | d-osm-residential-small |  |
 | 6697 | worship | All Saints Church | missing |  |  |
 | 6697 | worship | St Mary the Virgin Putney | missing |  |  |
 | 6697 | historic | way/901397235 | missing |  |  |
@@ -525,66 +521,66 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Spanish Civil War memorial | missing |  |  |
-| 0 | historic | University Boat Race Stone | missing |  |  |
+| 0 | historic | University Boat Race Stone | generic | d-osm-residential-small |  |
 | 0 | historic | node/6681870409 | missing |  |  |
-| 0 | historic | Fred Russell | missing |  |  |
+| 0 | historic | Fred Russell | generic | d-osm-residential-small |  |
 | 0 | worship | All Saints Church | missing |  |  |
 | 0 | worship | St Mary the Virgin Putney | missing |  |  |
 | 0 | historic | way/901397235 | missing |  |  |
 | 0 | historic | All Saints Fulham war memorial | missing |  |  |
-| 54 | historic | J. R. Ackerley | missing |  |  |
-| 197 | rowing-club | Putney High School Boat Club | missing |  |  |
-| 241 | worship | Fulham Palace Chapel | missing |  |  |
+| 54 | historic | J. R. Ackerley | generic | d-osm-residential-small |  |
+| 197 | rowing-club | Putney High School Boat Club | typed | d-osm-commercial-small |  |
+| 241 | worship | Fulham Palace Chapel | typed | d-osm-church-small |  |
 | 260 | historic | Fulham Palace | missing |  |  |
-| 314 | boathouse | London Rowing Club Annex | missing |  |  |
-| 322 | rowing-club | King's College School Boat Club | missing |  |  |
+| 314 | boathouse | London Rowing Club Annex | generic | d-osm-residential-small |  |
+| 322 | rowing-club | King's College School Boat Club | generic | d-osm-residential-small |  |
 | 332 | historic | The Stables | missing |  |  |
-| 332 | rowing-club | HSBC Rowing Club | missing |  |  |
-| 343 | rowing-club | Dulwich College Boat Club | missing |  |  |
-| 351 | rowing-club | Crabtree Boat Club | missing |  |  |
-| 368 | rowing-club | Westminster School Boat Club | missing |  |  |
-| 374 | rowing-club | Ranelagh Sailing Club | missing |  |  |
-| 391 | boathouse | Vesta Rowing Club | missing |  |  |
-| 423 | boathouse | Thames Rowing Club | missing |  |  |
-| 453 | boathouse | Imperial College Boat Club | missing |  |  |
-| 971 | rowing-club | Barn Elms Boathouse | missing |  |  |
+| 332 | rowing-club | HSBC Rowing Club | generic | d-osm-residential-small |  |
+| 343 | rowing-club | Dulwich College Boat Club | generic | d-osm-residential-small |  |
+| 351 | rowing-club | Crabtree Boat Club | generic | d-osm-residential-small |  |
+| 368 | rowing-club | Westminster School Boat Club | generic | d-osm-residential-small |  |
+| 374 | rowing-club | Ranelagh Sailing Club | generic | d-osm-residential-small |  |
+| 391 | boathouse | Vesta Rowing Club | generic | d-osm-residential-small |  |
+| 423 | boathouse | Thames Rowing Club | generic | d-osm-residential-small |  |
+| 453 | boathouse | Imperial College Boat Club | generic | d-osm-residential-small |  |
+| 971 | rowing-club | Barn Elms Boathouse | generic | d-osm-residential-small |  |
 | 1455 | historic | Steve Fairbairn Memorial | missing |  |  |
-| 2410 | rowing-club | Fulham Reach Boat Club | missing |  |  |
-| 2416 | historic | Lancelot 'Capability' Brown | missing |  |  |
+| 2410 | rowing-club | Fulham Reach Boat Club | typed | d-osm-commercial-small |  |
+| 2416 | historic | Lancelot 'Capability' Brown | generic | d-osm-residential-small |  |
 | 2623 | bridge | way/292738369 | typed | c06-bridge-foot-suspension |  |
 | 2625 | attraction | Hammersmith bridge | missing |  |  |
-| 2711 | historic | George Devine | missing |  |  |
-| 2754 | rowing-club | Auriol Kensington Rowing Club | missing |  |  |
-| 2798 | rowing-club | Furnivall Sculling Club | missing |  |  |
+| 2711 | historic | George Devine | generic | d-osm-residential-small |  |
+| 2754 | rowing-club | Auriol Kensington Rowing Club | generic | d-osm-residential-small |  |
+| 2798 | rowing-club | Furnivall Sculling Club | generic | d-osm-residential-small |  |
 | 2874 | worship | way/115596288 | missing |  |  |
-| 2973 | historic | Thomas James Cobden-Sanderson | missing |  |  |
-| 2997 | worship | way/115596284 | missing |  |  |
-| 3045 | rowing-club | Boat House | missing |  |  |
-| 3138 | boathouse | Latymer Boathouse | missing |  |  |
-| 3162 | historic | Eric Ravilious | missing |  |  |
+| 2973 | historic | Thomas James Cobden-Sanderson | generic | d-osm-residential-small |  |
+| 2997 | worship | way/115596284 | generic | d-osm-residential-small |  |
+| 3045 | rowing-club | Boat House | generic | d-osm-residential-small |  |
+| 3138 | boathouse | Latymer Boathouse | generic | d-osm-residential-small |  |
+| 3162 | historic | Eric Ravilious | typed | d-osm-house-small |  |
 | 3204 | tower | Race Box | generic | d-osm-residential-small |  |
-| 3225 | rowing-club | Sons of the Thames Rowing Club | missing |  |  |
+| 3225 | rowing-club | Sons of the Thames Rowing Club | typed | d-osm-house-small |  |
 | 3280 | historic | John Colet statue | missing |  |  |
 | 3377 | worship | Parish church of St Peter | missing |  |  |
-| 3437 | historic | Edward Johnston | missing |  |  |
-| 3461 | historic | Emery Walker | missing |  |  |
-| 3484 | historic | A P Herbert | missing |  |  |
+| 3437 | historic | Edward Johnston | typed | d-osm-house-small |  |
+| 3461 | historic | Emery Walker | typed | d-osm-house-small |  |
+| 3484 | historic | A P Herbert | typed | d-osm-house-small |  |
 | 3956 | historic | Alexander Pope | missing |  |  |
-| 4112 | worship | Chiswick Parish Church | missing |  |  |
+| 4112 | worship | Chiswick Parish Church | typed | d-osm-church-small |  |
 | 5088 | historic | King's House Sports Ground | missing |  |  |
-| 5439 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small | 0 |
+| 5439 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small |  |
 | 5439 | boathouse | way/506064617 | generic | d-osm-residential-small | 0 |
-| 5440 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small | 0 |
+| 5440 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small |  |
 | 5455 | rowing-club | Emanuel School Boat Club | generic | d-osm-residential-small | 0 |
-| 5497 | historic | Gustav Holst | typed | d-osm-house-small | 0.3 |
-| 5524 | historic | Ninette de Valois | typed | d-osm-house-small | 0 |
+| 5497 | historic | Gustav Holst | typed | d-osm-house-medium | 0 |
+| 5524 | historic | Ninette de Valois | typed | d-osm-house-medium | 0 |
 | 5555 | bridge | Barnes Bridge | typed | c04-bridge-rail-girder |  |
 | 5646 | worship | St Michael And All Angels | missing |  |  |
 | 6135 | historic | Burton Mausoleum | missing |  |  |
-| 6146 | worship | St Mary the Virgin | missing |  |  |
+| 6146 | worship | St Mary the Virgin | generic | d-osm-residential-small |  |
 | 6149 | worship | St Mary Magdalen RC Church | missing |  |  |
-| 6516 | tower | way/1287004505 | missing |  |  |
-| 6674 | historic | University Stone | missing |  |  |
+| 6516 | tower | way/1287004505 | typed | d-osm-industrial-small |  |
+| 6674 | historic | University Stone | typed | d-osm-house-medium | 0 |
 | 6697 | bridge | Chiswick Bridge | generic | c02-bridge-road-concrete |  |
 
 ## 24 Textile River Regatta Course
@@ -624,21 +620,21 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 196 | tower | node/599641498 | missing |  |  |
 | 236 | bridge | Flevolijn | typed | c04-bridge-rail-girder |  |
-| 348 | tower | node/599539937 | missing |  |  |
+| 348 | tower | node/599539937 | generic | d-osm-residential-small |  |
 | 601 | bridge | way/438180382 | generic | c02-bridge-road-concrete |  |
 | 710 | bridge | way/481432320 | generic | c02-bridge-road-concrete |  |
 | 961 | bridge | way/272388188 | generic | c02-bridge-road-concrete |  |
-| 2246 | tower | node/599539895 | missing |  |  |
+| 2246 | tower | node/599539895 | typed | d-osm-commercial-small |  |
 | 2611 | bridge | way/7035181 | generic | c02-bridge-road-concrete |  |
-| 3064 | tower | node/599539892 | missing |  |  |
+| 3064 | tower | node/599539892 | typed | d-osm-commercial-small |  |
 | 3418 | bridge | way/990870676 | typed | c06-bridge-foot-suspension |  |
-| 4029 | tower | node/599641574 | missing |  |  |
-| 4029 | tower | node/599641576 | missing |  |  |
-| 4029 | tower | node/599641577 | missing |  |  |
-| 4030 | tower | node/599539888 | missing |  |  |
-| 4030 | tower | node/599539889 | missing |  |  |
-| 4031 | tower | node/599539883 | missing |  |  |
-| 4031 | tower | node/599539884 | missing |  |  |
+| 4029 | tower | node/599641574 | typed | d-osm-industrial-small |  |
+| 4029 | tower | node/599641576 | typed | d-osm-industrial-small |  |
+| 4029 | tower | node/599641577 | typed | d-osm-industrial-small |  |
+| 4030 | tower | node/599539888 | typed | d-osm-industrial-small |  |
+| 4030 | tower | node/599539889 | typed | d-osm-industrial-small |  |
+| 4031 | tower | node/599539883 | typed | d-osm-industrial-small |  |
+| 4031 | tower | node/599539884 | typed | d-osm-industrial-small |  |
 | 4048 | bridge | Meerstraat | generic | c02-bridge-road-concrete |  |
 
 ## 30 Trafford RC 1000m Time Trial
@@ -813,18 +809,16 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 2206 | historic | Bay-Eva Castle | missing |  |  |
-| 2369 | historic | North Highlands Pet Memorial | missing |  |  |
-| 3147 | bridge | Francis Scott Key Bridge | generic | c02-bridge-road-concrete |  |
-| 3737 | historic | Nature | missing |  |  |
-| 3754 | historic | Manhood | missing |  |  |
-| 3770 | historic | Theodore Roosevelt Memorial | missing |  |  |
-| 3792 | historic | Youth | missing |  |  |
-| 3806 | historic | The State | missing |  |  |
-| 4046 | boathouse | Thompson Boat Center | missing |  |  |
-| 4056 | attraction | Lock 0 | missing |  |  |
-| 4470 | tall-building | John F. Kennedy Center for the Performing Arts | missing |  |  |
-| 4722 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 2565 | historic | Bay-Eva Castle | missing |  |  |
+| 2842 | historic | North Highlands Pet Memorial | missing |  |  |
+| 3594 | rowing-club | Potomac Boat Club | generic | d-osm-residential-small |  |
+| 3679 | bridge | Francis Scott Key Bridge | generic | c02-bridge-road-concrete |  |
+| 4362 | tower | node/14081309292 | generic | d-osm-residential-small |  |
+| 4734 | boathouse | Thompson Boat Center | generic | d-osm-residential-small | 0 |
+| 4744 | attraction | Lock 0 | missing |  |  |
+| 4798 | tall-building | Watergate West | typed | d-osm-apartments-large | 0 |
+| 5115 | tall-building | John F. Kennedy Center for the Performing Arts | typed | d-osm-residential-large | 0 |
+| 5448 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
 
 ## 48 Potomac R - Key to 14th St
 
@@ -891,14 +885,14 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 1051 | bridge | Ringweg-Zuid | generic | c02-bridge-road-concrete |  |
 | 1064 | historic | Rozenoord | missing |  |  |
 | 1555 | historic | Manfred Langer | missing |  |  |
-| 1772 | rowing-club | Roeivereniging Willem III | missing |  |  |
-| 1819 | rowing-club | Roeivereniging Skøll | missing |  |  |
-| 1905 | rowing-club | Roeivereniging Poseidon | missing |  |  |
+| 1772 | rowing-club | Roeivereniging Willem III | typed | d-osm-residential-small | 0 |
+| 1819 | rowing-club | Roeivereniging Skøll | typed | d-osm-residential-medium | 0 |
+| 1905 | rowing-club | Roeivereniging Poseidon | typed | d-osm-residential-small | 0 |
 | 2114 | bridge | Utrechtsebrug | generic | c02-bridge-road-concrete |  |
 | 2156 | historic | Martin Luther King | missing |  |  |
 | 2271 | tall-building | way/279859683 | missing |  |  |
 | 2470 | tall-building | way/44898212 | missing |  |  |
-| 2578 | rowing-club | Roeivereniging RIC | missing |  |  |
+| 2578 | rowing-club | Roeivereniging RIC | typed | d-osm-residential-medium | 0 |
 | 2634 | tall-building | way/483584092 | missing |  |  |
 | 2660 | tall-building | HAUT | missing |  |  |
 | 2768 | tower | node/599590625 | missing |  |  |
@@ -909,47 +903,47 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3013 | tower | node/599588661 | missing |  |  |
 | 3013 | tower | node/599588680 | missing |  |  |
 | 3013 | tower | Rembrandttoren | missing |  |  |
-| 3026 | tower | node/599590634 | missing |  |  |
-| 3028 | tower | node/599590635 | missing |  |  |
+| 3026 | tower | node/599590634 | generic | d-osm-residential-small |  |
+| 3028 | tower | node/599590635 | generic | d-osm-residential-small |  |
 | 3030 | tall-building | Rivierstaete | missing |  |  |
-| 3034 | tower | node/599588134 | missing |  |  |
-| 3035 | tower | node/599588110 | missing |  |  |
-| 3035 | tower | node/599588135 | missing |  |  |
-| 3037 | tower | node/599590666 | missing |  |  |
-| 3037 | tower | node/599612443 | missing |  |  |
-| 3039 | tower | node/599590667 | missing |  |  |
+| 3034 | tower | node/599588134 | generic | d-osm-residential-small |  |
+| 3035 | tower | node/599588110 | generic | d-osm-residential-small |  |
+| 3035 | tower | node/599588135 | generic | d-osm-residential-small |  |
+| 3037 | tower | node/599590666 | typed | d-osm-residential-small | 0.3 |
+| 3037 | tower | node/599612443 | typed | d-osm-residential-small | 0.3 |
+| 3039 | tower | node/599590667 | typed | d-osm-residential-small | 0.3 |
 | 3158 | tall-building | Leeuwenburg | missing |  |  |
 | 3167 | tower | node/599590626 | missing |  |  |
 | 3341 | bridge | Berlagebrug | typed | c04-bridge-rail-girder |  |
-| 3383 | boathouse | way/976907379 | missing |  |  |
+| 3383 | boathouse | way/976907379 | generic | d-osm-residential-small |  |
 | 3394 | rowing-club | Roeicentrum Berlagebrug | missing |  |  |
-| 3479 | rowing-club | ASR Nereus | missing |  |  |
-| 3486 | rowing-club | A.S.R. Nereus | missing |  |  |
+| 3479 | rowing-club | ASR Nereus | typed | d-osm-residential-medium | 0.1 |
+| 3486 | rowing-club | A.S.R. Nereus | typed | d-osm-residential-medium | 0.1 |
 | 3737 | historic | 66 van Egters | missing |  |  |
 | 3838 | tall-building | Wibautveste | missing |  |  |
 | 3865 | tall-building | way/278086453 | missing |  |  |
-| 3866 | tower | node/599590713 | missing |  |  |
-| 3867 | tower | node/599590712 | missing |  |  |
+| 3866 | tower | node/599590713 | typed | d-osm-apartments-medium | 0 |
+| 3867 | tower | node/599590712 | typed | d-osm-apartments-medium | 0 |
 | 4102 | worship | Theosophische Vereniging | missing |  |  |
 | 4159 | tower | node/599588696 | missing |  |  |
 | 4159 | tower | node/599590665 | missing |  |  |
 | 4159 | tower | node/599590705 | missing |  |  |
 | 4159 | tower | node/599590706 | missing |  |  |
-| 4159 | rowing-club | Roeivereniging De Hoop | missing |  |  |
+| 4159 | rowing-club | Roeivereniging De Hoop | typed | d-osm-residential-medium | 0 |
 | 4159 | worship | Arrahman | missing |  |  |
 
 ## 57 Head of Prague
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 0 | historic | Pomník obětem 1945 Karel Špirk | missing |  |  |
-| 0 | historic | node/13471012304 | missing |  |  |
-| 9 | worship | Panna Marie Bolestná | missing |  |  |
+| 0 | historic | Pomník obětem 1945 Karel Špirk | typed | d-osm-residential-medium | 0 |
+| 0 | historic | node/13471012304 | typed | d-osm-residential-medium | 0 |
+| 9 | worship | Panna Maria Bolestná | typed | d-osm-church-small |  |
 | 21 | bridge | way/26226905 | typed | c06-bridge-foot-suspension |  |
 | 31 | historic | node/6003407091 | missing |  |  |
 | 37 | historic | node/13482653926 | missing |  |  |
 | 150 | historic | obětem Květen 1945 | typed | d-osm-residential-medium | 0 |
-| 276 | worship | Sbor ČCE Praha-Braník | generic | d-osm-residential-small | 0.3 |
+| 276 | worship | Sbor ČCE Praha-Braník | typed | d-osm-church-small | 0.3 |
 | 439 | historic | node/13471012564 | generic | d-osm-residential-small |  |
 | 603 | tower | node/1276841814 | generic | d-osm-residential-small |  |
 | 688 | rowing-club | Veslařský klub Bohemians Praha | typed | d-osm-residential-medium | 0 |
@@ -957,10 +951,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 722 | historic | node/14079539688 | typed | d-osm-apartments-medium | 0 |
 | 760 | historic | node/14079594403 | generic | d-osm-residential-small |  |
 | 769 | historic | Jaroslav Smutný | typed | d-osm-house-medium | 0 |
-| 810 | historic | Karel Klinger | missing |  |  |
-| 811 | historic | František Klinger | missing |  |  |
-| 827 | historic | Karel Klinger | missing |  |  |
-| 829 | historic | František Klinger | missing |  |  |
+| 810 | historic | Karel Klinger | generic | d-osm-residential-small |  |
+| 811 | historic | František Klinger | generic | d-osm-residential-small |  |
+| 827 | historic | Karel Klinger | generic | d-osm-residential-small |  |
+| 829 | historic | František Klinger | generic | d-osm-residential-small |  |
 | 854 | historic | Panna Maria Svatohorská | typed | d-osm-house-small | 0.3 |
 | 872 | historic | node/9425719766 | typed | d-osm-house-small | 0.3 |
 | 892 | historic | node/7012510025 | typed | d-osm-church-small |  |
@@ -969,7 +963,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 954 | historic | node/8065205151 | typed | d-osm-church-small |  |
 | 981 | historic | 100. km elektrických drah | typed | d-osm-house-small |  |
 | 981 | historic | node/14079590426 | typed | d-osm-house-small |  |
-| 1188 | tall-building | way/379587038 | missing |  |  |
+| 1188 | tall-building | way/379587038 | typed | d-osm-commercial-large | 0 |
 | 1226 | boathouse | way/1569685835 | generic | d-osm-residential-small |  |
 | 1230 | boathouse | way/1569685836 | generic | d-osm-residential-small |  |
 | 1233 | boathouse | way/1569685837 | generic | d-osm-residential-small |  |
@@ -977,7 +971,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 1288 | bridge | way/1020502661 | typed | c01-bridge-arch-masonry |  |
 | 1466 | rowing-club | Armádní sportovní centrum Dukla | generic | d-osm-residential-medium | 0 |
 | 1495 | tower | way/1154340970 | typed | d-osm-residential-large | 0 |
-| 1588 | historic | node/13909116263 | missing |  |  |
+| 1588 | historic | node/13909116263 | typed | d-osm-residential-large | 0 |
 | 1689 | rowing-club | Český veslařský klub Praha | generic | d-osm-residential-small | 0 |
 | 1788 | rowing-club | Veslařský klub Blesk | generic | d-osm-residential-small | 0 |
 | 2331 | historic | node/13471011534 | typed | d-osm-residential-medium | 0 |
@@ -986,29 +980,29 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 2338 | historic | Zita Hoffemannová | typed | d-osm-residential-large | 0 |
 | 2338 | historic | Arnošt Hoffmann | typed | d-osm-residential-large | 0 |
 | 2340 | historic | Kamila Leknerová | typed | d-osm-apartments-large | 0 |
-| 2343 | historic | node/13470624859 | missing |  |  |
-| 2344 | tower | way/388144512 | missing |  |  |
-| 2346 | worship | svatý Michal | missing |  |  |
-| 2352 | historic | node/14417011011 | missing |  |  |
-| 2735 | tower | node/5110110718 | typed | d-osm-residential-small | 0.3 |
-| 2828 | worship | svatý Vavřinec | missing |  |  |
+| 2343 | historic | node/13470624859 | typed | d-osm-church-medium | 0.8 |
+| 2344 | tower | way/388144512 | generic | d-osm-residential-medium | 0 |
+| 2346 | worship | svatý Michal | typed | d-osm-church-medium | 0.8 |
+| 2352 | historic | node/14417011011 | typed | d-osm-church-medium | 0.8 |
+| 2735 | tower | node/5110110718 | generic | d-osm-residential-large | 0 |
+| 2828 | worship | svatý Vavřinec | generic | d-osm-residential-small | 0 |
 | 2836 | historic | node/13470629464 | generic | d-osm-house-small |  |
 | 2848 | historic | základy knížecí akropole | generic | d-osm-house-small |  |
 | 2859 | historic | Libušina lázeň | generic | d-osm-house-small |  |
 | 2865 | historic | node/4429512304 | generic | d-osm-house-small |  |
-| 2884 | historic | svatý Vojtěch | missing |  |  |
-| 2884 | historic | Kaple sv. Václava | missing |  |  |
+| 2884 | historic | svatý Vojtěch | generic | d-osm-residential-small | 0 |
+| 2884 | historic | Kaple sv. Václava | generic | d-osm-residential-small | 0 |
 | 2890 | historic | node/5282230828 | generic | d-osm-house-small |  |
-| 2900 | historic | Čertův sloup | missing |  |  |
+| 2900 | historic | Čertův sloup | generic | d-osm-residential-small | 0 |
 | 2902 | historic | zbytky zdiva románského mostu | typed | d-osm-church-medium | 0 |
 | 2904 | historic | Vyšehradské hradby | typed | d-osm-church-large | 0 |
 | 2904 | historic | Vyšehrad | typed | d-osm-church-large | 0 |
-| 2906 | historic | Němcová Božena | missing |  |  |
+| 2906 | historic | Němcová Božena | typed | d-osm-residential-small | 0.3 |
 | 2908 | historic | základy knížecí akropole | generic | d-osm-residential-small | 0 |
 | 2909 | historic | Švabinský Max | typed | d-osm-church-large | 0 |
-| 2911 | historic | Heyduk Adolf | missing |  |  |
+| 2911 | historic | Heyduk Adolf | typed | d-osm-residential-small | 0.3 |
 | 2913 | historic | Purkyně Karel | typed | d-osm-church-medium | 0 |
-| 2913 | historic | Frič Josef Václav | missing |  |  |
+| 2913 | historic | Frič Josef Václav | typed | d-osm-residential-small | 0.3 |
 | 2914 | historic | Neruda Jan | missing |  |  |
 | 2917 | historic | Památník kněžím, řeholníkům a řeholnicím | typed | d-osm-church-medium | 0 |
 | 2921 | historic | zbytky portálu barokní zbrojnice | generic | d-osm-residential-small | 0 |
@@ -1018,16 +1012,16 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 2932 | historic | Smetana Bedřich | missing |  |  |
 | 2936 | worship | svatý Petr a Pavel | typed | d-osm-church-medium | 0 |
 | 2937 | historic | Burian Emil František | typed | d-osm-church-medium | 0 |
-| 2941 | historic | Slavín | missing |  |  |
+| 2941 | historic | Slavín | typed | d-osm-residential-small | 0 |
 | 2942 | historic | Eliška Přemyslovna | generic | d-osm-residential-small | 0 |
 | 2943 | attraction | Vyšehrad | typed | d-osm-church-medium | 0 |
 | 2943 | historic | Nezval Víťězslav | typed | d-osm-church-large | 0 |
 | 2944 | historic | Peroutka Ferdinand | typed | d-osm-church-medium | 0 |
-| 2945 | attraction | Slavín | missing |  |  |
-| 2946 | historic | Čapek Josef | missing |  |  |
+| 2945 | attraction | Slavín | typed | d-osm-residential-small | 0 |
+| 2946 | historic | Čapek Josef | typed | d-osm-residential-small | 0 |
 | 2947 | historic | Horáková Milada | typed | d-osm-church-medium | 0 |
-| 2947 | historic | node/14083650418 | missing |  |  |
-| 2948 | historic | node/14083654517 | missing |  |  |
+| 2947 | historic | node/14083650418 | typed | d-osm-residential-small | 0 |
+| 2948 | historic | node/14083654517 | typed | d-osm-residential-small | 0 |
 | 2949 | historic | Purkyně Jan Evangelista | typed | d-osm-church-medium | 0 |
 | 2952 | historic | Mařák Julius | typed | d-osm-church-medium | 0 |
 | 2953 | historic | node/14083649956 | typed | d-osm-church-medium | 0 |
@@ -1044,7 +1038,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 2963 | historic | Šámal Přemysl | typed | d-osm-church-medium | 0 |
 | 2964 | historic | Hrob nadace Život umělce | typed | d-osm-church-medium | 0 |
 | 2964 | historic | Kašpar Adolf | typed | d-osm-church-medium | 0 |
-| 2965 | historic | Menhir | missing |  |  |
+| 2965 | historic | Menhir | typed | d-osm-residential-small | 0 |
 | 2966 | historic | Štěpán Pavel | typed | d-osm-church-medium | 0 |
 | 2966 | historic | Slavík Josef | typed | d-osm-church-small |  |
 | 2968 | historic | Fibich Zdeněk | typed | d-osm-church-medium | 0 |
@@ -1059,8 +1053,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 2975 | historic | Teige Karel | typed | d-osm-church-small |  |
 | 2975 | historic | Chittussi Antonín | typed | d-osm-church-small |  |
 | 2976 | historic | Wiehl Antonín | typed | d-osm-church-small |  |
-| 2976 | historic | relation/422681 | missing |  |  |
-| 2977 | historic | node/13470622487 | missing |  |  |
+| 2976 | historic | relation/422681 | typed | d-osm-residential-small | 0 |
+| 2977 | historic | node/13470622487 | typed | d-osm-residential-small | 0 |
 | 2979 | historic | Burian Vlasta | typed | d-osm-church-small |  |
 | 2979 | historic | Mácha Karel Hynek | typed | d-osm-church-small |  |
 | 2980 | historic | svatý Šebestián | generic | d-osm-residential-small | 0 |
@@ -1091,10 +1085,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3324 | historic | Na paměť podskalských plavců - vorařů | generic | d-osm-residential-medium | 0 |
 | 3403 | historic | node/13471013919 | typed | d-osm-residential-large | 0 |
 | 3428 | historic | node/13471013326 | typed | d-osm-residential-large | 0 |
-| 3472 | historic | node/13470989646 | missing |  |  |
+| 3472 | historic | node/13470989646 | typed | d-osm-residential-medium | 0 |
 | 3480 | historic | Pamětní deska spolku Vltavan v Praze | typed | d-osm-residential-large | 0 |
 | 3541 | historic | Pamětní deska Hynka Mejzlíka | generic | d-osm-residential-large | 0 |
-| 3559 | historic | Prof. Jaroslav Heyrovský | missing |  |  |
+| 3559 | historic | Prof. Jaroslav Heyrovský | typed | d-osm-residential-medium | 0 |
 | 3566 | historic | Josef Lada | typed | d-osm-residential-large | 0 |
 | 3570 | historic | node/13471014278 | typed | d-osm-residential-large | 0 |
 | 3641 | historic | Pamětní deska Karla Bacílka | typed | d-osm-residential-large | 0 |
@@ -1114,7 +1108,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4028 | historic | Anna Míša Voglová | typed | d-osm-residential-medium | 0 |
 | 4035 | historic | Ilona Kleinová | typed | d-osm-residential-medium | 0 |
 | 4036 | historic | Gideon Klein | typed | d-osm-residential-medium | 0 |
-| 4042 | historic | Dr. Viktor Porges | typed | d-osm-residential-medium | 0 |
+| 4042 | historic | Dr. Viktor Porges | typed | d-osm-residential-large | 0 |
 | 4090 | historic | Jaroslav Vrchlický | typed | d-osm-residential-large | 0 |
 | 4090 | historic | Josef Lengsfeld | typed | d-osm-residential-large | 0 |
 | 4090 | historic | Markéta Lengsfeldová | typed | d-osm-residential-large | 0 |
@@ -1122,31 +1116,32 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4090 | historic | Antonín Neumann | generic | d-osm-residential-medium | 0 |
 | 4090 | historic | Božena Neumannová, roz.Fuchsová | generic | d-osm-residential-medium | 0 |
 | 4090 | historic | Eva Marie Vaňousová, roz.Neumannová | generic | d-osm-residential-medium | 0 |
-| 4090 | tall-building | way/31729988 | missing |  |  |
+| 4090 | tall-building | way/31729988 | typed | d-osm-residential-large | 0 |
 | 4091 | historic | Václav Havel | typed | d-osm-residential-large | 0 |
 | 4091 | historic | Benno Nettl | typed | d-osm-residential-large | 0 |
 | 4091 | historic | Mirko Nettl | typed | d-osm-residential-large | 0 |
 | 4091 | historic | Anna Nettlová | typed | d-osm-residential-large | 0 |
 | 4091 | historic | Hana Tesková | typed | d-osm-residential-large | 0 |
 | 4092 | historic | node/14083690632 | typed | d-osm-residential-medium | 0 |
-| 4106 | historic | Malostranská vodárenská věž | missing |  |  |
+| 4106 | historic | Malostranská vodárenská věž | typed | d-osm-industrial-large | 0 |
 | 4111 | rowing-club | Veslařský klub Slavia Praha | generic | d-osm-residential-small | 0 |
 | 4113 | historic | Albert Einstein | typed | d-osm-residential-large | 0 |
 | 4113 | historic | Berta Katzová | typed | d-osm-residential-large | 0 |
 | 4113 | historic | node/13470993065 | typed | d-osm-residential-large | 0 |
 | 4113 | historic | node/13471012607 | typed | d-osm-residential-large | 0 |
-| 4113 | tower | node/14453436311 | missing |  |  |
-| 4113 | tower | node/14453440737 | missing |  |  |
+| 4113 | tower | node/14453436311 | generic | d-osm-residential-small | 0 |
+| 4113 | tower | node/14453440737 | generic | d-osm-residential-small | 0 |
 | 4145 | historic | Ella Párová | typed | d-osm-residential-large | 0 |
-| 4273 | historic | node/13644318102 | missing |  |  |
+| 4273 | historic | node/13644318102 | typed | d-osm-residential-medium | 0 |
 | 4431 | historic | Jiří Wolker | typed | d-osm-residential-medium | 0 |
 | 4473 | historic | node/14083652478 | typed | d-osm-residential-medium | 0 |
-| 4569 | tower | node/1276837828 | missing |  |  |
-| 4581 | tower | node/1276838027 | missing |  |  |
+| 4569 | tower | node/1276837828 | typed | d-osm-residential-medium | 0 |
+| 4581 | tower | node/1276838027 | typed | d-osm-residential-medium | 0 |
 | 4672 | tower | node/1276837856 | missing |  |  |
 | 4883 | historic | Champion Bicycle J. Kohout Smíchov | typed | d-osm-commercial-large | 0 |
-| 4919 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
-| 5007 | historic | node/13471012324 | missing |  |  |
+| 4918 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
+| 5007 | historic | node/13471012324 | typed | d-osm-residential-large | 0 |
+| 5212 | historic | Karlův most | generic | d-osm-residential-small |  |
 
 ## 58 Hodonin 1k
 
@@ -1204,14 +1199,14 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
 | 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
 | 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
-| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
 | 24 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
 | 46 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
 | 219 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
 | 272 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
-| 279 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 273 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
 | 545 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
 | 644 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
 | 780 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
@@ -1543,181 +1538,181 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 0 | historic | Alfred Bielefeld | missing |  |  |
-| 0 | historic | Helene Bielefeld geb. Cohn | missing |  |  |
-| 0 | boathouse | Bootshaus Barmeier | missing |  |  |
+| 0 | historic | Alfred Bielefeld | typed | d-osm-apartments-medium | 0 |
+| 0 | historic | Helene Bielefeld geb. Cohn | typed | d-osm-apartments-medium | 0 |
+| 0 | boathouse | Bootshaus Barmeier | generic | d-osm-residential-small | 0 |
 | 0 | historic | Monopteros | generic | d-osm-residential-small |  |
-| 139 | historic | Eva Petersen | missing |  |  |
-| 139 | historic | Friedrich Gevert | missing |  |  |
+| 139 | historic | Eva Petersen | typed | d-osm-apartments-small | 0.3 |
+| 139 | historic | Friedrich Gevert | typed | d-osm-apartments-small | 0.3 |
 | 228 | bridge | Fährhausbrücke | typed | c06-bridge-foot-suspension |  |
 | 312 | bridge | Winterhuder Brücke | generic | c02-bridge-road-concrete |  |
 | 353 | worship | St. Johannis Eppendorf | typed | d-osm-church-small |  |
-| 390 | historic | Marie Kahn geb. Helbing | missing |  |  |
-| 391 | historic | Eva Kahn geb. Lipschitz | missing |  |  |
-| 391 | historic | Ruth Kahn | missing |  |  |
-| 392 | historic | Ingrid Kahn | missing |  |  |
+| 390 | historic | Marie Kahn geb. Helbing | typed | d-osm-apartments-medium | 0 |
+| 391 | historic | Eva Kahn geb. Lipschitz | typed | d-osm-apartments-medium | 0 |
+| 391 | historic | Ruth Kahn | typed | d-osm-apartments-medium | 0 |
+| 392 | historic | Ingrid Kahn | typed | d-osm-apartments-medium | 0 |
 | 481 | bridge | way/132530657 | typed | c04-bridge-rail-girder |  |
 | 494 | historic | Samuel-Heinicke-Denkmal | missing |  |  |
-| 526 | historic | Dr. Ignatz Stern | missing |  |  |
-| 528 | historic | Emmy Stern geb. Jacoby | missing |  |  |
+| 526 | historic | Dr. Ignatz Stern | typed | d-osm-apartments-large | 0 |
+| 528 | historic | Emmy Stern geb. Jacoby | typed | d-osm-apartments-large | 0 |
 | 567 | historic | way/132530634 | generic | d-osm-residential-small |  |
-| 589 | historic | Edith Schneeroff geb. Sisslé | missing |  |  |
-| 589 | historic | Emil Mirabeau | missing |  |  |
-| 590 | historic | Emma Guttmann geb. Stavenhagen | missing |  |  |
-| 590 | historic | Dr. Leo Schneeroff | missing |  |  |
-| 591 | historic | Else Luca geb. Dreyer | missing |  |  |
-| 591 | historic | Rudolf Luca | missing |  |  |
-| 592 | historic | Lucian Luca | missing |  |  |
-| 640 | historic | Moses Horenstein | missing |  |  |
-| 642 | historic | Braina Horenstein geb. Schechter | missing |  |  |
-| 643 | historic | Herta Hammerschlag geb. Magnus | missing |  |  |
-| 643 | historic | Otto Hammerschlag | missing |  |  |
-| 643 | historic | Inge Hammerschlag | missing |  |  |
-| 643 | historic | Ellen Hammerschlag | missing |  |  |
-| 673 | historic | Ilse Windesheim | missing |  |  |
-| 676 | historic | Leonie Windesheim geb. Silberberg | missing |  |  |
+| 589 | historic | Edith Schneeroff geb. Sisslé | typed | d-osm-apartments-small | 0 |
+| 589 | historic | Emil Mirabeau | typed | d-osm-apartments-small | 0 |
+| 590 | historic | Emma Guttmann geb. Stavenhagen | typed | d-osm-apartments-small | 0 |
+| 590 | historic | Dr. Leo Schneeroff | typed | d-osm-apartments-small | 0 |
+| 591 | historic | Else Luca geb. Dreyer | typed | d-osm-apartments-small | 0 |
+| 591 | historic | Rudolf Luca | typed | d-osm-apartments-small | 0 |
+| 592 | historic | Lucian Luca | typed | d-osm-apartments-small | 0 |
+| 640 | historic | Moses Horenstein | typed | d-osm-apartments-small |  |
+| 642 | historic | Braina Horenstein geb. Schechter | typed | d-osm-apartments-small |  |
+| 643 | historic | Herta Hammerschlag geb. Magnus | typed | d-osm-apartments-medium | 0 |
+| 643 | historic | Otto Hammerschlag | typed | d-osm-apartments-medium | 0 |
+| 643 | historic | Inge Hammerschlag | typed | d-osm-apartments-medium | 0 |
+| 643 | historic | Ellen Hammerschlag | typed | d-osm-apartments-medium | 0 |
+| 673 | historic | Ilse Windesheim | typed | d-osm-apartments-medium | 0 |
+| 676 | historic | Leonie Windesheim geb. Silberberg | typed | d-osm-apartments-medium | 0 |
 | 717 | bridge | way/22766468 | typed | c04-bridge-rail-girder |  |
-| 890 | historic | Frank Loew | missing |  |  |
-| 890 | historic | Leonore Susi Loew | missing |  |  |
-| 890 | historic | Fritz Loew | missing |  |  |
-| 890 | historic | Margot Loew geb. Stern | missing |  |  |
-| 913 | historic | Emil Hammerschlag | missing |  |  |
-| 913 | historic | Alice Hammerschlag geb. Wagner | missing |  |  |
+| 890 | historic | Frank Loew | typed | d-osm-apartments-small |  |
+| 890 | historic | Leonore Susi Loew | typed | d-osm-apartments-small |  |
+| 890 | historic | Fritz Loew | typed | d-osm-apartments-small |  |
+| 890 | historic | Margot Loew geb. Stern | typed | d-osm-apartments-small |  |
+| 913 | historic | Emil Hammerschlag | typed | d-osm-apartments-medium | 0 |
+| 913 | historic | Alice Hammerschlag geb. Wagner | typed | d-osm-apartments-medium | 0 |
 | 944 | bridge | Goernebrücke | generic | c02-bridge-road-concrete |  |
 | 987 | historic | Selma Baum geb. Guttmann | typed | d-osm-house-small |  |
-| 1032 | historic | Hermann Feiner | missing |  |  |
-| 1061 | historic | Herbert Kaftal | missing |  |  |
-| 1062 | historic | Gabriele Kaftal | missing |  |  |
-| 1064 | historic | Margharita Kaftal geb. Meier | missing |  |  |
-| 1065 | historic | Hermann Kaftal | missing |  |  |
-| 1066 | historic | way/132694149 | missing |  |  |
-| 1080 | historic | Gabriele Kaftal | missing |  |  |
+| 1032 | historic | Hermann Feiner | typed | d-osm-apartments-medium | 0 |
+| 1061 | historic | Herbert Kaftal | typed | d-osm-apartments-medium | 0 |
+| 1062 | historic | Gabriele Kaftal | typed | d-osm-apartments-medium | 0 |
+| 1064 | historic | Margharita Kaftal geb. Meier | typed | d-osm-apartments-medium | 0 |
+| 1065 | historic | Hermann Kaftal | typed | d-osm-apartments-medium | 0 |
+| 1066 | historic | way/132694149 | generic | d-osm-residential-small |  |
+| 1080 | historic | Gabriele Kaftal | typed | d-osm-apartments-medium | 0 |
 | 1115 | historic | way/132646546 | generic | d-osm-residential-small |  |
-| 1148 | historic | Rosalie Arendt | missing |  |  |
-| 1199 | historic | Else Fanny Pels | missing |  |  |
-| 1204 | historic | Eduard Pulvermann | missing |  |  |
+| 1148 | historic | Rosalie Arendt | typed | d-osm-apartments-small | 0 |
+| 1199 | historic | Else Fanny Pels | typed | d-osm-apartments-small | 0 |
+| 1204 | historic | Eduard Pulvermann | typed | d-osm-apartments-small | 0 |
 | 1208 | historic | Franz Max Rappolt | typed | d-osm-house-small |  |
 | 1209 | historic | Fritz Rappolt | typed | d-osm-house-small |  |
 | 1210 | historic | Charlotte Rappolt geb. Ehrlich | typed | d-osm-house-small |  |
-| 1238 | historic | Friedrich Stern | missing |  |  |
-| 1239 | historic | Mathilde Stern geb. Grünebaum | missing |  |  |
-| 1240 | historic | Dr. Robert Bachmann | missing |  |  |
-| 1241 | historic | Nelly Juda | missing |  |  |
-| 1275 | historic | way/132694139 | missing |  |  |
-| 1297 | historic | Hertha Lindenberg geb. Caro | missing |  |  |
-| 1299 | historic | Hugo Heimann | missing |  |  |
-| 1340 | boathouse | way/132906178 | missing |  |  |
-| 1376 | historic | Anna Hertz geb. Seligmann | typed | d-osm-apartments-medium | 0 |
+| 1238 | historic | Friedrich Stern | typed | d-osm-apartments-small | 0 |
+| 1239 | historic | Mathilde Stern geb. Grünebaum | typed | d-osm-apartments-small | 0 |
+| 1240 | historic | Dr. Robert Bachmann | typed | d-osm-apartments-small | 0 |
+| 1241 | historic | Nelly Juda | typed | d-osm-apartments-small | 0 |
+| 1275 | historic | way/132694139 | generic | d-osm-residential-small |  |
+| 1297 | historic | Hertha Lindenberg geb. Caro | typed | d-osm-apartments-small |  |
+| 1299 | historic | Hugo Heimann | typed | d-osm-apartments-small |  |
+| 1340 | boathouse | way/132906178 | generic | d-osm-residential-small |  |
+| 1376 | historic | Anna Hertz geb. Seligmann | typed | d-osm-apartments-small | 0 |
 | 1383 | historic | way/61985159 | generic | d-osm-residential-small |  |
 | 1398 | historic | way/61964871 | generic | d-osm-residential-small |  |
 | 1406 | historic | way/61964855 | generic | d-osm-residential-small |  |
-| 1414 | historic | Walter Heinemann | missing |  |  |
-| 1436 | historic | Johanna Fränkel geb. Bleier | missing |  |  |
-| 1439 | historic | Charlotte Haas geb. Fürst | missing |  |  |
-| 1439 | historic | Ellen Haas | missing |  |  |
-| 1440 | historic | Pauline Fürst geb. Flaschner | missing |  |  |
-| 1446 | historic | Felix William Hess | missing |  |  |
+| 1414 | historic | Walter Heinemann | typed | d-osm-apartments-medium | 0 |
+| 1436 | historic | Johanna Fränkel geb. Bleier | typed | d-osm-apartments-medium | 0 |
+| 1439 | historic | Charlotte Haas geb. Fürst | typed | d-osm-apartments-medium | 0 |
+| 1439 | historic | Ellen Haas | typed | d-osm-apartments-medium | 0 |
+| 1440 | historic | Pauline Fürst geb. Flaschner | typed | d-osm-apartments-medium | 0 |
+| 1446 | historic | Felix William Hess | typed | d-osm-apartments-medium | 0 |
 | 1453 | historic | Moritz Nordheim | generic | d-osm-residential-small |  |
 | 1454 | historic | Clara Nordheim | generic | d-osm-residential-small |  |
-| 1455 | historic | Yvonne Mewes | missing |  |  |
+| 1455 | historic | Yvonne Mewes | generic | d-osm-residential-medium | 0 |
 | 1464 | historic | Elsbet Flora Götz | typed | d-osm-apartments-small | 0 |
 | 1469 | bridge | Streekbrücke | generic | c02-bridge-road-concrete |  |
 | 1470 | historic | Friederike Agnes Götz geb. Falk | typed | d-osm-apartments-small | 0 |
-| 1491 | historic | Daniel Münden | missing |  |  |
-| 1491 | historic | Gerhard Münden | missing |  |  |
-| 1492 | historic | Rike Martha Münden geb. Heymann | missing |  |  |
+| 1491 | historic | Daniel Münden | typed | d-osm-apartments-medium | 0 |
+| 1491 | historic | Gerhard Münden | typed | d-osm-apartments-medium | 0 |
+| 1492 | historic | Rike Martha Münden geb. Heymann | typed | d-osm-apartments-medium | 0 |
 | 1522 | historic | Anna Lehmann | typed | d-osm-apartments-small | 0 |
 | 1524 | historic | Clara Lehmann | typed | d-osm-apartments-small | 0 |
 | 1524 | historic | Dr. Berthold Jungmann | typed | d-osm-apartments-small | 0 |
-| 1541 | historic | Rosa Seidler geb. Blumenreich | missing |  |  |
-| 1542 | historic | Olga Joseph | missing |  |  |
+| 1541 | historic | Rosa Seidler geb. Blumenreich | typed | d-osm-house-small |  |
+| 1542 | historic | Olga Joseph | typed | d-osm-house-small |  |
 | 1543 | historic | way/61964933 | generic | d-osm-residential-small |  |
-| 1544 | historic | Paul Salomon | missing |  |  |
-| 1546 | historic | Lucie Salomon geb. Königswerther | missing |  |  |
-| 1548 | historic | Emil Wolff | missing |  |  |
-| 1564 | historic | Frieda Elias | missing |  |  |
-| 1573 | historic | Dr. Edgar Franck | typed | d-osm-house-medium | 0 |
+| 1544 | historic | Paul Salomon | typed | d-osm-house-small |  |
+| 1546 | historic | Lucie Salomon geb. Königswerther | typed | d-osm-house-small |  |
+| 1548 | historic | Emil Wolff | typed | d-osm-house-small |  |
+| 1564 | historic | Frieda Elias | typed | d-osm-apartments-small |  |
+| 1573 | historic | Dr. Edgar Franck | typed | d-osm-apartments-medium | 0 |
 | 1594 | historic | Walter Rosenberg | typed | d-osm-apartments-medium | 0 |
 | 1595 | historic | Ruth Rosenberg geb. Kayser | typed | d-osm-apartments-medium | 0 |
 | 1596 | historic | Evelyn Rosenberg | typed | d-osm-apartments-medium | 0 |
-| 1611 | historic | Hermine Hecht | missing |  |  |
-| 1612 | historic | Ernst Rudolf Reiss | missing |  |  |
-| 1612 | historic | Marie May Reiss geb. Lazarus | missing |  |  |
-| 1613 | historic | Elisabeth Lazarus geb. May | missing |  |  |
-| 1613 | historic | Ingeborg Reiss | missing |  |  |
-| 1626 | historic | Gerhard Markus Gottschalk | missing |  |  |
-| 1626 | historic | Kurt Gottschalk | missing |  |  |
-| 1626 | historic | Klaus Brodrecht | missing |  |  |
+| 1611 | historic | Hermine Hecht | typed | d-osm-apartments-small | 0 |
+| 1612 | historic | Ernst Rudolf Reiss | typed | d-osm-apartments-small | 0 |
+| 1612 | historic | Marie May Reiss geb. Lazarus | typed | d-osm-apartments-small | 0 |
+| 1613 | historic | Elisabeth Lazarus geb. May | typed | d-osm-apartments-small | 0 |
+| 1613 | historic | Ingeborg Reiss | typed | d-osm-apartments-small | 0 |
+| 1626 | historic | Gerhard Markus Gottschalk | typed | d-osm-house-small | 0 |
+| 1626 | historic | Kurt Gottschalk | typed | d-osm-house-small | 0 |
+| 1626 | historic | Klaus Brodrecht | typed | d-osm-house-small | 0 |
 | 1634 | historic | way/61964881 | generic | d-osm-residential-small |  |
-| 1653 | historic | Manfred Olschewitz | missing |  |  |
-| 1654 | historic | Charlotte Rosenbacher geb. Bendix | missing |  |  |
-| 1655 | historic | Brunhilde Olschewitz geb. Henner | missing |  |  |
-| 1669 | historic | Mathilde Ascher | missing |  |  |
+| 1653 | historic | Manfred Olschewitz | typed | d-osm-apartments-small | 0 |
+| 1654 | historic | Charlotte Rosenbacher geb. Bendix | typed | d-osm-apartments-small | 0 |
+| 1655 | historic | Brunhilde Olschewitz geb. Henner | typed | d-osm-apartments-small | 0 |
+| 1669 | historic | Mathilde Ascher | typed | d-osm-apartments-small | 0 |
 | 1724 | historic | Ferdinand Rosenstern | typed | d-osm-apartments-small | 0 |
 | 1725 | historic | Otto Edgar Rosenstern | typed | d-osm-apartments-small | 0 |
 | 1725 | historic | Elsa Rosenstern geb. Lewandowsky | typed | d-osm-apartments-small | 0 |
 | 1728 | historic | Hamburger Gedenktafel - György Ligeti | typed | d-osm-house-small |  |
-| 1729 | historic | Dr. John Rittmeister | missing |  |  |
-| 1731 | historic | Edith Singer | missing |  |  |
-| 1731 | historic | Katharina Cohn geb. Aufrecht | missing |  |  |
-| 1731 | historic | Katharine Tradelius geb. Lappe | missing |  |  |
+| 1729 | historic | Dr. John Rittmeister | typed | d-osm-apartments-medium | 0 |
+| 1731 | historic | Edith Singer | typed | d-osm-apartments-small | 0 |
+| 1731 | historic | Katharina Cohn geb. Aufrecht | typed | d-osm-apartments-small | 0 |
+| 1731 | historic | Katharine Tradelius geb. Lappe | typed | d-osm-apartments-small | 0 |
 | 1759 | historic | Johanna Rappolt | generic | d-osm-residential-small |  |
 | 1759 | historic | Paul Rappolt | generic | d-osm-residential-small |  |
 | 1770 | historic | Gisela Friedheim geb. Leimdörfer | generic | d-osm-residential-small |  |
 | 1770 | historic | Helene Weishut geb. van Osten | generic | d-osm-residential-small |  |
-| 1793 | historic | Rudolf Ladewig | missing |  |  |
-| 1793 | historic | Annemarie Ladewig | missing |  |  |
+| 1793 | historic | Rudolf Ladewig | typed | d-osm-apartments-small | 0 |
+| 1793 | historic | Annemarie Ladewig | typed | d-osm-apartments-small | 0 |
 | 1793 | historic | Heinemann David | generic | d-osm-residential-small |  |
 | 1794 | historic | Dora David geb. Rosenbaum | generic | d-osm-residential-small |  |
 | 1822 | historic | way/41376316 | generic | d-osm-residential-small |  |
-| 1829 | historic | Louise Hess geb. Mecklenburg | missing |  |  |
-| 1838 | historic | Elisabeth Rebecca Vogel geb.Wolf | missing |  |  |
-| 1854 | historic | Adolf Maass | missing |  |  |
-| 1855 | historic | Käthe Maass geb. Elsbach | missing |  |  |
-| 1878 | historic | Edith Stoppelmann geb. Koppel | missing |  |  |
-| 1879 | historic | Gerhard Stoppelmann | missing |  |  |
-| 1916 | historic | Paul Löwenthal | missing |  |  |
-| 1935 | historic | way/41377214 | missing |  |  |
+| 1829 | historic | Louise Hess geb. Mecklenburg | typed | d-osm-apartments-small | 0 |
+| 1838 | historic | Elisabeth Rebecca Vogel geb.Wolf | typed | d-osm-apartments-small | 0 |
+| 1854 | historic | Adolf Maass | typed | d-osm-apartments-small | 0 |
+| 1855 | historic | Käthe Maass geb. Elsbach | typed | d-osm-apartments-small | 0 |
+| 1878 | historic | Edith Stoppelmann geb. Koppel | typed | d-osm-apartments-small | 0 |
+| 1879 | historic | Gerhard Stoppelmann | typed | d-osm-apartments-small | 0 |
+| 1916 | historic | Paul Löwenthal | typed | d-osm-apartments-small | 0 |
+| 1935 | historic | way/41377214 | generic | d-osm-residential-small |  |
 | 1936 | historic | Max Bernstein | generic | d-osm-residential-small |  |
 | 1936 | historic | way/41376999 | generic | d-osm-residential-small |  |
 | 1954 | historic | Hagedorn-Gedenkstein | missing |  |  |
-| 1968 | historic | Ilka Feis geb. Hess | missing |  |  |
+| 1968 | historic | Ilka Feis geb. Hess | typed | d-osm-apartments-small | 0 |
 | 1970 | bridge | Krugkoppelbrücke | authored | r-123-krugkoppel-bridge |  |
-| 1988 | historic | Erna Simon | missing |  |  |
+| 1988 | historic | Erna Simon | typed | d-osm-apartments-medium | 0 |
 | 2041 | historic | Anna Maria Kugelmann geb. Wolff | missing |  |  |
 | 2041 | historic | Robert Kugelmann | missing |  |  |
 | 2042 | historic | Erwin Kugelmann | missing |  |  |
 | 2042 | historic | Maria von Platen-Hallermund geb. Kugelmann | missing |  |  |
 | 2088 | historic | Ivan Fontheim | missing |  |  |
 | 2088 | historic | Laura Mathilde Fontheim geb. Drucker | missing |  |  |
-| 2125 | historic | way/41791766 | missing |  |  |
-| 2149 | historic | Heinrich-Heine-Denkmal | missing |  |  |
-| 2287 | historic | Betty von der Heydt geb. Krim | missing |  |  |
-| 2287 | historic | Auguste Peine geb. Graf | missing |  |  |
-| 2287 | historic | Adolf Peine | missing |  |  |
-| 2289 | historic | Wally Simon geb. Peine | missing |  |  |
-| 2289 | historic | William Simon | missing |  |  |
-| 2364 | historic | way/41395996 | missing |  |  |
-| 2430 | historic | way/60948376 | missing |  |  |
-| 2430 | historic | way/60948388 | missing |  |  |
-| 2634 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | missing |  |  |
-| 2681 | historic | way/41413539 | missing |  |  |
-| 2719 | rowing-club | Ruder-Gesellschaft HANSA | missing |  |  |
-| 2744 | worship | Imam-Ali-Moschee | missing |  |  |
-| 2821 | historic | Wilhelm Sander | missing |  |  |
-| 2822 | historic | Max Nathan | missing |  |  |
-| 3045 | historic | Gästehaus des Senats | missing |  |  |
-| 3483 | historic | way/41457452 | missing |  |  |
-| 4152 | historic | Dr. Kurt Lisser | missing |  |  |
+| 2125 | historic | way/41791766 | generic | d-osm-residential-small |  |
+| 2149 | historic | Heinrich-Heine-Denkmal | generic | d-osm-residential-small |  |
+| 2287 | historic | Betty von der Heydt geb. Krim | typed | d-osm-apartments-medium | 0 |
+| 2287 | historic | Auguste Peine geb. Graf | typed | d-osm-apartments-medium | 0 |
+| 2287 | historic | Adolf Peine | typed | d-osm-apartments-medium | 0 |
+| 2289 | historic | Wally Simon geb. Peine | typed | d-osm-apartments-medium | 0 |
+| 2289 | historic | William Simon | typed | d-osm-apartments-medium | 0 |
+| 2364 | historic | way/41395996 | generic | d-osm-residential-small |  |
+| 2430 | historic | way/60948376 | generic | d-osm-residential-small |  |
+| 2430 | historic | way/60948388 | generic | d-osm-residential-small |  |
+| 2634 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | generic | d-osm-residential-small | 0 |
+| 2681 | historic | way/41413539 | generic | d-osm-residential-small |  |
+| 2719 | rowing-club | Ruder-Gesellschaft HANSA | generic | d-osm-residential-medium | 0 |
+| 2744 | worship | Imam-Ali-Moschee | typed | d-osm-church-small |  |
+| 2821 | historic | Wilhelm Sander | typed | d-osm-house-small | 0 |
+| 2822 | historic | Max Nathan | typed | d-osm-house-small | 0 |
+| 3045 | historic | Gästehaus des Senats | generic | d-osm-residential-small |  |
+| 3483 | historic | way/41457452 | generic | d-osm-residential-small |  |
+| 4152 | historic | Dr. Kurt Lisser | typed | d-osm-commercial-medium | 0 |
 | 4180 | historic | Regiments-Kriegerdenkmal 1870/71 des Infanterie-Regiments | missing |  |  |
 | 4180 | historic | Fontenay-Denkmal | missing |  |  |
 | 4979 | historic | Dr. Martin-Heinrich Corten | missing |  |  |
 | 4979 | historic | Franziska Corten geb. Schönfeld | missing |  |  |
 | 4979 | historic | Rosa Corten | missing |  |  |
-| 4979 | historic | Regina Teichner | missing |  |  |
+| 4979 | historic | Regina Teichner | typed | d-osm-apartments-small |  |
 | 4979 | historic | Dr. Max Abel | missing |  |  |
-| 4979 | rowing-club | Ruder-Club Favorite Hammonia | missing |  |  |
-| 4979 | rowing-club | Der Hamburger und Germania Ruder Club | missing |  |  |
+| 4979 | rowing-club | Ruder-Club Favorite Hammonia | typed | d-osm-residential-small | 0 |
+| 4979 | rowing-club | Der Hamburger und Germania Ruder Club | generic | d-osm-residential-small |  |
 
 ## 124 Hamburg - Fari 7500 Rev A
 
@@ -1726,17 +1721,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 0 | bridge | Sengelmannbrücke | generic | c02-bridge-road-concrete |  |
 | 48 | tall-building | way/175805408 | missing |  |  |
 | 622 | bridge | Traute-Lafrenz-Brücke | generic | c02-bridge-road-concrete |  |
-| 654 | historic | Hedwig Wohlwill geb. Dehn | missing |  |  |
-| 654 | historic | Dr. Heinrich Wohlwill | missing |  |  |
-| 685 | worship | Martin-Luther-Kirche | missing |  |  |
+| 654 | historic | Hedwig Wohlwill geb. Dehn | typed | d-osm-apartments-small | 0 |
+| 654 | historic | Dr. Heinrich Wohlwill | typed | d-osm-apartments-small | 0 |
+| 687 | worship | Martin-Luther-Kirche | missing |  |  |
 | 881 | historic | Wolfgang-Borchert-Siedlung | missing |  |  |
-| 1016 | historic | way/201925663 | missing |  |  |
+| 1016 | historic | way/201925663 | generic | d-osm-residential-small |  |
 | 1127 | historic | Feuer- und Rettungswache Alsterdorf | missing |  |  |
-| 1170 | historic | way/338165398 | missing |  |  |
-| 1205 | historic | way/338165368 | missing |  |  |
+| 1170 | historic | way/338165398 | generic | d-osm-residential-small |  |
+| 1205 | historic | way/338165368 | generic | d-osm-residential-small |  |
 | 1228 | bridge | Dammbrücke | generic | c02-bridge-road-concrete |  |
-| 1705 | rowing-club | Ruderverein Wandsbek | missing |  |  |
-| 1725 | rowing-club | Ruderverein Teichwiesen | missing |  |  |
+| 1705 | rowing-club | Ruderverein Wandsbek | generic | d-osm-house-small |  |
+| 1725 | rowing-club | Ruderverein Teichwiesen | generic | d-osm-house-small |  |
 | 1992 | bridge | Metzgerbrücke | generic | c02-bridge-road-concrete |  |
 | 2392 | historic | Samuel Rosenbaum | missing |  |  |
 | 2392 | historic | Nanette Rosenbaum geb. Wolf | missing |  |  |
@@ -1748,17 +1743,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 2534 | worship | Jehovas Zeugen | missing |  |  |
 | 2644 | bridge | Güterumgehungsbahn | typed | c04-bridge-rail-girder |  |
 | 2784 | historic | Erna Pauline Stadtaus geb. Worms | missing |  |  |
-| 2846 | historic | Ghost Bike | missing |  |  |
+| 2846 | historic | node/7720356034 | missing |  |  |
 | 2865 | bridge | Meenkbrücke | generic | c02-bridge-road-concrete |  |
 | 3038 | boathouse | Bootshaus Barmeier | missing |  |  |
 | 3212 | historic | Alfred Bielefeld | missing |  |  |
 | 3212 | historic | Helene Bielefeld geb. Cohn | missing |  |  |
-| 3220 | historic | Monopteros | missing |  |  |
+| 3220 | historic | Monopteros | generic | d-osm-residential-small |  |
 | 3373 | historic | Eva Petersen | missing |  |  |
 | 3374 | historic | Friedrich Gevert | missing |  |  |
 | 3462 | bridge | Fährhausbrücke | typed | c06-bridge-foot-suspension |  |
 | 3547 | bridge | Winterhuder Brücke | generic | c02-bridge-road-concrete |  |
-| 3587 | worship | St. Johannis Eppendorf | missing |  |  |
+| 3587 | worship | St. Johannis Eppendorf | typed | d-osm-church-small |  |
 | 3625 | historic | Eva Kahn geb. Lipschitz | missing |  |  |
 | 3625 | historic | Marie Kahn geb. Helbing | missing |  |  |
 | 3626 | historic | Ingrid Kahn | missing |  |  |
@@ -1767,7 +1762,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3728 | historic | Samuel-Heinicke-Denkmal | missing |  |  |
 | 3761 | historic | Dr. Ignatz Stern | missing |  |  |
 | 3763 | historic | Emmy Stern geb. Jacoby | missing |  |  |
-| 3801 | historic | way/132530634 | missing |  |  |
+| 3801 | historic | way/132530634 | generic | d-osm-residential-small |  |
 | 3823 | historic | Edith Schneeroff geb. Sisslé | missing |  |  |
 | 3824 | historic | Emma Guttmann geb. Stavenhagen | missing |  |  |
 | 3824 | historic | Dr. Leo Schneeroff | missing |  |  |
@@ -1781,8 +1776,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3877 | historic | Inge Hammerschlag | missing |  |  |
 | 3877 | historic | Moses Horenstein | missing |  |  |
 | 3877 | historic | Ellen Hammerschlag | missing |  |  |
-| 3908 | historic | Ilse Windesheim | missing |  |  |
-| 3910 | historic | Leonie Windesheim geb. Silberberg | missing |  |  |
+| 3908 | historic | Ilse Windesheim | typed | d-osm-apartments-small | 0 |
+| 3910 | historic | Leonie Windesheim geb. Silberberg | typed | d-osm-apartments-small | 0 |
 | 3952 | bridge | way/22766468 | typed | c04-bridge-rail-girder |  |
 | 4124 | historic | Frank Loew | missing |  |  |
 | 4124 | historic | Fritz Loew | missing |  |  |
@@ -1791,20 +1786,20 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4147 | historic | Emil Hammerschlag | missing |  |  |
 | 4147 | historic | Alice Hammerschlag geb. Wagner | missing |  |  |
 | 4178 | bridge | Goernebrücke | generic | c02-bridge-road-concrete |  |
-| 4221 | historic | Selma Baum geb. Guttmann | missing |  |  |
+| 4221 | historic | Selma Baum geb. Guttmann | typed | d-osm-house-small |  |
 | 4266 | historic | Hermann Feiner | missing |  |  |
 | 4296 | historic | Herbert Kaftal | missing |  |  |
 | 4298 | historic | Margharita Kaftal geb. Meier | missing |  |  |
 | 4299 | historic | Hermann Kaftal | missing |  |  |
 | 4300 | historic | way/132694149 | missing |  |  |
 | 4315 | historic | Gabriele Kaftal | missing |  |  |
-| 4350 | historic | way/132646546 | missing |  |  |
+| 4350 | historic | way/132646546 | generic | d-osm-residential-small |  |
 | 4382 | historic | Rosalie Arendt | missing |  |  |
 | 4433 | historic | Else Fanny Pels | missing |  |  |
 | 4439 | historic | Eduard Pulvermann | missing |  |  |
-| 4442 | historic | Franz Max Rappolt | missing |  |  |
-| 4444 | historic | Fritz Rappolt | missing |  |  |
-| 4445 | historic | Charlotte Rappolt geb. Ehrlich | missing |  |  |
+| 4442 | historic | Franz Max Rappolt | typed | d-osm-house-small |  |
+| 4444 | historic | Fritz Rappolt | typed | d-osm-house-small |  |
+| 4445 | historic | Charlotte Rappolt geb. Ehrlich | typed | d-osm-house-small |  |
 | 4472 | historic | Friedrich Stern | missing |  |  |
 | 4473 | historic | Mathilde Stern geb. Grünebaum | missing |  |  |
 | 4474 | historic | Dr. Robert Bachmann | missing |  |  |
@@ -1813,39 +1808,39 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4532 | historic | Hertha Lindenberg geb. Caro | missing |  |  |
 | 4533 | historic | Hugo Heimann | missing |  |  |
 | 4575 | boathouse | way/132906178 | missing |  |  |
-| 4610 | historic | Anna Hertz geb. Seligmann | missing |  |  |
-| 4618 | historic | way/61985159 | missing |  |  |
-| 4632 | historic | way/61964871 | missing |  |  |
-| 4640 | historic | way/61964855 | missing |  |  |
-| 4649 | historic | Walter Heinemann | missing |  |  |
+| 4610 | historic | Anna Hertz geb. Seligmann | typed | d-osm-apartments-small | 0 |
+| 4618 | historic | way/61985159 | generic | d-osm-residential-small |  |
+| 4632 | historic | way/61964871 | generic | d-osm-residential-small |  |
+| 4640 | historic | way/61964855 | generic | d-osm-residential-small |  |
+| 4649 | historic | Walter Heinemann | typed | d-osm-apartments-medium | 0 |
 | 4671 | historic | Johanna Fränkel geb. Bleier | missing |  |  |
 | 4673 | historic | Ellen Haas | missing |  |  |
 | 4674 | historic | Charlotte Haas geb. Fürst | missing |  |  |
 | 4674 | historic | Pauline Fürst geb. Flaschner | missing |  |  |
 | 4681 | historic | Felix William Hess | missing |  |  |
-| 4688 | historic | Clara Nordheim | missing |  |  |
-| 4688 | historic | Moritz Nordheim | missing |  |  |
+| 4688 | historic | Clara Nordheim | generic | d-osm-residential-small |  |
+| 4688 | historic | Moritz Nordheim | generic | d-osm-residential-small |  |
 | 4690 | historic | Yvonne Mewes | missing |  |  |
-| 4699 | historic | Elsbet Flora Götz | missing |  |  |
+| 4699 | historic | Elsbet Flora Götz | typed | d-osm-apartments-small | 0 |
 | 4704 | bridge | Streekbrücke | generic | c02-bridge-road-concrete |  |
-| 4705 | historic | Friederike Agnes Götz geb. Falk | missing |  |  |
+| 4705 | historic | Friederike Agnes Götz geb. Falk | typed | d-osm-apartments-small | 0 |
 | 4726 | historic | Rike Martha Münden geb. Heymann | missing |  |  |
 | 4726 | historic | Daniel Münden | missing |  |  |
 | 4726 | historic | Gerhard Münden | missing |  |  |
-| 4757 | historic | Anna Lehmann | missing |  |  |
-| 4759 | historic | Clara Lehmann | missing |  |  |
-| 4759 | historic | Dr. Berthold Jungmann | missing |  |  |
+| 4757 | historic | Anna Lehmann | typed | d-osm-apartments-small | 0 |
+| 4759 | historic | Clara Lehmann | typed | d-osm-apartments-small | 0 |
+| 4759 | historic | Dr. Berthold Jungmann | typed | d-osm-apartments-small | 0 |
 | 4776 | historic | Olga Joseph | missing |  |  |
 | 4776 | historic | Rosa Seidler geb. Blumenreich | missing |  |  |
-| 4777 | historic | way/61964933 | missing |  |  |
+| 4777 | historic | way/61964933 | generic | d-osm-residential-small |  |
 | 4779 | historic | Paul Salomon | missing |  |  |
 | 4781 | historic | Lucie Salomon geb. Königswerther | missing |  |  |
 | 4782 | historic | Emil Wolff | missing |  |  |
 | 4798 | historic | Frieda Elias | missing |  |  |
-| 4808 | historic | Dr. Edgar Franck | missing |  |  |
-| 4829 | historic | Walter Rosenberg | missing |  |  |
-| 4830 | historic | Ruth Rosenberg geb. Kayser | missing |  |  |
-| 4831 | historic | Evelyn Rosenberg | missing |  |  |
+| 4808 | historic | Dr. Edgar Franck | typed | d-osm-apartments-medium | 0 |
+| 4829 | historic | Walter Rosenberg | typed | d-osm-apartments-medium | 0 |
+| 4830 | historic | Ruth Rosenberg geb. Kayser | typed | d-osm-apartments-medium | 0 |
+| 4831 | historic | Evelyn Rosenberg | typed | d-osm-apartments-medium | 0 |
 | 4846 | historic | Hermine Hecht | missing |  |  |
 | 4847 | historic | Ernst Rudolf Reiss | missing |  |  |
 | 4847 | historic | Marie May Reiss geb. Lazarus | missing |  |  |
@@ -1854,28 +1849,28 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4861 | historic | Gerhard Markus Gottschalk | missing |  |  |
 | 4861 | historic | Kurt Gottschalk | missing |  |  |
 | 4861 | historic | Klaus Brodrecht | missing |  |  |
-| 4869 | historic | way/61964881 | missing |  |  |
+| 4869 | historic | way/61964881 | generic | d-osm-residential-small |  |
 | 4888 | historic | Manfred Olschewitz | missing |  |  |
 | 4889 | historic | Brunhilde Olschewitz geb. Henner | missing |  |  |
 | 4889 | historic | Charlotte Rosenbacher geb. Bendix | missing |  |  |
 | 4903 | historic | Mathilde Ascher | missing |  |  |
-| 4959 | historic | Ferdinand Rosenstern | missing |  |  |
-| 4959 | historic | Otto Edgar Rosenstern | missing |  |  |
-| 4960 | historic | Elsa Rosenstern geb. Lewandowsky | missing |  |  |
-| 4963 | historic | Hamburger Gedenktafel - György Ligeti | missing |  |  |
-| 4964 | historic | Dr. John Rittmeister | missing |  |  |
+| 4959 | historic | Ferdinand Rosenstern | typed | d-osm-apartments-small | 0 |
+| 4959 | historic | Otto Edgar Rosenstern | typed | d-osm-apartments-small | 0 |
+| 4960 | historic | Elsa Rosenstern geb. Lewandowsky | typed | d-osm-apartments-small | 0 |
+| 4963 | historic | Hamburger Gedenktafel - György Ligeti | typed | d-osm-house-small |  |
+| 4964 | historic | Dr. John Rittmeister | generic | d-osm-residential-small |  |
 | 4965 | historic | Katharina Cohn geb. Aufrecht | missing |  |  |
 | 4966 | historic | Edith Singer | missing |  |  |
 | 4966 | historic | Katharine Tradelius geb. Lappe | missing |  |  |
-| 4993 | historic | Johanna Rappolt | missing |  |  |
-| 4993 | historic | Paul Rappolt | missing |  |  |
-| 5004 | historic | Helene Weishut geb. van Osten | missing |  |  |
-| 5005 | historic | Gisela Friedheim geb. Leimdörfer | missing |  |  |
+| 4993 | historic | Johanna Rappolt | generic | d-osm-residential-small |  |
+| 4993 | historic | Paul Rappolt | generic | d-osm-residential-small |  |
+| 5004 | historic | Helene Weishut geb. van Osten | generic | d-osm-residential-small |  |
+| 5005 | historic | Gisela Friedheim geb. Leimdörfer | generic | d-osm-residential-small |  |
 | 5027 | historic | Rudolf Ladewig | missing |  |  |
 | 5027 | historic | Annemarie Ladewig | missing |  |  |
-| 5027 | historic | Heinemann David | missing |  |  |
-| 5028 | historic | Dora David geb. Rosenbaum | missing |  |  |
-| 5057 | historic | way/41376316 | missing |  |  |
+| 5027 | historic | Heinemann David | generic | d-osm-residential-small |  |
+| 5028 | historic | Dora David geb. Rosenbaum | generic | d-osm-residential-small |  |
+| 5057 | historic | way/41376316 | generic | d-osm-residential-small |  |
 | 5064 | historic | Louise Hess geb. Mecklenburg | missing |  |  |
 | 5073 | historic | Elisabeth Rebecca Vogel geb.Wolf | missing |  |  |
 | 5088 | historic | Adolf Maass | missing |  |  |
@@ -1883,9 +1878,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 5112 | historic | Edith Stoppelmann geb. Koppel | missing |  |  |
 | 5113 | historic | Gerhard Stoppelmann | missing |  |  |
 | 5150 | historic | Paul Löwenthal | missing |  |  |
-| 5170 | historic | Max Bernstein | missing |  |  |
-| 5170 | historic | way/41376999 | missing |  |  |
+| 5170 | historic | Max Bernstein | generic | d-osm-residential-small |  |
 | 5170 | historic | way/41377214 | missing |  |  |
+| 5170 | historic | way/41376999 | generic | d-osm-residential-small |  |
 | 5188 | historic | Hagedorn-Gedenkstein | missing |  |  |
 | 5202 | historic | Ilka Feis geb. Hess | missing |  |  |
 | 5205 | bridge | Krugkoppelbrücke | authored | r-123-krugkoppel-bridge |  |
@@ -1903,12 +1898,12 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 5522 | historic | Adolf Peine | missing |  |  |
 | 5523 | historic | Wally Simon geb. Peine | missing |  |  |
 | 5524 | historic | William Simon | missing |  |  |
-| 5598 | historic | way/41395996 | missing |  |  |
+| 5598 | historic | way/41395996 | generic | d-osm-residential-small |  |
 | 5664 | historic | way/60948376 | missing |  |  |
 | 5665 | historic | way/60948388 | missing |  |  |
-| 5869 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | missing |  |  |
+| 5869 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | generic | d-osm-residential-small | 0 |
 | 5915 | historic | way/41413539 | missing |  |  |
-| 5954 | rowing-club | Ruder-Gesellschaft HANSA | missing |  |  |
+| 5954 | rowing-club | Ruder-Gesellschaft HANSA | generic | d-osm-residential-medium | 0 |
 | 5978 | worship | Imam-Ali-Moschee | missing |  |  |
 | 6056 | historic | Wilhelm Sander | missing |  |  |
 | 6056 | historic | Max Nathan | missing |  |  |
@@ -1922,8 +1917,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 8213 | historic | Rosa Corten | missing |  |  |
 | 8213 | historic | Regina Teichner | missing |  |  |
 | 8213 | historic | Dr. Max Abel | missing |  |  |
-| 8213 | rowing-club | Ruder-Club Favorite Hammonia | missing |  |  |
-| 8213 | rowing-club | Der Hamburger und Germania Ruder Club | missing |  |  |
+| 8213 | rowing-club | Ruder-Club Favorite Hammonia | typed | d-osm-residential-small | 0 |
+| 8213 | rowing-club | Der Hamburger und Germania Ruder Club | generic | d-osm-residential-small |  |
 
 ## 125 Cambridge - Head of the Q
 
@@ -1947,14 +1942,14 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | rowing-club | RV Alphen | missing |  |  |
-| 2155 | worship | Aarkerk | missing |  |  |
+| 2155 | worship | Aarkerk | generic | d-osm-residential-small |  |
 | 2213 | bridge | Kerkweg | typed | c05-bridge-bascule |  |
 | 4641 | bridge | Schilkerweg | typed | c05-bridge-bascule |  |
 | 6107 | bridge | Oude Nieuwveenseweg | typed | c05-bridge-bascule |  |
 | 11355 | tower | node/599655604 | missing |  |  |
 | 12779 | tower | node/599519610 | missing |  |  |
 | 12786 | tower | node/599519611 | missing |  |  |
-| 13199 | tower | node/599519609 | missing |  |  |
+| 13199 | tower | node/599519609 | generic | d-osm-residential-small |  |
 
 ## 141 House of Wines
 
@@ -2048,13 +2043,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 316 | tower | node/1503357053 | missing |  |  |
 | 845 | tower | node/1503357050 | missing |  |  |
 | 1016 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
-| 2328 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+| 2328 | bridge | Lonnekerbrug | authored | r-147-twentekanaal-bowstring-bridge |  |
 
 ## 147 Thyro Andersom
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1533 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+| 1533 | bridge | Lonnekerbrug | authored | r-147-twentekanaal-bowstring-bridge |  |
 | 2846 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
 | 3016 | tower | node/1503357050 | missing |  |  |
 | 3546 | tower | node/1503357053 | missing |  |  |
@@ -2064,6 +2059,12 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 27 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
+
+## 150 Thyro Oefenbaantje
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 203 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
 
 ## 153 CharlesSkiff - Rev 4
 
@@ -2229,60 +2230,63 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 92 | attraction | Spanish an Bower batteries | missing |  |  |
-| 120 | attraction | Duke of York's Battery | missing |  |  |
-| 145 | attraction | French Prison | missing |  |  |
-| 154 | attraction | White Tower Crag | missing |  |  |
-| 175 | historic | Dumbarton Castle | missing |  |  |
-| 177 | attraction | Duke of Argyll's Battery | missing |  |  |
-| 211 | attraction | Portcullies Arch | missing |  |  |
-| 225 | attraction | Prince of Wales Battery | missing |  |  |
-| 273 | historic | 9th Battalion (The Dunbartonshire) Argyll and Sutherland Highlanders WW1 Memorial | missing |  |  |
-| 276 | attraction | King George's Battery | missing |  |  |
-| 278 | attraction | Spur Battery | missing |  |  |
-| 281 | attraction | Crane bastion | missing |  |  |
-| 1879 | historic | Crannog | missing |  |  |
-| 4107 | historic | Crannog | missing |  |  |
-| 5005 | historic | Blantyre Monument | missing |  |  |
-| 5486 | worship | Bishopton Parish Church | missing |  |  |
-| 7046 | worship | St John Boscos Church | missing |  |  |
-| 7887 | worship | Erskine Parish Church | missing |  |  |
-| 11114 | historic | The Flying Phantom | missing |  |  |
-| 11484 | tower | Blythswood Beacon | missing |  |  |
-| 12070 | bridge | Renfrew-Yoker Bridge | generic | c02-bridge-road-concrete |  |
-| 12764 | historic | Monument Showing Engines of Paddle Steamer Clyde | missing |  |  |
-| 14042 | worship | Masjid Umar | missing |  |  |
-| 15878 | worship | St Paul's RC Church | missing |  |  |
-| 16054 | worship | The Salvation Army - Glasgow West | missing |  |  |
-| 16245 | tall-building | way/193767028 | missing |  |  |
-| 16445 | tower | way/1379424898 | missing |  |  |
-| 17726 | worship | St Anthony's RC Church | missing |  |  |
-| 17737 | historic | Govan Stone 3 | missing |  |  |
-| 17737 | historic | Govan Stone 4 | missing |  |  |
-| 17738 | historic | Govan Stone 2 | missing |  |  |
-| 17739 | historic | Govan Stone 5 | missing |  |  |
-| 17739 | historic | Govan Stone 6 | missing |  |  |
-| 17747 | worship | Govan Old Parish Church | missing |  |  |
-| 17791 | historic | War Memorial | missing |  |  |
-| 17823 | historic | Sir William Pearce | missing |  |  |
-| 17926 | historic | John Aiken Memorial Fountain | missing |  |  |
-| 17953 | historic | node/13988067500 | missing |  |  |
-| 17958 | bridge | Govan-Partick Bridge | typed | c06-bridge-foot-suspension |  |
-| 17960 | historic | Mary Barbour Statue | missing |  |  |
-| 17975 | worship | Govan & Linthouse Parish Church | missing |  |  |
-| 18051 | historic | Glenlee | missing |  |  |
-| 18775 | attraction | The Clydeside Distillery | missing |  |  |
-| 18959 | tower | Glasgow Tower | missing |  |  |
-| 18991 | attraction | node/13261744124 | missing |  |  |
-| 19160 | historic | node/13176762225 | missing |  |  |
-| 19167 | bridge | Millennium Bridge | typed | c06-bridge-foot-suspension |  |
-| 19171 | historic | node/13176762224 | missing |  |  |
-| 19262 | tall-building | Crowne Plaza Hotel | missing |  |  |
-| 19372 | bridge | bell_bridge | generic | c02-bridge-road-concrete |  |
-| 19399 | tall-building | SEC Armadillo | missing |  |  |
-| 19649 | tall-building | QE3 | missing |  |  |
-| 19649 | tall-building | Courtyard by Marriott Glasgow SEC | missing |  |  |
-| 19649 | historic | Finnieston Crane | missing |  |  |
+| 52 | attraction | Prince of Wales Battery | generic | d-osm-residential-small |  |
+| 55 | attraction | Duke of Argyll's Battery | missing |  |  |
+| 58 | attraction | Crane bastion | missing |  |  |
+| 61 | attraction | French Prison | generic | d-osm-residential-small |  |
+| 64 | attraction | Portcullies Arch | generic | d-osm-residential-small |  |
+| 64 | attraction | King George's Battery | typed | d-osm-residential-small | 0 |
+| 64 | attraction | Duke of York's Battery | generic | d-osm-residential-small |  |
+| 70 | historic | Dumbarton Castle | missing |  |  |
+| 73 | attraction | White Tower Crag | missing |  |  |
+| 143 | historic | 9th Battalion (The Dunbartonshire) Argyll and Sutherland Highlanders WW1 Memorial | typed | d-osm-residential-small | 0 |
+| 151 | attraction | Spur Battery | typed | d-osm-residential-small | 0 |
+| 155 | attraction | Spanish an Bower batteries | missing |  |  |
+| 2999 | historic | Crannog | missing |  |  |
+| 5233 | historic | Henry Bell Monument | generic | d-osm-residential-small |  |
+| 6071 | historic | node/9469558403 | missing |  |  |
+| 6141 | historic | node/9469558402 | missing |  |  |
+| 6192 | historic | node/9469558404 | missing |  |  |
+| 6202 | historic | node/9469558405 | typed | d-osm-apartments-small |  |
+| 7109 | historic | Erskine crannog | missing |  |  |
+| 7354 | historic | Antonine Wall | typed | d-osm-industrial-small |  |
+| 8037 | bridge | way/216151933 | generic | c09-bridge-suspension-road |  |
+| 8482 | historic | Crannog | missing |  |  |
+| 8844 | historic | way/931146014 | missing |  |  |
+| 11080 | historic | The Lancastria Memorial | generic | d-osm-residential-small |  |
+| 12391 | attraction | Titan Crane | typed | d-osm-residential-large | 0 |
+| 12772 | historic | The Flying Phantom | missing |  |  |
+| 13206 | tower | Blythswood Beacon | missing |  |  |
+| 13786 | bridge | Renfrew-Yoker Bridge | generic | c02-bridge-road-concrete |  |
+| 14497 | historic | Monument Showing Engines of Paddle Steamer Clyde | generic | d-osm-residential-small |  |
+| 15574 | tall-building | GRID Braehead | generic | d-osm-residential-large | 0 |
+| 19567 | worship | St Anthony's RC Church | typed | d-osm-church-small |  |
+| 19578 | historic | Govan Stone 4 | typed | d-osm-church-small |  |
+| 19579 | historic | Govan Stone 2 | typed | d-osm-church-small |  |
+| 19579 | historic | Govan Stone 3 | typed | d-osm-church-small |  |
+| 19580 | historic | Govan Stone 6 | typed | d-osm-church-small |  |
+| 19581 | historic | Govan Stone 5 | typed | d-osm-church-small |  |
+| 19588 | worship | Govan Old Parish Church | typed | d-osm-church-small |  |
+| 19632 | historic | War Memorial | generic | d-osm-residential-small |  |
+| 19664 | historic | Sir William Pearce | typed | d-osm-apartments-medium | 0 |
+| 19767 | historic | John Aiken Memorial Fountain | generic | d-osm-residential-small |  |
+| 19792 | historic | Mary Barbour Statue | generic | d-osm-residential-small |  |
+| 19792 | historic | node/13988067500 | generic | d-osm-residential-small | 0.3 |
+| 19798 | bridge | Govan-Partick Bridge | typed | c06-bridge-foot-suspension |  |
+| 19804 | worship | Govan & Linthouse Parish Church | generic | d-osm-residential-small |  |
+| 19893 | historic | Glenlee | generic | d-osm-residential-small |  |
+| 20593 | attraction | The Clydeside Distillery | typed | d-osm-commercial-small |  |
+| 20810 | tower | Glasgow Tower | generic | d-osm-residential-large | 49 |
+| 20841 | attraction | node/13261744124 | generic | d-osm-residential-small | 0.3 |
+| 21022 | historic | node/13176762224 | missing |  |  |
+| 21022 | historic | node/13176762225 | missing |  |  |
+| 21024 | bridge | Millennium Bridge | typed | c06-bridge-foot-suspension |  |
+| 21128 | tall-building | Crowne Plaza Hotel | typed | d-osm-residential-large | 0 |
+| 21231 | bridge | bell_bridge | generic | c02-bridge-road-concrete |  |
+| 21269 | tall-building | SEC Armadillo | typed | d-osm-residential-large | 0 |
+| 21509 | tall-building | QE3 | typed | d-osm-apartments-large | 0 |
+| 21509 | tall-building | Courtyard by Marriott Glasgow SEC | typed | d-osm-residential-large | 0 |
+| 21509 | historic | Finnieston Crane | typed | d-osm-industrial-small |  |
 
 ## 184 Seekonk R HOTS Course
 
@@ -2475,7 +2479,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 5 | attraction | Dynamite Express | missing |  |  |
 | 23 | attraction | Jungle River | generic | d-osm-residential-small |  |
-| 31 | attraction | Grand Prix | missing |  |  |
+| 31 | attraction | Grand Prix | generic | d-osm-residential-small |  |
 | 33 | attraction | Monorail | missing |  |  |
 | 45 | attraction | Zweefmolen | missing |  |  |
 | 53 | attraction | CineMagic 5D | missing |  |  |
@@ -2512,20 +2516,20 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 0 | attraction | Venture River | missing |  |  |
+| 0 | attraction | Venture River | generic | d-osm-residential-small |  |
 | 497 | tower | node/1503357053 | missing |  |  |
 | 1026 | tower | node/1503357050 | missing |  |  |
 | 1197 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
-| 2509 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+| 2509 | bridge | Lonnekerbrug | authored | r-147-twentekanaal-bowstring-bridge |  |
 
 ## 209 Skiffhead
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 357 | historic | way/278365633 | missing |  |  |
+| 357 | historic | way/278365633 | generic | d-osm-residential-small |  |
 | 683 | historic | Wester-Amstel | missing |  |  |
 | 1216 | historic | way/1495453944 | missing |  |  |
-| 2275 | attraction | Rembrandt Hoeve | missing |  |  |
+| 2275 | attraction | Rembrandt Hoeve | typed | d-osm-apartments-small |  |
 | 3635 | historic | Monument Rozenoord | missing |  |  |
 | 3965 | historic | way/277316780 | missing |  |  |
 | 4096 | bridge | Zuidelijke Ringspoorbaan | typed | c04-bridge-rail-girder |  |
@@ -2533,8 +2537,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4130 | historic | Rozenoord | missing |  |  |
 | 4585 | historic | Manfred Langer | missing |  |  |
 | 4825 | rowing-club | Roeivereniging Willem III | missing |  |  |
-| 4882 | rowing-club | Roeivereniging Skøll | missing |  |  |
-| 4953 | rowing-club | Roeivereniging Poseidon | missing |  |  |
+| 4882 | rowing-club | Roeivereniging Skøll | typed | d-osm-residential-medium | 0 |
+| 4953 | rowing-club | Roeivereniging Poseidon | typed | d-osm-residential-small | 0 |
 | 5123 | bridge | Utrechtsebrug | generic | c02-bridge-road-concrete |  |
 | 5160 | tall-building | way/279859683 | missing |  |  |
 | 5210 | historic | Martin Luther King | missing |  |  |
@@ -2560,9 +2564,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 6003 | tower | node/599590626 | missing |  |  |
 | 6200 | bridge | Berlagebrug | typed | c04-bridge-rail-girder |  |
 | 6244 | rowing-club | Roeicentrum Berlagebrug | missing |  |  |
-| 6247 | boathouse | way/976907379 | missing |  |  |
-| 6335 | rowing-club | ASR Nereus | missing |  |  |
-| 6342 | rowing-club | A.S.R. Nereus | missing |  |  |
+| 6247 | boathouse | way/976907379 | generic | d-osm-residential-small |  |
+| 6335 | rowing-club | ASR Nereus | typed | d-osm-residential-medium | 0.1 |
+| 6342 | rowing-club | A.S.R. Nereus | typed | d-osm-residential-medium | 0.1 |
 | 6597 | historic | 66 van Egters | missing |  |  |
 | 6689 | tall-building | Wibautveste | missing |  |  |
 | 6716 | tall-building | way/278086453 | missing |  |  |
@@ -2573,8 +2577,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 6991 | tower | node/599590665 | missing |  |  |
 | 6991 | tower | node/599590705 | missing |  |  |
 | 6991 | tower | node/599590706 | missing |  |  |
-| 6991 | rowing-club | Roeivereniging De Hoop | missing |  |  |
 | 6991 | worship | Arrahman | missing |  |  |
+| 6991 | rowing-club | Roeivereniging De Hoop | typed | d-osm-residential-medium | 0 |
 
 ## 210 Avon Head Long - Avon Head - Long
 
@@ -2629,7 +2633,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1036 | historic | Tankkering | missing |  |  |
+| 1061 | historic | Tankkering | missing |  |  |
 
 ## 217 Seekonk R TOTS II Cour - Seekonk R - TOTS II Course
 
@@ -2696,10 +2700,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
-| 0 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
 | 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
-| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
 | 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 0 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
 | 14 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
 | 185 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
 | 220 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
@@ -2740,30 +2744,29 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 71 | rowing-club | College Club Seattle | generic | d-osm-residential-small |  |
-| 341 | historic | MV Skansonia | generic | d-osm-residential-small |  |
-| 386 | bridge | Ship Canal Bridge | generic | c09-bridge-suspension-road |  |
-| 523 | bridge | Ship Canal Bridge | typed | c03-bridge-truss-steel |  |
-| 585 | rowing-club | George Pocock Memorial Rowing Center | generic | d-osm-residential-small |  |
-| 591 | boathouse | George Pocock Memorial Rowing Center | generic | d-osm-residential-medium | 0 |
-| 621 | tower | way/1306030748 | generic | d-osm-residential-small |  |
-| 644 | bridge | University Bridge | generic | c02-bridge-road-concrete |  |
-| 688 | boathouse | way/615156114 | generic | d-osm-residential-small | 0.3 |
-| 710 | boathouse | way/615156118 | generic | d-osm-residential-small | 0.3 |
-| 723 | boathouse | way/615156117 | generic | d-osm-residential-small | 0.3 |
-| 755 | boathouse | way/615156112 | generic | d-osm-residential-small |  |
-| 794 | boathouse | way/1019086555 | generic | d-osm-residential-small | 0.3 |
-| 801 | boathouse | way/615156110 | generic | d-osm-residential-small | 0.3 |
-| 831 | boathouse | way/1019086553 | generic | d-osm-residential-small | 0.3 |
-| 1187 | boathouse | way/615156126 | generic | d-osm-residential-small |  |
-| 1670 | historic | node/12066217925 | typed | d-osm-residential-medium | 0 |
-| 1765 | historic | way/1302852423 | missing |  |  |
-| 1948 | historic | Montlake Cut | missing |  |  |
-| 1958 | historic | way/1302852422 | typed | d-osm-house-small |  |
-| 2006 | tower | way/1042661239 | typed | d-osm-residential-medium | 0 |
-| 2015 | bridge | Montlake Bridge | typed | c05-bridge-bascule |  |
-| 2025 | tower | way/696555500 | typed | d-osm-residential-medium | 0 |
-| 2356 | historic | Canoe House | generic | d-osm-residential-small |  |
+| 0 | rowing-club | College Club Seattle | generic | d-osm-residential-small |  |
+| 385 | historic | MV Skansonia | generic | d-osm-residential-small |  |
+| 654 | rowing-club | George Pocock Memorial Rowing Center | generic | d-osm-residential-small |  |
+| 655 | boathouse | George Pocock Memorial Rowing Center | generic | d-osm-residential-medium | 0 |
+| 707 | bridge | Ship Canal Bridge | typed | c03-bridge-truss-steel |  |
+| 814 | tower | way/1306030748 | generic | d-osm-residential-small |  |
+| 825 | bridge | Eastlake Avenue Northeast | typed | c05-bridge-bascule |  |
+| 894 | boathouse | way/615156114 | generic | d-osm-residential-small | 0.3 |
+| 910 | boathouse | way/615156118 | generic | d-osm-residential-small | 0.3 |
+| 927 | boathouse | way/615156117 | generic | d-osm-residential-small | 0.3 |
+| 953 | boathouse | way/615156112 | generic | d-osm-residential-small |  |
+| 993 | boathouse | way/1019086555 | generic | d-osm-residential-small | 0.3 |
+| 1002 | boathouse | way/615156110 | generic | d-osm-residential-small | 0.3 |
+| 1023 | boathouse | way/1019086553 | generic | d-osm-residential-small | 0.3 |
+| 1370 | boathouse | way/615156126 | generic | d-osm-residential-small |  |
+| 1883 | historic | node/12066217925 | typed | d-osm-residential-medium | 0 |
+| 1964 | historic | way/1302852423 | missing |  |  |
+| 2149 | historic | Montlake Cut | missing |  |  |
+| 2162 | historic | way/1302852422 | typed | d-osm-house-small |  |
+| 2207 | tower | way/1042661239 | typed | d-osm-residential-medium | 0 |
+| 2217 | bridge | Montlake Bridge | typed | c05-bridge-bascule |  |
+| 2230 | tower | way/696555500 | typed | d-osm-residential-medium | 0 |
+| 2557 | historic | Canoe House | generic | d-osm-residential-small |  |
 
 ## 238 Tiber Upstream - Tail of the Lake
 
@@ -2863,7 +2866,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4173 | tower | node/599545917 | missing |  |  |
 | 5000 | tower | node/599632949 | missing |  |  |
 | 5000 | tall-building | De Rietsangh | missing |  |  |
-| 5008 | historic | De Salamander | missing |  |  |
+| 5008 | historic | De Salamander | generic | d-osm-residential-medium | 0 |
 | 5013 | historic | Anker monument | missing |  |  |
 
 ## 259 Oakland Estuary - Head of the Estuary
@@ -2922,38 +2925,38 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 494 | worship | South Nottingham Christadelphians | missing |  |  |
+| 494 | worship | South Nottingham Christadelphians | generic | d-osm-residential-small |  |
 | 590 | bridge | Clifton Bridge | generic | c02-bridge-road-concrete |  |
-| 1757 | historic | way/253674406 | missing |  |  |
-| 1759 | historic | way/1451717376 | missing |  |  |
+| 1757 | historic | way/253674406 | generic | d-osm-house-small |  |
+| 1759 | historic | way/1451717376 | generic | d-osm-residential-small |  |
 | 1830 | worship | St Wilfrid's Church | generic | d-osm-residential-small |  |
 | 2356 | bridge | NET Line 2 | typed | c04-bridge-rail-girder |  |
 | 2387 | historic | Sir Robert Juckes Clifton | generic | d-osm-residential-small |  |
 | 3767 | bridge | Wilford Suspension Bridge | typed | c09-bridge-suspension-road |  |
 | 3794 | historic | Nottingham and Nottinghamshire Victoria Cross Memorial | missing |  |  |
-| 3795 | historic | Holocaust Memorial | missing |  |  |
-| 3808 | historic | Nottinghamshire WWI Centenary Memorial | missing |  |  |
-| 3889 | historic | node/2950707860 | missing |  |  |
-| 3890 | historic | node/2950707859 | missing |  |  |
-| 3893 | historic | Marshall Foch's Tribute to the Sherwood Foresters | missing |  |  |
-| 3893 | historic | Memorial Arch | missing |  |  |
+| 3795 | historic | Holocaust Memorial | generic | d-osm-residential-small |  |
+| 3808 | historic | Nottinghamshire WWI Centenary Memorial | generic | d-osm-residential-small |  |
+| 3889 | historic | node/2950707860 | generic | d-osm-residential-small |  |
+| 3890 | historic | node/2950707859 | generic | d-osm-residential-small |  |
+| 3893 | historic | Marshall Foch's Tribute to the Sherwood Foresters | generic | d-osm-residential-small |  |
+| 3893 | historic | Memorial Arch | generic | d-osm-residential-small |  |
 | 3895 | historic | Queen Victoria | missing |  |  |
-| 3895 | historic | Sherwood Foresters | missing |  |  |
-| 3896 | historic | Charles Vickers | missing |  |  |
-| 3898 | historic | Samuel Harvey | missing |  |  |
-| 3899 | historic | node/2950707857 | missing |  |  |
-| 3899 | historic | William Hackett | missing |  |  |
-| 3900 | historic | Albert Ball | missing |  |  |
-| 3901 | historic | node/2950707858 | missing |  |  |
-| 3901 | historic | node/12688085469 | missing |  |  |
-| 4311 | tower | node/8235775775 | missing |  |  |
+| 3895 | historic | Sherwood Foresters | generic | d-osm-residential-small |  |
+| 3896 | historic | Charles Vickers | generic | d-osm-residential-small |  |
+| 3898 | historic | Samuel Harvey | generic | d-osm-residential-small |  |
+| 3899 | historic | node/2950707857 | generic | d-osm-residential-small |  |
+| 3899 | historic | William Hackett | generic | d-osm-residential-small |  |
+| 3900 | historic | Albert Ball | generic | d-osm-residential-small |  |
+| 3901 | historic | node/2950707858 | generic | d-osm-residential-small |  |
+| 3901 | historic | node/12688085469 | generic | d-osm-residential-small |  |
+| 4311 | tower | node/8235775775 | generic | d-osm-residential-small |  |
 | 4345 | tower | node/8235775774 | missing |  |  |
 | 4372 | historic | The Rowing Clubs' Great War Memorial | generic | d-osm-residential-small |  |
-| 4374 | historic | Edgar Purnell Hooley | missing |  |  |
+| 4374 | historic | Edgar Purnell Hooley | generic | d-osm-residential-small |  |
 | 4377 | bridge | Trent Bridge | generic | c02-bridge-road-concrete |  |
 | 4480 | rowing-club | Nottingham & Union Rowing Club | generic | d-osm-residential-small |  |
-| 4505 | rowing-club | Nottingham Boat Club | missing |  |  |
-| 4520 | rowing-club | Nottingham & Union Rowing Club Training Centre | missing |  |  |
+| 4505 | rowing-club | Nottingham Boat Club | generic | d-osm-residential-small |  |
+| 4520 | rowing-club | Nottingham & Union Rowing Club Training Centre | generic | d-osm-residential-small |  |
 | 4528 | historic | Peter Eric West | generic | d-osm-residential-small |  |
 | 4530 | historic | WWII Memorial to members of Nottingham Britannia Rowing Club | generic | d-osm-residential-small |  |
 | 4535 | rowing-club | Nottingham Britannia Rowing Club | generic | d-osm-residential-small |  |
@@ -2987,7 +2990,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Anker monument | missing |  |  |
-| 0 | historic | De Salamander | missing |  |  |
+| 0 | historic | De Salamander | generic | d-osm-residential-medium | 0 |
 | 12 | tower | node/599632949 | missing |  |  |
 | 12 | tall-building | De Rietsangh | missing |  |  |
 | 826 | tower | node/599545917 | missing |  |  |
@@ -3000,7 +3003,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 822 | tower | node/9760011205 | missing |  |  |
 | 1576 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
-| 3884 | tower | node/599513157 | missing |  |  |
+| 3884 | tower | node/599513157 | typed | d-osm-apartments-small |  |
 | 4007 | rowing-club | Roeivereniging Rijnland | missing |  |  |
 
 ## 265 Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km
@@ -3009,18 +3012,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 822 | tower | node/9760011205 | missing |  |  |
 | 1576 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
-| 3884 | tower | node/599513157 | missing |  |  |
+| 3884 | tower | node/599513157 | typed | d-osm-apartments-small |  |
 | 4007 | rowing-club | Roeivereniging Rijnland | missing |  |  |
 
 ## 266 Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1268 | bridge | way/1571391805 | typed | c06-bridge-foot-suspension |  |
-| 1475 | bridge | way/1575559621 | generic | c02-bridge-road-concrete |  |
-| 1779 | tower | node/9760011205 | missing |  |  |
-| 4768 | tower | node/599513157 | missing |  |  |
-| 4910 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+| 1795 | tower | node/9760011205 | missing |  |  |
+| 2549 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 4857 | tower | node/599513157 | generic | d-osm-residential-small |  |
+| 4992 | rowing-club | Roeivereniging Rijnland | missing |  |  |
 
 ## 267 Winter01 - Winter
 
@@ -3030,19 +3032,19 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 5 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
 | 96 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
 | 806 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
-| 1019 | worship | way/1536011943 | missing |  |  |
+| 1019 | worship | way/1536011943 | typed | d-osm-church-small |  |
 | 1548 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
 | 1985 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
 | 2212 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
 | 4016 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
 | 5085 | historic | Colonna del Centenario | missing |  |  |
-| 5218 | tall-building | way/660934944 | missing |  |  |
-| 5263 | tall-building | way/660934943 | missing |  |  |
+| 5218 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 5263 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
 | 5414 | historic | Autiere d'Italia | missing |  |  |
-| 5867 | historic | node/11029492150 | typed | d-osm-church-small |  |
+| 5867 | historic | node/11029492150 | generic | d-osm-residential-small |  |
 | 5963 | historic | node/10142667877 | missing |  |  |
 | 6046 | historic | All'Esercito Polacco | missing |  |  |
-| 6367 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 6367 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
 | 6557 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
 | 6988 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
 | 6997 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
@@ -3057,9 +3059,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 7713 | historic | node/3374713718 | generic | d-osm-residential-small |  |
 | 7785 | historic | Al 3° Alpini | missing |  |  |
 | 7803 | historic | Cesare Battisti | missing |  |  |
-| 8081 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 8081 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
 | 8115 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
-| 8212 | historic | Castello del Valentino | missing |  |  |
+| 8212 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
 | 8284 | historic | node/9122466419 | missing |  |  |
 | 8325 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
 | 8395 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
@@ -3074,9 +3076,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 9058 | historic | way/1272910784 | missing |  |  |
 | 9174 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
 | 9193 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
-| 9333 | historic | node/10899396460 | missing |  |  |
-| 9333 | historic | node/10899396461 | missing |  |  |
-| 9333 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 9333 | historic | node/10899396460 | typed | d-osm-church-small |  |
+| 9333 | historic | node/10899396461 | typed | d-osm-church-small |  |
+| 9333 | worship | Chiesa della Gran Madre di Dio | typed | d-osm-church-small |  |
 | 9333 | historic | Vittorio Emanuele I | missing |  |  |
 
 ## 268 Winter_02 - Winter
@@ -3086,25 +3088,25 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 0 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
 | 5 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
 | 96 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
-| 806 | worship | Cappella di Santa Chiara | missing |  |  |
-| 1019 | worship | way/1536011943 | missing |  |  |
+| 806 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 1019 | worship | way/1536011943 | typed | d-osm-church-small |  |
 | 1548 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
-| 1985 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
+| 1985 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
 | 2212 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
 | 2794 | historic | node/10142667877 | missing |  |  |
-| 2891 | historic | node/11029492150 | missing |  |  |
+| 2891 | historic | node/11029492150 | generic | d-osm-residential-small |  |
 | 4016 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
-| 5109 | tall-building | way/660934947 | missing |  |  |
+| 5109 | tall-building | way/660934947 | typed | d-osm-residential-large | 0 |
 | 5114 | historic | Colonna del Centenario | missing |  |  |
-| 5139 | tall-building | way/660934946 | missing |  |  |
-| 5183 | tall-building | way/660934945 | missing |  |  |
-| 5198 | tall-building | way/660934944 | missing |  |  |
-| 5217 | tall-building | way/660934943 | missing |  |  |
-| 5312 | tall-building | way/660699437 | missing |  |  |
-| 5320 | tall-building | way/660699438 | missing |  |  |
+| 5139 | tall-building | way/660934946 | typed | d-osm-residential-large | 0 |
+| 5183 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
+| 5198 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 5217 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
+| 5312 | tall-building | way/660699437 | typed | d-osm-residential-large | 0 |
+| 5320 | tall-building | way/660699438 | typed | d-osm-residential-large | 0 |
 | 5417 | historic | Autiere d'Italia | missing |  |  |
 | 6188 | historic | All'Esercito Polacco | missing |  |  |
-| 6479 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 6479 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
 | 6668 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
 | 7077 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
 | 7092 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
@@ -3119,7 +3121,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 7853 | historic | node/3374713718 | generic | d-osm-residential-small |  |
 | 7931 | historic | Al 3° Alpini | missing |  |  |
 | 7951 | historic | Cesare Battisti | missing |  |  |
-| 8225 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 8225 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
 | 8242 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
 | 8301 | historic | node/13283078251 | missing |  |  |
 | 8329 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
@@ -3137,9 +3139,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 9209 | historic | way/1272910784 | missing |  |  |
 | 9313 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
 | 9332 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
-| 9480 | historic | node/10899396460 | missing |  |  |
-| 9480 | historic | node/10899396461 | missing |  |  |
-| 9480 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 9480 | historic | node/10899396460 | typed | d-osm-church-small |  |
+| 9480 | historic | node/10899396461 | typed | d-osm-church-small |  |
+| 9480 | worship | Chiesa della Gran Madre di Dio | typed | d-osm-church-small |  |
 | 9480 | historic | Vittorio Emanuele I | missing |  |  |
 
 ## 269 D'Inverno sul Po - Winter
@@ -3148,17 +3150,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 0 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
 | 386 | historic | Colonna del Centenario | missing |  |  |
-| 387 | tall-building | way/660934947 | missing |  |  |
-| 394 | tall-building | way/660934946 | missing |  |  |
+| 387 | tall-building | way/660934947 | typed | d-osm-residential-large | 0 |
+| 394 | tall-building | way/660934946 | typed | d-osm-residential-large | 0 |
 | 441 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
 | 472 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
 | 489 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
-| 549 | tall-building | way/660699437 | missing |  |  |
-| 554 | tall-building | way/660699438 | missing |  |  |
+| 549 | tall-building | way/660699437 | typed | d-osm-residential-large | 0 |
+| 554 | tall-building | way/660699438 | typed | d-osm-residential-large | 0 |
 | 671 | historic | Autiere d'Italia | missing |  |  |
 | 1423 | historic | node/10142667877 | missing |  |  |
 | 1468 | historic | All'Esercito Polacco | missing |  |  |
-| 1739 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 1739 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
 | 1943 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
 | 2247 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
 | 2358 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
@@ -3170,13 +3172,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3053 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
 | 3058 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
 | 3118 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
-| 3137 | worship | way/1536011943 | missing |  |  |
+| 3137 | worship | way/1536011943 | typed | d-osm-church-small |  |
 | 3158 | attraction | Panchina degli innamorati | missing |  |  |
 | 3166 | historic | node/3374713718 | generic | d-osm-residential-small |  |
 | 3239 | historic | Al 3° Alpini | missing |  |  |
 | 3258 | historic | Cesare Battisti | missing |  |  |
-| 3384 | worship | Cappella di Santa Chiara | missing |  |  |
-| 3540 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 3384 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 3540 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
 | 3564 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
 | 3654 | historic | node/13283078251 | missing |  |  |
 | 3667 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
@@ -3195,11 +3197,11 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4326 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
 | 4524 | historic | way/1272910784 | missing |  |  |
 | 4638 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
-| 4649 | historic | node/10899396465 | missing |  |  |
+| 4649 | historic | node/10899396465 | typed | d-osm-church-small |  |
 | 4657 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
-| 4810 | historic | node/10899396460 | missing |  |  |
-| 4810 | historic | node/10899396461 | missing |  |  |
-| 4810 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 4810 | historic | node/10899396460 | typed | d-osm-church-small |  |
+| 4810 | historic | node/10899396461 | typed | d-osm-church-small |  |
+| 4810 | worship | Chiesa della Gran Madre di Dio | typed | d-osm-church-small |  |
 | 4810 | historic | Vittorio Emanuele I | missing |  |  |
 
 ## 270 D'Inverno sul Po EXT - Winter
@@ -3208,19 +3210,19 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 91 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
 | 479 | historic | Colonna del Centenario | missing |  |  |
-| 479 | tall-building | way/660934947 | missing |  |  |
-| 486 | tall-building | way/660934946 | missing |  |  |
+| 479 | tall-building | way/660934947 | typed | d-osm-residential-large | 0 |
+| 486 | tall-building | way/660934946 | typed | d-osm-residential-large | 0 |
 | 533 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
 | 565 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
 | 581 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
-| 642 | tall-building | way/660699437 | missing |  |  |
-| 646 | tall-building | way/660699438 | missing |  |  |
+| 642 | tall-building | way/660699437 | typed | d-osm-residential-large | 0 |
+| 646 | tall-building | way/660699438 | typed | d-osm-residential-large | 0 |
 | 763 | historic | Autiere d'Italia | missing |  |  |
 | 1515 | historic | node/10142667877 | missing |  |  |
 | 1560 | historic | All'Esercito Polacco | missing |  |  |
-| 1831 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 1831 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
 | 2036 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
-| 2339 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
+| 2339 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
 | 2450 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
 | 2464 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
 | 2541 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
@@ -3230,13 +3232,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3145 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
 | 3150 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
 | 3210 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
-| 3229 | worship | way/1536011943 | missing |  |  |
+| 3229 | worship | way/1536011943 | typed | d-osm-church-small |  |
 | 3250 | attraction | Panchina degli innamorati | missing |  |  |
 | 3258 | historic | node/3374713718 | generic | d-osm-residential-small |  |
 | 3331 | historic | Al 3° Alpini | missing |  |  |
 | 3351 | historic | Cesare Battisti | missing |  |  |
-| 3476 | worship | Cappella di Santa Chiara | missing |  |  |
-| 3632 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 3476 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 3632 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
 | 3656 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
 | 3746 | historic | node/13283078251 | missing |  |  |
 | 3759 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
@@ -3255,11 +3257,11 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4418 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
 | 4616 | historic | way/1272910784 | missing |  |  |
 | 4731 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
-| 4741 | historic | node/10899396465 | missing |  |  |
+| 4741 | historic | node/10899396465 | typed | d-osm-church-small |  |
 | 4750 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
-| 4903 | historic | node/10899396460 | missing |  |  |
-| 4903 | historic | node/10899396461 | missing |  |  |
-| 4903 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 4903 | historic | node/10899396460 | typed | d-osm-church-small |  |
+| 4903 | historic | node/10899396461 | typed | d-osm-church-small |  |
+| 4903 | worship | Chiesa della Gran Madre di Dio | typed | d-osm-church-small |  |
 | 4903 | historic | Vittorio Emanuele I | missing |  |  |
 
 ## 271 TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses

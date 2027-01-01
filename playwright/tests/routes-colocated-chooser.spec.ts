@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect, type Page } from '../fixtures/crash-watch';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const mockBluetoothPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../mock-bluetooth.js');
 
@@ -11,10 +12,27 @@ const mockBluetoothPath = path.resolve(path.dirname(fileURLToPath(import.meta.ur
  * guest's map draws the bundled outlines with no OSM tile requests (AC8).
  *
  * Fixture: rownative courses 175 "Stonehaven Return" and 181 "CCRC - Stonehaven
- * Return" share one centre in `public/assets/rownative/rownative-index.json`.
+ * Return" share one centre. The committed snapshot in
+ * `public/assets/rownative/rownative-index.json` is refreshed nightly from the
+ * upstream mirror, which dropped both on 2026-12-30, so the spec adds the pair
+ * to the served snapshot instead of depending on what upstream lists today.
  */
 
 const STONEHAVEN = { lng: -2.199599, lat: 56.959194 };
+
+const STONEHAVEN_PAIR = [
+  { id: '175', name: 'Stonehaven Return', country: 'United Kingdom', distanceMeters: 0, status: 'established', lat: STONEHAVEN.lat, lng: STONEHAVEN.lng },
+  { id: '181', name: 'CCRC - Stonehaven Return', country: 'United Kingdom', distanceMeters: 0, status: 'established', lat: STONEHAVEN.lat, lng: STONEHAVEN.lng },
+];
+
+async function serveIndexWithStonehavenPair(page: Page): Promise<void> {
+  await page.route('**/assets/rownative/rownative-index.json', async (route) => {
+    const response = await route.fetch();
+    const parsed: unknown = await response.json();
+    const rows = Array.isArray(parsed) ? parsed.filter((row: { id?: unknown }) => row.id !== '175' && row.id !== '181') : [];
+    await route.fulfill({ response, json: [...rows, ...STONEHAVEN_PAIR] });
+  });
+}
 
 test('a co-located pair opens the chooser; Escape closes it; a guest loads no OSM tiles (#822)', async ({
   page,
@@ -24,6 +42,7 @@ test('a co-located pair opens the chooser; Escape closes it; a guest loads no OS
     if (/tile\.openstreetmap\.org/i.test(req.url())) tileRequests.push(req.url());
   });
 
+  await serveIndexWithStonehavenPair(page);
   await page.goto('/virtualrow/app/search', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('route-overview-credit')).toBeVisible();
 
@@ -94,13 +113,16 @@ test.describe('route setup (#1517 UX-09)', () => {
   test('with a machine connected: "▶ Start row" starts the row', async ({ page }) => {
     await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
     await page.goto('/virtualrow/app/');
-    await page.click('button:has-text("Connect PM5")');
+    await openDevices(page);
+    await page.click('button:has-text("Connect rowing machine")');
     await expect(page.locator('.device-panel-status.connected').first()).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => {
       const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
       const hr = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
       (hr?.querySelector('button.btn-connect') as HTMLButtonElement | null)?.click();
     });
+    await expect(page.getByTestId('hr-status')).toHaveText('Connected', { timeout: 10_000 });
+    await closeDevices(page);
     await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
 
     // In-app navigation keeps the machine connected.

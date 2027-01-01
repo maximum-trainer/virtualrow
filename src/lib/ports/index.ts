@@ -16,6 +16,7 @@
 import type {
   Concept2BluetoothService,
 } from '../adapters/bluetoothService';
+import type { SmartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { HeartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import type { RouteService } from '../adapters/routeService';
@@ -25,6 +26,7 @@ import type { RownativeService } from '../adapters/rownativeService';
 import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
 import type { LandscapeService } from '../adapters/landscapeService';
 import type { LandscapeBundleLoader } from '../adapters/landscapeBundleLoader';
+import type { TerrainGridLoader } from '../adapters/terrainGridLoader';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import type * as FitEncoderModule from '../adapters/fitEncoderService';
 import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
@@ -60,6 +62,11 @@ export type PM5BluetoothPort = Pick<
 export type FTMSBluetoothPort = Pick<
   FTMSBluetoothService,
   'connect' | 'disconnect' | 'getLatestData' | 'isConnected' | 'on' | 'off'
+>;
+
+export type SmartRowBluetoothPort = Pick<
+  SmartRowBluetoothService,
+  'connect' | 'disconnect' | 'reset' | 'snapshot' | 'on' | 'off' | 'diagnostics'
 >;
 
 /** Port for an external heart-rate monitor BLE integration. */
@@ -178,6 +185,9 @@ export type LandscapePort = Pick<LandscapeService, 'load'>;
 /** #1181 — a catalogue course's pre-baked landscape bundle; `forget` for Retry. */
 export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'> &
   Partial<Pick<LandscapeBundleLoader, 'loadAllChunks'>>;
+
+/** `terrain-heightmap` — a catalogue course's 30 m terrain file. */
+export type TerrainGridPort = Pick<TerrainGridLoader, 'load'>;
 
 /**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
@@ -307,6 +317,7 @@ export interface Services {
   intervalsIcuWorkoutService: IntervalsIcuWorkoutPort;
   pm5BluetoothService: PM5BluetoothPort;
   ftmsBluetoothService: FTMSBluetoothPort;
+  smartRowBluetoothService: SmartRowBluetoothPort;
   heartRateBluetoothService: HeartRateBluetoothPort;
   authService: AuthPort;
   rownativeService: RownativePort;
@@ -315,6 +326,8 @@ export interface Services {
   landscapeService?: LandscapePort;
   /** #1181 — optional: without it every route's landscape is asked of the live services. */
   landscapeBundles?: LandscapeBundlePort;
+  /** `terrain-heightmap` — optional: without it the terrain is the landscape's own grid. */
+  terrainGrids?: TerrainGridPort;
   intervalsIcuActivityService: ActivityUploadPort;
   rowerTargets: RowerTargetPort;
   audioService: AudioPort;

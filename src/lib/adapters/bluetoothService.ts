@@ -1,3 +1,4 @@
+import { isConnectedDevice, type ConnectedDevice } from '../domain/deviceRecords';
 import type { PM5Data, StructuredWorkout } from '../types/index';
 import type PM5Type from '../vendor/pm5-base.js';
 import type { PM5Message } from '../vendor/pm5-base.js';
@@ -7,6 +8,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
 import { pm5MessageToData } from './pm5MessageMap';
 import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
 import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
@@ -48,6 +50,14 @@ type PM5Constructor = new (
   cb_disconnected: () => void,
   cb_message: (msg: PM5Message) => void
 ) => PM5Type;
+
+/** #1714 FR1 — the PM5's record characteristics, subscribed when offered. */
+const SESSION_RECORD_EVENTS = [
+  'split-data',
+  'additional-split-data',
+  'additional-workout-summary',
+  'additional-workout-summary2',
+] as const;
 
 /** #1178 FR3 — stroke power is held this long after the last stroke. */
 const STROKE_POWER_STALE_MS = 6000;
@@ -99,6 +109,26 @@ export class Concept2BluetoothService {
   }
 
   async connect(): Promise<boolean> {
+    return this.connectTo(undefined, false);
+  }
+
+  /** #1738 — a PM5 the rower already picked in the one rower chooser: no second picker. */
+  connectDevice(device: BluetoothDevice): Promise<boolean> {
+    return this.connectTo(device, false);
+  }
+
+  /**
+   * #1627 FR5 — the PM5 this browser paired last time, with no picker.
+   * False, quietly, when the browser cannot hand it back or it is out of range.
+   */
+  async connectKnown(): Promise<boolean> {
+    if (this.isConnected()) return true;
+    const known = await findKnownBleDevice('pm5');
+    if (!known) return false;
+    return this.connectTo(known, true);
+  }
+
+  private async connectTo(known: BluetoothDevice | undefined, silent: boolean): Promise<boolean> {
     const startedAt = performance.now();
     try {
       if (!navigator.bluetooth) {
@@ -120,7 +150,7 @@ export class Concept2BluetoothService {
         (msg: PM5Message) => this.handlePM5Message(msg)
       );
 
-      await this.pm5Wrapper.doConnect();
+      await this.pm5Wrapper.doConnect(known);
 
       // After connection, keep a reference to the underlying device
       try {
@@ -167,6 +197,7 @@ export class Concept2BluetoothService {
       // (issue #1137 FR1).
       await this.pm5Wrapper.addEventListener('force-curve', (e) => this.handlePM5Message({ type: 'force-curve', data: e.data }));
       await this.addForceCurveDistanceListener(this.pm5Wrapper);
+      await this.addSessionRecordListeners(this.pm5Wrapper);
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -179,12 +210,19 @@ export class Concept2BluetoothService {
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
+      rememberBleDevice('pm5', this.device);
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
       // #1147 FR2 — the drag factor before the row, not only at its end.
       void this.readDragFactor();
+      // #1714 FR10 — model, serial and firmware for the FIT device_info.
+      void this.readDeviceInformation();
 
       return true;
     } catch (error) {
+      if (silent) {
+        this.pm5Wrapper = null;
+        return false;
+      }
       const message = error instanceof Error ? error.message : String(error);
       console.error('Bluetooth connection error:', message);
       recordBleConnectError({
@@ -319,6 +357,46 @@ export class Concept2BluetoothService {
     }
   }
 
+  /**
+   * #1714 FR1 — the PM5's own split/interval records (0x0037, 0x0038) and
+   * the rest of its end-of-workout summary (0x003A, 0x003C). Each is
+   * optional: a monitor or firmware without one carries on without it, as
+   * with 0x0043.
+   */
+  private async addSessionRecordListeners(wrapper: PM5Type): Promise<void> {
+    for (const type of SESSION_RECORD_EVENTS) {
+      try {
+        await wrapper.addEventListener(type, (e) => this.handlePM5Message({ type, data: e.data }));
+      } catch {
+        // Not offered by this monitor.
+      }
+    }
+  }
+
+  /**
+   * #1714 FR10 — read the PM5's Device Information service and emit
+   * `device-info` for the FIT file's device_info message. Quiet on failure.
+   */
+  async readDeviceInformation(): Promise<void> {
+    const wrapper = this.pm5Wrapper;
+    if (!wrapper || typeof wrapper.readDeviceInformation !== 'function') return;
+    try {
+      const info = await wrapper.readDeviceInformation();
+      this.emit('device-info', {
+        role: 'rower',
+        kind: 'pm5',
+        name: wrapper.device?.name ?? 'PM5',
+        manufacturer: info.manufacturerName ?? 'Concept2',
+        model: info.modelNumber,
+        serialNumber: info.serialNumber,
+        hardwareRevision: info.hardwareRevision,
+        firmwareRevision: info.firmwareRevision,
+      });
+    } catch {
+      // A monitor that will not answer still rows.
+    }
+  }
+
   private async registerPm5Listeners(wrapper: PM5Type): Promise<void> {
     await wrapper.addEventListener('additional-status', (e) =>
       this.handlePM5Message({ type: 'additional-status', data: e.data }),
@@ -342,6 +420,7 @@ export class Concept2BluetoothService {
       this.handlePM5Message({ type: 'force-curve', data: e.data }),
     );
     await this.addForceCurveDistanceListener(wrapper);
+    await this.addSessionRecordListeners(wrapper);
     await wrapper.addEventListener('disconnect', () => {
       this.handleDisconnect();
     });
@@ -605,7 +684,17 @@ export class Concept2BluetoothService {
     }
   }
 
+  /** #1714 FR10 — what the connected device said about itself, or null. */
+  private deviceInfo: ConnectedDevice | null = null;
+
+  /** #1714 FR10 — the connected device's details, for the session's FIT device_info. */
+  getDeviceInfo(): ConnectedDevice | null {
+    return this.deviceInfo;
+  }
+
   private emit(event: string, data: unknown): void {
+    if (event === 'device-info') this.deviceInfo = isConnectedDevice(data) ? data : null;
+    if (event === 'disconnected') this.deviceInfo = null;
     const callbacks = this.listeners.get(event);
     if (callbacks) {
       callbacks.slice().forEach((cb) => {

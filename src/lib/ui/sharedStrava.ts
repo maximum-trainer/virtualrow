@@ -1,27 +1,17 @@
 /**
- * #417 — the app's one Strava link, push service and push-setting sync.
- * The token mirror and the profile sync authenticate with the athlete's
- * intervals.icu bearer, as every Worker-backed store does.
+ * #417 — the app's one Strava link, push service and screenshot uploads.
+ * #1707: the link and its yes/no push setting live in the shared partner
+ * store (`sharedPartners.ts`), which syncs the setting through the profile's
+ * `strava` field and resets both on sign-out.
  */
 import { readApiBaseUrl } from '../adapters/apiBaseUrl';
 import { authService } from '../adapters/authService';
-import { createPresenceOptInSync, type PresenceOptInSync } from '../adapters/presenceOptInSync';
-import { createProfileApiClient } from '../adapters/profileApiClient';
 import { awaitAccessToken } from '../adapters/profileSync';
-import { getStravaAuthService, type StravaAuthService } from '../adapters/stravaAuthService';
 import { StravaPushService } from '../adapters/stravaPushService';
 import { createSessionMediaClient, type SessionMediaClient } from '../adapters/sessionMediaClient';
-import { STRAVA_PUSH_ENABLED_KEY, stravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
 
-const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-};
-
-export const sharedStravaAuth = (): StravaAuthService => getStravaAuthService(() => awaitAccessToken(authService));
+export { sharedStravaAuth, sharedStravaPushPreference } from './sharedPartners';
+import { sharedPartnerLinks } from './sharedPartners';
 
 let pushService: StravaPushService | null = null;
 export const sharedStravaPush = (): StravaPushService => {
@@ -29,24 +19,8 @@ export const sharedStravaPush = (): StravaPushService => {
   return pushService;
 };
 
-let pushSync: PresenceOptInSync | null | undefined;
-
-/** The yes/no setting's cross-device sync, or none without a Worker. */
-export const sharedStravaPushSync = (): PresenceOptInSync | null => {
-  if (pushSync === undefined) {
-    const baseUrl = readApiBaseUrl();
-    pushSync = baseUrl
-      ? createPresenceOptInSync({
-          store: stravaPushPreferenceStore,
-          client: createProfileApiClient({ baseUrl, getToken: () => awaitAccessToken(authService) }),
-          storage: browserStorage(),
-          field: 'strava',
-          localKey: STRAVA_PUSH_ENABLED_KEY,
-        })
-      : null;
-  }
-  return pushSync;
-};
+/** Pull the yes/no setting from the athlete's other devices before a push. */
+export const syncSharedStravaPushPreference = (): Promise<void> => sharedPartnerLinks().syncPush('strava');
 
 let mediaClient: SessionMediaClient | null = null;
 

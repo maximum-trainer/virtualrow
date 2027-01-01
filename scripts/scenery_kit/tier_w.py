@@ -53,7 +53,7 @@ def w02():
 
 
 # --- Bank-side figures (#1146 FR3 / FR7): multi-part rigid limbs --------
-# Dan's call (12-11): a figure is separate rigid parts the engine poses per
+# the maintainer's call (12-11): a figure is separate rigid parts the engine poses per
 # frame (figurePose.ts). Every part's origin is its joint, X forward, Z up:
 #   torso  - origin at the hip centre; the neck top is at z=580, the
 #            shoulders at (0, +-210, 510), the hips at (0, +-95, 0).

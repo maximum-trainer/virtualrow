@@ -4,6 +4,8 @@ import {
   CameraViewStore,
   CAMERA_VIEW_STORAGE_KEY,
   CAMERA_VIEW_KEY,
+  CAMERA_NUDGE_STORAGE_KEY,
+  parseNudges,
 } from '../lib/ui/cameraView.svelte';
 
 /**
@@ -157,5 +159,95 @@ describe('CameraViewStore', () => {
       getItem.mockRestore();
       setItem.mockRestore();
     }
+  });
+});
+
+describe('CameraViewStore nudges (#1609)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it("starts at today's framing", () => {
+    expect(new CameraViewStore().nudge).toEqual({ distance: 1, orbitDeg: 0 });
+  });
+
+  it('steps closer, further and round, and remembers it per view (FR3)', () => {
+    const store = new CameraViewStore();
+    store.closer();
+    store.closer();
+    store.orbitLeft();
+    expect(store.nudge).toEqual({ distance: 0.8, orbitDeg: 10 });
+    store.set('high');
+    expect(store.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+    store.further();
+    const again = new CameraViewStore();
+    expect(again.view).toBe('high');
+    expect(again.nudge).toEqual({ distance: 1.1, orbitDeg: 0 });
+    again.set('chase');
+    expect(again.nudge).toEqual({ distance: 0.8, orbitDeg: 10 });
+  });
+
+  it('stops at the ends of the range (FR1) and resets to the default (FR2)', () => {
+    const store = new CameraViewStore();
+    for (let i = 0; i < 30; i++) {
+      store.further();
+      store.orbitRight();
+    }
+    expect(store.nudge).toEqual({ distance: 1.8, orbitDeg: -60 });
+    store.resetNudge();
+    expect(store.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+    expect(JSON.parse(localStorage.getItem(CAMERA_NUDGE_STORAGE_KEY)!)).toEqual({});
+  });
+
+  it('gives bow no orbit and the cockpit no nudge (FR5)', () => {
+    const store = new CameraViewStore();
+    store.set('bow');
+    store.orbitLeft();
+    store.closer();
+    expect(store.nudge).toEqual({ distance: 0.9, orbitDeg: 0 });
+    expect(store.canOrbit).toBe(false);
+    store.set('cockpit');
+    store.closer();
+    expect(store.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+    expect(store.canNudge).toBe(false);
+  });
+
+  it('reads junk back as defaults', () => {
+    expect(parseNudges('nope')).toEqual({});
+    expect(parseNudges('{"chase":{"distance":"far"},"high":{"distance":9,"orbitDeg":0},"cockpit":{"distance":2,"orbitDeg":5}}')).toEqual({
+      high: { distance: 1.8, orbitDeg: 0 },
+    });
+  });
+
+  it('keys: [ and ] orbit, - and = move further and closer, not while typing (FR2)', () => {
+    const store = new CameraViewStore();
+    const off = store.bindKeyboard();
+    pressKey('[');
+    pressKey('=');
+    expect(store.nudge).toEqual({ distance: 0.9, orbitDeg: 10 });
+    pressKey(']');
+    pressKey('-');
+    expect(store.nudge).toEqual({ distance: 1, orbitDeg: 0 });
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    pressKey('=', { target: input });
+    expect(store.nudge.distance).toBe(1);
+    input.remove();
+    off();
+  });
+
+  it('the wheel over the 3D view moves the camera, and nowhere else (FR2)', () => {
+    const store = new CameraViewStore();
+    const stage = document.createElement('div');
+    const canvas = document.createElement('canvas');
+    const tile = document.createElement('p');
+    stage.append(canvas, tile);
+    document.body.appendChild(stage);
+    const off = store.bindWheel(stage);
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+    expect(store.nudge.distance).toBe(1.1);
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    tile.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    expect(store.nudge.distance).toBe(1);
+    off();
+    stage.remove();
   });
 });

@@ -1,6 +1,6 @@
-// #1142 FR3 / FR4 / FR5 — the engine paints each boat's own club blades, the
-// remote rower's hull, and the player's stroke coach.
-import { readFileSync } from 'node:fs';
+// #1142 FR3 / FR4 — the engine paints each boat's own club blades and the
+// remote rower's hull.
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attach } from '../attach';
@@ -14,10 +14,11 @@ import { DEFAULT_ROWER_APPEARANCE } from '../../../adapters/rowerAppearanceServi
 
 type Harness = { _frameOnce: () => void; _liveDevice: GPUDevice; dispose(): void };
 
-const glbs: Record<string, Buffer> = {
-  'scull-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb')),
-  'scull-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb')),
-};
+/** Every shipped scull, the light ones of the lower tiers included. */
+const BOATS = resolve(process.cwd(), 'public/assets/boat');
+const glbs: Record<string, Buffer> = Object.fromEntries(
+  readdirSync(BOATS).filter((f) => /^scull-.*\.glb$/.test(f)).map((f) => [f, readFileSync(resolve(BOATS, f))]),
+);
 const originalFetch = globalThis.fetch;
 
 beforeAll(() => {
@@ -121,13 +122,6 @@ describe('Scenario: Club colours appear for others (#1142 AC)', () => {
     expect(records, 'the remote boat wears its own green and white tip band').toContainEqual(theirs);
     // The player's blades keep the player's own: club red with a sunburst chevron.
     expect(records).toContainEqual([bladePatternCode('chevron'), packSrgb(hexToSrgb('#C8102E')), packSrgb(hexToSrgb('#F0B429'))]);
-
-    // The stroke coach shows the live split (#1142 FR5).
-    const crew = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_CREW'] as
-      | { monitorSplit: string; monitorRate: string }
-      | undefined;
-    expect(crew?.monitorSplit).toBe('1:58');
-    expect(crew?.monitorRate).toBe('24');
     renderer.dispose();
   }, 30_000);
 });

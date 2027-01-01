@@ -8,7 +8,7 @@
 //     --out DIR               where to write <id>.json (default
 //                             dist/landscape-bundles/v1)
 //     --existing DIR          bundles already published (and their index.json).
-//                             The daily refresh (Dan 12-13) then bakes, in
+//                             The daily refresh (maintainer 12-13) then bakes, in
 //                             order: new courses, courses with no published
 //                             bundle, edited courses. A course refreshed in the
 //                             past --fresh-days is left out, and an unchanged
@@ -22,6 +22,12 @@
 //                             answer. overpass: live servers only, as before.
 //     --osm-cache DIR         where the Geofabrik downloads and extracts go
 //                             (default .osm-cache)
+//     --course-files DIR      #1713 FR4: bake the course files in DIR instead of
+//                             mirror ids, each `built-<courseKey>.json` as
+//                             scripts/user-bundles.mjs writes them; the file
+//                             name is the bundle's courseId. Every file is
+//                             baked (no refresh plan), and nothing is fetched
+//                             from the mirror.
 //
 // For each course this runs the app's own code, exactly as a signed-in import
 // then a row of that course would: RownativeService imports the course file
@@ -32,7 +38,7 @@
 // raw answers are slimmed (landscapeBundle.ts) and written as one JSON file
 // per course, the schema in src/lib/adapters/landscapeBundle.ts.
 //
-// Dan 12-13 (Overpass fallback, option 1): the public Overpass servers are
+// the maintainer 12-13 (Overpass fallback, option 1): the public Overpass servers are
 // often down or refusing, so by default every Overpass query (the waterway
 // walk's, the enrichment's two, the landscape's three) is answered from the
 // OSM data itself: the Geofabrik extract of the course's region, filtered and
@@ -46,7 +52,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
@@ -59,6 +65,7 @@ import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landsc
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
 import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack';
+import { bundleLineProblem } from './landscapeBundleGuard';
 import {
   LANDSCAPE_BUNDLE_MAX_AGE_DAYS,
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
@@ -81,7 +88,7 @@ import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
 import { LocalOsmError, LocalOsmSource, courseBounds, courseGatePoints } from './osmLocal/localOsmSource';
 import { REFRESH_FRESH_DAYS, refreshPlan, type PublishedBundle } from './landscapeCatalogue.mjs';
-import { fetchElevationBatch } from './elevationRetry';
+import { fetchElevationBatch, reusablePublishedElevation } from './elevationRetry';
 
 const ROOT = process.cwd();
 const COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses';
@@ -98,12 +105,26 @@ const flag = (name: string): boolean => argv.includes(`--${name}`);
 
 const outDir = option('out') ?? join(ROOT, `dist/landscape-bundles/v${LANDSCAPE_BUNDLE_SCHEMA_VERSION}`);
 const existingDir = option('existing');
+// Published bundles whose elevation stands in when Open-Meteo refuses (defaults to --existing).
+const elevationFallbackDir = option('elevation-fallback') ?? existingDir;
 const freshDays = Number(option('fresh-days') ?? String(REFRESH_FRESH_DAYS));
 const force = flag('force');
 const reportPath = option('report');
 const osmSource = option('osm-source') ?? 'geofabrik';
 if (osmSource !== 'geofabrik' && osmSource !== 'overpass') throw new Error(`bad --osm-source ${osmSource}`);
 const osmCacheDir = option('osm-cache') ?? join(ROOT, '.osm-cache');
+const courseFilesDir = option('course-files');
+
+/** #1713 FR4 — the built-course files to bake, by courseId (the file name). */
+const courseFiles = (): Map<string, string> => {
+  const files = new Map<string, string>();
+  if (!courseFilesDir) return files;
+  for (const name of readdirSync(courseFilesDir).sort()) {
+    const id = /^(built-[0-9a-f]{64})\.json$/.exec(name)?.[1];
+    if (id) files.set(id, readFileSync(join(courseFilesDir, name), 'utf8'));
+  }
+  return files;
+};
 
 const catalogue = (): string[] => {
   const raw = JSON.parse(readFileSync(join(ROOT, 'public/assets/rownative/rownative-index.json'), 'utf8')) as unknown;
@@ -129,7 +150,7 @@ const shardSlice = <T>(items: readonly T[]): T[] => {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Dan 12-13 — every failed request of the course being baked, for the error
+// the maintainer 12-13 — every failed request of the course being baked, for the error
 // log issue (scripts/landscapeBakeLog.mjs). Reset per course.
 interface BakeError { source: string; endpoint: string; status?: number; message: string; stage?: string }
 let courseErrors: BakeError[] = [];
@@ -163,7 +184,7 @@ const plainFetch: typeof fetch = async (input, init) => {
   }
 };
 
-// ── Overpass from Geofabrik extracts (Dan 12-13, option 1) ────────────────
+// ── Overpass from Geofabrik extracts (maintainer 12-13, option 1) ────────────────
 
 const osmiumWorks = (() => {
   if (osmSource !== 'geofabrik') return false;
@@ -224,7 +245,7 @@ const namedFetch: typeof fetch = async (input, init) => {
   return plainFetch(input, init);
 };
 
-// #1327 FR4 (Dan 12-13) — the public servers take the first try in turn,
+// #1327 FR4 (maintainer 12-13) — the public servers take the first try in turn,
 // one query to the next; a failure moves straight to the next server and
 // cools the failed one down. Geofabrik's paid server joins only when its key
 // is set (repo secret OVERPASS_GEOFABRIK_KEY), and the UK mirror only for
@@ -312,9 +333,9 @@ interface CourseReport {
   seconds?: number;
   /** #1194 FR1 — named features within 300 m and how the scene draws each. */
   coverage?: CoverageReport['counts'];
-  /** Dan 12-13 — the failed requests behind a failure or a gap, for the error log issue. */
+  /** the maintainer 12-13 — the failed requests behind a failure or a gap, for the error log issue. */
   errors?: BakeError[];
-  /** Dan 12-13 (option 1) — Overpass queries answered from Geofabrik extracts, and sent to live servers. */
+  /** the maintainer 12-13 (option 1) — Overpass queries answered from Geofabrik extracts, and sent to live servers. */
   osm?: { geofabrik: number; overpass: number; regions: string[] };
 }
 
@@ -323,16 +344,18 @@ const placementsRegistry = JSON.parse(readFileSync('public/assets/scenery/route-
   typeof anchorsForCourse
 >[0];
 
-const readExisting = (courseId: string): LandscapeBundleV1 | null => {
-  if (!existingDir) return null;
-  const path = join(existingDir, `${courseId}.json`);
+const readExisting = (courseId: string): LandscapeBundleV1 | null => readPublished(existingDir, courseId);
+
+function readPublished(dir: string | undefined, courseId: string): LandscapeBundleV1 | null {
+  if (!dir) return null;
+  const path = join(dir, `${courseId}.json`);
   if (!existsSync(path)) return null;
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as LandscapeBundleV1;
   } catch {
     return null;
   }
-};
+}
 
 /** Import the course the way the app does, and keep what the waterway walk was asked and answered. */
 const importLine = async (courseId: string, courseRaw: string) => {
@@ -444,6 +467,11 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
   stage = 'elevation';
   console.log(`  [elevation]…`);
   const elevation = await fetchElevations(line.coordinates).catch((error: unknown) => {
+    const reused = reusablePublishedElevation(readPublished(elevationFallbackDir, courseId), coordinatesKey(line.coordinates));
+    if (reused) {
+      console.warn(`    ::warning::course ${courseId}: Open-Meteo refused (${String(error)}); reusing the published elevation for the same line`);
+      return reused;
+    }
     console.warn(`    ::warning::course ${courseId}: no elevation (${String(error)})`);
     recordError(ELEVATION_API_URL, undefined, `no elevation: ${String(error)}`);
     return [] as Array<number | null>;
@@ -465,6 +493,9 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
     landscape: landscape.record ? slimLandscapeRecord(serializeLandscapeRecord(landscape.record)) : null,
   };
   const packed = packBundle(baked, line.coordinates, { budget: landscapeBundleBudgetGzBytes(courseId) });
+  // #1744: never publish a line over land, or one the app would not row.
+  const problem = await bundleLineProblem(courseRaw, packed.head);
+  if (problem) throw new Error(`refused: ${problem}; the published bundle stays`);
   // #1194 FR1 — graded against what the packed bundle kept (a trimmed building is missing).
   const drawnIds = new Set([packed.head, ...packed.chunks].flatMap((doc) => doc.scenery.map((e) => `${e.type}/${e.id ?? '?'}`)));
   const coverage = landmarkCoverage(line.coordinates, scenery, anchorsForCourse(placementsRegistry, courseId), drawnIds);
@@ -503,33 +534,44 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
 
 // ── run ───────────────────────────────────────────────────────────────────
 
-/** The ids the last published index.json listed, bundled or missing; null when there is none. */
-const knownCourses = (): string[] | null => {
+type PublishedIndex = { courses?: Record<string, { trimmed?: PublishedBundle['trimmed'] }>; missing?: Record<string, unknown> };
+
+/** The last published index.json; null when there is none. */
+const publishedIndex = (): PublishedIndex | null => {
   if (!existingDir) return null;
   const path = join(existingDir, 'index.json');
   if (!existsSync(path)) return null;
   try {
-    const index = JSON.parse(readFileSync(path, 'utf8')) as { courses?: Record<string, unknown>; missing?: Record<string, unknown> };
-    return [...Object.keys(index.courses ?? {}), ...Object.keys(index.missing ?? {})];
+    return JSON.parse(readFileSync(path, 'utf8')) as PublishedIndex;
   } catch {
     return null;
   }
 };
 
-const requested = requestedCourses();
+/** The ids the last published index.json listed, bundled or missing; null when there is none. */
+const knownCourses = (): string[] | null => {
+  const index = publishedIndex();
+  return index ? [...Object.keys(index.courses ?? {}), ...Object.keys(index.missing ?? {})] : null;
+};
+
+const builtFiles = courseFiles();
+const requested = courseFilesDir ? [...builtFiles.keys()] : requestedCourses();
 const reports: CourseReport[] = [];
-const prefetched = new Map<string, string>();
+const prefetched = new Map<string, string>(builtFiles);
 let courses: string[];
-if (force) {
+if (force || courseFilesDir) {
   courses = shardSlice(requested);
 } else {
-  // Dan 12-13 — read every requested course file once to see which changed,
+  // the maintainer 12-13 — read every requested course file once to see which changed,
   // then refresh new → unpublished → edited, leaving out recent refreshes.
   const published: Record<string, PublishedBundle> = {};
   const sourceShas: Record<string, string> = {};
+  // The index says what each bundle's trim left out: one the buildings-only trim packed is re-baked.
+  const indexed = publishedIndex()?.courses ?? {};
   for (const courseId of requested) {
     const existing = readExisting(courseId);
-    if (existing) published[courseId] = { bakedAt: existing.bakedAt, sourceSha: existing.sourceSha };
+    const trimmed = indexed[courseId]?.trimmed;
+    if (existing) published[courseId] = { bakedAt: existing.bakedAt, sourceSha: existing.sourceSha, ...(trimmed ? { trimmed } : {}) };
     try {
       const file = await fetchCourseFile(courseId);
       if ('raw' in file) {
@@ -548,7 +590,7 @@ if (force) {
     if (mine.has(courseId)) reports.push({ courseId, status: 'skipped', reason });
   }
   const tally = (r: string) => plan.order.filter((o) => o.reason === r).length;
-  console.log(`refresh plan: ${tally('new')} new, ${tally('unpublished')} unpublished, ${tally('edited')} edited, ${tally('stale')} stale; ${Object.keys(plan.omitted).length} left out`);
+  console.log(`refresh plan: ${tally('new')} new, ${tally('unpublished')} unpublished, ${tally('edited')} edited, ${tally('trimmed')} trimmed, ${tally('stale')} stale; ${Object.keys(plan.omitted).length} left out`);
   for (const courseId of courses) console.log(`  ${courseId}: ${reasons.get(courseId)}`);
 }
 console.log(`baking ${courses.length} course(s) into ${outDir}${existingDir ? ` (existing: ${existingDir})` : ''}`);

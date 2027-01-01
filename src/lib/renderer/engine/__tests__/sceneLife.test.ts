@@ -5,6 +5,8 @@ import { createSceneLife, type SceneLifeModel } from '../sceneLife';
 import { BIRD_KIT_IDS } from '../wildlifeScene';
 import { COACH_FIGURE_KIT_IDS, FIGURE_KIT_IDS } from '../figuresScene';
 import { COACH_LAUNCH_MESH_ID, LAUNCH_COCKPIT_M } from '../../plan/coachLaunch';
+import { COACH_PARTS, coachMeshId } from '../../plan/coachCrew';
+import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
 
 const straight = (): RouteCurve => new RouteCurve(Array.from({ length: 21 }, (_, i) => vec3(0, 0, -i * 100)));
 const telemetry = () => ({
@@ -65,6 +67,59 @@ describe('scene life (#1146)', () => {
     life.loadKits(async () => model, { register }, () => true);
     await flush();
     expect(register).not.toHaveBeenCalled();
+  });
+});
+
+describe('people on the bank keep off the water the scene draws', () => {
+  // Seen on the Aarkanaal course (rownative 140): the water drawn beside the
+  // boat reached well past the measured shore (another leg's water, bridged
+  // to this one), and the walkers on the towpath under it stood on the water.
+  // The straight course runs to -Z, so its right bank is +X.
+  const walkers = (onDrawnWater?: (x: number, z: number) => boolean) => {
+    const t = telemetry();
+    const life = createSceneLife({
+      routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'extra-high', telemetry: t,
+      waterEdgesForProgress: () => ({ left: 10, right: 10 }),
+      towpathForProgress: (_p, side) => (side === 'right' ? { offsetMeters: 14, kind: 'foot' } : null),
+      ...(onDrawnWater ? { onDrawnWater } : {}),
+    });
+    const setInstances = vi.fn();
+    const near: { s: number; d: number }[] = [];
+    for (let boatS = 0; boatS <= 1800; boatS += 150) {
+      life.update({ time: boatS, boatS, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+      near.push(...t.figures.near.map(({ s, d }) => ({ s, d })));
+    }
+    return { near, total: t.figures.total };
+  };
+
+  it('stands them on the towpath where the drawn water ends at the measured shore', () => {
+    const { near } = walkers(() => false);
+    expect(near.length).toBeGreaterThan(0);
+    for (const { d } of near) expect(Math.abs(Math.abs(d) - 14)).toBeLessThanOrEqual(0.6 + 1e-6);
+  });
+
+  it('Scenario: a wider drawn water covers the towpath, so they stand past its edge, on land', () => {
+    const wet = (x: number) => x > -10 && x < 30;
+    const { near } = walkers((x) => wet(x));
+    expect(near.length).toBeGreaterThan(0);
+    for (const { s, d } of near) {
+      expect({ s, d, onWater: wet(d) || wet(d - 1) }).toEqual({ s, d, onWater: false });
+      expect(d).toBeLessThan(40);
+    }
+  });
+
+  it('Scenario: with no land near the bank, nobody is drawn there, and nobody walks onto it', () => {
+    const { near, total } = walkers((x) => x > -10 && x < 500);
+    expect(total).toBe(0);
+    expect(near).toEqual([]);
+  });
+
+  it('a walker turns back where the towpath goes under the drawn water', () => {
+    // Water over the towpath from 1000 m along the course (z < -1000), none to land on.
+    const wetAt = (x: number, z: number) => x > -10 && (x < 10 || (z < -1000 && x < 500));
+    const { near } = walkers(wetAt);
+    expect(near.length).toBeGreaterThan(0);
+    for (const { s, d } of near) expect({ s: Math.round(s), d, ok: s < 1000 }).toEqual({ s: Math.round(s), d, ok: true });
   });
 });
 
@@ -187,5 +242,111 @@ describe('the coach in the coach launch (#1324)', () => {
     expect(t.coachLaunch.visible).toBe(false);
     expect(t.coachLaunch.coach.drawn).toBe(false);
     expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toEqual([]);
+  });
+});
+
+// `puppet-rower` — the coach and launch in the crew's style.
+describe('the coach in the crew\u2019s style', () => {
+  const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const prim = (nodeName: string) => ({ nodeName, nodeWorldMatrix: IDENTITY, positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint16Array([0, 1, 2]), baseColor: [1, 1, 1, 1] as const });
+  const setup = (load: () => Promise<{ primitives: ReturnType<typeof prim>[] }>) => {
+    const t = telemetry();
+    const life = createSceneLife({
+      routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'high', telemetry: t,
+      coachCrew: { load, palette: () => DEFAULT_CREW_PALETTE },
+    });
+    const register = vi.fn();
+    const setInstances = vi.fn();
+    const kit = vi.fn(async () => model);
+    life.loadKits(kit, { register }, () => false);
+    const frame = (time: number, structuredWorkout: boolean, coachPosed = false, boatS = 400) =>
+      life.update({ time, boatS, direction: 1, structuredWorkout, finished: false, coachPosed }, { setInstances });
+    const last = (id: string): number[][] => setInstances.mock.calls.filter((c) => c[0] === id).at(-1)?.[1] as number[][];
+    return { t, register, setInstances, kit, frame, last };
+  };
+  const crew = async () => ({ primitives: ['Launch_Hull', 'Torso_Spine', 'Megaphone_Horn'].map(prim) });
+
+  it('is fetched once, when the launch first comes out, in place of the kit\u2019s', async () => {
+    const load = vi.fn(crew);
+    const s = setup(load);
+    s.frame(0, false);
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    s.frame(0.1, true);
+    await flush();
+    s.frame(0.2, true);
+    s.frame(0.3, true);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(s.kit.mock.calls.flat()).not.toContain('a08-umpire-launch');
+    expect(s.kit.mock.calls.flat()).not.toContain(FIGURE_KIT_IDS.torsoCoach);
+    for (const part of COACH_PARTS) expect(s.last(coachMeshId(part)), part).toHaveLength(1);
+    expect(s.t.coachLaunch.coach).toMatchObject({ drawn: true });
+    expect(s.last(FIGURE_KIT_IDS.torsoCoach) ?? []).toHaveLength(0);
+  });
+
+  it('points the bow up the course, stands the coach on the floor facing the rower, and goes with the launch', async () => {
+    const s = setup(crew);
+    s.frame(0, true);
+    await flush();
+    s.frame(0.1, true, true);
+    const [launch, body] = [s.last(coachMeshId('launch'))[0]!, s.last(coachMeshId('body'))[0]!];
+    // The course runs toward -Z, 400 m along it; the launch waits ahead, to port.
+    expect(launch[14]!).toBeCloseTo(-416, 0);
+    expect(-launch[10]!).toBeCloseTo(-1, 3);
+    expect(body[13]! - launch[13]!).toBeCloseTo(LAUNCH_COCKPIT_M.floorY, 3);
+    // Forward is -Z of the model; the boat is at (0, -400).
+    const to = [0 - body[12]!, -400 - body[14]!];
+    const facing = (-body[8]! * to[0]! - body[10]! * to[1]!) / Math.hypot(to[0]!, to[1]!);
+    expect(facing).toBeGreaterThan(0.95);
+    for (let i = 1; i < 120 && s.t.coachLaunch.visible; i++) s.frame(i, false, false, 400 + 4 * i);
+    expect(s.t.coachLaunch.visible).toBe(false);
+    for (const part of COACH_PARTS) expect(s.last(coachMeshId(part)), part).toEqual([]);
+  });
+
+  it('counts a failed fetch and draws nobody', async () => {
+    const s = setup(() => Promise.reject(new Error('404')));
+    s.frame(0, true);
+    await flush();
+    s.frame(0.1, true);
+    expect(s.t.coachLaunch.kitFailed).toBe(true);
+    expect(s.t.coachLaunch.coach.drawn).toBe(false);
+  });
+});
+
+// `life-lod` — figures and birds take their LOD1 past LIFE_LOD1_METRES.
+describe('life-lod', () => {
+  const withLod: SceneLifeModel = { ...model, lod1: { ...model } };
+  const run = async (lifeLod: boolean) => {
+    const t = telemetry();
+    const life = createSceneLife({
+      routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'medium', telemetry: t, lifeLod,
+      towpathForProgress: (_p, side) => (side === 'right' ? { offsetMeters: 24, kind: 'foot' } : null),
+    });
+    const register = vi.fn();
+    const setInstances = vi.fn();
+    life.loadKits(async () => withLod, { register }, () => false);
+    await flush();
+    life.update({ time: 0, boatS: 0, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+    life.update({ time: 0.5, boatS: 2, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+    const ids = register.mock.calls.map((c) => (c[0] as { id: string }).id);
+    const drawn = (id: string): number => {
+      const calls = setInstances.mock.calls.filter((c) => c[0] === id);
+      return calls.length ? (calls[calls.length - 1]![1] as unknown[]).length : 0;
+    };
+    return { ids, drawn };
+  };
+
+  it('registers each part and bird LOD1 beside it, and draws the far figures from it', async () => {
+    const { ids, drawn } = await run(true);
+    expect(ids).toEqual(expect.arrayContaining([`${FIGURE_KIT_IDS.head}.lod1`, `${BIRD_KIT_IDS.duck}.lod1`]));
+    // Every figure is still drawn, the far ones from the LOD1.
+    expect(drawn(`${FIGURE_KIT_IDS.head}.lod1`)).toBeGreaterThan(0);
+    const off = await run(false);
+    expect(drawn(FIGURE_KIT_IDS.head) + drawn(`${FIGURE_KIT_IDS.head}.lod1`)).toBe(off.drawn(FIGURE_KIT_IDS.head));
+  });
+
+  it('changes nothing with the flag off', async () => {
+    const { ids } = await run(false);
+    expect(ids.filter((id) => id.endsWith('.lod1'))).toEqual([]);
   });
 });

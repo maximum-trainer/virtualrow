@@ -7,8 +7,9 @@ import {
   waitForRideOutcome,
   assertWellFormedDecline,
 } from './helpers/engineRide';
+import { importGfxRoute, serveGfxRoute } from '../gfx/route';
 import { RENDER_BUDGET } from '../../src/lib/renderer/renderBudget';
-import type { PerformanceMode } from '../../src/lib/scene/constants';
+import { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../../src/lib/domain/performanceTier';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -41,6 +42,8 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
 const ROW_MS = 90_000;
 const SETTLE_MS = 5_000;
+/** GFX_ROUTE=<rownative id>: a recorded course with its land data (`gfx/route.ts`); the demo river has none here. */
+const ROUTE = process.env.GFX_ROUTE?.trim() || null;
 
 type Pacing = { samples: number; p50: number; p95: number; p99: number; max: number; over25ms: number; over50ms: number; longestStallMs: number };
 type W = Window & {
@@ -49,7 +52,7 @@ type W = Window & {
   __ROWER3D_FRAME_PACING?: Pacing;
 };
 
-const TIERS: PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+const TIERS: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 for (const tier of TIERS) {
   test(`frame pacing holds to the ${tier} budget over 90 s of rowing`, async ({ page }) => {
@@ -57,7 +60,11 @@ for (const tier of TIERS) {
     await page.setViewportSize({ width: 1280, height: 720 });
     await installRideHarness(page);
     await pinTier(page, tier);
-    await startDemoRide(page);
+    if (ROUTE) {
+      await serveGfxRoute(page, ROUTE);
+      await importGfxRoute(page, ROUTE, { width: 1280, height: 720 });
+    }
+    await startDemoRide(page, { inApp: ROUTE !== null });
     if ((await waitForRideOutcome(page, 60_000)) !== 'ready') {
       await assertWellFormedDecline(page);
       return;

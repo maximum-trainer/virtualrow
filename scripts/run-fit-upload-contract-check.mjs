@@ -23,6 +23,13 @@
 // activity back: its name, its lap count, and the laps in the original file
 // intervals.icu kept must match `race-row.json`.
 //
+// #1714 AC6 — a fifth leg uploads `pm5-full-capture.fit` (a real PM5 row
+// with a record per stroke, the PM5's own interval laps, an hrv stream and
+// device_info), then checks intervals.icu counts the PM5's laps, keeps them
+// in the stored original, and lists the streams it built. With
+// INTERVALS_ICU_CONTRACT_KEEP_FULL=1 the activity is kept (and its URL
+// printed) for the screenshot docs/fit-upload-verification.md asks for.
+//
 // Opt-in: does nothing unless `INTERVALS_ICU_CONTRACT_CHECK=1`. Missing env
 // vars past that point are a hard error, not a silent skip: the operator
 // asked for a live check.
@@ -34,6 +41,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 import { raceRowProblems } from './race-row-contract.mjs';
+import { runPlanContract } from './intervals-plan-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
@@ -42,6 +50,9 @@ const CURVE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-force-
 const RITA_APPLICATION_ID = Buffer.from('89e861586d475c989d467d29437f27b9', 'hex');
 const RACE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.fit');
 const RACE_EXPECT = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.json');
+const FULL_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-full-capture.fit');
+const FULL_EXPECT = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-full-capture.json');
+const PLAN_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/training-plan-targets.events.json');
 const WORKOUT_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/rv20-rate-cap-4x500.event.json');
 const BASE_URL = 'https://intervals.icu';
 
@@ -188,6 +199,62 @@ async function raceRowLeg(athleteId, apiKey) {
   }
 }
 
+/**
+ * What differs between the laps a file should carry and the laps read back:
+ * distance to 1 m, time to 1 s (the read-back rounds to whole seconds).
+ */
+function fullCaptureLapProblems(expected, storedLaps, lapCount) {
+  const problems = [];
+  if (lapCount !== undefined && lapCount !== null && lapCount !== expected.laps.length) {
+    problems.push(`intervals.icu counted ${lapCount} laps, expected ${expected.laps.length}`);
+  }
+  if (!storedLaps) return problems;
+  if (storedLaps.length !== expected.laps.length) {
+    problems.push(`stored file has ${storedLaps.length} laps, expected ${expected.laps.length}`);
+    return problems;
+  }
+  expected.laps.forEach((lap, i) => {
+    const got = storedLaps[i];
+    if (Math.abs(got.distance - lap.distance) > 1) problems.push(`lap ${i + 1}: ${got.distance} m, expected ${lap.distance} m`);
+    if (Math.abs(got.elapsedSeconds - lap.elapsedSeconds) > 1) problems.push(`lap ${i + 1}: ${got.elapsedSeconds} s, expected ${lap.elapsedSeconds} s`);
+  });
+  return problems;
+}
+
+/** Upload the full-capture row, read laps and streams back, delete it (or keep it). */
+async function fullCaptureLeg(athleteId, apiKey) {
+  const expected = JSON.parse(readFileSync(FULL_EXPECT, 'utf8'));
+  const keep = process.env.INTERVALS_ICU_CONTRACT_KEEP_FULL === '1';
+  let activityId = null;
+  try {
+    activityId = await uploadFixture(athleteId, apiKey, `virtualrow-contract-full-${Date.now()}`, FULL_FIXTURE, 'VirtualRow full data capture check');
+    console.log(`full-capture upload ok: activity id ${activityId}`);
+    const activity = await getActivityJson(apiKey, activityId);
+    const original = await downloadOriginal(apiKey, activityId);
+    const storedLaps = original ? await fitLaps(original) : null;
+    if (!storedLaps) console.warn('full-capture check: original file download not available, laps not read back');
+    const problems = fullCaptureLapProblems(expected, storedLaps, activity?.icu_lap_count);
+    if (original && !original.includes(RITA_APPLICATION_ID)) problems.push('the stored original lost the rowing standard fields');
+    if (problems.length > 0) throw new Error(`full-capture row does not read back as written:\n- ${problems.join('\n- ')}`);
+    const streams = await getActivityJson(apiKey, activityId, '/streams.json').catch(() => null);
+    const types = Array.isArray(streams) ? streams.map((st) => st.type).filter(Boolean) : [];
+    console.log(
+      `full-capture check ok: ${activity?.icu_lap_count ?? 'n/a'} laps, ${expected.strokeRecords} stroke records sent; ` +
+        `streams: ${types.length > 0 ? types.join(', ') : 'n/a'}`,
+    );
+    if (keep) console.log(`kept for the screenshot: ${BASE_URL}/activities/${activityId}`);
+  } finally {
+    if (activityId && !keep) {
+      try {
+        await deleteActivity(apiKey, activityId);
+        console.log(`delete ok: activity id ${activityId}`);
+      } catch (err) {
+        console.warn(`cleanup: could not delete activity ${activityId}: ${safeErrorMessage(err)}`);
+      }
+    }
+  }
+}
+
 /** An authenticated JSON call under /api/v1/athlete/{id}, for the workout leg. */
 function athleteRequest(athleteId, apiKey) {
   return async (method, path, body) => {
@@ -244,6 +311,9 @@ async function main() {
   // #1410 (RR-13) FR5 — a race row keeps its name and its race lap.
   await raceRowLeg(athleteId, apiKey);
 
+  // #1714 AC6 — a whole PM5 row: stroke records, PM5 laps, hrv, device_info.
+  await fullCaptureLeg(athleteId, apiKey);
+
   // #1139 FR6 — the predefined test workout round trip.
   const workout = JSON.parse(readFileSync(WORKOUT_FIXTURE, 'utf8'));
   const problems = await runRv20WorkoutContract(
@@ -255,6 +325,17 @@ async function main() {
     throw new Error(`RV-20 workout_doc does not match the fixture:\n- ${problems.join('\n- ')}`);
   }
   console.log('workout contract ok: RV-20 workout_doc matches the fixture');
+
+  // #1674 AC9 — a training plan's sessions: upsert, targets, bulk delete.
+  const planProblems = await runPlanContract(
+    JSON.parse(readFileSync(PLAN_FIXTURE, 'utf8')),
+    athleteRequest(athleteId, apiKey),
+    (line) => console.log(line),
+  );
+  if (planProblems.length > 0) {
+    throw new Error(`training-plan push does not match the fixture:\n- ${planProblems.join('\n- ')}`);
+  }
+  console.log('plan contract ok: upsert, workout_doc targets and bulk delete match');
   return 0;
 }
 

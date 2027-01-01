@@ -20,8 +20,8 @@
 /// <reference types="@webgpu/types" />
 
 import { warmUpScene } from './warmUp';
-import { preferredOutputFormat, requestDevice, softwareAttachRequested, type DeviceSession } from './device';
-import { createXrPresentation, publishXrState, type XrPresentation } from './xrSession';
+import { requestDevice, softwareAttachRequested, type DeviceSession } from './device';
+import { createXrPump } from './attachXr';
 import { publishFallback, type WebGPUFallbackReason } from './health';
 import type { RideFrame } from './rideFrame';
 import { createRideScene } from './rideScene';
@@ -177,7 +177,7 @@ export type RideAttachOpts = {
   /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
   onLoadCount?: (phase: string, done: number, total: number) => void;
   /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once (see rideScene). */
-  onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => void;
+  onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number; readonly source?: 'gpu' | 'frames' }) => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has
@@ -201,6 +201,32 @@ export type RideAttach = (
 
 const FORCE_LOST_KEY = '__ROWER3D_FORCE_DEVICE_LOST' as const;
 
+// #584 FR2 — expose a page-side helper so a Playwright spec can force a
+// device loss (there is no `WEBGL_lose_context` equivalent for WebGPU and
+// `GPUDevice.destroy()` must be called from inside the page). Gated on
+// `__PLAYWRIGHT_TESTING` (D4-a) so a shipped page can't call it.
+const installForceLostSeam = (device: GPUDevice): void => {
+  const win = (globalThis as unknown as {
+    window?: Record<string, unknown>;
+  }).window;
+  if (!win) return;
+  if (!testSeamsEnabled(win)) return;
+  win[FORCE_LOST_KEY] = () => {
+    try {
+      device.destroy();
+    } catch {
+      // destroy() can throw on an already-destroyed device; ignore.
+    }
+  };
+};
+const removeForceLostSeam = (): void => {
+  const win = (globalThis as unknown as {
+    window?: Record<string, unknown>;
+  }).window;
+  if (!win) return;
+  delete win[FORCE_LOST_KEY];
+};
+
 export const attach: RideAttach = async (canvas, opts = {}) => {
   let currentConditions: unknown = opts.conditions;
   let currentWaterState: unknown = opts.waterState;
@@ -220,23 +246,13 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   // events in quick succession must still only trigger one retry.
   let reattachInFlight = false;
 
-  // The immersive presentation and its frame pump. While `xr` is set the
-  // canvas loop is stopped; the session's rAF drives one draw per eye.
-  let xr: XrPresentation | null = null;
-  let xrSession: XRSession | null = null;
-  let xrRafId: number | null = null;
-  const pendingXr = opts.xrSession ?? null;
-  // `adoptXr` assigns `xr` from async callbacks TypeScript cannot see, so
-  // direct `if (xr)` reads at the initial-attach site narrow to `never`.
-  const xrPresentation = (): XrPresentation | null => xr;
-
   const frameOnce = (xrFrame?: XRFrame): void => {
     scene?.frameOnce(xrFrame);
   };
 
   const startLoop = (): void => {
     // While presenting there is no canvas loop; the session's rAF draws.
-    if (xrPresentation()) return;
+    if (xr.presenting()) return;
     if (opts.testMode) return;
     const loop = (): void => {
       if (outerDisposed) return;
@@ -258,73 +274,15 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     rafId = null;
   };
 
-  const stopXrLoop = (): void => {
-    if (xrRafId === null) return;
-    xrSession?.cancelAnimationFrame(xrRafId);
-    xrRafId = null;
-  };
-
-  const onXrFrame = (_time: number, xrFrame: XRFrame): void => {
-    xrRafId = null;
-    if (outerDisposed || !xr || !xrSession) return;
-    if (scene) frameOnce(xrFrame);
-    else xr.clear(xrFrame);
-    xrRafId = xrSession.requestAnimationFrame(onXrFrame);
-  };
-
-  const onXrEnd = (): void => {
-    stopXrLoop();
-    xr = null;
-    xrSession = null;
-    scene?.setXr(null);
-    if (outerDisposed) return;
-    startLoop();
-  };
-
-  /** The session arrived and a device exists: present into it once per eye. */
-  const adoptXr = (device: GPUDevice): void => {
-    if (!xrSession || outerDisposed) return;
-    const next = createXrPresentation({
-      device,
-      session: xrSession,
-      colorFormat: preferredOutputFormat(nav),
-      onEnd: onXrEnd,
-    });
-    if (!next) {
-      xrSession = null; // stays flat
-      return;
-    }
-    cancelLoop();
-    xr = next;
-    scene?.setXr(next.scene);
-    if (!opts.testMode && xrRafId === null) xrRafId = xrSession.requestAnimationFrame(onXrFrame);
-  };
-
-  // #584 FR2 — expose a page-side helper so a Playwright spec can force a
-  // device loss (there is no `WEBGL_lose_context` equivalent for WebGPU and
-  // `GPUDevice.destroy()` must be called from inside the page). Gated on
-  // `__PLAYWRIGHT_TESTING` (D4-a) so a shipped page can't call it.
-  const installForceLostSeam = (device: GPUDevice): void => {
-    const win = (globalThis as unknown as {
-      window?: Record<string, unknown>;
-    }).window;
-    if (!win) return;
-    if (!testSeamsEnabled(win)) return;
-    win[FORCE_LOST_KEY] = () => {
-      try {
-        device.destroy();
-      } catch {
-        // destroy() can throw on an already-destroyed device; ignore.
-      }
-    };
-  };
-  const removeForceLostSeam = (): void => {
-    const win = (globalThis as unknown as {
-      window?: Record<string, unknown>;
-    }).window;
-    if (!win) return;
-    delete win[FORCE_LOST_KEY];
-  };
+  const xr = createXrPump({
+    pending: opts.xrSession ?? null,
+    nav,
+    testMode: opts.testMode === true,
+    scene: () => scene,
+    disposed: () => outerDisposed,
+    startCanvasLoop: startLoop,
+    stopCanvasLoop: cancelLoop,
+  });
 
   // Device-loss handler. Called by `requestDevice`'s wiring when the
   // current device's `lost` promise resolves.
@@ -356,9 +314,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     publishBanner(telemetry, BANNER_LOST_RESTORING, 'restoring');
     // The presentation belonged to the dead device; the retry rebuilds it
     // through `buildScene`.
-    stopXrLoop();
-    xr?.dispose();
-    xr = null;
+    xr.drop();
     // Stop the outer loop so frameOnce doesn't try to run against a null
     // scene (frameOnce handles null anyway, but keeping the loop alive on
     // a dead device burns rAF ticks for no reason).
@@ -425,16 +381,14 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // the ones the ride started with.
     // Graphics-overhaul flags (docs/graphics-roadmap.md): the tier's defaults
     // under the build / 🐛-panel / `?gfx=` overrides, read once per build.
-    if (xrSession && !xr) adoptXr(session.state.device);
+    xr.adopt(session.state.device);
     const win = typeof window === 'undefined' ? undefined : window;
     const graphics = readGraphicsFeatures(win, opts.tier);
     publishGraphicsFeatures(win, graphics);
-    // Two eyes would share one TAA history; the immersive build drops it.
-    const flags = xrSession ? { ...graphics.flags, taa: false } : graphics.flags;
-    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets, graphicsFeatures: flags } as unknown as Parameters<typeof createRideScene>[3];
+    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets, graphicsFeatures: xr.flagsFor(graphics.flags) } as unknown as Parameters<typeof createRideScene>[3];
     publishPendingPhase(telemetry, 'building-scene');
     const handle = await createRideScene(canvas, session.state.device, telemetry, sceneOpts, session);
-    if (xr && handle) handle.setXr(xr.scene);
+    if (handle) xr.bind(handle);
     // #803 — let the GPU process finish compiling and uploading before the
     // ride shows as ready, so the first strokes do not freeze behind it.
     // The host's loading screen hides the canvas until then too: the warm-up
@@ -461,18 +415,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   telemetry.contextState.backend = 'webgpu';
   clearPendingPhase(telemetry);
   installForceLostSeam(initial.device);
-  const active = xrPresentation();
-  if (active) scene.setXr(active.scene);
-
-  // The session arriving after the scene: adopt it on the live device.
-  void pendingXr?.then(
-    (session) => {
-      if (!session || outerDisposed) return;
-      xrSession = session;
-      if (scene) adoptXr(scene.device);
-    },
-    () => publishXrState({ state: 'failed' }),
-  );
+  xr.connect();
 
   // #737 VP-19 FR6 — a hidden tab stops the loop; coming back restarts it
   // and tells the scene to restart its simulation clocks rather than
@@ -538,9 +481,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
       outerDisposed = true;
       doc?.removeEventListener('visibilitychange', onVisibilityChange);
       cancelLoop();
-      stopXrLoop();
-      xr?.dispose();
-      xr = null;
+      xr.drop();
       // #1578 — a screenshot grabbed as the row ended is still being read
       // back: let it finish (it never takes long) before the device goes.
       const ending = scene;

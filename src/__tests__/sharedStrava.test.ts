@@ -8,19 +8,14 @@ describe('sharedStrava', () => {
     vi.resetModules();
   });
 
-  it('hands out one push service and one link, and no sync without a Worker', async () => {
+  it('hands out one push service and one link, over the shared partner store', async () => {
     vi.doMock('../lib/adapters/apiBaseUrl', () => ({ readApiBaseUrl: () => null }));
     const mod = await import('../lib/ui/sharedStrava');
+    const partners = await import('../lib/ui/sharedPartners');
     expect(mod.sharedStravaPush()).toBe(mod.sharedStravaPush());
     expect(mod.sharedStravaAuth()).toBe(mod.sharedStravaAuth());
-    expect(mod.sharedStravaPushSync()).toBeNull();
-  });
-
-  it('syncs the setting through the profile API when a Worker is configured', async () => {
-    vi.doMock('../lib/adapters/apiBaseUrl', () => ({ readApiBaseUrl: () => 'https://api.test' }));
-    const mod = await import('../lib/ui/sharedStrava');
-    const sync = mod.sharedStravaPushSync();
-    expect(sync).not.toBeNull();
-    expect(mod.sharedStravaPushSync()).toBe(sync);
+    expect(mod.sharedStravaAuth()).toBe(partners.sharedStravaAuth());
+    // No Worker: the setting has nowhere to sync to, and that is not an error.
+    await expect(mod.syncSharedStravaPushPreference()).resolves.toBeUndefined();
   });
 });

@@ -19,6 +19,7 @@ const { fake } = vi.hoisted(() => {
       },
       connect: vi.fn(async () => true),
       disconnect: vi.fn(async () => {}),
+      getDeviceName: vi.fn((): string | null => null),
     },
   };
 });
@@ -43,7 +44,7 @@ describe('FTMSDevice.svelte', () => {
 
   it('renders the disconnected FTMS panel with its connect button and note', () => {
     const { container } = render(FTMSDevice);
-    expect(container.querySelector('.device-name')?.textContent).toBe('FTMS Rower');
+    expect(container.querySelector('.device-name')?.textContent).toBe('Rowing machine (FTMS)');
     expect(container.querySelector('.btn-connect')?.textContent?.trim()).toBe(
       'Connect FTMS Rower',
     );
@@ -63,22 +64,33 @@ describe('FTMSDevice.svelte', () => {
     expect(container.querySelector('.device-status.connected')).not.toBeNull();
   });
 
-  it('shows the FTMS Rate metric (not Cadence) for non-zero cadence', async () => {
+  // #1627 D4 — one live value to test the machine; the row HUD has the rest.
+  it('shows one live pace readout', async () => {
     const { container } = render(FTMSDevice);
     fake.emit('data', { pace: 118, distance: 1000, elapsedTime: 60, cadence: 24 });
     await tick();
-    const labels = Array.from(container.querySelectorAll('.metric-label')).map((n) =>
-      n.textContent,
-    );
-    expect(labels).toContain('Rate');
-    expect(labels).not.toContain('Cadence');
+    const labels = Array.from(container.querySelectorAll('.metric-label')).map((n) => n.textContent);
+    const values = Array.from(container.querySelectorAll('.metric-value')).map((n) => n.textContent);
+    expect(labels).toEqual(['Pace']);
+    expect(values).toEqual(['1:58']);
   });
 
-  it('falls back to "FTMS Rower" when the connected event carries no name', async () => {
+  it('#1627 — starts connected when mounted after the rower connected elsewhere', () => {
+    const { container } = render(FTMSDevice, { initiallyConnected: true });
+    expect(container.querySelector('.device-status.connected')).not.toBeNull();
+  });
+
+  it('#1738 — mounted after the one rower button connected, it names the machine from the adapter', () => {
+    fake.getDeviceName.mockReturnValueOnce('WaterRower S4');
+    const { container } = render(FTMSDevice, { initiallyConnected: true });
+    expect(container.querySelector('.device-name')?.textContent).toBe('WaterRower S4');
+  });
+
+  it('falls back to "Rowing machine (FTMS)" (#1738 FR5) when the connected event carries no name', async () => {
     const { container } = render(FTMSDevice);
     fake.emit('connected', {});
     await tick();
-    expect(container.querySelector('.device-name')?.textContent).toBe('FTMS Rower');
+    expect(container.querySelector('.device-name')?.textContent).toBe('Rowing machine (FTMS)');
     expect(container.querySelector('.device-status.connected')).not.toBeNull();
   });
 
@@ -100,7 +112,7 @@ describe('FTMSDevice.svelte', () => {
     expect(fake.disconnect).toHaveBeenCalledTimes(1);
   });
 
-  it('shows power / HR, a "--" pace and an hours-long time', async () => {
+  it('shows a placeholder pace and no other metric', async () => {
     const { container } = render(FTMSDevice);
     fake.emit('data', {
       pace: 0,
@@ -113,10 +125,8 @@ describe('FTMSDevice.svelte', () => {
     await tick();
     const labels = Array.from(container.querySelectorAll('.metric-label')).map((n) => n.textContent);
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) => n.textContent);
-    expect(labels).toContain('Power');
-    expect(labels).toContain('HR');
-    expect(values).toContain('--'); // pace is falsy
-    expect(values).toContain('1:01:40'); // hours branch
+    expect(labels).toEqual(['Pace']);
+    expect(values).toEqual(['--:--']);
   });
 
   it('surfaces a service error', async () => {

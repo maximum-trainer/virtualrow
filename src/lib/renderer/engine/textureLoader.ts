@@ -17,6 +17,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { tierAtLeast } from '../../domain/performanceTier';
 import { createPlaceholderTexture, textureBytes, uploadBc7, uploadFromImageBitmap, type EngineTexture } from './textures';
 
 export type AtlasKind = 'ktx2' | 'png' | 'placeholder';
@@ -35,7 +36,7 @@ export interface AtlasSource {
   pngHeight: number;
 }
 
-export const highTierKtx2 = (tier?: string): boolean => tier === 'high' || tier === 'extra-high';
+export const highTierKtx2 = (tier?: string): boolean => tierAtLeast(tier, 'high');
 
 /** True when the device has BC7 support — the format `uploadBc7` writes. */
 export const supportsBc7 = (device: GPUDevice): boolean =>

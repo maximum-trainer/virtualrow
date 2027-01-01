@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,16 +39,18 @@ type Harness = {
   dispose(): void;
 };
 
-const scullBytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb'));
-const femaleBytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb'));
+/** Every shipped scull, the light ones of the lower tiers included. */
+const BOATS = resolve(process.cwd(), 'public/assets/boat');
+const sculls = new Map(
+  readdirSync(BOATS).filter((f) => /^scull-.*\.glb$/.test(f)).map((f) => [f, readFileSync(resolve(BOATS, f))]),
+);
 const originalFetch = globalThis.fetch;
 
 beforeAll(() => {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-    if (url.endsWith('/scull-male.glb')) return new Response(scullBytes);
-    if (url.endsWith('/scull-female.glb')) return new Response(femaleBytes);
-    return new Response(null, { status: 404 });
+    const bytes = sculls.get(url.split('/').pop() ?? '');
+    return bytes ? new Response(new Uint8Array(bytes)) : new Response(null, { status: 404 });
   }) as typeof fetch;
 });
 afterAll(() => {
@@ -79,8 +81,8 @@ const rowing = () => {
   };
 };
 
-const attachRowing = async (): Promise<Harness> => {
-  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing })) as unknown as Harness;
+const attachRowing = async (tier?: string): Promise<Harness> => {
+  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
   return renderer;
 };
@@ -114,6 +116,29 @@ describe('frame loop allocations (#736)', () => {
     renderer.dispose();
     // 660 frames plus a stack capture per Set: ~1.5 s alone, past the 5 s
     // default under the full parallel pre-push suite.
+  }, 30_000);
+
+  // The tier's graduated flags on (taa from medium): TAA reprojects every frame.
+  // The scene's clock is held to 60 fps: on the wall clock a loaded machine
+  // rows the boat far enough in 180 frames to bring a fleet scull into view,
+  // whose instance is made once, lazily, inside the measured frames.
+  it('a steady-state frame at medium builds no matrices either', async () => {
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    try {
+      const renderer = await attachRowing('medium');
+      const frame = () => {
+        clock += 1000 / 60;
+        renderer._frameOnce();
+      };
+      for (let i = 0; i < 60; i += 1) frame();
+      counts.mat4 = 0;
+      for (let i = 0; i < 120; i += 1) frame();
+      expect(counts.mat4).toBe(0);
+      renderer.dispose();
+    } finally {
+      now.mockRestore();
+    }
   }, 30_000);
 
   it('a steady-state frame builds no bind groups (#1149: 13 a frame in post-fx at low)', async () => {

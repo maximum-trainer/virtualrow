@@ -36,9 +36,14 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 |---|---|---|
 | `GFX_VARIANTS` | `baseline=none;all=all` | `name=spec;…`. A spec is a `?gfx=` string ([graphicsFeatures.ts](../src/lib/scene/graphicsFeatures.ts)), pinned in localStorage before load. Start with `none,` to ignore the tier's defaults. The first variant is the baseline. |
 | `GFX_SHOTS` | all | Comma-separated ids from [playwright/gfx/shots.ts](../playwright/gfx/shots.ts) |
+| `GFX_SEASON` | each shot's own (summer) | `spring`, `summer`, `autumn` or `winter`: every shot of the run in that season, to check how a feature looks off summer |
 | `GFX_SURVEY` | — | `chase,side,high,…`: ten points along the demo route per view, at 640×360, instead of the catalogue. `phone`: the chase view portrait at a phone's pixel ratio, medium tier; `phone-low` the same on low. Use it to choose shots |
 | `GFX_SETTLE_MS` | 10000 | Forced-render settle time before the shutter |
 | `GFX_ROUTE` | demo | A recorded rownative course id (`1` = Lake Quinsigamond): its course and OSM features from the unit-test fixtures, no network. Shots and surveys ride it instead of the demo river. See "Other routes" for its limits |
+| `GFX_CLIMATE` | the map's | Ride the course as another `regional-trees` climate (`australia`, `east-asia`, `southern-africa`, ...): its trees and `ground-climate` dryness. A test seam (`__ROWER3D_CLIMATE`, `climateOverride`); no recorded course lies in those regions |
+| `GFX_FOCUS` | none | A kit model id (`f25-bramble-scrub`): the ride loads once to find where the boat passes closest to one of its instances (`__ROWER3D_SCENERY.focus`), then every shot is taken frozen there, its own progress ignored. Each shot's JSON records the spot and `lateralM`, how far off the line that instance stands: past ~30 m the bank's planting usually hides it, so try `GFX_ROUTE` for another course |
+| `GFX_AIM` | unset | With `GFX_FOCUS`: `150,30,2` stands the camera 150 m from the model's nearest instance, on the boat's side, 2 m above the water, looking at it 30 m up (`cameraAim.ts`, a test seam, `__ROWER3D_CAMERA_AIM`). For a landmark hundreds of metres inland that the rig's views leave at the frame's edge. The focus model must be placed in every variant of the run |
+| `GFX_ORBIT` | 0 | Degrees (±60) to swing the view's camera round the boat, the #1609 nudge: `side` with ±60 looks well along the bank it faces, `chase` with ±60 looks across to one bank |
 | `GFX_SURVEY_LIGHTING` | midday | `dawn`, `golden`, `overcast` or `dusk`: the survey at that time of day |
 | `GFX_SURVEY_POINTS` | all | `85,95`: only those survey points (ids end in the point), to bisect one frame |
 | `GFX_MOTION` | unset | `1`: no freeze, the demo ride rows live and the frame is caught mid-motion. For temporal effects (`taa`): judge ghosting and fading oars by eye; variants are not pixel-comparable |
@@ -49,6 +54,12 @@ headful. It is never run in CI: a baseline is a picture of one machine.
 | `GFX_CHANNEL` / `PW_LOCAL_CHROME` | Playwright Chromium | Browser: `chrome`, or a path such as `/usr/bin/chromium` |
 
 Report flags: `--baseline <variant>`, `--reference <dir>`, `--against <runDir>`, `--no-assets`.
+
+The `crew-*`, `boat-whole-midday` and `blade-close-midday` shots carry their
+own close camera, set in metres from the player's boat (`boatCam` in
+[shots.ts](../playwright/gfx/shots.ts), the same test seam as `GFX_AIM`): the
+rig's views show the crew a few pixels tall. The four `crew-side-*` shots are
+one stroke: catch, mid-drive, finish, mid-recovery.
 
 ## What each shot pins
 
@@ -114,6 +125,8 @@ git unless their licence is recorded.
   at the contact sheet before believing a delta.
 - **Cost numbers are relative**: forced frames on one machine. Pacing and
   stalls are the frame-pacing spec's job (`webgpu-frame-pacing.spec.ts`).
+  It rows the demo river, which has no land data there; `GFX_ROUTE=<id>` rows a
+  recorded course with its terrain instead.
 
 ## For agents
 
@@ -181,7 +194,9 @@ one capture in eleven caught a stretch of skyline strips the others did
 not have. A route rides its published landscape bundle (#1181: terrain,
 land cover, built form), as a rower on the course gets it: the lab fetches
 `<id>.json` and `index.json` from the deploy once into `reports/gfx/.cache/`
-(ignored, 1-2 MB a course) and serves them; `GFX_LANDSCAPE=0` rides
+(ignored, 1-2 MB a course) and serves them, with the course's terrain file
+(the published one, or the recorded one in `src/__tests__/fixtures/terrain/`; `GFX_TERRAIN=0` rides without);
+`GFX_LANDSCAPE_DIR=<dir>` takes freshly baked `<id>.json` files from there first; `GFX_LANDSCAPE=0` rides
 without, on the invented backdrop ring (#725). A variant run is a fresh
 import each time, so it costs the import's minute.
 

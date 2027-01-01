@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../mock-bluetooth.js');
@@ -39,12 +40,13 @@ async function bootstrap(page: Page, options: { attachTrack: boolean }) {
   );
 }
 
-async function connectDevice(page: Page, label: string) {
+/** `clickLabel` names the card to press; `label` the device once connected (#1738: "Rowing machine" → "Concept2 PM5"). */
+async function connectDevice(page: Page, label: string, clickLabel = label) {
   await page.evaluate((deviceLabel) => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
     const target = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes(deviceLabel));
     (target?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
-  }, label);
+  }, clickLabel);
   await page.waitForFunction((deviceLabel) => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
     const target = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes(deviceLabel));
@@ -92,8 +94,10 @@ test.describe('rownative course geometry (issue #194)', () => {
     await page.goto('./?rownativeCourseId=179');
     await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
 
-    await connectDevice(page, 'Concept2 PM5');
+    await openDevices(page);
+    await connectDevice(page, 'Concept2 PM5', 'Rowing machine');
     await connectDevice(page, 'Heart Rate Monitor');
+    await closeDevices(page);
 
     await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
     await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click());

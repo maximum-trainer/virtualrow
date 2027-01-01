@@ -27,6 +27,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
+import { GRASS_TUFT_URI, paintGrassTuft } from './tree-cards/grassTuft.mjs';
+import { PAPYRUS_URI, paintPapyrus } from './tree-cards/papyrus.mjs';
 import { quadMesh, reedClump } from './tree-cards/reedGen.mjs';
 import { BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from './tree-cards/leafAtlas.mjs';
 
@@ -67,13 +69,21 @@ export const SPECIES = {
   'e24-american-sycamore': { limbs: 5, spread: 0.75, tropism: 0.08, trunkShare: 0.3, tiles: broad },
   'e27-live-oak': { limbs: 6, spread: 0.95, tropism: -0.05, trunkShare: 0.2, trunkRadius: 0.55, tiles: small },
   'e28-mediterranean-stone-pine': { limbs: 7, spread: 0.6, tropism: 0.35, trunkShare: 0.6, depth: 3, tiles: needle },
+  // Rain tree: a short trunk forking low into many near-level limbs, a wide flat-topped dome.
+  'e36-umbrella-thorn': { limbs: 5, spread: 1.0, tropism: 0.0, trunkShare: 0.3, trunkRadius: 0.35, depth: 3, tiles: small },
+  'e35-japanese-zelkova': { limbs: 7, spread: 0.45, tropism: 0.35, trunkShare: 0.3, trunkRadius: 0.45, tiles: small },
+  'e34-river-red-gum': { limbs: 5, spread: 0.8, tropism: 0.05, trunkShare: 0.4, trunkRadius: 0.5, depth: 3, tiles: small },
+  'e32-rain-tree': { limbs: 8, spread: 1.0, tropism: -0.08, trunkShare: 0.25, trunkRadius: 0.55, tiles: broad },
+  'e33-douglas-fir': { limbs: 14, spread: 0.3, tropism: -0.12, trunkShare: 0.2, excurrent: true, depth: 3, tiles: needle },
+  'e37-norway-spruce': { limbs: 16, spread: 0.28, tropism: -0.18, trunkShare: 0.06, excurrent: true, depth: 3, tiles: needle },
+  'e38-bald-cypress': { limbs: 7, spread: 0.8, tropism: 0.0, trunkShare: 0.55, depth: 3, tiles: needle },
   'e29-olive': { limbs: 4, spread: 0.7, tropism: 0.1, trunkShare: 0.3, trunkRadius: 0.3, depth: 3, tiles: small },
 };
 
 const BARK_DIR = path.join(ROOT, 'public', 'assets', 'flora', 'bark');
 /** The kit's bark family per species (as `src/lib/scenery/barkMaterials.ts`). */
 const barkFamily = (id) =>
-  /^e(06|19)-/.test(id) ? 'birch' : /^e(07|08|10|28)-/.test(id) ? 'coniferous' : 'deciduous';
+  /^e(06|19)-/.test(id) ? 'birch' : /^e(07|08|10|28|33|37|38)-/.test(id) ? 'coniferous' : 'deciduous';
 
 /** Card budget and bark detail per rung. */
 export const RUNGS = {
@@ -88,7 +98,7 @@ export const RUNGS = {
  * ragged crown past the handover instead of turning into the CAD `.far`
  * lollipop. Written beside it as `<id>.far-cards.glb`; the CAD rung stays.
  */
-export const FAR_CARDS_RUNG = { cards: 56, minRadius: 0.2, maxCardOfRadius: 0.8, trunkMinRadius: 0.45 };
+export const FAR_CARDS_RUNG = { cards: 56, minRadius: 0.2, maxCardOfRadius: 0.8, trunkMinRadius: 0.45, maxSides: 4 };
 /** A crown over three times as tall as it is wide: its far rung stays the CAD column. */
 export const isColumnar = (cad) => cad.height > 3 * (2 * cad.crownRadius);
 
@@ -171,7 +181,7 @@ const buildRung = async (id, cad, habit, rung) => {
     mesh.addPrimitive(prim);
   };
   if (cad.bark) {
-    const bark = barkMesh(tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
+    const bark = barkMesh(tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, maxSides: rung.maxSides ?? Infinity, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
     const mat = doc.createMaterial(cad.bark.name).setBaseColorFactor(cad.bark.colour).setMetallicFactor(0).setRoughnessFactor(0.9);
     mat.setExtras({ leaf: false, atlas: true });
     addPrimitive(bark, mat);
@@ -225,8 +235,64 @@ export const REEDS = {
     shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 2.2] }, minShare: 0.48 },
     rungs: { '': 28, '.lod0_hq': 48 },
   },
+  // `regional-reeds`: the fringe by climate, each over the same CAD mat.
+  // Giant cane: tall, narrow, buff plumes.
+  'f03-bank-reed-margin-cane': {
+    blade: '#5E7A46',
+    plume: '#C8BC9A',
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 1.4] }, minShare: 0.55, widthShare: 0.18 },
+    rungs: { '': 30, '.lod0_hq': 50 },
+  },
+  // Cattails: broad blades, the dark brown heads in the plume's place.
+  'f03-bank-reed-margin-cattail': {
+    blade: '#5E7A46',
+    plume: '#6E5A42',
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-2.0, 1.8] }, minShare: 0.5, widthShare: 0.26 },
+    rungs: { '': 28, '.lod0_hq': 48 },
+  },
+  // Papyrus: bare stems under starburst umbels, its own texture (`papyrus.mjs`).
+  'f03-bank-reed-margin-papyrus': {
+    blade: '#5E7A46',
+    texture: PAPYRUS_URI,
+    keepBelowMm: 160,
+    shape: { extent: { x: [-4.0, 4.0], z: [-1.8, 1.5] }, minShare: 0.6, plumes: false, fullTexture: true, widthShare: 0.75 },
+    rungs: { '': 18, '.lod0_hq': 30 },
+  },
+  // Tussock sedge: low, dense, blades only, the grass margin's tuft texture.
+  'f03-bank-reed-margin-tussock': {
+    blade: '#8A9A5E',
+    texture: GRASS_TUFT_URI,
+    keepBelowMm: 160,
+    shape: { extent: { x: [-3.8, 3.8], z: [-1.9, 1.5] }, minShare: 0.55, plumes: false, fullTexture: true, widthShare: 0.9 },
+    rungs: { '': 26, '.lod0_hq': 40 },
+  },
   // A reed stand: the e11 treatment for twelve 22 mm straw stems.
   'f20-reed-stand': { blade: '#5E7A46', plume: '#C8BC9A', shape: { radius: 0.45 }, rungs: { '': 8, '.lod0_hq': 14 } },
+  // `bank-grass` — the grass margin: a 4.2 m strip of blades, no plumes,
+  // taller toward the water, laid along the bank like the reed margin.
+  'f48-grass-margin': {
+    blade: '#5E8A46',
+    // Its own tuft texture, near solid at the base (`grassTuft.mjs`): the
+    // reed tile's thin blades averaged away at bank distance.
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
+  },
+  // `margin-variants` — the same strip in other lies (tussocks; low with tall stalks).
+  'f48-grass-margin-b': {
+    blade: '#5E8A46',
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
+  },
+  'f48-grass-margin-c': {
+    blade: '#5E8A46',
+    texture: GRASS_TUFT_URI,
+    shape: { extent: { x: [-2.0, 2.0], z: [-0.5, 0.45] }, minShare: 0.4, plumes: false, fullTexture: true, widthShare: 0.7 },
+    rungs: { '': 20, '.lod0_hq': 30 },
+  },
   // A grass tuft: blades only, in the kit's grass green.
   'f18-grass-tuft-clump': {
     blade: '#5E8A46',
@@ -306,7 +372,7 @@ const buildReedRung = async (id, cad, reed, count) => {
     ['leaf:reed-plume', plumes, reed.plume],
   ].filter(([, quads]) => quads.length > 0);
   for (const [name, quads, hex] of layers) {
-    const geom = quadMesh(quads);
+    const geom = quadMesh(quads, reed.texture ? { u0: 0, tw: 1 } : undefined);
     const mat = doc
       .createMaterial(name)
       .setBaseColorFactor([...srgbToLinear(hex), 1])
@@ -329,7 +395,7 @@ const buildReedRung = async (id, cad, reed, count) => {
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
   const glb = Buffer.from(await io.writeBinary(doc));
   const json = readJson(glb);
-  json.images = [{ uri: ATLAS_URI, mimeType: 'image/png' }];
+  json.images = [{ uri: reed.texture ?? ATLAS_URI, mimeType: 'image/png' }];
   json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
@@ -351,6 +417,14 @@ const main = async () => {
   await sharp(Buffer.from(atlas.data), { raw: { width: atlas.width, height: atlas.height, channels: 4 } })
     .png({ compressionLevel: 9, palette: false })
     .toFile(ATLAS);
+  const tuft = paintGrassTuft(256);
+  await sharp(Buffer.from(tuft.data), { raw: { width: tuft.width, height: tuft.height, channels: 4 } })
+    .png({ compressionLevel: 9, palette: false })
+    .toFile(path.join(OUT, GRASS_TUFT_URI));
+  const papyrus = paintPapyrus(256);
+  await sharp(Buffer.from(papyrus.data), { raw: { width: papyrus.width, height: papyrus.height, channels: 4 } })
+    .png({ compressionLevel: 9, palette: false })
+    .toFile(path.join(OUT, PAPYRUS_URI));
   const coverage = [0, 1, 2, 3, 4, 5, 6, 7, 11].map((t) => tileCoverage(atlas, t).toFixed(2)).join(' ');
   console.log(`atlas  ${path.relative(ROOT, ATLAS)}  coverage per tile ${coverage}`);
 

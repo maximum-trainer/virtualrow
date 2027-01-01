@@ -5,7 +5,7 @@
  * The browser needs every rownative course as a map pin at its real
  * location (FR8) without any runtime network call (NFR3), so this
  * script fetches the upstream index once at build / CI time, filters
- * it to the set Dan agreed on (D14: established status, valid
+ * it to the set the maintainer agreed on (D14: established status, valid
  * WGS84 centre), and writes `public/assets/rownative/rownative-index.json`
  * as a stably-sorted, pretty-printed array.
  *

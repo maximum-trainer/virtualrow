@@ -111,6 +111,26 @@ from .tier_f import (  # noqa: F401
     f45,
     f46,
     f47,
+    f48,
+    f48_grass_margin_b,
+    f48_grass_margin_c,
+    f49,
+    f50,
+    f50_townscape_strip_b,
+    f50_townscape_strip_c,
+    f51,
+    f52,
+    f53,
+    f54,
+    f55,
+    f55_far,
+    f56,
+    f57,
+    f57_far,
+    f58,
+    f58_far,
+    f59,
+    f59_far,
 )
 from .tier_d import (  # noqa: F401
     d_ce_01,
@@ -179,6 +199,13 @@ from .tier_e import (  # noqa: F401
     e24,
     e24_autumn,
     e27,
+    e32,
+    e34,
+    e35,
+    e36,
+    e33,
+    e37,
+    e38,
     e28,
     e29,
     e30,
@@ -199,6 +226,8 @@ from .tier_g import (  # noqa: F401
     g10,
     g11,
     g12,
+    g13,
+    g14,
 )
 from .tier_l import (  # noqa: F401
     l_barnes,
@@ -294,6 +323,22 @@ MODELS.update({
     "f43-mooring-bollard": f43, "f44-navigation-marker": f44,
     "f45-treeline-strip": f45, "f46-hill-ridge-far": f46,
     "f47-skyline-strip": f47,
+    "f48-grass-margin": f48,
+    "f48-grass-margin-b": f48_grass_margin_b,
+    "f48-grass-margin-c": f48_grass_margin_c,
+    "f49-grassy-berm": f49,
+    "f50-townscape-strip": f50,
+    "f50-townscape-strip-b": f50_townscape_strip_b,
+    "f50-townscape-strip-c": f50_townscape_strip_c,
+    "f51-garden-hedge": f51,
+    "f52-garden-picket": f52,
+    "f53-garden-wall": f53,
+    "f54-garden-paling": f54,
+    "f55-rock-face": f55,
+    "f56-foundation": f56,
+    "f57-broken-rock": f57,
+    "f58-rock-face-gullied": f58,
+    "f59-rock-face-ledged": f59,
 })
 
 MODELS.update({
@@ -309,6 +354,7 @@ MODELS.update({
     "g07-lighthouse-harbour": g07, "g08-windmotor-steel": g08,
     "g09-power-station-stack": g09, "g10-observation-tower": g10,
     "g11-water-tower-masonry": g11, "g12-islet-sandy-scrub": g12,
+    "g13-industrial-chimney": g13, "g14-radio-mast": g14,
     "e15-palm": e15,
 })
 
@@ -320,6 +366,13 @@ MODELS.update({
     "e20-field-maple": e20,
     "e24-american-sycamore": e24,
     "e27-live-oak": e27,
+    "e32-rain-tree": e32,
+    "e34-river-red-gum": e34,
+    "e35-japanese-zelkova": e35,
+    "e36-umbrella-thorn": e36,
+    "e33-douglas-fir": e33,
+    "e37-norway-spruce": e37,
+    "e38-bald-cypress": e38,
     "e28-mediterranean-stone-pine": e28,
     "e29-olive": e29,
 })
@@ -388,7 +441,14 @@ MODELS.update({
 })
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
-LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+LOD1_MODELS = {
+    "e30-woodland-block-broadleaved": e30_far,
+    "e31-woodland-block-coniferous": e31_far,
+    "f55-rock-face": f55_far,
+    "f57-broken-rock": f57_far,
+    "f58-rock-face-gullied": f58_far,
+    "f59-rock-face-ledged": f59_far,
+}
 
 # #1323 — the approach ramps that join a bridge deck to the land.
 from .tier_c_ramps import (  # noqa: E402
@@ -409,11 +469,81 @@ MODELS.update({
 
 # Hand-measured real-world landmarks that replace a generated tier-r model.
 from .tier_r import (  # noqa: E402
+    dunster_house,
+    harvard_house_153,
+    newell_boathouse,
+    krugkoppel_bridge,
+    vysehrad_railway_bridge,
+    alster_brick_arch_bridge,
+    route_9_arch_bridge,
+    i290_lake_bridge,
+    charles_brick_arch_bridge,
+    regatta_point_finish_tower,
+    seekonk_riprap_bank,
+    basalt_riprap_canal_bank,
+    canal_towpath_stone_wall,
+    kelly_drive_stone_wall,
+    charles_granite_seawall_125,
+    alster_brick_quay_lawn,
+    vah_stone_revetment,
+    canal_riprap_revetment,
+    aarlanderveen_polder_mill,
+    white_alster_villa_123,
+    white_alster_villa_124,
+    saratoga_monument,
+    vysehrad_basilica_on_rock,
+    harvard_house_bell_tower_125,
+    harvard_house_tower_166,
+    fish_creek_rowing_boathouse,
+    seekonk_boat_club_boathouse,
+    narragansett_boat_club_106,
+    narragansett_boat_club_109,
+    donahue_rowing_center_115,
+    donahue_rowing_center_117,
+    thyro_boathouse_146,
+    thyro_boathouse_149,
+    thyro_boathouse_vlot_150,
+    sra_fish_creek_boathouse,
     weeks_footbridge,
     weeks_footbridge_166,
 )
 
 MODELS.update({
+    "r-142-dunster-house-tower": dunster_house,
+    "r-153-harvard-house-tower": harvard_house_153,
+    "r-153-newell-boathouse": newell_boathouse,
+    "r-123-krugkoppel-bridge": krugkoppel_bridge,
+    "r-14-vysehrad-railway-bridge": vysehrad_railway_bridge,
+    "r-124-alster-brick-arch-bridge": alster_brick_arch_bridge,
+    "r-1-route-9-arch-bridge": route_9_arch_bridge,
+    "r-116-i290-lake-bridge": i290_lake_bridge,
+    "r-125-charles-brick-arch-bridge": charles_brick_arch_bridge,
+    "r-116-regatta-point-finish-tower": regatta_point_finish_tower,
+    "r-109-seekonk-riprap-bank": seekonk_riprap_bank,
+    "r-170-basalt-riprap-canal-bank": basalt_riprap_canal_bank,
+    "r-15-canal-towpath-stone-wall": canal_towpath_stone_wall,
+    "r-107-kelly-drive-stone-wall": kelly_drive_stone_wall,
+    "r-125-charles-granite-seawall": charles_granite_seawall_125,
+    "r-123-alster-brick-quay-lawn": alster_brick_quay_lawn,
+    "r-17-vah-stone-revetment": vah_stone_revetment,
+    "r-149-canal-riprap-revetment": canal_riprap_revetment,
+    "r-140-aarlanderveen-polder-mill": aarlanderveen_polder_mill,
+    "r-123-white-alster-villa": white_alster_villa_123,
+    "r-124-white-alster-villa": white_alster_villa_124,
+    "r-143-saratoga-monument": saratoga_monument,
+    "r-14-vysehrad-basilica-on-rock": vysehrad_basilica_on_rock,
+    "r-125-harvard-house-bell-tower": harvard_house_bell_tower_125,
+    "r-166-harvard-house-tower": harvard_house_tower_166,
+    "r-102-fish-creek-rowing-boathouse": fish_creek_rowing_boathouse,
+    "r-104-seekonk-boat-club-boathouse": seekonk_boat_club_boathouse,
+    "r-106-narragansett-boat-club": narragansett_boat_club_106,
+    "r-109-narragansett-boat-club": narragansett_boat_club_109,
+    "r-115-donahue-rowing-center": donahue_rowing_center_115,
+    "r-117-donahue-rowing-center": donahue_rowing_center_117,
+    "r-146-thyro-boathouse": thyro_boathouse_146,
+    "r-149-thyro-boathouse": thyro_boathouse_149,
+    "r-150-thyro-boathouse-vlot": thyro_boathouse_vlot_150,
+    "r-168-sra-fish-creek-boathouse": sra_fish_creek_boathouse,
     "r-142-weeks-footbridge": weeks_footbridge,
     "r-166-weeks-footbridge": weeks_footbridge_166,
 })
@@ -428,3 +558,121 @@ LOD1_MODELS.update({
 # with SCENERY_TERRACE=1 (scripts/scenery_kit/tier_d_osm.py).
 from .tier_d_osm import TERRACE_MODELS  # noqa: E402
 MODELS.update(TERRACE_MODELS)
+
+# `regional-roofs` — the roof-form variants of the two commonest homes
+# (scripts/scenery_kit/tier_d_osm.py, src/lib/scenery/regionalRoofs.ts).
+from .tier_d_osm import (  # noqa: E402
+    d_osm_house_small_hip,
+    d_osm_house_small_low,
+    d_osm_house_small_steep,
+    d_osm_house_small_gambrel,
+    d_osm_residential_small_hip,
+    d_osm_residential_small_low,
+    d_osm_residential_small_steep,
+    d_osm_residential_small_gambrel,
+)
+MODELS.update({
+    "d-osm-house-small-hip": d_osm_house_small_hip,
+    "d-osm-house-small-low": d_osm_house_small_low,
+    "d-osm-house-small-steep": d_osm_house_small_steep,
+    "d-osm-house-small-gambrel": d_osm_house_small_gambrel,
+    "d-osm-residential-small-hip": d_osm_residential_small_hip,
+    "d-osm-residential-small-low": d_osm_residential_small_low,
+    "d-osm-residential-small-steep": d_osm_residential_small_steep,
+    "d-osm-residential-small-gambrel": d_osm_residential_small_gambrel,
+})
+
+# `regional-roofs` — the three-storey block's regional roofs.
+from .tier_d_osm import (  # noqa: E402
+    d_osm_residential_medium_gable,
+    d_osm_residential_medium_flat,
+    d_osm_residential_medium_mansard,
+)
+MODELS.update({
+    "d-osm-residential-medium-gable": d_osm_residential_medium_gable,
+    "d-osm-residential-medium-flat": d_osm_residential_medium_flat,
+    "d-osm-residential-medium-mansard": d_osm_residential_medium_mansard,
+})
+
+# `regional-roofs` — homes with a front veranda (the American South, Australia).
+from .tier_d_osm import (  # noqa: E402
+    d_osm_house_small_veranda,
+    d_osm_residential_small_veranda,
+)
+MODELS.update({
+    "d-osm-house-small-veranda": d_osm_house_small_veranda,
+    "d-osm-residential-small-veranda": d_osm_residential_small_veranda,
+})
+
+# `regional-reeds` — the waterline fringe by climate (src/lib/scenery/regionalReeds.ts).
+from .tier_f import (  # noqa: E402
+    f03_cane,
+    f03_cattail,
+    f03_papyrus,
+    f03_tussock,
+)
+MODELS.update({
+    "f03-bank-reed-margin-cane": f03_cane,
+    "f03-bank-reed-margin-cattail": f03_cattail,
+    "f03-bank-reed-margin-papyrus": f03_papyrus,
+    "f03-bank-reed-margin-tussock": f03_tussock,
+})
+
+# `way-furniture` — parked cars, a fingerpost and road signs.
+from .tier_s import (  # noqa: E402
+    s01_car_hatch_silver,
+    s02_car_hatch_red,
+    s03_car_estate_grey,
+    s04_car_estate_blue,
+    s05_car_saloon_black,
+    s06_car_saloon_white,
+    s07_van,
+    s08_fingerpost,
+    s09_sign_limit,
+    s10_sign_parking,
+    s11_parasol_cream,
+    s12_parasol_red,
+    s13_parasol_green,
+    s14_terrace_deck,
+    s15_shrub_border,
+    s16_car_suv_grey,
+    s17_car_suv_white,
+    s18_car_pickup_red,
+    s19_car_pickup_silver,
+    s20_car_mini_cream,
+    s21_lamp_mast,
+    s22_lamp_cobra,
+    s23_lamp_acorn,
+    s24_lamp_globes,
+    s25_lamp_mushroom,
+)
+MODELS.update({
+    "s01-car-hatch-silver": s01_car_hatch_silver,
+    "s02-car-hatch-red": s02_car_hatch_red,
+    "s03-car-estate-grey": s03_car_estate_grey,
+    "s04-car-estate-blue": s04_car_estate_blue,
+    "s05-car-saloon-black": s05_car_saloon_black,
+    "s06-car-saloon-white": s06_car_saloon_white,
+    "s07-van-white": s07_van,
+    "s08-fingerpost": s08_fingerpost,
+    "s09-sign-limit": s09_sign_limit,
+    "s10-sign-parking": s10_sign_parking,
+    "s11-parasol-cream": s11_parasol_cream,
+    "s12-parasol-red": s12_parasol_red,
+    "s13-parasol-green": s13_parasol_green,
+    "s14-terrace-deck": s14_terrace_deck,
+    "s15-shrub-border": s15_shrub_border,
+    "s16-car-suv-grey": s16_car_suv_grey,
+    "s17-car-suv-white": s17_car_suv_white,
+    "s18-car-pickup-red": s18_car_pickup_red,
+    "s19-car-pickup-silver": s19_car_pickup_silver,
+    "s20-car-mini-cream": s20_car_mini_cream,
+    "s21-lamp-mast": s21_lamp_mast,
+    "s22-lamp-cobra": s22_lamp_cobra,
+    "s23-lamp-acorn": s23_lamp_acorn,
+    "s24-lamp-globes": s24_lamp_globes,
+    "s25-lamp-mushroom": s25_lamp_mushroom,
+})
+
+# The parked cars from afar: the same recipes under `--lod lod1`.
+LOD1_MODELS.update({name: fn for name, fn in MODELS.items() if name[:1] == "s" and name[3:7] in ("-car", "-van")})

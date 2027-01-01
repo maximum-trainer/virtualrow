@@ -1,0 +1,198 @@
+id: 2k-intermediate
+name: Faster 2k
+distance: 2k
+level: intermediate
+weeks: 8
+sessions-per-week: 4
+description: Four sessions a week mixing steady state, threshold and 500 m repeats to take time off your 2k.
+
+# Week 1
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+6x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 2
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+6x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 3
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 35m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+7x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 4
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+6x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 5
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 40m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+8x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 6
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 40m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+8x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 7
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 25m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+5x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: Threshold
+- 10m warmup @18-20spm Z1 pace +25
+3x
+  - 6m work @24spm Z4 pace +6
+  - 3m rest @18spm Z1
+- 5m cooldown @18spm Z1
+
+# Week 8
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 20m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: 500 m repeats
+- 12m warmup @18-20spm Z1 pace +25
+4x
+  - 500mtr work @28-30spm Z5 pace -2
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 3: Steady pieces
+- 10m warmup @18-20spm Z1 pace +25
+2x
+  - 10m work @22spm Z3 pace +12
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1
+## Session 4: 2k test
+- 15m warmup @18-20spm Z1 pace +25
+- 2m rest @18spm Z1
+- 2000mtr work @30-34spm Z5 pace 2k
+- 10m cooldown @18spm Z1

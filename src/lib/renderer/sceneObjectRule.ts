@@ -32,6 +32,7 @@ export interface GeometryAllowlistEntry {
 
 /** Sorted by path; one entry per file. */
 export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
+  { file: 'src/lib/renderer/engine/horizonPanorama.ts', role: 'infrastructure', reason: '#1600 — re-draws the kit\'s static casters into the horizon panorama the water reflects.' },
   { file: 'src/lib/renderer/engine/msaa.ts', role: 'infrastructure', reason: 'Resolves the multisampled target with a full-screen triangle.' },
   { file: 'src/lib/renderer/engine/postFx.ts', role: 'infrastructure', reason: 'Bloom, SSAO, DOF and FXAA full-screen passes.' },
   { file: 'src/lib/renderer/engine/sceneryMeshBuffers.ts', role: 'kit', reason: 'Uploads the decoded kit GLB vertex and index buffers.' },
@@ -42,6 +43,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/engine/uniforms.ts', role: 'infrastructure', reason: 'Packs uniform blocks; its integer arrays are not geometry.' },
   { file: 'src/lib/renderer/engine/upscale.ts', role: 'infrastructure', reason: 'Upscales the finished frame to the screen with a full-screen triangle (graphics roadmap `upscale-sharp`).' },
   { file: 'src/lib/renderer/passes/bank.ts', role: 'exception', reason: 'Draws the geographic bank strip (#623 exception).' },
+  { file: 'src/lib/renderer/passes/bankTerrain.ts', role: 'exception', reason: 'Draws the geographic land surface beyond the banks.' },
   { file: 'src/lib/renderer/passes/boat.ts', role: 'kit', reason: 'Draws the scull and crew from the boat GLBs; fleet placeholder slots follow #577 / #713, remote-rower slots follow #438 FR4.' },
   { file: 'src/lib/renderer/passes/clouds.ts', role: 'effect', reason: 'Cloud layer over the sky.' },
   { file: 'src/lib/renderer/passes/oarSplashParticles.ts', role: 'effect', reason: 'Oar splash particles.' },
@@ -59,6 +61,8 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/plan/basinFootprint.ts', role: 'exception', reason: 'Turning-basin half-disc water at each route terminus (#1033; #748 D2-a, CLAUDE.md #627).' },
   { file: 'src/lib/renderer/plan/boatMesh.ts', role: 'exception', reason: 'SSR / test-only boat fallback, never user-facing (#623, #890 FR10).' },
   { file: 'src/lib/renderer/plan/boatMeshLoader.ts', role: 'kit', reason: 'Reads the boat GLB into vertex and index arrays.' },
+  { file: 'src/lib/renderer/plan/fineCells.ts', role: 'infrastructure', reason: 'Joins the finely drawn cells of the terrain mesh into squares; its integer array is a lookup (#1663).' },
+  { file: 'src/lib/renderer/plan/groundPatchGrid.ts', role: 'infrastructure', reason: 'Packs the ground patches the bank shader paints; its integer array is a lookup grid.' },
   { file: 'src/lib/renderer/plan/groundPlane.ts', role: 'exception', reason: 'Geographic ground plane under the banks.' },
   { file: 'src/lib/renderer/plan/instanceCells.ts', role: 'infrastructure', reason: 'Bins instances into cull cells; its index arrays are instance ids.' },
   { file: 'src/lib/renderer/plan/instancePools.ts', role: 'infrastructure', reason: 'Batches scenery instances into pools; its index arrays are instance ids.' },
@@ -66,6 +70,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/plan/lakeShore.ts', role: 'exception', reason: 'Geographic lake shore ring (#890 FR10).' },
   { file: 'src/lib/renderer/plan/ringBankStrip.ts', role: 'exception', reason: 'Geographic bank ring around a lap course (#890 FR10).' },
   { file: 'src/lib/renderer/plan/scullNodeMerge.ts', role: 'kit', reason: 'Merges the scull GLB primitives of each node into one mesh (#1187).' },
+  { file: 'src/lib/renderer/plan/terrainMesh.ts', role: 'exception', reason: 'Geographic land beyond the bank, from the elevation grid (`terrain-heightmap`, #1663).' },
   { file: 'src/lib/renderer/plan/waterPolygon.ts', role: 'exception', reason: 'Triangulates mapped water polygons (#890 FR10).' },
   { file: 'src/lib/renderer/plan/waterStrip.ts', role: 'exception', reason: 'Geographic water strip along the course (#890 FR10).' },
 ];

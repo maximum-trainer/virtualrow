@@ -38,7 +38,7 @@ const byId = (id: number) => {
 describe('#493 OSM reference courses (FR21)', () => {
   it('has the recorded courses', () => {
     expect(fixtures.map((fixture) => fixture.courseId).sort((a, b) => a - b)).toEqual(
-      [1, 61, 153, 175, 179, 237, 257, 277],
+      [1, 13, 14, 17, 61, 72, 104, 114, 124, 146, 153, 171, 175, 179, 180, 237, 243, 257, 277],
     );
   });
 
@@ -49,7 +49,7 @@ describe('#493 OSM reference courses (FR21)', () => {
     },
   );
 
-  // NFR8's on-water share, per course, as first recorded (Dan, 10-18: pin each course
+  // NFR8's on-water share, per course, as first recorded (maintainer, 10-18: pin each course
   // rather than one 98% floor). Where a share is below 1 the route line itself leaves the mapped
   // water: course 1 is two gates joined straight down a bending lake, 237 cuts the
   // Montlake Cut's corners, 257 crosses the tip of Fighting Island, 277's 16 points
@@ -63,6 +63,9 @@ describe('#493 OSM reference courses (FR21)', () => {
     237: 0.86,
     257: 0.88,
     277: 0.74,
+    // 2026-12-23, for the regional-trees lab: Benderson Park (Sarasota) and the Tiber above Rome.
+    72: 1,
+    243: 1,
   };
 
   it.each(Object.entries(ON_WATER_FLOOR).map(([id, floor]) => [Number(id), floor] as const))(

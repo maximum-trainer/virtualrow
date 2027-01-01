@@ -3,7 +3,7 @@
  * `woodhill-cards` — the wooded hillside (`f11-hillside-wooded`) as leaf
  * cards over solid cores, as `treeline-cards` did for the treeline strip.
  *
- * The kit's woodhill (`SCENERY_WOODHILL=1`, `_f11_natural` in
+ * The kit's woodhill rebuild (`kit-woodhill`, removed; was `_f11_natural` in
  * scripts/scenery_kit/tier_f.py) is 55 smooth ellipsoid crowns over a hill
  * mass; on a phone across the water it reads as a pile of green balls
  * (reports/gfx/svp237). Same layout here (the kit's envelope, crown sizes

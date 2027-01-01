@@ -72,6 +72,22 @@ describe('build-changelog script', () => {
     });
   });
 
+  describe('title overrides (no personal data on the published page)', () => {
+    it('replaces a listed commit subject in both a promotion and a direct release', () => {
+      const sha = '7013b4588b3782986866737e2a79494d21523697';
+      const [fromBranch] = parseCommitLines(rec(sha, '2026-12-13T10:00:00Z', 'original subject (#1124)'));
+      expect(fromBranch.title).toBe('test(pm5): replay a real 2x500 r1:00 + 230 m row (#1124)');
+      expect(fromBranch.prNumber).toBe(1124);
+      const [direct] = buildReleases(rec(sha, '2026-12-13T10:00:00Z', 'original subject (#1124)'), () => '');
+      expect(direct.title).toBe('test(pm5): replay a real 2x500 r1:00 + 230 m row (#1124)');
+    });
+
+    it('leaves every other subject untouched', () => {
+      const [c] = parseCommitLines(rec('a'.repeat(40), '2026-12-13T10:00:00Z', 'fix: thing (#5)'));
+      expect(c.title).toBe('fix: thing (#5)');
+    });
+  });
+
   describe('buildReleases', () => {
     it('groups a promotion merge with its unique branch commits', () => {
       const firstParent = rec(

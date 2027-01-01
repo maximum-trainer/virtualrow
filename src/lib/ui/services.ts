@@ -12,13 +12,16 @@ import type { Services, RowerTargetPort } from '../ports';
 import { workoutService } from '../adapters/workoutService';
 import { routeService } from '../adapters/routeService';
 import { bluetoothService } from '../adapters/bluetoothService';
+import { smartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { authService } from '../adapters/authService';
 import { rownativeService } from '../adapters/rownativeService';
 import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
 import { pickLandscapeService } from '../adapters/landscapeService';
-import { landscapeBundleLoader } from '../adapters/landscapeBundleLoader';
+import { landscapeBundleLoader, landscapeBundlesEnabled } from '../adapters/landscapeBundleLoader';
+import { TerrainGridLoader } from '../adapters/terrainGridLoader';
+import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
 import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import { intervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
 import { simulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
@@ -54,6 +57,7 @@ export const defaultServices: Services = {
   routeService,
   pm5BluetoothService: bluetoothService,
   ftmsBluetoothService,
+  smartRowBluetoothService,
   heartRateBluetoothService,
   authService,
   rownativeService,
@@ -61,6 +65,10 @@ export const defaultServices: Services = {
   // #762 FR10: e2e runs never ask the network for a landscape.
   landscapeService: pickLandscapeService(testSeamsEnabled()),
   landscapeBundles: landscapeBundleLoader,
+  // The tier may still be on its way (Auto): ask when any tier would draw the terrain.
+  terrainGrids: new TerrainGridLoader({
+    enabled: () => landscapeBundlesEnabled() && typeof window !== 'undefined' && readGraphicsFeatures(window, 'ultra').flags['terrain-heightmap'],
+  }),
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,
   rowerTargets: simulatorRowerTargetService,

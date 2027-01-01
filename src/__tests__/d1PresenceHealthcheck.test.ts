@@ -1,7 +1,7 @@
 /**
  * #438 AC15 (NFR7) — the d1 deploy checks live rowers: after the Worker
  * deploys, `/api/presence/counts` must answer 200 with JSON, and a missing
- * `PRESENCE_ID_KEY` is reported as skipped, not failed (Dan, 15 Dec).
+ * `PRESENCE_ID_KEY` is reported as skipped, not failed (maintainer, 15 Dec).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -47,9 +47,9 @@ describe('#438 AC15 — d1.yml checks presence after the deploy', () => {
 
   it('matches what the Worker answers: 503 presence-disabled without the key, before any sign-in', () => {
     const worker = readFileSync(join(process.cwd(), 'workers/api/src/worker.ts'), 'utf8');
-    const ws = worker.slice(worker.indexOf("url.pathname.startsWith('/api/presence/ws/')"));
+    const ws = worker.slice(worker.indexOf('async function connectToRouteRoom('));
     const disabled = ws.indexOf("{ error: 'presence-disabled' }, { status: 503 }");
-    const unauthorized = ws.indexOf("{ error: 'unauthorized' }, { status: 401 }");
+    const unauthorized = ws.indexOf('return unauthorized();');
     expect(disabled).toBeGreaterThan(0);
     expect(unauthorized).toBeGreaterThan(disabled);
   });

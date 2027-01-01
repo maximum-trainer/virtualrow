@@ -1,4 +1,4 @@
-// #1143 — race REST: create, read, join. Signed-in only (Dan 12-12).
+// #1143 — race REST: create, read, join. Signed-in only (maintainer 12-12).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHandler, type Env } from '../src/worker';
 import { migratedDb } from './helpers/sqliteD1';

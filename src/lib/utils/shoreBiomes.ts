@@ -70,7 +70,7 @@ export const shoreAt = (areas: readonly ShoreArea[], point: Coordinate): ShoreBi
 };
 
 /** A side's shore distance at `distance`, from the nearest samples that measured one. */
-const shoreDistanceAt = (
+export const shoreDistanceAt = (
   samples: readonly DetectedSample[],
   side: 'leftShoreMeters' | 'rightShoreMeters',
   distance: number,

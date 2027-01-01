@@ -4,7 +4,7 @@
  * Holds the route's figures (`scenery/towpathFigures.ts`), steps them each
  * frame, poses the ones near the boat (`scenery/figurePose.ts`) and turns
  * each into instance matrices for its rigid parts: a torso, a head, two
- * arms, two thighs and two shins (Dan's multi-part rigid limbs, 12-11),
+ * arms, two thighs and two shins (maintainer's multi-part rigid limbs, 12-11),
  * plus a bicycle or a carried scull. `rideScene.ts` registers every part's
  * kit GLB on the scenery-mesh pass as a dynamic mesh.
  *
@@ -16,6 +16,7 @@
  * Kit frame: +X forward, +Y up, Z lateral, each part's origin at its joint
  * (see the `w03`..`w13` notes in `scripts/scenery_kit/tier_w.py`).
  */
+import { isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
 import type { RouteCurve, CurvePoint } from '../math/curve';
 import { mat4, type Mat4 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
@@ -89,12 +90,13 @@ export const FIGURE_DRAW_AHEAD_M = 160;
 export const FIGURE_DRAW_BEHIND_M = 60;
 
 /** Figures drawn at once, by tier: none below medium (FR3). */
-export const FIGURE_CAP_BY_TIER: Readonly<Record<string, number>> = {
+export const FIGURE_CAP_BY_TIER: Readonly<Record<PerformanceMode, number>> = {
   basic: 0,
   low: 0,
   medium: 12,
   high: 24,
   'extra-high': 32,
+  ultra: 32,
 };
 /** The start venue's people (FR7) drawn at once, at any tier. */
 export const VENUE_MAX_DRAWN = 8;
@@ -117,8 +119,12 @@ export interface FigureRider {
   pose: FigurePose;
 }
 
-/** Where on the bank a towpath figure stands: signed lateral (placeBoat's + side) and ground height. */
-export type BankPlacement = (s: number, side: BankSide, offsetMeters: number) => { d: number; y: number };
+/**
+ * Where on the bank a towpath figure stands: signed lateral (placeBoat's + side)
+ * and ground height, or null where there is no dry land to stand on (the
+ * drawn water covers the path and the bank beyond it).
+ */
+export type BankPlacement = (s: number, side: BankSide, offsetMeters: number) => { d: number; y: number } | null;
 
 export interface FiguresTelemetry {
   /** Figures on the route (towpaths and venue). */
@@ -255,8 +261,15 @@ export interface FiguresSceneOptions {
 
 export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
   const { curve, totalMetres, towpathAt, placeOnBank } = opts;
-  const lookup: TowpathLookup = towpathAt ?? (() => null);
-  const cap = Math.min(FIGURE_MAX_DRAWN, FIGURE_CAP_BY_TIER[opts.tier] ?? 0);
+  // A path with no dry land to stand on is no path: nobody is planned on it,
+  // and a walker turns back where it goes under the drawn water.
+  const lookup: TowpathLookup = towpathAt
+    ? (s, side) => {
+      const path = towpathAt(s, side);
+      return path && placeOnBank(s, side, path.offsetMeters) ? path : null;
+    }
+    : () => null;
+  const cap = Math.min(FIGURE_MAX_DRAWN, isPerformanceMode(opts.tier) ? FIGURE_CAP_BY_TIER[opts.tier] : 0);
   const figures = cap > 0 && towpathAt ? planTowpathFigures(totalMetres, opts.routeKey, lookup) : [];
   const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const pool = new FigurePartPool();
@@ -301,7 +314,8 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
           y = f.anchor.y;
         } else {
           const path = lookup(f.s, f.side);
-          const placed = placeOnBank(f.s, f.side, (path?.offsetMeters ?? 0) + f.lane);
+          const placed = path ? placeOnBank(f.s, f.side, path.offsetMeters + f.lane) : null;
+          if (!placed) continue;
           d = placed.d;
           y = placed.y;
         }
@@ -316,7 +330,7 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
           emitFigure(pool, r.root, r.kind, r.pose);
         }
       }
-      telemetry.drawn = drawable.length;
+      telemetry.drawn = telemetry.near.length;
       telemetry.parts = pool.parts;
       return pool.lists;
     },

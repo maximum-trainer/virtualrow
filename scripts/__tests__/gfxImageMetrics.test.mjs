@@ -158,3 +158,26 @@ describe('referenceDistance', () => {
     expect(referenceDistance(frameMetrics(flat()), referenceStats([])).score).toBeNull();
   });
 });
+
+describe('realismMetrics', () => {
+  const img = (width, height, fill) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1)
+      for (let x = 0; x < width; x += 1) {
+        const v = fill(x, y);
+        data.set([v, v, v, 255], (y * width + x) * 4);
+      }
+    return { width, height, data };
+  };
+
+  it('scores a landscape frame whole and a portrait frame on its upper two thirds', async () => {
+    const { realismMetrics, frameMetrics, cropRows } = await import('../gfx-quality/imageMetrics.mjs');
+    const checker = (x, y) => ((x + y) % 2 ? 200 : 40);
+    const land = img(48, 27, checker);
+    expect(realismMetrics(land)).toEqual(frameMetrics(land));
+    // A portrait frame whose bottom third is flat water: it is left out.
+    const port = img(27, 48, (x, y) => (y < 32 ? checker(x, y) : 90));
+    expect(realismMetrics(port)).toEqual(frameMetrics(cropRows(port, 0, 32)));
+    expect(realismMetrics(port).flatFraction).toBeLessThan(frameMetrics(port).flatFraction);
+  });
+});

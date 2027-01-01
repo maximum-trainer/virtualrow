@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { BACKDROP_STRIP_IDS } from '../lib/renderer/plan/sceneryDrawDistance';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import rawManifest from '../../public/assets/scenery/manifest.json';
 import type { SceneryManifest, SceneryManifestEntry } from '../lib/utils/sceneryManifest';
+import { CLIFF_ROCK_MODELS } from '../lib/scenery/cliffs';
 import { HERO_HQ_IDS } from '../lib/scenery/heroHqIds';
 
 // #890 NFR3/AC7, AC11 and #891 AC2-AC4: the kit's shape, size caps and licences
@@ -24,10 +26,17 @@ const LOD1_CAP_BYTES = 150 * 1024;
  */
 const LOD0_HQ_CAP_BYTES = 2400 * 1024;
 
-const GLB_ROOTS = ['assets/scenery', 'assets/boat'];
+/**
+ * Every GLB the app serves, wherever it lives: the flag-gated kit variants
+ * under `backdrop/`, the building sets under `buildings/` and the card trees
+ * under `flora/` need a licence row and drawable geometry as much as the kit.
+ */
+const GLB_ROOTS = ['assets'];
+/** What `manifest.json` lists: the kit itself. */
+const KIT_ROOTS = ['assets/scenery', 'assets/boat'];
 
-const glbsOnDisk = (): string[] =>
-  GLB_ROOTS.flatMap((dir) =>
+const glbsOnDisk = (roots: readonly string[] = GLB_ROOTS): string[] =>
+  roots.flatMap((dir) =>
     fs
       .readdirSync(path.join(PUBLIC, dir), { recursive: true })
       .map((entry) => path.join(dir, entry.toString()).split(path.sep).join('/'))
@@ -61,7 +70,10 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     // #1184 FR1 — the far tree rung: beside its model, a crown of at most 24 triangles plus a trunk.
     if (m.far.path !== m.path.replace(/\.glb$/, '.far.glb')) problems.push(`${id}: far path`);
     if (!isCount(m.far.bytes) || !isCount(m.far.triangles)) problems.push(`${id}: far counts`);
-    if (m.far.triangles > 32) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap 32)`);
+    // `treeline-far` — a treeline strip's is a row of such crowns, one per 8 m of its 100 m.
+    // `building-far` — an OSM building's is one or two blocks of at most 18 triangles.
+    const farCap = BACKDROP_STRIP_IDS.has(id) ? 400 : id.startsWith('d-osm-') ? 36 : 32;
+    if (m.far.triangles > farCap) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap ${farCap})`);
     if (m.far.triangles > (m.lod1?.triangles ?? m.triangles)) problems.push(`${id}: far triangles > lod1`);
   }
   return problems;
@@ -80,7 +92,7 @@ describe('scenery manifest shape (#891 AC4)', () => {
     const listed = entries
       .flatMap(([, m]) => [m.path, ...(m.lod1 ? [m.lod1.path] : []), ...(m.lod0_hq ? [m.lod0_hq.path] : []), ...(m.far ? [m.far.path] : [])])
       .sort();
-    expect(listed).toEqual(glbsOnDisk());
+    expect(listed).toEqual(glbsOnDisk(KIT_ROOTS));
     for (const [id, m] of entries) {
       expect(fs.statSync(path.join(PUBLIC, m.path)).size, id).toBe(m.bytes);
     }
@@ -157,7 +169,7 @@ describe('asset licences (#890 AC11, #891 AC3)', () => {
 });
 
 /** The JSON chunk of a GLB: what a primitive carries is listed there even when the buffers are meshopt-compressed. */
-const glbJson = (file: string): { meshes?: { primitives: { attributes: Record<string, number>; indices?: number }[] }[] } => {
+const glbJson = (file: string): { meshes?: { primitives: { attributes: Record<string, number>; indices?: number }[] }[]; accessors?: { count: number }[] } => {
   const bytes = fs.readFileSync(path.join(PUBLIC, file));
   const length = bytes.readUInt32LE(12);
   return JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
@@ -221,5 +233,20 @@ describe('HQ near-rung detail', () => {
       }))
       .filter(({ primitives }) => primitives > 16);
     expect(fragmented).toEqual([]);
+  });
+});
+
+// `terrain-cliffs` — worn stone, not folded card: neighbouring faces share
+// their corners, so the light runs over them, and only real edges are creased.
+describe('the cliffs\' rock is shaded smooth', () => {
+  it.each([...CLIFF_ROCK_MODELS])('%s, on every rung', (id) => {
+    const model = manifest.models[id]!;
+    for (const file of [model.path, model.lod0_hq!.path, model.lod1!.path]) {
+      const { meshes = [], accessors = [] } = glbJson(file);
+      const parts = meshes.flatMap((mesh) => mesh.primitives);
+      const count = (of: (part: (typeof parts)[number]) => number | undefined): number => parts.reduce((sum, part) => sum + accessors[of(part)!]!.count, 0);
+      // Three corners a triangle would be flat all over.
+      expect(count((part) => part.attributes['POSITION']) / (count((part) => part.indices) / 3), file).toBeLessThan(2.2);
+    }
   });
 });

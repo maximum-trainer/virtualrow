@@ -40,9 +40,9 @@ One JSON file per course, the rownative course id as its name.
 Budget: 400 kB gzipped per course (test case 6), except where
 `LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES` in `src/lib/adapters/landscapeBundle.ts`
 names a course. Charles 142, central Boston, bakes at about 760 kB with its
-skyline and has 800 kB (Dan, 12-12).
+skyline and has 800 kB (maintainer, 12-12).
 
-### Courses over 20 km (Dan, 12-11: "Chunk by 5 km and stream")
+### Courses over 20 km (maintainer, 12-11: "Chunk by 5 km and stream")
 
 A long course's Overpass scenery does not fit 400 kB without dropping most of
 its buildings, so the bake splits it. `<id>.json` keeps water, elevation,
@@ -65,6 +65,41 @@ stretch at once (`bundleChunksPending` > 0, not cached). `RoutesStore` then
 loads the other chunks one at a time, each kept in the Cache API like the
 head, and reads the scenery again once they are all in; the scene swaps
 with the #741 FR5 cross-fade. Retry asks for the chunks again too.
+
+### The terrain file (`terrain-heightmap`)
+
+`<id>.terrain.json` beside the bundle holds the course's ground heights from
+Copernicus DEM GLO-30. It has its own `schemaVersion` and budget (100 kB
+gzipped; the whole catalogue of 166 courses bakes, the largest at 52 kB), and a bundle without one stays valid.
+
+| Field | What |
+|---|---|
+| `schemaVersion`, `courseId`, `bakedAt` | as the bundle's; another version is ignored |
+| `sourceSha` | the bundle's when this was baked; when they differ, or `cliffs` is missing, the next run bakes it again |
+| `dataset` | `GLO-30`, which the credits name while the file is in use |
+| `near` | heights every 30 m out to 800 m from the course (600, 400 or 250 m if the budget asks for it) |
+| `far` | heights every 90 m out to 2 km (127 or 180 m if the budget asks for it) |
+| `outer` | heights every 250 m out to 5 km, only where the land rises 250 m or more over the water within 2 km (Loch Ness, Turin): such a course is drawn that far |
+| `cliffs` | OSM's `natural=cliff` lines within 2 km, low ground on the right, with `heightM` where it is mapped in metres |
+
+A grid is `runs` (row, first column, count) of known points and `heights` over
+the water in steps of 0.25 m, each the difference from the one before. The
+dataset is a surface model: the bake takes humps one or two cells wide (houses,
+lone trees) off the 30 m grid; a wood still stands on it as higher ground.
+
+`scripts/bake-terrain-grids.ts` writes the files. The publish job runs it over
+the merged bundles, so it needs no bundle to be baked again:
+
+```bash
+npx vite-node scripts/bake-terrain-grids.ts -- --bundles DIR [--courses 1,14] [--force] [--limit N]
+```
+
+It reads only the blocks it needs of the public GeoTIFFs
+(`copernicus-dem-30m`, no key) and asks Overpass for the cliffs. The client
+(`TerrainGridLoader`) asks for the file only while the flag is on, waits at
+most 3 s for it, and keeps the landscape's own 90 m grid when there is none, when it
+is damaged, or when it does not cover the course's line. Imported routes always
+use the 90 m grid.
 
 ### When the client uses a bundle
 
@@ -100,8 +135,8 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ## When it runs
 
-- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental, in this order
-  (Dan, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
+- **Daily**, 00:00 UTC, on `main` (maintainer, 12-12). Incremental, in this order
+  (maintainer, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
   1. **new courses**: no bundle, and the last published `index.json` did not
      list them;
   2. **courses with no published bundle**: listed before as missing (never
@@ -115,6 +150,16 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
   180-day limit (`LANDSCAPE_BUNDLE_MAX_AGE_DAYS`). The run log prints the plan,
   and every course left out is in the shard report as `skipped` with its
   reason. `force` re-bakes everything in catalogue order.
+- **Thursday 00:15 UTC, Route of the week** (#1654 FR2): the run asks the
+  production Worker (`GET /api/route-of-the-week`, repo variable
+  `VITE_API_BASE_URL`) for next week's course, revealed from Thursday 00:00
+  UTC, and re-bakes only that course with `force`. It goes live on Sunday
+  00:00 UTC, so an outage has three days of daily runs to recover. With no
+  Worker or no course named, the run bakes nothing.
+- **Never a downgrade** (#1654): after every bake,
+  `scripts/route-of-the-week-bake.mjs keep-complete` drops a new bundle that
+  lacks a layer (water, landscape, elevation) the published one has, so an
+  outage mid-bake leaves the published bundle in place.
 - **On a catalogue change** (#1327 FR2): a push to `main` that changes
   `public/assets/rownative/rownative-index.json` bakes exactly the courses it
   added or edited (`scripts/landscape-catalogue-diff.mjs`), without waiting
@@ -144,7 +189,7 @@ all the published bundles (`scripts/landmark-coverage.mjs`). It goes to the
 bundles branch as `landmark-coverage.md` (served at
 `/virtualrow/landscape/landmark-coverage.md`) and, when it changed, to
 `docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
-`main` at the next promotion (Dan, 12-12). A top-20 course with a missing
+`main` at the next promotion (maintainer, 12-12). A top-20 course with a missing
 landmark (FR4) shows as a run warning and never blocks publishing.
 
 Only `established` courses are baked, as the app lists (#1327 D3). A course
@@ -155,7 +200,7 @@ with no bundle is not skipped, so a failed course is retried on the next run.
 courses, inside the 300-minute shard timeout. Incremental daily runs that
 find nothing to re-bake finish in about 10 minutes.
 
-### OSM data from Geofabrik extracts (Dan, 12-13: Overpass fallback, option 1)
+### OSM data from Geofabrik extracts (maintainer, 12-13: Overpass fallback, option 1)
 
 The public Overpass servers are often down or refusing. So the bake no longer
 needs one: by default (`--osm-source geofabrik`) every Overpass query it
@@ -195,12 +240,12 @@ courses need into `$RUNNER_TEMP/osm`. `src/__tests__/osmLocal.test.ts` pins
 the semantics. It also checks that the tag filter keeps every key the query
 builders filter on, so a new key in a query fails the test until it is added.
 
-### Which Overpass server (#1327 FR4, Dan 12-13)
+### Which Overpass server (#1327 FR4, the maintainer 12-13)
 
 The fallback when the Geofabrik path above cannot answer a query.
 
 `src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
-client uses (Dan, 12-13: more servers, round robin so none is overloaded):
+client uses (maintainer, 12-13: more servers, round robin so none is overloaded):
 
 | Server | Coverage | Notes |
 |---|---|---|
@@ -238,7 +283,7 @@ landmarks out to 2 km), and the bakes ask the server for `[timeout:180]`
 (`OVERPASS_BAKE_TIMEOUT_S`) where a browser asks for 40 s, so dense city
 centres such as Boston's bake their skyline.
 
-### The error log issue (Dan, 12-13)
+### The error log issue (maintainer, 12-13)
 
 Every request the bake makes that fails, to the rownative mirror, Overpass or
 Open-Meteo, is recorded on the course's report (`errors`: source, endpoint,
@@ -261,6 +306,49 @@ The publish job turns the shards' reports into one GitHub issue labelled
 Close the issue once the log is empty; the next run with errors opens a new
 one. A PR's bake check prints the same comment in its job summary and never
 writes the issue.
+
+### A bundle must be rowable (#1744)
+
+Before a course's bundle is written, `scripts/landscapeBundleGuard.ts` checks
+two things, and a course that fails either is reported as failed, so the
+published bundle stays:
+
+- the walked line (`waterway.path`) has no stretch over land longer than
+  `LAND_CROSSING_MIN_M` (20 m), judged against the bundle's own water;
+- the app, importing the course from the bundle alone with no network, ends
+  on the line the bundle was baked for (`coordinatesKey`). Course 237 failed
+  this: the app asked for the bundle's water with its gates out of order,
+  kept the straight gate chain across the land by the Montlake Cut, and
+  rowed it through scenery laid round the walked line.
+
+The app applies the first rule too: a walked line that runs over land for
+more than 20 m is not taken, and the route keeps its gate chain.
+
+## Built courses (#1713)
+
+A course a rower built on rownative.icu never reaches the public catalogue
+unless it goes through the library's pull-request process, so it has no
+public bundle. VirtualRow bakes it privately instead:
+
+1. The rower picks the course JSON downloaded from rownative.icu's *My
+   courses* on the Routes screen (`BuiltCourseImport.svelte`, signed in only).
+   The Worker stores it and queues its bake; the route is usable at once as
+   `built-<courseKey>` and rows with live scenery until the bundle lands.
+2. `.github/workflows/user-bundles.yml` runs every 30 minutes (D4-a). It
+   reads the queue from each Worker (`scripts/user-bundles.mjs queue`), bakes
+   those files with this same script (`--course-files DIR`), and uploads the
+   bundles and chunks to the Worker's KV store, or the failure reason.
+3. The loader (`landscapeBundleLoader.ts`) reads a `built-` course's bundle
+   from `/api/me/bundles/<key>` with the rower's bearer, never from Pages, and
+   keeps it in the same Cache API cache. Signed out, it goes live.
+4. At each sign-in the app asks the Worker for the account's built courses
+   (`sharedBuiltCourses.ts`): stale and missing bundles are queued again, and
+   ready ones are pre-loaded into the cache in the background.
+
+Two rowers who import the same course (same gates and path) share one bake.
+Telemetry: `built-course:import`, `built-course:signin-check` and
+`built-course:bundle` carry outcomes, counts, ages and timings, never a course
+id or name (D6-a). Setup and the Worker API are in [d1.md](d1.md#built-courses-1713).
 
 ## Checking a bundle
 

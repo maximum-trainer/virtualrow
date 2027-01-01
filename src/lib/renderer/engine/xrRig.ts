@@ -10,6 +10,15 @@ export interface XrRigAnchor {
   readonly forwardZ: number;
 }
 
+/** The seat, facing the way the boat travels: `travel` is already signed for a reversed row. */
+export const xrRigAnchor = (boat: ArrayLike<number>, travel: ArrayLike<number>): XrRigAnchor => ({
+  x: boat[0]!,
+  y: boat[1]!,
+  z: boat[2]!,
+  forwardX: travel[0]!,
+  forwardZ: travel[2]!,
+});
+
 /**
  * World from `local-floor`: the user's start pose is the seat, facing the bow. Y stays up whatever
  * the hull does, so the rower is never rolled. Columns: right = up × back, up, back, the anchor.

@@ -31,12 +31,14 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 - `t` — seconds from the start of the recording to when the notification arrived.
 - `char` — the PM5 rowing-service characteristic UUID, or its `0x00XX` short code:
   `0x0031` general-status, `0x0032` additional-status, `0x0033` additional-status2,
-  `0x0035` stroke-data, `0x0036` additional-stroke-data, `0x0039` end-of-workout-summary.
+  `0x0035` stroke-data, `0x0036` additional-stroke-data, `0x0039` end-of-workout-summary,
+  and since #1714 `0x0037` split-data, `0x0038` additional-split-data, `0x003A` and `0x003C`
+  the rest of the end-of-workout summary.
 - `hex` — payload bytes, lowercase hex, no separators, no `0x` prefix. The harness decodes them with the real `pm5-base.js` extractor for that characteristic.
 
 ## Recording a real session
 
-`recorded-2x500-60rest-230tail.json` is Dan's real row of 2026-12-13 (drag factor 97). To record another, the step-by-step runbook lives on issue #1124; the short version:
+`recorded-2x500-60rest-230tail.json` is the maintainer's real row of 2026-12-13 (drag factor 97). To record another, the step-by-step runbook lives on issue #1124; the short version:
 
 1. Serve the recorder: `npx vite tools/pm5-recorder --port 5174`, open `http://localhost:5174` in Chrome (Web Bluetooth needs `localhost` or `https://`).
 2. On the PM5, set up **Variable Intervals**: 500 m with 1:00 rest, 500 m with the shortest rest the monitor allows, 230 m. A programmed workout stops counting when its last interval ends, so the 230 m tail has to be its own interval.
@@ -45,15 +47,16 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 5. Copy the PM5's end-of-row numbers into `golden-2x500-60rest-230tail.json` (`session` block) and the recording's `summary` block.
 6. `npx vitest run pm5ReplaySession`.
 
-The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036`, `0x0039`, and since #1137 the force curves `0x003D` and `0x0043` and records each notification's bytes with its `performance.now()` offset.
+The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036`, `0x0039`, since #1137 the force curves `0x003D` and `0x0043`, and since #1714 the split records `0x0037` / `0x0038` and summaries `0x003A` / `0x003C`, and records each notification's bytes with its `performance.now()` offset. Leave it running for a minute after the end-of-row screen: the PM5 sends `0x0039` again with the recovery heart rate.
 
 ## What the real PM5 does (2026-12-13 capture)
 
 - `0x0031` elapsed time and distance reset to 0 at the start of each interval; `ReadingNormaliser` rebases them so session totals keep rising.
 - `0x0031` byte 8 is the workout state: 3 = interval rest. During rest the PM5 keeps counting metres (16 m here) and about 5 s, which it leaves out of its totals. The app does the same: session distance, duration and splits are work only, while the live reading (and so the boat) still follows the rest metres.
 - The last work frame of a 500 m interval reads 499.9 m; the next is already rest. A split boundary within 1 m when rest begins closes at the interval end.
-- `0x0039` carries workout totals including rest (1,246 m); only its drag factor is used.
-- `0x0033` bytes 14-16 carry the PM5's own last interval time in 0.1 s (1503 = 150.3 s).
+- `0x0039` carries the WORK totals: 351.70 s and 1230.0 m here (#1714 re-read it byte by byte; an earlier note said it included rest, which is `0x0031`'s total work distance plus the rest metres, 1,246 m). Its drag factor sets the session's; since #1714 the whole frame goes to `session.deviceSummary`.
+- `0x0033` bytes 14-16 carry the PM5's last split time in **0.01 s** (15032 = 150.32 s; the Concept2 spec says 0.1 s, which would make it 25 minutes). Bytes 17-19 are the last split distance, 0 on a distance interval.
+- `0x0031` byte 18 is the live drag factor: 0 until the first stroke, then 85-102 stroke by stroke. `0x0032` bytes 11-12 count the rest metres (1-16) and bytes 13-15 the rest time left in 0.01 s (6000 → 0).
 
 ## Playwright variant
 

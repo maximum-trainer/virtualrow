@@ -11,6 +11,10 @@
  * parameters at the time of #999 (2026-12-05). The Worker-proxy pattern makes
  * the client-secret flow safe from the SPA's point of view.
  *
+ * #1707 — the link's identity and tokens live in the partner store
+ * (`partnerLinkStore.ts`), keyed to the signed-in account and reset on
+ * sign-out; this service keeps only Concept2's flow. Linking needs a sign-in.
+ *
  *  Environment variables:
  *   VITE_C2_CLIENT_ID      — public client id registered with log.concept2.com
  *   VITE_API_BASE_URL      — base URL of virtualrow-api; without it, the whole
@@ -18,17 +22,14 @@
  *                            the Worker-backed features).
  */
 
-import { readApiBaseUrl } from './apiBaseUrl';
-import { createTokensApiClient, type TokensApiClient } from './tokensApiClient';
+import type { PartnerIdentity, PartnerLinkPort } from './partnerLinkStore';
 
 const C2_AUTHORIZE_URL = 'https://log.concept2.com/oauth/authorize';
 /** Scopes Phase 4 needs. `results:write` is retained ahead of Phase 5's push toggle. */
 const C2_SCOPES = ['user:read', 'results:write'];
 
-const SK_C2_STATE = 'vr_c2_oauth_state';
-const SK_C2_USER = 'vr_c2_user';
-const SK_C2_ACCESS_TOKEN = 'vr_c2_access_token';
-const SK_C2_REFRESH_TOKEN = 'vr_c2_refresh_token';
+/** Shown when a link is attempted signed out (#1707 AC5). */
+export const C2_SIGN_IN_FIRST = 'Sign in first, then link Concept2.';
 
 export interface C2User {
   id: string;
@@ -37,11 +38,9 @@ export interface C2User {
 }
 
 export interface C2AuthServiceDeps {
-  /** `null` → feature is disabled. */
-  tokensClient: TokensApiClient | null;
-  /** Access token for the token-store calls (the athlete's intervals.icu bearer). */
-  getIntervalsBearer: () => string | null | Promise<string | null>;
-  /** Base URL of the virtualrow-api Worker, from `readApiBaseUrl`. */
+  /** #1707 — where the link lives: the partner store, over the D1 mirror. */
+  links: PartnerLinkPort;
+  /** Base URL of the virtualrow-api Worker, from `readApiBaseUrl`. `null` → feature disabled. */
   apiBaseUrl: string | null;
   fetch?: typeof fetch;
   /** Injection for tests. Defaults to `window.location.href = …`. */
@@ -52,53 +51,73 @@ export interface C2AuthServiceDeps {
   getRedirectUri?: () => string;
 }
 
-interface RawTokenResponse {
-  access_token?: string;
-  refresh_token?: string;
-  expires_in?: number;
-  token_type?: string;
+interface TokenResponse {
+  accessToken: string;
+  refreshToken: string | null;
+  expiresIn: number | null;
 }
 
-interface RawC2User {
-  data?: { id?: number | string; username?: string; profile_image?: string };
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+
+function tokenResponseOf(raw: unknown): TokenResponse | null {
+  if (!isRecord(raw) || typeof raw['access_token'] !== 'string' || !raw['access_token']) return null;
+  return {
+    accessToken: raw['access_token'],
+    refreshToken: typeof raw['refresh_token'] === 'string' ? raw['refresh_token'] : null,
+    expiresIn: typeof raw['expires_in'] === 'number' ? raw['expires_in'] : null,
+  };
 }
+
+function userOf(raw: unknown): C2User | null {
+  const data = isRecord(raw) && isRecord(raw['data']) ? raw['data'] : null;
+  if (!data) return null;
+  const id = data['id'];
+  const username = data['username'];
+  if ((typeof id !== 'number' && typeof id !== 'string') || typeof username !== 'string' || !username) return null;
+  const user: C2User = { id: String(id), username };
+  if (typeof data['profile_image'] === 'string' && data['profile_image']) user.avatarUrl = data['profile_image'];
+  return user;
+}
+
+const identityOf = (user: C2User): PartnerIdentity =>
+  user.avatarUrl ? { id: user.id, name: user.username, avatarUrl: user.avatarUrl } : { id: user.id, name: user.username };
+
+const c2UserOf = (identity: PartnerIdentity): C2User =>
+  identity.avatarUrl ? { id: identity.id, username: identity.name, avatarUrl: identity.avatarUrl } : { id: identity.id, username: identity.name };
 
 export class C2AuthService {
   #deps: C2AuthServiceDeps;
-  /** Access token held in memory for the duration of the page view. Phase 5 reads it to push rows. */
-  #accessToken: string | null = null;
-  #user: C2User | null = null;
 
   constructor(deps: C2AuthServiceDeps) {
     this.#deps = deps;
-    this.#restoreSession();
   }
 
   /** True when the SPA has `VITE_API_BASE_URL` wired (otherwise everything is a no-op). */
   get isEnabled(): boolean {
-    return this.#deps.apiBaseUrl !== null && this.#deps.tokensClient !== null;
+    return this.#deps.apiBaseUrl !== null;
   }
 
   get isLinked(): boolean {
-    return this.#user !== null;
+    return this.getUser() !== null;
   }
 
   getUser(): C2User | null {
-    return this.#user;
+    const identity = this.#deps.links.get('c2').user;
+    return identity ? c2UserOf(identity) : null;
   }
 
   /** Access token the Logbook `/results` endpoint needs. Phase 5 push reads this. */
   getAccessToken(): string | null {
-    return this.#accessToken;
+    return this.#deps.links.get('c2').accessToken;
   }
 
-  /** Begin the OAuth flow by redirecting to log.concept2.com. */
+  /** Begin the OAuth flow by redirecting to log.concept2.com. Refused while signed out (#1707 AC5). */
   startLogin(): void {
     if (typeof window === 'undefined') return;
     const clientId = getClientId();
     if (!clientId) throw new Error('VITE_C2_CLIENT_ID is not set');
     const state = (this.#deps.generateState ?? generateDefaultState)();
-    sessionStorage.setItem(SK_C2_STATE, state);
+    if (!this.#deps.links.setOAuthState('c2', state)) throw new Error(C2_SIGN_IN_FIRST);
     const redirect = this.#deps.getRedirectUri?.() ?? defaultRedirectUri();
     const params = new URLSearchParams({
       client_id: clientId,
@@ -113,159 +132,94 @@ export class C2AuthService {
   }
 
   /**
-   * Exchange the callback code for tokens, fetch the user, and mirror the
-   * refresh token into the encrypted D1 store. Returns the linked user, or
-   * null when the flow fails.
+   * Exchange the callback code for tokens, fetch the user, and keep the link
+   * (the store mirrors the refresh token into D1). Returns the linked user,
+   * or null when the flow fails or the rower is signed out.
    */
-  async handleCallback(code: string, state: string): Promise<C2User | null> {
-    const stored = sessionStorage.getItem(SK_C2_STATE);
-    sessionStorage.removeItem(SK_C2_STATE);
-    if (!stored || stored !== state) return null;
-    if (!this.#deps.apiBaseUrl) return null;
-
+  handleCallback(code: string, state: string): Promise<C2User | null> {
+    const links = this.#deps.links;
+    if (links.account() === null) return Promise.resolve(null);
+    const stored = links.takeOAuthState('c2');
+    if (!stored || stored !== state || !this.#deps.apiBaseUrl) return Promise.resolve(null);
     const redirect = this.#deps.getRedirectUri?.() ?? defaultRedirectUri();
-    const tokens = await this.#exchangeCode(code, redirect);
-    if (!tokens?.access_token) return null;
-
-    const user = await this.#fetchUser(tokens.access_token);
-    if (!user) return null;
-
-    this.#accessToken = tokens.access_token;
-    this.#user = user;
-    sessionStorage.setItem(SK_C2_USER, JSON.stringify(user));
-    sessionStorage.setItem(SK_C2_ACCESS_TOKEN, tokens.access_token);
-    if (tokens.refresh_token) {
-      sessionStorage.setItem(SK_C2_REFRESH_TOKEN, tokens.refresh_token);
-      const expiresAt =
-        typeof tokens.expires_in === 'number' ? Date.now() + tokens.expires_in * 1000 : null;
-      // Guests have no intervals.icu bearer, so the mirror is a soft no-op.
-      const client = this.#deps.tokensClient;
-      if (client) {
-        void client.put('c2', tokens.refresh_token, expiresAt).catch(() => { /* soft-fail */ });
-      }
-    }
-    return user;
+    return this.#link(new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect }));
   }
 
-  /** Clear the stored link. Deletes the D1 row and the sessionStorage copies. */
-  async disconnect(): Promise<void> {
-    this.#accessToken = null;
-    this.#user = null;
-    sessionStorage.removeItem(SK_C2_USER);
-    sessionStorage.removeItem(SK_C2_ACCESS_TOKEN);
-    sessionStorage.removeItem(SK_C2_REFRESH_TOKEN);
-    const client = this.#deps.tokensClient;
-    if (client) {
-      await client.delete('c2').catch(() => { /* soft-fail */ });
-    }
+  /** Clear the stored link: this tab's copy and the D1 row. */
+  disconnect(): Promise<void> {
+    return this.#deps.links.forget('c2');
   }
 
   /**
-   * Hydrate the C2 session from the Worker-backed store. Called when the
-   * athlete signs in (so another device's link picks up here) or when the
-   * sessionStorage copy is empty on page load. Returns the user on success.
+   * Recover the link from the account's D1 copy: on sign-in (so another
+   * device's link picks up here) or when this tab holds none. Returns the
+   * user on success. A link this tab already holds is kept as it is.
    */
-  async hydrateFromStore(): Promise<C2User | null> {
-    const client = this.#deps.tokensClient;
-    if (!client) return null;
-    const stored = await client.get('c2').catch(() => null);
-    if (!stored?.refreshToken) return null;
-    const refreshed = await this.#refresh(stored.refreshToken);
-    if (!refreshed?.access_token) return null;
-    const user = await this.#fetchUser(refreshed.access_token);
-    if (!user) return null;
-    this.#accessToken = refreshed.access_token;
-    this.#user = user;
-    sessionStorage.setItem(SK_C2_USER, JSON.stringify(user));
-    sessionStorage.setItem(SK_C2_ACCESS_TOKEN, refreshed.access_token);
-    if (refreshed.refresh_token) {
-      sessionStorage.setItem(SK_C2_REFRESH_TOKEN, refreshed.refresh_token);
-      const expiresAt =
-        typeof refreshed.expires_in === 'number'
-          ? Date.now() + refreshed.expires_in * 1000
-          : null;
-      void client.put('c2', refreshed.refresh_token, expiresAt).catch(() => { /* soft-fail */ });
-    }
-    return user;
+  hydrateFromStore(): Promise<C2User | null> {
+    const held = this.getUser();
+    if (held) return Promise.resolve(held);
+    return this.#deps.links
+      .storedRefreshToken('c2')
+      .then((refreshToken) =>
+        refreshToken ? this.#link(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken })) : null,
+      );
   }
 
   // ─── internals ───────────────────────────────────────────────────────────
 
-  #restoreSession(): void {
-    if (typeof sessionStorage === 'undefined') return;
-    const json = sessionStorage.getItem(SK_C2_USER);
-    if (json) {
-      try {
-        this.#user = JSON.parse(json) as C2User;
-      } catch {
-        sessionStorage.removeItem(SK_C2_USER);
-      }
-    }
-    this.#accessToken = sessionStorage.getItem(SK_C2_ACCESS_TOKEN);
-  }
-
-  async #exchangeCode(code: string, redirectUri: string): Promise<RawTokenResponse | null> {
-    const body = new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-    });
-    return this.#callTokenEndpoint(body);
-  }
-
-  async #refresh(refreshToken: string): Promise<RawTokenResponse | null> {
-    const body = new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-    });
-    return this.#callTokenEndpoint(body);
-  }
-
-  async #callTokenEndpoint(body: URLSearchParams): Promise<RawTokenResponse | null> {
-    if (!this.#deps.apiBaseUrl) return null;
-    const doFetch = this.#deps.fetch ?? fetch;
-    try {
-      const res = await doFetch(`${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/oauth/access_token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
+  /** One token call, then the user it belongs to; both kept in the store. */
+  #link(body: URLSearchParams): Promise<C2User | null> {
+    return this.#callTokenEndpoint(body).then((tokens) => {
+      if (!tokens) return null;
+      return this.#fetchUser(tokens.accessToken).then((user) => {
+        if (!user) return null;
+        this.#deps.links.save('c2', {
+          user: identityOf(user),
+          accessToken: tokens.accessToken,
+          expiresAt: tokens.expiresIn === null ? null : Date.now() + tokens.expiresIn * 1000,
+          ...(tokens.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
+        });
+        return user;
       });
-      if (!res.ok) return null;
-      return (await res.json()) as RawTokenResponse;
-    } catch {
-      return null;
-    }
+    });
   }
 
-  async #fetchUser(accessToken: string): Promise<C2User | null> {
-    if (!this.#deps.apiBaseUrl) return null;
-    const doFetch = this.#deps.fetch ?? fetch;
-    try {
-      const res = await doFetch(`${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/users/me`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!res.ok) return null;
-      const raw = (await res.json()) as RawC2User;
-      const id = raw.data?.id;
-      const username = raw.data?.username;
-      if (id === undefined || !username) return null;
-      const user: C2User = { id: String(id), username };
-      if (raw.data?.profile_image) user.avatarUrl = raw.data.profile_image;
-      return user;
-    } catch {
-      return null;
-    }
+  #base(): string {
+    return (this.#deps.apiBaseUrl ?? '').replace(/\/+$/, '');
+  }
+
+  #json(url: string, init: RequestInit): Promise<unknown> {
+    const doFetch = this.#deps.fetch ?? ((input, options) => fetch(input, options));
+    return doFetch(url, init)
+      .then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
+      .catch(() => null);
+  }
+
+  #callTokenEndpoint(body: URLSearchParams): Promise<TokenResponse | null> {
+    if (!this.#deps.apiBaseUrl) return Promise.resolve(null);
+    return this.#json(`${this.#base()}/proxy/c2/oauth/access_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    }).then(tokenResponseOf);
+  }
+
+  #fetchUser(accessToken: string): Promise<C2User | null> {
+    if (!this.#deps.apiBaseUrl) return Promise.resolve(null);
+    return this.#json(`${this.#base()}/proxy/c2/users/me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).then(userOf);
   }
 }
 
 function getClientId(): string | undefined {
-  const value = (import.meta.env as Record<string, string | undefined>)['VITE_C2_CLIENT_ID'];
-  return value;
+  const value: unknown = import.meta.env['VITE_C2_CLIENT_ID'];
+  return typeof value === 'string' ? value : undefined;
 }
 
 function defaultRedirectUri(): string {
   if (typeof window === 'undefined') return '';
-  const base = (import.meta.env.BASE_URL as string).replace(/\/$/, '') + '/';
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '') + '/';
   return window.location.origin + base + 'auth/c2/callback/';
 }
 
@@ -278,17 +232,10 @@ function generateDefaultState(): string {
 /** Lazily-constructed singleton used by the Svelte shell. */
 let singleton: C2AuthService | null = null;
 
-export function getC2AuthService(getIntervalsBearer: () => string | null | Promise<string | null>): C2AuthService {
+/** The app's one Concept2 link, over the app's one partner store. */
+export function getC2AuthService(links: PartnerLinkPort, apiBaseUrl: string | null): C2AuthService {
   if (singleton) return singleton;
-  const apiBaseUrl = readApiBaseUrl();
-  const tokensClient = apiBaseUrl
-    ? createTokensApiClient({ baseUrl: apiBaseUrl, getToken: getIntervalsBearer })
-    : null;
-  singleton = new C2AuthService({
-    tokensClient,
-    getIntervalsBearer,
-    apiBaseUrl,
-  });
+  singleton = new C2AuthService({ links, apiBaseUrl });
   return singleton;
 }
 

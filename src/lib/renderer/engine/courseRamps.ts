@@ -9,15 +9,18 @@
  * scenery can keep off the ramps (FR6) as they keep off the water.
  */
 
+import type { TreeClimate } from '../../scenery/treeClimate';
 import { mat4, type Mat4 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
 import type { RouteCurve } from '../math/curve';
 import type { WaterFootprint } from '../plan/waterFootprint';
 import { placeFurniture } from '../../scenery/courseFurniture';
+import { drawnWaterAt, drawnWaterWith } from '../../scenery/spanLanding';
+import { landRouteGroups, routeSpanLanding } from './routeSpanLanding';
+import { sampledCentreline } from '../../scenery/everyLegClearance';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
-  embankmentHedges,
   embankmentScrub,
   planBridgeRamps,
   rampFootprint,
@@ -65,10 +68,10 @@ export interface CourseRampsInput {
   /** All of the course's water: a ramp stops short of it. */
   water: Pick<WaterFootprint, 'contains'>;
   placementsRegistry: RoutePlacementsRegistry;
-  /** `embankment-hedges` — plant a hedgerow along each embankment's foot. */
-  hedges?: boolean | undefined;
   /** `embankment-scrub` — scrub over each embankment's tall upper slope by the bridge. */
   scrub?: boolean | undefined;
+  /** `regional-hedgerows` — the climate whose trees the scrub plants; none keeps the English mix. */
+  climate?: TreeClimate | undefined;
 }
 
 export interface CourseRamps {
@@ -96,12 +99,21 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     const edges = waterEdgesForProgress(progress);
     return side === 'left' ? edges.left : edges.right;
   };
+  // The same landing `placeCourse` gives every span, so the ramps meet the drawn deck.
+  const drawnWater = waterEdgesForProgress
+    ? drawnWaterWith(drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress), water)
+    : undefined;
+  const routeGroups = landRouteGroups(
+    route.sceneryGlbs ?? [],
+    drawnWater ? routeSpanLanding(curvePoints, routeCurve, drawnWater) : null,
+  );
   const furnitureSpans = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
     shoreHalfWidth: shore,
     routeId: opts.routeId ?? null,
     extras: composedFurniture,
+    ...(drawnWater ? { drawnWater } : {}),
   }).filter((p) => p.kind === 'span');
   const spans: RampSpan[] = furnitureSpans.map((p) => {
     const crossing = crossings.find((c) => Math.abs(c.progress - p.progress) < 1e-6);
@@ -115,8 +127,8 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     };
   });
   // A generic bridge where an authored span stands is that span again: no ramps of its own.
-  const authored = authoredSpansOf(furnitureSpans, route.sceneryGlbs ?? []);
-  for (const group of route.sceneryGlbs ?? []) {
+  const authored = authoredSpansOf(furnitureSpans, routeGroups);
+  for (const group of routeGroups) {
     if (!(group.id in BRIDGE_SPANS)) continue;
     for (const inst of group.instances) {
       if (isGenericSpan(group.id) && coveredBySpan(authored, inst.position[0], inst.position[2])) continue;
@@ -146,6 +158,7 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       };
     },
     onWater: (x, z) => water.contains(x, z),
+    landAt: route.terrain?.groundHeightAt,
   });
   const instanceMats = new Map<string, Mat4[]>();
   for (const plan of plans) {
@@ -155,13 +168,9 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       instanceMats.set(piece.id, list);
     }
   }
-  const planted = [
-    ...(input.hedges === true ? embankmentHedges(plans, (x, z) => water.contains(x, z)) : []),
-    ...(input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z)) : []),
-  ];
+  const planted = input.scrub === true ? embankmentScrub(plans, (x, z) => water.contains(x, z), input.climate) : [];
   if (planted.length > 0) {
-    const hedges = planted;
-    for (const h of hedges) {
+    for (const h of planted) {
       const list = instanceMats.get(h.id) ?? [];
       list.push(rampPieceMatrix({
         id: h.id, role: 'embankment', position: h.position, rotationY: h.rotationY,

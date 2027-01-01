@@ -1,5 +1,5 @@
 // #1143 (RV-24) — races in D1: create, read, join, and record results.
-// Signed-in rowers only (Dan 12-12): every handler takes the caller's
+// Signed-in rowers only (maintainer 12-12): every handler takes the caller's
 // internal user id, resolved by the Worker from the intervals.icu bearer.
 
 import { MAX_HEAD_ENTRIES, MAX_LANES, RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
@@ -277,7 +277,7 @@ export async function listOpenRaces(db: D1Database, now: number): Promise<Respon
   return Response.json({ races });
 }
 
-/** POST /api/races — the host creates a race on any route (Dan 12-12). */
+/** POST /api/races — the host creates a race on any route (maintainer 12-12). */
 export async function createRace(db: D1Database, userId: string, request: Request, now: number): Promise<Response> {
   const body = await readBody(request);
   if (!body) return Response.json({ error: 'invalid-body' }, { status: 400 });
@@ -347,7 +347,7 @@ export async function getRace(db: D1Database, userId: string, raceId: string, no
 
 /**
  * POST /api/races/<id>/entries — join (or update an entry) while the race
- * is open. The masters category is picked here (Dan 12-12), and is needed
+ * is open. The masters category is picked here (maintainer 12-12), and is needed
  * only when the race has handicaps on.
  */
 export async function joinRace(db: D1Database, userId: string, fallbackName: string, raceId: string, request: Request, now: number): Promise<Response> {

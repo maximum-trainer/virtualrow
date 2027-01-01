@@ -25,6 +25,8 @@ export interface Rower3DRenderGroups {
   sprites: Rower3DRenderGroup;
   buildings: Rower3DRenderGroup;
   shadows: Rower3DRenderGroup;
+  /** `terrain-heightmap` — the land beyond the bank; nothing without it. */
+  land: Rower3DRenderGroup;
 }
 
 /**
@@ -327,6 +329,12 @@ export interface Rower3DScenery {
    * within tolerance of its authored distance along the course.
    */
   composed: Rower3DComposedPlacement[];
+  /**
+   * Per kit model: the route progress where the boat passes closest to one
+   * of its instances, and how far off the line that instance stands. The
+   * gfx lab's `GFX_FOCUS=<id>` parks the boat there to frame the model.
+   */
+  focus?: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }>;
   /** #764 FR10 — what the map's land cover put in the scene; null without it. */
   landCover?: {
     classesPresent: number[];
@@ -414,7 +422,7 @@ export interface Rower3DLayerBudgets {
  * `__ROWER3D_TEXTURES`.
  */
 export interface Rower3DTextures {
-  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending';
+  atlasKind: 'ktx2' | 'png' | 'placeholder' | 'pending' | 'none';
   atlasBytes: number;
   mipsGenerated: number;
   transcodedMs: number;
@@ -513,9 +521,6 @@ export interface Rower3DCrew {
   strokePhase: number;
   amplitude: number;
   rowers: number;
-  /** #1142 FR5 — what the stroke coach on the stretcher shows now. */
-  monitorSplit: string;
-  monitorRate: string;
 }
 
 /**
@@ -751,6 +756,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       renderScale: 1,
       governorSteps: 0,
       cascadesShed: 0,
+      detailScale: 1,
       tierDropDue: false,
     },
     pos: { x: 0, y: 0, z: 0, progress: 0 },
@@ -819,7 +825,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       screenBounds: null,
       clearRect: { left: 0, top: 0, right: 0, bottom: 0 },
     },
-    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1, monitorSplit: '', monitorRate: '' },
+    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1 },
     ghostMeters: { value: 0, active: false },
     // #986 — four scratch handles so a test harness can read slot 1..4
      // without caring whether the engine rendered them this frame. The

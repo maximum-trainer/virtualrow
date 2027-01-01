@@ -19,7 +19,7 @@ export const COACH_LAUNCH_KIT_ID = 'a08-umpire-launch';
 export const COACH_LAUNCH_MESH_ID = 'coach-launch:a08';
 
 /**
- * Metres off the boat's line, on the stroke (port) side. Dan, 12 Dec: at
+ * Metres off the boat's line, on the stroke (port) side. The maintainer, 12 Dec: at
  * 10 m and level with the boat it sat beside the chase camera and showed
  * as a white shape cut off at the edge of the frame; it now keeps further
  * out and ahead, where the chase view shows it whole.
@@ -31,6 +31,8 @@ export const COACH_LAUNCH_LATERAL_M = 12;
  * roughly 15–17 m ahead, in front of the chase camera's 7–8.4 m back.
  */
 export const COACH_LAUNCH_LEAD_M = 20;
+/** Where that has it settle ahead of a boat at pace. */
+export const COACH_LAUNCH_HOLD_M = 16;
 /** Where it appears when a workout starts: this far behind. */
 export const COACH_LAUNCH_ENTRY_BEHIND_M = 35;
 /** Fastest it can close a gap, m/s (a launch is quicker than a single). */

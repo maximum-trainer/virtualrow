@@ -11,7 +11,7 @@
  * which is what the perf specs read.
  */
 
-import type { PerformanceMode } from '../../scene/constants';
+import { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../../domain/performanceTier';
 import type { RenderStats } from '../renderStats';
 import type { FramePacingSummary } from './framePacing';
 import type { Rower3DRenderGroup, Rower3DRenderGroups, Rower3DRenderStats } from './telemetry';
@@ -30,6 +30,8 @@ export interface FrameRenderInputs {
   sprites: { draws: number; pools: ReadonlyArray<{ drawn: number }> };
   buildings: { drawn: number; triangles: number };
   shadows: Rower3DRenderGroup;
+  /** `terrain-heightmap` — the land mesh, drawn in the bank's pass. */
+  land?: { draws: number; triangles: number } | undefined;
   shadowAtlasBytes: number;
 }
 
@@ -41,6 +43,7 @@ export const emptyRenderGroups = (): Rower3DRenderGroups => ({
   sprites: group(),
   buildings: group(),
   shadows: group(),
+  land: group(),
 });
 
 const set = (dst: Rower3DRenderGroup, draws: number, instances: number, triangles: number): void => {
@@ -69,10 +72,11 @@ export const assembleRenderStats = (
     g.sceneryMesh.triangles + g.sprites.triangles + g.buildings.triangles,
   );
 
+  set(g.land, input.land?.draws ?? 0, 0, input.land?.triangles ?? 0);
   stats.draws = input.passes;
   // Every draw this frame, as the debug panel counts them.
-  stats.drawCalls = input.otherPasses + g.scene.draws + g.shadows.draws;
-  stats.triangles = g.scene.triangles + g.shadows.triangles;
+  stats.drawCalls = input.otherPasses + g.scene.draws + g.shadows.draws + g.land.draws;
+  stats.triangles = g.scene.triangles + g.shadows.triangles + g.land.triangles;
   stats.instances = g.scene.instances + g.shadows.instances;
   stats.sceneryDispatch = input.sceneryDispatch;
   stats.sceneryDraws = g.sprites.draws + g.sceneryMesh.draws;
@@ -89,7 +93,7 @@ export const assembleRenderStats = (
 
 /* -------------------------------------------------------- debug panel --- */
 
-const TIERS: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+const TIERS: readonly PerformanceMode[] = ALL_PERFORMANCE_MODES;
 
 /** A panel sample to update in place each frame (the panel polls it). */
 export const emptyPanelStats = (): RenderStats => ({

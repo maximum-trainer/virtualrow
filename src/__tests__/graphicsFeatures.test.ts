@@ -5,6 +5,7 @@ import {
   GRAPHICS_FEATURES,
   GRAPHICS_FEATURE_IDS,
   GRAPHICS_FEATURES_STORAGE_KEY,
+  OVERHAUL_MIN_TIER,
   applyGraphicsFeatureSpec,
   enabledGraphicsFeatures,
   graphicsFeaturesForTier,
@@ -16,6 +17,7 @@ import {
   writeStoredGraphicsFeatures,
   type GraphicsFeatureFlags,
 } from '../lib/scene/graphicsFeatures';
+import { ALL_PERFORMANCE_MODES, tierAtLeast } from '../lib/domain/performanceTier';
 import { publishGraphicsFeatures, readGraphicsFeatures } from '../lib/adapters/graphicsFeatureSource';
 
 const flagsArb: fc.Arbitrary<GraphicsFeatureFlags> = fc
@@ -116,22 +118,51 @@ describe('formatGraphicsFeatureSpec', () => {
 });
 
 describe('graphicsFeaturesForTier', () => {
-  const tierArb = fc.constantFrom('basic', 'low', 'medium', 'high', 'extra-high', 'auto', undefined);
+  const tierArb = fc.constantFrom<string | undefined>(...ALL_PERFORMANCE_MODES, 'auto', undefined);
 
-  it('law: a tier only ever turns on ready features at or above their minTier', () => {
-    const order = ['basic', 'low', 'medium', 'high', 'extra-high'];
+  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look and the named exceptions', () => {
     fc.assert(
       fc.property(tierArb, (tier) => {
-        for (const id of enabledGraphicsFeatures(graphicsFeaturesForTier(tier))) {
+        const enabled = enabledGraphicsFeatures(graphicsFeaturesForTier(tier));
+        for (const id of enabled) {
           expect(GRAPHICS_FEATURES[id].status).toBe('ready');
-          expect(order.indexOf(GRAPHICS_FEATURES[id].minTier)).toBeLessThanOrEqual(order.indexOf(tier ?? ''));
+          if (GRAPHICS_FEATURES[id].everyTier) continue;
+          const belowHighFrom = GRAPHICS_FEATURES[id].belowHighFrom;
+          if (belowHighFrom !== undefined) {
+            expect(tierAtLeast(tier, belowHighFrom)).toBe(true);
+            continue;
+          }
+          const floor = GRAPHICS_FEATURES[id].minTier ?? OVERHAUL_MIN_TIER;
+          expect(tierAtLeast(tier, floor)).toBe(true);
+          expect(tierAtLeast(tier, OVERHAUL_MIN_TIER)).toBe(true);
         }
       }),
     );
   });
 
+  // Basic draws no houses, so it lays no ground round them and parks no cars.
+  const BASIC_LOOK = ['field-trails', 'mapped-ways', 'puppet-rower', 'regional-lamps', 'regional-streets', 'way-furniture'];
+
+  it('gives basic the player\'s rower, the ways and their lamps and benches, and nothing else of the overhaul', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic')).sort()).toEqual(BASIC_LOOK);
+  });
+
+  it('gives low and medium the houses\' grounds and the parked cars too, and nothing else of the overhaul', () => {
+    for (const tier of ['low', 'medium'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier)).sort()).toEqual([...BASIC_LOOK, 'house-grounds', 'regional-cars'].sort());
+    }
+  });
+
+  it('turns every ready feature on at high, extra-high and ultra', () => {
+    const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
+    expect(ready.length).toBeGreaterThan(100);
+    for (const tier of ['high', 'extra-high', 'ultra'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(ready);
+    }
+  });
+
   it('law: raising the tier never turns a feature off', () => {
-    const order = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+    const order = ALL_PERFORMANCE_MODES;
     for (let i = 1; i < order.length; i += 1) {
       const lower = graphicsFeaturesForTier(order[i - 1]);
       const higher = graphicsFeaturesForTier(order[i]);
@@ -141,7 +172,20 @@ describe('graphicsFeaturesForTier', () => {
 
   it('turns nothing on for an unknown or missing tier', () => {
     expect(graphicsFeaturesForTier(undefined)).toEqual(DEFAULT_GRAPHICS_FEATURES);
-    expect(graphicsFeaturesForTier('ultra')).toEqual(DEFAULT_GRAPHICS_FEATURES);
+    expect(graphicsFeaturesForTier('hyper')).toEqual(DEFAULT_GRAPHICS_FEATURES);
+  });
+});
+
+describe('the flag declaration', () => {
+  it('lists every declared flag once, in declaration order', () => {
+    expect(GRAPHICS_FEATURE_IDS).toEqual(Object.keys(GRAPHICS_FEATURES));
+    expect(new Set(GRAPHICS_FEATURE_IDS).size).toBe(GRAPHICS_FEATURE_IDS.length);
+  });
+
+  it('knows a declared name and nothing inherited', () => {
+    expect(isGraphicsFeature('taa')).toBe(true);
+    expect(isGraphicsFeature('toString')).toBe(false);
+    expect(isGraphicsFeature('no-such-flag')).toBe(false);
   });
 });
 
@@ -150,10 +194,10 @@ describe('resolveGraphicsFeatures', () => {
     const { flags } = resolveGraphicsFeatures({
       build: 'scenery-pbr,taa',
       stored: '-taa,sky-ibl',
-      url: '-sky-ibl,foliage-wind',
+      url: '-sky-ibl,kit-pylon',
       debugTools: true,
     });
-    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'foliage-wind']);
+    expect(enabledGraphicsFeatures(flags)).toEqual(['scenery-pbr', 'kit-pylon']);
   });
 
   it('law: without debug tools (production) only the build decides', () => {
@@ -171,16 +215,51 @@ describe('resolveGraphicsFeatures', () => {
   });
 });
 
+describe('graduated defaults (group 1 of the proposal)', () => {
+  it('turns each ready flag on from high; below it only the rower the player chose', () => {
+    const ready = GRAPHICS_FEATURE_IDS.filter((id) => GRAPHICS_FEATURES[id].status === 'ready');
+    // regional group (2026-12-24): building-variety, regional-roofs, regional-reeds, regional-trees, regional-hedgerows, garden-boundaries.
+    // landscape variety group (2026-12-24): treeline-ridge, treeline-variants, townscape-variants, woodland-stands, margin-variants, card-core-shade, card-ground.
+    // bank and water edge group (2026-12-24): bank-footing, bank-atlas-soft, shore-fill-edge, water-skirt, bank-lip.
+    // season group (2026-12-24): kit-ground-season, winter-bare.
+    // building look group (2026-12-24): regional-buildings, kit-facades, kit-textured, kit-weathering.
+    // card tree group (2026-12-24): foliage-cards, treeline-cards.
+    // older candidates (2026-12-24): bank-ashore, venue-facing, lake-clear, landmark-clear, grade-contrast, canopy-depth, ring-townscape, skyline-heights, landmark-kit.
+    // light and sky group (2026-12-24): camera-framing, sky-ibl, scenery-pbr, taa-sharpen, upscale-sharp, low-clouds, meter-horizon, sky-offcentre-ray, sky-chroma, highlight-hue, ground-climate.
+    // water group (2026-12-24): water-reflections, water-shoreline, water-body, wake-natural, water-caustics, hull-contact, water-capillary, water-glint, water-scatter, water-fine-ripples, water-crest-ripples, water-clouds-coarse, water-ssr-cull, water-far-calm, water-diffuse-light, water-caustics-warp, water-ssr-reach, water-scatter-graze, water-glint-smooth, water-caustics-shallow, water-glint-crests, water-canal-olive, water-ssr-contact, water-short-crests, water-ssr-low.
+    // scenery five (2026-12-24): baked-ao, bank-fringe, leaf-photo, bank-grass, sprite-trees-off.
+    // terraces pair (2026-12-24): osm-terraces, terraces-near.
+    // The visible three (owner's decision, 2026-12-25): water-spectrum, parkland, glass-variety.
+    // Ride start (owner's decision, 2026-12-25): ride-start-split, layout-steps.
+    // ground-late (owner's decision, 2026-12-25).
+    // embankment-scrub from medium (owner's decision, 2026-12-25).
+    // governor-detail (owner's decision, 2026-12-25).
+    // Gated to high and up (maintainer, 2026-12-26): low-clouds, water-ssr-low and
+    // low-far-trees, which only changed basic and low, are gone.
+    // Dead switches removed (maintainer, 2026-12-27): low-sun-lift and sky-sun-world
+    // acted only where a tier lacked auto-exposure or the sky model; every
+    // tier has both.
+    // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
+    // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
+    expect(ready.length).toBe(112);
+    // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
+    expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
+    for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
+  });
+});
+
 describe('browser access', () => {
   it('reads the ?gfx= switch and the stored pin', () => {
     const storage = memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'taa' });
     const host = { location: { search: '?review=1&gfx=scenery-pbr,-taa' }, localStorage: storage };
     expect(readUrlGraphicsFeatureSpec(host)).toBe('scenery-pbr,-taa');
     expect(readStoredGraphicsFeatureSpec(host)).toBe('taa');
-    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags)).toEqual([
-      'scenery-pbr',
-      'sky-ibl',
-    ]);
+    // On top of the tier's graduated defaults: the build adds sky-ibl, the
+    // URL scenery-pbr and takes taa off.
+    const tierDefaults = enabledGraphicsFeatures(graphicsFeaturesForTier('high')).filter((id) => id !== 'taa');
+    expect(new Set(enabledGraphicsFeatures(readGraphicsFeatures(host, 'high', true, 'sky-ibl').flags))).toEqual(
+      new Set([...tierDefaults, 'scenery-pbr', 'sky-ibl']),
+    );
   });
 
   it('ignores the stored pin and URL in production', () => {
@@ -188,7 +267,10 @@ describe('browser access', () => {
       location: { search: '?gfx=all' },
       localStorage: memoryStorage({ [GRAPHICS_FEATURES_STORAGE_KEY]: 'all' }),
     };
-    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'extra-high', false, undefined).flags)).toEqual([]);
+    // Production keeps the tier's graduated defaults and nothing else.
+    expect(enabledGraphicsFeatures(readGraphicsFeatures(host, 'extra-high', false, undefined).flags)).toEqual(
+      enabledGraphicsFeatures(graphicsFeaturesForTier('extra-high')),
+    );
   });
 
   it('treats a throwing storage as no pin', () => {
@@ -232,10 +314,3 @@ describe('browser access', () => {
   });
 });
 
-// `osm-terraces` costs up to 0.3 ms in building-heavy frames on desktop
-// high: when it graduates it comes on from the high tier.
-describe('osm-terraces tier', () => {
-  it('turns on from high, not below', () => {
-    expect(GRAPHICS_FEATURES['osm-terraces'].minTier).toBe('high');
-  });
-});

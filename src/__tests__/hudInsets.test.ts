@@ -75,6 +75,69 @@ describe('observeHudInsets', () => {
     expect(HUD_OCCLUDER_SELECTOR).toContain('.row-hud-presence-row');
   });
 
+  it('frames the boat clear of the stroke panel, which is not part of the bottom stack (#1607 FR4)', () => {
+    expect(HUD_OCCLUDER_SELECTOR).toContain('.row-hud-stroke-panel');
+    expect(HUD_BOTTOM_STACK_SELECTOR).not.toContain('.row-hud-stroke-panel');
+  });
+
+  // #1631 D4 — on a phone the overlay is a sheet on the Pause / End bar, so
+  // the workout block stacks on it; up in the top-left (wider) it does not.
+  it('stacks the workout block on the stroke panel only where it is a bottom sheet (#1631)', () => {
+    const stage = document.createElement('div');
+    document.body.append(stage);
+    rect(stage, { left: 0, top: 0, right: 390, bottom: 844 });
+    const strip = document.createElement('div');
+    strip.className = 'row-hud-strip';
+    rect(strip, { left: 0, top: 784, right: 390, bottom: 844 });
+    const sheet = document.createElement('div');
+    sheet.className = 'row-hud-stroke-panel';
+    rect(sheet, { left: 0, top: 664, right: 390, bottom: 784 });
+    stage.append(strip, sheet);
+    const onChange = vi.fn();
+    let stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls[0]![1].bottomStack).toBe(180);
+    stop();
+
+    rect(sheet, { left: 24, top: 80, right: 384, bottom: 300 });
+    onChange.mockClear();
+    stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls[0]![1].bottomStack).toBe(60);
+    expect(onChange.mock.calls[0]![0].top).toBe(300);
+    stop();
+    stage.remove();
+  });
+
+  // #1739 — the workout bar sits on the stage's foot and the stack stands on
+  // it: the page pads the HUD up by the bar's height, and lifts the Debug
+  // button by how far the stack reaches up the viewport.
+  it('reports the workout bar height and the gap below the stage (#1739)', async () => {
+    const stage = document.createElement('div');
+    document.body.append(stage);
+    rect(stage, { left: 0, top: 0, right: 1280, bottom: 700 });
+    const strip = document.createElement('div');
+    strip.className = 'row-hud-strip';
+    rect(strip, { left: 0, top: 596, right: 1280, bottom: 652 });
+    stage.append(strip);
+    const onChange = vi.fn();
+    const stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 0, stageToViewportFoot: window.innerHeight - 700 });
+
+    const hub = document.createElement('div');
+    hub.className = 'workout-block-panel';
+    rect(hub, { left: 0, top: 652, right: 1280, bottom: 700 });
+    stage.append(hub);
+    await flush();
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, hubReach: 48, bottomStack: 104 });
+    expect(onChange.mock.calls.at(-1)![0].bottom).toBe(104);
+
+    // A phone with its strokes sheet at the bottom keeps the bar on top (01-01).
+    rect(hub, { left: 0, top: 548, right: 1280, bottom: 596 });
+    window.dispatchEvent(new Event('resize'));
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, hubReach: 152 });
+    stop();
+    stage.remove();
+  });
+
   it('watches the panels the issue names', () => {
     for (const cls of ['.row-hud-strip', '.workout-block-panel', '.row-hud-gap', '.row-hud-lap']) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(cls);

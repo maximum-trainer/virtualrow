@@ -64,13 +64,9 @@ describe('publishRowerTelemetry', () => {
 describe('publishCameraTelemetry', () => {
   it('writes the camera pose and normalises a non-finite ceiling to null', () => {
     const telemetry = createTelemetry(vi.fn());
-    publishCameraTelemetry(telemetry, {
-      x: 1, y: 2, z: 3, lookX: 4, lookY: 5, lookZ: 6, fov: 55, fovV: 50, fovH: 70, ceiling: 42,
-    });
+    publishCameraTelemetry(telemetry, { position: [1, 2, 3], lookAt: [4, 5, 6], fov: 55, fovV: 50, fovH: 70 }, 42);
     expect(telemetry.camera).toMatchObject({ x: 1, y: 2, z: 3, lookX: 4, lookY: 5, lookZ: 6, fov: 55, fovV: 50, fovH: 70, ceiling: 42 });
-    publishCameraTelemetry(telemetry, {
-      x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: -1, fov: 55, fovV: 50, fovH: 70, ceiling: Number.NaN,
-    });
+    publishCameraTelemetry(telemetry, { position: [0, 0, 0], lookAt: [0, 0, -1], fov: 55, fovV: 50, fovH: 70 }, Number.NaN);
     expect(telemetry.camera.ceiling).toBeNull();
   });
 });

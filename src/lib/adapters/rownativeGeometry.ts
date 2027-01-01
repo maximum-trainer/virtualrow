@@ -97,8 +97,27 @@ export const LOOP_MIN_LENGTH_M = 1000;
  * start and finish are 20 m apart — to import as a normal gate chain. Chain
  * length subsumes both: it is never shorter than the end-to-end separation, so
  * this rejects 175 (24 m) and keeps 153 (9.9 km).
+ *
+ * #1567: under this length a chain is degenerate only when it is also shorter
+ * than its widest gate, so the gates overlap and a boat crosses start and
+ * finish together. Course 150, a 200 m sprint stretch whose 60 m gates sit
+ * 223 m apart, is a real course; 175 (24 m, 164 m gates) and 176 (63 m,
+ * 421 m gates) are out-and-backs with no turn recorded.
  */
 export const DEGENERATE_CHAIN_LENGTH_M = 300;
+
+/** #1567: a chain this short is degenerate whatever its gates' width. */
+export const DEGENERATE_CHAIN_FLOOR_M = 50;
+
+/**
+ * True when a gate chain goes nowhere: shorter than `DEGENERATE_CHAIN_LENGTH_M`
+ * and shorter than its widest gate (or `DEGENERATE_CHAIN_FLOOR_M`).
+ */
+export function isDegenerateGateChain(chainLengthMeters: number, gates: readonly CourseGate[]): boolean {
+  if (chainLengthMeters >= DEGENERATE_CHAIN_LENGTH_M) return false;
+  const widest = gates.reduce((max, gate) => Math.max(max, gate.extentMeters ?? 0), 0);
+  return chainLengthMeters < Math.max(DEGENERATE_CHAIN_FLOOR_M, widest);
+}
 
 /** A single vertex of a rownative course polygon. */
 export interface RownativeCoursePolygonPoint {
@@ -141,6 +160,11 @@ export interface ResolvedGeometry {
   source: GeometrySource;
   /** 0–1. How closely the polyline hugs the gates; 0 for a bare gate chain. */
   confidence: number;
+  /**
+   * Gate centres in the course's order, the long zones folded in as gates
+   * included (#1744): the same chain the waterway walk was asked about, so
+   * a bundle keyed by it is found again.
+   */
   gates: Coordinate[];
   /** Human-readable notes about candidates that were tried and rejected. */
   warnings: string[];
@@ -506,142 +530,147 @@ export async function resolveCourseGeometry(
   return { ...resolved, stakeTurns: stakeTurnCentres(orderedGateCenters(classifyPolygons(course).gates)) };
 }
 
+type ResolvedLine = Omit<ResolvedGeometry, 'stakeTurns'>;
+type PassingFit = Extract<CandidateFit, { ok: true }>;
+
+/** What every source is judged against, and the notes gathered on the way. */
+interface LineSearch {
+  readonly gates: CourseGate[];
+  readonly warnings: string[];
+}
+
+const fittedLine = (search: LineSearch, fit: PassingFit, source: GeometrySource): ResolvedLine => ({
+  coordinates: fit.coordinates,
+  source,
+  confidence: confidenceFor(fit.meanOffsetMeters),
+  gates: orderedGateCenters(search.gates),
+  warnings: search.warnings,
+});
+
+/** 1. A track the rower attached outranks everything, under the strict rule. */
+function fromAttachedTrack(search: LineSearch, track: Coordinate[] | null | undefined): ResolvedLine | null {
+  if (!track || track.length < 2) return null;
+  const fit = fitCandidateToGates(track, search.gates);
+  if (fit.ok) return fittedLine(search, fit, 'track');
+  search.warnings.push(`Attached track ignored: ${fit.error.message}`);
+  return null;
+}
+
+/** 1b. The course file's own `path` (#747), under upstream's rule. */
+function fromUpstreamPath(search: LineSearch, course: RownativeCourseGeometryInput): ResolvedLine | null {
+  const upstreamPath = toCoordinates(course.path);
+  if (upstreamPath.length < 2) return null;
+  const fit = fitCandidateToGates(upstreamPath, search.gates, upstreamPathTolerance, { trimToGates: false });
+  if (fit.ok) return fittedLine(search, fit, 'path');
+  search.warnings.push(`Course path ignored: ${fit.error.message}`);
+  return null;
+}
+
+/**
+ * 2. Path-shaped polygons already in the course file. Each is judged on its
+ *    own; the best passing one wins and the rest are discarded, never folded
+ *    back in as bogus gates. When none passes they are gates after all.
+ */
+function fromTracedPolygons(search: LineSearch, candidates: readonly PathCandidate[]): ResolvedLine | null {
+  if (candidates.length === 0) return null;
+  const evaluated = candidates.map((candidate) => ({ candidate, fit: fitCandidateToGates(candidate.vertices, search.gates) }));
+  const [best] = evaluated
+    .filter((entry): entry is { candidate: PathCandidate; fit: PassingFit } => entry.fit.ok)
+    .sort((a, b) => a.fit.meanOffsetMeters - b.fit.meanOffsetMeters);
+  if (!best) {
+    foldCandidatesIntoGates(search, candidates);
+    return null;
+  }
+  for (const other of evaluated) {
+    if (other.candidate === best.candidate) continue;
+    search.warnings.push(
+      other.fit.ok
+        ? `Ignored alternative traced path "${other.candidate.name}".`
+        : `Discarded traced path "${other.candidate.name}": ${other.fit.error.message}`,
+    );
+  }
+  return fittedLine(search, best.fit, 'polygon-path');
+}
+
+/**
+ * Nothing passed: these polygons are long "row through here" zones, not a
+ * path (course 237's WP1/WP3). Treat them as gates and carry on.
+ */
+function foldCandidatesIntoGates(search: LineSearch, candidates: readonly PathCandidate[]): void {
+  search.warnings.push(
+    `No traced path in this course passes within ${GATE_TOLERANCE_M} m of every gate; using the gate outline.`,
+  );
+  for (const candidate of candidates) {
+    const center = centroid(candidate.vertices);
+    if (center) {
+      search.gates.push({ name: candidate.name, order: candidate.order, center });
+    }
+  }
+}
+
+/**
+ * #756 FR1: a gate chain that goes nowhere fails here, before any network
+ * lookup. The reason is in the course file itself, so the rower should not
+ * wait half a minute for a waterway search to be told so.
+ */
+function refuseDegenerateChain(course: RownativeCourseGeometryInput, chain: Coordinate[], gates: CourseGate[]): void {
+  if (chain.length >= 2 && isDegenerateGateChain(polylineLengthMeters(chain), gates)) {
+    throw new RownativeGeometryUnavailableError(course.id, course.name ?? `Course ${course.id}`);
+  }
+}
+
+/**
+ * 3. OSM waterway centrelines, when a provider is supplied. Network-tolerant
+ *    by contract: any failure falls through to the gate chain.
+ */
+async function fromOsmWaterway(search: LineSearch, provider: WaterwayPathProvider | null | undefined): Promise<ResolvedLine | null> {
+  if (!provider || search.gates.length < 2) return null;
+  try {
+    const inOrder = orderedGates(search.gates);
+    const derived = await provider.findPath(
+      inOrder.map((gate) => gate.center),
+      { gateExtentsMeters: inOrder.map((gate) => gate.extentMeters ?? 0) },
+    );
+    if (!derived || derived.length < 2) return null;
+    // The walk joins the centreline to off-line gates with straight
+    // run-ins; round those joints before judging the line against the gates.
+    const fit = fitCandidateToGates(roundedWithinTolerance(derived, search.gates), search.gates);
+    if (fit.ok) return fittedLine(search, fit, 'osm-derived');
+    search.warnings.push(`Map-derived path ignored: ${fit.error.message}`);
+  } catch {
+    // Overpass is best-effort; never let it block or fail an import.
+  }
+  return null;
+}
+
+/**
+ * 4. The gate centroid chain — today's behaviour, honestly labelled. A chain
+ *    of fewer than two gates is a broken course file rather than an
+ *    out-and-back, and is left for the caller to report as such. A
+ *    degenerate chain was refused before the lookup. Straight legs between
+ *    gate centres, with each turn rounded so the boat, camera and water
+ *    ribbon do not pivot on the spot at a gate (#743).
+ */
+const gateChainLine = (search: LineSearch, chain: Coordinate[]): ResolvedLine => ({
+  coordinates: roundedWithinTolerance(chain, search.gates, orderedGates(search.gates)),
+  source: 'gate-chain',
+  confidence: 0,
+  gates: orderedGateCenters(search.gates),
+  warnings: search.warnings,
+});
+
 async function resolveLine(
   course: RownativeCourseGeometryInput,
   options: ResolveCourseGeometryOptions,
-): Promise<Omit<ResolvedGeometry, 'stakeTurns'>> {
+): Promise<ResolvedLine> {
   const { gates, candidates } = classifyPolygons(course);
-  const gateCenters = gates.map((gate) => gate.center);
-  const warnings: string[] = [];
-
-  // 1. A track the rower attached outranks everything, under the strict rule.
-  const attached = options.attachedTrack?.length ? options.attachedTrack : null;
-  if (attached && attached.length >= 2) {
-    const fit = fitCandidateToGates(attached, gates);
-    if (fit.ok) {
-      return {
-        coordinates: fit.coordinates,
-        source: 'track',
-        confidence: confidenceFor(fit.meanOffsetMeters),
-        gates: gateCenters,
-        warnings,
-      };
-    }
-    warnings.push(`Attached track ignored: ${fit.error.message}`);
-  }
-
-  // 1b. The course file's own `path` (#747), under upstream's rule.
-  const upstreamPath = toCoordinates(course.path);
-  if (upstreamPath.length >= 2) {
-    const fit = fitCandidateToGates(upstreamPath, gates, upstreamPathTolerance, { trimToGates: false });
-    if (fit.ok) {
-      return {
-        coordinates: fit.coordinates,
-        source: 'path',
-        confidence: confidenceFor(fit.meanOffsetMeters),
-        gates: gateCenters,
-        warnings,
-      };
-    }
-    warnings.push(`Course path ignored: ${fit.error.message}`);
-  }
-
-  // 2. Path-shaped polygons already in the course file. Each is judged on its
-  //    own; the best passing one wins and the rest are discarded, never folded
-  //    back in as bogus gates.
-  if (candidates.length > 0) {
-    const evaluated = candidates.map((candidate) => ({
-      candidate,
-      fit: fitCandidateToGates(candidate.vertices, gates),
-    }));
-    const passing = evaluated
-      .filter(
-        (entry): entry is { candidate: PathCandidate; fit: Extract<CandidateFit, { ok: true }> } => entry.fit.ok,
-      )
-      .sort((a, b) => a.fit.meanOffsetMeters - b.fit.meanOffsetMeters);
-
-    if (passing.length > 0) {
-      const [best] = passing;
-      for (const other of evaluated) {
-        if (other.candidate === best!.candidate) continue;
-        warnings.push(
-          other.fit.ok
-            ? `Ignored alternative traced path "${other.candidate.name}".`
-            : `Discarded traced path "${other.candidate.name}": ${other.fit.error.message}`,
-        );
-      }
-      return {
-        coordinates: best!.fit.coordinates,
-        source: 'polygon-path',
-        confidence: confidenceFor(best!.fit.meanOffsetMeters),
-        gates: gateCenters,
-        warnings,
-      };
-    }
-
-    // Nothing passed: these polygons are long "row through here" zones, not a
-    // path (course 237's WP1/WP3). Treat them as gates and carry on.
-    warnings.push(
-      `No traced path in this course passes within ${GATE_TOLERANCE_M} m of every gate; using the gate outline.`,
-    );
-    for (const candidate of candidates) {
-      const center = centroid(candidate.vertices);
-      if (center) {
-        gates.push({ name: candidate.name, order: candidate.order, center });
-        gateCenters.push(center);
-      }
-    }
-  }
-
-  // #756 FR1: a gate chain that goes nowhere fails here, before any network
-  // lookup. The reason is in the course file itself, so the rower should not
-  // wait half a minute for a waterway search to be told so.
+  const search: LineSearch = { gates, warnings: [] };
+  const fromFile =
+    fromAttachedTrack(search, options.attachedTrack) ??
+    fromUpstreamPath(search, course) ??
+    fromTracedPolygons(search, candidates);
+  if (fromFile) return fromFile;
   const chain = orderedGateCenters(gates);
-  if (chain.length >= 2 && polylineLengthMeters(chain) < DEGENERATE_CHAIN_LENGTH_M) {
-    throw new RownativeGeometryUnavailableError(course.id, course.name ?? `Course ${course.id}`);
-  }
-
-  // 3. OSM waterway centrelines, when a provider is supplied. Network-tolerant
-  //    by contract: any failure falls through to the gate chain.
-  if (options.osmProvider && gates.length >= 2) {
-    try {
-      const inOrder = orderedGates(gates);
-      const derived = await options.osmProvider.findPath(
-        inOrder.map((gate) => gate.center),
-        { gateExtentsMeters: inOrder.map((gate) => gate.extentMeters ?? 0) },
-      );
-      if (derived && derived.length >= 2) {
-        // The walk joins the centreline to off-line gates with straight
-        // run-ins; round those joints before judging the line against the gates.
-        const fit = fitCandidateToGates(roundedWithinTolerance(derived, gates), gates);
-        if (fit.ok) {
-          return {
-            coordinates: fit.coordinates,
-            source: 'osm-derived',
-            confidence: confidenceFor(fit.meanOffsetMeters),
-            gates: gateCenters,
-            warnings,
-          };
-        }
-        warnings.push(`Map-derived path ignored: ${fit.error.message}`);
-      }
-    } catch {
-      // Overpass is best-effort; never let it block or fail an import.
-    }
-  }
-
-  // 4. The gate centroid chain — today's behaviour, honestly labelled. A chain
-  //    of fewer than two gates is a broken course file rather than an
-  //    out-and-back, and is left for the caller to report as such. A
-  //    degenerate chain was refused above, before the lookup.
-
-  // Straight legs between gate centres, with each turn rounded so the boat,
-  // camera and water ribbon do not pivot on the spot at a gate (#743).
-  return {
-    coordinates: roundedWithinTolerance(chain, gates, orderedGates(gates)),
-    source: 'gate-chain',
-    confidence: 0,
-    gates: gateCenters,
-    warnings,
-  };
+  refuseDegenerateChain(course, chain, gates);
+  return (await fromOsmWaterway(search, options.osmProvider)) ?? gateChainLine(search, chain);
 }

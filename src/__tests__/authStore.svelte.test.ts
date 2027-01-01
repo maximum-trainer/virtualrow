@@ -158,3 +158,40 @@ describe('AuthStore — the return path (#1515 UX-07 FR2)', () => {
     expect(store.returnTo).toBeNull();
   });
 });
+
+// #1707 AC9 — a sign-out the header did not start (another tab, an expired
+// session) still shows as signed out, and a restored session as signed in.
+describe('AuthStore follows the session events (#1707)', () => {
+  it('drops the user on a signed-out event and picks it up on signed-in', () => {
+    let listener: ((e: 'signed-in' | 'signed-out') => void) | null = null;
+    const events = { subscribe: vi.fn((fn: (e: 'signed-in' | 'signed-out') => void) => { listener = fn; return () => {}; }) };
+    let current: AuthUser | null = USER;
+    const store = new AuthStore(stubAuth({ getUser: vi.fn(() => current) }), events);
+    expect(store.user).toEqual(USER);
+    current = null;
+    listener!('signed-out');
+    expect(store.user).toBeNull();
+    current = USER;
+    listener!('signed-in');
+    expect(store.user).toEqual(USER);
+  });
+});
+
+// #1707 — the partner OAuth callbacks (Strava, Concept2) land with their own
+// `?code=&state=`. Those are not intervals.icu's: taking them for a sign-in
+// callback failed the state check and showed a signed-in rower as signed out.
+describe('AuthStore.init leaves the partner callbacks alone (#1707)', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'));
+
+  for (const path of ['/auth/strava/callback/', '/virtualrow/app/auth/c2/callback/', '/auth/strava/callback']) {
+    it(`does not treat ${path} as a sign-in callback`, () => {
+      window.history.replaceState({}, '', `${path}?code=partner-code&state=partner-state&scope=read`);
+      const service = stubAuth({ getUser: vi.fn(() => USER) });
+      const store = new AuthStore(service);
+      store.init();
+      expect(service.handleCallback).not.toHaveBeenCalled();
+      expect(store.user).toEqual(USER);
+      expect(window.location.search).toContain('code=partner-code');
+    });
+  }
+});

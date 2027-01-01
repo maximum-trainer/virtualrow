@@ -11,13 +11,16 @@ import { FLEET_INSTANCE_CAPACITY } from '../../passes/boat';
 import { REMOTE_FLEET_CAPACITY } from '../../plan/remoteBoatFleet';
 import {
   SHADOW_NEUTRAL_MODEL_IDS,
+  createSceneryLoader,
   createSceneryStreaming,
   rungKeepsUvs,
   scullInstanceCount,
   usesBuildingAtlas,
   type DecodedSceneryLods,
+  type SceneryLoaderDeps,
   type SceneryStreamingDeps,
 } from '../assetStreaming';
+import { LAMP_GLASS_CODE } from '../sceneryMeshBuffers';
 import { createCameraRig } from '../camera';
 import { createPlacement } from '../characterPlacement';
 import { MAX_EXTRA_GHOSTS } from '../scullPosing';
@@ -123,12 +126,49 @@ describe('createSceneryStreaming', () => {
   });
 });
 
+describe('the cliffs\' stone (`terrain-cliffs`)', () => {
+  const mesh = { positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint32Array([0, 1, 2]), colors: new Float32Array(9) } as unknown as DecodedSceneryLods;
+  const loaderWith = (photo: GPUTexture | null) => {
+    const setAlbedo = vi.fn();
+    const loadRockPhoto = vi.fn(() => Promise.resolve(photo));
+    const loader = createSceneryLoader({
+      device: makeMockDevice(),
+      sceneryMeshPass: { register: vi.fn(), setAlbedo } as unknown as SceneryLoaderDeps['sceneryMeshPass'],
+      tierCaps: { fleetCount: 0, drawSceneryHq: false, shadowSceneryHq: false, farTreeMetres: 0 } as unknown as SceneryLoaderDeps['tierCaps'],
+      loadRockPhoto,
+    } as unknown as SceneryLoaderDeps);
+    return { loader, setAlbedo, loadRockPhoto };
+  };
+
+  it('is the photo on the rock models, and fetched for nothing else', async () => {
+    const photo = { destroy: vi.fn() } as unknown as GPUTexture;
+    const { loader, setAlbedo, loadRockPhoto } = loaderWith(photo);
+    loader.registerSceneryModel('e01-london-plane', mesh);
+    expect(loadRockPhoto).not.toHaveBeenCalled();
+    loader.registerSceneryModel('f55-rock-face', mesh);
+    loader.registerSceneryModel('f57-broken-rock', mesh);
+    await Promise.resolve();
+    expect(setAlbedo.mock.calls).toEqual([['f55-rock-face', photo], ['f57-broken-rock', photo]]);
+  });
+
+  it('stays plain when the photo does not load', async () => {
+    const { loader, setAlbedo } = loaderWith(null);
+    loader.registerSceneryModel('f55-rock-face', mesh);
+    await Promise.resolve();
+    expect(setAlbedo).not.toHaveBeenCalled();
+  });
+});
+
 describe('building material atlas (#1194 FR5)', () => {
   it('binds the atlas on kit buildings and masonry bridges, nothing else', () => {
     expect(usesBuildingAtlas('d-osm-house-small')).toBe(true);
     expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
     expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
     expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
+    // `kit-textured` — the authored buildings only with the flag.
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian')).toBe(false);
+    expect(usesBuildingAtlas('b02-boathouse-uk-victorian', true)).toBe(true);
+    expect(usesBuildingAtlas('e01-london-plane', true)).toBe(false);
   });
 });
 
@@ -139,6 +179,12 @@ describe('rung UVs', () => {
     expect(rungKeepsUvs('f45-treeline-strip', { albedo: { uri: '../../flora/leaf-cards.png' } })).toBe(true);
     expect(rungKeepsUvs('f45-treeline-strip', {})).toBe(false);
     expect(rungKeepsUvs('e04-english-oak', {})).toBe(true);
+  });
+
+  // The stream dropped the decoder's marks of a model without a texture, which kept every lamp dark at dusk.
+  it('keeps the UVs of a lamp whose glass the decoder marked', () => {
+    expect(rungKeepsUvs('s23-lamp-acorn', { uvs: new Float32Array([0, 0, 0, 0, 0, LAMP_GLASS_CODE]) })).toBe(true);
+    expect(rungKeepsUvs('s23-lamp-acorn', { uvs: new Float32Array(6) })).toBe(false);
   });
 });
 
@@ -156,6 +202,15 @@ describe('HQ rung requests (#870 FR4)', () => {
     expect(hqFor.get('f10-ridge-rolling-meadow')).toBe(false);
     expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
   });
+
+  it('publishes where the boat passes closest to each model, for the lab to frame it (GFX_FOCUS)', () => {
+    const t = streaming({ 'f25-bramble-scrub': [[200, -2000], [15, -1500]] });
+    const focus = t.telemetry.scenery.focus?.['f25-bramble-scrub'];
+    expect(focus?.progress).toBeCloseTo(0.5, 2);
+    expect(focus?.lateralM).toBeCloseTo(15, 3);
+    // And how many there are: the lab's variety count.
+    expect(focus?.count).toBe(2);
+  });
 });
 
 describe('rung AO (`baked-ao`)', () => {
@@ -166,5 +221,47 @@ describe('rung AO (`baked-ao`)', () => {
     expect(rungAo({ ao }, true)).toEqual({ ao });
     expect(rungAo({ ao }, false)).toEqual({});
     expect(rungAo({}, true)).toEqual({});
+  });
+});
+
+describe('loader distance rules (`scrub-far`)', () => {
+  // Medium: trees mesh to 400 m, far rung from 320 m out to 1500 m.
+  const trees = { meshMetres: 400, farMetres: 1500, farStartMetres: 320 };
+
+  it('hand the alder scrub to a far rung where its 250 m mesh starts to fade, only with the flag', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    const on = loaderDistanceRules(true, trees, 'medium');
+    const off = loaderDistanceRules(false, trees, 'medium');
+    // The mesh keeps its detail distance and its detail shadow: the cost stays a 26-triangle rung.
+    expect(on.drawFor('e09-alder-scrub')).toBe(250);
+    expect(on.farBand('e09-alder-scrub')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(on.farBand('e09-alder-scrub-autumn')).toEqual({ startMetres: 200, drawMetres: 1500 });
+    expect(off.farBand('e09-alder-scrub')).toBeNull();
+    expect(on.visibleFor('e09-alder-scrub')).toBe(1500);
+    expect(off.visibleFor('e09-alder-scrub')).toBe(250);
+  });
+
+  it('`terrain-heightmap`: end a model where the hill under it has dissolved, and leave the silhouettes', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    const land = loaderDistanceRules(false, trees, 'medium', true);
+    const plain = loaderDistanceRules(false, trees, 'medium');
+    expect([plain.drawFor('d-osm-apartments-large'), land.drawFor('d-osm-office-small')]).toEqual([0, 1700]);
+    expect(land.drawFor('g01-skyscraper-tower@far')).toBe(plain.drawFor('g01-skyscraper-tower@far'));
+    expect(land.drawFor('f37-park-bench')).toBe(plain.drawFor('f37-park-bench'));
+    expect(land.farBand('e04-english-oak')).toEqual(plain.farBand('e04-english-oak'));
+  });
+
+  it('give a kit tree its tier band either way, and no band where the tier draws none', async () => {
+    const { loaderDistanceRules } = await import('../assetStreaming');
+    for (const flag of [true, false]) {
+      const r = loaderDistanceRules(flag, trees, 'medium');
+      expect(r.farBand('e04-english-oak')).toEqual({ startMetres: 320, drawMetres: 1500 });
+      expect(r.visibleFor('e04-english-oak')).toBe(1500);
+      expect(r.farBand('f25-bramble-scrub')).toBeNull();
+      expect(r.farBand('f37-park-bench')).toBeNull();
+    }
+    const low = loaderDistanceRules(true, { meshMetres: 240, farMetres: 0, farStartMetres: 0 }, 'low');
+    expect(low.farBand('e09-alder-scrub')).toBeNull();
+    expect(low.farBand('e04-english-oak')).toBeNull();
   });
 });

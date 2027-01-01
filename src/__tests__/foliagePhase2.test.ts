@@ -176,7 +176,9 @@ describe('soft ground shadow (#1185 FR7)', () => {
   it('bank.wgsl seasons the grass and mixes the soft shadow at GROUND_SHADOW_STRENGTH', () => {
     const wgsl = readFileSync(resolve(__dirname, '../lib/renderer/passes/bank.wgsl'), 'utf8');
     expect(wgsl).toMatch(/seasonalGround\(col, /);
-    expect(wgsl).toMatch(/mix\(1\.0, sampleShadowSoft\(in\.worldPos, in\.viewZ\), GROUND_SHADOW_STRENGTH\)/);
+    expect(wgsl).toMatch(/mix\(1\.0, sampleShadowSoft\(shadowAt, in\.viewZ\), GROUND_SHADOW_STRENGTH\)/);
+    // Read where the ground is, but for the terrain's steep walls.
+    expect(wgsl).toMatch(/var shadowAt = in\.worldPos;\s*if \(TERRAIN\) \{/);
   });
 });
 
@@ -288,7 +290,9 @@ describe('#1185 GPU check fixes', () => {
   it('the shaders use the world-cell thinning and the foliage shade', () => {
     const mesh = readFileSync(resolve(__dirname, '../lib/renderer/passes/sceneryMesh.wgsl'), 'utf8');
     const sprite = readFileSync(resolve(__dirname, '../lib/renderer/passes/scenery.wgsl'), 'utf8');
-    expect(mesh).toMatch(/winterLeafKept\(in\.worldPos, in\.worldDist\)/);
+    // `winter-bare` routes both cuts through winterCrownKept, which is the world-cell test off the flag.
+    expect(mesh).toMatch(/winterCrownKept\(in\.worldPos, in\.worldDist\)/);
+    expect(mesh).toMatch(/if \(!WINTER_BARE\) \{ return winterLeafKept\(p, dist\); \}/);
     expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunVis\)/);
     expect(mesh).toMatch(/let bare = leaf && season == 3u && !evergreen;/);
     expect(mesh).toMatch(/if \(leaf && !bare\) \{/);

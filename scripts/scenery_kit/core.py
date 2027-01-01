@@ -257,6 +257,13 @@ BARK_HEX_TO_FAMILY = {
     "#5A3C24": "deciduous",  # FMAP_BARK (e20)
     "#E2D6C0": "deciduous",  # SYCA_BARK (e24)
     "#3E2C1A": "deciduous",  # LOAK_BARK (e27)
+    "#5C5046": "deciduous",  # RAIN_BARK (e32)
+    "#C2B8A6": "deciduous",  # GUM_BARK (e34)
+    "#8A8478": "deciduous",  # ZEL_BARK (e35)
+    "#4E4038": "deciduous",  # ACA_BARK (e36)
+    "#6A4A38": "coniferous", # DGF_BARK (e33)
+    "#5C4636": "coniferous", # SPR_BARK (e37)
+    "#7A5E4A": "coniferous", # BCY_BARK (e38)
     "#5A3E22": "coniferous", # STPINE_BARK (e28)
     "#7A6A56": "deciduous",  # OLIVE_BARK (e29)
 }
@@ -287,6 +294,13 @@ KIT_TREE_BARK = {
     "e20-field-maple": "deciduous",
     "e24-american-sycamore": "deciduous",
     "e27-live-oak": "deciduous",
+    "e32-rain-tree": "deciduous",
+    "e34-river-red-gum": "deciduous",
+    "e35-japanese-zelkova": "deciduous",
+    "e36-umbrella-thorn": "deciduous",
+    "e33-douglas-fir": "coniferous",
+    "e37-norway-spruce": "coniferous",
+    "e38-bald-cypress": "coniferous",
     "e28-mediterranean-stone-pine": "coniferous",
     "e29-olive": "deciduous",
     # The woodland blocks: flat-coloured trunks (see MERGED_FLAT).
@@ -313,6 +327,10 @@ KIT_TREE_BARK = {
 # Models written one primitive a colour with no bark texture. The engine
 # keeps a textured model at LOD0 whatever the range (#846 FR5), and a
 # woodland block lives by its LOD1.
+# Shaded smooth where two faces meet at less than this, degrees, and creased
+# where they meet at more: worn stone, not folded card.
+CREASED = {"f55-rock-face": 48, "f57-broken-rock": 42, "f58-rock-face-gullied": 48, "f59-rock-face-ledged": 48}
+
 MERGED_FLAT = {"e30-woodland-block-broadleaved", "e31-woodland-block-coniferous"}
 
 def _cylindrical_uvs(verts):
@@ -450,6 +468,9 @@ def export_textured_tree(parts, name, tier, bark_family):
 
     def material_for(color_hex, textured):
         r, g, b = hx(color_hex)
+        if name in CREASED:
+            # Linear, as `Assembly.export()` writes the rest of the kit.
+            r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b))
         key = ((r, g, b), textured)
         if key in material_cache:
             return material_cache[key]
@@ -509,6 +530,9 @@ def export_textured_tree(parts, name, tier, bark_family):
             continue
         # Smooth per-vertex normals from the face normals (no scipy needed).
         m = trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+        if name in CREASED:
+            m = trimesh.graph.smooth_shade(trimesh.Trimesh(vertices=verts, faces=faces, process=True), angle=math.radians(CREASED[name]))
+            verts, faces = np.asarray(m.vertices), np.asarray(m.faces)
         normals = np.asarray(m.vertex_normals, dtype=np.float32)
         positions = verts.astype(np.float32)
         indices = faces.astype(np.uint32).reshape(-1)
@@ -654,7 +678,7 @@ def build(name, tier, dims_label, parts):
         has_bark_part = bark_family is not None and any(
             BARK_HEX_TO_FAMILY.get(c.upper()) == bark_family for _, c in parts
         )
-        if has_bark_part or name in MERGED_FLAT:
+        if has_bark_part or name in MERGED_FLAT or name in CREASED:
             export_textured_tree(parts, name, tier, bark_family)
         else:
             export_all(parts, name, tier)

@@ -27,12 +27,39 @@ following named nodes for animation binding:
 | `Seat` | Sliding seat (Z-axis travel) |
 | `Track_L` / `Track_R` | Slide tracks under the seat (#1142 FR2) |
 | `FootStretcher` | Angled foot plate, on `Stretcher_Bar_L` / `_R` (#1142 FR2) |
-| `Monitor_Body` / `Monitor_Screen` / `Monitor_Stem` | Stroke coach on the stretcher; the engine gives `Monitor_Screen` a live split/rate texture (#1142 FR5) |
 
 The oars carry `<Side>Oar_Shaft` (carbon loom, woven in the shader) and
 `<Side>Oar_Blade` (a 48 × 23 cm hatchet spoon whose club colours, pattern and
 accent are painted per boat, #1142 FR1/FR3). Each `<Side>Rigger` is one half of
 a back-mounted wing rigger (`<Side>Rig_Stay1..5`) plus its `<Side>Gate`.
+
+## The puppet crews (`puppet-rower`)
+
+One jointed figure in three builds, each a person (the default) or a carved
+puppet as the picker's Style says; "puppet" names the rig, not the look.
+`scull-puppet-{neutral,female,male}.glb` come from `scripts/build_puppet.py`
+and are posed by `src/lib/renderer/plan/puppetRig.ts`,
+which mirrors the script's joints (`puppetRig.test.ts` holds them together).
+Node names end in what paints them: `_Wood` the timber, `_Joint` the balls,
+`_Trim` the kit's second colour; `Hair_<Style>_*` and `Hat_<Style>_*` are
+siblings of which one shows.
+
+`coach-launch-{neutral,female,male}.glb` are the coach and their launch, from
+`scripts/build_coach.py` on the same figure, painted and moved by
+`src/lib/renderer/plan/coachCrew.ts`.
+
+Each has a light rung, `<name>.lod1.glb`: the crews' below high, the coach's on
+high too. `scripts/build-light-boats.mjs` makes both rungs from the freshly
+built model and trims the full one in place, so a new trim tolerance also needs
+the models built afresh.
+
+```bash
+python3 scripts/build_puppet.py public/assets/boat   # needs cadquery
+python3 scripts/build_coach.py public/assets/boat
+npm run build:assets                                 # compress, palette, light rungs, manifest
+```
+
+`build:assets` may touch unrelated scenery files; leave those out of the commit.
 
 ## Bounding Box Requirements
 

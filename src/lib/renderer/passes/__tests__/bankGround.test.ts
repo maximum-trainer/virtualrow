@@ -47,6 +47,7 @@ const makeCtx = () => {
     setBindGroup: vi.fn(),
     setVertexBuffer: vi.fn(),
     setIndexBuffer: vi.fn(),
+    setViewport: vi.fn((...v: number[]) => calls.push(`viewport:${v.join(',')}`)),
     drawIndexed: vi.fn((n: number) => calls.push(`draw:${n}`)),
     end: vi.fn(),
   };
@@ -54,6 +55,8 @@ const makeCtx = () => {
     encoder: { beginRenderPass: vi.fn(() => pass) },
     swapView: {},
     depthView: {},
+    width: 640,
+    height: 360,
   };
   return { ctx: ctx as never, calls };
 };
@@ -91,6 +94,29 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
     expect(calls.filter((c) => c.startsWith('draw:')).length).toBe(2);
   });
 
+  it('groundLast: the ground draws from its own pass, only where the depth is still clear', async () => {
+    const { device, pipelines } = makeDevice();
+    const pass = await createBankPass({ ...opts(device), groundLast: true });
+    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
+    expect(ground.depthStencil).toMatchObject({ depthWriteEnabled: false, depthCompare: 'less-equal' });
+    const strips = makeCtx();
+    pass.encode(strips.ctx);
+    expect(strips.calls).not.toContain('pipeline:bank-ground');
+    const after = makeCtx();
+    pass.groundPass!.encode(after.ctx);
+    // The [1, 1] depth range is what stops it fighting the water 0.1 m below.
+    expect(after.calls).toEqual(['viewport:0,0,640,360,1,1', 'pipeline:bank-ground', 'draw:6']);
+    pass.dispose();
+    const gone = makeCtx();
+    pass.groundPass!.encode(gone.ctx);
+    expect(gone.calls).toEqual([]);
+  });
+
+  it('has no separate ground pass by default', async () => {
+    const { device } = makeDevice();
+    expect((await createBankPass(opts(device))).groundPass).toBeNull();
+  });
+
   it('fades by alpha, so ground, bank and water all blend into the sky behind', async () => {
     const { device, pipelines, modules } = makeDevice();
     await createBankPass(opts(device));
@@ -101,9 +127,8 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
         .toEqual(HORIZON_BLEND);
     }
     expect(read('water.wgsl')).toContain('horizonAlpha(');
-    expect(read('water.ts')).toContain('blend: HORIZON_BLEND');
-    // Lakes draw through the strip's own pipeline (waterPolygonPass.test.ts).
-    expect(read('waterPolygon.ts')).toContain('return createWaterSurfacePass(');
+    // #1599 — both water passes draw with the shared program.
+    expect(read('waterProgram.ts')).toContain('blend: HORIZON_BLEND');
   });
 
   it('gives the far ground the mean grass colour in linear space', () => {
@@ -250,8 +275,14 @@ describe('the ground from the map land cover (#764 FR1-FR3, FR9)', () => {
   it('draws no ground seaward of the coastline, and shades the shore beside it as marsh (FR6)', () => {
     const wgsl = read('bank.wgsl');
     expect(wgsl).toContain('let raw = maskTexel(here);');
-    expect(wgsl).toMatch(/if \(\(raw & 15u\) == 11u\) \{ discard; \}/);
+    expect(wgsl).toMatch(/if \(!TERRAIN && \(raw & 15u\) == 11u\) \{ discard; \}/);
     expect(wgsl).toContain('case 5u, 9u, 11u: { w.a.w = 1.0; }');
+  });
+
+  it('leaves no hole in low land where no water is drawn (#1663): a bed fades with the water over it, and is not cut away', () => {
+    const wgsl = read('bank.wgsl');
+    expect(wgsl.match(/discard;/g)).toHaveLength(1);
+    expect(wgsl).toContain('select(landAlpha(camDist, frame.fog.z), horizonAlpha(camDist), bed)');
   });
 });
 
@@ -261,8 +292,9 @@ describe('bank detail (bank-detail)', () => {
   it('compiles the flag into the shader as a constant, off when omitted', async () => {
     const { bankFeatureWgsl } = await import('../bank');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
-    expect(bankFeatureWgsl(undefined)).toBe('const BANK_DETAIL: bool = false;\n');
-    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toBe('const BANK_DETAIL: bool = true;\n');
+    expect(bankFeatureWgsl(undefined)).toMatch(/^const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = false;\nconst GROUND_PHOTO: bool = false;\n/);
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags)).toMatch(/^const BANK_DETAIL: bool = true;\nconst BANK_FRINGE: bool = false;\n/);
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-fringe').flags)).toMatch(/^const BANK_DETAIL: bool = false;\nconst BANK_FRINGE: bool = true;\n/);
     expect(read('bank.ts')).toContain('const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL');
   });
 
@@ -270,11 +302,31 @@ describe('bank detail (bank-detail)', () => {
     const detail = bank.indexOf('if (BANK_DETAIL) {');
     expect(detail).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
     expect(detail).toBeLessThan(bank.indexOf('let shaded = col * shade;'));
-    expect(bank).toContain('col = mix(col, col * BANK_DRY_TINT, dry * BANK_DRY_SHARE);');
+    // `ground-climate` widens the share by the route's dryness; off, the fixed share.
+    expect(bank).toContain('col = mix(col, col * BANK_DRY_TINT, dry * select(BANK_DRY_SHARE, mix(BANK_DRY_SHARE, 0.9, grass.dryness), GROUND_CLIMATE));');
     expect(bank).toContain('col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);');
     // The clumps fade with the texture past the middle distance, so far
     // ground does not shimmer.
-    expect(bank).toMatch(/let clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
+    expect(bank).toMatch(/clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
+  });
+});
+
+describe('bank fringe (bank-fringe)', () => {
+  const bank = read('bank.wgsl');
+
+  it('paints the long grass after the season tint and before the bank detail, only on grassy shore outside towns', () => {
+    const fringe = bank.indexOf('if (BANK_FRINGE && !TERRAIN) {');
+    expect(fringe).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
+    expect(fringe).toBeLessThan(bank.indexOf('if (BANK_DETAIL) {'));
+    expect(bank).toContain('let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);');
+  });
+
+  it('is a band above the waterline with a ragged top and mown gaps, its stalk grain gone with the texture', () => {
+    const fn = bank.slice(bank.indexOf('fn bankFringe'), bank.indexOf('}', bank.indexOf('return band')));
+    expect(fn).toContain('smoothstep(FRINGE_FOOT_M, FRINGE_FOOT_M + 0.25, d)');
+    expect(fn).toMatch(/let top = FRINGE_TOP_M \* \(.*valueNoise/);
+    expect(fn).toContain('let mown = smoothstep(FRINGE_MOWN_FROM, FRINGE_MOWN_FROM + 0.06, valueNoise(');
+    expect(fn).toContain('* (1.0 - farTex)');
   });
 });
 
@@ -290,38 +342,115 @@ describe('vs_ground hides the land seen from below', () => {
 
 // `ground-late` — the land plane was shaded under the whole river, then the
 // water drew over it: 0.21 of 2.47 ms on the phone chase (reports/gfx/pt1).
-// Late, it sits on the far plane and fills only what nothing else drew.
+// The flag now turns on dev's late ground (`groundLast`, #1649) at every
+// tier; `rideScene` passes `leanPasses || ground-late`.
 describe('ground-late', () => {
-  const late = (device: GPUDevice) => ({ ...opts(device), graphics: { 'ground-late': true } as never });
-
   it('leaves the ground out of the bank pass and draws it in its own pass', async () => {
     const { device } = makeDevice();
-    const pass = await createBankPass(late(device));
+    const pass = await createBankPass({ ...opts(device), groundLast: true });
     const { ctx, calls } = makeCtx();
     pass.encode(ctx);
     expect(calls).not.toContain('pipeline:bank-ground');
     expect(calls).toContain('pipeline:bank');
     expect(pass.groundPass).not.toBeNull();
-    const after = makeCtx();
-    pass.groundPass!.encode(after.ctx);
-    expect(after.calls).toEqual(['pipeline:bank-ground', `draw:${6}`]);
   });
 
-  it('tests depth on the far plane, so only uncovered pixels shade, and writes none', async () => {
-    const { device, pipelines } = makeDevice();
-    await createBankPass(late(device));
-    const ground = pipelines.find((p) => p.label === 'bank-ground')!;
-    expect(ground.vertex.entryPoint).toBe('vs_ground_late');
-    expect(ground.depthStencil.depthWriteEnabled).toBe(false);
-    expect(ground.depthStencil.depthCompare).toBe('less-equal');
-    const wgsl = read('bank.wgsl');
-    const vs = wgsl.slice(wgsl.indexOf('fn vs_ground_late'));
-    expect(vs.slice(0, vs.indexOf('\n}'))).toMatch(/out\.pos\.z = out\.pos\.w/);
+  it('is no longer a vertex entry point of its own', () => {
+    expect(read('bank.wgsl')).not.toContain('vs_ground_late');
   });
 
-  it('has no ground pass without the flag', async () => {
-    const { device } = makeDevice();
-    expect((await createBankPass(opts(device))).groundPass).toBeNull();
+  // Removing vs_ground_late once left its `@vertex` on hash12, which the
+  // browser rejected ("missing entry point IO attribute"): no ride started.
+  it('puts every stage attribute on an entry point', () => {
+    const stages = [...read('bank.wgsl').matchAll(/@(vertex|fragment)\s+fn\s+(\w+)/g)].map((m) => m[2]);
+    const attrs = read('bank.wgsl').match(/@(vertex|fragment)\b/g) ?? [];
+    expect(stages.length).toBe(attrs.length);
+    for (const name of stages) expect(name).toMatch(/^(vs|fs)_/);
   });
 });
 
+
+// `ground-photo` — a photographic grain map (Poly Haven CC0, built by
+// scripts/build_ground_detail.py) multiplies the bank ground's colour.
+describe('ground photo (ground-photo)', () => {
+  const bank = read('bank.wgsl');
+
+  it('compiles the flag and the detail constants into the shader from groundDetail.ts', async () => {
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const { GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN, GROUND_DETAIL_GAIN } = await import('../../../scenery/groundDetail');
+    const on = bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-photo').flags);
+    expect(on).toContain('const GROUND_PHOTO: bool = true;');
+    expect(on).toContain(`const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};`);
+    expect(on).toContain(`const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};`);
+    expect(on).toContain(`const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};`);
+    expect(on).toContain(`const GROUND_GAIN: f32 = ${GROUND_DETAIL_GAIN};`);
+  });
+
+  it('grains the ground after the detail and before the light, earth at the water and grass beyond', () => {
+    expect(bank).toMatch(/@group\(2\) @binding\(6\) var groundDetail: texture_2d<f32>;/);
+    expect(bank).toMatch(/@group\(2\) @binding\(7\) var groundDetailSampler: sampler;/);
+    const at = bank.indexOf('if (GROUND_PHOTO) {');
+    expect(at).toBeGreaterThan(bank.indexOf('if (BANK_DETAIL) {'));
+    expect(at).toBeLessThan(bank.indexOf('let shaded = col * shade;'));
+    expect(bank).toContain('col = col * groundGrain(mix(fine.y, fine.x, shoreMix), mix(coarse.y, coarse.x, shoreMix));');
+  });
+
+  const texture = () => ({ createView: vi.fn(() => ({ tag: 'detail' })), destroy: vi.fn() }) as unknown as GPUTexture;
+
+  it('binds a stand-in at 6 to 8 and loads nothing with the flag off', async () => {
+    const { device } = makeDevice();
+    const load = vi.fn(() => Promise.resolve(texture()));
+    await createBankPass({ ...opts(device), loadGroundDetail: load });
+    expect(load).not.toHaveBeenCalled();
+    const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number }[] }][] } }).mock.calls;
+    const grass = calls.filter(([d]) => d.entries.some((e) => e.binding === 5));
+    expect(grass.length).toBe(2);
+    for (const [d] of grass) expect(d.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('loads the map with the flag on and rebinds both ground bind groups to it', async () => {
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    const { device } = makeDevice();
+    const tex = texture();
+    const load = vi.fn(() => Promise.resolve(tex));
+    await createBankPass({ ...opts(device), graphics: applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-photo').flags, loadGroundDetail: load });
+    expect(load).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number; resource: unknown }[] }][] } }).mock.calls;
+    const rebound = calls.filter(([d]) => d.entries.some((e) => e.binding === 6 && (e.resource as { tag?: string }).tag === 'detail'));
+    expect(rebound.length).toBe(2);
+  });
+});
+
+// `ground-climate` — the grass dries toward straw in a dry climate (the
+// Mediterranean summer, California, Australia, the South African veld)
+// where every route used to carry the same lush lawn.
+describe('ground-climate', () => {
+  it('writes the route\'s dryness into the grass uniform\'s spare slot, 0 without one', async () => {
+    const grassWrite = (device: ReturnType<typeof makeDevice>['device']) =>
+      (device.queue.writeBuffer as unknown as ReturnType<typeof vi.fn>).mock.calls
+        .map((c) => c[2])
+        .find((d): d is Float32Array => d instanceof Float32Array && d.length === 8 && d[2] === 1)!;
+    const dry = makeDevice();
+    await createBankPass({ ...opts(dry.device), dryness: 0.6 });
+    expect(grassWrite(dry.device)[3]).toBeCloseTo(0.6, 5);
+    const lush = makeDevice();
+    await createBankPass(opts(lush.device));
+    expect(grassWrite(lush.device)[3]).toBe(0);
+  });
+
+  it('is a feature constant, off by default, and dries the grass after the season tint', async () => {
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(bankFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-climate').flags)).toContain('const GROUND_CLIMATE: bool = true;\n');
+    const bank = read('bank.wgsl');
+    const at = bank.indexOf('if (GROUND_CLIMATE) {');
+    expect(at).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
+    expect(bank).toContain('  dryness: f32,\n');
+    // The long fringe paints over the ground from the grass mean, so it dries too.
+    expect(bank).toContain('      long = climateDry(long, grass.dryness);');
+  });
+});

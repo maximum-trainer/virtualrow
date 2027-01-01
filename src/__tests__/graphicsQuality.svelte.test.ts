@@ -6,6 +6,7 @@ import {
   GRAPHICS_QUALITY_OPTIONS,
   migrateLegacyQuality,
 } from '../lib/ui/graphicsQuality.svelte';
+import { tierCapsFor } from '../lib/renderer/engine/tierCaps';
 
 /**
  * Runes port of useGraphicsQuality (#455 FR5). Same storage key and migration,
@@ -14,7 +15,17 @@ import {
 describe('GraphicsQualityStore (#542 port of useGraphicsQuality)', () => {
   beforeEach(() => localStorage.clear());
 
-  it('offers auto plus the five tiers (#455 FR6)', () => {
+  it('promises shadows only at tiers that cast them', () => {
+    const hintFor = (tier: string) => GRAPHICS_QUALITY_OPTIONS.find((o) => o.value === tier)?.hint;
+    for (const tier of ['basic', 'low'] as const) {
+      expect(tierCapsFor(tier).drawShadows).toBe(false);
+      expect(hintFor(tier)).toMatch(/^No shadows/);
+    }
+    expect(tierCapsFor('medium').drawShadows).toBe(true);
+    expect(hintFor('medium')).toMatch(/^Shadows/);
+  });
+
+  it('offers auto plus every tier, ultra at the top (#455 FR6)', () => {
     expect(GRAPHICS_QUALITY_OPTIONS.map((o) => o.value)).toEqual([
       'auto',
       'basic',
@@ -22,7 +33,12 @@ describe('GraphicsQualityStore (#542 port of useGraphicsQuality)', () => {
       'medium',
       'high',
       'extra-high',
+      'ultra',
     ]);
+  });
+
+  it('keeps a stored ultra choice', () => {
+    expect(migrateLegacyQuality('ultra')).toBe('ultra');
   });
 
   it('migrates the legacy three-tier values on read (#455 D3)', () => {

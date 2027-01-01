@@ -60,6 +60,65 @@ export interface PM5MessageData {
   splitIntervalAvgPower?: number;
   /** Split/interval average calories (cal), from additional-status2. #999 FR1. */
   splitIntervalAvgCalories?: number;
+  // general-status 0x0031 (#1714 FR1)
+  workoutType?: number;
+  rowingState?: number;
+  strokeState?: number;
+  totalWorkDistance?: number;
+  workoutDuration?: number;
+  workoutDurationType?: number;
+  strokeDragFactor?: number;
+  // additional-status 0x0032 (#1714 FR1)
+  speed?: number;
+  restDistance?: number;
+  restTime?: number;
+  ergMachineType?: number;
+  // additional-status2 0x0033 (#1714 FR1)
+  lastSplitTime?: number;
+  lastSplitDistance?: number;
+  // additional-stroke-data 0x0036
+  strokeCaloricBurnRate?: number;
+  projectedWorkTime?: number;
+  projectedWorkDistance?: number;
+  // end-of-workout-summary 0x0039 (#1714 FR1)
+  avgStrokeRate?: number;
+  endingHeartRate?: number;
+  averageHeartRate?: number;
+  minHeartRate?: number;
+  maxHeartRate?: number;
+  recoveryHeartRate?: number;
+  logEntryDate?: number;
+  logEntryTime?: number;
+  summaryAveragePace?: number;
+  // split-data 0x0037 (#1714 FR1)
+  splitTime?: number;
+  splitDistance?: number;
+  splitRestTime?: number;
+  splitRestDistance?: number;
+  splitType?: number;
+  splitNumber?: number;
+  // additional-split-data 0x0038 (#1714 FR1)
+  splitAvgStrokeRate?: number;
+  splitWorkHeartRate?: number;
+  splitRestHeartRate?: number;
+  splitAvgPace?: number;
+  splitTotalCalories?: number;
+  splitAvgCaloriesPerHour?: number;
+  splitSpeed?: number;
+  splitPower?: number;
+  splitDragFactor?: number;
+  // additional-workout-summary 0x003A (#1714 FR1)
+  summarySplitType?: number;
+  summarySplitSize?: number;
+  summarySplitCount?: number;
+  summaryTotalCalories?: number;
+  summaryWatts?: number;
+  summaryTotalRestDistance?: number;
+  summaryIntervalRestTime?: number;
+  summaryAverageCaloriesPerHour?: number;
+  // additional-workout-summary2 0x003C (#1714 FR1)
+  gameId?: number;
+  gameScore?: number;
   /** Any other PM5 field passed through verbatim by the wrapper. */
   [key: string]: unknown;
 }
@@ -99,7 +158,7 @@ export default class PM5 {
   device: BluetoothDevice | null;
 
   /** Initiate the BLE pairing + GATT connection sequence. */
-  doConnect(): Promise<void>;
+  doConnect(device?: BluetoothDevice): Promise<void>;
 
   /** Tear down the GATT connection (idempotent). */
   doDisconnect(): void;
@@ -118,6 +177,11 @@ export default class PM5 {
       | 'additional-stroke-data'
       | 'end-of-workout-summary'
       | 'force-curve'
+      | 'force-curve-distance'
+      | 'split-data'
+      | 'additional-split-data'
+      | 'additional-workout-summary'
+      | 'additional-workout-summary2'
       | 'disconnect'
       | string,
     callback: (event: PM5Event) => void,
@@ -142,4 +206,13 @@ export default class PM5 {
   _extractStrokeData(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractAdditionalStatus2(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractEndOfWorkoutSummary(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
+  _extractAdditionalStatus(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
+  _extractAdditionalStrokeData(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
+  _extractSplitData(e: { target: { value: DataView } }): PM5MessageData;
+  _extractAdditionalSplitData(e: { target: { value: DataView } }): PM5MessageData;
+  _extractAdditionalWorkoutSummary(e: { target: { value: DataView } }): PM5MessageData;
+  _extractAdditionalWorkoutSummary2(e: { target: { value: DataView } }): PM5MessageData;
+
+  /** #1714 FR10 — the PM5's Device Information strings; a missing one is left out. Never rejects. */
+  readDeviceInformation(): Promise<Partial<Record<'modelNumber' | 'serialNumber' | 'hardwareRevision' | 'firmwareRevision' | 'manufacturerName', string>>>;
 }

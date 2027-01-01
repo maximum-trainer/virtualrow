@@ -4,7 +4,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { PresenceOptInStore, PRESENCE_OPT_IN_KEY } from '../lib/adapters/presenceOptInStore';
 import { createPresenceOptInSync, PRESENCE_OPT_IN_UPDATED_AT_KEY } from '../lib/adapters/presenceOptInSync';
 import type { ProfileApiClient, StoredProfileValue } from '../lib/adapters/profileApiClient';
-import { StravaPushPreferenceStore, STRAVA_PUSH_ENABLED_KEY } from '../lib/adapters/stravaPushPreferenceStore';
 
 const fakeClient = (server: StoredProfileValue | null) => {
   const puts: { field: string; value: unknown; at: number }[] = [];
@@ -73,12 +72,14 @@ describe('presence opt-in profile sync', () => {
   });
 });
 
-// #417 — the same sync carries the Strava "post my rows" setting under its own field and key.
-describe('Strava push setting profile sync (#417)', () => {
+// #417 — the same sync carries any `{ enabled }` setting under its own field and key.
+// (#1707 moved the Strava setting itself into the partner store.)
+const STRAVA_PUSH_ENABLED_KEY = 'virtualrow:stravaPushEnabled';
+describe('a setting under its own profile field and key (#417)', () => {
   beforeEach(() => localStorage.clear());
 
   it('pushes a flip to the strava field and takes a newer server copy from it', async () => {
-    const store = new StravaPushPreferenceStore();
+    const store = new PresenceOptInStore();
     const { client, puts } = fakeClient({ value: { enabled: true }, updatedAt: 5000 });
     const get = vi.spyOn(client, 'get');
     const sync = createPresenceOptInSync({

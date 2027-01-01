@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_GHOST_SLOTS } from '../../../ui/ghostSlotsStore';
 import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
@@ -21,7 +22,7 @@ const basic = {
   drawSceneryHq: false,
   farTreeMetres: 0,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: false,
   drawWakeParticles: false,
@@ -30,15 +31,23 @@ const basic = {
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
-  drawSkyModel: false,
+  drawSkyModel: true,
   polygonWaterMaxVertices: 256,
+  panoramaWidth: 0,
+  panoramaHeight: 0,
+  rippleGridSize: 0,
+  waterSpectrumSize: 128,
+  shoreFieldSize: 0,
   maxBuildingsPerSegment: 0,
   maxBuildingsPerKm: 0,
   maxSkylineInstances: 0,
+  maxRoofForms: 1,
   maxLandmarks: 0,
   fleetCount: 0,
   castFleetShadows: false,
-  extraGhostCount: 0,
+  extraGhostCount: 2,
+  drawShadows: false,
+  leanPasses: true,
   maxPixelRatio: 1.0,
   maxBackingPixels: 2_100_000,
   antialias: 'fxaa',
@@ -61,7 +70,7 @@ const low = {
   drawSceneryHq: false,
   farTreeMetres: 0,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
@@ -70,15 +79,23 @@ const low = {
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
-  drawSkyModel: false,
+  drawSkyModel: true,
   polygonWaterMaxVertices: 512,
+  panoramaWidth: 0,
+  panoramaHeight: 0,
+  rippleGridSize: 0,
+  waterSpectrumSize: 128,
+  shoreFieldSize: 512,
   maxBuildingsPerSegment: 8,
   maxBuildingsPerKm: 160,
   maxSkylineInstances: 20,
+  maxRoofForms: 2,
   maxLandmarks: 6,
   fleetCount: 2,
   castFleetShadows: false,
-  extraGhostCount: 0,
+  extraGhostCount: 2,
+  drawShadows: false,
+  leanPasses: true,
   maxPixelRatio: 1.25,
   maxBackingPixels: 2_100_000,
   antialias: 'fxaa',
@@ -101,7 +118,7 @@ const medium = {
   drawSceneryHq: false,
   farTreeMetres: 1500,
   shadowSceneryHq: false,
-  drawAutoExposure: false,
+  drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
@@ -109,16 +126,24 @@ const medium = {
   drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: true,
+  drawWaterSsr: false,
   drawSkyModel: true,
   polygonWaterMaxVertices: 1024,
+  panoramaWidth: 1024,
+  panoramaHeight: 128,
+  rippleGridSize: 128,
+  waterSpectrumSize: 128,
+  shoreFieldSize: 1024,
   maxBuildingsPerSegment: 16,
   maxBuildingsPerKm: 320,
   maxSkylineInstances: 40,
+  maxRoofForms: 2,
   maxLandmarks: 12,
   fleetCount: 4,
   castFleetShadows: true,
-  extraGhostCount: 1,
+  extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: true,
   maxPixelRatio: 1.5,
   maxBackingPixels: 2_100_000,
   antialias: 'msaa',
@@ -152,13 +177,21 @@ const high = {
   drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 2048,
+  panoramaWidth: 2048,
+  panoramaHeight: 256,
+  rippleGridSize: 256,
+  waterSpectrumSize: 256,
+  shoreFieldSize: 1024,
   maxBuildingsPerSegment: 32,
   maxBuildingsPerKm: 640,
   maxSkylineInstances: 60,
+  maxRoofForms: Infinity,
   maxLandmarks: 20,
   fleetCount: 6,
   castFleetShadows: true,
   extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: false,
   maxPixelRatio: 2.0,
   maxBackingPixels: 3_700_000,
   antialias: 'msaa',
@@ -192,13 +225,21 @@ const extraHigh = {
   drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 4096,
+  panoramaWidth: 2048,
+  panoramaHeight: 256,
+  rippleGridSize: 256,
+  waterSpectrumSize: 256,
+  shoreFieldSize: 1024,
   maxBuildingsPerSegment: 64,
   maxBuildingsPerKm: 1280,
   maxSkylineInstances: 80,
+  maxRoofForms: Infinity,
   maxLandmarks: 30,
   fleetCount: 8,
   castFleetShadows: true,
   extraGhostCount: 2,
+  drawShadows: true,
+  leanPasses: false,
   maxPixelRatio: 2.0,
   maxBackingPixels: 8_300_000,
   antialias: 'msaa+fxaa',
@@ -223,6 +264,25 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
 
   it('extra-high: SSAO + DOF on', () => {
     expect(tierCapsFor('extra-high')).toEqual(extraHigh);
+  });
+
+  it('ultra keeps everything extra-high draws, and draws no less of it (law)', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    for (const [key, value] of Object.entries(xh)) {
+      const mine: unknown = Reflect.get(ultra, key);
+      if (typeof value === 'boolean') expect(mine, key).toBe(value);
+      else if (typeof value === 'number') expect(mine, key).toBeGreaterThanOrEqual(value);
+      else expect(mine, key).toEqual(value);
+    }
+  });
+
+  it('ultra draws trees, water and towns further and denser than extra-high', () => {
+    const ultra = tierCapsFor('ultra');
+    const xh = tierCapsFor('extra-high');
+    expect(ultra.farTreeMetres).toBeGreaterThan(xh.farTreeMetres);
+    expect(ultra.maxBuildingsPerKm).toBeGreaterThan(xh.maxBuildingsPerKm);
+    expect(ultra.maxBackingPixels).toBeGreaterThan(xh.maxBackingPixels);
   });
 
   it('an unknown tier string falls back to the default (medium) caps', () => {
@@ -267,22 +327,45 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     }
   });
 
-  it('water reflections (SSR) turn on at medium and stay on above (#1134 FR1)', () => {
-    for (const t of ['basic', 'low'] as const) {
+  it('water reflections (SSR) are drawn at high and up; the panorama carries them at medium', () => {
+    for (const t of ['basic', 'low', 'medium'] as const) {
       expect(tierCapsFor(t).drawWaterSsr, t).toBe(false);
     }
-    for (const t of ['medium', 'high', 'extra-high'] as const) {
+    for (const t of ['high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawWaterSsr, t).toBe(true);
+    }
+    expect(tierCapsFor('medium').panoramaWidth).toBeGreaterThan(0);
+  });
+
+  it('the sky model colours the sky and the water at every tier (#893)', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawSkyModel, t).toBe(true);
     }
   });
 
-  it('auto-exposure turns on at high and stays on above (#574)', () => {
-    for (const t of ['basic', 'low', 'medium'] as const) {
-      expect(tierCapsFor(t).drawAutoExposure, t).toBe(false);
-    }
-    for (const t of ['high', 'extra-high'] as const) {
+  it('auto-exposure is on at every tier, so low and medium do not wash out', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawAutoExposure, t).toBe(true);
     }
+  });
+
+  it('draws every ghost the rower can pick at every tier (#970)', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      expect(1 + tierCapsFor(t).extraGhostCount, t).toBe(MAX_GHOST_SLOTS);
+    }
+  });
+
+  it('draws shadow cascades only where something casts into them', () => {
+    for (const t of ['basic', 'low', 'medium', 'high', 'extra-high'] as const) {
+      const c = tierCapsFor(t);
+      const casts = c.castBuildingShadows || c.castCharacterShadows || c.castFloraShadows || c.castSceneryShadows || c.castFleetShadows;
+      expect(c.drawShadows, t).toBe(casts);
+    }
+  });
+
+  it('only basic, low and medium skip the unseen work', () => {
+    for (const t of ['basic', 'low', 'medium'] as const) expect(tierCapsFor(t).leanPasses, t).toBe(true);
+    for (const t of ['high', 'extra-high'] as const) expect(tierCapsFor(t).leanPasses, t).toBe(false);
   });
 
   it('chromatic aberration is off at every tier by default (#732)', () => {
@@ -318,7 +401,7 @@ describe('hasLowerTier (#1187)', () => {
 
   it('reads an unknown or missing tier as the default', () => {
     expect(hasLowerTier(undefined)).toBe(true);
-    expect(hasLowerTier('ultra')).toBe(true);
+    expect(hasLowerTier('hyper')).toBe(true);
   });
 });
 
@@ -329,25 +412,6 @@ describe('resolvedTier (#1149)', () => {
     expect(resolvedTier('high')).toBe('high');
     expect(resolvedTier('basic')).toBe('basic');
     expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
-    expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
-  });
-});
-
-// `low-clouds` (docs/graphics-roadmap.md phase 1): the low tier's sky was a
-// flat grey; the cloud deck is one full-screen triangle (0.07 ms, pass1).
-describe('cloudsDrawn (low-clouds)', () => {
-  it('follows the tier without the flag', async () => {
-    const { cloudsDrawn } = await import('../tierCaps');
-    for (const tier of ['basic', 'low', 'medium', 'high', 'extra-high']) {
-      expect(cloudsDrawn(tier, undefined)).toBe(tierCapsFor(tier).drawClouds);
-      expect(cloudsDrawn(tier, { 'low-clouds': false })).toBe(tierCapsFor(tier).drawClouds);
-    }
-  });
-
-  it('adds the deck on low with the flag, never on basic', async () => {
-    const { cloudsDrawn } = await import('../tierCaps');
-    expect(cloudsDrawn('low', { 'low-clouds': true })).toBe(true);
-    expect(cloudsDrawn('basic', { 'low-clouds': true })).toBe(false);
-    expect(cloudsDrawn('medium', { 'low-clouds': true })).toBe(true);
+    expect(resolvedTier('hyper')).toBe(DEFAULT_TIER);
   });
 });

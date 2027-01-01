@@ -41,11 +41,27 @@ export interface GfxShot {
    * `GFX_ROUTE` overrides it.
    */
   readonly route?: string;
+  /**
+   * A close-up of the player's own boat (`cameraAim.ts`): eye and target in
+   * metres from its middle ([port, up, toward the bow]), and the vertical
+   * field of view. The rig's views show the crew a few pixels tall.
+   */
+  readonly boatCam?: {
+    readonly eye: readonly [number, number, number];
+    readonly look: readonly [number, number, number];
+    readonly fov: number;
+  };
+  /** The coach launch at its station, as in a structured workout. */
+  readonly coach?: boolean;
 }
 
 export type GfxSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 /** Captures are pinned to a season so a run does not depend on the date. */
 export const GFX_DEFAULT_SEASON: GfxSeason = 'summer';
+
+/** `GFX_SEASON`: one season for every shot of a run, to look at the seasons' looks. */
+export const gfxSeasonOverride = (value = process.env['GFX_SEASON']): GfxSeason | undefined =>
+  value === 'spring' || value === 'summer' || value === 'autumn' || value === 'winter' ? value : undefined;
 
 const DESKTOP = { width: 1280, height: 720 } as const;
 /** A common Android phone in portrait, the main target (roadmap phase 6). */
@@ -179,6 +195,113 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     progress: 0.55,
     time: 12.5,
     viewport: DESKTOP,
+  },
+  // The crew and boat up close. The stroke pose is the fraction of `time`:
+  // .0 the catch, ~.2 mid-drive, ~.4 the finish, ~.7 mid-recovery.
+  ...([
+    ['catch', 12.0, [4.6, 1.0, -0.2]],
+    ['drive', 12.17, [4.6, 1.0, -0.2]],
+    ['finish', 12.35, [4.6, 1.0, -0.2]],
+    ['recovery', 12.7, [4.6, 1.0, -0.2]],
+  ] as const).map(([name, time, eye]): GfxShot => ({
+    id: `crew-side-${name}`,
+    focus: `The rower at the ${name}, side on: seat, back, arms and the near blade`,
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time,
+    viewport: DESKTOP,
+    boatCam: { eye, look: [0, 0.35, -0.2], fov: 32 },
+  })),
+  {
+    id: 'crew-front-midday',
+    focus: 'The rower\'s face and hands from the chase side, close',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    boatCam: { eye: [1.3, 1.25, -3.4], look: [0, 0.4, 0], fov: 34 },
+  },
+  {
+    id: 'crew-head-midday',
+    focus: 'The rower\'s head, collar and sleeves, closer than any view of the game',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    boatCam: { eye: [0.75, 1.1, -2.1], look: [0, 0.72, 0], fov: 24 },
+  },
+  {
+    id: 'coach-close-midday',
+    focus: 'The coach in the launch, calling through the megaphone, close',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    coach: true,
+    boatCam: { eye: [6.3, 2.1, 15.2], look: [12.1, 1.05, 16.2], fov: 36 },
+  },
+  {
+    id: 'coach-chase-midday',
+    focus: 'The coach launch as a rower sees it, from the riding camera',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    coach: true,
+  },
+  {
+    id: 'crew-front-golden',
+    focus: 'The same close view under a low sun, mid-recovery: blades off the water',
+    tier: 'high',
+    lighting: 'golden',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.7,
+    viewport: DESKTOP,
+    boatCam: { eye: [-1.9, 1.3, -4.4], look: [0, 0.3, 0], fov: 42 },
+  },
+  {
+    id: 'crew-back-overcast',
+    focus: 'The rower\'s back, the riggers and the bow deck, flat light',
+    tier: 'high',
+    lighting: 'overcast',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.0,
+    viewport: DESKTOP,
+    boatCam: { eye: [-2.4, 1.5, 3.2], look: [0, 0.3, -0.1], fov: 38 },
+  },
+  {
+    id: 'boat-whole-midday',
+    focus: 'The whole shell on the water: its waterline, deck and both blades',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    boatCam: { eye: [6.5, 2.6, -4.5], look: [0, 0.1, 0], fov: 42 },
+  },
+  {
+    id: 'blade-close-midday',
+    focus: 'The near blade in the water mid-drive: depth, splash, ripples',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    progress: 0.65,
+    time: 12.17,
+    viewport: DESKTOP,
+    boatCam: { eye: [4.3, 0.9, -2.2], look: [2.3, -0.1, 0], fov: 36 },
   },
 ];
 

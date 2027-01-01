@@ -3,7 +3,7 @@
 // A course up to 20 km is one file, `<courseId>.json`. A longer one keeps
 // its scenery answer (buildings and land use, the bulk of a bundle) in 5 km
 // chunks beside it, `<courseId>.c<index>.json`, which the client streams in
-// as the row goes (Dan, 11 Dec: "Chunk by 5 km and stream"). Every file
+// as the row goes (maintainer, 11 Dec: "Chunk by 5 km and stream"). Every file
 // stays inside the 400 kB gzipped budget (test case 6): over it, what is
 // farthest from the route goes first, buildings and land alike.
 
@@ -42,14 +42,25 @@ const elementCentre = (element: OverpassElement): Coordinate | null => {
 /**
  * What the budget may leave out, farthest first: buildings, and the land
  * around them (natural, land use, leisure). Never what the course itself
- * needs, however far: bridges, the water, paths and roads, railways, rowing
- * clubs.
+ * needs, however far: bridges, the water, paths, railways, rowing clubs, and
+ * the streets that lead onto a bridge (`joinsBridge`: its ramps follow them).
+ * Other streets and car parks are ground round the houses (`mapped-ways`).
  */
-const droppable = (element: OverpassElement): boolean => {
+const droppable = (element: OverpassElement, joinsBridge: (element: OverpassElement) => boolean): boolean => {
   const t = element.tags ?? {};
+  if (t['bridge'] === undefined && (t['amenity'] === 'parking' || STREETS.has(t['highway'] ?? ''))) return !joinsBridge(element);
   if (t['bridge'] !== undefined || t['waterway'] !== undefined || t['highway'] !== undefined || t['railway'] !== undefined) return false;
   if (t['sport'] === 'rowing' || t['leisure'] === 'boathouse') return false;
   return t['building'] !== undefined || t['natural'] !== undefined || t['landuse'] !== undefined || t['leisure'] !== undefined;
+};
+
+const STREETS: ReadonlySet<string> = new Set(['residential', 'service', 'living_street', 'unclassified', 'track', 'tertiary', 'secondary', 'primary']);
+
+/** Whether a way shares a point with a bridge's deck. */
+const bridgeJoiner = (scenery: readonly OverpassElement[]): ((element: OverpassElement) => boolean) => {
+  const key = (p: { readonly lat: number; readonly lon: number }): string => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  const decks = new Set(scenery.filter((e) => e.tags?.['bridge'] !== undefined).flatMap((e) => (e.geometry ?? []).map(key)));
+  return (element) => (element.geometry ?? []).some((p) => decks.has(key(p)));
 };
 
 type Footprint = NonNullable<SerializedLandscapeRecord['built']>['footprints'][number];
@@ -95,8 +106,9 @@ export const withinBudget = <T extends Fittable>(
     return Math.min(...sceneRoute.map(([px, pz]) => Math.hypot(x - px, z - pz)));
   };
   const built = doc.landscape?.built;
+  const joinsBridge = bridgeJoiner(doc.scenery);
   const candidates: Array<object> = [
-    ...doc.scenery.filter(droppable).map((e) => ({ item: e as object, d: distance(e) })),
+    ...doc.scenery.filter((e) => droppable(e, joinsBridge)).map((e) => ({ item: e as object, d: distance(e) })),
     ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: footprintDistance(f) })),
   ]
     .sort((a, b) => b.d - a.d)

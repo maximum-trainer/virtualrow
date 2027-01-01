@@ -87,6 +87,24 @@ describe('ChallengesList.svelte', () => {
     expect(screen.queryByTestId('challenges-unavailable')).toBeNull();
   });
 
+  // #1654 — one page: the weekly challenge sits in each tab, above rownative.
+  it('draws the weekly challenge first in each tab, even when rownative is down', async () => {
+    const listChallenges = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    render(ChallengesListHarness, { overrides: stubServices(listChallenges), withLead: true });
+
+    expect((await screen.findByTestId('weekly-lead')).textContent).toBe('weekly:active');
+    expect(await screen.findByTestId('challenges-unavailable')).toBeTruthy();
+    expect(screen.getByTestId('challenges-rownative-heading').textContent).toContain('rownative Speed Orders');
+    const lead = screen.getByTestId('weekly-lead');
+    const heading = screen.getByTestId('challenges-rownative-heading');
+    expect(lead.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await fireEvent.click(screen.getByTestId('challenges-filter-upcoming'));
+    expect((await screen.findByTestId('weekly-lead')).textContent).toBe('weekly:upcoming');
+    await fireEvent.click(screen.getByTestId('challenges-filter-past'));
+    expect((await screen.findByTestId('weekly-lead')).textContent).toBe('weekly:past');
+  });
+
   it('renders a card per challenge with name, course, distance, window, results (AC2.2)', async () => {
     const list = [
       challenge({ id: 'a', name: 'Enschede', hasHandicap: true, resultsCount: 12 }),

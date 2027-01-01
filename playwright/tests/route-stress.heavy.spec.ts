@@ -5,6 +5,8 @@ import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { describeSceneHealth } from '../../src/lib/utils/sceneHealth';
 import { loadTestRoute } from './helpers/loadTestRoute';
+import { openDevices, closeDevices } from '../utils/devices';
+import { waitForRideOutcome, assertWellFormedDecline } from './helpers/engineRide';
 
 /**
  * Issue #301 — find out whether the tab really does die on a heavy traverse.
@@ -24,6 +26,15 @@ import { loadTestRoute } from './helpers/loadTestRoute';
  * Scheduled rather than run on every push, which is what #272's fourth
  * criterion allows for. It is deliberately expensive: two round trips a tick at
  * 2 Hz over 2000 points is the configuration that failed, not a convenient one.
+ *
+ * The scheduled job runs on a GitHub-hosted runner with no GPU, where the
+ * engine declines the software adapter and publishes no route telemetry — the
+ * spec waited 90 s for `__ROWER3D_ROUTE` there and failed every night. Like the
+ * other ride specs it now branches on the outcome: with a live engine it rows
+ * and watches the scene as before; when the engine declines, it asserts the
+ * decline is well formed and still drives the full heavy harness through the
+ * app, reading progress from the HUD's Meters tile, so the tab-survival half of
+ * the question keeps being asked every night.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +61,29 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await releaseSimServer();
 });
+
+/** Length of a [lng, lat] polyline in metres, on the same flat projection the course is built with. */
+function courseLength(coords: number[][]): number {
+  const lngScale = METERS_PER_DEGREE_LAT * Math.cos((51.45 * Math.PI) / 180);
+  let total = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const [lng0, lat0] = coords[i - 1]!;
+    const [lng1, lat1] = coords[i]!;
+    total += Math.hypot((lng1! - lng0!) * lngScale, (lat1! - lat0!) * METERS_PER_DEGREE_LAT);
+  }
+  return total;
+}
+
+/** The HUD's Meters tile, as a number (0 while it shows a placeholder). */
+function readHudMeters(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const text =
+      document.querySelector('.row-hud [data-metric="distance"] .stroke-headline-value')
+        ?.textContent ?? '';
+    const n = Number(text.replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  });
+}
 
 function serpentineCourse(points: number, lengthMeters: number, bends: number) {
   const originLat = 51.45;
@@ -98,9 +132,11 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
   await page.goto('./');
 
   const name = 'Heavy Stress Course';
-  await loadTestRoute(page, name, serpentineCourse(POINTS, LENGTH_METERS, BENDS), 60_000);
+  const course = serpentineCourse(POINTS, LENGTH_METERS, BENDS);
+  await loadTestRoute(page, name, course, 60_000);
 
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await openDevices(page);
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -110,16 +146,26 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 15_000 });
   await page.evaluate(() =>
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click(),
   );
   await expect(page.locator('.rower3d-canvas-container')).toBeVisible({ timeout: 60_000 });
 
-  await page.waitForFunction(() => (window.__ROWER3D_ROUTE?.totalDistance ?? 0) > 0, undefined, {
-    timeout: 90_000,
-  });
-  const totalDistance = await page.evaluate(() => window.__ROWER3D_ROUTE?.totalDistance ?? 0);
+  const outcome = await waitForRideOutcome(page, 90_000);
+  if (outcome === 'fallback') await assertWellFormedDecline(page);
+  const engineLive = outcome === 'ready';
+  console.log(`[stress] engine ${engineLive ? 'live' : 'declined (no hardware adapter)'}`);
+
+  if (engineLive) {
+    await page.waitForFunction(() => (window.__ROWER3D_ROUTE?.totalDistance ?? 0) > 0, undefined, {
+      timeout: 90_000,
+    });
+  }
+  const totalDistance = engineLive
+    ? await page.evaluate(() => window.__ROWER3D_ROUTE?.totalDistance ?? 0)
+    : courseLength(course);
 
   // Deliberately two round trips a tick, which is the shape that failed.
   const deadline = Date.now() + (totalDistance / TRAVERSE_MPS) * 1500 + 60_000;
@@ -150,36 +196,46 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
         (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory
           ?.usedJSHeapSize ?? 0,
     }));
-    const observation = await page.evaluate(() => {
-      const marker = document.querySelector('.rower3d-fallback-marker');
-      const canvases = Array.from(
-        document.querySelectorAll('.rower3d-canvas-container canvas'),
-      ) as HTMLCanvasElement[];
-      const lostPerCanvas = canvases.map((canvas) => {
-        try {
-          const gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null;
-          return gl ? gl.isContextLost() : false;
-        } catch {
-          return false;
-        }
-      });
-      return {
-        contextLost: lostPerCanvas.some(Boolean),
-        markerText: marker?.textContent ?? '',
-        canvasCount: canvases.length,
-        lostPerCanvas,
-      };
-    });
-
-    lastProgress = telemetry.progress;
     heapMb = telemetry.heap / (1024 * 1024);
 
-    const health = describeSceneHealth(observation);
-    expect(
-      health.alive,
-      `the scene was lost at tick ${ticks}, progress ${lastProgress.toFixed(3)}, ` +
-        `heap ${heapMb.toFixed(1)} MB - ${health.reason}`,
-    ).toBe(true);
+    if (engineLive) {
+      const observation = await page.evaluate(() => {
+        const marker = document.querySelector('.rower3d-fallback-marker');
+        const canvases = Array.from(
+          document.querySelectorAll('.rower3d-canvas-container canvas'),
+        ) as HTMLCanvasElement[];
+        const lostPerCanvas = canvases.map((canvas) => {
+          try {
+            const gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null;
+            return gl ? gl.isContextLost() : false;
+          } catch {
+            return false;
+          }
+        });
+        return {
+          contextLost: lostPerCanvas.some(Boolean),
+          markerText: marker?.textContent ?? '',
+          canvasCount: canvases.length,
+          lostPerCanvas,
+        };
+      });
+      lastProgress = telemetry.progress;
+      const health = describeSceneHealth(observation);
+      expect(
+        health.alive,
+        `the scene was lost at tick ${ticks}, progress ${lastProgress.toFixed(3)}, ` +
+          `heap ${heapMb.toFixed(1)} MB - ${health.reason}`,
+      ).toBe(true);
+    } else {
+      // No scene to watch: the second round trip reads the HUD instead, and the
+      // ride view must still be up (the old failure came back at the setup view).
+      lastProgress = (await readHudMeters(page)) / totalDistance;
+      expect(
+        await page.locator('.row-hud').isVisible(),
+        `the ride view was lost at tick ${ticks}, progress ${lastProgress.toFixed(3)}, ` +
+          `heap ${heapMb.toFixed(1)} MB`,
+      ).toBe(true);
+    }
 
     if (lastProgress >= 0.999) break;
   }

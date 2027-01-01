@@ -57,15 +57,27 @@ export interface MergedSceneryMesh {
 export const LEAF_ROLE_UNKNOWN = 0;
 export const LEAF_ROLE_LEAF = 1;
 export const LEAF_ROLE_WOOD = 2;
+/** `card-ground` — a card model's kept kit ground: untagged, ground under the flag. */
+export const LEAF_ROLE_CARD_GROUND = 3;
+/** `card-core-shade` — a card strip's solid core: a leaf, shaded under the flag. */
+export const LEAF_ROLE_CARD_CORE = 4;
+/**
+ * `card-core-shade` — the core's share of a crown's brightness. Lifted to
+ * crown brightness like any leaf, the core matched the cards, which their
+ * baked AO then darkened: a strip seen near read as light domes under dark
+ * blotches, a canopy lit from inside.
+ */
+export const CARD_CORE_SHADE = 0.45;
 
 /**
  * #1185 FR2 — is vertex `v` foliage? The pipeline's tag when there is one;
  * the authored colour only for a material it did not tag.
  */
-const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number]): boolean => {
+const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number], cardGround = false): boolean => {
   const role = roles?.[v] ?? LEAF_ROLE_UNKNOWN;
-  if (role === LEAF_ROLE_LEAF) return true;
+  if (role === LEAF_ROLE_LEAF || role === LEAF_ROLE_CARD_CORE) return true;
   if (role === LEAF_ROLE_WOOD) return false;
+  if (role === LEAF_ROLE_CARD_GROUND && cardGround) return false;
   return isLeafColour(c);
 };
 
@@ -197,14 +209,24 @@ export const tierFLook = (
   uvs: Float32Array,
   roles?: Uint8Array,
   evergreen = false,
+  /**
+   * `card-ground` — a card model's kept ground (the reed fringe's sedge mat)
+   * is ground: lit and dried as the bank's grass, not lifted and seasoned as
+   * a crown (a lime strip at every waterline the fringe lines).
+   */
+  cardGround = false,
+  /** `card-core-shade` — a card strip's core darker than its cards ({@link CARD_CORE_SHADE}). */
+  coreShade = false,
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
   const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
-    const leaf = isLeafVertex(roles, v, c);
-    const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
+    const leaf = isLeafVertex(roles, v, c, cardGround);
+    const crown = leaf ? crownColour(c) : null;
+    const k = coreShade && roles?.[v] === LEAF_ROLE_CARD_CORE ? CARD_CORE_SHADE : 1;
+    const out = crown ? [crown[0] * k, crown[1] * k, crown[2] * k] : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3]!;
     // `foliage-cards` — a card leaf (the reed margin) stays a card.
@@ -275,7 +297,9 @@ export const mergeSceneryPrimitives = (
       ao.set(p.ao, vertBase);
     }
     if (p.leafRole) {
-      leafRoles.fill(p.leafRole === 'leaf' ? LEAF_ROLE_LEAF : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+      leafRoles.fill(p.leafRole === 'leaf' ? (p.cardCore === true ? LEAF_ROLE_CARD_CORE : LEAF_ROLE_LEAF) : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+    } else if (p.cardGround === true) {
+      leafRoles.fill(LEAF_ROLE_CARD_GROUND, vertBase, vertBase + primVerts);
     }
     pOff += p.positions.length;
     nOff += p.normals.length;
@@ -346,5 +370,26 @@ export const markWindowPanes = (mesh: Pick<MergedSceneryMesh, 'positions' | 'ind
     const [x, y, z, n] = sums.get(find(v))!;
     const h = Math.sin((x / n) * 12.9898 + (y / n) * 78.233 + (z / n) * 37.719) * 43758.5453;
     mesh.uvs[v * 3] = Math.min(0.999, Math.max(0.001, h - Math.floor(h)));
+  }
+};
+
+/** `town-furniture` — the uv.z code of a lamp post's lantern glass (the dusk glow lights it). */
+export const LAMP_GLASS_CODE = -1;
+/** The kit's `LANTERN` (#D8D4CC), linear. */
+const LANTERN_LINEAR = [0.6867, 0.6584, 0.6038] as const;
+
+/**
+ * `town-furniture` — codes a lamp post's lantern glass (`LANTERN`, within 2 %
+ * a channel) `LAMP_GLASS_CODE` in uv.z, so the shader lights it at dusk with
+ * the hour's window glow. Flat vertices only (uv.z 0). In place. The decoder
+ * runs it on the lamp post alone: the colour is shared with other kit models.
+ */
+export const markLampGlass = (colors: Float32Array, uvs: Float32Array): void => {
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.02 * k;
+  for (let v = 0; v * 3 + 2 < uvs.length; v += 1) {
+    if (uvs[v * 3 + 2] !== 0) continue;
+    if (near(colors[v * 4]!, LANTERN_LINEAR[0]) && near(colors[v * 4 + 1]!, LANTERN_LINEAR[1]) && near(colors[v * 4 + 2]!, LANTERN_LINEAR[2])) {
+      uvs[v * 3 + 2] = LAMP_GLASS_CODE;
+    }
   }
 };

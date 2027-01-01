@@ -13,7 +13,7 @@
 //   - `--prune` first deletes the bundle and chunks of every course that is
 //     no longer in the catalogue.
 
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -39,10 +39,10 @@ if (catalogue && prune) {
 }
 
 const courses = {};
-// `<id>.c<k>.json` are the 5 km chunks of a course over 20 km, not bundles.
+// `<id>.c<k>.json` are the 5 km chunks of a course over 20 km, `<id>.terrain.json` its 30 m terrain: not bundles.
 const isChunk = (name) => /\.c\d+\.json$/.test(name);
 const chunkCount = (courseId) => readdirSync(dir).filter((n) => n.startsWith(`${courseId}.c`) && isChunk(n)).length;
-for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json' && !isChunk(n)).sort()) {
+for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json' && !isChunk(n) && !n.endsWith('.terrain.json')).sort()) {
   const text = readFileSync(join(dir, name), 'utf8');
   try {
     const bundle = JSON.parse(text);
@@ -53,9 +53,10 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== '
       gzBytes: gzipSync(text).length,
       waterway: bundle.waterway !== null,
       landscape: bundle.landscape !== null,
-      // Dan 12-13: a bundle baked while Open-Meteo was down has none, and the
+      // the maintainer 12-13: a bundle baked while Open-Meteo was down has none, and the
       // client then asks Open-Meteo live. The error log lists them.
       elevation: Array.isArray(bundle.elevation) && bundle.elevation.length > 0,
+      terrain: existsSync(join(dir, `${bundle.courseId}.terrain.json`)),
       ...(bundle.trimmed ? { trimmed: bundle.trimmed } : {}),
       ...(bundle.chunks ? { chunks: chunkCount(bundle.courseId) } : {}),
     };

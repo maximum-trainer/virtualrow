@@ -30,16 +30,15 @@ import type {
 } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { expandRepeats } from './workoutPlan';
-
-/**
- * How the compliance light is judged.
- *
- * Pulled out of the service so the same rule the panel reads
- * (`complianceOf` in `workoutPlan.ts`) is fed by numbers we set here rather
- * than by a hidden branch inside the service.
- */
-const PACE_TARGET_TOLERANCE_PERCENT = 0;
-const POWER_TARGET_TOLERANCE_PERCENT = 10;
+import {
+  sampledDeviations,
+  segmentDeviations,
+  segmentHasTargets,
+  windowMean,
+  worstDeviation,
+  type Deviations,
+  type WindowMeans,
+} from '../domain/targetCompliance';
 
 /**
  * #1127 FR4 — compliance is judged on a rolling mean of the last 4 strokes
@@ -65,13 +64,6 @@ interface TimeSample {
   power?: number;
   spm?: number;
 }
-
-/**
- * #1139 FR2 — rate band tolerance, in spm. A segment that asks for r18–20
- * passes on a rolling mean of 17–21; outside that it goes "too-fast" or
- * "too-slow" with the "Rate down" / "Rate up" label.
- */
-const RATE_BAND_TOLERANCE_SPM = 1;
 
 interface StrokeSample {
   strokeCount: number;
@@ -124,7 +116,18 @@ export class WorkoutProgressController {
   private boundaryTimes: number[] = [];
   private boundaryDistances: number[] = [];
 
-  constructor(workout: StructuredWorkout) {
+  /** Wall clock in ms; a test injects its own. */
+  private readonly now: () => number;
+  /**
+   * When the current rest segment began on the wall clock, or null off a
+   * rest. A rest counts down on the wall clock (2026-12-31, the owner's
+   * pick): on Just Row a stopped PM5 holds its elapsed time, so a rest timed
+   * on the erg's clock never ran out while the rower sat it out.
+   */
+  private restWallStartMs: number | null = null;
+
+  constructor(workout: StructuredWorkout, options: { readonly now?: () => number } = {}) {
+    this.now = options.now ?? (() => Date.now());
     this.workout = workout;
     this.segments = expandRepeats(workout.segments);
     this.progress = {
@@ -189,71 +192,12 @@ export class WorkoutProgressController {
   update(reading: RowReading): WorkoutProgress {
     const readingT = reading.t as number;
     const readingD = reading.d as number;
-
-    const boundariesCrossed: IntervalBoundaryEvent[] = [];
-    // Loop until the reading sits inside the current segment. Each
-    // iteration either emits one boundary (segment ended, interpolated
-    // t/d) or exits.
-    for (let guard = 0; guard < this.segments.length + 1; guard++) {
-      if (this.progress.isComplete) break;
-      const segment = this.progress.currentSegment;
-      if (segment.duration) {
-        const boundaryT = this.segmentStartElapsedSec + segment.duration;
-        if (readingT >= boundaryT) {
-          const boundaryD = this.interpolateDistance(boundaryT, readingT, readingD);
-          boundariesCrossed.push(this.recordBoundary(boundaryT, boundaryD, segment));
-          this.advance(boundaryT, boundaryD);
-          continue;
-        }
-      } else if (segment.distance) {
-        const boundaryD = this.segmentStartDistanceM + segment.distance;
-        if (readingD >= boundaryD) {
-          const boundaryT = this.interpolateTime(boundaryD, readingT, readingD);
-          boundariesCrossed.push(this.recordBoundary(boundaryT, boundaryD, segment));
-          this.advance(boundaryT, boundaryD);
-          continue;
-        }
-      }
-      break;
+    if (this.progress.currentSegment.type === 'rest' && this.restWallStartMs === null) {
+      this.restWallStartMs = this.now();
     }
-
-    const segment = this.progress.currentSegment;
-    this.progress.totalElapsedTime = readingT;
-    this.progress.segmentElapsedTime = readingT - this.segmentStartElapsedSec;
-    if (segment.duration) {
-      this.progress.segmentProgress = Math.min(
-        100,
-        (this.progress.segmentElapsedTime / segment.duration) * 100,
-      );
-    } else if (segment.distance) {
-      const distanceInSegment = readingD - this.segmentStartDistanceM;
-      this.progress.segmentProgress = Math.min(
-        100,
-        (distanceInSegment / segment.distance) * 100,
-      );
-    }
-
-    if (!this.progress.isComplete) {
-      this.progress.totalProgress = Math.min(
-        100,
-        (this.progress.totalElapsedTime / this.workout.totalDuration) * 100,
-      );
-    }
-
-    // #1139 FR3 — on a rest segment the HUD shows a countdown. Drawn from
-    // the segment's own duration, which is where every rest segment gets
-    // its boundary; a distance-bounded "rest" is not a rest in the rowing
-    // sense (the rower's drifting, not covering metres), so fall back to 0.
-    if (this.progress.currentSegment.type === 'rest') {
-      const duration = this.progress.currentSegment.duration ?? 0;
-      this.progress.restSecondsRemaining = Math.max(
-        0,
-        duration - this.progress.segmentElapsedTime,
-      );
-    } else {
-      this.progress.restSecondsRemaining = 0;
-    }
-
+    const boundariesCrossed = this.crossBoundaries(readingT, readingD);
+    this.updateClocks(readingT, readingD);
+    this.updateRestCountdown();
     this.checkCompliance(reading);
 
     this.lastReadingT = readingT;
@@ -265,6 +209,79 @@ export class WorkoutProgressController {
       delete this.progress.boundariesCrossed;
     }
     return this.progress;
+  }
+
+  /**
+   * Loop until the reading sits inside the current segment. Each iteration
+   * either emits one boundary (segment ended, interpolated t/d) or exits.
+   */
+  private crossBoundaries(readingT: number, readingD: number): IntervalBoundaryEvent[] {
+    const crossed: IntervalBoundaryEvent[] = [];
+    for (let guard = 0; guard < this.segments.length + 1; guard++) {
+      if (this.progress.isComplete) break;
+      const segment = this.progress.currentSegment;
+      const boundary = this.segmentEnd(segment, readingT, readingD);
+      if (!boundary) break;
+      crossed.push(this.recordBoundary(boundary.t, boundary.d, segment));
+      this.advance(boundary.t, boundary.d);
+    }
+    return crossed;
+  }
+
+  /** Where the current segment ended, if this reading is past its end. */
+  private segmentEnd(segment: WorkoutSegment, readingT: number, readingD: number): { t: number; d: number } | null {
+    if (segment.duration) {
+      const boundaryT = this.segmentStartElapsedSec + segment.duration;
+      if (readingT >= boundaryT) return { t: boundaryT, d: this.interpolateDistance(boundaryT, readingT, readingD) };
+      // A rest also ends on the wall clock. Its boundary is stamped at
+      // this reading, on the erg's clock, where the row's laps live.
+      if (this.restWallSeconds() >= segment.duration) return { t: readingT, d: readingD };
+      return null;
+    }
+    if (segment.distance) {
+      const boundaryD = this.segmentStartDistanceM + segment.distance;
+      if (readingD >= boundaryD) return { t: this.interpolateTime(boundaryD, readingT, readingD), d: boundaryD };
+    }
+    return null;
+  }
+
+  /** Elapsed time and progress, for the segment and the whole workout. */
+  private updateClocks(readingT: number, readingD: number): void {
+    const segment = this.progress.currentSegment;
+    this.progress.totalElapsedTime = readingT;
+    // On a rest the wall clock counts too, so the countdown runs while the
+    // rower sits still.
+    this.progress.segmentElapsedTime = Math.max(
+      readingT - this.segmentStartElapsedSec,
+      segment.type === 'rest' ? this.restWallSeconds() : 0,
+    );
+    if (segment.duration) {
+      this.progress.segmentProgress = Math.min(100, (this.progress.segmentElapsedTime / segment.duration) * 100);
+    } else if (segment.distance) {
+      const distanceInSegment = readingD - this.segmentStartDistanceM;
+      this.progress.segmentProgress = Math.min(100, (distanceInSegment / segment.distance) * 100);
+    }
+    if (!this.progress.isComplete) {
+      this.progress.totalProgress = Math.min(100, (this.progress.totalElapsedTime / this.workout.totalDuration) * 100);
+    }
+  }
+
+  /**
+   * #1139 FR3 — on a rest segment the HUD shows a countdown. Drawn from
+   * the segment's own duration, which is where every rest segment gets
+   * its boundary; a distance-bounded "rest" is not a rest in the rowing
+   * sense (the rower's drifting, not covering metres), so fall back to 0.
+   */
+  private updateRestCountdown(): void {
+    const segment = this.progress.currentSegment;
+    this.progress.restSecondsRemaining =
+      segment.type === 'rest' ? Math.max(0, (segment.duration ?? 0) - this.progress.segmentElapsedTime) : 0;
+  }
+
+  /** Seconds of wall time since the current rest began; 0 off a rest. */
+  private restWallSeconds(): number {
+    if (this.restWallStartMs === null) return 0;
+    return Math.max(0, (this.now() - this.restWallStartMs) / 1000);
   }
 
   /** Linear interpolation between (lastReadingT, lastReadingD) and the new reading. */
@@ -312,7 +329,9 @@ export class WorkoutProgressController {
       this.hrSamples = [];
       this.timeSamples = [];
       this.segmentStartT = elapsedSeconds;
+      this.restWallStartMs = next?.type === 'rest' ? this.now() : null;
     } else {
+      this.restWallStartMs = null;
       this.progress.isComplete = true;
       this.progress.segmentProgress = 100;
       this.progress.totalProgress = 100;
@@ -320,186 +339,109 @@ export class WorkoutProgressController {
   }
 
   private recordWindowSamples(reading: RowReading): void {
-    const pace = reading.pace;
-    const power = reading.power;
-    const hr = reading.hr;
-    const t = reading.t;
+    this.recordStrokeSample(reading);
+    this.recordHrSample(reading);
+    this.recordTimeSample(reading);
+  }
+
+  /**
+   * Stroke window: one entry per stroke seen, so four readings in quick
+   * succession within the same stroke never flood the window — the PM5
+   * notifies at 4 Hz and a stroke rate of 28 is 2.1 s per stroke.
+   */
+  private recordStrokeSample(reading: RowReading): void {
     const strokes = reading.strokes;
-
-    // Stroke window: one entry per stroke seen, so four readings in quick
-    // succession within the same stroke never flood the window — the PM5
-    // notifies at 4 Hz and a stroke rate of 28 is 2.1 s per stroke.
-    if (typeof strokes === 'number' && strokes > this.lastStrokeCount) {
-      this.lastStrokeCount = strokes;
-      const sample: StrokeSample = { strokeCount: strokes };
-      if (pace !== undefined) sample.pace = pace;
-      if (power !== undefined) sample.power = power;
-      if (typeof reading.spm === 'number') sample.spm = reading.spm;
-      this.strokeSamples.push(sample);
-      if (this.strokeSamples.length > COMPLIANCE_STROKE_WINDOW) {
-        this.strokeSamples.shift();
-      }
-    }
-
-    // HR window: every HR-bearing reading, trimmed back by time.
-    if (typeof hr === 'number') {
-      this.hrSamples.push({ t, hr });
-      const cutoff = t - COMPLIANCE_HR_WINDOW_SECONDS;
-      while (this.hrSamples.length > 0 && (this.hrSamples[0]?.t ?? t) < cutoff) {
-        this.hrSamples.shift();
-      }
-    }
-
-    // #1179 FR3 — time window, populated for every reading. The compliance
-    // check reads strokes first; this is only consulted when no stroke
-    // sample is available.
-    const timeSample: TimeSample = { t };
-    if (pace !== undefined) timeSample.pace = pace;
-    if (power !== undefined) timeSample.power = power;
-    if (typeof reading.spm === 'number') timeSample.spm = reading.spm;
-    this.timeSamples.push(timeSample);
-    const timeCutoff = t - COMPLIANCE_TIME_WINDOW_SECONDS;
-    while (this.timeSamples.length > 0 && (this.timeSamples[0]?.t ?? t) < timeCutoff) {
-      this.timeSamples.shift();
+    if (typeof strokes !== 'number' || strokes <= this.lastStrokeCount) return;
+    this.lastStrokeCount = strokes;
+    const sample: StrokeSample = { strokeCount: strokes };
+    if (reading.pace !== undefined) sample.pace = reading.pace;
+    if (reading.power !== undefined) sample.power = reading.power;
+    if (typeof reading.spm === 'number') sample.spm = reading.spm;
+    this.strokeSamples.push(sample);
+    if (this.strokeSamples.length > COMPLIANCE_STROKE_WINDOW) {
+      this.strokeSamples.shift();
     }
   }
 
-  private windowMean(values: Array<number | undefined>): number | undefined {
-    let sum = 0;
-    let count = 0;
-    for (const v of values) {
-      if (typeof v === 'number') {
-        sum += v;
-        count++;
-      }
-    }
-    return count > 0 ? sum / count : undefined;
+  /** HR window: every HR-bearing reading, trimmed back by time. */
+  private recordHrSample(reading: RowReading): void {
+    if (typeof reading.hr !== 'number') return;
+    this.hrSamples.push({ t: reading.t, hr: reading.hr });
+    dropBefore(this.hrSamples, reading.t - COMPLIANCE_HR_WINDOW_SECONDS);
+  }
+
+  /**
+   * #1179 FR3 — time window, populated for every reading. The compliance
+   * check reads strokes first; this is only consulted when no stroke
+   * sample is available.
+   */
+  private recordTimeSample(reading: RowReading): void {
+    const sample: TimeSample = { t: reading.t };
+    if (reading.pace !== undefined) sample.pace = reading.pace;
+    if (reading.power !== undefined) sample.power = reading.power;
+    if (typeof reading.spm === 'number') sample.spm = reading.spm;
+    this.timeSamples.push(sample);
+    dropBefore(this.timeSamples, reading.t - COMPLIANCE_TIME_WINDOW_SECONDS);
+  }
+
+  /**
+   * #1179 FR3 — judge on strokes when any have been seen; otherwise the
+   * 6 s time window picks up FTMS rowers and the demo row, which never
+   * emitted a strokeCount. HR stays on its own time window as before.
+   */
+  private windowMeans(useStrokes: boolean): WindowMeans {
+    const samples: readonly (StrokeSample | TimeSample)[] = useStrokes ? this.strokeSamples : this.timeSamples;
+    return {
+      pace: windowMean(samples.map((s) => s.pace)),
+      power: windowMean(samples.map((s) => s.power)),
+      hr: windowMean(this.hrSamples.map((s) => s.hr)),
+      rate: windowMean(samples.map((s) => s.spm)),
+    };
   }
 
   private checkCompliance(reading: RowReading): void {
     this.recordWindowSamples(reading);
-
     const segment = this.progress.currentSegment;
-
-    // #1179 FR3 — judge on strokes when any have been seen; otherwise the
-    // 6 s time window picks up FTMS rowers and the demo row, which never
-    // emitted a strokeCount. HR stays on its own time window as before.
     const useStrokes = this.strokeSamples.length > 0;
-    const windowPace = useStrokes
-      ? this.windowMean(this.strokeSamples.map((s) => s.pace))
-      : this.windowMean(this.timeSamples.map((s) => s.pace));
-    const windowPower = useStrokes
-      ? this.windowMean(this.strokeSamples.map((s) => s.power))
-      : this.windowMean(this.timeSamples.map((s) => s.power));
-    const windowHr = this.windowMean(this.hrSamples.map((s) => s.hr));
-    const windowRate = useStrokes
-      ? this.windowMean(this.strokeSamples.map((s) => s.spm))
-      : this.windowMean(this.timeSamples.map((s) => s.spm));
-
-    const deviations: { pace?: number; power?: number; hr?: number; rate?: number } = {};
-
-    if (
-      segment.targetPaceMin !== undefined &&
-      segment.targetPaceMax !== undefined &&
-      windowPace !== undefined
-    ) {
-      const min = segment.targetPaceMin * (1 - PACE_TARGET_TOLERANCE_PERCENT / 100);
-      const max = segment.targetPaceMax * (1 + PACE_TARGET_TOLERANCE_PERCENT / 100);
-      // Pace is seconds per 500 m; lower is faster. "Positive = too fast"
-      // keeps the old `deviationPercent` sign convention.
-      if (windowPace < min) {
-        deviations.pace = ((min - windowPace) / min) * 100;
-      } else if (windowPace > max) {
-        deviations.pace = -((windowPace - max) / max) * 100;
-      } else {
-        deviations.pace = 0;
-      }
-    }
-
-    if (segment.targetPower !== undefined && windowPower !== undefined) {
-      const tolerance = segment.targetPower * (POWER_TARGET_TOLERANCE_PERCENT / 100);
-      if (Math.abs(windowPower - segment.targetPower) > tolerance) {
-        deviations.power = ((windowPower - segment.targetPower) / segment.targetPower) * 100;
-      } else {
-        deviations.power = 0;
-      }
-    }
-
-    if (
-      segment.targetHeartRateMin !== undefined &&
-      segment.targetHeartRateMax !== undefined &&
-      windowHr !== undefined
-    ) {
-      if (windowHr < segment.targetHeartRateMin) {
-        deviations.hr = -((segment.targetHeartRateMin - windowHr) /
-          segment.targetHeartRateMin) * 100;
-      } else if (windowHr > segment.targetHeartRateMax) {
-        deviations.hr = ((windowHr - segment.targetHeartRateMax) /
-          segment.targetHeartRateMax) * 100;
-      } else {
-        deviations.hr = 0;
-      }
-    }
-
-    // #1139 FR2 — rate band judged on the same 4-stroke rolling mean, with a
-    // ±1 spm tolerance so a rated r18–20 segment doesn't flicker on the
-    // monitor's half-spm quantisation of a rower actually holding 20.
-    if (
-      segment.targetRateMin !== undefined &&
-      segment.targetRateMax !== undefined &&
-      windowRate !== undefined
-    ) {
-      const lo = segment.targetRateMin - RATE_BAND_TOLERANCE_SPM;
-      const hi = segment.targetRateMax + RATE_BAND_TOLERANCE_SPM;
-      if (windowRate > hi) {
-        // Signed like pace/power: positive = too fast / too high rate.
-        deviations.rate = ((windowRate - hi) / hi) * 100;
-      } else if (windowRate < lo) {
-        deviations.rate = -((lo - windowRate) / lo) * 100;
-      } else {
-        deviations.rate = 0;
-      }
-    }
-
-    // #1127 FR5 — the panel colours by the worst offender, so the summary
-    // numbers describe the metric that's furthest off: `deviationPercent`
-    // carries that one, `isOnTarget` is true only when every sampled target
-    // is inside its band, and `deviations` carries the per-metric breakdown.
-    const sampled = [deviations.pace, deviations.power, deviations.hr, deviations.rate].filter(
-      (v): v is number => v !== undefined,
-    );
-    const worstMagnitude = sampled.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    const worst = sampled.find((v) => Math.abs(v) === worstMagnitude);
+    const means = this.windowMeans(useStrokes);
+    const deviations = segmentDeviations(segment, means);
+    const sampled = sampledDeviations(deviations);
     // #1179 FR4 — during the first second of a targeted segment, or before
     // any usable sample lands, isOnTarget is null so the panel shows a
     // neutral "Settling…" rather than a false "On target". A segment
-    // without targets stays `true` as before.
-    const hasTargets =
-      segment.targetPaceMin !== undefined ||
-      segment.targetPower !== undefined ||
-      segment.targetHeartRateMin !== undefined ||
-      segment.targetRateMin !== undefined;
-    const sinceSegmentStart = reading.t - this.segmentStartT;
-    // A real stroke sample is trusted at once; without strokes we wait a
-    // second of time-windowed data before leaving the settle state so a
-    // single out-of-band reading doesn't flash "Ease off" at t=0.1.
+    // without targets stays `true` as before. A real stroke sample is
+    // trusted at once; without strokes we wait a second of time-windowed
+    // data so a single out-of-band reading doesn't flash "Ease off" at t=0.1.
     const stillSettling =
-      hasTargets &&
-      (sampled.length === 0 || (!useStrokes && sinceSegmentStart < 1));
-    const isOnTarget = stillSettling ? null : sampled.every((v) => v === 0);
+      segmentHasTargets(segment) &&
+      (sampled.length === 0 || (!useStrokes && reading.t - this.segmentStartT < 1));
+    this.publishCompliance(stillSettling ? null : sampled.every((v) => v === 0), worstDeviation(sampled) ?? 0, means.pace, deviations);
+  }
 
+  /**
+   * #1127 FR5 — the panel colours by the worst offender, so the summary
+   * numbers describe the metric that's furthest off: `deviationPercent`
+   * carries that one, `isOnTarget` is true only when every sampled target
+   * is inside its band, and `deviations` carries the per-metric breakdown.
+   */
+  private publishCompliance(isOnTarget: boolean | null, worst: number, windowPace: number | undefined, deviations: Deviations): void {
     this.progress.isOnTarget = isOnTarget;
-    this.progress.deviationPercent = worst ?? 0;
-    const hasAny =
-      deviations.pace !== undefined ||
-      deviations.power !== undefined ||
-      deviations.hr !== undefined ||
-      deviations.rate !== undefined;
-    if (hasAny) {
+    this.progress.deviationPercent = worst;
+    // #1606 FR1 — the split tile's gap reads the same rolling mean.
+    if (windowPace !== undefined) this.progress.paceWindowMean = windowPace;
+    else delete this.progress.paceWindowMean;
+    if (sampledDeviations(deviations).length > 0) {
       this.progress.deviations = deviations;
     } else {
       delete this.progress.deviations;
     }
+  }
+}
+
+/** Drops samples older than `cutoff` from the front of a time-ordered window. */
+function dropBefore(samples: { readonly t: number }[], cutoff: number): void {
+  while (samples.length > 0 && (samples[0]?.t ?? cutoff) < cutoff) {
+    samples.shift();
   }
 }
 
@@ -511,7 +453,7 @@ export class WorkoutProgressController {
  */
 export function segmentSpeedFactor(segment: WorkoutSegment | undefined): number {
   // #1139 FR3 — on a rest segment the crew stops pulling. The boat keeps
-  // following the PM5's metres (D1, Dan 12-12), so it slows as the
+  // following the PM5's metres (D1, the maintainer 12-12), so it slows as the
   // flywheel spins down.
   if (segment?.type === 'rest') return 0;
   const table: Record<NonNullable<WorkoutSegment['intensity']>, number> = {

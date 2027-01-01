@@ -36,6 +36,8 @@ export interface BankDepthOptions {
   landSide?: 'left' | 'right' | undefined;
   /** #745 FR1 — the route's land relief, so the bank casts from where it is drawn. */
   reliefForProgress?: ((progress: number) => number) | undefined;
+  /** `terrain-heightmap` — the same join to the land beyond as the lit bank pass. */
+  outerHeightAt?: ((x: number, z: number) => number | null) | undefined;
 }
 
 export const createBankDepthPipeline = async (
@@ -69,6 +71,7 @@ export const createBankDepthPipeline = async (
     footprint: options.footprint,
     landSide: options.landSide,
     reliefForProgress: options.reliefForProgress,
+    outerHeightAt: options.outerHeightAt,
     basins: basinsForCurve(options.curve ?? null, options.edgesForProgress ? { edgesForProgress: options.edgesForProgress } : {}),
   });
   const positions = device.createBuffer({

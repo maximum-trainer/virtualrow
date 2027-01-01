@@ -24,7 +24,7 @@ const DOMAIN = 'src/lib/domain';
  *
  * By December 2026 that is ~14,000 mutants, far past one 60-minute job, so
  * the scheduled run splits it into shards (`STRYKER_SHARD`, one matrix job
- * per shard in mutation.yml; Dan, 17 Dec). Unset runs the whole scope
+ * per shard in mutation.yml; the maintainer, 17 Dec). Unset runs the whole scope
  * (`npm run test:mutation` locally).
  *
  * Each group is cut into `parts` shards of about equal source lines, file by
@@ -39,8 +39,8 @@ const GROUPS = {
   // by line range (SPLIT_BY_LINES).
   'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 6 }, // ~240 min
   'plan-c-f': { dir: PLAN, first: /^[c-f]/, parts: 3 }, // ~75 min
-  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 3 }, // ~62 min (one half took 54 min)
-  'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 2 }, // 45 min
+  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 4 }, // ~62 min then; a third ran past the hour (27 Dec)
+  'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 4 }, // 45 min then; a half ran past the hour with the ripple field (27 Dec)
   'plan-s': { dir: PLAN, first: /^s/, parts: 5 }, // ~115 min (one quarter took 56 min)
   'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
   'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
@@ -91,6 +91,8 @@ const byLines = (file, parts) => {
 const HELPERS = [
   'src/lib/renderer/engine/distanceSmoother.ts',
   'src/lib/adapters/fitEncoderService.ts',
+  // #1714: the record timeline, lap totals, device_info and hrv the encoder writes.
+  'src/lib/adapters/fitRowingData.ts',
   'src/lib/utils/coordinateUtils.ts',
   'src/lib/adapters/intervalsIcuActivityService.ts',
 ];
@@ -133,10 +135,10 @@ export default {
   packageManager: 'npm',
   reporters: ['html', 'json', 'clear-text', 'progress'],
   testRunner: 'vitest',
-  // The vitest runner picks up `vitest.config.ts` on its own; nothing to
-  // forward here.
+  // The unit config with longer test timeouts: instrumented code runs far
+  // slower than plain, and one dry-run timeout fails the whole shard (28 Dec).
   vitest: {
-    configFile: 'vitest.config.ts',
+    configFile: 'vitest.mutation.config.ts',
   },
   coverageAnalysis: 'perTest',
   // Static mutants land at module-top-level code; our 17-file scope's

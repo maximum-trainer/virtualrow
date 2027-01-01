@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attach, isSceneryRoute } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
 import { buildSmokeFoliagePools } from '../../plan/instancePools';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 import { fleetStrokeOffsetFor } from '../../plan/fleetKit';
 import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
 
@@ -24,6 +25,11 @@ type WithTest = {
   };
   dispose(): void;
 };
+
+// Every test here builds a whole scene. Alone each takes well under a second,
+// but under the coverage pass on a loaded CI runner one crossed the 5 s default
+// (dev, 2026-12-27), so the file gets a roomier budget.
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
   installGPUStub(makeMockGPU(makeMockAdapter()));
@@ -100,6 +106,55 @@ describe('attach', () => {
     renderer.dispose();
   });
 
+  /**
+   * #1658 — a second attach on the same canvas (a late route rebuilt in
+   * place while the first is still warming up) reconfigures the canvas's one
+   * context for its own device. The first scene must not then draw the
+   * canvas's texture with its old device: Chrome rejects the composite pass
+   * ("cannot be used with [Device]") and drops the frame's command buffer.
+   *
+   * Scenario: No cross-device texture use
+   *   Given a scene is attached to a canvas
+   *   And a second scene is attached to the same canvas
+   *   When both draw frames
+   *   Then no render pass uses a canvas view from another device
+   *   And the newer scene keeps drawing
+   */
+  it('a scene whose canvas a newer attach reconfigured stops drawing to it (#1658)', async () => {
+    // One context per canvas, as in a browser; its views name the device
+    // the context was last configured with.
+    let configured: unknown;
+    const context = {
+      configure: (c: GPUCanvasConfiguration) => {
+        configured = c.device;
+      },
+      unconfigure: () => {
+        configured = undefined;
+      },
+      getCurrentTexture: () => ({ createView: () => ({ __device: configured }) }),
+    };
+    const canvas = makeMockCanvas();
+    (canvas as unknown as { getContext: () => unknown }).getContext = () => context;
+
+    type Live = WithTest & { _liveDevice: { __log: { crossDeviceAttachments: string[] } } };
+    const [first, second] = (await Promise.all([
+      attach(canvas, { testMode: true }),
+      attach(canvas, { testMode: true }),
+    ])) as unknown as [Live, Live];
+    // The older scene draws on after the newer one configured the canvas.
+    first._frameOnce();
+    first._frameOnce();
+    const before = second._telemetry.frameStats.frame;
+    second._frameOnce();
+
+    expect(first._liveDevice.__log.crossDeviceAttachments).toEqual([]);
+    expect(second._liveDevice.__log.crossDeviceAttachments).toEqual([]);
+    expect(second._telemetry.frameStats.frame).toBeGreaterThan(before);
+    first.dispose();
+    second.dispose();
+    // Two full attaches: allow for a loaded machine (pre-push runs the whole suite).
+  }, 20_000);
+
   it('leaves vr:attach measures for the pipelines and the crew (#729 FR5)', async () => {
     // `vr:attach:atlas` is recorded around the atlas paint + upload, which
     // the mock queue (no writeTexture) skips; foliageAtlasUpload.test.ts
@@ -128,10 +183,11 @@ describe('attach', () => {
     // oarSplash, puddleDecals (#1164). (#890 FR3 retired the dedicated
     // buildings pass — the kit-mesh pass now draws every building, so
     // the colour-pass count drops by one.) Rain overlay is opt-in
-    // (default off) and is not counted here. #731 FR3 — plus the MSAA
-    // depth resolve at medium (the test tier). #1134 FR1 — plus the
-    // water SSR capture, which is on from medium upward.
-    expect(renderer._telemetry.renderStats.draws).toBe(12);
+    // (default off) and is not counted here. #1600 — plus the
+    // first slice of the horizon panorama's bake (medium and up). At medium
+    // the far ground is its own pass after the water, auto-exposure meters
+    // the frame, and neither the depth resolve nor the water SSR capture runs.
+    expect(renderer._telemetry.renderStats.draws).toBe(13);
     renderer.dispose();
   });
 
@@ -161,6 +217,37 @@ describe('attach', () => {
     expect(without._telemetry.scenery.grounding).toBeNull();
     expect(without._telemetry.buildings).toMatchObject({ near: 0, mid: 0, skylineInstances: 0, landmarks: 0, source: 'unavailable' });
     without.dispose();
+  });
+
+  // `sprite-trees-off` (ready from basic) leaves no sprite pool to draw: the
+  // leaf atlas they sample is neither painted nor fetched, and the loading
+  // bar's "trees" phase settles at once.
+  it('builds no sprite leaf atlas when no sprite pool is drawn (sprite-trees-off)', async () => {
+    const pools = buildSmokeFoliagePools({ speciesCount: 1, chunkCount: 1, perChunk: 1 });
+    type Live = WithTest & {
+      _liveDevice: { __log: { createdTextures: { label: string }[] } };
+      _telemetry: { textures: { atlasKind: string } };
+    };
+    const atlasMade = (r: Live) => r._liveDevice.__log.createdTextures.some((t) => t.label === 'foliage-atlas');
+    const sprites = (await attach(makeMockCanvas(), { testMode: true, route: { pools } })) as unknown as Live;
+    expect(atlasMade(sprites)).toBe(true);
+    expect(sprites._telemetry.textures.atlasKind).not.toBe('none');
+    sprites.dispose();
+    const phases: [string, string][] = [];
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, 'sprite-trees-off');
+    try {
+      const off = (await attach(makeMockCanvas(), {
+        testMode: true,
+        route: { pools },
+        onLoadPhase: (phase: string, status: string) => phases.push([phase, status]),
+      })) as unknown as Live;
+      expect(atlasMade(off)).toBe(false);
+      expect(off._telemetry.textures.atlasKind).toBe('none');
+      expect(phases).toContainEqual(['atlas', 'done']);
+      off.dispose();
+    } finally {
+      localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    }
   });
 
   it('wires scenery pools from a SceneryRoute', async () => {
@@ -779,7 +866,7 @@ describe('water state (#1146 FR1/FR5)', () => {
   const published = (): Water | undefined =>
     (globalThis as unknown as { window?: Record<string, unknown> }).window?.['__ROWER3D_WATER_STATE'] as Water | undefined;
 
-  it('starts in Flat: a light breeze, waves and spray as shipped (Dan, 12-11)', async () => {
+  it('starts in Flat: a light breeze, waves and spray as shipped (maintainer, 12-11)', async () => {
     const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
     expect(published()).toMatchObject({ name: 'flat', waveScale: 1, chopScale: 1, sprayScale: 1 });
     expect(published()?.windStrength).toBeGreaterThan(0);
@@ -1024,7 +1111,7 @@ describe('coach launch (#1146 FR4)', () => {
     expect(launch().visible).toBe(true);
     // Port: the side opposite placeBoat's positive lateral offset.
     expect(launch().lateral).toBe(-12);
-    // Out ahead, where the chase view shows it whole (Dan, 12 Dec).
+    // Out ahead, where the chase view shows it whole (maintainer, 12 Dec).
     expect(launch().gapM).toBeGreaterThan(14);
     expect(launch().gapM).toBeLessThanOrEqual(20);
     renderer.dispose();
@@ -1142,7 +1229,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
         const b = boat.screenBounds as Rect;
         const r = boat.clearRect;
         if (view === 'stern') {
-          // The stern view is a close-up on the sculler (Dan, 11 Dec): the
+          // The stern view is a close-up on the sculler (maintainer, 11 Dec): the
           // rower is in frame, the blades spill past the edges by design.
           expect(b, 'rower on screen').not.toBeNull();
           renderer.dispose();
@@ -1167,7 +1254,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   }
 });
 
-// #1136 FR1 (Dan, 12-11: "Keep chase, amend the AC") — the default chase
+// #1136 FR1 (maintainer, 12-11: "Keep chase, amend the AC") — the default chase
 // already makes the boat the subject: with oars it spans at least 15% of the
 // canvas height at 1600x900 (measured 30% with the HUD, 49% without), and
 // it stays clear of the HUD.
@@ -1408,8 +1495,8 @@ describe('the fleet rows the scull GLB (#713)', () => {
     const { resolve } = await import('node:path');
     const { FLEET_HULL_PALETTE } = await import('../fleet');
     const glbs: Record<string, Buffer> = {
-      'scull-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb')),
-      'scull-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-female.glb')),
+      'scull-puppet-male.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-puppet-male.glb')),
+      'scull-puppet-female.glb': readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-puppet-female.glb')),
     };
     const fetched: string[] = [];
     const original = globalThis.fetch;
@@ -1427,6 +1514,7 @@ describe('the fleet rows the scull GLB (#713)', () => {
       const renderer = (await attach(canvas, {
         testMode: true,
         tier: 'extra-high',
+        appearance: { ...DEFAULT_CREW_PALETTE, figure: 'male' },
         getFrame: () => ({
           paceSPer500: 120,
           distanceMeters: 40,
@@ -1440,8 +1528,8 @@ describe('the fleet rows the scull GLB (#713)', () => {
         }),
       })) as unknown as WithTest;
       for (let i = 0; i < 10; i++) renderer._frameOnce();
-      // Both crews are loaded once each, whatever the player rows.
-      expect(new Set(fetched)).toEqual(new Set(['scull-male.glb', 'scull-female.glb']));
+      // The player rows as the carved man, so both crews are loaded, once each.
+      expect([...fetched].sort()).toEqual(['scull-puppet-female.glb', 'scull-puppet-male.glb']);
       const fleet = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_FLEET'] as {
         model: string;
         members: {
@@ -1781,12 +1869,16 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
+  it('sheds the ground detail, then the far cascade after the scale steps, then asks for a tier on the next row', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 40;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
-    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the cascade goes.
-    rowFor(renderer, 8_000);
+    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the ground
+    // detail is drawn nearer (governor-detail, on by default) and, the frame
+    // still over budget, the cascade goes a quarter second after it.
+    rowFor(renderer, 7_000);
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    rowFor(renderer, 1_500);
     expect(renderer._telemetry.surface.cascadesShed).toBe(1);
     expect(renderer._telemetry.shadows.cascades).toBe(2);
     rowFor(renderer, 5_200);
@@ -1796,12 +1888,20 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
-  it('Scenario: the warm-up probe finds 30 ms over budget, so the next row on auto starts a tier lower', async () => {
+  it('Scenario: the warm-up probe finds 30 ms over the 60 Hz budget: it softens, and keeps the tier (30 fps, #1629)', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 30;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
     rowFor(renderer, 3_000);
     // Straight to the scale whose pixel cost fits, without waiting out a 5 s window.
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(false);
+    renderer.dispose();
+  });
+
+  it('Scenario: the warm-up probe finds 50 ms, a miss of 30 fps, so the next row on auto starts a tier lower', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 50;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 3_000);
     expect(renderer._telemetry.surface.tierDropDue).toBe(true);
     renderer.dispose();
   });

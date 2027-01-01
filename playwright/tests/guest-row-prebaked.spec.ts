@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 /**
  * #1574 — a signed-out visitor rows a pre-baked catalogue course with only a
  * rowing machine: no login, no heart-rate strap, and no request to Overpass
- * or Open-Meteo (Dan, 23 Nov: guests need no external map data). The course's
+ * or Open-Meteo (maintainer, 23 Nov: guests need no external map data). The course's
  * line, water, buildings, land cover and relief all come from its bundle.
  *
  * The bundle is the one `landscape-bundles.spec.ts` serves (#1181), assembled
@@ -111,13 +111,15 @@ test.describe('#1574 — a guest rows a pre-baked course', () => {
   test('GR-2: Start needs only a rowing machine, no sign-in and no heart-rate strap', async ({ page }) => {
     await openAsGuest(page);
 
-    const start = page.locator('.btn-start-workout');
+    // #1627 — Start opens the devices pop-up; its Start row needs only the machine.
+    await page.locator('.btn-start-workout').click();
+    const start = page.getByTestId('devices-dialog-start');
     await expect(start).toBeDisabled();
-    await page.click('button:has-text("Connect PM5")');
+    await page.click('button:has-text("Connect rowing machine")');
     await expect(start).toBeEnabled({ timeout: 20_000 });
     await expect(start).not.toContainText(/sign in|heart/i);
 
-    await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement | null)?.click());
+    await start.click();
     await expect(page.locator('.activity-view')).toBeVisible({ timeout: 25_000 });
     expect(await enrichmentRequests(page)).toEqual([]);
   });

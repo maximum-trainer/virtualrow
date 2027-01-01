@@ -23,6 +23,7 @@
  *   Bit 12 – Remaining Time present    (2 bytes uint16, seconds)
  */
 
+import { isConnectedDevice, type ConnectedDevice } from '../domain/deviceRecords';
 import type { PM5Data } from '../types/index';
 import {
   BleUnsupportedError,
@@ -30,6 +31,9 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { findKnownBleDevice, rememberBleDevice } from './knownBleDevice';
+import { mergeRowerDataFrame, parseRowerDataFrame } from './ftmsRowerData';
+import { DEVICE_INFORMATION_SERVICE, connectedDevice, readDeviceInformation } from './bleDeviceInformation';
 import {
   FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID,
   FITNESS_MACHINE_FEATURE_CHAR_UUID,
@@ -131,12 +135,57 @@ export class FTMSBluetoothService {
     this.listeners.set(event, handlers.filter((h) => h !== (handler as EventCallback)));
   }
 
+  /** #1714 FR10 — what the connected device said about itself, or null. */
+  private deviceInfo: ConnectedDevice | null = null;
+
+  /** #1714 FR10 — the connected device's details, for the session's FIT device_info. */
+  getDeviceInfo(): ConnectedDevice | null {
+    return this.deviceInfo;
+  }
+
   private emit(event: string, data: unknown): void {
+    if (event === 'device-info') this.deviceInfo = isConnectedDevice(data) ? data : null;
+    if (event === 'disconnected') this.deviceInfo = null;
     const handlers = this.listeners.get(event) ?? [];
     for (const h of handlers) h(data);
   }
 
   async connect(): Promise<boolean> {
+    return this.connectTo(
+      (bluetooth) =>
+        bluetooth.requestDevice({
+          filters: [{ services: [FTMS_SERVICE_UUID] }],
+          optionalServices: [FTMS_SERVICE_UUID, DEVICE_INFORMATION_SERVICE],
+        }),
+      false,
+    );
+  }
+
+  /** #1738 — the connected rower's advertised name, for a panel mounted after the connect. */
+  getDeviceName(): string | null {
+    return this.isConnected() ? (this.device?.name ?? null) : null;
+  }
+
+  /** #1738 — an FTMS rower already picked in the one rower chooser: no second picker. */
+  connectDevice(device: BluetoothDevice): Promise<boolean> {
+    return this.connectTo(() => Promise.resolve(device), false);
+  }
+
+  /**
+   * #1627 FR5 — the rower this browser paired last time, with no picker.
+   * False, quietly, when the browser cannot hand it back or it is out of range.
+   */
+  async connectKnown(): Promise<boolean> {
+    if (this.isConnected()) return true;
+    const known = await findKnownBleDevice('ftms');
+    if (!known) return false;
+    return this.connectTo(() => Promise.resolve(known), true);
+  }
+
+  private async connectTo(
+    pick: (bluetooth: NonNullable<Navigator['bluetooth']>) => Promise<BluetoothDevice>,
+    silent: boolean,
+  ): Promise<boolean> {
     const startedAt = performance.now();
     let step: BleStep = 'requestDevice';
     try {
@@ -144,10 +193,7 @@ export class FTMSBluetoothService {
         throw new BleUnsupportedError('Web Bluetooth API not supported in this browser');
       }
 
-      this.device = await navigator.bluetooth.requestDevice({
-        filters: [{ services: [FTMS_SERVICE_UUID] }],
-        optionalServices: [FTMS_SERVICE_UUID],
-      });
+      this.device = await pick(navigator.bluetooth);
 
       this.device.addEventListener('gattserverdisconnected', () => {
         this.handleDisconnect();
@@ -158,9 +204,14 @@ export class FTMSBluetoothService {
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'ftms', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
+      rememberBleDevice('ftms', this.device);
       this.emit('connected', { deviceName: this.device.name ?? 'FTMS Rower' });
       return true;
     } catch (error) {
+      if (silent) {
+        this.device = null;
+        return false;
+      }
       const msg = error instanceof Error ? error.message : String(error);
       let userMessage = msg;
       if (msg.includes('User cancelled')) {
@@ -250,6 +301,11 @@ export class FTMSBluetoothService {
     const service = await server.getPrimaryService(FTMS_SERVICE_UUID);
     setStep('getCharacteristic');
     const rowerChar = await service.getCharacteristic(ROWER_DATA_CHAR_UUID);
+    // #1714 FR10 — who made the rower, for the FIT device_info. Not awaited:
+    // a slow or missing Device Information service never holds up the row.
+    void readDeviceInformation(server).then((info) =>
+      this.emit('device-info', connectedDevice('rower', 'ftms', device.name ?? undefined, info)),
+    );
 
     // Detach the previous handler so a resubscribe doesn't double-fire.
     if (this.rowerCharacteristic && this.notificationHandler) {
@@ -508,158 +564,15 @@ export class FTMSBluetoothService {
   }
 
   /**
-   * Parse a Rower Data Characteristic notification value into PM5Data.
-   *
-   * All multi-byte fields are little-endian. Byte offsets advance according
-   * to which optional fields are present (indicated by flag bits).
+   * Parse a Rower Data Characteristic notification value into PM5Data
+   * (field layout in `ftmsRowerData.ts`). A frame cut short changes nothing
+   * and emits nothing; otherwise each field it carries replaces the last
+   * reading, and the merged reading is emitted as `data`.
    */
   parseRowerData(view: DataView): PM5Data {
-    const flags = view.getUint16(0, true);
-    let offset = 2;
-
-    const hasMoreData     = (flags & 0x0001) !== 0; // bit 0 inverted: 1 = NO basic data
-    const hasAvgStroke    = (flags & 0x0002) !== 0;
-    const hasTotalDist    = (flags & 0x0004) !== 0;
-    const hasInstPace     = (flags & 0x0008) !== 0;
-    const hasAvgPace      = (flags & 0x0010) !== 0;
-    const hasInstPower    = (flags & 0x0020) !== 0;
-    const hasAvgPower     = (flags & 0x0040) !== 0;
-    const hasResistance   = (flags & 0x0080) !== 0;
-    const hasEnergy       = (flags & 0x0100) !== 0;
-    const hasHeartRate    = (flags & 0x0200) !== 0;
-    const hasMetabolic    = (flags & 0x0400) !== 0;
-    const hasElapsedTime  = (flags & 0x0800) !== 0;
-    const hasRemainingTime = (flags & 0x1000) !== 0;
-
-    let strokeRate = 0;
-    let strokeCount = 0;
-    let avgStrokeRate = 0;
-    let totalDistance = 0;
-    let instantPace = 0;
-    let avgPace = 0;
-    let instantPower = 0;
-    let calories = 0;
-    let heartRate = 0;
-    let elapsedTime = 0;
-
-    // Basic data (Stroke Rate + Stroke Count) — present when bit 0 is 0
-    if (!hasMoreData) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      // Stroke Rate: uint8, resolution 0.5 spm → actual = raw / 2
-      strokeRate = view.getUint8(offset) / 2;
-      offset += 1;
-      if (offset + 2 > view.byteLength) return this.latestData;
-      strokeCount = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgStroke) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      avgStrokeRate = view.getUint8(offset) / 2;
-      offset += 1;
-      void avgStrokeRate;
-    }
-
-    if (hasTotalDist) {
-      if (offset + 3 > view.byteLength) return this.latestData;
-      // uint24, little-endian
-      totalDistance =
-        view.getUint8(offset) |
-        (view.getUint8(offset + 1) << 8) |
-        (view.getUint8(offset + 2) << 16);
-      offset += 3;
-    }
-
-    if (hasInstPace) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // Bluetooth SIG FTMS 1.0.1, §4.9.1.5 Instantaneous Pace:
-      //   Unit = org.bluetooth.unit.time.second, Resolution = 1.
-      // Raw uint16 is already seconds per 500 m, which is what PM5Data.pace
-      // means. An earlier `/ 100` here assumed centiseconds and made every
-      // compliant FTMS rower's live pace read 100× too fast (2:00 shown as
-      // 0:01) — #1123. The matching change at #282 was the opposite error:
-      // App was dividing a seconds value by 100 and the parser was moved to
-      // match App instead of the spec.
-      instantPace = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgPace) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // Bluetooth SIG FTMS 1.0.1, §4.9.1.6 Average Pace: same unit and
-      // resolution as Instantaneous Pace, so parsed the same way.
-      avgPace = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasInstPower) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // sint16
-      instantPower = view.getInt16(offset, true);
-      offset += 2;
-    }
-
-    if (hasAvgPower) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // sint16, not used in PM5Data
-    }
-
-    if (hasResistance) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // sint16
-    }
-
-    if (hasEnergy) {
-      // Total Energy (uint16) + Energy Per Hour (uint16) + Energy Per Minute (uint8)
-      if (offset + 5 > view.byteLength) return this.latestData;
-      calories = view.getUint16(offset, true);
-      offset += 5;
-    }
-
-    if (hasHeartRate) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      heartRate = view.getUint8(offset);
-      offset += 1;
-    }
-
-    if (hasMetabolic) {
-      if (offset + 1 > view.byteLength) return this.latestData;
-      offset += 1; // uint8
-    }
-
-    if (hasElapsedTime) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      // uint16, seconds
-      elapsedTime = view.getUint16(offset, true);
-      offset += 2;
-    }
-
-    if (hasRemainingTime) {
-      if (offset + 2 > view.byteLength) return this.latestData;
-      offset += 2; // uint16, seconds — not used
-    }
-
-    // Update accumulated state based on field-presence flags; explicit zeroes
-    // are preserved when a field is present. Stroke rate keeps its 0.5 spm
-    // resolution — the wire is uint8 at 0.5 spm (§4.9.1.1) and the earlier
-    // `Math.round` threw the half away; rounding, if any, is a display choice
-    // (#1123 FR4). Average pace (§4.9.1.6) is exposed here so callers can
-    // show the rower's own running average rather than only the live value.
-    // #1179 FR1 — stroke count is published so the 4-stroke compliance
-    // window sees FTMS rowers. Basic data (bit 0 = 0) carries it; a "More
-    // Data" frame keeps the last value.
-    this.latestData = {
-      pace: hasInstPace ? instantPace : this.latestData.pace,
-      averagePace: hasAvgPace ? avgPace : this.latestData.averagePace,
-      distance: hasTotalDist ? totalDistance : this.latestData.distance,
-      elapsedTime: hasElapsedTime ? elapsedTime : this.latestData.elapsedTime,
-      power: hasInstPower ? instantPower : this.latestData.power,
-      cadence: !hasMoreData ? strokeRate : this.latestData.cadence,
-      strokeCount: !hasMoreData ? strokeCount : this.latestData.strokeCount,
-      heartRate: hasHeartRate ? heartRate : this.latestData.heartRate,
-      calories: hasEnergy ? calories : this.latestData.calories,
-    };
-
+    const frame = parseRowerDataFrame(view);
+    if (!frame) return this.latestData;
+    this.latestData = mergeRowerDataFrame(this.latestData, frame);
     this.emit('data', this.latestData);
     return this.latestData;
   }

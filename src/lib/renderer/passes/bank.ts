@@ -1,5 +1,7 @@
 /// <reference types="@webgpu/types" />
 
+import { GROUND_DETAIL_GAIN, GROUND_DETAIL_TILE_M, GROUND_DETAIL_TURN } from '../../scenery/groundDetail';
+import { loadGroundDetail as loadGroundDetailTexture, loadRockPhoto as loadRockPhotoTexture } from '../engine/groundDetailLoader';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import { basinsForCurve } from '../plan/basinFootprint';
 import type { FrameContext, Pass } from '../engine/frameGraph';
@@ -14,14 +16,21 @@ import {
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
 import { buildGroundPlane } from '../plan/groundPlane';
-import { buildBankStrips, indexUpload } from '../plan/bankStrip';
+import { BANK_LIP_METRES, buildBankStrips, indexUpload } from '../plan/bankStrip';
 import type { LakeOutline, WaterFootprint } from '../plan/waterFootprint';
 import { buildLakeShore } from '../plan/lakeShore';
+import { HIGHLAND_WGSL } from '../plan/highland';
+import type { TerrainMesh } from '../plan/terrainMesh';
+import { createBankTerrain, type BankTerrain, type TerrainGeometry } from './bankTerrain';
+import { groundPatchWgsl, streetSurfaceWgsl, packGroundPatches, type GroundPaint } from '../plan/groundPatchGrid';
+import type { GroundPatch } from '../../scenery/groundPatches';
+import type { StreetStyle } from '../../scenery/streetStyles';
 import type { WaterEdges } from '../plan/waterStrip';
 import { paintBiomeDensityR8 } from '../../scenery/biomeDensity';
 import { BANK_ATLAS_SIZE, paintBankAtlas } from '../../scenery/bankAtlas';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import { ROCK_SURFACE_WGSL } from '../../scenery/rockSurface';
 import bankWgsl from './bank.wgsl?raw';
 import { SEASONAL_GROUND_WGSL } from '../../scenery/vegetationPalette';
 
@@ -50,14 +59,25 @@ export interface BankGrassConfig {
   tileSize?: number;
 }
 
-/** The WGSL constant the `bank-detail` flag compiles to in `bank.wgsl`. */
+/** The WGSL constants the `bank-detail` and `bank-fringe` flags compile to in `bank.wgsl`. */
 export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
-  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n`;
+  `const BANK_DETAIL: bool = ${graphics?.['bank-detail'] === true};\n` +
+  `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n` +
+  `const GROUND_PHOTO: bool = ${graphics?.['ground-photo'] === true};\n` +
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
+  `const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};\n` +
+  `const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};\n` +
+  `const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};\n` +
+  `const GROUND_GAIN: f32 = ${GROUND_DETAIL_GAIN};\n`;
 
 export interface BankPassOptions {
+  device: GPUDevice;
   /** Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off. */
   graphics?: GraphicsFeatureFlags | undefined;
-  device: GPUDevice;
+  /** `ground-photo` — loads the detail map; default `loadGroundDetail` (a test seam). */
+  loadGroundDetail?: ((device: GPUDevice) => Promise<GPUTexture | null>) | undefined;
+  /** `terrain-cliffs` — loads the rock's photo; default `loadRockPhoto` (a test seam). */
+  loadRockPhoto?: ((device: GPUDevice) => Promise<GPUTexture | null>) | undefined;
   format: GPUTextureFormat;
   frameUniforms: GPUBuffer;
   /** #730 VP-12 — the conditions lighting block (`packFrameLighting`). */
@@ -80,6 +100,12 @@ export interface BankPassOptions {
   profileForProgress?: ((progress: number, side: 'left' | 'right') => SceneryProfile) | undefined;
   /** #725 FR10 — the shoreline biome at a progress on a side; grass when omitted. */
   shoreForProgress?: ((progress: number, side: 'left' | 'right') => ShoreBiome) | undefined;
+  /** `house-grounds`, `mapped-ways`, `field-trails` — what is laid and worn on the ground; none when omitted. */
+  groundPatches?: readonly GroundPatch[] | undefined;
+  /** How the patches are painted: `plain`, one colour a surface, below high. */
+  groundPaint?: GroundPaint | undefined;
+  /** `regional-streets` — the region's surface colours and road lines; the plain ones when omitted. */
+  streetStyle?: StreetStyle | undefined;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress. The strips climb to it; the ground plane sits at it at the boat.
@@ -100,6 +126,20 @@ export interface BankPassOptions {
   landCover?: LandCoverMask | null | undefined;
   /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
   season?: number;
+  /** `ground-climate` — the route's summer dryness (0 lush .. 1 straw), `groundDrynessFor`; 0 when absent. */
+  dryness?: number;
+  /**
+   * Draw the land beyond the strips from its own pass, {@link BankPass.groundPass},
+   * after the water and only where nothing nearer was drawn. Drawn first, as
+   * it is otherwise, it shades the whole lower half of the frame with this
+   * pass's full fragment and the water then covers nearly all of it.
+   */
+  groundLast?: boolean;
+  /**
+   * `terrain-heightmap` — the land beyond the strips as a mesh, drawn instead
+   * of the ground plane; the strips' outer edge takes its height.
+   */
+  terrain?: TerrainMesh | null | undefined;
 }
 
 export interface BankPass extends Pass {
@@ -111,18 +151,18 @@ export interface BankPass extends Pass {
    * writes the uniform only when the mix changes.
    */
   setBoatProgress(progress: number): void;
-  /**
-   * `ground-late` — the land plane in a pass of its own, for after the
-   * opaque draws (`framePasses`); null without the flag, when the bank pass
-   * draws it first.
-   */
+  /** The far ground on its own, to run after the water; null when this pass draws it first. */
   readonly groundPass: Pass | null;
+  /** `terrain-heightmap` — the mesh, for the water's horizon panorama; null without terrain. */
+  readonly terrain: (TerrainGeometry & Pick<BankTerrain, 'drawn'>) | null;
 }
 
 /** Metres of route either side of the boat the ground plane's biome mix averages over. */
 export const GROUND_BIOME_BLEND_METRES = 150;
 /** Byte offset of `groundBiome` in the bank's `Grass` uniform. */
 export const GROUND_BIOME_OFFSET = 32;
+/** Byte offset of `treelineY` in the `Grass` uniform. */
+export const TREELINE_OFFSET = 56;
 /** Byte offset of the land-cover mask block (#764) in the `Grass` uniform. */
 export const LAND_COVER_MASK_OFFSET = 64;
 const GRASS_UNIFORM_BYTES = 96;
@@ -167,16 +207,27 @@ export const createBankPass = async ({
   landSide,
   profileForProgress,
   shoreForProgress,
+  groundPatches,
+  groundPaint,
+  streetStyle,
   reliefForProgress,
   lakes,
   lakeShoreOnWater,
   landCover,
   season = 1,
+  dryness = 0,
+  groundLast: planeLast = false,
+  terrain,
   graphics,
+  loadGroundDetail = loadGroundDetailTexture,
+  loadRockPhoto = loadRockPhotoTexture,
 }: BankPassOptions): Promise<BankPass> => {
+  // The mesh reaches past the haze: with it there is no plane to draw, early or late.
+  const groundLast = planeLast && !terrain;
+  const patchGrid = packGroundPatches(groundPatches ?? []);
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
-    + bankBiomeWgsl() + bankShoreWgsl() + bankWgsl;
+    + bankBiomeWgsl() + bankShoreWgsl() + streetSurfaceWgsl(streetStyle) + groundPatchWgsl(patchGrid !== null, groundPaint) + HIGHLAND_WGSL + ROCK_SURFACE_WGSL + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -220,10 +271,6 @@ export const createBankPass = async ({
       format: 'depth32float',
     },
   });
-  // `ground-late` — the plane on the far plane after the opaque draws: it
-  // shades only the pixels nothing covered, not the whole river under the
-  // water (0.21 of 2.47 ms on the phone chase, reports/gfx/pt1).
-  const groundLate = graphics?.['ground-late'] === true;
   // The land beyond the strips (`plan/groundPlane.ts`). Same shader module
   // and the same three bind groups, so its colour matches the strips where
   // they meet. No depth write and no depth test: it is drawn first, straight
@@ -235,7 +282,7 @@ export const createBankPass = async ({
     layout: 'auto',
     vertex: {
       module,
-      entryPoint: groundLate ? 'vs_ground_late' : 'vs_ground',
+      entryPoint: 'vs_ground',
       buffers: [
         {
           arrayStride: 12,
@@ -247,7 +294,8 @@ export const createBankPass = async ({
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: {
       depthWriteEnabled: false,
-      depthCompare: groundLate ? 'less-equal' : 'always',
+      // Last, it is drawn at the far plane (`groundPass`): only where the depth is still clear.
+      depthCompare: groundLast ? 'less-equal' : 'always',
       format: 'depth32float',
     },
   });
@@ -305,15 +353,17 @@ export const createBankPass = async ({
   // #591-fu P0b: shared grass+earth albedo atlas (left half grass, right
   // half earth). One tile per pass, `rgba8unorm-srgb`. Sampled twice in the
   // fragment and mixed by shore distance.
-  const bankAtlasPixels = paintBankAtlas();
+  // `bank-atlas-soft` — smooth, seamless tiles instead of hard 1.2 m tone blocks.
+  const bankAtlasPixels = paintBankAtlas(undefined, graphics?.['bank-atlas-soft'] === true);
   // strength, tileMetres, pad, pad, then the grass half's linear-space mean
   // (the far ground's stand-in for the tile, which has no mips).
   const grassMean = meanLinearGrass(bankAtlasPixels);
   device.queue.writeBuffer(
     grassUniforms,
     0,
-    new Float32Array([grassStrength, grassTileMetres, season, 0, grassMean[0], grassMean[1], grassMean[2], 0]),
+    new Float32Array([grassStrength, grassTileMetres, season, dryness, grassMean[0], grassMean[1], grassMean[2], 0]),
   );
+  if (terrain) device.queue.writeBuffer(grassUniforms, TREELINE_OFFSET, new Float32Array([terrain.treelineY]));
   const bankAtlasTexture = device.createTexture({
     label: 'bank-atlas',
     size: { width: BANK_ATLAS_SIZE, height: BANK_ATLAS_SIZE },
@@ -351,17 +401,35 @@ export const createBankPass = async ({
   );
   device.queue.writeBuffer(grassUniforms, LAND_COVER_MASK_OFFSET, packLandCoverUniform(landCover) as BufferSource);
 
-  const grassBindGroup = device.createBindGroup({
+  // `ground-photo` — the photo grain map, mipmapped and repeating. Until it
+  // loads (and always with the flag off) the bank atlas stands in: the
+  // shader's `GROUND_PHOTO` branch never reads it then.
+  const groundDetailSampler = device.createSampler({
+    label: 'bank-ground-detail-sampler',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+    maxAnisotropy: 4,
+  });
+  const grassEntries = (detail: GPUTextureView, rock: GPUTextureView = rockPhotoView): GPUBindGroupEntry[] => [
+    { binding: 0, resource: { buffer: grassUniforms } },
+    { binding: 1, resource: grassTexture.createView() },
+    { binding: 2, resource: grassSampler },
+    { binding: 3, resource: bankAtlasTexture.createView() },
+    { binding: 4, resource: bankAtlasSampler },
+    { binding: 5, resource: landCoverTexture.createView() },
+    { binding: 6, resource: detail },
+    { binding: 7, resource: groundDetailSampler },
+    { binding: 8, resource: rock },
+  ];
+  const standIn = bankAtlasTexture.createView();
+  let rockPhotoView = standIn;
+  let grassBindGroup = device.createBindGroup({
     label: 'bank-grass',
     layout: pipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
 
   const ground = buildGroundPlane();
@@ -396,24 +464,75 @@ export const createBankPass = async ({
       { binding: 2, resource: shadow.cmpSampler },
     ],
   });
-  const groundGrassBindGroup = device.createBindGroup({
+  let groundGrassBindGroup = device.createBindGroup({
     label: 'bank-ground-grass',
     layout: groundPipeline.getBindGroupLayout(2),
-    entries: [
-      { binding: 0, resource: { buffer: grassUniforms } },
-      { binding: 1, resource: grassTexture.createView() },
-      { binding: 2, resource: grassSampler },
-      { binding: 3, resource: bankAtlasTexture.createView() },
-      { binding: 4, resource: bankAtlasSampler },
-      { binding: 5, resource: landCoverTexture.createView() },
-    ],
+    entries: grassEntries(standIn),
   });
+  let groundDetailView = standIn;
+  const patchBuffers = patchGrid
+    ? [patchGrid.patches, patchGrid.cells].map((data, k) => {
+        const buffer = device.createBuffer({ label: k === 0 ? 'bank-ground-patches' : 'bank-ground-cells', size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(buffer, 0, data);
+        return buffer;
+      })
+    : [];
+  const patchGroupFor = (owner: GPURenderPipeline): GPUBindGroup | null =>
+    patchBuffers.length > 0
+      ? device.createBindGroup({ label: 'bank-ground-patches', layout: owner.getBindGroupLayout(3), entries: patchBuffers.map((buffer, binding) => ({ binding, resource: { buffer } })) })
+      : null;
+  const terrainDraw = terrain
+    ? await createBankTerrain({
+      device, module, format, mesh: terrain,
+      frameEntries: [
+        { binding: 0, resource: { buffer: frameUniforms } },
+        { binding: 1, resource: { buffer: lightingUniforms } },
+      ],
+      shadowEntries: [
+        { binding: 0, resource: { buffer: shadow.uniforms } },
+        { binding: 1, resource: shadow.atlasView },
+        { binding: 2, resource: shadow.cmpSampler },
+      ],
+      grassEntries: () => grassEntries(groundDetailView),
+      patchGroup: patchGroupFor,
+    })
+    : null;
+  let groundDetailTexture: GPUTexture | null = null;
+  let detailDisposed = false;
+  const rebindGround = (): void => {
+    terrainDraw?.rebind();
+    grassBindGroup = device.createBindGroup({ label: 'bank-grass', layout: pipeline.getBindGroupLayout(2), entries: grassEntries(groundDetailView) });
+    groundGrassBindGroup = device.createBindGroup({ label: 'bank-ground-grass', layout: groundPipeline.getBindGroupLayout(2), entries: grassEntries(groundDetailView) });
+  };
+  if (graphics?.['ground-photo'] === true) {
+    void loadGroundDetail(device).then((texture) => {
+      if (!texture) return;
+      if (detailDisposed) {
+        texture.destroy();
+        return;
+      }
+      groundDetailTexture = texture;
+      const view = texture.createView();
+      groundDetailView = view;
+      rebindGround();
+    }, () => undefined);
+  }
+  if (terrain && graphics?.['terrain-cliffs'] === true) {
+    void loadRockPhoto(device).then((texture) => {
+      if (!texture || detailDisposed) return;
+      rockPhotoView = texture.createView();
+      rebindGround();
+    }, () => undefined);
+  }
 
   const profileAt = profileForProgress ?? ((): SceneryProfile => 'fallback');
   const geom = buildBankStrips({
     curve, edgesForProgress, footprint, landSide, profileForProgress: profileAt, reliefForProgress,
     basins: basinsForCurve(curve ?? null, edgesForProgress ? { edgesForProgress } : {}),
     ...(shoreForProgress ? { shoreForProgress } : {}),
+    outerHeightAt: terrain?.heightAt,
+    // `bank-lip` — a short face down into the water along the shore, for the water to mirror.
+    ...(graphics?.['bank-lip'] === true ? { lipMetres: BANK_LIP_METRES } : {}),
   });
   // #725 FR10 — the shoreline weights; all grass (zeros) without shore data.
   const shoreWeights = geom.shores ?? new Float32Array((geom.positions.length / 3) * SHORE_WEIGHTS);
@@ -513,59 +632,67 @@ export const createBankPass = async ({
   });
   device.queue.writeBuffer(indexBuffer, 0, indexUpload(geom.indices) as BufferSource);
 
+  let disposed = false;
+  const patchBindGroup = patchGroupFor(pipeline);
+  const groundPatchBindGroup = patchGroupFor(groundPipeline);
+  const beginPass = (ctx: FrameContext, label: string): GPURenderPassEncoder =>
+    ctx.encoder.beginRenderPass({
+      label,
+      colorAttachments: [
+        {
+          view: ctx.swapView,
+          loadOp: 'load',
+          storeOp: 'store',
+        },
+      ],
+      depthStencilAttachment: {
+        view: ctx.depthView,
+        depthLoadOp: 'load',
+        depthStoreOp: 'store',
+      },
+    });
   const drawGround = (pass: GPURenderPassEncoder): void => {
     pass.setPipeline(groundPipeline);
     pass.setBindGroup(0, groundBindGroup);
     pass.setBindGroup(1, groundShadowBindGroup);
     pass.setBindGroup(2, groundGrassBindGroup);
+    if (groundPatchBindGroup) pass.setBindGroup(3, groundPatchBindGroup);
     pass.setVertexBuffer(0, groundPositionBuffer);
     pass.setIndexBuffer(groundIndexBuffer, 'uint16');
     pass.drawIndexed(ground.indices.length);
   };
-  let disposed = false;
-  const groundPass: Pass | null = groundLate
+  const groundPass: Pass | null = groundLast
     ? {
         name: 'bank-ground',
         encode(ctx: FrameContext) {
           if (disposed) return;
-          const pass = ctx.encoder.beginRenderPass({
-            label: 'bank-ground',
-            colorAttachments: [{ view: ctx.swapView, loadOp: 'load', storeOp: 'store' }],
-            depthStencilAttachment: { view: ctx.depthView, depthLoadOp: 'load', depthStoreOp: 'store' },
-          });
+          const pass = beginPass(ctx, 'bank-ground');
+          // A depth range of [1, 1] puts every fragment exactly on the cleared
+          // depth, whatever its distance, so it cannot fight the water 0.1 m below.
+          pass.setViewport(0, 0, ctx.width, ctx.height, 1, 1);
           drawGround(pass);
           pass.end();
         },
-        dispose: () => undefined,
+        // The bank pass owns the buffers.
+        dispose() {},
       }
     : null;
   return {
     name: 'bank',
-    groundPass,
     setBoatProgress,
+    groundPass,
+    terrain: terrainDraw,
     encode(ctx: FrameContext) {
       if (disposed) return;
-      const pass = ctx.encoder.beginRenderPass({
-        label: 'bank',
-        colorAttachments: [
-          {
-            view: ctx.swapView,
-            loadOp: 'load',
-            storeOp: 'store',
-          },
-        ],
-        depthStencilAttachment: {
-          view: ctx.depthView,
-          depthLoadOp: 'load',
-          depthStoreOp: 'store',
-        },
-      });
-      if (!groundLate) drawGround(pass);
+      const pass = beginPass(ctx, 'bank');
+      if (terrainDraw) terrainDraw.draw(pass, ctx.frame);
+      else if (!groundPass) drawGround(pass);
 
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.setBindGroup(1, shadowBindGroup);
       pass.setBindGroup(2, grassBindGroup);
+      if (patchBindGroup) pass.setBindGroup(3, patchBindGroup);
       pass.setVertexBuffer(0, positionBuffer);
       pass.setVertexBuffer(1, sideBuffer);
       pass.setVertexBuffer(2, biomeBuffer);
@@ -590,6 +717,7 @@ export const createBankPass = async ({
       groundIndexBuffer.destroy();
       sideBuffer.destroy();
       biomeBuffer.destroy();
+      for (const buffer of patchBuffers) buffer.destroy();
       if (shoreBuffers) {
         shoreBuffers.positions.destroy();
         shoreBuffers.sides.destroy();
@@ -597,8 +725,11 @@ export const createBankPass = async ({
         shoreBuffers.indices.destroy();
       }
       indexBuffer.destroy();
+      terrainDraw?.dispose();
       grassTexture.destroy();
       grassUniforms.destroy();
+      detailDisposed = true;
+      groundDetailTexture?.destroy();
       bankAtlasTexture.destroy();
       landCoverTexture.destroy();
     },

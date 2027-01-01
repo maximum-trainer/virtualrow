@@ -25,7 +25,7 @@ export interface FrameUniforms {
   viewProj: Mat4;
   camPos: Float32Array; // vec3
   sunDir: Float32Array; // vec3
-  fog: Float32Array; // (nearDensity, farDensity, _, _)
+  fog: Float32Array; // (nearDensity, farDensity, how far the land shows past its usual haze or 0, sky model)
   time: number;
   /** #567 "Animated cloud flow": a 2D wind vector in UV / second (world
    * stays zero on Y). Packed into the previously-pad slot after `time` so
@@ -129,8 +129,8 @@ export const maxFramesInFlight = (win: unknown = globalThis.window): number => {
  */
 export const SKIP_PASSES_KEY = '__ROWER3D_SKIP_PASSES';
 export const skipsPass = (win: unknown, name: string): boolean => {
-  if (!testSeamsEnabled(win)) return false;
-  const v = (win as Record<string, unknown>)[SKIP_PASSES_KEY];
+  if (!testSeamsEnabled(win) || typeof win !== 'object' || win === null) return false;
+  const v: unknown = Reflect.get(win, SKIP_PASSES_KEY);
   return Array.isArray(v) && v.includes(name);
 };
 

@@ -55,6 +55,13 @@ fn viewRay(ndc: vec2<f32>) -> vec3<f32> {
   return normalize(right * (ndc.x / frame.proj[0][0]) + up * (ndc.y / frame.proj[1][1]) - back);
 }
 
+// `sky-offcentre-ray` — the HUD's insets shift the projection off centre
+// (proj[2].xy); without that shift the sky's horizon stands above the drawn
+// one, and at a low sun the model's horizon glow fills the gap in a hard band.
+fn skyRayAt(ndc: vec2<f32>) -> vec3<f32> {
+  return viewRay(select(ndc, ndc + vec2<f32>(frame.proj[2][0], frame.proj[2][1]), SKY_OFFCENTRE_RAY));
+}
+
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) ndc: vec2<f32>,
@@ -102,7 +109,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // colour sits on the horizon at any camera pitch, and is the very colour
   // the fog, the aerial perspective and the water's reflection use.
   if (SKY_WORLD) {
-    col = skyColourToward(viewRay(in.ndc));
+    col = skyColourToward(skyRayAt(in.ndc));
   }
 
   if (sky.params.x > 0.5) {
@@ -112,7 +119,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // tuned gradient keeps the brightness (its haze is several times the
     // zenith's, which would wash the frame out), with a little of the
     // model's own shading toward the sun.
-    let ray = viewRay(in.ndc);
+    let ray = skyRayAt(in.ndc);
     let model = hosekRadiance(ray, sunDir);
     let modelLum = max(dot(model, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-5);
     let colLum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -121,17 +128,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let disc = smoothstep(0.99996, 0.99999, dot(ray, sunDir)) * step(0.0, ray.y);
     let halo = pow(max(dot(ray, sunDir), 0.0), 600.0) * 0.35;
     col = col + lighting.sunDisc.rgb * (disc * 4.0 + halo) * lighting.ambient.w;
-  } else if (SKY_SUN_WORLD) {
-    // `sky-sun-world` — the disc and halo where this pixel's world ray meets
-    // the sun, as the model path draws them: the sun stays put as the camera
-    // turns, round on any screen, and high at midday.
-    let ray = viewRay(in.ndc);
-    let disc = smoothstep(0.99996, 0.99999, dot(ray, sunDir)) * step(0.0, ray.y);
-    let halo = pow(max(dot(ray, sunDir), 0.0), 600.0) * 0.35;
-    col = col + lighting.sunDisc.rgb * (disc * 4.0 + halo) * lighting.ambient.w;
   } else {
-    // Cheap sun disc as before: scale the sun's XY by a soft radius. A spot
-    // on the screen, not in the world: see `sky-sun-world`.
+    // Cheap sun disc: scale the sun's XY by a soft radius, a spot on the
+    // screen. Every tier draws the sky model today, so this is the fallback.
     let sun2 = normalize(vec2<f32>(sunDir.x, sunDir.y));
     let d = length(in.ndc - sun2 * 0.6);
     let sun = smoothstep(0.18, 0.08, d);

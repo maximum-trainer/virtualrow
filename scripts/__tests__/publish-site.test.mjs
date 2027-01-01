@@ -16,11 +16,17 @@ const png = (w, h) => {
 };
 
 describe('publish-site', () => {
-  it('publishes the three prerendered pages at the site root', () => {
+  it('publishes the prerendered pages at the site root', () => {
     expect(PAGES).toEqual([
       ['site.html', 'index.html'],
       ['site/developers.html', 'developers.html'],
       ['site/evolution.html', 'evolution.html'],
+      // #1674 FR13
+      ['site/training-plans.html', 'training-plans.html'],
+      // #1691 FR7
+      ['site/devices.html', 'devices.html'],
+      // WebGPU check and guide
+      ['site/webgpu.html', 'webgpu.html'],
     ]);
   });
 

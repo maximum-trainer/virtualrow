@@ -4,7 +4,7 @@ This document defines the codebase architecture and the implementation disciplin
 
 ## What this is
 
-A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
+A browser-based rowing simulator. A rower connects a Concept2 PM5, a WaterRower SmartRow pulley or an FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
 
 Stack: Svelte 5 + SvelteKit 2 (adapter-static), TypeScript (full strict set in `tsconfig.app.json`, #892), Vite 7, a hand-written WebGPU engine (WGSL compute + render, no third-party 3D framework) under `src/lib/renderer/`, Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence (`workers/api/`, see [docs/d1.md](docs/d1.md)), intervals.icu OAuth 2.0 PKCE via a CORS proxy Worker, Vitest 3 (jsdom, + `fast-check` property tests), Playwright. The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31 (§3D scene composition below) — the engine is now the live renderer.
 
@@ -40,6 +40,7 @@ A `Services` aggregate interface gathers all ports. Real service instances are i
 |---|---|---|
 | PM5 BLE | `bluetoothService` | Wraps vendored `pm5-base.js`; parses general/additional/multiplexed status into `PM5Data` |
 | FTMS BLE | `ftmsBluetoothService` | Standard FTMS 0x1826 rower; parses bitfield Rower Data into the same `PM5Data` shape |
+| SmartRow BLE | `smartRowBluetoothService` + `smartRowClient` | WaterRower SmartRow pulley through vendored Rowing Bridge (`vendor/rowing-bridge.js`, MIT); maps measurements into `PM5Data`, baselines the warm-up so the clock starts on the first new stroke, publishes a relative (uncalibrated) force curve for display only |
 | Heart rate BLE | `heartRateBluetoothService` | HR Service 0x180D; ring buffer of 1200 samples; exposes `simulateSample()` for test injection |
 | Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from rownative.icu; calculates polyline distance |
 | Route enrichment | `routeEnrichmentService` | Fetches elevations (Open-Meteo) and land-use (Overpass), each settled on its own (#741 FR1); builds 50m segment profiles; caches in localStorage with 7-day TTL |
@@ -71,6 +72,7 @@ Since the #542 cutover the live app is a hand-written WebGPU engine on SvelteKit
 `rideScene.ts` is the wiring: it builds the passes and calls its modules once a frame, in a fixed order (#1141). Keep it under 1,500 lines (`src/__tests__/rideSceneSplit.test.ts`) and put new logic in the module it belongs to, each with its own tests under `engine/__tests__/`:
 
 - `scullPosing.ts`: the player's stroke, the race ghosts, the fleet and remote rowers, and the scull primitives' per-instance transforms.
+- `crewDriver.ts`: which rig poses the crews, behind one interface.
 - `frameUniforms.ts`: the frame, lighting, sky, water-effect, sprout and shadow-cascade uniforms and their writers.
 - `assetStreaming.ts`: the scull and scenery GLB loaders, the stream plan, the per-frame registration budget and the start set.
 - `coursePlacement.ts`: furniture, buoys and route GLB groups placed into instance matrices, and the bridge ceilings.
@@ -98,6 +100,14 @@ If a PR introduces runtime-synthesised triangles for anything that is not on the
 #### Rower and boat appearance (#474, #578, #650)
 
 The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/lib/scene/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
+
+With `puppet-rower`, on at every tier, the picker starts with **who rows**: `look` (Style: a person, the default, or a carved puppet), `figure` (Build: neutral, female, male) and a skin or wood tone, then the matching kits (`src/lib/scene/appearanceKits.ts`). The rower group adds sleeves, legs and trim, the boat group the deck and blades that match the hat. Code says "puppet" for the jointed rig of both looks; `figure` and `look` are the choices.
+
+- **Models:** `scripts/build_puppet.py` (crew and scull) and `scripts/build_coach.py` (coach and launch), then `npm run build:assets`; see [public/assets/boat/README.md](public/assets/boat/README.md). `crewGlbFor` / `coachGlbFor` in `assetStreaming.ts` pick the full or the light rung by tier.
+- **Node names are the contract** between the Python, `build-light-boats.mjs` (tolerances), `crewPalette.ts` (paint slot, visibility), `scullSurfaceUvs.ts` (surface) and `puppetRig.ts` / `coachCrew.ts` (movement). A new node needs a look at each: an unknown name fails silently.
+- **Pose:** `crewDriver.ts` puts the first rig (`plan/crewStroke.ts`) and the jointed one (`plan/puppetRig.ts`) behind one interface. `scullPosing.ts` asks the driver.
+- **Mid-row changes:** colours and clothes go through `setAppearance`; `figure` and `look` are in the models, so the host builds a new scene (`rowerSceneKey`).
+- **A new appearance field** needs a default and a sanitiser in `rowerAppearanceService.ts`. A synced copy without it keeps this device's own choice (`storedAppearance`).
 
 The engine recolours authored GLB primitives only (`plan/crewPalette.ts`: `classifyPaintSlot`, `tintPrimitiveColors`); boat colours are decoded from sRGB to linear to match the GLB. A boat option that would need new geometry (a stripe, a two-tone hull) goes into `scripts/build_crew.py` first. The fleet keeps the authored riggers and oars and its own hull colours. The preference is stored under `virtualrow:appearance:v2` (a v1 choice is lifted on first read) and syncs across devices through the Worker for signed-in athletes ([docs/d1.md](docs/d1.md)).
 
@@ -225,7 +235,14 @@ See §6 for the full gate and its escape hatches.
 
 **Naming is the design.** A well-named function doesn't need a comment. Name functions for what they return or what effect they have. Name variables for what they hold. Name types for what they represent. If you can't name it clearly, the abstraction is wrong.
 
-**Small functions, each doing one thing.** A function should be short enough to hold in your head. If it needs a section comment, it needs extraction. Prefer pure functions — given the same input, same output, no side effects.
+**Small functions, each doing one thing.** A function should be short enough to hold in your head. If it needs a section comment, it needs extraction. Prefer pure functions — given the same input, same output, no side effects. Concretely (see the [`small-functions`](.claude/skills/small-functions/SKILL.md) skill):
+
+- **Aim for under 30 lines; 60 is the hard limit.** `scripts/function-length-ratchet.mjs` (in `npm run verify`, pre-push and the unit suite) fails a new function over 60 lines and a listed one that grew. The functions already over it are in `ratchet/function-length.json`, which may only shrink; after splitting one, `npm run ratchet:functions -- --write` lowers or drops its entry. Never add an entry.
+- **Compose, don't nest.** A long function becomes a short one that names its steps (`readLines → validateHeader → validateStructure → buildPlan`), each step a function of its inputs. Lift closures that capture nothing mutable to module level; pass a small context object (`DetectionContext`, `LineSearch`) rather than closing over a dozen locals.
+- **Pure core, thin shell.** Rules (judging a target, parsing a frame, building an enrichment) go in pure functions — in `src/lib/domain/` when they are framework-free domain rules — and the adapter or class keeps only I/O, state and ordering. A pure function is tested with plain inputs and `fast-check` laws, no mocks.
+- **Tables over branches.** When a function is a list of `if (type === …)` or `copy(field)` lines, make it a lookup table or a field table (`pm5MessageMap.ts`, `ftmsBluetoothService.ts`).
+- **One question per function.** A function either answers a question (returns a value) or does one thing (changes state); a helper that does both is two helpers.
+- **Refactor under a pinned test.** No behaviour change without a test proving it: before splitting a function, commit a characterisation test that pins its current output over a seeded or recorded corpus (`*Characterisation.test.ts` + snapshot; round non-integers with `toPrecision(6)` and digest big outputs so Node 22 and 24 agree), then refactor with that snapshot unchanged.
 
 **Fluent chains over imperative steps.** Prefer `coordinates.filter(isValid).map(toLatLng)` over a for-loop with conditionals and a push. Let the data flow read like a sentence.
 
@@ -247,7 +264,7 @@ See §6 for the full gate and its escape hatches.
 
 - **New view-level state belongs in a route's `+page.svelte` or a co-located `.svelte.ts` rune module.** Keep cross-view state in the `Services` DI aggregate or in context set at the root layout, not scattered through components.
 
-- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js` or `src/lib/adapters/ftmsBluetoothService.ts`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
+- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js`, `src/lib/adapters/ftmsBluetoothService.ts` or (SmartRow) `src/lib/vendor/rowing-bridge.js`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
 
 - **Coordinate order is [lng, lat] in GeoJSON** (RFC 7946) and `{ lat, lng }` in internal `Coordinate` types. Never mix them. Exporters must flip; importers must flip back.
 
@@ -274,6 +291,7 @@ See §6 for the full gate and its escape hatches.
 - Commit message: imperative mood, describes what the change does and why. No "fix stuff" or "updates".
 - Tests and implementation in the same commit when they're part of the same logical change.
 - Reference issue numbers in commit messages when the change closes or advances an issue.
+- No personal data in commits, issues or PRs: no real names (first names included), emails, home-directory paths, device host names or a real person's health data. Write roles ("the maintainer", "a rower") and record decisions as "D3 decided (date): option B". The [`no-personal-data`](.claude/skills/no-personal-data/SKILL.md) skill has the full list and a pre-push check.
 
 ### 6. Verification gates
 
@@ -282,7 +300,7 @@ Three gates run the same checks at widening scope. Each one is the previous one 
 | Gate | Runs | Roughly |
 |---|---|---|
 | `pre-commit` (`.githooks/pre-commit`) | TDD guard → ESLint on staged files → `tsc --noEmit` → `vitest related` for the staged files | seconds |
-| `pre-push` (`.githooks/pre-push`) | `npm run lint` → `npm run build` → `npm run coverage` (full suite + thresholds) | ~2 minutes |
+| `pre-push` (`.githooks/pre-push`) | `npm run lint` → strict, lint-allowlist and small-functions ratchets → `npm run build` → `npm run coverage` (full suite + thresholds) | ~5 minutes |
 | CI (`.github/workflows/next-branch-ci.yml`, "CI (Svelte + WebGPU)") | preflight, scaffold smoke, Playwright E2E shards (Linux SwiftShader + Windows + macOS), plus the self-hosted GPU-runner engine smokes and the labelled visual-baseline job | minutes |
 
 **Installation is automatic.** `npm install` runs `prepare` → `scripts/install-hooks.mjs`, which sets `core.hooksPath` to `.githooks`. Wire an existing clone up by hand with `npm run hooks:install`. The hooks are version-controlled, so a change to the gate arrives with a `git pull` rather than a wiki page nobody reads.
@@ -324,7 +342,7 @@ Reaching for the last two is a judgement call you should be able to defend in re
 
 A real-GPU Playwright run on `linux-nvidia-gpu-runner` (Tesla T4) does
 NOT just work. Three independent traps turn an engine that draws
-perfectly on Dan's Windows Chrome into blank PNGs on CI. If a new
+perfectly on the maintainer's Windows Chrome into blank PNGs on CI. If a new
 workflow needs to produce PNGs from the WebGPU engine, clear all three.
 
 **Trap 1 — `playwright install chromium` ships `chromium_headless_shell`.**

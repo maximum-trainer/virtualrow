@@ -5,7 +5,7 @@
  *
  * For each end of a span this plans, from real data where OSM has it
  * (`BridgeApproach`, `bridgeApproaches.ts`) and road-design rules where it
- * does not (D2, Dan 2026-12-12: real gradients):
+ * does not (D2, the maintainer 2026-12-12: real gradients):
  *
  * - an abutment where the span lands, with the deck carried over it;
  * - a ramp off it along the mapped approach's bearing (or straight on along
@@ -29,6 +29,8 @@ import type { ApproachKind, BridgeApproach, RampCarriage } from '../utils/bridge
 import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { spanAxisWorld, type BridgeSpanProfile } from './bridgeSpan';
+import { regionalTreeIds, type TreeClimate } from './treeClimate';
+import { BUILT_IN_FOOTPRINT_LOOKUP, type FootprintLookup } from './sceneryFootprints';
 
 /**
  * `ramp-turf` — the embankment wedge (`c26`) is authored in the kit's
@@ -45,6 +47,23 @@ export const RAMP_TURF_GAIN: readonly [number, number, number] = [
   KIT_GRASS[1]! / KIT_ALGAE[1]!,
   KIT_GRASS[2]! / KIT_ALGAE[2]!,
 ];
+
+/**
+ * The turf gain, on the algae-green vertices alone (within 3 % a channel):
+ * under `kit-bridge-detail` the embankment's end is a stone wing wall,
+ * which keeps its authored colour.
+ */
+export const regrassColours = (colors: Float32Array): Float32Array => {
+  const out = new Float32Array(colors);
+  const near = (v: number, k: number) => Math.abs(v - k) <= 0.03 * k;
+  for (let i = 0; i + 3 < colors.length; i += 4) {
+    if (!near(colors[i]!, KIT_ALGAE[0]!) || !near(colors[i + 1]!, KIT_ALGAE[1]!) || !near(colors[i + 2]!, KIT_ALGAE[2]!)) continue;
+    out[i] = colors[i]! * RAMP_TURF_GAIN[0];
+    out[i + 1] = colors[i + 1]! * RAMP_TURF_GAIN[1];
+    out[i + 2] = colors[i + 2]! * RAMP_TURF_GAIN[2];
+  }
+  return out;
+};
 
 /** Design gradients (rise over run) by what the deck carries. */
 export const RAMP_GRADIENT: Readonly<Record<RampCarriage, number>> = {
@@ -175,6 +194,8 @@ export interface RampWorld {
   };
   /** True when the point is on any of the course's water. */
   onWater: (x: number, z: number) => boolean;
+  /** `terrain-heightmap` — the drawn ground's height; omitted, the bank's relief and then flat land. */
+  landAt?: ((x: number, z: number) => number) | undefined;
 }
 
 export const rampGradientFor = (carriage: RampCarriage): number => RAMP_GRADIENT[carriage];
@@ -277,9 +298,12 @@ const planEnd = (input: EndPlanInput): RampPlan => {
     halfWidth: number,
     base: number,
   ): RampPlan => {
+    // Topped under the deck slab: flush with the road, its coping fights the
+    // asphalt for depth and flickers through it.
+    const top = H - deck.slab;
     pieces.push({
-      id: RAMP_ABUTMENT_MODEL, role: 'abutment', position: [ax, H, az], rotationY: axisRot,
-      scaleX: ABUTMENT_DEPTH_METRES / PIECE_LENGTH, scaleY: Math.max(0.01, (H - base) / UNIT_HEIGHT),
+      id: RAMP_ABUTMENT_MODEL, role: 'abutment', position: [ax, top, az], rotationY: axisRot,
+      scaleX: ABUTMENT_DEPTH_METRES / PIECE_LENGTH, scaleY: Math.max(0.01, (top - base) / UNIT_HEIGHT),
       scaleZ: (W * 1.02) / PIECE_LENGTH, shear: 0,
     });
     const from = -ABUTMENT_DEPTH_METRES;
@@ -347,7 +371,10 @@ const planEnd = (input: EndPlanInput): RampPlan => {
   let halfWidth = W / 2 + 1;
   const kind: ApproachKind = kindWanted === 'viaduct' ? 'viaduct' : 'embankment';
   if (kind === 'viaduct') {
-    for (let s = PIER_SPACING_METRES / 2; s < length; s += PIER_SPACING_METRES) {
+    // Half a spacing as `0.5 *`, not `/ 2`: the minifier may name the constant
+    // `of`, and Vite's import scanner (es-module-lexer 1.7) reads `of/2;…/` in a
+    // `for (let s = of/2; …)` head as a regex and fails the build (2026-12-22).
+    for (let s = 0.5 * PIER_SPACING_METRES; s < length; s += PIER_SPACING_METRES) {
       const [px, pz] = at(s);
       const top = H - gradient * s - deck.slab;
       const g = groundAt(px, pz);
@@ -388,6 +415,31 @@ const planEnd = (input: EndPlanInput): RampPlan => {
 };
 
 /**
+ * How wide the bridge is across its span axis, and where its deck's
+ * centreline runs from the model origin (world metres), from the kit
+ * footprint. Null without one: the ramp keeps its kit width.
+ */
+const deckAcross = (
+  span: RampSpan,
+  profile: BridgeSpanProfile,
+  footprints: FootprintLookup,
+): { width: number; lateral: [number, number] } | null => {
+  const fp = footprints(span.id);
+  if (!fp) return null;
+  const c = Math.cos(span.rotationY);
+  const s = Math.sin(span.rotationY);
+  // rotY maps model +X to (cos, -sin) and model +Z to (sin, cos).
+  const [extent, centre, dir]: [number, number, [number, number]] = profile.axis === 'z'
+    ? [fp.extentX, fp.centreX, [c, -s]]
+    : [fp.extentZ, fp.centreZ, [s, c]];
+  if (!(extent > MIN_DECK_METRES)) return null;
+  return {
+    width: extent * span.scale,
+    lateral: [dir[0] * centre * span.scale, dir[1] * centre * span.scale],
+  };
+};
+
+/**
  * #1323 — the approach ramps for every span, two per span (one per bank),
  * fewer where a span has no profile. `spans` defaults to the kit's
  * generated span profiles.
@@ -396,6 +448,7 @@ export const planBridgeRamps = (
   placed: readonly RampSpan[],
   world: RampWorld,
   spans: Readonly<Record<string, BridgeSpanProfile>> = BRIDGE_SPANS,
+  footprints: FootprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
 ): RampPlan[] => {
   const out: RampPlan[] = [];
   for (const span of placed) {
@@ -410,22 +463,26 @@ export const planBridgeRamps = (
     const px = -tz;
     const pz = tx;
     const carriage = span.carriage ?? carriageForModel(span.id);
-    const width = RAMP_DECK_MODEL[carriage].width * Math.min(1.25, Math.max(1, span.scale));
-    const groundAt = (x: number, z: number): number => {
+    // The ramp meets the bridge across its whole width, on the deck's own
+    // centreline: the model's footprint across the span axis, at its scale.
+    const across = deckAcross(span, profile, footprints);
+    const width = across?.width ?? RAMP_DECK_MODEL[carriage].width * Math.min(1.25, Math.max(1, span.scale));
+    const [lx, lz] = across?.lateral ?? [0, 0];
+    const groundAt = world.landAt ?? ((x: number, z: number): number => {
       const lateral = (x - frame.cx) * px + (z - frame.cz) * pz;
       const halfWidth = lateral > 0 ? frame.rightHalfWidth : frame.leftHalfWidth;
       const shore = Math.abs(lateral) - halfWidth;
       if (shore <= 0 || shore > BANK_STRIP_METRES) return 0;
       return bankReliefAt(frame.relief, shore);
-    };
+    });
     const ends: Array<{ along: number; sign: 1 | -1; deck: number }> = [
       { along: profile.start, sign: -1, deck: d0 },
       { along: profile.start + profile.length, sign: 1, deck: d1 },
     ];
     for (const e of ends) {
       const end: [number, number] = [
-        span.position[0] + ax * e.along * span.scale,
-        span.position[2] + az * e.along * span.scale,
+        span.position[0] + ax * e.along * span.scale + lx,
+        span.position[2] + az * e.along * span.scale + lz,
       ];
       const outward: [number, number] = [ax * e.sign, az * e.sign];
       const lateral = (end[0] - frame.cx) * px + (end[1] - frame.cz) * pz;
@@ -449,47 +506,10 @@ export const planBridgeRamps = (
 };
 
 /** #1323 FR6 — the ground the ramps stand on, which other scenery keeps off. */
-/**
- * `embankment-hedges` (docs/graphics-roadmap.md) — the kit embankment is one
- * green wedge stretched over up to 300 m, and from the water it read as a
- * plain slab. Real ones grow a hedgerow along their foot: shrubs on both
- * sides, about one plant every `HEDGE_SPACING_METRES` in hashed clumps
- * and gaps (an even row read as a fence of lollipops from afar), from
- * the toe (hiding its hard edge) up the lower slope. Where the foot is in
- * the water (an approach running along the bank) they climb the slope.
- */
+/** The kit shrub the embankment scrub plants (`embankment-scrub`). */
 export const HEDGE_MODEL = 'e09-alder-scrub';
-/**
- * About one plant in four is a tree: scrub is ground detail, drawn only to
- * 250 m, and a hedgerow's standard trees carry it past that (to 400 m, then
- * as their far form). Mixed as a real hedgerow's are, mostly field maple and
- * oak with some birch: one species in a row read as a planted avenue. Each
- * with its scale range, the oak's smaller since its model is taller.
- */
-const HEDGE_TREES: readonly { id: string; upTo: number; scale: readonly [number, number] }[] = [
-  { id: 'e20-field-maple', upTo: 0.4, scale: [0.5, 0.9] },
-  { id: 'e04-english-oak', upTo: 0.7, scale: [0.38, 0.68] },
-  { id: 'e06-white-birch', upTo: 1, scale: [0.45, 0.85] },
-];
-export const HEDGE_TREE_MODELS: readonly string[] = HEDGE_TREES.map((t) => t.id);
-const HEDGE_TREE_SHARE = 0.25;
-export const HEDGE_SPACING_METRES = 8;
 /** The embankment's authored half width at its crest (its 10 m top). */
 const EMBANKMENT_CREST_HALF = 5;
-/**
- * Where a shrub tries to grow, as a share of the slope up from the toe (plus
- * up to 0.2 of jitter): scrub along the foot and up the lower slope.
- */
-const HEDGE_CLIMBS: readonly number[] = [0.0, 0.3, 0.55];
-/**
- * A hedgerow grows in clumps, not as an even row: about one slot in five is
- * left empty and about three in ten grow a second plant a step along, so
- * the count (and the cost) stays near one plant a slot.
- */
-const HEDGE_GAP_SHARE = 0.22;
-const HEDGE_CLUMP_SHARE = 0.3;
-/** How far along a clump's second plant stands from its first, in metres. */
-const HEDGE_CLUMP_STEP: readonly [number, number] = [1.2, 2.4];
 
 export interface HedgePlant {
   id: string;
@@ -504,82 +524,23 @@ const hedgeHash = (a: number, b: number): number => {
   return h - Math.floor(h);
 };
 
-export const embankmentHedges = (
-  plans: readonly RampPlan[],
-  onWater: (x: number, z: number) => boolean,
-): HedgePlant[] => {
-  const out: HedgePlant[] = [];
-  for (const plan of plans) {
-    for (const piece of plan.pieces) {
-      if (piece.role !== 'embankment') continue;
-      const ux = Math.cos(piece.rotationY);
-      const uz = -Math.sin(piece.rotationY);
-      const length = PIECE_LENGTH * piece.scaleX;
-      const toe = EMBANKMENT_TOE_HALF * piece.scaleZ;
-      const ground = piece.position[1] - UNIT_HEIGHT * piece.scaleY;
-      const crest = EMBANKMENT_CREST_HALF * piece.scaleZ;
-      const count = Math.floor(length / HEDGE_SPACING_METRES);
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < count; i += 1) {
-          const seed = hedgeHash(piece.position[0] + i * 1.7, piece.position[2] + side * 3.1);
-          const slot = hedgeHash(seed * 3.9, i - side);
-          if (slot < HEDGE_GAP_SHARE) continue;
-          const first = -length / 2 + (i + 0.5) * (length / count) + (seed - 0.5) * 0.4 * HEDGE_SPACING_METRES;
-          const step = HEDGE_CLUMP_STEP[0] + (HEDGE_CLUMP_STEP[1] - HEDGE_CLUMP_STEP[0]) * hedgeHash(seed, i * 2.3);
-          const clump = slot > 1 - HEDGE_CLUMP_SHARE ? [first, first + step] : [first];
-          clump.forEach((along, k) => {
-            if (Math.abs(along) > length / 2) return;
-            const s = k === 0 ? seed : hedgeHash(seed * 5.1, i + 0.5);
-            // From just past the toe up the lower slope; where that is in the
-            // water (an approach running along the bank), further up. The
-            // wedge falls from the bridge end (`along` -length / 2) to its
-            // foot, where it ends in a point: each batter is one plane, so
-            // the toe closes in to the crest and the slope's height shrinks
-            // with `down`. A plant placed by the bridge end's section hung
-            // metres above the slope down the ramp.
-            const down = Math.min(1, Math.max(0, along / length + 0.5));
-            const toeHere = toe - down * (toe - crest);
-            let placed: [number, number, number] | null = null;
-            for (const climb of HEDGE_CLIMBS) {
-              const up = climb + 0.2 * hedgeHash(s, i);
-              const across = side * (toeHere - up * (toeHere - crest));
-              const x = piece.position[0] + ux * along - uz * across;
-              const z = piece.position[2] + uz * along + ux * across;
-              if (onWater(x, z)) continue;
-              placed = [x, ground + up * (1 - down) * (piece.position[1] - ground), z];
-              break;
-            }
-            if (!placed) return;
-            const size = hedgeHash(i, s);
-            const tree = hedgeHash(s * 7.3, i + side) < HEDGE_TREE_SHARE
-              ? HEDGE_TREES.find((t) => hedgeHash(s * 2.9, i - side) < t.upTo)
-              : undefined;
-            out.push({
-              id: tree ? tree.id : HEDGE_MODEL,
-              position: placed,
-              rotationY: s * 2 * Math.PI,
-              scale: tree ? tree.scale[0] + (tree.scale[1] - tree.scale[0]) * size : 0.6 + 0.6 * size,
-            });
-          });
-        }
-      }
-    }
-  }
-  return out;
-};
 
 /**
- * `embankment-scrub` (docs/graphics-roadmap.md) — the hedgerow keeps to the
- * foot and the lower slope, so by the bridge, where the wedge stands tallest,
- * its upper slope stayed one plain green face: from the water it read as a
- * wall either side of the abutments (chase-bridge-dusk, phone-chase-low).
- * Bridge-end batters are scrubbed over to the top. This grows two rows of
- * scrub, on the mid slope and the upper slope up to the crest's road (the
- * hedgerow keeps to the toe unless its foot is wet), over the half of each
- * wedge by the bridge; a birch now and then.
+ * `embankment-scrub` (docs/graphics-roadmap.md) — the kit embankment is one
+ * green wedge, and by the bridge, where it stands tallest, its slope read
+ * from the water as a plain wall either side of the abutments
+ * (chase-bridge-dusk, phone-chase-low). Bridge-end batters are scrubbed over
+ * to the top: two rows of scrub, on the mid slope and the upper slope up to
+ * the crest's road, over the half of each wedge by the bridge; a birch now
+ * and then. (A hedgerow along the foot, `embankment-hedges`, barely showed
+ * and was removed on 2026-12-25.)
  */
 export const SCRUB_MODELS: readonly string[] = [HEDGE_MODEL, 'e06-white-birch'];
-export const SCRUB_SPACING_METRES = 5;
+// 8 m, the plants a third larger (was 5 m): the ~300 plants by a far bridge
+// were 240k triangles of LOD1 for a band of texture (docs/graphics-roadmap.md, es).
+export const SCRUB_SPACING_METRES = 8;
+/** How much larger each plant stands at the wider spacing, so the slope stays covered. */
+export const SCRUB_GROW = 1.3;
 /** Where each row grows, as a share of the slope up from the toe, plus up to SCRUB_JITTER. */
 const SCRUB_ROWS: readonly number[] = [0.3, 0.62];
 const SCRUB_JITTER = 0.3;
@@ -588,9 +549,29 @@ const SCRUB_CREST_CLEAR_M = 0.6;
 const SCRUB_GAP_SHARE = 0.2;
 const SCRUB_TREE_SHARE = 0.15;
 
+/** The scrub's kin for `regional-hedgerows`: where a region has its own oak, its trees replace the birch. */
+const SCRUB_KIN = 'e04-english-oak';
+/**
+ * `regional-hedgerows` — the scrub's tree as `climate` grows it. Where the
+ * region keeps the English oak as its own (its first swap), the birch stays;
+ * elsewhere one of the region's swaps for the oak (olive and stone pine, red
+ * gum, live oak, ...), picked by `pick` in [0, 1). The birch itself has a
+ * swap only in the tropics.
+ */
+const scrubTree = (climate: TreeClimate | undefined, pick: number): { id: string; native: boolean } => {
+  const birch = SCRUB_MODELS[1]!;
+  if (!climate) return { id: birch, native: true };
+  const own = regionalTreeIds([birch], climate);
+  if (own[0] !== birch) return { id: own[Math.min(own.length - 1, Math.floor(pick * own.length))] ?? birch, native: false };
+  const local = regionalTreeIds([SCRUB_KIN], climate);
+  if (local[0] === SCRUB_KIN) return { id: birch, native: true };
+  return { id: local[Math.min(local.length - 1, Math.floor(pick * local.length))] ?? birch, native: false };
+};
+
 export const embankmentScrub = (
   plans: readonly RampPlan[],
   onWater: (x: number, z: number) => boolean,
+  climate?: TreeClimate,
 ): HedgePlant[] => {
   const out: HedgePlant[] = [];
   for (const plan of plans) {
@@ -620,15 +601,17 @@ export const embankmentScrub = (
           const z = piece.position[2] + uz * along + ux * across;
           if (onWater(x, z)) continue;
           // Each batter is one plane through the crest at the bridge end, its
-          // toe there and the wedge's foot (see embankmentHedges).
+          // toe there and the wedge's foot.
           const t = Math.min(1, Math.max(0, 1 - down - off / (toe - crest)));
           const size = hedgeHash(i, s);
-          const birch = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          const isTree = hedgeHash(s * 6.1, i - side) < SCRUB_TREE_SHARE;
+          const tree = isTree ? scrubTree(climate, hedgeHash(s * 4.7, i + 2 * side)) : null;
           out.push({
-            id: birch ? SCRUB_MODELS[1]! : SCRUB_MODELS[0]!,
+            id: tree ? tree.id : SCRUB_MODELS[0]!,
             position: [x, ground + t * (top - ground), z],
             rotationY: s * 2 * Math.PI,
-            scale: birch ? 0.45 + 0.4 * size : 0.9 + 0.5 * size,
+            // A regional tree stands at the hedgerow oak's scale: its models are taller than the birch.
+            scale: SCRUB_GROW * (tree ? (tree.native ? 0.45 + 0.4 * size : 0.38 + 0.3 * size) : 0.9 + 0.5 * size),
           });
         }
       }

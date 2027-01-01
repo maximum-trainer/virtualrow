@@ -14,7 +14,7 @@
   come from context (the auth and services contexts).
 -->
 <script lang="ts">
-  import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
+  import type { GeometrySource, WorkoutSession } from '../types/index';
   import { Effect, Either } from 'effect';
   import { runEither } from '../entry/runEffect';
   import { getAuth } from './authContext';
@@ -28,10 +28,10 @@
   import RaceSummaryBlock from './RaceSummaryBlock.svelte';
   import type { RaceRowRecord } from './raceRowSummary';
   import GhostVerdict from './GhostVerdict.svelte';
-  import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
+  import type { PartnerPushPreference } from '../adapters/partnerLinkStore';
   import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
   import type { C2AuthService } from '../adapters/c2AuthService';
-  import { sharedC2Auth } from './sharedC2';
+  import { sharedC2Auth, sharedC2PushPreference } from './sharedC2';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
   import {
     onSaveFailure as defaultOnSaveFailure,
@@ -40,11 +40,19 @@
   } from '../adapters/localStorageWorkoutStore';
   import { crashReporterService } from '../adapters/crashReporterService';
   import { onDestroy, onMount } from 'svelte';
-  import { stravaPushPreferenceStore, type StravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
   import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../adapters/stravaPushService';
   import { stravaDescription, type SessionMediaClient } from '../adapters/sessionMediaClient';
   import { rowScreenshotFor } from './rowScreenshot';
-  import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
+  import { roundedMean } from '../domain/rowSoFar';
+  import {
+    sharedSessionMedia,
+    sharedStravaAuth,
+    sharedStravaPush,
+    sharedStravaPushPreference,
+    syncSharedStravaPushPreference,
+  } from './sharedStrava';
+  import RouteOfTheWeekPost from './RouteOfTheWeekPost.svelte';
+  import { RouteOfTheWeekService } from '../adapters/routeOfTheWeekService';
   import './SessionSummary.css';
 
   interface Props {
@@ -89,14 +97,23 @@
     race?: RaceRowRecord | null;
     /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
     onFullResults?: ((raceId: string) => void) | undefined;
+    /**
+     * #1654 — the rownative course id of the route rowed (null otherwise), so a
+     * row on this week's Route of the week can be posted to its leaderboard.
+     */
+    routeOfTheWeekCourseId?: string | null;
+    /** #1654 FR5 — the graphics tier the row ran at, stored with the entry. */
+    graphicsTier?: string | null;
+    /** #1654 — the Worker client; tests pass a stub. */
+    routeOfTheWeek?: Pick<RouteOfTheWeekService, 'available' | 'current' | 'post'>;
     /** Injected in tests to stub the Concept2 preference. */
-    c2Preference?: C2PushPreferenceStore;
+    c2Preference?: Pick<PartnerPushPreference, 'isEnabled'>;
     /** Injected in tests to stub the Concept2 auth service. */
     c2Auth?: C2AuthService;
     /** Injected in tests to stub the Concept2 push. */
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
     /** #417 — the yes/no "post my rows to Strava" setting. Tests pass a fresh store. */
-    stravaPreference?: Pick<StravaPushPreferenceStore, 'isEnabled'>;
+    stravaPreference?: Pick<PartnerPushPreference, 'isEnabled'>;
     /** #417 — pull the setting from the athlete's other devices before deciding. */
     syncStravaPreference?: () => Promise<void>;
     /** #417 — the Strava link the upload authenticates with. */
@@ -145,11 +162,14 @@
     laps = null,
     race = null,
     onFullResults,
-    c2Preference = c2PushPreferenceStore,
+    routeOfTheWeekCourseId = null,
+    graphicsTier = null,
+    routeOfTheWeek,
+    c2Preference = sharedC2PushPreference,
     c2Auth = sharedC2Auth(),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
-    stravaPreference = stravaPushPreferenceStore,
-    syncStravaPreference = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
+    stravaPreference = sharedStravaPushPreference,
+    syncStravaPreference = syncSharedStravaPushPreference,
     stravaAuth = sharedStravaAuth(),
     stravaPush = sharedStravaPush(),
     screenshotFor = rowScreenshotFor,
@@ -188,15 +208,6 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
-  function averageOf(
-    samples: ActivitySample[],
-    pick: (sample: ActivitySample) => number | undefined,
-  ): number | null {
-    const values = samples.map(pick).filter((value): value is number => value !== undefined);
-    if (values.length === 0) return null;
-    return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
-  }
-
   /** The FIT bytes for this row. Encoder is dynamically imported so it stays out of the main chunk. */
   async function encode(s: WorkoutSession): Promise<Uint8Array> {
     const { encodeSession } = await import('../adapters/fitEncoderService');
@@ -204,14 +215,22 @@
   }
 
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
+  // svelte-ignore state_referenced_locally
+  const rotwService = routeOfTheWeek ?? new RouteOfTheWeekService({ getAccessToken: () => authService.getAccessToken() });
   const hasSamples = $derived(session.samples.length > 0);
-  const averagePower = $derived(averageOf(session.samples, (s) => s.power));
+  // #1608 AC1 — the pause card reads the same helper.
+  const averagePower = $derived(roundedMean(session.samples, (s) => s.power));
   // #1139 FR4 — a structured workout with rests reports work averages over
   // the active laps only, and the rest apart from them.
   const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));
   const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
+  // The user's request (2026-12-30): a finished signed-in row goes to intervals.icu,
+  // the Concept2 Logbook and Strava on its own, as soon as the summary shows,
+  // with no Save button. Each push runs on its own: one failing never stops
+  // another, and closing the summary (Done, Escape, backdrop) does not cancel
+  // them, since they are plain promises that outlive the component.
   async function handleSave() {
     if (!canUpload || !hasSamples || save.phase === 'saving') return;
     save = { phase: 'saving' };
@@ -234,12 +253,16 @@
       wasAlreadySaved: uploaded.status === 'already-uploaded',
     };
     onSaved?.(uploaded.activityId);
+  }
 
-    // Phase 5 — chain the Logbook push onto a successful save when the
-    // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
-    // Guest and demo rows are already ruled out by `canUpload` above.
-    // A new tab has no link in sessionStorage yet: recover it from D1 first.
-    if (c2Preference.isEnabled() && (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null)) {
+  /**
+   * The Logbook push, when the athlete has opted in and the Concept2 account
+   * is linked (#999 D5(a)). No longer waits on the intervals.icu save. A new
+   * tab has no link in sessionStorage yet: recover it from D1 first.
+   */
+  async function maybePushToC2(): Promise<void> {
+    if (!c2Preference.isEnabled()) return;
+    if (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null) {
       await pushToC2();
     }
   }
@@ -288,11 +311,22 @@
     }
   }
 
+  // The user (2026-12-30): no linked account, no upload. Check the link before
+  // encoding or sending the finish screenshot anywhere.
+  async function maybePushToStrava(): Promise<void> {
+    if (!stravaPreference.isEnabled()) return;
+    const token = await Effect.runPromise(stravaAuth.getFreshAccessToken()).catch(() => null);
+    if (token === null) return;
+    await pushToStrava();
+  }
+
   onMount(() => {
     if (!canUpload || !hasSamples) return;
+    void handleSave();
+    void maybePushToC2();
     void syncStravaPreference()
       .catch(() => undefined)
-      .then(() => (stravaPreference.isEnabled() ? pushToStrava() : undefined));
+      .then(() => maybePushToStrava());
   });
 
   async function handleDownload() {
@@ -425,6 +459,16 @@
       </p>
     {/if}
 
+    <RouteOfTheWeekPost
+      service={rotwService}
+      {session}
+      courseId={routeOfTheWeekCourseId}
+      isDemo={isDemo ?? false}
+      signedIn={auth.isAuthenticated && !session.isGuest}
+      defaultName={auth.user?.name ?? ''}
+      tier={graphicsTier}
+    />
+
     <RowBreakdown {session} {personalBest} />
 
     {#if storageFailure}
@@ -460,8 +504,13 @@
       </div>
     {/if}
 
-    {#if save.phase === 'error'}
-      <p class="session-summary-error" role="alert">{save.message}</p>
+    {#if save.phase === 'saving'}
+      <p class="session-summary-saved" data-testid="session-summary-intervals-saving">Saving to intervals.icu…</p>
+    {:else if save.phase === 'error'}
+      <p class="session-summary-error" role="alert">
+        {save.message}
+        <button type="button" class="btn-session-retry" data-testid="session-summary-intervals-retry" onclick={handleSave}>Retry</button>
+      </p>
     {/if}
 
     {#if isSaved && save.phase === 'saved'}
@@ -506,23 +555,7 @@
       </p>
     {/if}
 
-    {#if !isSaved && canUpload}
-      <p class="session-summary-unsaved">
-        This row has not been saved to intervals.icu. Dismissing it now loses it.
-      </p>
-    {/if}
-
     <div class="session-summary-actions">
-      {#if canUpload && !isSaved}
-        <button
-          class="btn btn-session-save"
-          onclick={handleSave}
-          disabled={!hasSamples || save.phase === 'saving'}
-          type="button"
-        >
-          {save.phase === 'saving' ? 'Saving…' : '☁ Save to intervals.icu'}
-        </button>
-      {/if}
       <div class="session-summary-secondary">
         <button class="btn btn-session-download" onclick={handleDownload} type="button">
           ⤓ Download .fit

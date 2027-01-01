@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Every tier has to keep drawing, not just start drawing.
@@ -67,7 +68,8 @@ async function rowAt(page: Page, mode: 'basic' | 'medium' | 'extra-high') {
   await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
   await page.goto('./');
 
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await openDevices(page);
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -77,6 +79,7 @@ async function rowAt(page: Page, mode: 'basic' | 'medium' | 'extra-high') {
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
   await page.evaluate(() => {
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click();

@@ -42,8 +42,8 @@ describe('landscape catalogue (#1327)', () => {
   });
 
   it('FR3: a course that left the catalogue loses its bundle and chunks, nothing else does', () => {
-    const files = ['1.json', '3.json', '3.c0.json', '3.c1.json', '31.json', 'index.json', 'README.md'];
-    expect(prunableFiles(files, ['1', '31'])).toEqual(['3.json', '3.c0.json', '3.c1.json']);
+    const files = ['1.json', '1.terrain.json', '3.json', '3.c0.json', '3.c1.json', '3.terrain.json', '31.json', 'index.json', 'README.md'];
+    expect(prunableFiles(files, ['1', '31'])).toEqual(['3.json', '3.c0.json', '3.c1.json', '3.terrain.json']);
   });
 
   it('FR2/FR3: the workflow re-bakes on a catalogue change on main and prunes at publish', () => {
@@ -54,7 +54,7 @@ describe('landscape catalogue (#1327)', () => {
     expect(yml).toContain('--prune');
   });
 
-  describe('daily refresh order (Dan 12-13)', () => {
+  describe('daily refresh order (maintainer 12-13)', () => {
     const now = Date.parse('2026-12-13T00:00:00Z');
     const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
 
@@ -101,6 +101,29 @@ describe('landscape catalogue (#1327)', () => {
         { id: 'old', reason: 'stale' },
       ]);
       expect(plan.omitted).toEqual({ ok: 'unchanged' });
+    });
+
+    it('re-bakes a bundle the buildings-only trim packed, before the stale ones', () => {
+      // Before the farthest-of-anything trim (2026-12-21), an over-budget file lost only buildings:
+      // Hamburg's tagged street trees filled the budget and all 10,769 buildings went. Such an index
+      // entry counts trimmed buildings and no trimmed scenery.
+      const plan = refreshPlan({
+        catalogue: ['hollow', 'packed', 'whole', 'old'],
+        published: {
+          hollow: { bakedAt: daysAgo(16), sourceSha: 'a', trimmed: { buildings: 10769 } },
+          packed: { bakedAt: daysAgo(5), sourceSha: 'b', trimmed: { buildings: 8882, scenery: 15000 } },
+          whole: { bakedAt: daysAgo(16), sourceSha: 'c' },
+          old: { bakedAt: daysAgo(REFRESH_STALE_DAYS + 1), sourceSha: 'd' },
+        },
+        known: ['hollow', 'packed', 'whole', 'old'],
+        sourceShas: { hollow: 'a', packed: 'b', whole: 'c', old: 'd' },
+        now,
+      });
+      expect(plan.order).toEqual([
+        { id: 'hollow', reason: 'trimmed' },
+        { id: 'old', reason: 'stale' },
+      ]);
+      expect(plan.omitted).toEqual({ packed: 'unchanged', whole: 'unchanged' });
     });
 
     it('counts every course with no bundle as unpublished when no earlier index says what was known', () => {

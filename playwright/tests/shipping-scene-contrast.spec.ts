@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * Issue #433 — the intensities in `themeConfig.ts` were fit against the
@@ -70,7 +71,8 @@ async function rowAndClassifyShipping(page: Page, tier: Tier, preset: Preset) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./');
 
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await openDevices(page);
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -80,6 +82,7 @@ async function rowAndClassifyShipping(page: Page, tier: Tier, preset: Preset) {
     (hr?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
   });
   await waitForDeviceConnected(page, 'Heart Rate Monitor');
+  await closeDevices(page);
   await page.evaluate(() =>
     (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click(),
   );

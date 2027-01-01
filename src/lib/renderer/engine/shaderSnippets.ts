@@ -151,6 +151,9 @@ fn sampleShadowKernel(worldPos: vec3<f32>, viewSpaceZ: f32, taps: i32) -> f32 {
 }
 `;
 
+/** Hills drawn further than the ground's haze start and finish dissolving at these shares of their reach. */
+export const LAND_HAZE_SHARE = [0.45, 0.97] as const;
+
 /**
  * `horizonAlpha(distance) -> f32`: 1 near the camera, falling to 0 as the
  * land and water dissolve into whatever was drawn behind them (sky, sun,
@@ -173,6 +176,13 @@ fn horizonAlpha(dist: f32) -> f32 {
   // distance keeps its colour.
   return 1.0 - h * h;
 }
+// \`terrain-heightmap\` — the same for land and what stands on it, where a
+// high-relief course's hills reach further (\`frame.fog.z\`, metres; 0: they do not).
+fn landAlpha(dist: f32, reach: f32) -> f32 {
+  if (reach <= HAZE_END_M) { return horizonAlpha(dist); }
+  let h = smoothstep(reach * ${LAND_HAZE_SHARE[0]}, reach * ${LAND_HAZE_SHARE[1]}, dist);
+  return 1.0 - h * h;
+}
 `;
 
 /**
@@ -184,6 +194,24 @@ fn horizonAlpha(dist: f32) -> f32 {
  * - `skyZenithColour()`: day zenith, darkening as the sun sets.
  * - `skyColourToward(dir)`: the gradient seen along a world direction.
  */
+type Rgb = readonly [number, number, number];
+const LUMA: Rgb = [0.2126, 0.7152, 0.0722];
+const lumOf = (c: Rgb): number => c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
+
+/** CPU mirror of `skyChromaMix` in {@link SKY_COLOUR_WGSL} (`sky-chroma`). */
+export const skyChromaMix = (a: Rgb, b: Rgb, k: number): [number, number, number] => {
+  const la = lumOf(a);
+  const lb = lumOf(b);
+  const ca = a.map((v) => v - la);
+  const cb = b.map((v) => v - lb);
+  const c = ca.map((v, i) => v + (cb[i]! - v) * k);
+  const want = Math.hypot(...ca) + (Math.hypot(...cb) - Math.hypot(...ca)) * k;
+  const have = Math.hypot(...c);
+  const scale = want > 1e-6 ? want / Math.max(have, want * 0.25) : 1;
+  const l = la + (lb - la) * k;
+  return [Math.max(l + c[0]! * scale, 0), Math.max(l + c[1]! * scale, 0), Math.max(l + c[2]! * scale, 0)];
+};
+
 export const SKY_COLOUR_WGSL = /* wgsl */ `
 fn skyHorizonColour(warmShare: f32) -> vec3<f32> {
   let s = normalize(frame.sunDir);
@@ -200,7 +228,27 @@ fn skyColourToward(dir: vec3<f32>) -> vec3<f32> {
   let sunAz = normalize(vec2<f32>(s.x, s.z) + vec2<f32>(1e-5, 0.0));
   let az = normalize(dir.xz + vec2<f32>(1e-5, 0.0));
   let warmShare = clamp(dot(sunAz, az) * 0.5 + 0.5, 0.0, 1.0);
-  return mix(skyHorizonColour(warmShare), skyZenithColour(), sqrt(clamp(dir.y, 0.0, 1.0)));
+  let k = sqrt(clamp(dir.y, 0.0, 1.0));
+  if (lighting.mist.w > 0.5) {
+    return skyChromaMix(skyHorizonColour(warmShare), skyZenithColour(), k);
+  }
+  return mix(skyHorizonColour(warmShare), skyZenithColour(), k);
+}
+
+// \`sky-chroma\` (lighting.mist.w) — a warm horizon and a blue zenith are
+// nearly opposite hues, so a straight mix cancels their colour to grey
+// part-way up. Mix the brightness and the colour apart, and keep the
+// colour's strength at the two ends' own blend (amplified at most 4×, so
+// the hand-over where the hue turns stays soft).
+fn skyChromaMix(a: vec3<f32>, b: vec3<f32>, k: f32) -> vec3<f32> {
+  let w = vec3<f32>(0.2126, 0.7152, 0.0722);
+  let la = dot(a, w);
+  let lb = dot(b, w);
+  let c = mix(a - vec3<f32>(la), b - vec3<f32>(lb), k);
+  let want = mix(length(a - vec3<f32>(la)), length(b - vec3<f32>(lb)), k);
+  let have = length(c);
+  let scale = select(1.0, want / max(have, want * 0.25), want > 1e-6);
+  return max(vec3<f32>(mix(la, lb, k)) + c * scale, vec3<f32>(0.0));
 }
 `;
 
@@ -446,8 +494,11 @@ const KIT_GRASS_DRY_TINT = vec3<f32>(1.35, 1.08, 0.62);
 const KIT_GRASS_DRY_SHARE = 0.65;
 const KIT_GRASS_SATURATION = 0.7;
 
-fn kitGrassHash(p: vec2<f32>) -> f32 {
-  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+// Wrapped by a period centred on the origin (plan/hashWrap.ts): a 1.8 m
+// clump cell kilometres out would hand the sine an argument of millions.
+fn kitGrassHash(c: vec2<f32>) -> f32 {
+  let w = c - 578.0 * round(c / 578.0);
+  return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 fn kitGrassNoise(p: vec2<f32>) -> f32 {

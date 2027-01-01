@@ -1,0 +1,184 @@
+id: 5k-beginner
+name: First 5k
+distance: 5k
+level: beginner
+weeks: 8
+sessions-per-week: 3
+description: Three sessions a week to row a continuous 5k with an even pace.
+
+# Week 1
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 20m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 2
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 20m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 3
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 25m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 35m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 4
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 20m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 30m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 5
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 25m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 40m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 6
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 25m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 40m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 7
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 15m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 25m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+
+# Week 8
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 10m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Rate pyramid
+- 10m warmup @18-20spm Z1 pace +25
+- 4m work @20spm Z2 pace +14
+- 3m work @22spm Z3 pace +10
+- 2m work @24spm Z3 pace +6
+- 1m work @26spm Z4 pace +2
+- 2m rest @18spm Z1
+- 1m work @26spm Z4 pace +2
+- 2m work @24spm Z3 pace +6
+- 3m work @22spm Z3 pace +10
+- 4m work @20spm Z2 pace +14
+- 5m cooldown @18spm Z1
+## Session 3: 5k row
+- 15m warmup @18-20spm Z1 pace +25
+- 2m rest @18spm Z1
+- 5000mtr work @26-30spm Z4-Z5 pace +6
+- 10m cooldown @18spm Z1

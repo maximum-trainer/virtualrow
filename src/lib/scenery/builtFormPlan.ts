@@ -37,6 +37,41 @@ export const BUILT_WATER_CLEAR_M = 30;
 const MIN_FOOTPRINT_M2 = 4;
 
 export const SKYLINE_MODEL_ID = 'f47-skyline-strip';
+/** `skyline-heights` — the low town (`f50`, two-storey houses and trees), the same 100 m strip. */
+export const SKYLINE_TOWNSCAPE_ID = 'f50-townscape-strip';
+/** `skyline-heights` — under this 90th-percentile building height a place's skyline is the low town. */
+export const SKYLINE_LOW_RISE_P90_M = 30;
+/** `skyline-heights` — fewer mapped heights than this say too little: the tall structures decide. */
+const SKYLINE_MIN_HEIGHTS = 20;
+/**
+ * `skyline-heights` — with too few heights, this many structures over 30 m
+ * (`tall` landmarks) keep the towers. Hamburg's trimmed bundle has 399,
+ * Glasgow's 19, Sarasota's none.
+ */
+export const SKYLINE_TALL_LANDMARKS = 50;
+
+/**
+ * `skyline-heights` — the model the settlement skylines are drawn with. The
+ * towers (`f47`, 12-35 m, up to 2.5 scale) stood behind every city,
+ * Prague's old centre too (90th percentile 18 m, course 14); where nine in
+ * ten of the map's buildings with a height are under
+ * {@link SKYLINE_LOW_RISE_P90_M}, the low town, at the same scale and spacing.
+ * With too few heights (a trimmed or thinly mapped town), the towers only
+ * where the map has {@link SKYLINE_TALL_LANDMARKS} structures over 30 m.
+ */
+export const skylineModelFor = (built: BuiltForm | null, lowRise: boolean): string => {
+  if (!lowRise || !built) return SKYLINE_MODEL_ID;
+  const heights = built.footprints
+    .map((f) => f.heightM)
+    .filter((h): h is number => h !== undefined && Number.isFinite(h))
+    .sort((a, b) => a - b);
+  if (heights.length < SKYLINE_MIN_HEIGHTS) {
+    const tall = built.landmarks.filter((l) => l.kind === 'tall').length;
+    return tall >= SKYLINE_TALL_LANDMARKS ? SKYLINE_MODEL_ID : SKYLINE_TOWNSCAPE_ID;
+  }
+  const p90 = heights[Math.min(heights.length - 1, Math.floor(heights.length * 0.9))]!;
+  return p90 < SKYLINE_LOW_RISE_P90_M ? SKYLINE_TOWNSCAPE_ID : SKYLINE_MODEL_ID;
+};
 /** The strip's authored size: 100 m long (local X), 20 m deep. */
 const SKYLINE_STRIP_M = 100;
 const SKYLINE_DEPTH_M = 20;
@@ -61,6 +96,17 @@ export const LANDMARK_MODELS: Record<LandmarkKind, { id: string; top: number; de
   power_tower: { id: 'f40-pylon-lattice', top: 40, defaultHeight: 40 },
   wind_turbine: { id: 'd-nl-05-wind-turbine', top: 130, defaultHeight: 130 },
   tall: { id: 'g01-skyscraper-tower', top: 90, defaultHeight: 40 },
+};
+
+/**
+ * `landmark-kit` — the kit's own models for kinds that had a stand-in:
+ * a brick works chimney (g13, 60 m) instead of the observation tower, a
+ * guyed lattice radio mast (g14, 84 m to the antenna tip) instead of the
+ * power pylon.
+ */
+export const LANDMARK_KIT_MODELS: Partial<Record<LandmarkKind, { id: string; top: number; defaultHeight: number }>> = {
+  chimney: { id: 'g13-industrial-chimney', top: 60, defaultHeight: 60 },
+  mast: { id: 'g14-radio-mast', top: 84, defaultHeight: 80 },
 };
 
 /** FR1 — a building's height when OSM gives neither `height` nor levels. */
@@ -125,6 +171,8 @@ export interface BuiltFormInput {
   relief?: readonly ReliefPlacement[];
   maxSkylines: number;
   maxLandmarks: number;
+  /** `landmark-kit` — chimneys and masts from their own kit models ({@link LANDMARK_KIT_MODELS}). */
+  landmarkKit?: boolean;
 }
 
 const profileFor = (kind: string): BuildingProfile =>
@@ -274,7 +322,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
   // FR4 — landmarks, the most prominent (height over distance) first.
   const landmarks = built.landmarks
     .map((l): LandmarkInstance | null => {
-      const model = LANDMARK_MODELS[l.kind];
+      const model = (input.landmarkKit === true ? LANDMARK_KIT_MODELS[l.kind] : undefined) ?? LANDMARK_MODELS[l.kind];
       const distance = nearestOnCourse(course, l.x, l.z).distance;
       if (distance > LANDSCAPE_REACH_M || wet(l.x, l.z, BUILT_WATER_CLEAR_M, distance)) return null;
       const height = l.heightM ?? model.defaultHeight;

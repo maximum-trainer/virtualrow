@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mat4Invert } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
 import { makeFakeView } from '../../__tests__/_mockWebXR';
-import { xrEyePose, xrRigMatrix, type XrEyePose } from '../xrRig';
+import { xrEyePose, xrRigMatrix, type XrEyePose, xrRigAnchor } from '../xrRig';
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -96,5 +96,12 @@ describe('xrEyePose', () => {
     // Reference-space eye position (-0.032, 1.2, 0) through the rig; the
     // left eye sits at local -X, which a +X-facing boat puts at world -Z.
     expectClose(out.position, [10, 1.2, 5 - 0.032]);
+  });
+});
+
+describe('xrRigAnchor', () => {
+  it('faces the travel vector as given: a reversed row is already signed, so it is not flipped back', () => {
+    expect(xrRigAnchor([3, 0.1, -40], [0.6, 0, 0.8])).toEqual({ x: 3, y: 0.1, z: -40, forwardX: 0.6, forwardZ: 0.8 });
+    expect(xrRigAnchor([3, 0.1, -40], [-0.6, 0, -0.8])).toMatchObject({ forwardX: -0.6, forwardZ: -0.8 });
   });
 });

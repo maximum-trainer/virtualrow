@@ -21,7 +21,7 @@
 import type { Services } from '../ports';
 import type { WaterRoute } from '../types/index';
 import type { EnrichmentPhase, RouteEnrichmentData } from '../adapters/routeEnrichmentService';
-import { keepLandedLandscape, type Landscape } from '../adapters/landscapeService';
+import { keepLandedLandscape, publishLandscapeTelemetry, type Landscape } from '../adapters/landscapeService';
 import type { RownativeGeometryEvent } from '../adapters/rownativeService';
 import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
 import { defaultServices } from './services';
@@ -32,7 +32,10 @@ import { testSeamsEnabled } from '../deployEnv';
 // The bundled demo route, selected when nothing else resolves.
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import { deserializeLandscapeRecord, loadDemoLandscapeRecord, loadDemoRouteEnrichmentInputs } from '../adapters/demoRouteBundle';
+import { Either } from 'effect';
 import { coordinatesKey } from '../adapters/landscapeBundle';
+import { terrainCliffs, terrainElevation } from '../adapters/terrainGrid';
+import { runEither } from '../entry/runEffect';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
 
@@ -115,6 +118,7 @@ export class RoutesStore {
   #rownative: Services['rownativeService'] | undefined;
   #landscape: Services['landscapeService'];
   #bundles: Services['landscapeBundles'];
+  #terrainGrids: Services['terrainGrids'];
 
   /** #750 FR4 — a row is in progress on the selected route. */
   #rowing = false;
@@ -170,6 +174,7 @@ export class RoutesStore {
     this.#rownative = services.rownativeService;
     this.#landscape = services.landscapeService;
     this.#bundles = services.landscapeBundles;
+    this.#terrainGrids = services.terrainGrids;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
     this.#rownative?.onGeometryEvent?.((event) => this.#onGeometryEvent(event));
     if (testSeamsEnabled()) window.__ROUTE_MAP_DATA_PENDING = () => this.mapDataPending();
@@ -274,8 +279,9 @@ export class RoutesStore {
    * Opening behaviour (#955):
    *   - A signed-out guest lands on Charles (the demo route, no external
    *     map data).
-   *   - A signed-in athlete gets NO auto-selection (FR11); `/` shows the
-   *     "Pick a route" CTA when there is no `selectedRoute`.
+   *   - A signed-in athlete gets NO auto-selection (FR11); with no
+   *     `selectedRoute` the shell sends `/` to the Routes map
+   *     (`landingRedirect.ts`).
    *
    * Idempotent for the opening selection so a late `auth.user` resolution
    * doesn't snap it. Live for the sign-in / sign-out branch so Charles
@@ -290,7 +296,7 @@ export class RoutesStore {
     if (this.#hasPreselected) {
       // Sign-out with no explicit selection should fall back to Charles.
       // Sign-in with Charles still selected should clear the selection so
-      // the signed-in path shows the "Pick a route" CTA.
+      // the signed-in rower is sent to the Routes map to choose one.
       if (!signedIn && !this.selectedRoute) {
         this.#select(this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null);
       } else if (signedIn && this.selectedRoute?.id === DEMO_ROUTE_ID) {
@@ -307,7 +313,7 @@ export class RoutesStore {
   }
 
   /**
-   * Follow sign-in. Dan, 2026-11-23: the demo route and a guest need no
+   * Follow sign-in. The maintainer, 2026-11-23: the demo route and a guest need no
    * external map data, so only a signed-in athlete's non-demo routes ask
    * Overpass and Open-Meteo. Signing in brings the selected route's data in.
    */
@@ -359,8 +365,15 @@ export class RoutesStore {
           : load();
     // A reload for a new line (the waterway walk) that gets nothing keeps the
     // landscape that landed, moved to the new line (keepLandedLandscape).
-    void loading.then((landscape) => {
-      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: keepLandedLandscape(this.routeLandscapes[route.id], landscape) };
+    const grids = this.#terrainGrids;
+    const terrain = grids && courseId ? runEither(grids.load(courseId)).then(Either.getOrNull) : Promise.resolve(null);
+    void Promise.all([loading, terrain]).then(([landscape, file]) => {
+      const landed = keepLandedLandscape(this.routeLandscapes[route.id], landscape);
+      const grid = file && landed.origin ? terrainElevation(file, landed.origin, coordinates) : null;
+      const kept = file && landed.origin && grid ? { ...landed, terrain: grid, cliffs: terrainCliffs(file, landed.origin) ?? undefined } : landed;
+      // The service reported the empty answer; report what is kept and drawn.
+      if (landed !== landscape) publishLandscapeTelemetry(kept);
+      this.routeLandscapes = { ...this.routeLandscapes, [route.id]: kept };
     });
   }
 
@@ -386,6 +399,20 @@ export class RoutesStore {
     return this.#signedIn
       ? this.#enrichment.enrichRoute(route, onPhase)
       : this.#enrichment.enrichRoute(route, onPhase, { bundleOnly: true });
+  }
+
+  /**
+   * #1629 FR1 — the fixed scene the Auto device check measures: the bundled
+   * Charles demo, whose map data is same-origin for every visitor.
+   */
+  probeSceneRoute(): WaterRoute | null {
+    return this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null;
+  }
+
+  /** #1629 — bring the device check's scene's map data in, without selecting it. */
+  prepareProbeScene(): void {
+    const route = this.probeSceneRoute();
+    if (route) this.#enrich(route);
   }
 
   /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */
@@ -581,7 +608,7 @@ export class RoutesStore {
    */
   retryEnrichment(route: WaterRoute): void {
     if (!this.#needsMapData(route)) return;
-    // #1181 (Dan, D6: "retry bundle") — ask for the course's bundle again
+    // #1181 (maintainer, D6: "retry bundle") — ask for the course's bundle again
     // too, and reload the landscape from whatever answers.
     if (route.source === 'rownative' && route.externalId) this.#bundles?.forget(route.externalId);
     for (const key of [...this.#streamed]) if (key.startsWith(`${route.id}|`)) this.#streamed.delete(key);

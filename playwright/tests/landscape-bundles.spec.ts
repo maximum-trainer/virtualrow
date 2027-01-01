@@ -2,6 +2,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { openDevices, closeDevices } from '../utils/devices';
 
 /**
  * #1181 — pre-baked landscape bundles.
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'url';
  * serves it, and the row gets the Charles's real line, water, buildings and
  * relief from it: nothing asked of Overpass, no "Map data unavailable".
  *
- * LB-2 (FR4 + Dan's D6 "retry bundle"): the same course with no bundle and the
+ * LB-2 (FR4 + the maintainer's D6 "retry bundle"): the same course with no bundle and the
  * live services down lands the generic scenery, says so, and Retry asks for
  * the bundle again.
  *
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'url';
  * with the app's own import of the vendored course file.
  *
  * WebGPU declines on CI's software adapter, so buildings drawn and the horizon
- * are a GPU check (Dan's laptop); this spec reads the data path.
+ * are a GPU check (maintainer's laptop); this spec reads the data path.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -113,10 +114,12 @@ async function startRow(page: Page) {
       const device = containers.find((c) => String(c.querySelector('.device-name')?.textContent).includes(name));
       return String(device?.querySelector('.device-status')?.textContent).includes('Connected');
     }, name, { timeout: 20_000 });
-  await page.click('button:has-text("Connect PM5")');
+  await openDevices(page);
+  await page.click('button:has-text("Connect rowing machine")');
   await connected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await connected('Heart Rate Monitor');
+  await closeDevices(page);
   await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
   await page.evaluate(() => (document.querySelector('.btn-start-workout') as HTMLButtonElement | null)?.click());
   await expect(page.locator('.activity-view')).toBeVisible({ timeout: 25_000 });

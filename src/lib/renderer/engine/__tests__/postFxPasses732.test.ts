@@ -14,7 +14,7 @@ afterEach(() => installGPUStub(undefined));
 const view = () => ({}) as GPUTextureView;
 const tex = () => ({ destroy: () => undefined }) as unknown as GPUTexture;
 
-const build = async (caps: Partial<PostFxCaps>) => {
+const build = async (caps: Partial<PostFxCaps>, extra: { meterHorizon?: boolean } = {}) => {
   const device = makeMockDevice();
   const textures: { label: string; width: number; height: number; view: GPUTextureView }[] = [];
   const realCreateTexture = device.createTexture.bind(device);
@@ -30,6 +30,7 @@ const build = async (caps: Partial<PostFxCaps>) => {
     sceneFormat: 'rgba16float',
     outputFormat: 'bgra8unorm',
     caps: { ...DEFAULT_POSTFX_CAPS, ...caps },
+    ...extra,
   });
   handle.setInputs({ sceneView: view(), sceneTexture: tex(), depthView: view(), width: 320, height: 240 });
   return { device, handle, textures };
@@ -123,6 +124,41 @@ describe('temporally adapted auto-exposure (#732 FR2)', () => {
     expect(writes[1]![0]).toBeCloseTo(0.5, 6);
     expect(writes[1]![1]).toBe(0);
     handle.dispose();
+  });
+});
+
+// `meter-horizon` — the metered band rides in the meter's last two floats:
+// the fixed lower 60% without the option, the horizon band with it.
+describe('auto-exposure meter band (meter-horizon)', () => {
+  const band = async (meterHorizon: boolean | undefined, frame?: Partial<FrameContext['frame']>) => {
+    const { device, handle } = await build({ autoExposure: true }, meterHorizon === undefined ? {} : { meterHorizon });
+    const writes: number[][] = [];
+    vi.spyOn(device.queue, 'writeBuffer').mockImplementation((buffer, _o, data) => {
+      if ((buffer as GPUBuffer).label === 'luminance-u') writes.push([...(data as Float32Array).slice(2, 4)]);
+    });
+    const ctx = ctxAt(device, 1, []);
+    handle.pass.encode({ ...ctx, frame: { ...ctx.frame, ...frame } });
+    handle.dispose();
+    return writes[0]!;
+  };
+
+  it('meters the lower 60% without the option', async () => {
+    const [top, bottom] = await band(undefined);
+    expect(top).toBeCloseTo(0.4, 6);
+    expect(bottom).toBe(1);
+  });
+
+  it('meters meterBand of the frame camera with it', async () => {
+    const { meterBand } = await import('../postFxMath');
+    const { mat4LookAt, mat4Multiply, mat4Perspective } = await import('../../math/mat4');
+    const camPos = vec3(0, 3, 0);
+    const v = mat4LookAt(mat4(), camPos, vec3(0, 1.8, 5), vec3(0, 1, 0));
+    const viewProj = mat4Multiply(mat4(), mat4Perspective(mat4(), 1, 0.45, 0.1, 5000), v);
+    const [top, bottom] = await band(true, { view: v, viewProj, camPos });
+    const want = meterBand(viewProj, v, camPos);
+    expect(top).toBeCloseTo(want[0], 6);
+    expect(bottom).toBeCloseTo(want[1], 6);
+    expect(want[0]).toBeLessThan(0.4);
   });
 });
 

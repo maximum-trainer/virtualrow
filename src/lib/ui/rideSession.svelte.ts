@@ -17,15 +17,19 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
+import { isConnectedDevice } from '../domain/deviceRecords';
 import { captureRowScreenshot } from './rowScreenshot';
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
 import type { RaceRowRecord } from './raceRowSummary';
 import { splitsFrom, type Split } from '../utils/sessionSummary';
-import type { RowReading } from '../domain/rowReading';
+import { REBASE_METRE_THRESHOLD, type RowReading } from '../domain/rowReading';
+import { StrokeLog } from '../domain/strokeLog';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
+import type { SmartRowBluetoothPort } from '../ports';
+import { smartRowBluetoothService } from '../adapters/smartRowBluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { workoutService } from '../adapters/workoutService';
@@ -53,9 +57,10 @@ import {
 import { OnWaterRide, storedOnWaterSettings, type OnWaterSettings } from './onWaterRide';
 import { progressForFinishedRow } from './progressOnFinish';
 import type { RowProgress } from '../adapters/progressStore';
-import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
+import { shipGameSession, type DeviceKind, type Outcome } from '../adapters/gameSessionTelemetry';
+import { telemetryDeviceKind } from '../domain/telemetryDeviceKind';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
-import { demoteAutoTier } from '../adapters/autoTierStore';
+import { demoteAutoTier, promoteAutoTierCandidate, rowConfirmsCandidate } from '../adapters/autoTierStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
@@ -71,7 +76,8 @@ import {
   type RideLoop,
   type RideLoopTarget,
 } from './rideLoop';
-import type { RouteDirection } from './routeDirectionStore';
+import { readPersistedDirection, type RouteDirection } from './routeDirectionStore';
+import { rowedRouteFraction } from '../domain/rowedRouteFraction';
 import { testSeamsEnabled } from '../deployEnv';
 import { countsForRecords, remainingCourseM, startAlongside as alongsideStart } from '../domain/startAlongside';
 
@@ -79,16 +85,27 @@ export type { RideFrame };
 
 /** The finish banner stays up this long, then the session ends (App FINISH_BANNER_MS). */
 export const FINISH_BANNER_MS = 2000;
+/**
+ * The crew's stroke on a rest segment while the rower paddles through it
+ * (2026-12-31 frozen-rower bug): the "recovery" intensity. A rest that the
+ * rower sits out still shows a crew sitting easy (#1139 FR3).
+ */
+export const REST_PADDLE_FACTOR = 0.6;
+
 
 /** A rower BLE service, down to the slice the pipeline subscribes to. */
 interface RowerEventSource {
   on(event: string, listener: (data: unknown) => void): void;
   off(event: string, listener: (data: unknown) => void): void;
+  /** #1714 FR10 — the device's details, when it has said them. */
+  getDeviceInfo?(): unknown;
 }
 
 /** The slice of {@link SessionStore} this store reads and drives. */
 export interface RideSessionSession {
   activeRowerType: RowerType;
+  /** The name the connected FTMS rower advertised, so telemetry can tell a PM5 over FTMS. */
+  readonly ftmsDeviceName?: string | null;
   isDemoMode: boolean;
   /** #1522 (UX-14) FR1 — put the device panel back as the real devices are. */
   endDemo(): void;
@@ -148,7 +165,12 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace'>>;
+    Partial<
+      Pick<
+        typeof workoutService,
+        'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace' | 'noteConnectedDevice' | 'forgetConnectedDevice'
+      >
+    >;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -156,6 +178,11 @@ export interface RideSessionDeps {
    */
   ftmsBluetoothService: RowerEventSource &
     Partial<Pick<FTMSBluetoothService, 'pauseRow' | 'resumeRow' | 'stopRow'>>;
+  smartRowBluetoothService: {
+    readonly snapshot: SmartRowBluetoothPort['snapshot'];
+    on(event: 'data', listener: (data: PM5Data) => void): void;
+    off(event: 'data', listener: (data: PM5Data) => void): void;
+  };
   heartRateBluetoothService: RowerEventSource;
   pm5Simulator: Pick<typeof pm5Simulator, 'addListener' | 'removeListener' | 'stop'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'stop'>;
@@ -168,14 +195,22 @@ export interface RideSessionDeps {
   rowPerformance: { begin(): void; read(): RowPerformanceSummary | null };
   /** #1187 FR5 — start the next `auto` row a tier below this one. */
   demoteAutoTier: (from: RowPerformanceSummary['tier']) => void;
+  /** #1691 FR5 — a smooth row at `tier`: start the next one at a phone's held-back pick, if one waits. */
+  promoteAutoTier?: (tier: RowPerformanceSummary['tier']) => void;
   /** #1145 — Erg / On-water mode, factor and headwind (the stored choices by default). */
   onWaterSettings: () => OnWaterSettings;
+  /**
+   * #1612 FR2 — run `cb` when the page goes away (`pagehide`); returns the
+   * teardown. Injected so a test can fire it. Optional for older fakes.
+   */
+  onPageHide?: (cb: () => void) => () => void;
 }
 
 const defaultDeps = (): RideSessionDeps => ({
   workoutService,
   bluetoothService,
   ftmsBluetoothService,
+  smartRowBluetoothService,
   heartRateBluetoothService,
   pm5Simulator,
   heartRateSimulator,
@@ -187,14 +222,49 @@ const defaultDeps = (): RideSessionDeps => ({
   shipGameSession,
   rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
   demoteAutoTier: (from) => demoteAutoTier(from),
+  promoteAutoTier: (tier) => void promoteAutoTierCandidate(tier),
   onWaterSettings: storedOnWaterSettings,
+  onPageHide: (cb) => {
+    if (typeof window === 'undefined') return () => undefined;
+    window.addEventListener('pagehide', cb);
+    return () => window.removeEventListener('pagehide', cb);
+  },
 });
+
+// SmartRow repeats cached watts on every packet. Wait for actual movement.
+// The normaliser handles distance dips and resets. Stroke counts arrive
+// separately and can still be unknown when the user starts a workout.
+function smartRowFrames(last: PM5Data | null) {
+  let firstStrokeTime: number | undefined;
+  const baseline = last?.distance ?? 0;
+  let lateOffset = baseline && !last?.strokeCount ? undefined : 0;
+  return (data: PM5Data): PM5Data | null => {
+    // When the warm-up count was missing, the first count supplies its offset.
+    // A restarted pulley reports a new, smaller count and distance.
+    const count = data.strokeCount ?? 0;
+    if (count && count < (lateOffset ?? 0) && data.distance < baseline - REBASE_METRE_THRESHOLD) lateOffset = 0;
+    lateOffset ??= count || undefined;
+    const strokeCount = Math.max(0, count - (lateOffset ?? 0));
+    if (firstStrokeTime === undefined) {
+      const newStroke = strokeCount > (last?.strokeCount ?? 0);
+      if (!newStroke && (!isStrokeReading(data) || data.distance <= baseline)) return null;
+      firstStrokeTime = data.elapsedTime;
+    }
+    return {
+      ...data, strokeCount,
+      elapsedTime: Math.max(0, data.elapsedTime - firstStrokeTime),
+    };
+  };
+}
 
 export class RideSessionStore {
   #deps: RideSessionDeps;
   #session: RideSessionSession;
   #routes: RideSessionRoutes;
   #auth: RideSessionAuth;
+
+  #smartRowFrame = smartRowFrames(null);
+  smartRowWarmupCurve = $state.raw<readonly number[] | null>(null);
 
   // Live state read by the workout view each frame.
   pm5Data = $state<PM5Data | null>(null);
@@ -212,6 +282,20 @@ export class RideSessionStore {
   /** How many of the session's samples are already in the window. */
   #hrSeen = 0;
   strokeAt = $state<number | null>(null);
+  /**
+   * #1607 — the live stroke panel's log, fed every reading (not in rAF,
+   * which coalesces them). `strokeVersion` ticks once a frame when it
+   * changed, for the panel to redraw on.
+   */
+  #strokeLog = new StrokeLog();
+  #strokesDirty = false;
+  // Written, never read, by the effects that bump `strokeVersion`, so they
+  // do not subscribe to it.
+  #strokeGen = 0;
+  strokeVersion = $state(0);
+  get strokeLog(): StrokeLog {
+    return this.#strokeLog;
+  }
   finish = $state<{ distanceMeters: number; elapsedMs: number } | null>(null);
   activityElapsedMs = $state(0);
   /**
@@ -331,6 +415,25 @@ export class RideSessionStore {
       ? Math.min(100, ((this.reading.d as number) / 1000) / this.#routes.selectedRoute.distance * 100)
       : 0,
   );
+
+  /**
+   * Where the rower is on the row screen's map (0-100), measured from the
+   * start they set off from (maintainer, 21 Dec 2026): a row begun part-way counts
+   * from there, each lap of a closed or looped course starts again, and a
+   * row that turns at the finish comes back along the route — the same
+   * mapping as the recorded GPS trace.
+   */
+  readonly mapProgressPercent = $derived.by(() => {
+    const route = this.#routes.selectedRoute;
+    if (!this.reading || !route) return 0;
+    return 100 * rowedRouteFraction({
+      rowedM: this.reading.d as number,
+      startOffsetM: this.startOffsetM,
+      routeM: route.distance * 1000,
+      wrap: isClosedRoute(route) || this.effectiveLoop.enabled,
+      turnAround: this.turnAround,
+    });
+  });
 
   /**
    * Laps completed on the selected route (#647 FR4). Floor of
@@ -588,7 +691,7 @@ export class RideSessionStore {
 
   /**
    * Subscribe to the rower and heart-rate services for the app's lifetime and
-   * return a teardown. Only the selected rower drives the session; both stay
+   * return a teardown. Only the selected rower drives the session; all stay
    * subscribed so a device left connected on the other tab does not interleave
    * its frames (App.tsx `activeRowerTypeRef`).
    */
@@ -600,26 +703,62 @@ export class RideSessionStore {
       if (this.#session.activeRowerType === 'ftms') this.#handleData(data as PM5Data);
     };
     const onHr = (payload: unknown) => {
-      const { bpm } = (payload ?? {}) as { bpm?: number };
+      const { bpm, rrIntervals } = (payload ?? {}) as { bpm?: number; rrIntervals?: number[] };
       if (typeof bpm !== 'number') return;
       if (this.#hrProcessing) return;
       this.#hrProcessing = true;
       try {
-        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap');
+        // #1714 FR3 — the strap's RR intervals ride along with the beat.
+        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap', rrIntervals);
       } finally {
         this.#hrProcessing = false;
       }
       this.#deps.raf(() => this.#syncHeartRateWindow());
     };
 
+    const onSmartRow = (data: PM5Data) => {
+      if (this.#session.activeRowerType !== 'smartrow' || !this.#session.sessionActive) return;
+      const frame = this.#smartRowFrame(data);
+      if (frame) this.#handleData(frame);
+    };
+    this.#deps.smartRowBluetoothService.on('data', onSmartRow);
     this.#deps.bluetoothService.on('data', onPm5);
     this.#deps.ftmsBluetoothService.on('data', onFtms);
     this.#deps.heartRateBluetoothService.on('heartRate', onHr);
+    // #1714 FR10 — which rower and strap recorded the row, for the FIT
+    // device_info. A device connected before this page opened is read back.
+    const deviceSources = [
+      { source: this.#deps.bluetoothService, role: 'rower' as const, kind: 'pm5' },
+      { source: this.#deps.ftmsBluetoothService, role: 'rower' as const, kind: 'ftms' },
+      { source: this.#deps.heartRateBluetoothService, role: 'heart-rate' as const, kind: undefined },
+    ];
+    const deviceListeners = deviceSources.map(({ source, role, kind }) => {
+      const onInfo = (info: unknown) => {
+        if (isConnectedDevice(info)) this.#deps.workoutService.noteConnectedDevice?.(info);
+      };
+      const onGone = () => this.#deps.workoutService.forgetConnectedDevice?.(role, kind);
+      const known = source.getDeviceInfo?.();
+      if (known) onInfo(known);
+      source.on('device-info', onInfo);
+      source.on('disconnected', onGone);
+      return () => {
+        source.off('device-info', onInfo);
+        source.off('disconnected', onGone);
+      };
+    });
+    // #1612 FR2 — a row the rower leaves by closing the tab or navigating
+    // away still counts: it goes as `abandoned`. If the page comes back
+    // from the back/forward cache and the row finishes, its `completed`
+    // beacon replaces this one on the Worker.
+    const offPageHide = this.#deps.onPageHide?.(() => this.#shipAbandonedRow()) ?? (() => undefined);
 
     return () => {
+      offPageHide();
+      this.#deps.smartRowBluetoothService.off('data', onSmartRow);
       this.#deps.bluetoothService.off('data', onPm5);
       this.#deps.ftmsBluetoothService.off('data', onFtms);
       this.#deps.heartRateBluetoothService.off('heartRate', onHr);
+      for (const off of deviceListeners) off();
       this.#stopActivityTimer();
       this.#clearFinishTimer();
     };
@@ -643,6 +782,7 @@ export class RideSessionStore {
   setActive(active: boolean): void {
     if (active) {
       if (this.#activityTimer !== null) return;
+      if (this.#session.activeRowerType === 'smartrow' && !this.#strokeSeen) return;
       const startTime = Date.now();
       this.ghostElapsedMs = 0;
       this.#ghostTickAt = startTime;
@@ -679,6 +819,9 @@ export class RideSessionStore {
       this.reading = null;
       this.currentSession = null;
       this.heartRateSamples = [];
+      this.#strokeLog = new StrokeLog();
+      this.#strokesDirty = false;
+      this.strokeVersion = ++this.#strokeGen;
       this.#hrWindow.clear();
       this.#hrSeen = 0;
       this.startSequence.reset();
@@ -715,6 +858,13 @@ export class RideSessionStore {
   onStarted(session: WorkoutSession | null): void {
     this.currentSession = session ?? null;
     if (session) this.#deps.rowPerformance.begin();
+    if (session?.rowerType === 'smartrow') {
+      // The pulley is already streaming. Baseline its counters before the first
+      // stroke, without using warm-up watts to start the countdown.
+      const { reading: last, relativeCurve } = this.#deps.smartRowBluetoothService.snapshot;
+      this.smartRowWarmupCurve = relativeCurve;
+      this.#smartRowFrame = smartRowFrames(last);
+    }
   }
 
   /**
@@ -767,6 +917,18 @@ export class RideSessionStore {
     this.#deps.workoutService.setStartDirection?.(direction === 'reverse' ? -1 : 1);
     // An ordinary start is from the start of the course (#1425).
     this.#setStartOffset(0);
+  }
+
+  /**
+   * Take the route's saved starting direction when a route is chosen between
+   * rows, so the Row screen's preview, the row map and the boat agree after
+   * a reload or a change of route. A row under way, or one set up to start
+   * alongside a rower (#1425), keeps its own.
+   */
+  adoptSavedDirection(routeId: string): void {
+    if (this.currentSession !== null || this.startOffsetM > 0) return;
+    const saved = readPersistedDirection(routeId) ?? 'forward';
+    if (saved !== this.direction) this.setDirection(saved);
   }
 
   /**
@@ -832,6 +994,10 @@ export class RideSessionStore {
     this.activityElapsedMs = 0;
     this.ghostElapsedMs = 0;
     this.#ghostTickAt = this.#session.sessionState === 'active' ? Date.now() : null;
+    // Restart row lives on the pause card (#1608), so the row is paused when
+    // it is pressed. Restarting means rowing again: leaving it paused kept
+    // the boat still while the erg counted (2026-12-31 bug).
+    if (this.#session.sessionState === 'paused') this.resumeWorkout();
   }
 
   /**
@@ -871,7 +1037,13 @@ export class RideSessionStore {
 
     const discard = this.#discarding;
     this.#discarding = false;
-    if (!completed || discard) return;
+    if (!completed) return;
+    // #1612 FR2 — a discarded row is not kept, but it was rowed: it counts
+    // as `abandoned` in the usage telemetry.
+    if (discard) {
+      this.#shipRow(completed, wasDemo, 'abandoned');
+      return;
+    }
     // #1578 — grab the scene as the row ends, before the row screen goes,
     // for the Strava post. Signed-in, non-demo rows only (the ones posted).
     if (!wasDemo && !completed.isGuest) captureRowScreenshot(completed.id);
@@ -882,42 +1054,11 @@ export class RideSessionStore {
 
     // #1086 — fire-and-forget session-level telemetry; no-op when opted out
     // or when no API base URL is configured (guests and signed-in alike).
-    try {
-      const deviceKind: DeviceKind = wasDemo
-        ? 'demo'
-        : completed.rowerType === 'ftms'
-          ? 'ftms-ble'
-          : completed.rowerType === 'pm5'
-            ? 'pm5-ble'
-            : 'unknown';
-      const startedAt = completed.startTime.getTime();
-      const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
-      const perf = this.#deps.rowPerformance.read();
-      // #1187 FR5 — the governor spent its cheaper steps: the next row on
-      // `auto` starts a tier lower rather than rebuilding this one mid-row.
-      if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
-      this.#deps.shipGameSession({
-        id: completed.id,
-        startedAt,
-        endedAt,
-        elapsedMs: Math.max(0, endedAt - startedAt),
-        routeId: completed.routeId,
-        routeName: completed.routeName,
-        selectedDurationS: completed.duration > 0 ? Math.round(completed.duration) : null,
-        playerCount: 1,
-        deviceKind,
-        deviceLabel: null,
-        tier: perf?.tier ?? null,
-        outcome: 'completed',
-        renderScale: perf ? perf.renderScale : null,
-        governorSteps: perf ? perf.governorSteps : null,
-        frameP50Ms: perf ? perf.frameP50Ms : null,
-        frameP95Ms: perf ? perf.frameP95Ms : null,
-        gpuP95Ms: perf ? perf.gpuP95Ms : null,
-      });
-    } catch (err) {
-      console.warn('[RideSession] game-telemetry ship failed:', err);
-    }
+    const perf = this.#shipRow(completed, wasDemo, 'completed');
+    // #1187 FR5 — the governor spent its cheaper steps: the next row on
+    // `auto` starts a tier lower rather than rebuilding this one mid-row.
+    if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
+    else if (perf && rowConfirmsCandidate(perf)) this.#deps.promoteAutoTier?.(perf.tier);
 
     if (completed.isGuest) {
       this.guestCompletedSession = completed;
@@ -956,6 +1097,58 @@ export class RideSessionStore {
   discardWorkout(): void {
     this.#discarding = true;
     this.endWorkout();
+  }
+
+  /**
+   * #1086 / #1612 — one session beacon for `row`. Returns the row's draw
+   * cost so the caller can act on it. Never throws: telemetry must not get
+   * in the way of ending a row.
+   */
+  #shipRow(row: WorkoutSession, wasDemo: boolean, outcome: Outcome): RowPerformanceSummary | null {
+    try {
+      // A PM5 joined over FTMS is told apart by the name it advertised.
+      const deviceKind: DeviceKind = telemetryDeviceKind({
+        wasDemo,
+        rowerType: row.rowerType,
+        ftmsDeviceName: this.#session.ftmsDeviceName ?? null,
+      });
+      const startedAt = row.startTime.getTime();
+      // Wall-clock time: `deps.now` is a monotonic frame clock, not epoch ms.
+      const endedAt = Math.max(startedAt, row.endTime ? row.endTime.getTime() : Date.now());
+      const perf = this.#deps.rowPerformance.read();
+      this.#deps.shipGameSession({
+        id: row.id,
+        startedAt,
+        endedAt,
+        elapsedMs: endedAt - startedAt,
+        routeId: row.routeId,
+        routeName: row.routeName,
+        selectedDurationS: row.duration > 0 ? Math.round(row.duration) : null,
+        playerCount: 1,
+        deviceKind,
+        deviceLabel: null,
+        tier: perf?.tier ?? null,
+        outcome,
+        renderScale: perf ? perf.renderScale : null,
+        governorSteps: perf ? perf.governorSteps : null,
+        frameP50Ms: perf ? perf.frameP50Ms : null,
+        frameP95Ms: perf ? perf.frameP95Ms : null,
+        gpuP95Ms: perf ? perf.gpuP95Ms : null,
+        account: row.isGuest ? 'guest' : 'signed-in',
+      });
+      return perf;
+    } catch (err) {
+      console.warn('[RideSession] game-telemetry ship failed:', err);
+      return null;
+    }
+  }
+
+  /** #1612 FR2 — the page is going away mid-row: ship the row as abandoned. */
+  #shipAbandonedRow(): void {
+    if (this.#session.sessionState === 'idle') return;
+    const row = this.#deps.workoutService.getCurrentSession();
+    if (!row) return;
+    this.#shipRow(row, this.#session.isDemoMode, 'abandoned');
   }
 
   /** #1514 FR4 — is this race's row the one finished on this device? */
@@ -1032,7 +1225,7 @@ export class RideSessionStore {
     }
     return {
       paceSPer500: scene.paceSPer500,
-      // #1139 D1 (Dan 12-12) — the boat keeps following PM5 metres on a rest.
+      // #1139 D1 (maintainer 12-12) — the boat keeps following PM5 metres on a rest.
       distanceMeters: race && metres !== null ? race.boatMetres(metres) : scene.metres,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
@@ -1041,7 +1234,7 @@ export class RideSessionStore {
       laneOffsetM: race ? race.laneOffsetM : 0,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
-      intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
+      intensityFactor: this.#crewIntensity(),
       // #1146 FR4 — the coach launch shadows a structured workout.
       structuredWorkout: this.#session.currentWorkout.isRunning === true,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
@@ -1099,6 +1292,7 @@ export class RideSessionStore {
     // updateWorkoutProgress records on the session.
     const reading = this.#deps.workoutService.getLatestReading();
     if (reading) {
+      if (this.#session.sessionActive && this.#strokeLog.push(reading)) this.#strokesDirty = true;
       this.#session.currentWorkout.tick(reading);
       // #1139 FR3 — the hull's rest swing is marked on every reading (not in
       // rAF, which coalesces them), after `tick` so it sees this reading's segment.
@@ -1113,8 +1307,10 @@ export class RideSessionStore {
 
     // The first stroke starts the countdown from a timer, not from the frame
     // below: a software renderer draws about a frame a second.
-    if (this.#session.sessionActive && !this.#strokeSeen && isStrokeReading(data)) {
+    const newSmartRowStroke = this.#session.activeRowerType === 'smartrow' && (reading?.strokes ?? 0) > 0;
+    if (this.#session.sessionActive && !this.#strokeSeen && (isStrokeReading(data) || newSmartRowStroke)) {
       this.#strokeSeen = true;
+      if (this.#session.activeRowerType === 'smartrow') this.setActive(true);
       const at = Date.now();
       setTimeout(() => {
         if (this.#strokeSeen) this.strokeAt = at;
@@ -1130,6 +1326,10 @@ export class RideSessionStore {
       if (!latest) return;
 
       this.pm5Data = latest;
+      if (this.#strokesDirty) {
+        this.#strokesDirty = false;
+        this.strokeVersion = ++this.#strokeGen;
+      }
       // #1180 FR5 — progress was already advanced in the data path; rAF
       // just mirrors the latest reading into rune-tracked state so the HUD
       // catches up within one frame of the tab becoming visible again.
@@ -1211,6 +1411,31 @@ export class RideSessionStore {
       this.#restStartedAtMs = null;
       this.#restEndedAtMs = nowMs;
     }
+  }
+
+  /**
+   * The crew's stroke amplitude for the engine. A rest segment's speed
+   * factor is 0, so the crew sat still through the whole rest, even while
+   * the rower paddled it ("Easy paddle", 29 spm on the HUD) and after a
+   * stop: the rest counts on the erg's clock, which a stopped PM5 holds, so
+   * the rower who stopped and rowed on saw a frozen crew until the rest ran
+   * out (2026-12-31 bug). On a rest the crew now paddles whenever the erg
+   * reports strokes, and sits easy once it has stopped.
+   */
+  #crewIntensity(): number {
+    const factor = this.#session.currentWorkout.speedFactor ?? 1;
+    if (!this.#isResting()) return factor;
+    return this.#stroking() ? REST_PADDLE_FACTOR : factor;
+  }
+
+  /**
+   * The erg reports a live stroke: a stroke rate, and (on a PM5) stroke
+   * power that has not gone stale. The PM5 holds its last stroke rate after
+   * the rower stops; stale stroke power (#1178 FR3) is what says so.
+   */
+  #stroking(): boolean {
+    const data = this.pm5Data;
+    return (data?.cadence ?? 0) > 0 && data?.powerStale !== true;
   }
 
   /** #1139 FR3 — a structured workout is running and its current segment is a rest. */

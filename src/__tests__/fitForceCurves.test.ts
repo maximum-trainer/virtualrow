@@ -17,7 +17,7 @@ import { buildRealisticSession, makeSample } from './__helpers__/fitFixture';
 import type { ActivitySample, ForceCurveStroke } from '../lib/types/index';
 
 /**
- * #1137 follow-up (Dan 12-12: fold force curves into the FIT upload): the
+ * #1137 follow-up (maintainer 12-12: fold force curves into the FIT upload): the
  * per-stroke handle force curve goes into the FIT file as the RITA rowing
  * data standard's developer field 60, with axis fields 90-92, under the
  * standard's application id, so a reader that knows the standard (and
@@ -135,8 +135,9 @@ describe('FIT encoding of force curves (RITA standard field 60)', () => {
   it('describes field 60 as UINT16 newtons at scale 10, plus axis fields 90-92', () => {
     const msgs = decode(encodeSession(sessionWithCurves([stroke(2.5, [0, 100, 300, 200, 50])])));
     const rita = (msgs.fieldDescriptionMesgs as DecodedDescription[]).filter((d) => d.developerDataIndex === 1);
-    expect(rita.map((d) => d.fieldDefinitionNumber)).toEqual([60, 90, 91, 92]);
-    expect(rita[0]).toMatchObject({ scale: 10, units: 'N' });
+    // #1714 FR7: the records' drive length and time are RITA fields 0 and 1 too.
+    expect(rita.map((d) => d.fieldDefinitionNumber)).toEqual([0, 1, 60, 90, 91, 92]);
+    expect(rita.find((d) => d.fieldDefinitionNumber === 60)).toMatchObject({ scale: 10, units: 'N' });
   });
 
   it('puts the curve and its axis on the record where the stroke ended, and nowhere else', () => {
@@ -192,8 +193,14 @@ describe('FIT encoding of force curves (RITA standard field 60)', () => {
     expect(dev[keys[91]!]).toBe(30); // 29.6 mm, rounded
   });
 
-  it('writes no RITA id or fields for a session without curves', () => {
+  it('writes no RITA curve fields for a session without curves', () => {
     const msgs = decode(encodeSession(sessionWithCurves([])));
+    const nums = (msgs.fieldDescriptionMesgs as DecodedDescription[]).map((d) => d.fieldDefinitionNumber);
+    expect(nums.filter((n) => n >= 60)).toEqual([]);
+  });
+
+  it('writes no RITA id at all for a session with neither curves nor mechanics', () => {
+    const msgs = decode(encodeSession(buildRealisticSession()));
     expect((msgs.developerDataIdMesgs ?? []).some((m) => m.developerDataIndex === 1)).toBe(false);
   });
 
@@ -210,10 +217,8 @@ describe('FIT encoding of force curves (RITA standard field 60)', () => {
   });
 
   it('now writes our own application id where readers find it (profile field 1)', () => {
-    const base = buildRealisticSession();
-    const samples = base.samples.map((s) => ({ ...s, driveLength: 1.4 }));
-    const msgs = decode(encodeSession({ ...base, samples }));
-    const ours = (msgs.developerDataIdMesgs ?? [])[0];
+    const msgs = decode(encodeSession({ ...buildRealisticSession(), dragFactor: 120 }));
+    const ours = (msgs.developerDataIdMesgs ?? []).find((m) => m.developerDataIndex === 0);
     expect(String.fromCharCode(...((ours?.applicationId ?? []) as number[]))).toBe('VROWVIRTUALROWR1');
   });
 });

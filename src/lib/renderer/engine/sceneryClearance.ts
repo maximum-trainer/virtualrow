@@ -21,7 +21,7 @@ import { visitNearSegments } from '../../scenery/courseIndex';
  */
 export const BEND_TOLERANCE_METRES = 1;
 
-/** The corridor every drawn model's footprint edge stays outside (D, Dan 2026-11-23). */
+/** The corridor every drawn model's footprint edge stays outside (D, the maintainer 2026-11-23). */
 export const sceneryClearanceThreshold = (): number => keepClearHalfWidth() - BEND_TOLERANCE_METRES;
 
 /**

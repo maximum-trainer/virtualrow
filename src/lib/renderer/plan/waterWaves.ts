@@ -146,6 +146,68 @@ ${trainWgsl(WATER_DETAIL_OCTAVE, 'detail')}
 `;
 
 /**
+ * `water-short-crests` — a wind sea is short-crested: a crest runs a few of
+ * its own wavelengths and dies away. The twelve trains' crests ran on
+ * forever, and a reach of water read as parallel bands of sky (bf3
+ * chase-bank-golden). Each train takes a crest envelope like the capillary
+ * trains' (`crestEnvelope`), here over `MAIN_CREST_WAVES` wavelengths, and a
+ * gain that keeps the mean square slope: the envelope 0.5 + 0.5 cos averages
+ * 3/8 squared.
+ */
+export const MAIN_CREST_WAVES = 2;
+const CREST_GAIN = Math.sqrt(8 / 3);
+
+/** The crest-length envelope, 0..1, of train `w` over `waves` of its wavelengths. */
+const envelopeOver = (w: WaveTrain, x: number, z: number, waves: number): number => {
+  const k = (2 * Math.PI) / w.wavelength;
+  return 0.5 + 0.5 * Math.cos((k / waves) * (-Math.sin(w.angle) * x + Math.cos(w.angle) * z) + w.phase * 2.3);
+};
+
+/** One main train's slope with its crest envelope (and gain), weight `weight`. */
+export const crestedTrainSlope = (w: WaveTrain, x: number, z: number, t: number, weight: number): [number, number] => {
+  const acc: [number, number] = [0, 0];
+  addTrain(acc, w, x, z, t, weight * CREST_GAIN * envelopeOver(w, x, z, MAIN_CREST_WAVES));
+  return acc;
+};
+
+/** `waterSlope` with short-crested trains: the CPU twin of `waterSlopeCrested`. */
+export const waterSlopeCrested = (
+  x: number,
+  z: number,
+  t: number,
+  distance = 0,
+  waveScale = 1,
+  chopScale = 1,
+): [number, number] => {
+  const acc: [number, number] = [0, 0];
+  WATER_WAVE_TRAINS.forEach((w, i) => {
+    const [gx, gz] = crestedTrainSlope(w, x, z, t, trainWeight(i, waveScale, chopScale));
+    acc[0] += gx;
+    acc[1] += gz;
+  });
+  const d = detailWeight(distance);
+  if (d > 0) addTrain(acc, WATER_DETAIL_OCTAVE, x, z, t, d * waveScale * chopScale);
+  return acc;
+};
+
+/** WGSL for `waterSlopeCrested(p, t, dist, wave, chop) -> vec2<f32>`, unrolled like `waterSlopeWgsl`. */
+export const waterSlopeCrestedWgsl = (): string => `
+fn waterSlopeCrested(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32) -> vec2<f32> {
+  var g = vec2<f32>(0.0, 0.0);
+${WATER_WAVE_TRAINS.map((w, i) => {
+  const kc = (2 * Math.PI) / w.wavelength / MAIN_CREST_WAVES;
+  const envelope = `(0.5 + 0.5 * cos(${f(kc)} * (${f(-Math.sin(w.angle))} * p.x + ${f(Math.cos(w.angle))} * p.y) + ${f(w.phase * 2.3)}))`;
+  return trainWgsl(w, `wave * (1.0 + (chop - 1.0) * ${f(i / (WATER_WAVE_TRAINS.length - 1))}) * ${f(CREST_GAIN)} * ${envelope}`);
+}).join('\n')}
+  let detail = (1.0 - smoothstep(${f(WATER_DETAIL_OCTAVE.fadeStart)}, ${f(WATER_DETAIL_OCTAVE.fadeEnd)}, dist)) * wave * chop;
+  if (detail > 0.0) {
+${trainWgsl(WATER_DETAIL_OCTAVE, 'detail')}
+  }
+  return g;
+}
+`;
+
+/**
  * `water-capillary` — the short ripples a breeze raises, seen only near the
  * camera: the table's shortest octave is 0.55 m, and the foreground water
  * read as soft blobs. Three trains, their lines well apart, each fading out

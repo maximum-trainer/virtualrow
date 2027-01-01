@@ -11,9 +11,10 @@
  * main thread only pays for `createBuffer` / `writeBuffer`.
  */
 
+import { LAMP_IDS } from './streetStyles';
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { markWindowPanes, mergeSceneryPrimitives, scaleMeshChannels, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
-import { RAMP_TURF_GAIN } from './bridgeRamps';
+import { markLampGlass, markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { regrassColours } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
 
@@ -26,7 +27,10 @@ const barkMeanFor = (kitId: string): readonly [number, number, number] | undefin
 /** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
 /** `vegetation-bark` is `vegetation` with the `bark-natural` flag's trunks. */
 /** `turf` is the `ramp-turf` flag's bridge embankment, regrassed. */
-export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | 'tier-f' | 'turf';
+export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | TierFLook | 'turf';
+/** The tier-F look, with `card-ground` and `card-core-shade` as they are set. */
+export type TierFLook = 'tier-f' | 'tier-f-ground' | 'tier-f-core' | 'tier-f-ground-core';
+const TIER_F_LOOKS: readonly string[] = ['tier-f', 'tier-f-ground', 'tier-f-core', 'tier-f-ground-core'];
 
 export interface GlbDecodeRequest {
   type: 'decode';
@@ -136,13 +140,15 @@ export const decodeSceneryGlb = async (
     look === 'vegetation' || look === 'vegetation-bark'
       ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
       : look === 'turf'
-        ? { colors: scaleMeshChannels(merged.colors, RAMP_TURF_GAIN), uvs: merged.uvs }
-        : look === 'tier-f'
-        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
+        ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
+        : TIER_F_LOOKS.includes(look)
+        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), look.includes('-ground'), look.endsWith('-core'))
         : { colors: merged.colors, uvs: merged.uvs };
   // `glass-variety` — a building's panes each get an id the shader can hash
   // (read only under the flag; vegetation and landscape have no glass).
   if (look === 'none') markWindowPanes(merged);
+  // `town-furniture` — the lamps' glass lights at dusk.
+  if (LAMP_IDS.has(kitBaseId(id))) markLampGlass(merged.colors, toned.uvs);
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,

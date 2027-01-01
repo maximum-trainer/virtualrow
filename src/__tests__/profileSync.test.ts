@@ -85,6 +85,17 @@ describe('profileSync: rower appearance (#477)', () => {
     expect(service.read()).toEqual(boat);
   });
 
+  it('a save from before there was a figure changes its own slots and keeps the rest', async () => {
+    const chosen = { ...DEFAULT_ROWER_APPEARANCE, look: 'puppet' as const, figure: 'female' as const, sleeves: 'long' as const, deck: 'walnut' };
+    localStorage.setItem(ROWER_APPEARANCE_STORAGE_KEY, JSON.stringify(chosen));
+    localStorage.setItem(ROWER_APPEARANCE_UPDATED_AT_KEY, '100');
+    const since = ['body', 'trim', 'figure', 'look', 'skin', 'sleeves', 'legs', 'deck', 'bladeMatch'];
+    const older = Object.fromEntries(Object.entries(RED).filter(([slot]) => !since.includes(slot)));
+    const { service } = synced({ value: older, updatedAt: 200 });
+    await expect(service.sync?.()).resolves.toEqual({ ...chosen, top: 'red' });
+    expect(service.read()).toEqual({ ...chosen, top: 'red' });
+  });
+
   it('pushes the local copy when it is newer', async () => {
     localStorage.setItem(ROWER_APPEARANCE_STORAGE_KEY, JSON.stringify(RED));
     localStorage.setItem(ROWER_APPEARANCE_UPDATED_AT_KEY, '300');

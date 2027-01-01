@@ -4,7 +4,11 @@
  * Watches what each frame costs the GPU (`gpuMs`, or the rAF interval where
  * the adapter has no `timestamp-query`) and, when the rolling 5 s p95 is over
  * the frame budget, steps the picture down: render scale 1.0 → 0.85 → 0.7,
- * then one shadow cascade, then a tier. One step per 5 s window, never up
+ * then one shadow cascade, then a tier. With `canShedDetail`
+ * (`governor-detail`) small ground detail is first drawn to
+ * {@link DETAIL_SHED_SCALE} of its distance, without a window of its own (the
+ * scale step follows at the next evaluation while still over budget). One
+ * step per 5 s window, never up
  * during a row; recovery happens between rows.
  *
  * Why scale first: on an Intel gen-9 GPU the frame costs what its pixels
@@ -26,6 +30,27 @@ import { applyCpuSample, initialAutoDowngradeState } from './autoTierDowngrade';
 export const CPU_WINDOW_MS = 2_000;
 
 export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
+
+/**
+ * `governor-detail` — the share of its draw distance small ground detail
+ * (scrub, flower patches, boulders: `DETAIL_DRAW_METRES`) keeps once shed.
+ * Past it the detail dithers out, or hands over to its far rung.
+ */
+export const DETAIL_SHED_SCALE = 0.5;
+
+/**
+ * #1629 (maintainer, 21 Dec: "30 fps, governor may soften") — Auto's frame target.
+ * The render scale still chases the display, but a tier is only given up (the
+ * warm-up probe's drop, the ladder's last step, and the device check's search)
+ * when its frame, as measured, misses 30 fps. No credit is given for drawing
+ * smaller before it happens: on Intel gen-9 (laptop pass 3) high still cost
+ * 22–26 ms at 0.7 scale, far more than the pixel count says.
+ */
+export const AUTO_TIER_FRAME_MS = 1000 / 30;
+
+/** #1629 — whether a measured frame of `gpuMs` holds Auto's target (or the display, when slower). */
+export const holdsAutoTarget = (gpuMs: number, budgetMs: number): boolean =>
+  gpuMs <= Math.max(budgetMs, AUTO_TIER_FRAME_MS);
 
 /** The rolling window the p95 is read over, and the least time between steps. */
 export const GOVERNOR_WINDOW_MS = 5_000;
@@ -86,7 +111,7 @@ const CAPACITY = 1_200;
 /** The slowest display interval believed; anything longer is a slow frame. */
 const MAX_DISPLAY_INTERVAL_MS = 34;
 
-export type GovernorAction = 'scale-down' | 'shed-cascade' | 'tier-drop';
+export type GovernorAction = 'shed-detail' | 'scale-down' | 'shed-cascade' | 'tier-drop';
 
 export interface GovernorSample {
   nowMs: number;
@@ -99,8 +124,23 @@ export interface GovernorSample {
 /** #1187 FR6 — the warm-up GPU p95 at full scale (null without timestamps) and the budget it is held to. */
 export interface ProbeResult {
   readonly p95Ms: number | null;
+  /**
+   * #1629 — the warm-up's median. The device check picks tiers from it: a
+   * few upload frames in the first seconds of a scene set the p95, not what
+   * the scene costs to draw (laptop, Intel gen-9: median 32–39 ms, p95 50–64).
+   */
+  readonly p50Ms?: number | null;
   readonly budgetMs: number;
+  /**
+   * #1691 FR3 — what the figures are: GPU time from `timestamp-query`, or
+   * rAF frame intervals where the adapter has no timer (Safari, some Android
+   * drivers). Frame intervals are whole vsyncs and include the main thread,
+   * so they say whether a tier holds the frame rate, not by how much.
+   */
+  readonly source?: ProbeSource;
 }
+
+export type ProbeSource = 'gpu' | 'frames';
 
 /**
  * #1187 — the display's frame interval, read from rAF intervals. Shared by
@@ -147,6 +187,8 @@ export interface GpuGovernorOptions {
   nowMs: number;
   /** Whether shedding a cascade can save GPU time at this tier. */
   canShedCascades: boolean;
+  /** `governor-detail` — draw small ground detail nearer before the picture softens. Default false. */
+  canShedDetail?: boolean;
   /** Start at this index of {@link RENDER_SCALE_STEPS} (a scale carried over from the last scene). */
   scaleIndex?: number;
   /** #1187 FR6 — read the first {@link PROBE_MS} of timed frames as the warm-up probe. */
@@ -166,6 +208,8 @@ export interface GpuGovernorOptions {
 
 export interface GpuGovernor {
   readonly renderScale: number;
+  /** `governor-detail` — the share of its draw distance ground detail keeps: 1 or {@link DETAIL_SHED_SCALE}. */
+  readonly detailScale: number;
   readonly cascadesShed: number;
   /** The next row should start a tier lower. */
   readonly tierDropDue: boolean;
@@ -194,6 +238,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
 
   let scaleIndex = Math.min(Math.max(0, opts.scaleIndex ?? 0), RENDER_SCALE_STEPS.length - 1);
   let cascadesShed = 0;
+  let detailShed = false;
   let shedBaselineP95: number | null = null;
   let tierDropDue = false;
   let steps = 0;
@@ -241,6 +286,16 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   const displayBudget = (): number => Math.max(TARGET_FRAME_MS, Math.min(displayMs(), MAX_DISPLAY_INTERVAL_MS));
   const budget = (): number => (timed ? displayBudget() : displayBudget() * FALLBACK_TOLERANCE);
 
+  const percentileSince = (since: number, q: number): number | null => {
+    let n = 0;
+    for (let i = 0; i < count; i++) {
+      if ((times[i] ?? 0) >= since) scratch[n++] = costs[i] ?? 0;
+    }
+    if (n === 0) return null;
+    const view = scratch.subarray(0, n);
+    view.sort();
+    return view[Math.min(n - 1, Math.max(0, Math.ceil(q * n) - 1))] ?? null;
+  };
   const p95Since = (since: number): number | null => {
     let n = 0;
     for (let i = 0; i < count; i++) {
@@ -256,9 +311,11 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   const canDropTier = opts.canDropTier ?? true;
   // At the lowest tier the ladder ends at the last scale step and cascade.
   let ladderSpent = false;
-  const dropTier = (nowMs: number): GovernorAction | null => {
+  const dropTier = (nowMs: number, p95?: number): GovernorAction | null => {
     clear(nowMs);
-    if (!canDropTier) {
+    // #1629 — the ladder is spent but the frame, as drawn now, holds 30 fps: keep the tier.
+    const holds = p95 !== undefined && holdsAutoTarget(p95, budget());
+    if (!canDropTier || holds) {
       ladderSpent = true;
       return null;
     }
@@ -275,7 +332,17 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       const saved = p95 <= shedBaselineP95 * (1 - SHED_MIN_SAVING);
       shedBaselineP95 = null;
       if (!saved) cascadesShed = 0;
-      return dropTier(nowMs);
+      return dropTier(nowMs, p95);
+    }
+    if (opts.canShedDetail === true && !detailShed) {
+      // No window of its own: the limit comes in no faster than the boat
+      // (27 s for 125 m in a real ride, nothing at rest), so 5 s could not
+      // judge it. Still over budget at the next evaluation, the scale steps
+      // down; between rows the scale is given back first, so a device the
+      // detail alone holds keeps its full scale.
+      detailShed = true;
+      steps += 1;
+      return 'shed-detail';
     }
     if (scaleIndex < RENDER_SCALE_STEPS.length - 1) {
       scaleIndex += 1;
@@ -291,7 +358,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       clear(nowMs);
       return 'shed-cascade';
     }
-    return dropTier(nowMs);
+    return dropTier(nowMs, p95);
   };
 
   return {
@@ -300,6 +367,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     },
     get cascadesShed() {
       return cascadesShed;
+    },
+    get detailScale() {
+      return detailShed ? DETAIL_SHED_SCALE : 1;
     },
     get tierDropDue() {
       return tierDropDue;
@@ -354,10 +424,18 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
 
       if (probing) {
         if (!timed) {
-          if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) {
-            probing = false;
-            probeResult = { p95Ms: null, budgetMs: budget() };
-          }
+          // #1691 FR3 — no GPU timer: report the window's frame intervals,
+          // against the display itself. Reporting only: the scale and tier
+          // steps below still need GPU time.
+          if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
+          if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
+          probing = false;
+          probeResult = {
+            p95Ms: p95Since(windowStart),
+            p50Ms: percentileSince(windowStart, 0.5),
+            budgetMs: displayBudget(),
+            source: 'frames',
+          };
           return null;
         }
         if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
@@ -366,9 +444,11 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
-        probeResult = { p95Ms: p95, budgetMs: budget() };
+        probeResult = { p95Ms: p95, p50Ms: percentileSince(windowStart, 0.5), budgetMs: budget(), source: 'gpu' };
         if (p95 === null || p95 <= budget()) return null;
-        probeTierDrop = canDropTier;
+        // #1629 — the tier stays while its median holds 30 fps; the scale
+        // below still chases the display.
+        probeTierDrop = canDropTier && !holdsAutoTarget(probeResult.p50Ms ?? p95, budget());
         let target = RENDER_SCALE_STEPS.length - 1;
         for (let i = scaleIndex + 1; i < RENDER_SCALE_STEPS.length; i++) {
           const k = RENDER_SCALE_STEPS[i] ?? 1;
@@ -405,8 +485,10 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         // Delivered: the shell builds the next scene a tier lower. Until it
         // does, this one keeps the scale it settled on.
         tierDropDue = false;
-      } else if (scaleIndex > 0 && lastP95 !== null && lastP95 <= budget() * RECOVER_HEADROOM) {
-        scaleIndex -= 1;
+      } else if (lastP95 !== null && lastP95 <= budget() * RECOVER_HEADROOM) {
+        // The last step taken is the first given back: the scale, then the detail.
+        if (scaleIndex > 0) scaleIndex -= 1;
+        else detailShed = false;
       }
       shedBaselineP95 = null;
       shedTried = cascadesShed > 0;

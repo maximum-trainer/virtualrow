@@ -5,6 +5,58 @@ Android phone as the main target. Started 2026-12-20 on the
 `claude/graphics-overhaul` branch. Companion: [graphics-quality-lab.md](graphics-quality-lab.md),
 the tooling that measures every step._
 
+## Next phase (state on 2026-12-25, after the branch review)
+
+The flag work is shipped: 106 flags are `ready` and on by default from their
+`minTier` (the Graphics quality setting; 50 of them from basic); frame
+pacing holds on all five tiers (real 90 s rows). 19 experimental flags stay
+behind the 🐛 panel. `embankment-scrub` graduated from medium and
+`governor-detail` on every tier.
+
+Done in the branch review (2026-12-25): GPU buffers freed for every LOD
+rung, the governor's detail step no longer holds back the render scale,
+far-out shader hashes wrapped, no sprite leaf atlas without sprite pools,
+the landscape telemetry kept out of production, no matrices built per
+frame with TAA on. Every GLB under `public/assets` now has a licence row
+(`backdrop/`, the building sets and the card trees included, and the
+ambientCG leaf photos as third party), and a kit model keeps its biome's
+palette, metalness and no-texture rules in any folder
+(docs/art-direction.md).
+
+What is left, in order:
+
+1. **Before promotion to `main`.** Re-record the visual baselines (they date
+   from 2026-12-18, and the shipped defaults change every frame): the
+   `visual-baseline` label on the PR. Decide the art direction for
+   `kit-textured`, which puts the photographic materials on the authored
+   tier-a, tier-b and tier-d models too; docs/art-direction.md still scopes
+   them to `tier-d-osm` and the bridges c01, c02, c04.
+2. **Ship the app.** The TWA: icon set, Digital Asset Links on the Pages
+   site, a signing key held by the owner, Play listing. Later, at the
+   owner's request; needs the owner's accounts.
+3. **Models.** Paused at the owner's request. When it resumes, start with
+   the worst offenders the surveys found: the spiky-topped tree on
+   Cuyahoga, the bare V-trunked tree (Cambridge). The kit swaps waiting on
+   it: `kit-pylon`, `kit-launch-hull`, `kit-moored-hulls`,
+   `kit-bridge-detail`, `kit-bank-plants`, `town-furniture`, `bank-berm`,
+   `ramp-turf`, `bark-natural`.
+4. **Experimental flags with a result but no decision.**
+   `wood-drawn-ground` (the experiment log says it graduates with
+   `parkland`, which is ready from low: park trees float without it) and
+   `building-far` (-18 % GPU on the low phone, no rejection recorded).
+   Candidates for deletion, each needing the owner's word: `ground-photo`
+   (next to no visible change), `bank-detail` (a stopgap until `bank-grass`,
+   now ready; it also carries `KIT_GRASS`), `far-cards` (at the noise floor).
+5. **Water.** Spectrum and glint tuning sits with #1600-#1602 on `dev`;
+   agree it with their owner before touching the water passes.
+6. **Retire graduated flags** (below, "How every change ships", step 4):
+   none yet; the first candidates are the 50 flags ready from basic, whose
+   flag-off path no tier draws, after a release on production.
+
+How each flag was built, measured, graduated or dropped is the experiment
+log: [graphics-experiments.md](graphics-experiments.md), in the order the
+work was done.
+
 ## Where the look comes from today
 
 The engine is not the bottleneck. It already has cascaded shadows, SSAO, bloom,
@@ -69,7 +121,10 @@ native client for the scene alone.
    its `minTier` up. Rowers keep the one control they already have. The flag
    stays as a developer override and a kill switch.
 4. **Retired.** Once a feature has been `ready` on production for a release
-   with no regressions, the old path and the flag are deleted.
+   with no regressions, the old path and the flag are deleted. A flag ready
+   from basic is dead code when off (no tier draws its old path), so it
+   goes first; one ready from low or medium keeps its old path for the
+   tiers below. Nothing is retired yet (2026-12-25).
 
 ### Graduation criteria (per feature)
 
@@ -107,9 +162,14 @@ with the others.
       detail +64 %, flat area −38 %, colourfulness −43 % (the saturated
       cartoon tones taken down to natural ones). Measure a change with
       `npm run gfx:measure -- --against reports/gfx/baseline-2026-12-21`.
-- [ ] Gather 20–40 **reference photos** of real rowing venues (own photos,
+- [x] Gather 20–40 **reference photos** of real rowing venues (own photos,
       or CC0) in `reports/gfx-reference/`. Same framing as the shots: chase
       height, river with banks, a mix of light conditions.
+      Done 2026-12-23: 24 water-level views from Wikimedia Commons (Thames,
+      Schuylkill, Lake Carnegie, Vltava, Neckar, Mosoni-Duna, ...), licence
+      and author per file in `reports/gfx-reference/SOURCES.md`. Most are
+      CC BY / BY-SA: local reference only, never shipped. See "Realism
+      against photographs" below.
 - [ ] **Android capture**: run the lab against Chrome on a phone over
       `adb` (Playwright `_android` or CDP), so cost numbers come from the target.
 
@@ -118,10 +178,10 @@ with the others.
 | Flag | What | Notes |
 |---|---|---|
 | `camera-framing` | Horizon height and camera pitch per aspect ratio | Portrait phones first; no GPU cost at all |
-| `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added) | Phones look down at dark water in golden light; no GPU cost |
+| `low-sun-lift` | A third of a stop more exposure for a low sun where there is no auto-exposure (added; **removed 2026-12-27**: every tier meters) | Phones look down at dark water in golden light; no GPU cost |
 | `taa-sharpen` | A clamped sharpen after the TAA resolve (added) | TAA's blend of jittered frames softens a still frame; +0.03 ms |
 | `water-glint` | The near sun glint as sparkles from tilted facets (added) | A phone looking down into the glint saw one soft blob; +0.02 ms |
-| `sky-sun-world` | The low tiers' sun disc where the sun is (added) | A screen-space disc: same spot at any heading, stretched tall in portrait, at the horizon at midday; no cost |
+| `sky-sun-world` | The low tiers' sun disc where the sun is (added; **removed 2026-12-27**: every tier draws the sky model) | A screen-space disc: same spot at any heading, stretched tall in portrait, at the horizon at midday; no cost |
 | `tonemap-agx` | AgX tone map, exposure per condition | Fixes saturated, plasticky highlights; almost free |
 | `scenery-pbr` | GGX specular from kit roughness/metalness | The kit already carries the values (#1132 hygiene) |
 | `sky-ibl` | Ambient and specular from the sky dome (SH + prefiltered cube) | Ties scenery to the sky; biggest single "grounding" win |
@@ -132,7 +192,7 @@ Exit: realism improves on every shot; `medium` stays inside its budget.
 
 Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
 
-- [x] `camera-framing` (experimental): chase horizon at NDC 0.3 with a
+- [x] `camera-framing` (ready): chase horizon at NDC 0.3 with a
       waterline floor. Detail +2.1 %, flat −2.5 %, GPU unchanged.
       Later the side view too: a route survey (reports/gfx/survey2) showed
       its frames as water to the top edge, because on narrow water
@@ -154,11 +214,11 @@ Status (2026-12-20, Radeon VII, lab runs in `reports/gfx/`):
       The lab catalogue gains `cockpit-crews-midday` (1280×720, high,
       survey point 0.55), so the rower's own view is measured with the
       rest; at full size it shows the same change (reports/gfx/cock4).
-- [x] `sky-ibl` (experimental): the kit scenery takes the conditions' sun
+- [x] `sky-ibl` (ready): the kit scenery takes the conditions' sun
       colour, ambient tint and shadow strength, plus the hue of the sky a
       side face looks at. A cheap analytic stand-in for SH lighting from the sky.
       Colourfulness +4.6 %, GPU +3 % (~0.06 ms).
-- [x] `scenery-pbr` (experimental): GGX sun highlight (roughness 0.7 kit,
+- [x] `scenery-pbr` (ready): GGX sun highlight (roughness 0.7 kit,
       0.08 glass) and Schlick sky reflection on glazing. Small on these
       shots (few windows in view); GPU +1 %.
       Later: the glazing branch had never run. The shader looked for the
@@ -269,11 +329,162 @@ earlier note here that called it missing posts.)
 
 | Flag | What |
 |---|---|
-| `terrain-heightmap` | DEM relief for banks and hills (Copernicus 30 m where licensed; Open-Meteo 90 m today). Mostly in the engine outside the flag: the bank follows the route's elevation profile (#745, `plan/bankRelief.ts`) and the horizon hills are kit landforms placed from the #762 elevation grid (#763, `scenery/horizonRelief.ts`). Left: a true heightfield mesh for the land between, which the GLB-first rule would need to allow as a geographic strip |
+| `terrain-heightmap` | The land from the bank to 2 km as a mesh over the elevation grid: 30 m from the course's terrain file, else the live 90 m. See "Real terrain" below |
+| `terrain-cliffs` | The map's `natural=cliff` lines as breaks in that mesh, with rock faces from the kit. Needs `terrain-heightmap` |
+| `terrain-ways` | Ways on a hillside level across, houses in level yards, cut and filled into the slope. Needs `terrain-heightmap` and the ground plan (`house-grounds`, `mapped-ways`) |
 | `terrain-splat` | Splat-textured ground (grass, soil, mud, rock) with a wet band at the shoreline |
 
 **Decision needed (team):** the art direction bans textures on tier-f hills.
 Splatting needs textured ground: relax the rule for the terrain path.
+(Settled for foliage only, 2026-12-25: a tier-f model may draw leaf cards
+through the card atlas, as the graduated `treeline-cards` do; any other
+texture still fails the lint, in `scenery/tier-f/` and in `backdrop/`.)
+
+#### Real terrain (`terrain-heightmap`, `terrain-cliffs`, 2026-12-29, #1663)
+
+- **One ground.** `scenery/terrain.ts` plans the field and the mesh and gives
+  `groundHeightAt(x, z)`, which buildings, trees and props stand on. On the
+  strip the bank's own height holds; the strip's outer edge takes the mesh's.
+- **Mesh.** `plan/terrainMesh.ts`: right-angled triangles, split where the
+  land bends. The allowed error grows with distance from the course and by
+  tier. It depends on the course, not the camera, so nothing changes while
+  rowing and nothing can pop.
+- **Water.** Mapped water caps the ground, so land never rises through it.
+- **Hills.** Kit landforms are left out where the mesh shows the hill. The
+  silhouettes past the data stay.
+- **Reflection.** The horizon panorama the water reflects draws the mesh too.
+- **Data.** `<id>.terrain.json` beside the landscape bundle
+  ([landscape-bundles.md](landscape-bundles.md)). With no file the 90 m grid
+  is used, and with no complete grid the scene is as before.
+- **High relief.** Where the file has a grid out to 5 km, the hills are drawn
+  that far with a haze of their own (`landAlpha`, `frame.fog.z`), and the
+  kit's silhouettes give way to them. The water keeps its 1.7 km haze.
+- **Steep shores.** Land that rises 22 to 38 % and more over its first 80 m
+  leaves the water in one line, over the bank strip and past its 8 m cap. The
+  line comes from below the surface, so it crosses it on the land's side.
+- **Slope and height.** `plan/highland.ts`: rock from 40 to 50 degrees, wood on
+  hillsides the map says nothing about, heath over the treeline (by latitude),
+  snow well above it. The reflection uses the same rule.
+- **Cliffs.** Low ground is on the right of an OSM cliff line. The height is
+  the `height` tag, else the step across the line; under 4 m there is no
+  cliff, and the kit stands up to 60 m. The wall is the hill's own: the mesh is
+  cut along the line (`scenery/cliffCut.ts`, 2 m cells from high, 4 m below)
+  and leans back 0.4 m for each metre up, as jointed rock does. So the edge is
+  the hill's line, and both ends run out into the slope. Three kit models
+  (`f55`, `f58`, `f59`), slanted beds of slabs, are let into it every 14 m, and
+  `fitFaces` fits each to the drawn ground: no slab stands over the edge, and
+  where a cliff has no wall there is no rock. Wall and models are one stone.
+  `f57-broken-rock` is what has come off them: blocks at the foot of most
+  faces, and along steep shores (`shoreRocks.ts`). Bushes stand in clumps
+  against the foot, more of them where the cliff runs low
+  (`scenery/cliffScrub.ts`), off ways, houses and water.
+- **Rock.** `scenery/rockSurface.ts` gives the kit's rock and the mesh's bare
+  slopes one stone: a photographed rock face (`scenery/rockPhoto.ts`, 425 kB,
+  loaded with the first cliff or terrain) laid on from three sides at 2.7 m
+  and 10.3 m a tile, for the breaks, cracks and grain down to 3 mm. Beds, rain
+  stains, lichen, turf on what lies flat and a dark wet foot are noise in
+  world space, so copies of a model differ and the tile does not show. The
+  models are shaded smooth and creased only at real edges (`CREASED` in the
+  scenery kit). Both have an HQ rung (from high, inside 40 m). At 4K on ultra,
+  course 14, the photo in place of the computed cracks and grain: 16.6 to
+  15.4 ms at the shore blocks, 14.2 to 13.4 ms by a cliff.
+- **No holes.** Land below the water's surface fades with the water's own
+  haze instead of being cut away: where the map has water the scene does not
+  draw, the sky showed through.
+- **Slopes.** A building stands level at its middle; `f56-foundation` fills the
+  gap under its downhill side (`scenery/foundations.ts`).
+- **Ways and yards** (`terrain-ways`, 2026-12-31). `scenery/gradedGround.ts`
+  works the ground level across each way, drive and car park, which still climb
+  along their line, and round each house at the height of its floor. Grass
+  banks take it back to the hill. No more than 3 m is dug or filled: a large
+  hall on a steep hill keeps its foundation wall. Where outlines overlap, the
+  smaller house has its own height. The mesh's cells there are drawn finer (2 m
+  from high, 4 m below; `FineCells`), and squares of them that are flat and
+  evenly lit are drawn as one (`plan/fineCells.ts`); past 60 m on high 4 m is
+  enough. They come in blocks of 128 m, left out when out of view. In view that
+  is 42k triangles where an even grid had 283k. So there is one ground and
+  `groundHeightAt` includes it. Flat land gets no triangle more. What is laid
+  round a house because it is there (paving, beds) is left out at the sides
+  that stay steeper than 0.3 m a metre, and all of it where the house itself
+  is dropped for standing on a cliff. Rock faces,
+  the first 2 m by the water and the bank strip on gentle shores stay as they
+  are, as does what lies far off (80 m past the strip on basic, 320 m on ultra).
+- **Far hills.** Models fade out with the ground at 1.7 km. Left standing they
+  hung in the sky, whose drawn colour they do not match up a hillside.
+
+**Measured** on course 14, the hilliest with cliffs, both flags against none
+(GPU p50, measured alone; triangles without shadows):
+
+| Tier | GPU ms | Triangles | Draws, shadows aside |
+|---|---|---|---|
+| basic | 0.81 to 1.05 | 99k to 100k | 101 to 101 |
+| low | 0.88 to 1.07 | 181k to 177k | 137 to 140 |
+| medium | 1.21 to 1.59 | unchanged within 1k | 343 to 352 |
+| high | 3.16 to 4.02 | 961k to 956k | 549 to 565 |
+| extra-high | 3.17 to 3.74 | 535k to 501k | 481 to 477 |
+| ultra | 3.36 to 4.30 | 562k to 567k | 455 to 465 |
+
+These counts are the kit's alone: until 2026-12-31 the frame's triangles left the
+land mesh out. It is now a group of its own (`land` in the render stats) and
+counts towards the budget. On high, course 14, with shadows and land:
+
+| View | No terrain | All three flags | Of that, land |
+|---|---|---|---|
+| bank, golden | 1,125k | 1,153k | 42k |
+| bridge, midday | 1,292k | 1,351k | 63k |
+| side, overcast | 780k | 764k | 18k |
+| high water, dawn | 684k | 708k | 29k |
+
+The bridge view is over high's 1.2M without the terrain as well: trees, houses
+and meadows, no single one of them large. Low and medium draw 4k to 5k of land.
+
+`terrain-ways` on top of both, course 14: no change on basic to medium in these
+shots, +0.21 ms on high (8k triangles), +0.17 ms on extra-high and ultra.
+Course 237: within 0.1 ms on every tier. The layout takes 0.3 to 0.4 s longer,
+in steps of mostly under 15 ms, the longest 50 to 160 ms, on the broad courses the most.
+
+`terrain-cliffs` as rebuilt on 2026-12-31, course 14, against the other two
+flags alone: no change on basic to medium, +0.37 ms on high (9k triangles),
++0.28 ms on extra-high, +0.37 ms on ultra. Over a 90 s row
+with all three flags the p95 is 16.8 ms from basic to extra-high, as without
+them; the longest stall is 30 ms, on medium (one round).
+
+| Asphalt tilted sideways by over 8 % | without | with |
+|---|---|---|
+| course 14 | 40 % | 4 % |
+| course 13 | 52 % | 8 % |
+| course 237 | 42 % | 4 % |
+| course 1 | 40 % | 3 % |
+
+Unpaved ways still tilt in places (37 % of course 14's gravel): by the cliffs
+and at the water's edge the ground is left alone.
+
+On Loch Ness (course 180, 512 m of relief, shown to 5 km), measured alone, with
+the budget for each tier (`RENDER_BUDGET`):
+
+| Tier | GPU ms (budget) | Triangles with shadows (budget) | Draws, shadows aside (budget) |
+|---|---|---|---|
+| basic | 0.84 to 1.22 (6) | 16k to 16k (400k) | 87 to 85 (450) |
+| low | 0.81 to 1.11 (9) | 131k to 54k (500k) | 99 to 87 (600) |
+| medium | 1.35 to 1.76 (12) | 171k to 165k (600k) | 300 to 298 (800) |
+| high | 2.22 to 2.90 (18) | 530k to 524k (1.2M) | 326 to 309 (900) |
+| extra-high | 2.56 to 3.45 (24) | 862k to 830k (2M) | 299 to 292 (1,100) |
+| ultra | 2.88 to 3.61 (33) | 888k to 843k (3.5M) | 356 to 346 (1,600) |
+
+90 s rows pass the pacing budget on every tier. Course 14, basic to extra-high:
+p95 16.8 ms, longest stall 22 ms. Loch Ness, basic to ultra: p95 16.8 ms,
+longest stall 36 ms (ultra with other load on the machine). The layout takes
+40-200 ms longer on course 14, and about a second on the 33 km of Loch Ness, in
+steps of mostly under 100 ms.
+
+Flags off, the frame is as before on all 23 lab shots, at the low, medium
+and high tiers: 21 match a frame of the branch point with no pixel more than 8/255 off, two
+differ in 0.03 % of the pixels or less. A frozen shot settles in one of several
+anti-aliasing phases, up to 5.9 % apart, so compare against several renders.
+
+Not done: cliffs within 15 m of the shore are skipped, since the bank strip
+draws the water's edge. Imported routes stay at 2 km: their live source has a
+point limit.
 
 ### Phase 4: Water edge, 2–3 weeks
 
@@ -340,7 +551,7 @@ captured surface that close in depth beside it; only the blades show it
 (reports/gfx/contact2). A candidate to drop unless a better test (a
 proper hull-footprint term once the boat's pose reaches the water) pays.
 
-`hull-contact` (**experimental**, from `low`) is that better test: the
+`hull-contact` (**ready**, from `low`) is that better test: the
 boat's pose (position and heading, as the wake uses them) now reaches the
 water in the fx uniform, and the water darkens within 0.35 m of the hull's
 tapered waterline (`plan/hullContact.ts`, a CPU twin with property tests
@@ -422,6 +633,90 @@ boat on it. That is a large engine feature for a ±0.27 m swell that adds
 little over the waves the shading already draws. Recommended instead:
 graduate `water-flat-strip` once art direction accepts losing the tilt.
 
+#### The puppet crew, the boat afloat and the blades' water (2026-12-27)
+
+| Flag | What |
+|---|---|
+| `puppet-rower` | A person or a carved puppet rows a wood-decked shell; the rower chooses who (below) |
+| `boat-float` | The hull lies in the water, heaves, pitches and rocks with the crew sliding in it |
+| `oar-water` | Drops, a faint wash and puddles start where the blades enter, pull and leave |
+| `ao-reach` | Ambient shading only between surfaces close in depth: a head no longer wears a dark outline against the water behind it. No GPU cost |
+
+`boat-float`, `oar-water` and `ao-reach` are **ready**, from `high` like the
+rest of the overhaul. `puppet-rower` is on at **every tier** (2026-12-29): what
+a rower picks has to show whatever the device. It is the one exception to the
+overhaul's floor (`everyTier`), and it may cost the low tiers no more than the
+first crews did. Below high the crew, the boat, the coach and the launch come
+from light models (`*.lod1.glb`, `scripts/build-light-boats.mjs`): the same parts
+and colours, at most 15,000 triangles a model against 41,700 for a first crew.
+High draws the full crew and the light coach, extra-high and ultra the full
+models of both. The same script trims the full ones of what no view shows (surfaces
+move about 1 mm at most on the crew, 0.2 mm on cloth, under 2 mm on the launch): a crew went from 54,000 triangles to
+32,000, and the 6 to 8 % that high and up had cost over `dev` went with them.
+GPU time per frame against `dev`, coach included (Radeon VII, 1280 x 720):
+
+| Tier | `dev` | this crew |
+|---|---|---|
+| basic | 0.84 ms | 0.83 ms |
+| low | 0.93 ms | 0.91 ms |
+| medium | 1.44 ms | 1.39 ms |
+| medium, phone portrait | 1.35 ms | 1.26 ms |
+| high | 2.95 ms | 2.94 ms |
+| extra-high | 3.53 ms | 3.49 ms |
+| ultra | 3.77 ms | 3.73 ms |
+
+The profile page offers the crew the next row will
+draw, so it follows the quality setting too.
+
+The first crews slid 9 cm, swung the oars through 55 degrees and never
+feathered or cleared the water. `plan/puppetRig.ts` rows a 43 cm slide and 98
+degrees of oar, with the hands on the handles all the way; the blade squares,
+buries, lifts and feathers (`plan/oarBlade.ts`). `scripts/build_puppet.py`
+makes every figure on one skeleton, so they share the stroke, the kit and the
+picker's slots.
+
+**Who rows** is two choices in the appearance preference (2026-12-28), and one
+model per build serves both looks:
+
+- `figure`, the build: `neutral` (the default), `female` or `male`. They differ
+  in shoulders, jaw and brows only; each has a face, four hairstyles, and a cap,
+  visor or beanie shaped on its own head.
+- `look`: a `human` (the default since 2026-12-29) with skin, or, for fun, a
+  `puppet` of carved wood with a ball at each elbow, wrist and knee. Each keeps
+  its own tone: nine skin tones, eight woods.
+
+A first jointed figure with an egg of a head, and felt and vinyl versions, were
+tried and dropped: the carved people's heads looked better on the puppet too.
+
+The wood is shaded procedurally: long veins that turn from honey to red-brown
+(no rings), and shallow gouge marks that catch the light. Skin is smooth and
+matt, a little red where it turns from the sun.
+
+A man or woman meets both in the fleet and among live rowers; with the neutral
+build everyone rows as that one. The others take the player's look. Live
+rowers' frames do not carry tone, trim, look or build, so tone and trim are
+seeded from who they are.
+
+**Clothes and boat**: a t-shirt or a jacket, shorts or trousers; cloth tones
+beside the flag colours; a trim colour through kit and boat; a deck in four
+woods or four paints (paint shows no grain); blades in their own colour or the
+hat's (the top's with no hat on); and eight matching kits that set every colour
+at once (`scene/appearanceKits.ts`).
+
+**The coach** of a structured workout is in the same style (2026-12-28):
+`scripts/build_coach.py` stands the crew's figure at the helm of a small open
+launch, one GLB per build, and `plan/coachCrew.ts` paints it by the crew's
+slots. The coach takes the player's look and build but is no second rower: the
+kit is turned over (the rower's trousers colour as jacket, the shirt's as
+trousers, collar and chest band; a one-colour kit gives its trim to the
+jacket), the hair is grey, and the hat is the coach's alone: a white boonie,
+charcoal where the blades are white. The blades' colour marks the hat's belt,
+life jacket, megaphone rim, hull stripe and pennant, so blades
+that match the rower's hat carry to the launch as well. The hull says "COACH". The
+launch, the coach and the megaphone arm are a mesh each, fetched when a workout
+first brings the launch out. Without `puppet-rower` the kit's launch and coach
+stay.
+
 ### Phase 5: Textured kit, ongoing
 
 | Flag | What |
@@ -434,7 +729,13 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
   Sources are CC0 libraries (Poly Haven, Quaternius), our own photogrammetry,
   and open image-to-3D models (Hunyuan3D, TRELLIS) for one-off landmarks.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
-  palette gate, which was written for flat colours.
+  palette gate, which was written for flat colours. (Not needed so far,
+  2026-12-25: the textured variants keep their kit base colour under the
+  photographic detail, so they pass the gate as they are. The variants
+  under `backdrop/` and `buildings/` are now held to it; the off-palette
+  colours of `kit-ridges`, `kit-launch-hull` and `kit-bank-plants`, ΔE 4.6
+  to 8, were snapped onto their biome, and tree parts keep their colours by
+  role as tier-e's do.)
 
 Built (2026-12-22): `scripts/ingest-kit-glb.mjs`. It takes a GLB, Y or Z up,
 with any node transforms, meshopt or quantised, and writes
@@ -565,7 +866,7 @@ as the lit shader through `cutAway`) and are then lit with depth `equal`,
 once per pixel. A/B back to back, twice (reports/gfx/off1-2, on1-2): −0.07
 to −0.17 ms per frame, the same image.
 
-`water-body` (**experimental**, from `low`): the water's body colour was a
+`water-body` (**ready**, from `low`): the water's body colour was a
 bright pool cyan (linear 0.13, 0.35, 0.45). Seen from above, Fresnel gives
 the body 95-98 % of the pixel, so it drowned the reflected sky that shows the
 ripples, and the phone chase views were half flat turquoise. The flag swaps
@@ -624,7 +925,7 @@ Left off until art direction agrees with the brighter low sun.
 The learned-IQA trial (below, phase 7) put the stack's whole score gap on
 `taa`. The models were wrong about the aliasing, but right that a TAA frame
 is a little soft: the history averages eight jittered samples a pixel.
-Built as `taa-sharpen` (**experimental**, from `basic`, acts only with
+Built as `taa-sharpen` (**ready**, from `basic`, acts only with
 `taa`; `taaSharpen` in `engine/taa.ts`, the composite's spare uniform slot
 now `sharpen`): an unsharp mask on a five-tap cross in `composite.wgsl`,
 strength 0.5, clamped to the cross's own min and max so no edge gains a
@@ -697,7 +998,7 @@ is now mirrored off the ripples' mean (`CLOUD_RIPPLE` 0.25, like the SSR's
 `SSR_RIPPLE`): soft cloud shapes, no rings (reports/gfx/rings3), GPU
 unchanged.
 
-`wake-natural` (**experimental**, from `low`): the lab's frozen frames never
+`wake-natural` (**ready**, from `low`): the lab's frozen frames never
 showed the wake, but in motion (`GFX_MOTION=1`, reports/gfx/motion1) the
 phone chase view was dominated by a broad white foam trail running all the
 way to the camera, like a launch's, not a racing shell's. Each foam patch
@@ -714,7 +1015,7 @@ darker smoothed patch with a faint rim broken round the circle
 (`naturalPuddle` in `puddleDecals.wgsl`; reports/gfx/motion4). Same draw,
 no new cost.
 
-`water-caustics` (**experimental**, from `low`): seen from above, the near
+`water-caustics` (**ready**, from `low`): seen from above, the near
 water was a flat sheet. At that angle only 2-3 % is reflected sky, and the
 sky overhead is even, so neither the ripples nor the clouds show. Ripple
 crests focus sunlight into the water: the body is lifted where the surface
@@ -726,7 +1027,7 @@ fading out from 15 to 40 m. A finite-difference prototype cost +0.03 to
 The high camera gains dappled light, the phone chase soft patches near
 the boat.
 
-`water-capillary` (**experimental**, from `low`): the foreground water read
+`water-capillary` (**ready**, from `low`): the foreground water read
 as soft blobs in every survey frame (reports/gfx/survey4): the table's
 shortest octave is 0.55 m. Three short trains (0.26-0.45 m, their lines
 well apart) join the slope near the camera, fading out from 4 to 16 m and,
@@ -762,7 +1063,7 @@ band without the flag was the old screen-space cloud layer. A warmer
 low golden sky is a change to the preset (`conditions.ts`), so it is left
 for the art-direction owner (docs/art-direction.md).
 
-`embankment-hedges` (**experimental**, from `low`): a bridge approach's
+`embankment-hedges` (**removed** 2026-12-25: `embankment-scrub` covers the embankments, its trees following the region): a bridge approach's
 embankment is one kit wedge stretched over up to 300 m, and from the water
 it read as a plain green slab (the bow shot's whole left bank). The kit
 grass detail could not lift it: at that distance the haze flattens it
@@ -821,7 +1122,7 @@ facet's n·L (reports/gfx/ssson1-2): either imperceptible once capped, or
 dark blotches from the 16 m swells at a low sun. In motion the near water
 carries the oar puddles and wake rings, which frozen frames never show.
 
-`taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
+`taa` (**ready**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×
 inverse of the current one), variance-clips it in YCoCg to the frame's 3×3
@@ -923,6 +1224,19 @@ model, none under 90 % of its width. GPU unchanged.
 
 - A TWA with Bubblewrap and Digital Asset Links on the Pages origin; Play
   Store listing.
+  Readiness checked 2026-12-23, three gaps, none of them graphics:
+  1. No web app manifest: `src/app.html` links only `vite.svg`; Bubblewrap
+     needs a manifest (name, `start_url` `/virtualrow/app/`, `display:
+     standalone`, theme colour) and 192 px and 512 px icons, which need an
+     app icon the owner picks.
+  2. Digital Asset Links must be served at the origin root,
+     `https://maximum-trainer.github.io/.well-known/assetlinks.json`. A
+     project site (`/virtualrow/`) cannot serve it, so it needs the org's
+     `maximum-trainer.github.io` repository or a custom domain: the owner's
+     call.
+  3. The file names the release key's SHA-256 fingerprint, so the signing
+     key (or Play App Signing) comes first.
+  JDK is on the laptop; Bubblewrap and the Android SDK are not installed.
 - A reference phone (mid-range, Adreno 6xx/7xx class) and a budget phone. A
   phone tier budget in `RENDER_BUDGET`, measured over 10 minutes for thermals.
 - Download budget: KTX2 everywhere, streamed scenery, a cap per route.
@@ -945,7 +1259,7 @@ a field of fine sparkles, not a blob; a sparkle-field glint (many tiny
 sun images from the ripple normals, fading with distance) is the
 candidate, and an art call.
 
-Built as `water-glint` (**experimental**, from `basic`; `water.wgsl`):
+Built as `water-glint` (**ready**, from `basic`; `water.wgsl`):
 within 12 m of the camera (fading out by 30 m) the broad lobe gives way to
 facets, one in about half of the cells, each tilted at random by up to
 0.2, lit by a lobe twice as tight, a round point at a random spot with a
@@ -982,7 +1296,7 @@ At dusk (surv19) too: dark enough to read as evening, not black (with
 With the lake's landscape landed, the weakest frames left were the low
 phone's: a flat grey sky over a thin shore line, where medium has a cloud
 deck. The deck is one full-screen triangle with two octaves of value noise;
-`low-clouds` (**experimental**, from `low`, never `basic`;
+`low-clouds` (**ready**, from `low`, never `basic`;
 `cloudsDrawn` in `tierCaps.ts`) draws it on low too. On the low phone shot
 it costs 0.05 ms (1.37 -> 1.41 ms, pass timing, cloud1); at midday on the
 lake the low phone's sky now has the medium tier's clouds (cloud2).
@@ -1031,1875 +1345,6 @@ gets its blue sky, clouds and ridges back (contrast 20.8); river frames
 come down 10-20 % from the milky lift, dusk reads warmer. Medium and below
 do not meter and are unchanged.
 
-### Found by surveying more courses (2026-12-21)
-
-The lab rode courses 61, 179, 237, 257 and 277 with the whole stack
-(reports/gfx/rt*). Fixed: the backdrop ridges stood as an alpine range on
-flat land (`kit-ridges`, above), and a lake route drew only its lakes, so
-Portage Bay and the Montlake Cut on course 237 were grass (ad871d70; the
-enrichment cache moves to v8 so imported routes re-detect).
-
-Open, course 61 (Head of the Charles), side survey at 85 %
-(reports/gfx/sv61*): a bright green slope rises behind the shore houses,
-above the camera's eye level. Not a relief landform (it stays with relief
-placement off), not the elevation grid or the route's elevation profile
-(both flattened), not the land-cover or building layers alone; it goes
-with the whole landscape bundle (`GFX_LANDSCAPE=0`). Mount Auburn
-Cemetery's hill is right there, so it may be real ground dressed as lawn.
-Resolved (2026-12-21, reports/gfx/bs*, gs61*): it is no slope. With every
-scenery GLB skipped the green still reaches the frame top, and the route's
-relief there is 0-5 m: the side survey camera looks down, its horizon is
-above the frame, and what reads as a rising slope is the flat ground
-beyond the bank running away from it. With the bundle that ground is empty
-lawn; without it, the invented ring's skylines and haze cover the same
-area. The chase view there shows trees and pylons. Left as a candidate:
-the land behind the bank is sparsely dressed where land cover says
-cemetery/residential, which only views that look down at it show.
-
-The one bridge span was the lab's doing: it answered Overpass with the
-water-only fixture, so the ride had no crossings (the lab now adds the
-bundle's scenery elements). With them, a real bug showed (96c43002):
-crossings were placed by route point index, not distance, and a bridge's
-sidewalks counted as bridges of their own, so River Street stood as three
-14.5 m cantilevers 50 m apart with 240 m embankments on both banks.
-Course 61 now has its six real bridges: 23 spans to 7, 46 embankments to
-14. The demo route is the Charles too, so its frames change: the visual
-baselines (frozen at progress 0.31, now right at River Street Bridge)
-need re-recording with the `visual-baseline` label. Already failing
-before this, and unchanged by it: `webgpu-bridge-traverse.spec.ts`
-expects the two hand-authored Charles arches (`c01-bridge-arch-masonry`)
-and finds none placed (run on the laptop's GPU; its CI job is gated off). Fixed 2026-12-22: the
-spec now rows until the camera is first under a deck, whichever bridge
-that is, and holds a modelled-as-built span (the Weeks Footbridge's real
-~3.5 m side arches) to 2.5 m of headroom instead of the kit's 4.5 m.
-
-Two more duplicates (083b14a7, 5c268ead): a course out and back
-(CharlesSkiff, 153) drew River Street and Western Avenue twice, 13-14 m
-apart, because a bridge's deck and sidewalk ways landed on different legs;
-crossings now also merge by bridge position. And the curated Weeks
-Footbridge model had a generic kit span 0-1 m from it; a generic span
-within 80 m of an authored one is dropped, ramps included. Course 153:
-8 spans to 6, 18 embankments to 12; course 61: 6 spans, 12 embankments. The lab records relief, grounding, spans, ramps and crossings per
-shot.
-
-Not a graphics fix, recorded for the backlog: a course given only as gate
-points is rowed along straight legs between them, and where a leg cuts a
-corner of the shore the boat rows over land. Share of the detection samples
-on land, from the OSM fixtures: 237 14 % (5 points, through Montlake), 277
-25 % (16 points), 257 12 % (69 points); the traced courses (61, 153, 179)
-0 %. Course 1's fixture is 30 %, but the app replaces its gates with
-rownative's traced path. A fix would route each leg through the water mask
-(a shortest path on the water between gates), at import, where the mask is
-already built.
-
-### The lab's demo had no landscape (found 2026-12-21)
-
-Playwright builds swap in `offlineLandscapeService`, which honoured a
-course's bundle but dropped the Charles demo's baked record. So every lab
-demo shot before 1e4cd281, and every visual baseline and marketing shot,
-drew the demo with no terrain grid, land cover or real built form, and the
-invented backdrop ring (grey hills behind Boston) instead. Rowers always
-had the record. Read the demo-shot numbers above with that in mind: the
-flag A/B pages, pass timings and costs on demo shots compared the stack on
-a scene that is not the one rowers see. The real landscape adds 0.05-0.10
-ms GPU per demo shot (reports/gfx/pkdemo vs pkdemo2). Worth re-running
-before any flag graduates: the six blind A/B pages, the leave-one-out cost
-table and the graduation proposal's numbers. Done for the cost table
-(loo2, below) and for four of the six A/B pages: water, sharpen, glint and
-low sun are re-shot on the landscaped demo in reports/gfx/decide2 (seeds
-31-34). Dusk (a temporary meter-off build) and clouds (lake-course shots,
-which had their landscape) stay in reports/gfx/decide.
-
-Under test the demo now downloads 4.13 MB of scenery at medium against
-`webgpu-scenery-kit-budgets`' 4.0 MB; the forest draw-call test there
-(10 against 8 at basic and medium) fails on dev too. Both are the budget
-spec meeting the real demo; which budget moves is a decision for #870/#885.
-The forest's numbers: 535 trees in 86 pools (species × 150 m chunk), 10
-pools drawn at the hero frame for 40 trees in sight, about four trees a
-draw (the budget's 7 was measured on 102 pools on 2026-11-24). Cheap as
-cost goes (instanced draws); the fix that keeps the budget is one draw per
-species across chunks (GPU-culled, indirect), not fewer trees.
-
-### Parkland (2026-12-21, flag `parkland`, experimental)
-
-Parks and cemeteries were missing from the landscape's land cover, so a
-city course's riverside parks drew as built-up ground or nothing. The
-land-cover query now asks for `leisure=park|garden`, `landuse=cemetery`
-and `amenity=grave_yard`; published bundles and the demo, baked before
-that, take them from the scenery answer they ship (course 61: 49 parks
-and a cemetery; the demo: 52 and 1). They paint pasture ground and plant
-kit trees at three times a wood's spacing. Off, `landscapeForParkland`
-takes them out before layout, so the default scene is unchanged.
-Demo: 533 to 907 trees, +0.01-0.06 ms GPU; course 61: 492 to 818,
-+0.01 ms. The low tier is unchanged: its woodland budget (100) is full.
-Re-baking the bundles makes the scenery fallback unnecessary.
-
-### Bundles lost their buildings first (2026-12-21)
-
-Surveying course 179 (Castle to Crane, the Clyde to Glasgow) showed no
-building on the whole course: its bundle baked at 1,985 kB against 400 kB,
-and the bake's budget knew one thing to drop, buildings, farthest first.
-It dropped all 10,642 and was still five times over; tree nodes (28,683,
-also measured as standing on the route) and land use stayed. The same rule
-cost course 61 2,581 buildings, 153 2,113 and 237 601, while their far land
-use stayed. Since 6f85ff23 the bake drops the farthest of buildings, land
-use, natural and leisure alike, nodes by their own position, and never
-bridges, water, paths, roads, railways or rowing clubs. It takes a re-bake
-(`landscape-bundles.yml`) to reach the published bundles.
-
-Course 179 needs one more step: its water answer alone is 366 kB, almost
-all one `natural=bay` relation (the Firth of Clyde, 33,399 points). The
-bake now simplifies water beyond 1 km of the course to 40 m before
-packing (exact within 1 km, where water detection reads it): on 179's
-published water 366 kB to 86 kB gzipped. With that and the new trimming a
-re-bake should leave room for Glasgow's riverside buildings.
-
-**Glasgow baked without its river.** Course 179 in the lab is a 55 m
-canal between fields, with half its line (225 of 446 samples) on land: its
-published bundle carries no traced waterway, only the straight chain from
-gate to gate across the Clyde's bends. The cause is its name. "CCRC -"
-marked every course of that club as sea (#756 FR3, from its Aberdeenshire
-coast series), and a sea course gets no waterway walk; Castle to Crane is
-the club's row up the Clyde. The rule now needs one of the club's coastal
-places (Stonehaven, Catterline) in the name. A first guess, that the walk's
-180 s budget ran out on Scotland's 582 s Geofabrik download, was wrong for
-179: a local re-bake with the area loaded first still gave a gate chain.
-The bake does now load a course's area before its walk (harmless, and it
-may be what left 230 and 231 on the Seekonk untraced; unconfirmed, that
-needs the 1.8 GB us-northeast extract). Of the other courses that baked
-untraced after a first download, 116, 180 and 238 are lakes by name and 177
-is sea, as they should be.
-
-**Lake courses on grass.** The same name rule skipped the walk for every
-lake and reservoir: "a lake has no centreline". Course 237 (Tiber Upstream -
-Head of the Lake, Seattle) runs through the Montlake Cut, and its straight
-legs put the boat on grass at 45 % (32 of 232 samples off the recorded
-water). Lake courses are now walked too, and the walked line is taken only
-when the straight legs cross land, so regatta lanes on open water stay
-straight. On the recorded answers the walked lines are all on water (237:
-269/269; Quinsigamond, course 1: 293/293 against 126/268 for its chain);
-in the lab 237 is 277 of 277 samples on water. A baked line is judged by
-the bundle's own water.
-
-The local re-bake of 179 with today's packer also checks the bundle fixes:
-1,985 kB down to 400 kB gzipped, and the landmark coverage up from 2 typed
-and 2 generic to 15 and 11. 179 then needs a dispatched re-bake once this
-lands; the nightly run only re-bakes courses whose file changed.
-
-### The pale box behind the hull was the bundler (2026-12-21, fixed)
-
-In the side shot (`side-bank-overcast`) a flat, light-grey rectangle sat
-behind the scull, square-cornered, a few decimetres past bow and stern
-(reports/gfx/hull1): the boat looked like a plank on a card, at every tier,
-with no flags. A lab switch that leaves passes out of the frame
-(`GFX_SKIP_PASSES`, behind `testSeamsEnabled()`) put it on the boat pass,
-whose placeholder hull (a slab and an upright box) drew alongside the
-authored scull although `scullPosing` sets `boatVisible` false once the
-scull loads. The source was right and so were the unit tests; the bundle
-was not. `createBoatPass` returns `boatVisible = { value: true }`,
-`rideScene` takes the pass out of `await Promise.all([...])`, and Rollup
-4.53.2 lost track of writes to an object once it had passed through an
-`await`: it took the flag for a constant and deleted `if
-(boatVisible.value)`, and with it the placeholder-ghost branch. Any code
-added to `createBoatPass` that let the object escape hid the bug, which is
-why instrumenting it made the box vanish.
-
-Rollup 4.71.1, within Vite 7's range (a lockfile change only), keeps both
-checks; an unminified build diff between the two shows no other renderer
-change. `bundlerKeepsAwaitedMutation.test.ts` bundles the reduced pattern
-with the installed Rollup, so a toolchain that folds it again turns CI red.
-This was in production too: every ride drew the box. Side shot after:
-reports/gfx/hullfix.
-
-### The lab raced the course's map data (2026-12-21, fixed)
-
-The Rollup A/B showed the same course-237 shot at 150 k triangles in one
-run and 800 k in the next, with one bridge or three, on either Rollup.
-Not streaming and not a late swap: the scene was fixed from its first
-frame. Test mode does not rebuild the scene when a route's enrichment
-lands after the ride started (#753 FR5; production does, with a
-cross-fade), so every lab shot on a recorded course kept whichever scene
-won the race against its enrichment. `RoutesStore.mapDataPending()` now
-counts what the selected route still waits on (the line being traced, the
-enrichment, a long course's chunk streams), published under test seams as
-`__ROUTE_MAP_DATA_PENDING`, and the lab starts the ride once it has read 0
-for two seconds. Two runs of the 237 chase survey now match triangle for
-triangle, every shot with its three bridges (reports/gfx/chk-mda,
-chk-mdb). **`GFX_ROUTE` comparisons from before this (svc*, sw277*, the
-237 and 257 sweeps) may differ between variants by that race alone**; the
-default shots ride the demo course from its bundle and were not affected.
-The full course costs about 0.25 ms more GPU than the sparse one did on
-this laptop (1.39 against 1.14 ms p50 at high, 640×360).
-
-### Candidate: the water right under the camera (2026-12-21)
-
-In the bow and cockpit views the nearest water, half the frame, reads as
-smooth metre-long swells mirroring soft cloud blobs, with no fine ripples
-(reports/gfx/near1; TAA off changes nothing). `water-capillary`'s ripples
-show only inside its drifting cat's-paw patches and scale with the gust
-chop, so a calm patch under the camera has none. Doubling their slope and
-fading them over 6-30 m instead of 4-16 m (reports/gfx/cap5, not kept)
-adds texture in the middle distance and leaves the closest water as it
-was. Two ways on, both after the river-surface A/B (`water-flat-strip`)
-settles how calm the water should be: a low floor of ripples outside the
-paws within ~8 m of the camera; and a reflection that loses its mirror
-sharpness where ripples are filtered out (the reflection is one sharp sky
-lookup today; `sky-ibl`'s prefiltered sky could give it a gloss by the
-filtered slope variance).
-
-
-**`water-scatter` (experimental, from `low`).** On the phone's chase view
-the bottom 40 % of the frame was one flat dark teal (reports/gfx/look1):
-not a lack of ripples but of anything that shows them. Looking steeply
-down, Fresnel is near F0, the body is the whole pixel, and the body did not
-depend on the normal; the reflected ray points into the flat overhead sky.
-Leave-one-out (reports/gfx/look2): `water-body` makes it dark, and without
-it the same water is blotchy pale blue, still without ripples. The flag
-shades the body by the slope along the view (faces tilted away lighter,
-toward darker, ±35 % at most, fading out over 12-30 m). Cost +0.003 to
-+0.009 ms GPU on the laptop (reports/gfx/scat1). A stronger setting (gain 6,
-±50 %, reports/gfx/scat2) drew the three capillary trains as a regular
-hatch, so it was not kept. Wants the phone A/B before it graduates.
-
-### Why the phone's near water reads out of focus (2026-12-21)
-
-With the whole stack on, the lower half of both phone shots is a soft
-smear (reports/gfx/look3). Four causes, three of them ruled out:
-
-- **Not a blur pass.** DOF runs at extra-high only; TAA on, off or with
-  `taa-sharpen` gives the same water at full resolution (reports/gfx/up2).
-- **The browser's stretch, partly.** At medium the phone's canvas is
-  552×1145 drawn into 1082×2402 device pixels: the browser stretches it 2×
-  bilinearly. **`upscale-sharp`** (new, experimental, from `low`) gives the
-  canvas the screen's pixels (dpr capped at 3, 4.2 Mpx) and keeps the scene
-  at the tier's budget; post-FX finishes into a present texture and a last
-  pass draws it up with a Catmull-Rom bicubic held inside the four nearest
-  texels, plus a light unsharp step. Riggers, oars and the hull edge are
-  crisper (reports/gfx/up1); +0.21 ms GPU on the phone shots on the laptop,
-  nothing on desktop at dpr 1. The governor's render scale now changes the
-  scene size, never the canvas.
-- **No detail at that scale.** Even the capillaries (26-45 cm) span ~50
-  pixels a crest close in. **`water-fine-ripples`** (new, experimental, from
-  `low`) adds three short-crested trains of 7.5-14.5 cm within 7 m of the
-  camera, everywhere rather than only in the gust patches; +0.01 ms.
-  A ripple floor outside the patches (0.35, 0.6) changed nothing visible
-  (reports/gfx/floor-*).
-- **Rebuilt as noise (later the same day).** At slope 0.05 the trains were
-  too gentle to show; at 0.15 three or five of them crossing drew a woven
-  lattice, crest-bent or not (reports/gfx/rip1-3). `water-fine-ripples` is now
-  the closed-form gradient of three rotated octaves of value noise (16, 9 and
-  5 cm cells, drifting downwind) at slope 0.12, fading out from 6 to 22 m
-  (`plan/waterRipples.ts`, in the water pipeline the strip and the lake polygons share). It reads as a
-  ruffled surface on the phone and breaks up the banding close in on the
-  desktop shots too; the white cloud smears beside the stern are gone
-  (rip4, rip5). +0.03 to +0.05 ms GPU over the catalogue.
- Drawn as colour, the slope field is sharp
-  (reports/gfx/slope1). Looking steeply down, the reflected rays all hit the
-  flat overhead sky, so ripples of slope 0.05 barely change the colour:
-  `water-scatter` was a first answer. Next: let the near reflection pick up
-  the sky's brighter low band or a soft cloud texture at real slope, so a
-  ripple shows as light and dark.
-
-### The bright bands on far water are not aliasing (2026-12-21, tried, dropped)
-
-On the golden and overcast bank shots the middle-distance water is banded
-in regular light and dark stripes. Tried and dropped:
-
-- **A footprint fade per train** (`water-wave-lod`): each of the twelve
-  trains faded by its own pixel footprint along its direction of travel, at
-  the Nyquist limit (0.25-0.5 wavelengths a pixel) and much earlier
-  (0.1-0.3). Mean pixel change 0.8/255; the bands stay (reports/gfx/lod1-2).
-  They are 3-4 pixels apart, resolved, not aliased.
-- **Short-crested main trains**: the capillaries' crest envelope on every
-  train. No visible change (crest1).
-
-Drawing the slope as colour (slope2) shows the bands are in the surface:
-several trains foreshortened edge-on. Near the horizon the sky's brightness
-changes steeply with elevation, so the reflection turns those small slope
-differences into strong streaks. That is largely what real water does at a
-grazing angle; what would soften it is a continuous spectrum (an FFT ocean)
-rather than twelve trains, a larger piece of work kept for later.
-
-### A green ceiling over a sunken canal (2026-12-21, fixed)
-
-A chase-and-side survey of the Heerenveen canal (course 277, the narrow
-route phase 0 asked for) showed half its frames with the sky solid green
-(reports/gfx/nl1). Bisecting (nl3-nl6, `GFX_SKIP_PASSES=bank`) found the
-bank pass's ground plane, the land beyond the strips. It is lifted to the
-route's relief at the boat (about 2.7 m there) and drawn with no depth test
-over the sky. With `boat-waterline` the boat floats 0.28 m lower and the
-chase camera with it, to 2.63 m: under the land, which then covered the
-sky from below. Not the flag's bug: any course whose land rises above the
-chase camera did it. From below, the top of the land cannot be seen, so
-`vs_ground` now moves the plane off screen unless the eye is 5 cm above it
-(`groundPlaneVisible`); the bank strips' slopes still show, with sky above
-them (nl8). The lab now records the camera (`camera` in each shot's JSON).
-
-### What the proposed stack costs, by pass (2026-12-21)
-
-The whole stack against all flags off over the catalogue, back to back on
-the laptop (reports/gfx/cost1): +0.46 to +0.72 ms GPU a frame, +0.52 ms
-(+52 %) on phone-chase-low and +0.66 ms on phone-chase-medium. By pass on
-the phone shots (cost2): TAA's resolve over post-FX +0.11 to +0.2 ms net
-(at medium it replaces the MSAA resolve), `upscale-sharp` 0.22 ms, the
-water flags together +0.15 ms, the scenery flags +0.02 to +0.16 ms.
-
-The upscale pass runs at the screen's full pixel count (1.9 Mpx at
-medium), so its fetches matter most on a phone. It now takes the five-tap
-Catmull-Rom (the four corner taps of nine carry at most about 2 % of the
-weight; renormalised) and the bilinear blend from the four texels its
-clamp already loads: nine fetches a pixel, down from fourteen. 0.22 to
-0.17 ms (-21 to -26 %), at most 2/255 difference in any pixel (cost3).
-
-TAA used to copy its resolved frame back into the scene target for post-FX
-to read: a full-screen copy every frame. Post-FX now reads the history TAA
-has just written (`setSceneSource`, bind groups cached per history), and
-the copy is gone: 0.05 to 0.07 ms off `taa+postFx` on the phone shots
-(0.33 to 0.28, 0.42 to 0.36), the image identical (copy3 against cost3,
-no pixel differs). One capture of phone-chase-low (copy2) differed on
-edges only; a repeat matched exactly, so that shot's TAA history is not
-fully repeatable from run to run.
-
-Against the first full-stack run (cost1), the stack with both savings is
-0.03-0.04 ms cheaper a phone frame (wcost2), less than the passes' own
-timings add up to: part of each is run-to-run spread. By flag on the
-phone's medium shot (wcost1), the water's largest is `water-fine-ripples`,
-+0.08 ms; returning early past its fade and at the first faded octave did
-not move it (0.075), so that was not kept.
-
-### Mountains over a Dutch polder (`flat-horizon`, 2026-12-21)
-
-The Heerenveen canal (course 277) rows through land with a few metres of
-relief, yet its horizon was a grey alpine range. Recording what the
-horizon is made of in the lab (`horizon` in each shot's JSON: the distant
-rows and the terrain's hills) found two sources. The 2 and 4 km rows draw
-low kit hills where the relief is under the mountain threshold, 50 m
-high at that distance; and the backdrop ring (#725 VP-07 FR4), invented
-where there is no terrain grid, stands 30 m `f46` ridges every 120 m at
-300 m and every 300 m at 650 m. That ring is the range.
-
-`flat-horizon` (off): where the relief the route knows
-(`realReliefMeters`, now on the engine route as `horizonReliefM`) is under
-40 m, the rows' hills become `f45` tree lines, and the ring's invented
-ridges keep their place at a quarter of their height, a low rise. A tree
-line in each ring slot would be 11k triangles against 2k, so the ring is
-lowered, not swapped. Without relief data nothing changes (no data is not
-flat), nor where the elevation grid placed a ridge (`ringRidgesInvented`).
-Course 277 (reports/gfx/flat3): the range gone, a flat horizon of rises
-and tree lines; GPU +0.00 to +0.01 ms.
-Courses 61 (Boston), 179 (Glasgow) and 237 (Seattle) have a terrain grid
-and more relief than that: unchanged with the flag (flat61, flat179,
-flat237).
-
-### Scull fittings: built, measured, dropped (2026-12-21)
-
-The cockpit shot's hull reads as a plain white spike, and the LOD0 scull
-the player rows has none of the fittings the HQ rung carries (bow ball,
-breakwater, fin, stretcher shoes): `scripts/build_crew.py` adds them only
-`if HQ`, and the HQ scull GLB is never loaded for the player, because its
-export merges away the hair, hat and hand nodes the appearance picker
-switches. Tried: a `boat-fittings` flag with a V breakwater and a 4.4 cm
-bow ball built into LOD0 as `Fitting_*` nodes (+554 triangles, CadQuery
-2.8 in a scratch venv), hidden unless the flag is on. Measured
-(reports/gfx/fit1, fit2): nothing to see. The cockpit camera looks toward
-the bow, so the breakwater is behind it, and from the chase, stern and bow
-cameras a 4 cm fitting is a pixel. Reverted. What the cockpit view would
-need is a foredeck that is not one flat colour (a deck panel or a ridge
-line on the `Hull` itself), a change to the hull's own look rather than
-to its fittings.
-
-### A colonnade where a wood should be (`kit-treeline`, 2026-12-21)
-
-Behind the golden shot's bank trees stood a row of identical pale
-columns: the distant treeline strip (`f45-treeline-strip`) was twenty fused
-ellipsoids, every one 6 m wide, every 5 m, 14 to 20 m tall, which from the
-water is a row of cypresses or a palisade, not a wood's edge. With
-`SCENERY_TREELINE=1`, `build_scenery.py` builds it as one (`_f45_natural`
-in `tier_f.py`): crowns 5 to 9 m across, as tall as they are wide, at
-uneven spacing and set back and forth in the strip's 6 m depth, reaching
-down to a half-buried understorey of scrub in the hedge green, inside the
-kit's envelope (100 m long, no taller than 15 m). Not fused. Post-processed
-with the kit's steps in a scratch copy, then joined and simplified to the
-kit rung's own triangle count (35,000 / 38,600 HQ / 11,000 LOD1;
-`sceneryFolder.test.ts` holds every rung at or under its kit rung). Served
-from `public/assets/backdrop/treeline/` behind `kit-treeline` (off).
-reports/gfx/tl1: the columns become a wood's edge; 0.5-0.7 % of pixels
-change on the shots that show it, GPU unchanged.
-
-### The skyline strip: tried a roofline, kept the towers (2026-12-21)
-
-On Seattle's horizon (course 237) the distant town skyline
-(`f47-skyline-strip`, sixteen slim boxes 12 to 35 m tall) reads as a
-castle's battlements. Tried a `kit-skyline` build in the treeline's way:
-thirteen buildings 7 to 20 m wide, mostly mid-rise, two rows, three stone
-tones, inside the kit's envelope and triangle count. Measured (reports/gfx/
-sk237, skcat): worse. Seattle's became a few big blocks round a gap, a gate
-more than a town, and in Boston's cockpit shot the slim towers read
-correctly as a distant downtown and the roofline did not. Reverted. The
-towers are right for a city's skyline; what reads wrong in Seattle is a
-skyline standing alone in open land, which is a placement question
-(`silhouetteFamilyFor` picks the built family from the route's dominant
-profile), not the model's.
-
-### Lime domes round a New England lake (`relief-wooded`, 2026-12-21)
-
-A survey of Lake Quinsigamond (course 1, Worcester) showed its hills as
-smooth, bright green domes, like mown meadow mountains; the real ones are
-wooded. The relief planner (#763) dresses a hill as woods only where the
-land cover says woodland or built, and the land cover reaches only so far
-from the water: every hill past it took the meadow form. `relief-wooded`
-(off): where most of the mapped land around the route is woodland or built
-(`woodedShare` over 0.5), an unmapped hill takes the wooded form; in open
-country, or with no land cover at all, the meadow stays. A layout flag:
-the row page passes it to `toEngineRouteCached`, whose cache keys on it.
-reports/gfx/rw1: from the chase camera the far shore is a wooded hill line
-instead of lime domes; close up, beside the boat, `f11`'s crowns read as
-large topiary, no more natural than the meadow they replace (the model's
-limit, not the choice's). GPU unchanged (the same kit models).
-
-### Topiary hills (`kit-woodhill`, 2026-12-21)
-
-With `relief-wooded`, Lake Quinsigamond's hills take the wooded hillside
-(`f11-hillside-wooded`), and beside the boat that model read as a row of
-giant topiary: nine crowns 18 to 30 m across on a low slab. With
-`SCENERY_WOODHILL=1` it is a hill under a wood (`_f11_natural`): a
-hill-shaped mass in the shade green closed over by 55 crowns 8 to 13 m
-across that follow its slope, in three greens, inside the envelope the
-relief planner scales by (89 x 53 x 17 m, `RELIEF_MODELS`). Built like the
-treeline: the kit's post-processing in a scratch copy, each rung joined and
-simplified to the kit rung's triangle count (6,126 / 1,916 LOD1 / 32,000
-HQ). Served from `public/assets/backdrop/woodhill/` behind `kit-woodhill`
-(off). reports/gfx/wh2: a wooded slope instead of bushes; some of the
-mass still shows between the crowns. GPU +0.00 to +0.01 ms.
-Over the nine catalogue shots (reports/gfx/whcat) it changes at most 0.8 %
-of pixels, with no hill different by eye (TAA's run-to-run spread), and no
-shot's GPU time moves: the flag changes only the hills it was made for.
-
-### Foam across open water (`water-open-edges`, 2026-12-21)
-
-A survey of course 257 (an out-and-back on a 600 m river) showed a white
-foam line running across open water, and beside the boat a curved wedge of
-mirrored bank. The two legs' strips overlap, and each strip gives its edge
-a shore distance of 0: one leg's bank edge lay in the middle of the other
-leg's water, and the shore foam, the mirrored bank lip and the near-bank
-SSR fade all treated it as a bank. `water-open-edges` (off):
-`openStripSides` probes 3 m past each strip edge and, where the probe lands
-on the route's water (strip and turning basins), gives that side the
-lake's 1,000 m shore distance, so no bank is drawn there. A worry that a
-strip folded round a hairpin would lose its inner bank does not hold: it
-folds only where the river is wider than the turn's radius, and then the
-two legs' water does join there. A probe from a row whose measured width
-steps out to the next row's stays outside that wider quad too (it sits on
-the row's own cross-line); a test with an along-course gap to guard it
-showed nothing to guard. reports/gfx/oe1: the line and the
-wedge are gone, with and without `water-flat-strip` (which had added a
-second line beside the boat). Catalogue (oecat) changes at most 0.21 % of
-pixels, course 1 (lake water) none; GPU unchanged. The lab's course 175
-does not import (start and finish in one place, no traced path); the lab
-now says so at once.
-
-### Pasture parcels, measured and dropped (2026-12-21)
-
-The new canal shot shows the land beyond the Heerenveen canal's banks as
-one even green. A `pasture-parcels` probe dressed meadow ground as long
-parcels (70 x 260-520 m), each mown, regrown or grazed, with ditches along
-their long sides (reports/gfx/pp1, pp2). From the boat the land past the
-bank is a strip a few pixels tall at a grazing angle: the parcels did not
-read, and the one visible change was a pale ditch line slanting across the
-near bank, which looked like a fault. Reverted. What fills that horizon in
-Friesland is upright: farmsteads under their trees, tree rows, church
-towers; that is the kit's and the placement's job, not the ground's.
-The lab cannot judge that horizon on course 277 yet: the deploy publishes
-no landscape bundle for it and its OSM recording holds only piers, so its
-land cover, built form and relief are all invented (`landscape` in the
-shot JSON reads `unavailable`), and the Dutch farmland kit (`d-nl-02`,
-`-03`, `-05`) is never placed.
-
-### A bridge, not a slab (`kit-bridge-detail`, 2026-12-21)
-
-In both bridge shots the concrete road bridge (`c02`) was the frame's
-biggest object and its plainest: the LOD0 rung was 360 triangles, a bare
-slab on two wall piers, with the rail a hairline (the recipe built rail
-posts and never added them). With `SCENERY_BRIDGE=1` (`_c02_natural`) the
-rung has an edge beam under a cornice that casts a shadow line, four
-girders in the shade under the deck, rounded piers under a cap with a
-waterline stain, and a parapet of upstand, posts every 2.5 m and two
-rails. Same deck top and span; the girders hang 0.7 m lower (7.8 m clear).
-LOD0 360 → 1,564 triangles, HQ 3,968 → 6,920; a course has a handful.
-Served from `public/assets/backdrop/bridge/` behind `kit-bridge-detail`
-(off). reports/gfx/brd1: it reads as a road bridge; GPU +0.01-0.02 ms.
-The plate-girder rail bridge (`c04`, 72 triangles at every rung) and the
-timber footbridge (`g05`, 360) are as bare. A `c04` build with flanges,
-stiffeners, ballast and a walkway rail was made and taken back out: no
-recorded course in the lab shows one (course 61's Grand Junction crossing,
-77 m, is dressed with the cantilever), so it could not be judged.
-
-### A launch, not a crate (`kit-launch-hull`, 2026-12-21)
-
-The umpire and coach launch (`a08`, moored on the course and out beside a
-structured workout) was a 5.2 x 1.8 x 0.9 m box with rounded corners that
-stopped at the waterline: in `cockpit-crews-midday` a pale crate on the
-water with the coach standing in it. With `SCENERY_LAUNCH=1`
-(`_a08_natural`) it is a lofted hull: a transom carrying the outboard, a V
-bottom, sides that flare to the gunwale, the sheer and forefoot rising to
-a raked stem, a rubbing strake in the trim colour, and 0.28 m of hull below
-the waterline so it sits in the water. The cockpit floor stays 0.45 m up,
-where the coach stands (`LAUNCH_COCKPIT_M`), and the seats, windscreen,
-engine, flag and HQ fittings where they were. Cheaper than the box (its
-fillets were the cost): LOD0 2,741 → 641 triangles, LOD1 945 → 327, HQ
-32,006 → 10,124. Served from `public/assets/backdrop/launch/` behind
-`kit-launch-hull` (off). reports/gfx/lh2: reads as a motor launch; GPU
-unchanged.
-
-### Terraces, not stretched houses (`osm-terraces`, 2026-12-21)
-
-An OSM building is a kit model stretched to its footprint, width and depth
-apart from height (`buildingKit.ts`). Measured on the Charles demo (707
-kit buildings): stretch along the long side against height, median 1.9,
-p75 3.3, p90 3.7, so a 0.9 m window drew as a 2-3 m slot and the door as
-a garage; past 4 the stretch was clamped and the building drawn short of
-its outline. Four kit buildings take 597 of the 707 (residential-small
-365, house-small 103, apartments-small 69, apartments-medium 60). With
-`SCENERY_TERRACE=1` the build adds `-x2` and `-x3` models of those four:
-two and three side by side, no glass on the party walls, and for the two
-gabled houses one roof with its ridge along the row (side by side, their
-front-to-back gables made a sawtooth). `osmTerraces.ts` picks the count,
-and a quarter turn where the footprint is long in depth, that stretches
-the building least (never more than the model alone, a property test);
-the footprint lookup, the manifest's rungs and the folder rule resolve a
-row by its kit building. Served from `public/assets/buildings/terraces/`
-behind `osm-terraces` (off; built with the facades, so it assumes
-`kit-facades`). 248 / 344 triangles near for a pair / three houses (one:
-152). reports/gfx/ot1: the long bank house in `side-bank-overcast` is a
-terrace of three at its full outline, a window per room and a chimney per
-house; GPU +0.01-0.05 ms.
-
-Rows alone left the depth: with them on, 108 buildings were still over 2x
-across the row and 156 both ways (big, low footprints tagged as houses).
-The build now also makes `-x1-d2` .. `-x3-d2`: two rows back to back, a
-double-pile block, each gabled row under its own ridge with a valley
-between. Median stretch 1.92 → 1.23, buildings past 2x 337 → 155 (most of
-the rest are the medium and large kit buildings, which have no rows yet).
-reports/gfx/ot2: GPU +0.12-0.18 ms in the bank shots, the deep blocks
-doubling their buildings' triangles.
-Frame pacing with every flag on, `osm-terraces` included: all five tiers
-held (1.6 min of measured rowing each).
-
-The flat-roofed and shed kit buildings (`REPEATED_KIT_IDS`: residential-
-large, commercial, apartments-large, industrial) need no built row: the
-kit building repeated is the same geometry (sheds in a row make a
-northlight sawtooth). Under the same flag a footprint takes up to 4 copies
-along and 3 deep, each stretched by what is left, placed on the model's own
-axes as the engine turns them. Twelve copies of a slab for one footprint
-cost 0.45 ms in `cockpit-crews-midday` (reports/gfx/ot3): the large band is
-capped at 2 x 2. Copies overlap by 4 % (`REPEAT_OVERLAP`): spaced by the
-footprint's extent, which counts the parapet's overhang, their walls left a
-crack of sky (ot4). The chooser breaks a tie in the worse axis by the
-other. reports/gfx/ot5: the riverside slab in `chase-bank-golden` is one
-long block with window-sized windows. Cost with it (ot4): GPU +0.17-0.29
-ms in the bank and cockpit shots, +0.04 ms on the phone.
-Frame pacing with every flag on and the repeated buildings: all five
-tiers held (1.6 min of measured rowing each).
-The hipped three-storey block (`residential-medium`, 32 buildings on the
-Charles demo at a median 4.3x) and the gabled `house-medium` repeat too: a
-row of hipped houses where one giant hipped roof was stretched over a long
-low footprint (reports/gfx/ot7, `cockpit-crews-midday` lower left). GPU
-unchanged against ot4 within noise.
-Frame pacing with them: all five tiers held.
-
-Where its cost goes (ot7/ot8): all in `sceneryMesh`, +210-270 k triangles
-in the bank and cockpit shots; HQ rungs play no part (terraces without
-them: the same count). Over the Charles demo the kit buildings' LOD0
-triangles go 228 k → 690 k, spread over every kit building
-(apartments-large +83 k, apartments-medium +75 k, residential-medium +70 k,
-residential-small +69 k, residential-large +63 k, commercial-small +49 k):
-every copy is a whole house with its windows. Hence the proposal from
-`high`.
-A far rung would cut it: the six terraces over the LOD builder's 1,500
-triangles (the apartment rows) have none. `build-scenery-lod.mjs` pointed
-at `buildings/terraces/` declines all six: each window is its own box,
-which the simplifier cannot reduce to 35 % with the outline held. Their
-LOD1 has to be authored (`build_scenery.py --lod lod1` with a recipe
-that draws the windows as bands), a next step for this flag.
-
-Tried and shelved (2026-12-22, bb1; `git stash` "building-bands
-experiment"): `banded()` in `tier_d_osm.py` built an LOD1 for all twenty
-rows with each floor's windows on a wall merged into one band of glass,
-its height scaled by the windows' fill so the facade keeps its average
-colour: 45-78 % fewer triangles (apartments-medium-x3-d2 4,272 -> 1,200).
-A single kit building gains too little for the 35 % LOD1 gate (552 -> 216),
-so only the rows had one, behind a `building-bands` flag. GPU:
-chase-bridge-midday 4.07 -> 3.92 ms, side-bank -0.035, the phone shots
-0.001-0.03. But past 120 m on the phone a terrace's windows still read as
-separate dots, and the bands turn them into ribbon windows, another
-building. Not worth it for what the phone gains.
-
-### Green walls beside the bridge, checked (2026-12-21)
-
-On `phone-chase-low` both approaches to the road bridge read as flat green
-walls. Tried: dressing the embankment wedge's bridge-end face (`c26`, the
-model's -x, the only vertical face) in the abutment's stone under
-`ramp-turf`. No change in the frames (reports/gfx/rw1): that face stands
-behind the abutment. What reads as a wall is the 1:1.5 batter seen
-head-on from the water, which is how a grass embankment looks from there.
-Reverted.
-
-### `shore-foam-soft` (2026-12-21)
-
-On the canal a dashed pale line ran along the far bank. It is the shore
-foam (#894 FR2, #1190 FR5): its width and speckle come from a hash of
-20 cm cells, and past ~30 m the band (0.2-0.6 m) is under a pixel, so the
-cells alias into dashes. With the flag the cell value is smooth noise on a
-1.2 m scale, and the foam fades as the pixel footprint grows from 0.3 to
-0.8 of the band. Lab sf1: the dashes are gone, the changes sit on the
-shorelines, GPU within +0.01 ms. Pacing for the stack before it (pace13,
-with the crown AO, the hash fixes and `water-crest-ripples`): all five
-tiers pass.
-
-### Crown AO on the leaf-card trees (2026-12-21)
-
-(Correction, 2026-12-22: the decode dropped every `_AO`, so this AO never
-reached the screen until `baked-ao`; see that entry below.)
-
-The kit's CAD trees carry a ray-baked `_AO` (#1040); the `foliage-cards`
-trees, built outside the kit, had none, so with that flag a near crown read
-as one flat green. `build-tree-cards.mjs` now writes `_AO` per card from the
-crown envelope it grew the tree in (`crownAo`): open on the skin, 0.45 a
-quarter of the way in, and 0.65 of the top's light at the crown's foot. A
-multi-stem clump shades as one crown. All 37 trees rebuilt (+0.2 MB). Lab
-ca1-ca3: near crowns lighter on top and darker beneath (bow, side, bridge
-shots), frames without a near card tree unchanged to the pixel, GPU within
-noise. At a foot of 0.75 it barely showed; at 0.55 a poplar's foot went
-near black, which #1185 had fought.
-
-The `treeline-cards` strip takes the same AO, each card from the crown or
-mound it sits on (`crownAo`): every crown lighter on top and darker at its
-foot, so the strip reads as crowns rather than one green wall (ta1, side
-shot by the strip). Same geometry, rungs +5 %, GPU within noise.
-
-### Sine hashes at course coordinates (2026-12-21, fixed)
-
-The crested ripples showed faint straight streaks and sawtooth crest edges
-(cr1). Cause: the hash `fract(sin(dot(c, k)) × 43758.5)` at cells near
-7,000 (16 cm ripple cells, a course 1 km from the origin) takes the sine of
-a few million, and a GPU's f32 sine there turns correlated along lines.
-Wrapping the cell to [0, 289) before the sine removed them (hs1, hs2): the
-round ripples come out a little more even too, GPU within noise. The glint
-and glitter hash (6 cm cells, indices near 20,000) had the same flaw and
-is wrapped the same way; the gust noise, with metre cells and small
-arguments, keeps the unwrapped hash under its own name, so the gusts do
-not move (gh2 against dn1: 0-7 % of pixels, all ripple and glint detail).
-Not behind a flag: a bug fix, but glitter draws from medium up, so the
-visual baselines move with it; re-record them (`visual-baseline`) when the
-GPU jobs come back. Other sine hashes checked: bank and clouds use a
-sine-free hash; kit grass (`kitGrassHash`, cells from 1.8 m) sees indices
-near 1,000, borderline, left as is.
-
-### `water-crest-ripples` (2026-12-21)
-
-The follow-up to the probe below. Each fine-ripple octave is ridged,
-0.5 − |n − 0.5|, so its slope is the noise slope turned by
-−sign(n − 0.5): creased along every n = 0.5 line, sharp crests between
-broad troughs. One extra noise value per octave; the CPU twin
-(`rippleSlope(…, crest)`, `rippleHeight`) is pinned against finite
-differences of the height.
-
-Lab cr1 (full stack, with and without): a few metres out on the phone and
-on the canal the glints come finer and crisper; under the camera a sharp
-relief replaces the blobs, if a little embossed up close, with a few faint
-straight creases. GPU +0.006 to +0.014 ms. Stretched along the wind as a
-probe (cr2, 1.6 : 0.6 before the octave turn) they read as diagonal
-scratches: not kept. On the A/B list (`decide/ripples/ab-28`): a mixed gain
-right under the camera, so the call is a look one. Pacing (pace12, full
-stack with it and `depth-near`): all five tiers pass.
-In motion (mo2, `GFX_MOTION=1`, after the hash fix): no shimmer; from the
-cockpit the crested water reads as chop and the wake's arms astern stand
-out more clearly; the phone frames look alike either way.
-
-### Soft near water on the phone, probed (2026-12-21)
-
-On `phone-chase-medium` the water under the boat reads as soft, dark
-blobs. Taking flags out one at a time (nw1): TAA is not the cause (the frame
-is frozen); without `water-scatter` the near water is a flat dark teal; so
-the blobs are scatter shading the body by the slope along the view, and
-that slope is mostly the metre-scale wave table. Tried, all as temporary
-shader constants: a steeper response (`SCATTER_GAIN` 4 to 12, nw2) cuts the
-same blobs into hard-edged camouflage; the capillary and fine-ripple
-slope weighted on its own (gain 14, nw3; gain 7, nw4) lifts the water a
-few metres out (livelier glints beside the hull) but leaves camouflage or
-blobs under the camera. Not kept. The fix is the ripples' shape, not their
-weight: value-noise slopes are round, and real ripples seen from above are
-sharp-crested (narrow bright facets between broad troughs). A crest-shaped
-ripple octave is the next thing to try there.
-
-### `depth-near` (2026-12-21)
-
-The cheap half of reversed-Z. Standard-Z depth resolves about
-near × d² / 2²³ m at distance d, so precision scales with the near plane.
-With `depth-near` every view but the cockpit draws with a 0.5 m near plane
-instead of 0.1 m: five times finer at every distance (1 cm at 300 m, 4 cm
-at 600 m). The chase, side, bow, stern and high cameras stand metres from
-anything; the cockpit eye sits in the rower's head with the hands 0.3 m
-off, so it keeps 0.1 m (`cameraNearFor`, keyed on the view the camera rig
-shows). SSAO, its bilateral blur and DOF compare raw depth tuned at 0.1 m;
-1 − depth runs as near / distance, so post-FX rewrites their uniforms for
-each frame's near plane, read back from the projection, when it changes
-(`depthTunedUniforms`). TAA's disocclusion test is a ratio of 1 − depth and
-needs nothing.
-
-Lab dn1 (full stack, with and without): the far bridge's railing, merged
-into its deck at 0.1 m, stands out again in the bridge and bow shots;
-0.1-0.6 % of pixels change, all on far silhouettes (tree edges, far boats);
-GPU within ±0.04 ms on every shot. The runs repeat to the pixel without
-the flag (dn2). The cockpit's blank far walls stay blank: that view keeps
-0.1 m, and only reversed-Z would reach them. The cockpit frame still
-changes by 0.4 % of pixels; its near plane reads 0.1 m at the capture, and
-with the flag on but the near plane held (dn3) it does not change, so some
-state the near plane touches earlier in the load carries into the frozen
-frame. Not found yet; the changed pixels are far silhouettes, not visible
-side by side. Pacing (pace11, full stack with it): all five tiers pass.
-
-### `low-wake`, tried and not kept (2026-12-21)
-
-The low tier's caps leave out the wake rings (`drawWaterWake`), so the
-flag `low-wake` turned them on there, as `low-clouds` does the cloud deck.
-In motion (lw1, `GFX_MOTION=1`) the low phone already trails a foam wake
-behind the boat without it (`wake-natural`), and with it the frame looks
-the same; GPU +0.012 ms (lw2, two runs each). Not kept: nothing to see.
-The low tier's other gaps against medium are shadows of every kind, SSR,
-the sky model, water glitter and MSAA, each measured before or a tier
-choice.
-
-### Blank walls on far blocks: depth precision, not the kit (2026-12-21)
-
-In the cockpit shot the tan blocks across the basin show a wall without a
-window (bd1). They are `d-osm-residential-large` and `-medium`, 570-700 m
-off. The kit's own panes stand 50 mm off their walls in 80 mm slabs; the
-facade build's added panes stand 200 mm off. Tried: every thin pane of the
-facade build rebuilt 200 mm proud like the added ones (LOD0 only; HQ frames
-them at recipe size). Lab pp1/pp2: no visible change on those blocks,
-+0.03 to +0.18 ms (the deep panes no longer merge with the wall:
-residential-large 1,476 to 2,316 triangles, apartments-large 2,178 to
-4,428). Reverted. Standard-Z depth32float with the 0.1 m near plane
-resolves about 5 cm at 300 m and 20 cm at 600 m, so no pane depth a
-building can carry survives there.
-
-The fix is reversed-Z (near at 1, far at 0 in a float buffer: nearly even
-precision with distance), which `mat4Perspective`'s comment leaves for
-later. It touches every pipeline's `depthCompare` (24 in 18 files), the 3
-depth clears, the sky and clouds' fixed depth (0.9999), the MSAA depth
-resolve, SSAO and its blur, DOF, water SSR, TAA's depth reads and the
-frustum planes the GPU cull takes from view-projection; it would remove
-distance z-fighting everywhere, not only these windows. A phase-4 item
-behind a flag, measured per pass; at 2 px a window, not worth its risk
-for these blocks alone.
-
-### Lobed treeline crowns, tried and not kept (2026-12-21)
-
-Near the start of the demo route the `kit-treeline` strip stands 50-70 m
-from the side camera, close enough that each crown, one smooth ellipsoid
-in one green, reads as topiary (leave-one-out bl1: the blobs are
-`kit-treeline`; without it the strip is the kit's colonnade). Tried:
-each crown as a body (two stacked for tall crowns) with two to four
-lobes, in five tones from the palette, reaching into the understorey,
-each rung simplified to the kit's triangle count (tlo1-tlo3). GPU and
-triangles unchanged, 2.6 % of the side shot's pixels differ, but both
-versions close the sky between crowns and read as a lumpy wall: one
-look for another, not better. Reverted. A strip at that range wants
-leaf cards (as `foliage-cards` gives the trees in front), not more
-ellipsoids; the next try for it.
-
-### `treeline-cards` (2026-12-21)
-
-That next try. `scripts/build-treeline-cards.mjs` lays the strip out as
-the kit recipe does (crowns of mixed size at uneven spacing over
-half-buried mounds, one seed) and draws each shape as a low-poly core in
-the kit's shade green (`leaf:core`) wrapped in alpha-tested broadleaf
-cards from the shared atlas, in three kit greens, the cards sharing each
-rung's budget by surface area. Every rung is within the kit rung's
-triangle count (31,840 / 9,876 / 34,932 against 35,102 / 11,041 /
-38,612), served from `backdrop/treeline-cards/`; the flag wins over
-`kit-treeline`. The engine change: a rung keeps its UVs when it carries
-the atlas (`rungKeepsUvs`), not only on tier-E, or the LOD1 and HQ cards
-draw as squares.
-
-Lab tc1 (full stack, with and without): the side shot at 1 % of the demo
-route reads as a wood's edge of leaves against the sky instead of a row
-of topiary (3.1 % of its pixels). GPU +0.06 to +0.09 ms where the strip
-is in view (chase-bank-golden, chase-canal, phone-chase-medium), -0.16 ms
-in the side shot; the shots that draw it show 60-80 k more triangles
-than the strip's own, the cards' depth pass. phone-chase-low unchanged.
-Frame pacing with the full stack plus `treeline-cards` (pace10): all five
-tiers held.
-
-### The start on a phone (`phone-start-medium`, 2026-12-21)
-
-A catalogue shot for what every session opens on: the Charles demo at
-0.4 % of the way, phone viewport, medium tier, which loads no HQ rungs
-(`drawSceneryHq` is high and up). Looking for the kit boathouses, whose
-LOD0 is 88-276 triangles (b03 / b02 / b01; HQ 1,480-6,344), the rung every
-phone draws. The frame (reports/gfx/bh2) shows no boathouse: the long
-brown block on the left is an OSM house stretched along its footprint
-(`osm-terraces` was off in that stack), the green wedge on the right a
-bridge ramp. Tried next (`landmark-detail`, not kept): serve the
-three boathouses with their HQ build as LOD0 at every tier (a few
-thousand triangles a course). Nine temporary shots at 0.2-2.5 % of the
-demo route (side, stern, high; reports/gfx/ld3) and the phone start
-differ from the stack without it by TAA noise only, though
-the flag took effect (+396 KB resident; the side shots drew +6,216
-triangles, b02's HQ less its LOD0, all of it hidden behind the bank): from the water no
-catalogue camera sees the boathouse at 2 % left (`ROUTE_EXTRAS`) or the
-OSM club's b02 at (-90, -55). A flag no frame shows is not kept; the
-next step for the boathouses is placing them where the rower sees them,
-then a camera on them.
-
-Why they are out of sight (checked after): the demo route's
-hand-authored extras (`ROUTE_EXTRAS['1']`: b01 at 2 % left, b03 at 93 %
-left, a09, the pontoons) are never drawn. `composePlacementsForRoute`
-returns the tier-r list alone when the course has one
-(`placementsForRoute.ts:160`), and the Charles course has one; its only
-boathouse is b02 at (-90, -55), 84 m off the line and outside the chase
-and stern frames near the start. Meanwhile `toEngineRoute` clears trees
-around the hand-authored list (`sceneryRoute.ts`, `placeFurniture` with
-`routeExtras`), so it keeps a gap round b01's spot at (-86, 101), where
-nothing stands, and none round the tier-r items. Two follow-ups, not
-graphics flags: clear trees around what is drawn, and decide whether
-hand-authored extras add to tier-r or yield to it. The CadQuery build lives again in
-`reports/gfx/build/cqvenv` (git-ignored).
-
-### Bright far water on the phone's low tier, checked (2026-12-21)
-
-`phone-chase-low` (golden, low tier) shows the far third of the water as a
-pale sheet brighter than the sky above the bridge. Leave-one-out
-(reports/gfx/wb1): with every flag off it is bright too (178 against 203
-grey), and no water flag changes it; `low-sun-lift`'s exposure lift adds
-about 10 levels, as it is meant to. It is the hazy horizon sky reflected at
-a grazing angle, where water reflects almost all of it: right in kind, so
-left as is.
-
-### Long bands on golden water, checked (2026-12-21)
-
-`chase-bank-golden` shows the river crossed edge to edge by long light and
-dark bands. Leave-one-out over the water flags (reports/gfx/str1:
-`water-detail`, `water-fine-ripples`, `water-capillary`,
-`water-reflections`, `water-glint`, and `water-flat-strip` added) leaves
-them in every variant, and the plain engine has them too. They are the base
-surface (`plan/waterWaves.ts`: twelve trains on golden-angle bearings over
-1:10 in wavelength, built against stripes, #734) compressed by the chase
-camera's grazing view, as calm water under a low sun looks in photographs.
-No change.
-
-### Glass variety (`glass-variety`, 2026-12-21)
-
-From the water every pane of a riverside block is the same: seen
-obliquely, the glass reflects the sky almost whole, so a facade reads as
-a grid of identical pale stickers (`chase-bank-golden`). The HQ rung with
-frames is drawn only within 40 m on extra-high. A `glass-variety` probe
-varied each pane's share of reflected sky and drew blinds in about one in
-five, keyed, like the dusk rooms, on a 3 m world cell (reports/gfx/gv1).
-The facade broke up as hoped, but the cells do not line up with the
-windows, and many panes came out split into a light and a dark half,
-worse than uniform glass. Reverted, GPU was unchanged. Doing it cleanly
-needs a per-window identity from the build: the `kit-facades` recipe
-writing a value per pane (a UV, say) that the shader hashes instead of a
-world cell. The dusk rooms share the flaw, less visibly in the dark.
-
-Built that way as `glass-variety` (experimental, off, with `scenery-pbr`):
-the decoder numbers each pane (`markWindowPanes`: the sentinel-glass
-vertices joined through their triangles, the group's centre hashed into
-`uv.x`, rung to rung the same), and the shader hashes that with the
-building's seed (`treeSeed`, from where it stands), so a pane is never
-split and no two copies of a model match. The facade kit's windows are
-single boxes 0.9 m or more apart (measured in `d-osm-apartments-*`), so a
-pane id is a window. reports/gfx/gv2: some panes darker, a few blinds;
-subtle at the catalogue's distances, GPU unchanged. The two-tone look of
-many windows in these frames is in the stack without the flag too.
-
-### Graduation proposal (2026-12-21, awaiting review)
-
-A flag graduates by becoming `ready`: it then turns on from its `minTier`
-in the rower's Graphics quality setting, with no new switch. Proposed in
-three groups. Costs are from loo1/dpr1-3 and pass timing (pass1-3);
-"phone" is the laptop GPU at a phone's pixel ratio.
-
-**1. Bug fixes: graduate at their `minTier`, no taste call needed.**
-
-| Flag | minTier | What it fixes | Cost |
-|---|---|---|---|
-| `sky-sun-world` | basic | The low tiers drew the sun at a fixed spot on the screen | none measurable |
-| `boat-waterline` | low | The boat sat on a flat plane under drawn swell | within noise |
-| `water-detail` | low | Regular horizontal wave bands over most of every frame | +0.02-0.03 ms |
-| `kit-ridges` | low | Smooth grey domes on the horizon | within noise |
-| `sky-world` | low | Sky dome out of step with fog and water; clouds slid with the camera | +0.05-0.08 ms |
-| `taa` | medium | Shimmering edges; cheaper than the multisampling it replaces | -0.41 ms high, -0.04 ms phone |
-| `flat-horizon` | low | An invented alpine range round flat country (course 277) | ≤ +0.01 ms |
-| `water-open-edges` | low | A line of shore foam across open water where an out-and-back's legs overlap (course 257) | none measurable |
-| `depth-near` | low | Thin far detail (a bridge's railing) merging into what stands behind it: depth five times finer off the cockpit | within ±0.04 ms |
-| `shore-foam-soft` | low | A dashed white line along a distant bank, the shore foam's cells aliasing | +0.01 ms |
-| `water-flat-strip` | basic | The swell folded the river along the strip's long triangles: straight lines across the water, a hard seam through the reflections at the bow in the side view (seam-bow), the stern dipping under the water in the stern view. Moved here from group 3: the swell's roll was only those folds, and with them gone the chase views match (ss1) | GPU unchanged (flat2) |
-
-**2. Look upgrades with a measured gain and a small cost: graduate after a person has looked at the contact sheets.**
-`water-body`, `water-reflections`, `water-shoreline`, `water-caustics`,
-`water-capillary`, `wake-natural`, `hull-contact`, `bank-detail`,
-`kit-facades`, `scenery-pbr`, `sky-ibl`, `camera-framing`,
-`embankment-hedges`, `kit-treeline`, `kit-woodhill`, `kit-bridge-detail`, `relief-wooded`,
-`parkland`, `bark-natural`, `ramp-turf`, `upscale-sharp`, `water-scatter`,
-`water-fine-ripples`, `water-diffuse-light`, `water-caustics-warp`, `water-ssr-reach`, `water-scatter-graze` and `foliage-cards` (`embankment-hedges` and
-`foliage-cards` are the dearest:
-+0.2 ms each on desktop high near a bridge, ≈0 on the phone). Together the
-whole stack costs +0.22 ms on phone medium and +0.32 ms on phone low.
-Added later the same day: `glass-variety` (GPU unchanged, gv2) and
-`kit-launch-hull` (unchanged, fewer triangles than the box, lh2) join
-this group as they are.
-
-**2b. `osm-terraces`: a look fix with a real cost, proposed from `high`.**
-It fixes the stretched OSM buildings (on the Charles demo the median
-building drew 1.9x as wide as the model against its height; with it
-1.2x), but the rows and repeated copies add geometry: +0.17-0.29 ms in
-the bank and cockpit shots on desktop high (ot4/ot7), +0.04 ms on phone
-medium. It is built from the facade houses, so it needs `kit-facades`
-with it. Proposed `minTier: 'high'`, to come down a tier once the phone
-check shows the room.
-
-**3. Waiting on the blind A/B pages** (`reports/gfx/decide/`, rebuilt after
-the exposure re-key): `taa-sharpen`, `water-glint`,
-`low-sun-lift`, and the high tier's metering at dusk. `low-clouds` (+0.05 ms on
-the low phone) has its page too (`decide/clouds/ab-26`). `treeline-cards` has
-`decide/treeline/ab-27` (cards against `kit-treeline`'s ellipsoids, on
-the phone, the side shot near the start and chase-bank-golden).
-`water-crest-ripples` (+0.01 ms) has `decide/ripples/ab-28`: crisper
-near water, a little embossed right under the camera.
-`water-far-calm` (no cost) has `decide/farwater/ab-29`.
-`water-flat-strip` moved to group 1 (ss1, seam-bow); its page `decide/water/ab-21` stays for a second opinion.
-`water-clouds-coarse` and `water-ssr-cull` save time with no visible
-change: group 1 once the phone check is done.
-
-**Frame pacing on the laptop, done (2026-12-21):** `webgpu-frame-pacing.spec.ts`
-(90 s of rowing per tier) built once as shipped and once with
-`VITE_GFX_FEATURES` set to the whole stack B, on the laptop's GPU
-(`PW_LOCAL_CHROME=/usr/bin/chromium PW_EXTRA_CHROME_ARGS=--use-angle=vulkan`;
-without the Vulkan switch the spec declines in under a second and passes
-without measuring). Both hold every tier at the display's 60 Hz: p95
-16.8-16.9 ms, nothing over 25 ms in the 600-frame window. The worst single
-frame in the row grows from 19-27 ms to 30-40 ms with the stack (likely
-assets streaming in), still under the spec's 50 ms.
-
-Re-run the same day with `relief-wooded`, `kit-woodhill` and
-`water-open-edges` added to the stack: every tier passes again (1.6 min
-of measured rowing each). And again with `kit-bridge-detail`: every tier
-passes. And again with `glass-variety`, `kit-launch-hull` and
-`osm-terraces` added (40 flags): all five tiers held (1.6 min of measured
-rowing each). Again with the water savings (`water-clouds-coarse`,
-`water-ssr-cull`, pace14) and then `water-far-calm` on top (48 flags,
-pace15): all five tiers pass. And after the shadow-lift rework
-(pace16): all five pass; the full unit suite passes but for the two known
-timezone tests (verify21, fixed on `claude/fix-todays-workout-timezone`).
-
-**Before any of them:** a check on a real phone (the reference
-and budget phones of phase 6: frame pacing over 10 minutes, thermals), and
-the visual baselines re-recorded with the `visual-baseline` label, which
-needs CI's GPU jobs (gated off until 2027-01-01) or a recording from the
-laptop that the team accepts.
-
-The changes made on by default on this branch (the lake's island bridges,
-the landscape kept on a reload, the meadow hill without its floating bar)
-leave the plain engine's demo frames pixel-identical (base2 against key2,
-all nine shots, mean difference 0.000), so they need no baseline
-re-recorded; only a graduated flag does. One exception since: the glint
-hash fix (ed26bdd7, "Sine hashes at course coordinates") changes the
-water glitter drawn from medium up with no flag, so the medium-and-up
-baselines move with it. The visual suite itself cannot
-run on the laptop: its specs pin `channel: 'chrome'` (CI's SwiftShader
-exposes WebGPU only in Google Chrome), which is not installed here.
-
-### Cost of the stack, leave-one-out (2026-12-21)
-
-Each flag's cost is the full stack's GPU time less the stack without it,
-240 frames a shot (reports/gfx/loo1). Noise is about ±0.02 ms
-(`low-sun-lift`, which does nothing on high, reads +0.016). The whole
-stack: desktop high 2.35 → 2.87 ms, phone medium 1.21 → 1.30 ms.
-
-| Flag | chase-bridge-midday (high, desktop) | phone-chase-medium |
-|---|---|---|
-| `foliage-cards` | +0.23 | ≈0 |
-| `embankment-hedges` | +0.22 | ≈0 |
-| `sky-world` | +0.08 | +0.05 |
-| `bank-detail` | +0.05 | +0.02 |
-| `kit-facades` | +0.05 | +0.02 |
-| `water-capillary`, `water-detail`, `water-caustics`, `sky-ibl`, `scenery-pbr`, `hull-contact` | +0.02–0.03 each | ≤0.01 each |
-| `water-shoreline`, `boat-waterline`, `wake-natural`, `water-body`, `kit-ridges`, `water-reflections`, `camera-framing` | within noise | within noise |
-| `taa` | −0.41 (cheaper than the multisampling it replaces) | −0.04 |
-
-The two biggest are vegetation on desktop high, where they cost the plant
-count near a bridge (the hedges already take the scenery's LOD rungs and
-draw distances: the ramp instances join `sceneryInstanceMats`). On the
-phone the stack costs less than 0.1 ms in all.
-
-**Correction (dpr1-3):** the lab drew its phone shots at a pixel ratio of 1;
-a phone draws at its tier's cap (1.25× low, 1.5× medium), 1.6–2.3× the
-pixels. At the real ratio the stack costs +0.22 ms on phone medium (1.65 →
-1.87 ms, 552×1145) and +0.32 ms on phone low (0.95 → 1.27 ms, 460×954), on
-the laptop's GPU; still small, but 2–3× the first figure. `taa-sharpen`
-adds 0.02–0.03 ms there.
-
-**Re-measured with the demo's landscape (loo2, 240 frames, 2026-12-21).**
-The lab's demo now has the terrain, land cover and built form rowers see
-(see "The lab's demo had no landscape"). The order holds; the totals rise:
-desktop high 2.41 → 2.96 ms (+0.55), phone medium at its real pixel ratio
-1.68 → 2.01 ms (+0.33, was +0.22). On the phone, `sky-world` (+0.08),
-`foliage-cards` (+0.05) and `bank-detail` (+0.04) are now the largest;
-the water flags are +0.02–0.03 each. `taa` saves 0.63 ms on desktop high.
-`parkland` on top of the stack: +0.12 desktop high, +0.07 phone medium,
-more than alone because `foliage-cards` dresses each extra tree.
-Frame pacing with the whole stack plus `parkland`, the demo now carrying
-its landscape: every tier passes (p95 16.8–16.9 ms, worst in-row frame
-29–41 ms, none over 50 ms; laptop GPU, Vulkan).
-Again with today's whole stack plus `upscale-sharp`, `water-fine-ripples`,
-`bark-natural`, `ramp-turf`, `flat-horizon` and `kit-treeline`
-(2026-12-21, after the upscale and TAA savings): all five tiers pass their
-budget over 90 s of rowing each (laptop GPU, Vulkan).
-
-### Where the phone's water pass goes (2026-12-21, wp1/wp2)
-
-The water is the dearest pass on the phone (0.50 ms of 2.42 on phone
-medium at its pixel ratio, the full stack). Switching one part of the
-shader off at a time (two base runs alike to 0.001 ms):
-
-| Part | phone medium | phone low |
-|---|---|---|
-| reflection march (SSR) | 0.12 | ≈0 (off below medium) |
-| mirrored cloud deck (`sky-world`) | 0.06 | 0.045 |
-| fine ripples (`water-fine-ripples`) | 0.05 | 0.033 |
-| glint and glitter | 0.045 | 0.02 |
-| capillary ripples | 0.025 | 0.018 |
-| wake gradient | 0.02 | ≈0 |
-| swell slope | 0.02 | 0.014 |
-| caustics | 0.015 | 0.011 |
-
-Two savings, both flagged and both changing nothing anyone can see:
-
-- `water-clouds-coarse` (cc1): the water reads the cloud deck with its
-  two coarse octaves only; the fine ones cannot show through ripples.
-  Water −0.015 to −0.03 ms on every shot, at most 0.4 % of the phone's
-  pixels change. `cloudFbm` also skips the fine octaves wherever their
-  weight is 0 (no flag: pixel-identical).
-- `water-ssr-cull` (sc1): no reflection march where the Fresnel term is
-  under 0.03 (looking steeply down, the lower half of a phone frame);
-  its hit fades back in to 0.05. Phone medium water 0.498 → 0.469 ms,
-  no pixel past 8 levels; desktop shots unchanged (they see their water
-  at grazing angles).
-
-Together about −0.05 ms on phone medium, a tenth of its water pass. The
-rest of the water is the look itself; the next room is in the march's
-step count, not tried yet.
-
-### Golden hour on a phone went grey (2026-12-21)
-
-With the whole stack, a phone at golden hour drew a flat grey-white sky on
-every tier (sky chroma 1.1 on phone medium, against 9-16 without the
-stack); portrait frames are half sky, so it was the largest flaw on the
-platform we target. Bisected over the stack in halves and quarters
-(gl2-gl7, scored by the chroma of the top fifth of the frame):
-`low-sun-lift`, the +0.35 stop bias for a low sun on the unmetered tiers.
-Meant for the near-black water a phone looks down at, it also pushed the
-bright sky into the tone curve's shoulder.
-
-Reworked (b46a8f9d), no new flag: the lift is now a shadow lift, its own
-composite uniform weighted by linear luminance before the tone curve
-(whole under 0.08, none over 0.30; `shadowLiftScale` is the CPU twin,
-property-tested monotonic). The conditions' own bias is unchanged. sl1:
-the sky is exactly as with no lift (chroma 16.2 low golden, 9.2 medium
-golden, 22.4 low dusk), the water keeps most of the lift (mean 31 → 41,
-the flat lift gave 43), midday untouched. `decide/lowsun/ab-24` re-shot
-with it (sl2).
-
-The golden sky with `sky-world` is still paler than the plain engine's
-(chroma 9 against a clearly blue sky): a separate question, open.
-
-### Ruled bands on far water at a low sun (2026-12-21)
-
-The golden and dusk chase shots had the middle distance of the water ruled
-with regular bright and dark bands, about a third of the frame.
-
-**Not aliasing.** `water-wave-aa` (tried, not kept, aa1) faded each of the
-twelve wave trains as it shrank under 6 → 3 pixels a wavelength, as the
-capillary trains already do. It removed the short trains and left the long
-ones, and the bands grew more regular, not less.
-
-**The long swell flipping the mirrored sky.** Near the horizon the sky's
-brightness changes steeply with elevation, and the Fresnel term at grazing
-angles swings hard with every 2° tilt; each long crest flips the
-reflection between bright and dark. A pixel of real far water averages
-many slopes: its reflection is a calmer surface's.
-
-**`water-far-calm`** (experimental, low, fc1): the sky reflection and the
-Fresnel term take the slope eased from whole at 12 m to 0.35 of it at
-90 m; the shading, glint and SSR march keep their own normals. No cost on
-any shot. The far water becomes an even sheen with soft streaks; the bands
-under 30 m soften but stay. A taste call: `decide/farwater/ab-29`.
-
-### The rower (2026-12-21)
-
-**A bug, fixed on its own branch (`claude/fix-crew-palette-slots`, off
-`dev`; cherry-picked here).** The appearance picker's colour slots matched
-`<Node>_part` names, but the crew GLBs name their nodes bare (`Torso_Spine`,
-`LeftThigh`, `Hair_Short_Cap`) and have since at least #1011: no node of any
-shipped crew GLB found a slot, so every rower rowed in the default navy
-whatever they picked (the hairstyle and hat *visibility* use other patterns
-and worked). Fixing the match exposed a second fault: crew colours are sRGB
-and were written into the linear vertex colours, which would have made the
-default unisuit nine times too bright; `paintFor` now decodes them, as the
-boat slots already were. A rower who never opened the picker draws exactly
-as before (pal1, 0.008 % of the rower crop past 8 levels, run noise); one
-who picked red now rows in red. A new test reads the real GLBs.
-`GFX_APPEARANCE='{"top":"red"}'` sets the rower's preference for a lab run.
-
-**A second bug: the eyes were inside the skull (2026-12-22, fixed on
-its own branch `claude/fix-crew-eyes`, off `dev`; also here).** The chase
-and stern cameras see the rower's face, and it was a blank oval on every
-rower. `crew_body.py` set the eyes 81 mm in front of the head's centre;
-the cranium's front at eye height is ~92 mm out, so a ray cast at the face
-met the skull before 99 % of each eye. The eyes now stand 8 mm further
-forward (`EYE_PROUD_M`), ~40 % of each showing in its socket under the
-brow. Rebuilt with the CadQuery venv (both rungs) and compress-scenery;
-`crewEyesVisible.test.ts` casts the ray at the shipped GLBs (2.5 % of an
-eye in view before, over 20 % required). Lab ey2 (stern view): two eyes
-where the face was blank; at phone size they are two faint marks, which is
-what a face at that size shows.
-
-**Tried, not kept: `crew-skin`.** Skin scattering a warm band into the
-terminator (and a softer highlight), and a lycra sheen on the unisuit,
-through surface codes on the crew's vertices. No cost (sk1), but at the size
-the rower draws, on the phone or the bank shots, it barely shows; at more
-than twice the strength the suit's edges lighten a little and the skin does
-not change. What reads as plain is the body's shape and its single skin
-colour, which are the crew GLB's (`scripts/build_crew.py`), not the light.
-
-### Overcast water looked sunlit (`water-diffuse-light`, 2026-12-22)
-
-Surveyed: the phone at dawn and at overcast, the two lightings no survey
-had covered (`GFX_SURVEY=phone GFX_SURVEY_LIGHTING=dawn|overcast`, full
-stack with `water-flat-strip`; reports/gfx/surv-dawn, surv-overcast).
-Dawn is clean. Under overcast the near water was bright teal, embossed and
-patched with light, as if a sun shone on it. Two terms need a sun and ran
-at full strength without one (oc1): `water-caustics` (the light patches)
-focuses direct light, and `water-scatter` (the embossing) assumes a sky
-brighter at the horizon than overhead, the reverse of an overcast sky.
-With both off the water is the flat dark teal `water-scatter` was built to
-fix, so they are scaled, not removed.
-
-Built as `water-diffuse-light` (**experimental**, from `low`): the share of
-direct light is the shadow strength (`lighting.sun.w`: 0.35 overcast, 1
-otherwise); the caustics scale by its square (0.12 overcast), the scatter
-from a floor of 0.4 (0.61 overcast). Overcast frames lose the patches and
-keep their texture (dl1: 15-23 % of pixels past 8 levels); every full-sun
-shot is unchanged and the GPU too (dl2; the low phone's 0.44 % is the TAA
-jitter phase, sub-pixel lines along the railing, dl3-4).
-Surveyed: the desktop side and stern views at overcast (surv-oc-desk,
-20 frames). Clean: no seams, floating objects or sunlit patches; the far
-water's silver streaks are the grazing Fresnel under a bright even sky, as
-on real overcast water. The side frames show the bank at their top edge:
-at 640x360 the HUD insets leave a stage 18.7° tall, and the camera puts the
-horizon 30 % up the stage as #733 asks; the lab draws no HUD over the
-strip above it, so that is the capture, not the camera.
-The stern frames show a dark strip on the water along the hull, toward
-the camera. Chased (hb1-9): not `hull-contact`, the shadow (`lit` is
-uniform under overcast), SSAO, the SSR march, the wake term, the overlay
-passes, the body or the mirrored sky. It is the Fresnel term: right under
-a camera 1 m up the view is steepest, the water mirrors least sky and
-shows its dark body, and the hull lies along the middle of that zone. Real
-water does the same; nothing to fix. Probe note: a probe of `lit` must be
-scaled down (×0.15), or shadow and sun both clip to white after exposure.
-
-Then the body's colour (dc1-3): the light patches gone, the overcast water
-was still a saturated teal. The body's colour is sunlight scattered up
-through the water, so `water-diffuse-light` also greys it as the direct
-share falls, by up to half (`DIFFUSE_BODY_DESAT`; a third of its chroma
-under overcast; 0.4 and 0.6 tried). The overcast frames read grey-green;
-full sun unchanged.
-
-Frame pacing with the whole stack (50 flags, `water-flat-strip` and
-`water-diffuse-light` added; pace17): 5/5 tiers held.
-Again after the body's greying (pace18): 5/5.
-
-Also looked at, kept: golden-hour water at full resolution (gs1). Its
-bright crests and dark troughs across the middle distance read as real
-low-sun water, not bands. `sky-world`'s golden sky is hazier and paler
-than the sky without it; a taste call, not a fault.
-
-### A grid of blobs from the high camera (`water-caustics-warp`, 2026-12-22)
-
-Surveyed: the high and bow views at midday (surv-hb, 20 frames, full
-stack). The bow view is clean. From the high camera (9 m up) nearly every
-frame showed a regular grid of light and dark blobs over the river;
-dropping one water term at a time (hg1) traced it to `water-caustics`.
-The caustic is the Laplacian of the wave trains weighted by slope × k, so
-a few short trains dominate and interfere into a near-periodic lattice
-3-4 m across. The chase camera's grazing angle hides it; looking down from
-9 m, the whole 15-40 m caustic range fills the frame. `water-detail`'s warp
-(34 m, 5 m) only slides the lattice along.
-
-Built as `water-caustics-warp` (**experimental**, from `low`): the
-Laplacian is sampled at a point warped by a value noise on the lattice's
-own scale, 6 m, by up to 1.5 m, which bends the cells into an irregular
-web (hg2; 4 m / 1 m tried, streakier). The high frames lose the grid, the
-chase and phone frames keep their look (cw1/cw2). Water pass +0.02-0.035 ms:
-two noise lookups, inside the caustic range only. It belongs with
-`water-caustics` in the graduation proposal's group 2.
-Frame pacing with the stack at 51 flags (pace19): 5/5 tiers held.
-
-### Teal blotches at dusk (`water-diffuse-light`, 2026-12-22)
-
-Surveyed: the desktop chase view at dusk (surv-dusk, 10 frames). No seams
-or floating objects; but big teal blotches lay over the near water against
-the gold reflections, traced to the caustics (dk1). At 2° a sun's light
-glances off the surface, and almost none gets in to focus into caustics or
-light the slopes from below.
-
-`water-diffuse-light` now scales the caustics and the scatter by `inWater`:
-the direct share times `smoothstep(0.03, 0.3)` of the sine of the sun's
-elevation (dusk 0, dawn ~0.06, golden ~0.35, full from ~17°; overcast and
-midday unchanged). The body's greying stays on the direct share alone.
-Dusk and golden lose the blotches and read as dark water mirroring a gold
-sky; from the high camera at dawn the water goes flatter, as it should with
-no sun in it (el1/el2; water pass within noise).
-Frame pacing after it (pace20): 5/5.
-
-Surveyed after it: the cockpit and side views at golden hour (surv-gold,
-20 frames). Clean: no seams, floating objects or blotches; the sun's glint
-and the mirrored banks sit where they should.
-
-### Banks that hardly mirrored (`water-ssr-reach`, 2026-12-22)
-
-A close look at the side and bridge shots at full size: the water barely
-mirrored the bank, its trees, the house or the bridge piers, though at
-those grazing angles Fresnel sends half the light or more to the
-reflection, and the sky's silver streaks showed through (rf1: the march
-off, the frame hardly changes). Probing the march's weight (rf2): it hit,
-but weakly. The tight march weighed a hit by `1 - i/SSR_STEPS`, so a bank
-or a pier, which the reflected ray reaches only after many growing steps,
-mirrored at a third to a half.
-
-Built as `water-ssr-reach` (**experimental**, from `medium` like
-`water-reflections`): a hit keeps full weight until the last quarter of the
-march and fades to 0 at its last step (`ssrStepWeight`, the shader's twin;
-property-tested never below the linear fade and never rising along the
-march). The banks, trees, piers, launch and buildings mirror as on a real
-river (rf3, sr1); the meter lifts the frame 4-8 % for the darker water, so
-most pixels of the bridge and side shots move; no GPU cost on any shot;
-the low tier has no SSR and is unchanged. Rowing live (sr2) the reflections
-hold together; one frame cannot show flicker, so a phone check in motion is
-still to do. Where the reflected ray leaves the top of the screen (a deck
-overhead) the mirror ends at the edge fade; the linear fade had hidden that
-by dimming everything.
-Frame pacing with it, 52 flags (pace21): 5/5.
-Flicker, measured (fl2, new lab option `GFX_MOTION_FRAMES=12` with
-`GFX_MOTION=1`: twelve more frames ~50 ms of rowing apart): the share of
-pixels in the band under the far bank that jump over 24 levels from frame
-to frame rises from 18 to 27 % (bridge) and 10 to 14 % (side), phone
-medium 5.0 to 5.0 %. Side by side the sequences show why: the mirrored
-piers, trees and house hold their place and only their rippled edges move
-with the waves; no hit/miss sparkle. The extra change is a higher-contrast
-mirror moving, not flicker. A real phone in motion is still the last word.
-
-### A rocky floor under the phone's boat (`water-scatter-graze`, 2026-12-22)
-
-With the whole stack, the water right by the boat in the phone shots
-read as a lumpy pool floor. Not the caustics (nc1: off, the lumps stay).
-A leave-one-out over all 18 water flags, measuring the band-pass contrast
-of the near water (lo1): `water-scatter` carried the largest share (4.86
-to 3.05 without it), then `water-fine-ripples` (3.53) and `water-detail`
-(3.83). The scatter shades a wave by its slope along the view: light
-through a thin crest, which shows looking along the water. Looking
-steeply down, as the phone's high chase camera does by the boat, the
-path through a crest hardly changes, but the term embossed every wave.
-
-Built as `water-scatter-graze` (**experimental**, from `low`): the
-scatter fades out as the view steepens (view elevation sine 0.25 to 0.7,
-about 15 to 45 degrees). Lab gz2: the phone start and chase water reads
-deep with its sun glints (13-20 % of the frame moves); the desktop
-chase, bow and cockpit views keep the term (3 %, the TAA jitter); no GPU
-cost. This also answers part of the open question on `water-scatter`:
-along the water it does what it should, and now nothing where it did not.
-Frame pacing with it, 53 flags (pace22): 5/5.
-
-### Grey lumps under the sun on a phone (`water-glint-smooth`, 2026-12-22)
-
-A phone survey of the whole stack (sv9) had one frame unlike the rest: at
-0.85 of the demo, on that heading, the midday sun's highlight falls just in
-front of the phone's chase camera, and the water there was grey plastic
-lumps under white polka dots. Leave-one-out over ten water flags (sp2): the
-lumps go with `water-fine-ripples` off, the dots with `water-glint` off,
-and with `water-glint` off the lumps turn silver. `water-glint` keeps a
-quarter of the sun's broad lobe under its points so the glint reads as one
-region, and took it on the fine-ripple normal, so it shaded each 16 cm
-ripple.
-
-The points stand for the small facets; the sheen under them is their
-average, so behind `water-glint-smooth` it takes the normal before the fine
-ripples. On that normal at full strength the long wave trains drew a
-ruled, milky rectangle (gs1). An average of facets is a broader lobe with a
-lower peak for the same light: exponent and peak ×0.25 (gs3, picked from
-×0.3, ×0.12 and a half-peak variant) leave sparkles over dark, finely
-rippled water.
-
-Lab gs4: 18 % and 11 % of the two probe frames change, chase-bridge 3.6 %,
-golden bank 1.9 %, the standard phone shots 0 %; GPU time unchanged. The
-phone survey with it (sv10) has no frame like the old one.
-
-Frame pacing with it, 53 flags (pace23): 5/5. (pace22's "53 flags" was 52.)
-
-### A mottled river from the high camera (`water-caustics-shallow`, 2026-12-22)
-
-A side and high survey of the full stack (sv11): the high camera saw
-mid-river covered in a regular pale mottle of 2-4 m blobs. Leave-one-out
-over ten water flags (hm1) put it all on `water-caustics`, which lifts the
-body where the crests of the metre-scale waves focus sunlight, everywhere
-within 40 m of the camera; `water-caustics-warp` had bent its lattice but
-kept the blobs. Focused light shows on a bed you can see, and in a murky
-river that is the shallows along the banks.
-
-Behind `water-caustics-shallow` the caustics are whole within 4 m of a bank
-(`in.shore`, already on every water vertex) and fade to a quarter of their
-strength by 15 m, so mid-river keeps some life and is not a flat sheet. The
-high view reads as deep water, and the pale blotches under the phone's boat
-go too.
-
-Lab cs1: high view 14 %, phone start 17 %, phone chase 14 %, bridge 6 %,
-canal 2 %, bow 2 %, dawn and overcast 0 %; GPU time unchanged. Not checked
-on a frame that looks straight down into the shallows by a bank: the survey
-has none.
-
-Frame pacing with it, 54 flags (pace24): 5/5.
-
-The dark straight band seen from the high camera at 0.57 is the John F.
-Kennedy Street bridge's shadow, overhead: right, not a seam.
-
-### The kit's baked AO never reached the screen (`baked-ao`, 2026-12-22)
-
-Looking at the merged stack side-on under overcast (sync1), the card trees'
-branches showed as near-white sticks through their crowns. The card trees
-baked AO into their leaves only, so `barkMesh` now writes `_AO` from the
-crown envelope too (`barkAo`: the crown's AO from its base up, and down the
-trunk opening from the crown's foot to 0.8 at the ground).
-
-The lab (ba1) changed not one pixel. The loader read the bark AO fine; the
-decode worker merged every primitive's `_AO` (`mergeSceneryPrimitives`) and
-then left it out of its reply. 405 of the 412 GLBs carry a baked `_AO`
-(#1040, the kit's ray bake, and the card trees' crown AO), and the shader
-folds it in at 0.75, but every kit model has drawn fully open since #1040.
-The crown-AO entry above (ca1-ca3) is wrong: what changed in those frames
-was not the AO. This is a bug on `dev` too.
-
-The decode now carries `ao` across (`decodeOkPayload`, in the transfer list)
-and the pool rebuilds it. Behind `baked-ao` the loader hands it to the pass
-for LOD0, LOD1 and HQ (`rungAo`); the far rung takes none. Off, the pass
-gets none: exactly today's look.
-
-Lab ao1 (the full stack ± `baked-ao`, 11 shots): 3.9 % of pixels on average,
-side overcast 10.8 %, golden bank 7.4 %, cockpit 6.1 %, dusk bridge 5 %,
-bridge 4 %, phones 0-2.4 %, high dawn 0 %. Crowns read deeper (darker inside,
-lighter at the rim), the bridge's underside and the inner faces of its piers
-sit in shade, trunks dim under their crowns. GPU time unchanged.
-
-Frame pacing with it, 54 flags (pace25): 5/5. (The earlier "54 flags" of
-pace24 was 53: the spec's count missed its last line.)
-
-Strength: the shader's 0.75 (`AO_STRENGTH_DEFAULT`) was never seen, so 1.0
-was probed (ao2): the near crowns at midday go nearly black inside. 0.75
-kept.
-
-Open: on `dev` the fix would turn #1040's AO on for everyone, a visible
-change no one has reviewed; here it waits behind the flag.
-
-### Green walls by the bridge, again (`embankment-scrub`, 2026-12-22)
-
-The earlier check (Green walls beside the bridge) put the walls down to the
-1:1.5 batter seen head-on. A probe painting kit grass magenta (kg1) showed
-the batters do take the grass detail; it is about 5/255 from the water, and
-the face is one tall plain plane. The hedgerow (`embankment-hedges`) keeps
-to the toe, climbing only where its foot is wet, so the upper slope beside
-the abutment, where the wedge stands 6-8 m, is bare.
-
-Behind `embankment-scrub`, `embankmentScrub` grows two rows of alder scrub,
-a birch one plant in seven, on the mid slope (0.3-0.6 of the way up) and the
-upper slope (0.62-0.92, kept 0.6 m off the crest road), every 5 m with gaps,
-over the half of each wedge by the bridge.
-
-Lab es1 (one upper row, 6 m, the hedge's scrub sizes): two shrubs on the
-crest edge of an 8 m face; not enough. es2 (two rows, larger scrub): the
-right embankment at dusk reads as a planted bank, the left gets crowns along
-its top; midday 7.6 %, dusk 4.3 % of pixels. +5 % GPU (0.15 ms) on the
-desktop bridge shots, 137k triangles. The phones see no change: scrub draws
-to 250 m and the phone shots' bridge is beyond it. Still bare there: the
-low-tier phone's view of the far approaches.
-
-Frame pacing with it, 55 flags (pace26): 5/5.
-
-### Snow on the water under a high sun (`water-glint-crests`, 2026-12-22)
-
-The lab's shots are all on the demo course, where the sun's mirror point is
-never right under the camera. A phone survey of course 153 (svp153) found
-it there at 0.05-0.45: the near water strewn with round white discs, like
-snow. Leave-one-out (svp153b): without `water-glint` the same water is the
-grey plastic lumps `water-glint-smooth` dealt with, so the discs are the
-glint's points. It draws one dot a cell, cells from 6 cm (`GLINT_CELL_M`),
-and the phone renders under its screen and scales up about 2.6x: a dot of
-3-4 rendered pixels is a disc on the glass.
-
-Close up the ripples (`water-fine-ripples`) are resolved, and their facets
-catch the sun themselves, as crescents. Behind `water-glint-crests`, where a
-glint cell grows past 3-6 rendered pixels (`GLINT_DOT_PX`) the dots give way
-to a lobe six times sharper on the rippled normal (`GLINT_CREST_*`).
-
-gc1 (switch at 10-20 px): no change, the cells are smaller than that. gc2
-(3-6 px): a field of broken crescents, the far water unchanged. gc3, the 11
-default shots: 0-1.7 % of pixels, GPU unchanged.
-
-Frame pacing with it, 56 flags (pace27): 5/5.
-
-### Frozen frames lacked every model streamed in late (2026-12-22)
-
-A chase survey of course 61 (svc61) showed its road bridges as two
-abutments with nothing between them, with and without any flag. A side view
-at the crossing (br61c) showed the span's shadow on the water, so the mesh
-drew in the shadow pass and not in colour. Telemetry: the model streamed in
-at frame 2, `registeredAt` 12.5 s, `revealAlpha` 0. A model streamed in
-after the first frame fades in from `frame.time` over four seconds, and
-`__ROWER3D_FREEZE` pins that clock, so the fade never left 0. Every frozen
-capture, the lab's and the visual baselines', lacked whatever streamed in
-late; A/B pairs within one run are unaffected (both sides lacked the same).
-Frozen, a model now registers revealed (`frozen` on the streaming deps); a
-real ride is unchanged. On its own branch, `claude/fix-frozen-reveal`, off
-`dev`. Visual baselines recorded after it will gain those models.
-
-On the way, `embankment-scrub` was suspected of hiding the deck: shrunk to
-5 % the plants gave the approach deck back. With the span drawn (sc61*),
-the scrub covers the long land approach of a 12 m road embankment and
-leaves the span and piers clear, as an overgrown embankment does. A cap of
-crowns at 1 or 3 m over the deck changed that frame little and cost the
-footbridges most of their scrub (28 plants at scale 1.07 to 11 at 0.43), so
-it was not kept.
-
-`GFX_SURVEY_AT=0.55,0.57` sets survey points of one's own.
-
-### `crown-clumps`, tried and not kept (2026-12-22)
-
-Course 237's wooded hill (`kit-woodhill`, svp237 0.05) still reads as a
-pile of green balls on the phone. Tried: world-space value noise (integer
-hash) at 4 m and 1.6 m darkening the gaps on every solid leaf surface,
-each size fading out under 3 pixels. cc237: faint mottling, the domes
-still domes; at a kilometre the cells are under the pixel limit. cc1, 11
-catalogue shots: 0-2.1 % of pixels, nothing visible by eye (the near trees
-are leaf cards, which it skips), GPU +1.3 %. What makes the far hill read
-as balls is the domes' outline and smooth shade, not their surface: the
-lever is the woodhill's crown count and size in `SCENERY_WOODHILL`, not a
-shader.
-
-### Woods, not green balls (`woodhill-cards`, 2026-12-22)
-
-After `crown-clumps` (above), the woodhill gets what the treeline got:
-`scripts/build-woodhill-cards.mjs` lays out the kit recipe's hill (the
-mass, 55 crowns of 4-6.5 m radius, sunk into it, kept inside the 89 x 53 x
-17 m envelope) and draws each crown as a low-poly core in the shade green
-wrapped in broadleaf cards from the shared atlas; the mass stays a core.
-Rungs of 16,000 / 5,200 / 32,000 triangles (the kit's solid rungs are
-6,126 / 1,916 / 32,000; cards need more, and a woodhill stands a few times
-a course). The treeline builder's rung writer is now shared
-(`buildCardRung`); the treeline rebuilds byte-identical. Served from
-`backdrop/woodhill-cards/`; the flag wins over `kit-woodhill`.
-
-Lab wc237 (course 237, phone and desktop chase at 0.05 and 0.65): the hill
-reads as the edge of a wood, not a heap of domes; a little lighter in tone.
-GPU +0.01 ms on the phone, +0.04 ms on the desktop, 28-56 k more triangles
-where a woodhill is in view. Frame pacing, 57 flags (pace28): 5/5.
-
-### Canal water, not a lawn (water-canal-olive, 2026-12-22)
-
-A phone survey of course 277 (a canal) showed the near water as an even,
-saturated green that reads as grass. The #1134 canal tint (1.1, 1.05,
-0.55) puts the body at (0.14, 0.37, 0.25). On `water-canal-olive` the
-canal takes (1.85, 0.92, 0.44): a dull olive-brown green near (0.24,
-0.32, 0.20), saturation 0.39 against 0.61, hue ~100° against ~148°, the
-same brightness within 5 %, and still 15° or more from the lake and the
-river. Lab co277 (phone, 15/55/85 %): it reads as muddy canal water. A
-uniform resolved once per scene: no GPU cost. Graduation candidate.
-
-### Trees in the sky (wood-drawn-ground, 2026-12-22)
-
-A phone survey of course 1 at 25 % showed a row of park trees hanging in
-the sky over the far shore. Leave-one-out over the tree flags pinned it on
-`parkland` (wd: fl1b), but `parkland` only supplied the trees: #886 FR3
-stands each woodland and park tree at max(DEM, kit landform), and nothing
-draws the DEM past the 60 m bank. Where the map rises and no kit hill
-stands, the tree floats at the DEM height over flat ground. On
-`wood-drawn-ground` a tree (and a wood block) stands on what is drawn: the
-kit landform where one stands, else the bank's relief at the nearest
-point of the course. Lab wd1: the trees stand on the far shore. Layout
-only, no GPU cost. Graduation candidate; it should graduate before or
-with `parkland`.
-
-Also seen there: the f40 electricity pylon read as scaffolding at range
-(horizontal rings only, no X-braces despite the recipe's comment, thin
-cross-arms). Fixed as a flagged kit variant, below.
-
-### A transmission tower, not scaffolding (`kit-pylon`, 2026-12-22)
-
-With `SCENERY_PYLON=1` (`_f40_braced`) the pylon's legs pull in to a waist
-at 22 m and run on as a narrow body, every panel of every face carries an
-X-brace, three tiers of truss cross-arms (top and bottom chords meeting at
-the tip, the middle tier widest) hang insulator strings, and an earth-wire
-peak tops it. Square bars, as steel angle is, not round struts: LOD0 6,328
-→ 2,016 triangles, HQ 31,998 → 2,016, LOD1 1,998 → 1,944 (`SCENERY_PYLON=lod1`
-drops the arms' centre ties; the simplifier finds nothing to cut in square
-bars, so the far rung is built by hand). Served from
-`public/assets/backdrop/pylon/` behind `kit-pylon` (off). Lab py1 (course 1,
-phone, 25 %): tapered, braced towers with a peak; GPU p50 2.04 ms both.
-The build rewrites `assets-src/scenery/tier-f/f40-pylon-lattice.step`:
-restore it, the kit's own source is unchanged.
-
-### The course laid out in stages (`layout-steps`, 2026-12-22)
-
-With `ride-start-split` the click's task is small, but the layout's own task
-was still 152-174 ms with every flag on. Profiled with 62 flags it has no
-dominant stage: course index 26 ms, built form 21, land cover 20, grid 16,
-skylines 16, placements 15, footprints 13, GC 13. So the layout became a
-generator (`engineRouteSteps`) that yields between its big stages, and
-`prepareEngineRouteCached` runs one stage per task into the layout cache;
-`toEngineRoute` still runs it all at once for every other caller. On
-`layout-steps` the Row page lays the course out that way before mounting
-the scene host.
-
-| ride start, longest task after the click | flags | result |
-|---|---|---|
-| default build | none | ~200 ms, fails |
-| `ride-start-split` | 1 | 132-138 ms |
-| every flag, split | 62 | 152-174 ms, fails |
-| every flag, split + steps | 64 | 60, 64 ms |
-| `ride-start-split,layout-steps` | 2 | 62 ms |
-
-Frames are unchanged (ls1). Both flags change no pixels, so they are the
-first candidates to turn on for every tier.
-
-### What the stack costs, and `lod-by-size` (2026-12-22, cost1-3, lbs1-2)
-
-No flags against the whole lab stack (`reports/gfx/logs/spec.txt`), GPU p50
-on the laptop: phone-chase-medium 1.68 -> 2.07 ms (x1.23), phone-start-medium
-1.47 -> 2.23 (x1.51), phone-chase-low 0.97 -> 1.48 (x1.52), chase-bridge-midday
-2.43 -> 4.09 (x1.68). On the phone the growth is the scenery mesh (+0.35-0.54
-ms), TAA + upscale (+0.45-0.53, replacing MSAA and postFx), and the water
-(+0.18-0.22). Leaving one scenery flag out at a time on phone-start-medium
-(cost3): `embankment-scrub` -0.20 ms, `foliage-cards` -0.20,
-`embankment-hedges` -0.13, `treeline-cards` -0.13, `osm-terraces` -0.08, the
-rest under 0.01.
-
-The scrub and hedgerows are small card shrubs (radius ~3.4 m) that switched
-to their LOD1 at 120 m like an 18 m oak. `lod-by-size` switches a card tree
-where it is as small on screen as the oak at 120 m (`lod1MetresBySize`, kept
-in [45, 120] off the HQ rung), with cull cells a third of that wide, as the
-split is decided per cell (lbs1, with 120 m cells, changed nothing).
-lbs2: phone-start-medium 2.33 -> 2.22 ms, chase-bridge-midday 4.19 -> 4.07
-(pixel-identical), the rest level, no visible change on the phone.
-
-Since then: `lod-by-size` widened to every kit model with an LOD1 (lbs3)
-gains nothing over the card trees alone (phone-start 2.213 against 2.22 ms),
-so it stays with the card trees. The water's +0.2 ms on the phone is spread
-thin (wcost, leaving one water flag out at a time): `water-fine-ripples`
--0.054 ms, `water-caustics` -0.037, `water-detail` -0.036, `water-glint`
--0.031, the rest under 0.025. Early-outs in the fine ripples (no call past
-22 m, no octave past the first faded one; wcost2) saved 0.008 ms and moved
-glint pixels by float reordering, so they were not kept.
-
-### Photographed leaves (`leaf-photo`, 2026-12-22)
-
-Single leaves from four ambientCG leaf sets (CC0; `assets-src/flora/
-leaf-photos/README.md`), cut out by `scripts/tree-cards/extract_leaf_photos.py`
-and stamped by `paintLeafAtlas` where the painted ellipses were, into a
-second atlas, `leaf-cards-photo.png`. The flag swaps it in at load
-(`withLeafPhotoAtlas`). Lab lp1: finer leaf texture on near crowns and
-bushes, slightly less blotchy; past ~40 m a leaf is a few pixels and the
-two atlases look alike. GPU and triangles unchanged. The first photo
-sprays were flatter than the painted ones (tone std 28 against 32); each
-leaf now takes its own tone and one lit half, at the painted tile's mean
-(lp2).
-
-### Trees out of the river (`trees-off-water`, 2026-12-22)
-
-A route GLB was taken off the water only 3 m in (`GLB_WATER_MARGIN_METRES`,
-for bank-edge kit that overhangs it); the flag holds kit trees to 0 m, so
-no trunk stands on the water ribbon (tw1: 5 fewer trees on bow-crew and
-cockpit-crews, GPU unchanged). Trees still seen "in" the water from afar
-stand on the bank at the waterline, where the bank is level with it.
-
-### The phone chase, looked over again (2026-12-22, sp1-sp5, sh1-sh7)
-
-- **Floating far trees (`far-cards`).** The card far rung shed bark under
-  0.3 m: the trunk where it tapered (all of it on multi-stem trees) and
-  every limb, so the crown floated metres above a stub, or above nothing.
-  The trunk now stays on every rung; the far rung thickens it to 0.45 m and
-  its limbs to half that, so they read at 300 m (c920f0ff, +1.0% GPU for
-  the flag instead of +0.7%). Other rungs rebuild byte for byte.
-- **A dark blob past the stern (`hull-contact`).** The shade's round cap at
-  the stern, unlifted by any hull reflection there and smeared by the
-  phone's upscale. It now fades with the beam toward bow and stern, and
-  follows the drawn hull (model matrix, with the stroke's surge) instead of
-  the wake's mean path (e1d17f4c).
-- **Speckled crown edges.** Single leaf cards a few pixels wide at the
-  crown's rim, magnified by medium's 1.5 → 2.6 upscale. Not `far-cards`
-  (same with it off) and not alpha-to-coverage (already sharpened to a
-  pixel ramp). Not `LEAF_CARD_MIP_SHARPEN` either (spk1: at 0 the poplars
-  stay speckled while a broad crown goes skeletal and the bank bushes
-  vanish, so the boost stays). Left as it is.
-- **Softness overall.** Measured with the new `GFX_DPR_CAP` lab knob: ratio
-  2.0 instead of medium's 1.5 is only a little sharper for +33% GPU. Not
-  worth it on a phone.
-- **White flecks behind the boat at the start.** The glint flags' sparkles
-  under a high sun, as designed.
-
-### `bank-grass`, tried and shelved (2026-12-22)
-
-The canal's near bank (course 277) runs as a smooth painted slope straight
-into the water, where a real towpath keeps a ragged band of long grass.
-Two tries, both GLB-first:
-
-- Single kit tufts (`f18`, card build) every ~1.1 m of grassy waterline,
-  grown ×1.6–2.8 (bg1–bg3). They read as a hedge of saturated green blocks.
-- A new kit model, `f48-grass-margin` (a 4.2 m strip of 48 blades, CadQuery
-  2.8 in a scratch venv, leaf-card build), laid end to end on the bare and
-  wooded runs of the waterline margin, as the reed margin is (bg4). It
-  stands ~3 m up the slope, because the bank-edge band adds the strip's
-  2 m footprint radius, and at 20–60 m every blade card cuts out to a solid
-  rectangle: a row of dark green blocks, no ragged edge.
-
-Shelved in the stash "bank-grass experiment" (the model, its card build and
-the placement). What it would need: a margin band measured from the strip's
-half-depth, not its radius, and a blade tile that stays sparse when mipped,
-or a bank-shader fringe at the waterline instead of geometry.
-
-It found a real bug on the way: every route model had 1024 instance slots
-and drew only the first 1024 of a longer list. On a synthetic 20 km course
-the reed margin places 2868 pieces, so the reeds stopped ~7 km in.
-`routeModelSlots` gives each model a slot per instance (44fb9b40; on `dev`
-as `claude/fix-route-model-slots`).
-
-### Per-pass cost on the phone (`ground-late`, `sprite-trees-off`, 2026-12-22)
-
-The lab's per-pass timing (`GFX_PASS_TIMING=1`, reports/gfx/pt1) on the
-phone chase: water 0.53 ms, kit meshes 0.51, TAA + post 0.35, then two
-passes that paid for nothing on screen.
-
-- `bank` 0.21 ms where the bank is a sliver at the horizon: the land plane
-  beyond the strips is drawn first with no depth test, so it shaded the
-  whole river before the water covered it. `ground-late` (experimental,
-  from `basic`) draws it in its own pass after the opaque draws, on the far
-  plane with a less-equal test, so it fills only what nothing else drew.
-  GPU −4.4 % (gl1); the phone shots are pixel-identical, the others differ
-  only by TAA history at edges (0.026 % with TAA off), lake course 237 the
-  same (gl3).
-- `scenery` 0.16–0.2 ms, resolution-independent, for 45 sprites: the
-  pre-kit sprite flora. Skipped, the only loss was the pale ghost lumps on
-  the canal banks. One compute pass for all eight culls, or the cull at the
-  start of the frame, saved nothing (sc3, ce1). `sprite-trees-off`
-  (experimental, from `basic`) leaves the foliage pools out: GPU −6.1 %
-  (st1), course 61 unchanged but for reflection noise (st2).
-
-Together about −10 % on every shot, the phone chase 2.48 → ~2.15 ms.
-
-### A card far rung (`far-cards`, 2026-12-22)
-
-Phase 2 left "a card-based far rung" open. On the canal (course 277) the
-leaf-card trees turned into round lollipops at the 400 m handover, the CAD
-`.far` rung (26 triangles). `build-tree-cards.mjs` now writes a fourth
-rung, `<id>.far-cards.glb`, from the same skeleton: 56 cards scaled to the
-crown, the card size grown as the budget falls. A first build (fc1) turned
-a distant Lombardy poplar into a round tree, the cards wider than its
-column; capped at 0.8 of the narrower crown radius (fc2) it went sparse,
-so the count rises where the cap bites (fc3), and columns (poplars,
-cypress, the pollard) keep the CAD rung after all (fc4). The other rungs
-build byte for byte as before. ~200 triangles a tree; GPU +0.6 % on the
-four shots (+21 k triangles).
-
-### The ride start on `dev` (2026-12-22)
-
-On the dev sync branch the ride-start check passes with the two start
-flags (56-62 ms), but shows a second task of 123-136 ms some 750 ms after
-the click, which it does not count. Profiled, it is the engine's `connect`
-baking the #1601 shore field: two exact distance transforms over 1024²
-(~28 ms each), the seed fills and the canopy splat, ~110 ms in all. Reading
-the columns through a blocked transpose gained nothing in V8 (47 against
-48 ms), nor did hoisting loads in the 1D pass, so the bake is as cheap as
-an exact one gets on the main thread. The ways out change behaviour and
-belong to #1601's owner: bake in a worker (the inputs are typed arrays), or
-after the first frames, the water drawing without the field until then.
-Along the way the enrichment's towpath and shore strips were made cheaper
-(`pointAlong` from running lengths, towpath rays on a grid; d04228ef,
-`claude/perf-towpath-index` off `dev`), exact by laws against the old code.
-
-### The hull's reflection (`water-ssr-contact`, 2026-12-22)
-
-With every flag on, `side-bank-overcast` showed the rower and the oar in
-the water but not the white hull just above it. Leaving flags out (hr2,
-hr4) pinned it on `boat-waterline`: the hull then sits on the drawn water,
-its side only 0-16 cm high, and from the side the reflected ray passes it
-inside the tight march's first step (0.6 m + 2 cm per metre of distance:
-0.84 m from 12 m), whose first sample already lies above the hull. The old
-20 cm lift had put the hull where that sample landed. `water-ssr-contact`
-samples the ray at 0.2-0.8 of the first step before marching (`ssrProbe`,
-CPU twin tested against a hull with a deck), on water within 60 m.
-Debug-painting the hits (sc3) shows them filling the band under the hull.
-What they mirror is the hull's shaded lower side, a darker band that seats
-the shell in the water rather than a white stripe (sc2); chase views do not
-change. +1.0 % GPU p50. First guess was `hull-contact`'s shade over the
-mirror image: it was not the cause, but the shade now gives way over a
-mirror hit (`hullContactOverMirror`), since it stands for hidden sky.
-
-### Ghost trees at 320-400 m (far-rung cells, 2026-12-22)
-
-`chase-bank-golden` showed a tree crown as a screen door of dots and a
-poplar as a loose column of them, in every variant down to
-`camera-framing` alone (nw3), so in the engine itself. At 320-400 m the
-near rung dithers out per pixel and the far rung dithers in on the
-inverted noise (#1184 FR1); the far rung chose its cells by their
-nearest point, so a 120 m cell starting before 320 m and reaching into the
-band was left to the near rung alone and its trees faded to nothing. The
-far rung now drops only cells wholly nearer than its start
-(`NearLimit.minFromFarthest`). Lab fr1: whole crowns. A fix, not a flag
-(f12fa225; `claude/fix-far-rung-cells` off `dev`): it restores what #1184
-FR1 states, a handover that "neither doubles nor thins the crown".
-
-### The GPU specs, run on the laptop (2026-12-22)
-
-The CI GPU jobs are gated off until 2027-01-01, so the 46 `webgpu-*`
-specs were run on the laptop (Vulkan, system Chromium, no retries).
-13 failures were the machine: those specs launch Playwright's own headless
-shell, which is not installed here (`npx playwright install
-chromium-headless-shell`; installed, all 13 pass, one skips). Of the rest, four were stale or flaky specs,
-fixed on this branch: `webgpu-bridge-traverse` and `webgpu-water-shadow`
-expected the invented Charles arches the real crossings superseded
-(d3a0becc, 30315a95); `webgpu-ride-conditions` read the WebGPU canvas
-with drawImage outside its frame, and `webgpu-ride-ghost-visibility`
-screenshotted before the compositor showed the masked frame (62ed8854).
-
-Failing on `dev` as well, so not this branch's, and each a call for its
-owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
-- `webgpu-scenery-cull`: the demo route is 4,921 m, the spec needs > 6 km
-  (the demo became the real Charles course).
-- `webgpu-scenery-kit-budgets`: a forest costs 10 draw calls, budget 8
-  (basic and medium).
-- `webgpu-route-placements` (#449 AC9): the demo no longer carries its
-  hand-authored extras (`b01-boathouse-new-england`); placements with
-  curated tier-r kits replace them (`composePlacementsForRoute`).
-- `webgpu-ride-recovery-drips`: 62 drip pixels, needs 80.
-- `webgpu-ride-start-jank`: six main-thread tasks over 150 ms between
-  the click and ready.
-- ~~`webgpu-route-rebuild` (#753 FR5): late enrichment rebuilds the scene
-  twice, not once.~~ Fixed (81b9f4fa; `claude/fix-route-line-race` off
-  `dev`): a course's line is replaced in place while its first map-data
-  request is out, and the store's guard compared the route object with
-  itself, so the gate chain's answer landed as the traced line's and the
-  right one replaced it. Requests now carry the key of the line they were
-  sent for.
-
-### Phase 7: Measurement upgrades, when needed
-
-- `webgpu-ride-start-jank` (#729 FR6): the click's one long task fell from
-  450 ms to 223-239 ms, still over the 150 ms budget. Its CPU profile showed
-  ~320 ms of route layout, most of it nearest-course scans (159k queries on
-  the demo, each over every segment). `courseIndex.ts` (8bde67ad, f7ff2c4a;
-  `claude/perf-course-index` off `dev`) visits only the runs of segments
-  whose box could hold the nearest. Answers are the scans' exactly (law
-  tests; engine routes hash the same), and `toEngineRoute` on the demo takes
-  222 ms instead of 772 ms in jsdom. What is left is the Row page's mount
-  (~95 ms) and the layout (~130 ms) sharing one task; splitting them means
-  laying the course out one task after the mount, which leaves `route` null
-  for that task. Open decision.
-  **Profiled again (2026-12-22, CDP sampling in the spec, jank2):** three
-  long runs around the start. The hover prefetch's route enrichment (~196
-  ms, before the click, so not counted) lost two parts that needed no
-  decision (95e479c2; `claude/perf-enrichment-start` off `dev`): a
-  point-at-distance walk from the course's start per segment end (~44 ms,
-  now summed once and binary-searched, the same answers bit for bit) and
-  the cache write (~26 ms, now on idle). The counted task (198-212 ms) is
-  the Row page's mount and the `route` layout (~140 ms of it): the course
-  index 28 ms, built form 25, land cover 16, then a dozen steps of 5-14 ms.
-  No one step brings it under 150 ms; the split stays the decision.
-  **Split behind a flag (2026-12-22, `ride-start-split`, off):** the Row
-  page mounts and paints, then one task lays the course out (filling the
-  engine-route cache) and the next mounts the scene host
-  (`afterFirstPaint`). The click's task drops under 50 ms; the layout's own
-  task was 148-152 ms, then 132-138 ms once `planBuiltForm` stopped
-  measuring each building's course distance twice (db29160b, also
-  `claude/perf-built-form-distance` off `dev`). The spec passes twice
-  running with the flag. Turning it on by default is the decision left
-  (the scene appears a frame later); so is the spec's own default, which
-  still measures the unsplit start.
-  With all 61 flags on (pace30) the split start's layout task is 162-177
-  ms: the layout flags (`relief-wooded`, `osm-terraces`, `parkland`,
-  `flat-horizon`, `wood-drawn-ground`) add work of their own. Frame pacing
-  holds 5/5 with the deferred mount. Per flag (split on, one layout
-  flag each, base 132-138 ms): `relief-wooded` 142, `wood-drawn-ground`
-  142, `flat-horizon` 147, `parkland` 150, `osm-terraces` 153. The woodland
-  planner walked every wood's lattice on the map before dropping points
-  past its 400 m reach; it now clips each wood to the course's box grown
-  by the reach (17e9471e, the same trees; `claude/perf-woodland-reach`
-  off `dev`). All flags then: 152-174 ms, still over. Tried and not
-  kept: shorter course-index runs (√n/2, √n/3, 8 segments): the visit
-  count falls but the box scans grow; √n stays the fastest.
-- `webgpu-scenery-kit-budgets` forest (#870 FR3): 10 sprite draws at the
-  hero frame against a budget of 8, at basic and medium. The budget (24 Nov)
-  predates the atlas growing from three to eight species (#917, 28 Nov);
-  pools are one species × chunk. At that frame four chunks of the common
-  species are in view, plus single trees of five rare species near chunk 11;
-  three of the ten pools cull to zero trees and draw nothing. Merging
-  species into one pool per chunk would meet the budget (species is per
-  instance in the metadata) but loses the per-species drawn count #1184 FR6
-  reports. Open decision: the budget, or the merge.
-  **Fixed without either (2026-12-22, 4395f9d4; `claude/fix-forest-pool-range`
-  off `dev`):** the three empty pools were lone rare trees just past the draw
-  distance. The CPU took a pool by its sphere (camera within the draw
-  distance plus the radius, twice a lone tree's height), the GPU keeps a tree
-  only when its centre is within the draw distance in xz. Each foliage pool
-  now carries the xz box of its trees' centres, and the CPU's test is the
-  distance to it (`poolInRange`): conservative against the GPU's (a property
-  test), exact for one tree. The budget spec passes 8/8; the per-species
-  counts stay.
-- Learned image-quality scores (CLIP-IQA, MUSIQ via `pyiqa`) next to the
-  statistics, for a second opinion that is not hand-picked. **Tried (2026-12-21),
-  not adopted:** `pyiqa` 0.1.17 on CPU torch 2.16 (CLIP-IQA no longer loads:
-  it needs `torch.jit.load`). On the nine catalogue shots (reports/gfx/iqa1)
-  MUSIQ, TOPIQ-NR and MANIQA all score the plain engine above the full stack
-  on 9 of 9 (MUSIQ 67 → 55); NIQE prefers the stack on 8 of 9. Leave-one-out
-  (loo1) puts TOPIQ's whole gap on `taa` (0.155 of 0.163), and the frames
-  show why: without TAA the oar reflections stair-step and the trees
-  sparkle. Models trained on photographs read aliasing as sharpness, so they
-  rank the cleaner frame lower. Not a second opinion this renderer can use;
-  NIQE alone agreed with the eye, and only weakly. The blind A/B page is
-  the judge instead.
-- Another route in the lab. Every shot and survey rides the demo route, a
-  river; a lake draws through `waterPolygon` (the same `water.wgsl`, fed
-  the same flags, but its own geometry) and has never been measured. A
-  `GFX_ROUTE` needs a mocked rownative course and the water polygons
-  from enrichment, as `visual/rr-regatta-routes.spec.ts` does.
-  **Built (2026-12-21):** `GFX_ROUTE` rides a recorded course offline,
-  signed in (a guest gets bundles only, #1574, which is why the first
-  try drew the fallback). Its first survey of Lake Quinsigamond found a
-  bug in every build: from 0.35 to 0.55 the boat rowed on grass. The
-  lake's islands are bridged into the outer ring before the ear-clip, to
-  the nearest shore vertex with no visibility test; on this narrow lake
-  it sat across a spit, the bridge crossed the shore, and the clip lost
-  48 of 228 ha. Bridges now go to the nearest vertex they can see,
-  crossing no edge and passing through no vertex of the ring or of an
-  island still to merge (`plan/waterPolygon.ts`, a bug fix, not a flag).
-  The lake is whole (lake8); tests pin the spit case, any scatter of
-  islands (property) and the real lake.
-- A blind A/B page: two frames side by side, the rower picks one. That's the
-  final judge for features the numbers disagree on. **Built (2026-12-21):**
-  `npm run gfx:ab -- <runDir> <variantA> <variantB> [--seed n]` writes
-  `<runDir>/ab-<seed>/index.html`; the frames are copied under neutral names,
-  sides and order are shuffled by the seed, and the variants show only after
-  "Show the result". Pages for the open art calls (`water-flat-strip`,
-  `low-sun-lift`, dusk metering) are in `reports/gfx/decide/`.
-
 ## Risks
 
 - **Download size on mobile.** Textures multiply bytes. KTX2/Basis, streaming
@@ -2910,3 +1355,106 @@ owner rather than a test to loosen (worktree run, reports/gfx/logs/gpu-dev.log):
   fixed. Graduate features biome by biome, not one object at a time.
 - **Metric gaming.** More edges is not more realism. The contact sheet and a
   person's eye decide. The numbers catch regressions and confirm direction.
+
+### Adaptive ground detail (`governor-detail`, 2026-12-25)
+
+The owner asked whether `embankment-scrub` could be adaptive. The engine's
+GPU governor (#1187, `plan/gpuGovernor.ts`) already steps a struggling
+device down: render scale 0.85, 0.7, a shadow cascade, then a tier on the
+next row. `governor-detail` (ready on every tier since 2026-12-25) puts one step before
+the scale: small ground detail (`isGroundDetail`: scrub, reed margins,
+garden boundaries, flower patches, boulders) is drawn to half its 250 m.
+Its far rung, where it has one (`scrub-far`), takes over from there.
+
+No hard removals (owner, 2026-12-25): the limit moves no faster than the
+boat (`frameStats`, paced by `telemetry.pos`). Ahead, what is in view comes
+nearer faster than the limit falls back, so it stays; only detail that
+would come into view is held back, and what is passed leaves behind. A boat
+at rest changes nothing. Between rows the steps are given back last-first,
+one a row, when the last row had headroom.
+
+Shedding a cascade removes nothing: the shadows keep `SHADOW_FAR_M`, split
+over one fewer map, so they soften once. A gradual version would move the
+cascade footprints every frame and redraw the static shadow caches each time
+(the 120-170 ms spikes of #1149) on a device already over budget; kept as it
+is (owner, 2026-12-25). The detail step's saving is in
+docs/graphics-experiments.md ("`governor-detail` in a real ride").
+
+The detail step takes no governor window of its own (review, 2026-12-25):
+its saving shows only as fast as the boat moves (27 s for the 125 m, none
+at rest), so a 5 s window could not judge it and only delayed the scale
+step. Still over budget, the next step follows at the next evaluation;
+between rows the scale is given back first, so a device the detail alone
+holds keeps its full scale.
+
+#### house-grounds, mapped-ways, field-trails, way-furniture (2026-12-28)
+
+All four **ready**. With the three regional flags below they are the one exception to the overhaul's floor at
+high (`belowHighFrom`), open for debate: low and medium draw all seven, basic only the ways, the trails and
+their lamps, benches, bins and signs. Basic draws no houses, so `house-grounds` is off there, and a mapped car
+park and its cars go with it. Below high the ground takes the
+plain paint (`groundPaint`): one colour a surface, no joints, grain, kerbs or road lines, which from the boat are
+finer than a pixel. The paint was nearly all the cost there, not the cars. On medium, in six normal rowing views,
+all seven flags cost -0.03 to +0.07 ms with the full paint and -0.10 to +0.01 ms with the plain one on 6 m
+cells; 0.10 ms remain right beside a full car park. Below high a parked car takes its light form (290 triangles for 920)
+past 40 m, `parkedCarLodInput`. On basic and low the set costs
+-0.03 to +0.03 ms in the same six views, about 1 % on average. GPU on the Boston course: 2.569 ms without, 2.568 ms with; 2.666 and 2.681 ms after
+paths were widened far off, on a busy machine. Triangles fall by 3 to 7 %, for the plants cleared off
+the ways. 90 s rows at low, medium and high: p95 16.8 ms with and without, longest stall 20.6 ms. Houses stood straight in the grass. `scenery/groundPlan.ts` now plans the ground between
+the river and the buildings, one module a rule under `scenery/ground/`, each stage a step of the layout
+(`layout-steps`): 55 to 110 ms of planning on the demo course on a desktop, no step over 60.
+Known gap: with a landscape its buildings are boxes square to the map's axes while streets keep their angle, so
+some streets run through a drawn house.
+
+
+- **house-grounds**: a home gets a planted bed, a terrace ring and a deeper terrace to the water; a
+  block paving, a works asphalt. A drive runs straight out from a wall to the nearest mapped way no
+  other house blocks (60 m at most); homes without one share a lane laid behind them, which leaves
+  inland; a home alone has a gravel drive. About two thirds of the buildings over 260 m² get a car
+  park on a free side.
+  Shrub borders run along the walls the river sees, some riverside blocks have a café terrace, homes
+  a raised stone terrace to the water, planted along its edge, some with a parasol and table, and their
+  `garden-boundaries` hedge or fence turns the corners and leaves a gate.
+- **mapped-ways**: OSM footways, cycleways, tracks, streets and car parks within 110 m of the shore
+  (`utils/groundWays.ts`, a new `groundWays` field in the enrichment, cache v10), moved onto the bank
+  where the drawn water covers them and ended where they cross the river. The published bundles hold footpaths but few streets: the scenery query
+  asks for streets and car parks now, so they appear when a bundle is baked again.
+- **field-trails**: a pale, trodden line 3 to 8 m from the water on natural banks, by the bank's land (park
+  most often, then verge, meadow, wood), with spurs to anglers' spots; none in towns, by built edges,
+  within 24 m of a mapped way or 14 m of a house.
+  Tall planting is left out in stretches of the verge beside a path and before every bench.
+- **way-furniture**: parked cars, benches facing the river, bins, lamps in towns and parks,
+  fingerposts where paths meet, road signs, poles along country lanes. Cars, signs and the fingerpost
+  are a new kit tier, `tier-s` (`scripts/scenery_kit/tier_s.py`).
+
+The surfaces are boxes painted by the bank shader (`plan/groundPatchGrid.ts`), found through a sparse
+grid in two storage buffers; without a flag neither the code nor the buffers exist.
+
+#### `regional-streets`, `regional-lamps`, `regional-cars` (2026-12-28)
+
+Every course had one street: grey asphalt with a solid white line, grey slabs, an embankment
+lantern and a European car mix. `src/lib/scenery/streetStyles.ts` now says per region what
+pavements, small streets, terraces and drives are laid in, the colours of asphalt, stone, brick,
+concrete, gravel and earth, the road lines, the lamps and the cars. The tables and the rules are in
+[art-direction.md](art-direction.md#streets-by-region).
+
+- **Streets.** The map's `surface` tag now travels with a way (`WaySurface` in `groundWays.ts`):
+  in the published data 185 ways round Prague are setts and 423 round Hamburg paving stones. The
+  ground shader draws setts in arcs, brick, slabs, poured concrete and asphalt, in the region's
+  colours. A street with buildings within 22 m gets a pavement with a kerb, painted under the
+  street's own box.
+- **Lamps.** Five new kit models beside the lantern: a slim mast and a cobra head for streets, an
+  acorn globe, twin globes and a flat hat for paths. Their glass lights at dusk as the lantern's.
+- **Cars.** All parked cars are rebuilt from one lofted shell (tapered nose and tail, round arches,
+  windows between pillars, bumpers, lamps, plates, mirrors), about 980 triangles, with an authored
+  far form under 300. New: SUV, pickup, city car. The rebuild itself is not behind a flag.
+
+Found on the way: no lamp had ever lit at dusk. The decoder marked the glass, and the stream then
+dropped the marks of any model without window panes (`rungKeepsUvs`).
+
+`ready` since 2026-12-28, on every tier (`regional-cars` from low). The surfaces cost 0.11 ms on
+Boston at first; the ground is now painted from the top down and stops where it is covered, which
+brought all three flags to 2.912 → 2.913 ms on Boston, 2.795 → 2.805 on Prague (both with other load
+on the machine) and 3.360 → 3.364 on the demo course. Frame pacing on low, medium and high: p95
+16.8 ms, longest stall 21 ms. From mid-river the joints are far too fine to see; lamps, cars and the
+tone of the ground carry the difference.

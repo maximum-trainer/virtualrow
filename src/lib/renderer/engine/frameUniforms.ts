@@ -37,12 +37,12 @@ import {
 } from './cascadedShadows';
 import type { FrameUniforms } from './frameGraph';
 import type { PostFxHandle } from './postFx';
+import { GROUND_HAZE_END_M } from '../plan/groundPlane';
 import { isSceneryRoute, type RideSceneOpts } from './rideSceneTypes';
 import { createShadowAtlas } from './shadowAtlas';
 import { shadowConfigFor } from './shadowConfig';
 import type { ShadowStage } from './shadowStage';
 import type { TelemetryHandles } from './telemetry';
-import { lowSunLiftEv } from './postFxMath';
 import type { BuildingTierCaps } from './tierCaps';
 import {
   createFrameUniformBuffer,
@@ -51,6 +51,7 @@ import {
   createSproutUniformBuffer,
   fogDistanceScaleFor,
   FRAME_UNIFORMS_FLOATS,
+  LIGHTING_UNIFORMS_FLOATS,
   packFrameLighting,
   packFrameUniforms,
   packShadowUniforms,
@@ -64,7 +65,7 @@ export interface FrameUniformsDeps {
   device: GPUDevice;
   telemetry: TelemetryHandles;
   opts: Pick<RideSceneOpts, 'tier' | 'distanceTier' | 'route' | 'sun' | 'graphicsFeatures'>;
-  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawAutoExposure'>;
+  tierCaps: Pick<BuildingTierCaps, 'drawSkyModel' | 'drawWaterWake' | 'drawWaterGlitter' | 'drawShadows'>;
 }
 
 /** The passes the lighting and the cascades reach, bound once they are built. */
@@ -73,6 +74,9 @@ export interface FrameUniformTargets {
   sceneryMeshPass: Pick<SceneryMeshPass, 'setWindowGlow' | 'staticCasterVersion' | 'staticCasterAddsSince'>;
   shadowStage: Pick<ShadowStage, 'payload'>;
 }
+
+/** How far from the camera the shadow cascades reach, metres. */
+const SHADOW_FAR_M = 400;
 
 export type SceneFrameUniforms = ReturnType<typeof createFrameUniforms>;
 
@@ -96,6 +100,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     const look = waterTypeLook(type, { canalOlive: opts.graphicsFeatures?.['water-canal-olive'] === true });
     return { tint: look.tint, still: look.still };
   })();
+  const landReachM = isSceneryRoute(opts.route) ? opts.route.terrain?.mesh.reachM ?? 0 : 0;
   const waterWakeTrail = createWakeTrail();
   let waterWakeLastX = Number.NaN;
   let waterWakeLastZ = Number.NaN;
@@ -148,7 +153,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     viewProj: mat4(),
     camPos: vec3(0, 2.6, 7),
     sunDir: vec3(0.3, 0.8, 0.5),
-    fog: new Float32Array([0.001, 0.0005, 0, 0]),
+    // z: how far the land shows, where a high-relief course's hills reach past the ground's haze (`landAlpha`).
+    fog: new Float32Array([0.001, 0.0005, landReachM > GROUND_HAZE_END_M ? landReachM : 0, 0]),
     time: 0,
     // #567 "Animated cloud flow": prevailing wind in UV / second. Slightly
     // livelier than the pre-#567 hard-coded (0.012, 0.004) so the sky reads
@@ -178,7 +184,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   // the shadow cascades read from `frame.sunDir` each frame, FR3), the fog
   // density, the lighting block the sky / clouds / water / bank read, the
   // post-fx exposure, and the `__ROWER3D_CONDITIONS` telemetry (FR5).
-  const lightingScratch = new Float32Array(32);
+  // The whole block: at 32 floats the mist lane (#1133 FR3) fell off the end.
+  const lightingScratch = new Float32Array(LIGHTING_UNIFORMS_FLOATS);
   const applyLighting = (chosen: FrameLighting): void => {
     // #893 FR3 — the preset under the real sun, when the shell knows it.
     const preset = opts.sun ? withRealSun(chosen, opts.sun) : chosen;
@@ -199,12 +206,9 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     frame.sunDir[2] = l.sunDir[2];
     frame.fog[0] = baseFogNear * fogScale * l.fogDensityScale;
     frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
-    packFrameLighting(l, lightingScratch);
+    packFrameLighting(l, lightingScratch, opts.graphicsFeatures?.['sky-chroma'] === true);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
-    // `low-sun-lift` — a low sun's shadows lifted on the tiers that do not
-    // meter; the sky, already bright, is left alone (`shadowLiftScale`).
-    const lift = opts.graphicsFeatures?.['low-sun-lift'] === true ? lowSunLiftEv(l.sunElevationDeg, tierCaps.drawAutoExposure) : 0;
-    targets?.postFx.setExposureBias(l.exposureBias, lift);
+    targets?.postFx.setExposureBias(l.exposureBias);
     // #846 FR9 — windows light up toward evening. Routed through the kit
     // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
     // whose vertices carry the kit's sentinel glass colour.
@@ -254,6 +258,10 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     ssr: Parameters<typeof packWaterFx>[5],
     finishLineFx: Parameters<typeof packWaterFx>[7],
     wakeStrength = 1,
+    kelvin: Parameters<typeof packWaterFx>[8] = null,
+    ripple: Parameters<typeof packWaterFx>[9] = null,
+    shoreField: Parameters<typeof packWaterFx>[10] = null,
+    panorama: Parameters<typeof packWaterFx>[11] = null,
     /** `hull-contact` — the boat's heading; the hull stands at (wakeBx, wakeBz) unless `hullAt` says. */
     hullHeading?: number,
     /**
@@ -276,6 +284,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     0,
     packWaterFx(
       waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, time, ssr, waterTypeFx, finishLineFx,
+      tierCaps.drawWaterWake ? kelvin : null, tierCaps.drawWaterWake ? ripple : null, shoreField, panorama,
       hullHeading === undefined ? null : { x: hullAt?.x ?? wakeBx, z: hullAt?.z ?? wakeBz, heading: hullHeading },
     ) as BufferSource,
   );
@@ -295,6 +304,19 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
    * The shadow cascades for this camera: fitted to the drawn FOV, refreshed
    * on the far-cascade cadence, each from its static cache's footprint.
    */
+  let shadowsOffWritten = false;
+  /** A tier with no casters: no cascades, so every lit pass reads "in the sun" without a lookup. */
+  const writeNoShadows = (stage: Pick<ShadowStage, 'payload'>): void => {
+    stage.payload.cascadeCount = 0;
+    if (shadowsOffWritten) return;
+    shadowsOffWritten = true;
+    shadowCpu.cascadeCount = 0;
+    // The water's canopy shade starts where the last cascade would end.
+    shadowCpu.cascadeSplits[0] = SHADOW_FAR_M;
+    telemetry.shadows.cascades = 0;
+    packShadowUniforms(shadowCpu, shadowScratch);
+    device.queue.writeBuffer(shadowUniformsBuf, 0, shadowScratch as BufferSource);
+  };
   const writeShadows = (
     eye: Vec3,
     target: Vec3,
@@ -308,6 +330,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
     const bound = targets;
     if (!bound) return;
     const { shadowStage, sceneryMeshPass } = bound;
+    if (!tierCaps.drawShadows) return writeNoShadows(shadowStage);
   camForward[0] = target[0]! - eye[0]!;
   camForward[1] = target[1]! - eye[1]!;
   camForward[2] = target[2]! - eye[2]!;
@@ -319,7 +342,7 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   const computed = computeCascades({
     cascades: activeCascades,
     near: 0.5,
-    far: 400,
+    far: SHADOW_FAR_M,
     // #733: cover the whole canvas, including what shows through the HUD.
     // #735 FR4: fitted with the FOV actually drawn.
     fovY: effectiveFovY(fovY, height, viewportInsets),

@@ -13,7 +13,10 @@ import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { KIT_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
-import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
+import { REGIONAL_MULTIPLIER_WGSL } from '../../scenery/regionalBuildings';
+import { KIT_WEATHERING_WGSL } from '../../scenery/kitWeathering';
+import { ROCK_SURFACE_WGSL } from '../../scenery/rockSurface';
+import { SEASONAL_GROUND_WGSL, VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
 import type { ShadowResources } from './bank';
 import {
@@ -30,7 +33,10 @@ import { buildCellLayout, frustumPlanes, maxScale, meshRadius, visibleRuns, type
 import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from './sceneryReveal';
 import { SCENERY_SWAY_WGSL, SWAY_KIND_CODE, swayKindFor, type SwayKind } from '../plan/sceneryWind';
 import { WATER_STATE_PARAMS } from '../../domain/waterState';
-import { renderPipelineAsync } from '../engine/pipelineAsync';
+import { createCasterHistory, unionBox } from '../plan/casterHistory';
+import { cardAlphaToCoverage, createSceneryMeshPipelines } from './sceneryMeshPipelines';
+
+export { cardsDepthPrepass } from './sceneryMeshPipelines';
 import { sceneMultisample } from '../engine/msaa';
 
 /**
@@ -42,19 +48,22 @@ export const SCENERY_MESH_PARAMS_BYTES = SCENERY_REVEAL_UNIFORM_BYTES + 16;
 /**
  * Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code;
  * `motion.y..z` (#1184 FR1) the metres over which a far rung dithers IN,
- * complementary to its near rung dithering out (0, 0 for none).
+ * complementary to its near rung dithering out (0, 0 for none); `motion.w` 1
+ * for a mesh that moves every frame, which is never the ground's grass.
  */
 export const packMeshParams = (
   revealAt: number,
   drawDistance: number,
   sway: SwayKind,
   fadeIn: readonly [number, number] = [0, 0],
-): Float32Array => {
-  const out = new Float32Array(SCENERY_MESH_PARAMS_BYTES / 4);
+  moves = false,
+): Float32Array<ArrayBuffer> => {
+  const out = new Float32Array(new ArrayBuffer(SCENERY_MESH_PARAMS_BYTES));
   packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
   out[4] = SWAY_KIND_CODE[sway];
   out[5] = fadeIn[0];
   out[6] = fadeIn[1];
+  out[7] = moves ? 1 : 0;
   return out;
 };
 
@@ -171,6 +180,12 @@ export interface SceneryMeshInput {
    * 0 or absent draws it at any distance.
    */
   drawDistanceMetres?: number;
+  /**
+   * `governor-detail` — small ground detail (`DETAIL_DRAW_METRES`): the
+   * governor may draw it to a share of `drawDistanceMetres`
+   * (`setDetailDistanceScale`), its far rung taking over from there.
+   */
+  detail?: boolean;
   /**
    * #1358 — how far from each instance's pivot (before scale) the LOD splits
    * measure; omitted, the model's bounding radius. A long bridge passes 0 so
@@ -292,6 +307,9 @@ interface FarRung {
   startMetres: number;
   drawMetres: number;
   runs: Uint32Array;
+  /** `governor-detail` — the authored start, and the params last written (fade-in in [5..6]). */
+  baseStartMetres: number;
+  params: Float32Array<ArrayBuffer>;
 }
 
 /** #727 — per-mesh culling state: the cell layout and a scratch run list. */
@@ -383,6 +401,8 @@ interface RegisteredMesh {
   hqRuns: Uint32Array;
   /** #1184 FR1 — the far tree rung, its own params/bind group and runs, or null. */
   far: FarRung | null;
+  /** `governor-detail` — ground detail's authored distance and the params last written; null for other meshes. */
+  detail: { baseDrawMetres: number; params: Float32Array<ArrayBuffer> } | null;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
   bytes: number;
 }
@@ -396,6 +416,9 @@ interface RegisteredMesh {
 export interface SceneryMeshSnapshot {
   readonly id: string;
   readonly positionBuffer: GPUBuffer;
+  /** #1600 — the lit vertex streams, for the horizon panorama's bake. */
+  readonly normalBuffer: GPUBuffer;
+  readonly colorBuffer: GPUBuffer;
   readonly indexBuffer: GPUBuffer;
   readonly indexFormat: 'uint16' | 'uint32';
   readonly indexCount: number;
@@ -474,6 +497,8 @@ export interface SceneryMeshPass extends Pass {
   readonly translucentPass: Pass;
   /** #847 FR4 — switch the season the kit trees' crowns are drawn in. */
   setSeason(season: number): void;
+  /** `governor-detail` — draw ground detail (`detail` meshes) to this share of its distance, 1 for all of it. */
+  setDetailDistanceScale(scale: number): void;
   /**
    * #846 FR9 / #890 FR3 — brightness the d-osm kit's window fragments
    * emit on top of their shaded colour. The frame conditions pick it
@@ -567,6 +592,8 @@ export interface CreateSceneryMeshPassOptions {
   receiveShadows?: boolean;
   /** #847 FR4 — the season index (`seasonIndex`): 0 spring, 1 summer (default), 2 autumn, 3 winter. */
   season?: number;
+  /** `ground-climate` — the route's summer dryness (0..1), packed into the season's fraction (× 0.4). */
+  dryness?: number;
   /**
    * Graphics-overhaul flags (docs/graphics-roadmap.md). `sky-ibl` and
    * `scenery-pbr` compile into the shader as constants; omitted = all off.
@@ -582,52 +609,17 @@ export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, s
   `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n` +
   // `taa` — the fade dither moves with the jitter (`ditherNoise`).
   `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n` +
-  `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n`;
-
-/**
- * `foliage-cards` — where the scene is multisampled, a leaf card writes its
- * edge as coverage (alpha-to-coverage) instead of a hard cut: soft leaf
- * edges and far less shimmer in motion, at no extra fragment cost.
- */
-const cardAlphaToCoverage = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): boolean =>
-  graphics?.['foliage-cards'] === true && sampleCount > 1;
-
-/** The opaque scenery pipelines' layout, written out: groups 0 (frame), 1 (mesh) and the shadow group. */
-const sceneryPipelineLayout = (device: GPUDevice, receiveShadows: boolean): GPUPipelineLayout => {
-  // Read here, not at module load: tests run without the WebGPU globals.
-  const SCENERY_STAGES = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
-  const frame = device.createBindGroupLayout({
-    label: 'sceneryMesh-frame-layout',
-    entries: [0, 1, 2].map((binding) => ({ binding, visibility: SCENERY_STAGES, buffer: { type: 'uniform' as const } })),
-  });
-  const mesh = device.createBindGroupLayout({
-    label: 'sceneryMesh-mesh-layout',
-    entries: [
-      { binding: 1, visibility: SCENERY_STAGES, buffer: { type: 'read-only-storage' } },
-      { binding: 2, visibility: SCENERY_STAGES, buffer: { type: 'uniform' } },
-      { binding: 3, visibility: SCENERY_STAGES, texture: { sampleType: 'float' } },
-      { binding: 4, visibility: SCENERY_STAGES, sampler: { type: 'filtering' } },
-    ],
-  });
-  const shadow = receiveShadows
-    ? device.createBindGroupLayout({
-        label: 'sceneryMesh-shadow-layout',
-        entries: [
-          { binding: 0, visibility: SCENERY_STAGES, buffer: { type: 'uniform' } },
-          { binding: 1, visibility: SCENERY_STAGES, texture: { sampleType: 'depth' } },
-          { binding: 2, visibility: SCENERY_STAGES, sampler: { type: 'comparison' } },
-        ],
-      })
-    : null;
-  return device.createPipelineLayout({ label: 'sceneryMesh-shared', bindGroupLayouts: shadow ? [frame, mesh, shadow] : [frame, mesh] });
-};
-
-/**
- * `foliage-cards` — whether the card trees get a depth pre-pass: wherever
- * their cut-out is a discard, not alpha-to-coverage (no MSAA, e.g. `taa`).
- */
-export const cardsDepthPrepass = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): boolean =>
-  graphics?.['foliage-cards'] === true && !cardAlphaToCoverage(graphics, sampleCount);
+  `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n` +
+  `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n` +
+  `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
+  // `canopy-depth` — leaves square their baked AO: the crown's shell stays lit, its inside goes into shade.
+  `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n` +
+  // `kit-ground-season` — the kit grass takes the bank's seasonal ground tint.
+  `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n` +
+  // `winter-bare` — fewer winter leaf cells near the camera, darkened to twigs.
+  `const WINTER_BARE: bool = ${graphics?.['winter-bare'] === true};\n` +
+  // `terrain-cliffs` — the kit's rock takes the rock surface (`rockSurface.ts`).
+  `const ROCK_SURFACE: bool = ${graphics?.['terrain-cliffs'] === true};\n`;
 
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
 export const SCENERY_SHADOW_GROUP = 2 as const;
@@ -661,6 +653,7 @@ export const createSceneryMeshPass = async ({
   lightingUniforms: liveLighting,
   receiveShadows = false,
   season = 1,
+  dryness = 0,
   graphics,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
@@ -671,7 +664,10 @@ export const createSceneryMeshPass = async ({
   // whose source GLB lacks a baked `_AO` reads 1.0 from the shared default
   // buffer, so this is a no-op until the kit rungs are re-baked.
   // #1146 FR1 — w: the wind strength; a pass starts in Flat's breeze.
-  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
+  // `ground-climate` — x = season + dryness × 0.4: readers round the
+  // season with u32(x + 0.5), so the fraction never moves it.
+  const dryFraction = Math.min(1, Math.max(0, Number.isFinite(dryness) ? dryness : 0)) * 0.4;
+  const vegetationUniform = new Float32Array([season + dryFraction, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
     size: 16,
@@ -681,85 +677,15 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + ROCK_SURFACE_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
   });
-  const vertexBuffers: GPUVertexBufferLayout[] = [
-    { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
-    { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
-    { arrayStride: 16, attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x4' }] },
-    // #846 FR5 — (u, v, textured).
-    { arrayStride: 12, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x3' }] },
-    // #1040 FR1 — scalar AO, 1.0 for meshes that inherit the default buffer.
-    { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'float32' }] },
-  ];
-  // `foliage-cards` pre-pass — explicit layouts: a layout taken from an
-  // `auto` pipeline binds only that pipeline's bind groups.
-  const cardsPrepass = cardsDepthPrepass(graphics, sceneMultisample(device).count ?? 1);
-  const sharedLayout = cardsPrepass ? sceneryPipelineLayout(device, receiveShadows) : null;
-  const pipeline = await renderPipelineAsync(device, {
-    multisample: {
-      ...sceneMultisample(device),
-      ...(cardAlphaToCoverage(graphics, sceneMultisample(device).count ?? 1) ? { alphaToCoverageEnabled: true } : {}),
-    },
-    label: 'sceneryMesh',
-    layout: sharedLayout ?? 'auto',
-    vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
-    fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
-    primitive: { topology: 'triangle-list', cullMode: 'back' },
-    depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' },
-  });
-  // `foliage-cards` without alpha-to-coverage — a depth pre-pass for meshes
-  // with leaf cards. A shader that may discard and writes depth loses early
-  // depth rejection, so every leaf layer was lit in full. The pre-pass lays
-  // down the cards' depth through `fs_cutout`; the lit pass then tests
-  // `equal`, writes no depth, and lights each pixel once. All three share
-  // `sharedLayout`, so the same bind groups serve them.
-  const [cutoutPipeline, cardsLitPipeline] = sharedLayout
-    ? await Promise.all([
-        renderPipelineAsync(device, {
-          multisample: sceneMultisample(device),
-          label: 'sceneryMesh-cutout',
-          layout: sharedLayout,
-          vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
-          fragment: { module, entryPoint: 'fs_cutout', targets: [{ format, writeMask: 0 }] },
-          primitive: { topology: 'triangle-list', cullMode: 'back' },
-          depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' },
-        }),
-        renderPipelineAsync(device, {
-          multisample: sceneMultisample(device),
-          label: 'sceneryMesh-cards-lit',
-          layout: sharedLayout,
-          vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
-          fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
-          primitive: { topology: 'triangle-list', cullMode: 'back' },
-          depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' },
-        }),
-      ])
-    : [null, null];
-  // #728 FR2 — the race ghost: the same mesh, blended over what is behind
-  // it. It tests against the scene's depth but does not write it, so the
-  // water and the player's boat stay visible through it.
-  const translucentPipeline = await renderPipelineAsync(device, {
-    multisample: sceneMultisample(device),
-    label: 'sceneryMesh-translucent',
-    layout: 'auto',
-    vertex: { module, entryPoint: 'vs_main', buffers: vertexBuffers },
-    fragment: {
-      module,
-      entryPoint: 'fs_main',
-      targets: [
-        {
-          format,
-          blend: {
-            color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-            alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-          },
-        },
-      ],
-    },
-    primitive: { topology: 'triangle-list', cullMode: 'back' },
-    depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'less' },
-  });
+  const { pipeline, cutoutPipeline, cardsLitPipeline, translucentPipeline } = await createSceneryMeshPipelines(
+    device,
+    module,
+    format,
+    graphics,
+    receiveShadows,
+  );
 
   const frameLayout = pipeline.getBindGroupLayout(0);
   const meshLayout = pipeline.getBindGroupLayout(1);
@@ -845,6 +771,8 @@ export const createSceneryMeshPass = async ({
   };
 
   const registry = new Map<string, RegisteredMesh>();
+  /** `governor-detail` — the share of its draw distance ground detail is drawn to. */
+  let detailScale = 1;
   const groups = new Map<string, InstanceGroup>();
   // A storage binding's offset must be a multiple of this (256 on every adapter today).
   const offsetAlignment = device.limits?.minStorageBufferOffsetAlignment || 256;
@@ -984,45 +912,8 @@ export const createSceneryMeshPass = async ({
     };
   };
 
-  // #1187 FR3 — the static shadow cache's staleness counter. #1149 — each
-  // bump keeps the box it spans, so a cascade it cannot reach stays cached.
-  let staticCasterVersion = 0;
-  const CASTER_HISTORY = 64;
-  // `added` names a mesh that had no casters before this change.
-  const casterHistory: { version: number; box: Float32Array | null; added: string | null }[] = [];
-  const noteCasterChange = (
-    mesh: { castsShadow: boolean; dynamic: boolean },
-    box: Float32Array | null,
-    added: string | null = null,
-  ): void => {
-    if (!mesh.castsShadow || mesh.dynamic) return;
-    staticCasterVersion += 1;
-    casterHistory.push({ version: staticCasterVersion, box, added });
-    if (casterHistory.length > CASTER_HISTORY) casterHistory.shift();
-  };
-  const staticCastersChangedSince = (version: number, touches: (box: Float32Array | null) => boolean): boolean => {
-    if (version >= staticCasterVersion) return false;
-    const oldest = casterHistory[0];
-    if (!oldest || oldest.version > version + 1) return true;
-    for (const change of casterHistory) {
-      if (change.version <= version) continue;
-      if (change.box === null || touches(change.box)) return true;
-    }
-    return false;
-  };
-  const staticCasterAddsSince = (version: number, touches: (box: Float32Array | null) => boolean): string[] | null => {
-    if (version >= staticCasterVersion) return [];
-    const oldest = casterHistory[0];
-    if (!oldest || oldest.version > version + 1) return null;
-    const adds: string[] = [];
-    for (const change of casterHistory) {
-      if (change.version <= version) continue;
-      if (change.box !== null && !touches(change.box)) continue;
-      if (change.added === null || change.box === null) return null;
-      if (!adds.includes(change.added)) adds.push(change.added);
-    }
-    return adds;
-  };
+  // #1187 FR3 / #1149 — which static casters changed where (`casterHistory.ts`).
+  const casters = createCasterHistory();
   /** World box of `instances` (translation ± radius × scale), or null for none. */
   const instancesBox = (instances: readonly SceneryInstance[], count: number, radius: number): Float32Array | null => {
     if (count === 0) return null;
@@ -1041,14 +932,6 @@ export const createSceneryMeshPass = async ({
       if (z + r > box[5]!) box[5] = z + r;
     }
     return box;
-  };
-  const unionBox = (a: Float32Array | null, b: Float32Array | null): Float32Array | null => {
-    if (!a) return b;
-    if (!b) return a;
-    return new Float32Array([
-      Math.min(a[0]!, b[0]!), Math.min(a[1]!, b[1]!), Math.min(a[2]!, b[2]!),
-      Math.max(a[3]!, b[3]!), Math.max(a[4]!, b[4]!), Math.max(a[5]!, b[5]!),
-    ]);
   };
 
   const register = (input: SceneryMeshInput): void => {
@@ -1111,11 +994,8 @@ export const createSceneryMeshPass = async ({
       size: SCENERY_MESH_PARAMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-      revealBuffer,
-      0,
-      packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id)) as BufferSource,
-    );
+    const nearParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id), undefined, input.dynamic === true);
+    device.queue.writeBuffer(revealBuffer, 0, nearParams);
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
@@ -1140,15 +1020,14 @@ export const createSceneryMeshPass = async ({
         size: SCENERY_MESH_PARAMS_BYTES,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      device.queue.writeBuffer(
-        farReveal,
-        0,
-        packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.far.drawMetres, 'none', [
-          input.far.startMetres,
-          input.drawDistanceMetres ?? input.far.startMetres,
-        ]) as BufferSource,
-      );
+      const farParams = packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.far.drawMetres, 'none', [
+        input.far.startMetres,
+        input.drawDistanceMetres ?? input.far.startMetres,
+      ]);
+      device.queue.writeBuffer(farReveal, 0, farParams);
       far = {
+        baseStartMetres: input.far.startMetres,
+        params: farParams,
         geometry,
         revealBuffer: farReveal,
         bindGroup: meshBindGroups(`${input.id}-far`, [meshEntries[0]!, { binding: 2, resource: { buffer: farReveal } }, meshEntries[2]!], null).bindGroup,
@@ -1200,12 +1079,46 @@ export const createSceneryMeshPass = async ({
       hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
       far,
+      detail: input.detail === true && (input.drawDistanceMetres ?? 0) > 0
+        ? { baseDrawMetres: input.drawDistanceMetres ?? 0, params: nearParams }
+        : null,
       bytes:
         lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES +
         (far ? far.geometry.bytes + SCENERY_MESH_PARAMS_BYTES : 0),
     });
-    residentBytes += registry.get(input.id)!.bytes;
+    const registered = registry.get(input.id);
+    if (registered) {
+      residentBytes += registered.bytes;
+      if (detailScale !== 1) applyDetailScale(registered);
+    }
     // #1149 — a mesh with no instances yet casts nothing: no cache change.
+  };
+
+  /**
+   * `governor-detail` — draw a detail mesh to `detailScale` of its distance:
+   * its cull limit, its fade-out, and its far rung's band and fade-in, so the
+   * far rung takes over where the mesh now fades.
+   */
+  const applyDetailScale = (mesh: RegisteredMesh): void => {
+    const detail = mesh.detail;
+    if (!detail) return;
+    const drawMetres = detail.baseDrawMetres * detailScale;
+    if (mesh.cull) mesh.cull.drawDistance = drawMetres;
+    detail.params[3] = drawMetres;
+    device.queue.writeBuffer(mesh.revealBuffer, 0, detail.params);
+    const far = mesh.far;
+    if (far) {
+      far.startMetres = far.baseStartMetres * detailScale;
+      far.params[5] = far.startMetres;
+      far.params[6] = drawMetres;
+      device.queue.writeBuffer(far.revealBuffer, 0, far.params);
+    }
+  };
+  const setDetailDistanceScale = (scale: number): void => {
+    const next = Number.isFinite(scale) ? Math.min(1, Math.max(0, scale)) : 1;
+    if (next === detailScale) return;
+    detailScale = next;
+    for (const mesh of registry.values()) applyDetailScale(mesh);
   };
 
   const setAlbedo = (id: string, texture: GPUTexture | null): void => {
@@ -1237,7 +1150,7 @@ export const createSceneryMeshPass = async ({
       const firstCasters = mesh.casterBox === null;
       const changed = unionBox(mesh.casterBox, box);
       mesh.casterBox = box;
-      if (changed) noteCasterChange(mesh, changed, firstCasters ? id : null);
+      if (changed) casters.note(mesh, changed, firstCasters ? id : null);
     }
     const previousCount = mesh.instanceCount;
     mesh.instanceCount = count;
@@ -1398,33 +1311,57 @@ export const createSceneryMeshPass = async ({
    * Bind a mesh's vertex, index and group-1 buffers, skipping a buffer
    * already in its slot (#1149: the shared zero-UV / one-AO defaults, mostly).
    */
-  const meshBinder = (pass: GPURenderPassEncoder) => {
+  // #1149 — vertex and index bindings persist across draws and pipeline
+  // changes inside a pass, so a buffer already bound in its slot (the shared
+  // zero-UV / one-AO defaults, mostly) is not bound again. One binder for the
+  // pass's life, reset per render pass: the frame builds no closures (#736).
+  type MeshBind = (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup) => void;
+  const meshBinder = (() => {
+    let pass: GPURenderPassEncoder | null = null;
     const boundVertex: (GPUBuffer | null)[] = [null, null, null, null, null];
     let boundIndex: GPUBuffer | null = null;
     let boundFormat: GPUIndexFormat | null = null;
-    const bindVertex = (slot: number, buffer: GPUBuffer): void => {
+    const bindVertex = (p: GPURenderPassEncoder, slot: number, buffer: GPUBuffer): void => {
       if (boundVertex[slot] === buffer) return;
       boundVertex[slot] = buffer;
-      pass.setVertexBuffer(slot, buffer);
+      p.setVertexBuffer(slot, buffer);
     };
-    return (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup): void => {
-      pass.setBindGroup(1, bindGroup);
-      bindVertex(0, mesh.positionBuffer);
-      bindVertex(1, mesh.normalBuffer);
-      bindVertex(2, mesh.colorBuffer);
-      bindVertex(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
+    const bind: MeshBind = (mesh, bindGroup) => {
+      const p = pass;
+      if (!p) return;
+      p.setBindGroup(1, bindGroup);
+      bindVertex(p, 0, mesh.positionBuffer);
+      bindVertex(p, 1, mesh.normalBuffer);
+      bindVertex(p, 2, mesh.colorBuffer);
+      bindVertex(p, 3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
       // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
       // 1.0-filled default so lighting is unchanged for unbaked rungs.
-      bindVertex(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
+      bindVertex(p, 4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
       if (boundIndex !== mesh.indexBuffer || boundFormat !== mesh.indexFormat) {
         boundIndex = mesh.indexBuffer;
         boundFormat = mesh.indexFormat;
-        pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
+        p.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       }
     };
+    /** Start binding into `p`: nothing is taken as bound in a new render pass. */
+    return (p: GPURenderPassEncoder): MeshBind => {
+      pass = p;
+      boundVertex.fill(null);
+      boundIndex = null;
+      boundFormat = null;
+      return bind;
+    };
+  })();
+  /** `foliage-cards` — a card mesh drawn by the depth pre-pass (and lit after it), not the main loop. */
+  const prepassed = (mesh: RegisteredMesh): boolean =>
+    cutoutPipeline !== null && mesh.hasCards && mesh.translucentCount === 0 && mesh.instanceCount > 0;
+  const setFrame = (pass: GPURenderPassEncoder, p: GPURenderPipeline): void => {
+    pass.setPipeline(p);
+    pass.setBindGroup(0, frameBind);
+    if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
   };
   /** #728 FR2 — the translucent instances (the race ghost), blended over what is drawn. */
-  const encodeTranslucent = (pass: GPURenderPassEncoder, bindMesh: ReturnType<typeof meshBinder>): void => {
+  const encodeTranslucent = (pass: GPURenderPassEncoder, bindMesh: MeshBind): void => {
     pass.setPipeline(translucentPipeline);
     pass.setBindGroup(0, translucentFrameBind);
     if (translucentShadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, translucentShadowBind);
@@ -1438,6 +1375,8 @@ export const createSceneryMeshPass = async ({
   const snapshotOf = (mesh: RegisteredMesh, lod: MeshGeometry | null = null): SceneryMeshSnapshot => {
     shadowSnapshot.id = mesh.id;
     shadowSnapshot.positionBuffer = lod ? lod.positionBuffer : mesh.positionBuffer;
+    shadowSnapshot.normalBuffer = lod ? lod.normalBuffer : mesh.normalBuffer;
+    shadowSnapshot.colorBuffer = lod ? lod.colorBuffer : mesh.colorBuffer;
     shadowSnapshot.indexBuffer = lod ? lod.indexBuffer : mesh.indexBuffer;
     shadowSnapshot.indexFormat = lod ? lod.indexFormat : mesh.indexFormat;
     shadowSnapshot.indexCount = lod ? lod.indexCount : mesh.indexCount;
@@ -1451,33 +1390,24 @@ export const createSceneryMeshPass = async ({
     shadowSnapshot.cutoutTexture = geometry.hasCards && geometry.uvBuffer ? mesh.albedo : null;
     return shadowSnapshot;
   };
+  // Every buffer a rung owns; the shared zero-UV / unit-AO fallbacks are
+  // never stored on a rung, so they outlive any one mesh.
+  const destroyGeometry = (g: MeshGeometry): void => {
+    g.positionBuffer.destroy();
+    g.normalBuffer.destroy();
+    g.colorBuffer.destroy();
+    g.uvBuffer?.destroy();
+    g.aoBuffer?.destroy();
+    g.indexBuffer.destroy();
+  };
   const destroyMesh = (mesh: RegisteredMesh): void => {
-    mesh.positionBuffer.destroy();
-    mesh.normalBuffer.destroy();
-    mesh.colorBuffer.destroy();
-    mesh.uvBuffer?.destroy();
-    mesh.aoBuffer?.destroy();
-    mesh.indexBuffer.destroy();
+    destroyGeometry(mesh);
     if (!mesh.group) mesh.instanceBuffer.destroy();
     mesh.revealBuffer.destroy();
-    if (mesh.lod1) {
-      mesh.lod1.positionBuffer.destroy();
-      mesh.lod1.normalBuffer.destroy();
-      mesh.lod1.colorBuffer.destroy();
-      mesh.lod1.indexBuffer.destroy();
-    }
-    if (mesh.lod0_hq) {
-      mesh.lod0_hq.positionBuffer.destroy();
-      mesh.lod0_hq.normalBuffer.destroy();
-      mesh.lod0_hq.colorBuffer.destroy();
-      mesh.lod0_hq.indexBuffer.destroy();
-    }
+    if (mesh.lod1) destroyGeometry(mesh.lod1);
+    if (mesh.lod0_hq) destroyGeometry(mesh.lod0_hq);
     if (mesh.far) {
-      mesh.far.geometry.positionBuffer.destroy();
-      mesh.far.geometry.normalBuffer.destroy();
-      mesh.far.geometry.colorBuffer.destroy();
-      mesh.far.geometry.uvBuffer?.destroy();
-      mesh.far.geometry.indexBuffer.destroy();
+      destroyGeometry(mesh.far.geometry);
       mesh.far.revealBuffer.destroy();
     }
   };
@@ -1625,14 +1555,14 @@ export const createSceneryMeshPass = async ({
       }
     },
     get staticCasterVersion() {
-      return staticCasterVersion;
+      return casters.version;
     },
-    staticCastersChangedSince,
-    staticCasterAddsSince,
+    staticCastersChangedSince: (version, touches) => casters.changedSince(version, touches),
+    staticCasterAddsSince: (version, touches) => casters.addsSince(version, touches),
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
-      if (mesh.casterBox) noteCasterChange(mesh, mesh.casterBox);
+      if (mesh.casterBox) casters.note(mesh, mesh.casterBox);
       destroyMesh(mesh);
       residentBytes -= mesh.bytes;
       registry.delete(id);
@@ -1640,13 +1570,14 @@ export const createSceneryMeshPass = async ({
     },
     register,
     setInstances,
+    setDetailDistanceScale,
     reserveInstanceGroup,
     flushInstanceGroups,
     writeColors,
     setAlbedo,
     setSeason(next: number) {
-      if (vegetationUniform[0] === next) return;
-      vegetationUniform[0] = next;
+      if (vegetationUniform[0] === next + dryFraction) return;
+      vegetationUniform[0] = next + dryFraction;
       device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
     },
     setWindStrength(wind: number) {
@@ -1706,26 +1637,19 @@ export const createSceneryMeshPass = async ({
       pass.setBindGroup(0, frameBind);
       if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
       let translucentMeshes = 0;
-      // #1149 — vertex and index bindings persist across draws and pipeline
-      // changes inside the pass, so a buffer already bound in its slot (the
-      // shared zero-UV / one-AO defaults, mostly) is not bound again: at 4x
-      // CPU these binds were the largest self time of the low-tier frame.
+      // #1149 — at 4x CPU these binds were the largest self time of the low-tier frame.
       const bindMesh = meshBinder(pass);
-      const prepassed = (mesh: RegisteredMesh): boolean =>
-        cutoutPipeline !== null && mesh.hasCards && mesh.translucentCount === 0 && mesh.instanceCount > 0;
-      const setFrame = (p: GPURenderPipeline): void => {
-        pass.setPipeline(p);
-        pass.setBindGroup(0, frameBind);
-        if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
-      };
       if (cutoutPipeline) {
         // The pre-pass draws exactly what the lit pass will; its draws are
         // not counted twice in the frame's stats.
-        const counted = { draws: stats.draws, instances: stats.instances, farInstances: stats.farInstances, triangles: stats.triangles };
-        setFrame(cutoutPipeline);
+        const { draws, instances, farInstances, triangles } = stats;
+        setFrame(pass, cutoutPipeline);
         for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
-        Object.assign(stats, counted);
-        setFrame(pipeline);
+        stats.draws = draws;
+        stats.instances = instances;
+        stats.farInstances = farInstances;
+        stats.triangles = triangles;
+        setFrame(pass, pipeline);
       }
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
@@ -1740,9 +1664,9 @@ export const createSceneryMeshPass = async ({
         drawRuns(pass, mesh, 0);
       }
       if (cardsLitPipeline) {
-        setFrame(cardsLitPipeline);
+        setFrame(pass, cardsLitPipeline);
         for (const mesh of registry.values()) if (prepassed(mesh)) drawOpaque(pass, mesh, bindMesh);
-        setFrame(pipeline);
+        setFrame(pass, pipeline);
       }
       // #728 FR2 — translucent instances last, over everything opaque
       // this pass drew (or in `translucentPass`, after the water).

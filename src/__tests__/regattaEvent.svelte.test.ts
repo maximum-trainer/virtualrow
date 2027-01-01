@@ -16,7 +16,7 @@ import {
 import RegattaEventPanel from '../lib/ui/RegattaEventPanel.svelte';
 import { RegattaEventStore, eventErrorMessage, parseSeedTime } from '../lib/ui/regattaEventStore.svelte';
 
-const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i === 0 ? 'me' : `u${i}`, name: i === 0 ? 'Dan' : `Crew ${i}`, seedSeconds: i === 1 ? 420 : null }));
+const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i === 0 ? 'me' : `u${i}`, name: i === 0 ? 'Sam' : `Crew ${i}`, seedSeconds: i === 1 ? 420 : null }));
 
 const event = (over: Partial<RegattaEvent> = {}): RegattaEvent => ({
   id: 'e1', name: '2000 m single sculls', regattaName: '2000 m single sculls', hostId: 'me', routeId: 'x', routeName: 'River X',
@@ -48,7 +48,7 @@ const fake = (ev: RegattaEvent, over: Partial<RegattaEventClient> = {}): Regatta
 });
 
 const props = (store: RegattaEventStore, over: Record<string, unknown> = {}) => ({
-  store, signedIn: true, eventId: null, route: { id: 'x', name: 'River X', lengthM: 3000 }, defaultName: 'Dan',
+  store, signedIn: true, eventId: null, route: { id: 'x', name: 'River X', lengthM: 3000 }, defaultName: 'Sam',
   linkFor: (id: string) => `https://app/race/event?id=${id}`, onOpenRace: vi.fn(), onCreated: vi.fn(), onPickRoute: vi.fn(), ...over,
 });
 
@@ -155,7 +155,7 @@ describe('RegattaEventPanel.svelte (#1431)', () => {
     expect(v.getByTestId('event-seed-bad')).toBeTruthy();
     await fireEvent.input(v.getByTestId('event-seed'), { target: { value: '7:30.0' } });
     await fireEvent.submit(v.getByTestId('event-enter'));
-    expect(c.enter).toHaveBeenCalledWith('e1', { displayName: 'Dan', seedSeconds: 450 });
+    expect(c.enter).toHaveBeenCalledWith('e1', { displayName: 'Sam', seedSeconds: 450 });
   });
 
   it('Scenario: ten entries — the host draws heats, sees lanes, and advances once both heats finish', async () => {
@@ -239,7 +239,7 @@ describe('RegattaEventPanel.svelte — finding and following an event (#1526 UX-
     expect(v.getByTestId('event-seed-from-pb')).toBeTruthy();
     await fireEvent.input(v.getByTestId('event-seed'), { target: { value: '7:20.0' } });
     await fireEvent.submit(v.getByTestId('event-enter'));
-    expect(c.enter).toHaveBeenCalledWith('e1', { displayName: 'Dan', seedSeconds: 440 });
+    expect(c.enter).toHaveBeenCalledWith('e1', { displayName: 'Sam', seedSeconds: 440 });
   });
 });
 

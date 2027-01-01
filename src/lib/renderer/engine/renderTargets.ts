@@ -16,7 +16,7 @@ import type { WaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { antialiasWithTaa, createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount, taaOn, type MsaaResolvePass } from './msaa';
 import type { PostFxHandle } from './postFx';
 import type { RideSceneOpts } from './rideSceneTypes';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, withDprCap, type ObservedCanvasSize } from './surface';
+import { backingSizeFor, backingSizeForObserved, observeCanvasSize, outputSizeFor, withDprCap, type BackingSize, type ObservedCanvasSize, type SurfaceCaps } from './surface';
 import { createUpscalePass, type UpscalePass } from './upscale';
 import type { TelemetryHandles } from './telemetry';
 import { tierCapsFor } from './tierCaps';
@@ -39,6 +39,35 @@ export interface RenderTargetsDeps {
 
 export type RenderTargets = Awaited<ReturnType<typeof createRenderTargets>>;
 
+const devicePixelRatioNow = (): number => {
+  const r = (globalThis as { devicePixelRatio?: number }).devicePixelRatio;
+  return typeof r === 'number' && Number.isFinite(r) && r > 0 ? r : 1;
+};
+
+/** An immersive frame is sized by the headset's eye, not the page's canvas. */
+const fixedBacking = (fixedSize: RenderTargetsDeps['fixedSize']): BackingSize | null => {
+  const size = fixedSize?.() ?? null;
+  return size
+    ? { width: Math.max(1, Math.round(size.width)), height: Math.max(1, Math.round(size.height)), scale: 1 }
+    : null;
+};
+
+/** The canvas's CSS size (`last` while it has none) and the backing store it asks for. */
+const canvasBacking = (
+  canvas: HTMLCanvasElement,
+  observed: ObservedCanvasSize | null,
+  last: { readonly width: number; readonly height: number },
+  dpr: number,
+  caps: SurfaceCaps,
+): { cssW: number; cssH: number; backing: BackingSize } => {
+  const cssW = Math.max(1, Math.floor(observed?.cssWidth || canvas.clientWidth || last.width));
+  const cssH = Math.max(1, Math.floor(observed?.cssHeight || canvas.clientHeight || last.height));
+  const backing = observed
+    ? backingSizeForObserved({ ...observed, cssWidth: cssW, cssHeight: cssH }, dpr, caps)
+    : backingSizeFor(cssW, cssH, dpr, caps);
+  return { cssW, cssH, backing };
+};
+
 export const createRenderTargets = (deps: RenderTargetsDeps) => {
   const { canvas, device, format, outputFormat, telemetry, opts } = deps;
   // #731 VP-13 — `width`/`height` are the canvas's CSS size (camera framing,
@@ -55,24 +84,9 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
   const stopObserving = observeCanvasSize(canvas, (size) => {
     observedSize = size;
   });
-  const devicePixelRatioNow = (): number => {
-    const r = (globalThis as { devicePixelRatio?: number }).devicePixelRatio;
-    return typeof r === 'number' && Number.isFinite(r) && r > 0 ? r : 1;
-  };
-  // An immersive frame is sized by the headset's eye, not the page's canvas.
-  const fixed = (): { width: number; height: number; scale: number } | null => {
-    const size = deps.fixedSize?.() ?? null;
-    return size
-      ? { width: Math.max(1, Math.round(size.width)), height: Math.max(1, Math.round(size.height)), scale: 1 }
-      : null;
-  };
-  const initialFixed = fixed();
-  let width = initialFixed
-    ? initialFixed.width
-    : Math.max(1, Math.floor(canvas.clientWidth || canvas.width || 320));
-  let height = initialFixed
-    ? initialFixed.height
-    : Math.max(1, Math.floor(canvas.clientHeight || canvas.height || 240));
+  const initialFixed = fixedBacking(deps.fixedSize);
+  let width = initialFixed?.width ?? Math.max(1, Math.floor(canvas.clientWidth || canvas.width || 320));
+  let height = initialFixed?.height ?? Math.max(1, Math.floor(canvas.clientHeight || canvas.height || 240));
   const initialBacking = initialFixed ?? backingSizeFor(width, height, devicePixelRatioNow(), surfaceCaps);
   let pixelWidth = initialBacking.width;
   let pixelHeight = initialBacking.height;
@@ -167,7 +181,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
           if (presentTextureView) pass.setSource(presentTextureView, pixelWidth, pixelHeight);
         })
       : Promise.resolve();
-    [msaaResolvePass] = await Promise.all([msaaTargets ? createMsaaResolvePass(device) : Promise.resolve(null), upscaleReady]);
+    [msaaResolvePass] = await Promise.all([msaaTargets ? createMsaaResolvePass(device, !surfaceCaps.leanPasses || surfaceCaps.drawSsao || surfaceCaps.drawDof) : Promise.resolve(null), upscaleReady]);
     msaaResolvePass?.setTargets({
       sceneView: sceneTexture.createView(),
       msaaDepthTexture: msaaTargets!.depth,
@@ -214,17 +228,10 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
    */
   const resize = (drawnScale: number, onCssResize: () => void): void => {
     const dpr = devicePixelRatioNow();
-    const fixedNow = fixed();
-    const cssW = fixedNow
-      ? fixedNow.width
-      : Math.max(1, Math.floor(observedSize?.cssWidth || canvas.clientWidth || width));
-    const cssH = fixedNow
-      ? fixedNow.height
-      : Math.max(1, Math.floor(observedSize?.cssHeight || canvas.clientHeight || height));
-    const backing = fixedNow ??
-      (observedSize
-        ? backingSizeForObserved({ ...observedSize, cssWidth: cssW, cssHeight: cssH }, dpr, surfaceCaps)
-        : backingSizeFor(cssW, cssH, dpr, surfaceCaps));
+    const fixedNow = fixedBacking(deps.fixedSize);
+    const { cssW, cssH, backing } = fixedNow
+      ? { cssW: fixedNow.width, cssH: fixedNow.height, backing: fixedNow }
+      : canvasBacking(canvas, observedSize, { width, height }, dpr, surfaceCaps);
     width = cssW;
     height = cssH;
     telemetry.surface.cssWidth = cssW;

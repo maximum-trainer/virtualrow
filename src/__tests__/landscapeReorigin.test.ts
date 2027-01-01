@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
-import { keepLandedLandscape, reoriginLandscape, type Landscape } from '../lib/adapters/landscapeService';
+import { keepLandedLandscape, publishLandscapeTelemetry, reoriginLandscape, type Landscape } from '../lib/adapters/landscapeService';
 import { latLngToMeters } from '../lib/utils/geoUtils';
 
 /**
@@ -92,5 +92,37 @@ describe('keepLandedLandscape', () => {
   it('takes the new one when there was nothing to keep', () => {
     const next = empty(B);
     expect(keepLandedLandscape(empty(A), next)).toBe(next);
+  });
+});
+
+describe('publishLandscapeTelemetry', () => {
+  // The service reports every load it answers, so the empty second answer
+  // overwrote the report while the bundle's landscape was kept and drawn:
+  // the lab read 'unavailable' on courses 1, 13, 61, 171 and 179.
+  it('reports the landscape kept, layer by layer', () => {
+    publishLandscapeTelemetry(empty(B));
+    publishLandscapeTelemetry(keepLandedLandscape(landed(A), empty(B)));
+    expect((window as unknown as { __ROWER3D_LANDSCAPE?: unknown }).__ROWER3D_LANDSCAPE).toEqual({
+      elevation: { source: 'bundle', ms: 0, count: 4 },
+      landCover: { source: 'bundle', ms: 0, count: 1 },
+      built: { source: 'bundle', ms: 0, count: landed(A).built.count },
+    });
+  });
+
+  // #1047 — a diagnostic global: it ships in local, dev and test builds only.
+  describe('in a production build', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+      delete (window as unknown as { __ROWER3D_LANDSCAPE?: unknown }).__ROWER3D_LANDSCAPE;
+    });
+    it('publishes nothing', async () => {
+      delete (window as unknown as { __ROWER3D_LANDSCAPE?: unknown }).__ROWER3D_LANDSCAPE;
+      vi.resetModules();
+      vi.stubEnv('VITE_DEPLOY_ENV', 'production');
+      const prod = await import('../lib/adapters/landscapeService');
+      prod.publishLandscapeTelemetry(landed(A));
+      expect('__ROWER3D_LANDSCAPE' in window).toBe(false);
+    });
   });
 });

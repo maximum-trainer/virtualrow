@@ -11,7 +11,7 @@
  * `lod0_hq`, everything else draws LOD0. Not every model has every rung; the
  * caller passes `availableRungs` and gets back a rung that is actually loaded.
  */
-import type { PerformanceMode } from '../../scene/constants';
+import { tierAtLeast, type PerformanceMode } from '../../domain/performanceTier';
 
 /** #727 FR4 — metres from the eye beyond which a cell draws LOD1. */
 export const SCENERY_LOD1_METRES = 120;
@@ -52,7 +52,7 @@ export type SceneryLodRung = 'lod0_hq' | 'lod0' | 'lod1';
  * once the HQ rung carried authored detail worth the cost and the `high`
  * budget was raised to hold it (see `RENDER_BUDGET`).
  */
-const HQ_TIERS: ReadonlySet<PerformanceMode> = new Set<PerformanceMode>(['high', 'extra-high']);
+const HQ_FLOOR: PerformanceMode = 'high';
 
 /**
  * The rung the scenery pass draws for a cell at `distanceM` from the eye.
@@ -71,7 +71,7 @@ export const pickSceneryLod = (
   }
   if (
     distanceM < SCENERY_LOD0_HQ_METRES &&
-    HQ_TIERS.has(tier) &&
+    tierAtLeast(tier, HQ_FLOOR) &&
     availableRungs.has('lod0_hq')
   ) {
     return 'lod0_hq';
@@ -88,3 +88,14 @@ export const lodBySizeInput = (radiusM: number): { lod1Metres: number; cullCellM
   const lod1Metres = lod1MetresBySize(radiusM);
   return lod1Metres < SCENERY_LOD1_METRES ? { lod1Metres, cullCellMetres: Math.round(lod1Metres / 3) } : { lod1Metres };
 };
+
+/** `way-furniture` — metres from the eye past which a parked car takes its light form below high: mirrors, grille and plate are a pixel or two there. */
+export const PARKED_CAR_LOD1_METRES = 40;
+
+const PARKED_CAR = /^s\d\d-(car|van)-/;
+
+/** The registration fields for a parked car below high; none for anything else, whose LOD1 waits for {@link SCENERY_LOD1_METRES}. */
+export const parkedCarLodInput = (id: string, tier: string | undefined): { lod1Metres?: number; cullCellMetres?: number } =>
+  PARKED_CAR.test(id) && !tierAtLeast(tier, 'high')
+    ? { lod1Metres: PARKED_CAR_LOD1_METRES, cullCellMetres: Math.round(PARKED_CAR_LOD1_METRES / 3) }
+    : {};

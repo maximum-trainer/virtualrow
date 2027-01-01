@@ -18,6 +18,8 @@ export interface FramePassSet {
   bankPass: Pass;
   sceneryPass: Pass;
   waterSsrCapture: Pass | null;
+  /** #1602 / #1601 / #1600 — the ripple steps, shoreline field and panorama bake, ahead of the water. */
+  waterMotionPasses?: readonly Pass[] | undefined;
   waterPass: Pass;
   waterDebugPass: Pass | null;
   boatPass: Pass;
@@ -40,19 +42,23 @@ export const kitReflects = (flag: boolean, p: Pick<FramePassSet, 'waterSsrCaptur
 
 export const framePasses = (p: FramePassSet, waterReflections: boolean): Pass[] => {
   const reflect = kitReflects(waterReflections, p);
+  // The sprite strips blend their fade: after a late ground, so they blend over it.
+  const late = (p.groundPass ?? null) !== null;
   const present = (...list: (Pass | null)[]): Pass[] => list.filter((x): x is Pass => x !== null);
   return present(
     p.shadowStage,
     p.skyPass,
     p.cloudsPass,
     p.bankPass,
-    p.sceneryPass,
+    late ? null : p.sceneryPass,
     reflect ? p.sceneryMeshPass : null,
     p.waterSsrCapture,
+    ...(p.waterMotionPasses ?? []),
     p.waterPass,
     p.waterDebugPass,
     p.boatPass,
     p.groundPass ?? null,
+    late ? p.sceneryPass : null,
     reflect ? p.sceneryMeshPass.translucentPass : p.sceneryMeshPass,
     p.rainPass,
     p.wakePass,

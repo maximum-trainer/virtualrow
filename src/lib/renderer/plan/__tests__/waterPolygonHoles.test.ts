@@ -90,6 +90,29 @@ describe('buildPolygonWater with islands', () => {
     expect(Math.abs(meshArea({ outer: lake, holes: islands }) - want) / want).toBeLessThan(1e-6);
   });
 
+  it('covers the water around three small islands on a diagonal (fast-check counterexample)', () => {
+    const lake: Vec2XZ[] = Array.from({ length: 48 }, (_, i) => ({
+      x: 100 * Math.cos((2 * Math.PI * i) / 48),
+      z: 100 * Math.sin((2 * Math.PI * i) / 48),
+    }));
+    const islands = [[0, 1], [-2, 3], [-3, 4]].map(([cx, cz]) => square(cx! * 14 + 2, cz! * 14 + 2, 2.000000000000004));
+    const want = waterArea(lake, islands);
+    expect(Math.abs(meshArea({ outer: lake, holes: islands }) - want) / want).toBeLessThan(1e-6);
+  });
+
+  it.each([
+    ['islands whose top edges share a line', [[-5, 2], [-5, 4], [-3, 2]], 2.876142830650931],
+    ['four islands in an L', [[-4, -2], [-4, -1], [-2, 0], [-4, 0]], 2],
+  ])('covers the water around %s (fast-check counterexamples, 20 000 runs)', (_name, cells, size) => {
+    const lake: Vec2XZ[] = Array.from({ length: 48 }, (_, i) => ({
+      x: 100 * Math.cos((2 * Math.PI * i) / 48),
+      z: 100 * Math.sin((2 * Math.PI * i) / 48),
+    }));
+    const islands = cells.map(([cx, cz]) => square(cx! * 14 + 2, cz! * 14 + 2, size));
+    const want = waterArea(lake, islands);
+    expect(Math.abs(meshArea({ outer: lake, holes: islands }) - want) / want).toBeLessThan(1e-6);
+  });
+
   it('keeps all of Lake Quinsigamond, islands and all (course 1)', () => {
     const fixture = JSON.parse(
       readFileSync(join(process.cwd(), 'src/__tests__/fixtures/osm', '1.json'), 'utf8'),

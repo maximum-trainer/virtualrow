@@ -2,7 +2,7 @@
 // Culling by cell (FR1/FR2) keeps the drawn and shadow-cast triangles to
 // what is near the boat; unloading what is behind (FR3) keeps the resident
 // mesh memory from growing with the distance rowed.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
@@ -19,14 +19,21 @@ import { RENDER_BUDGET } from '../../renderBudget';
 type Harness = {
   _frameOnce: () => void;
   _telemetry: {
-    scenery: { unloaded: number };
+    scenery: { unloaded: number; registered: number };
     renderStats: { shadowTriangles: number; triangles: number; residentMeshes: number; residentMeshBytes: number };
   };
   dispose(): void;
 };
 
 const originalFetch = globalThis.fetch;
+// The governor reads the frame clock: on a loaded runner it shed a shadow
+// cascade for a few frames, and the cascade's full redraw on its return made
+// one stop's shadow cost spike past the bound (dev, 2026-12-27). A fixed 60 fps
+// clock, advanced only by a frame, keeps every stop's cost on the same path.
+let clock = 0;
 beforeEach(() => {
+  clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
   installGPUStub(makeMockGPU(makeMockAdapter()));
   resetWebGPUHealth();
   // Serve the kit GLBs from public/, so the scenery really registers.
@@ -37,6 +44,7 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   globalThis.fetch = originalFetch;
   installGPUStub(undefined);
   releaseTelemetry();
@@ -89,10 +97,24 @@ describe('flat scenery cost along Charles (#727)', () => {
     // 4-frame cycle (#727 FR2),
     // so every stop is read at the same point in it: the shadow cost of one
     // frame swings with which cascades it redraws.
+    // Then on, in whole cycles, until no model registers or unloads for two
+    // cycles running: under a loaded full suite sixteen frames sometimes
+    // left a stop's loads unsettled, and the peak stop moved run to run.
+    const counts = () => `${renderer._telemetry.scenery.registered}/${renderer._telemetry.scenery.unloaded}`;
     const settle = async () => {
-      for (let i = 0; i < 16; i += 1) {
-        renderer._frameOnce();
-        await new Promise((r) => setTimeout(r, 0));
+      const cycle = async () => {
+        for (let i = 0; i < 4; i += 1) {
+          clock += 1000 / 60;
+          renderer._frameOnce();
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      };
+      for (let i = 0; i < 4; i += 1) await cycle();
+      let stable = 0;
+      for (let guard = 0; stable < 2 && guard < 40; guard += 1) {
+        const before = counts();
+        await cycle();
+        stable = counts() === before ? stable + 1 : 0;
       }
     };
     const shadows: number[] = [];
@@ -100,8 +122,18 @@ describe('flat scenery cost along Charles (#727)', () => {
     const resident: { at: number; bytes: number }[] = [];
     for (distance = 0; distance <= total; distance += 250) {
       await settle();
+      // One whole cascade cycle, read frame by frame: a single frame now and
+      // then redraws an extra cascade (626076 against a steady 411692 at
+      // 3000 m), wherever in the cycle. The stop's cost is the cycle's median.
+      const cycleShadows: number[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        clock += 1000 / 60;
+        renderer._frameOnce();
+        await new Promise((r) => setTimeout(r, 0));
+        cycleShadows.push(renderer._telemetry.renderStats.shadowTriangles);
+      }
       const s = renderer._telemetry.renderStats;
-      shadows.push(s.shadowTriangles);
+      shadows.push(median(cycleShadows));
       drawn.push(s.triangles);
       resident.push({ at: distance, bytes: s.residentMeshBytes });
     }

@@ -22,18 +22,18 @@ struct CompositeUniforms {
   // 0 = off. Only set with TAA, whose blend of jittered frames softens a
   // still frame a little.
   sharpen: f32,
-  // `low-sun-lift`: stops added to the shadows only, weighted by luminance
-  // (SHADOW_LIFT_KNEE), so a bright sky keeps its colour. 0 = off.
-  shadowLift: f32,
-  // Rounds the struct to 48 bytes; unused.
+  // Once the shadow lift (`low-sun-lift`, retired); kept so the layout holds.
   reserved0: f32,
+  // `grade-contrast`: the exponent added to a power curve on luminance
+  // about GRADE_PIVOT (middle grey). 0 = off.
+  contrast: f32,
+  // Rounds the struct to 48 bytes; unused.
   reserved1: f32,
   reserved2: f32,
 };
 
-// `low-sun-lift` — the lift is whole below .x (linear luminance before the
-// tone curve) and gone above .y. Mirrors `SHADOW_LIFT_KNEE` in postFxMath.ts.
-const SHADOW_LIFT_KNEE = vec2<f32>(0.08, 0.30);
+// `grade-contrast` — the curve's pivot. Mirrors `GRADE_PIVOT` in postFxMath.ts.
+const GRADE_PIVOT: f32 = 0.18;
 
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -81,6 +81,22 @@ fn sampleLut(c: vec3<f32>) -> vec3<f32> {
   let lo = textureSample(lut, samp, vec2<f32>(uLo, v)).rgb;
   let hi = textureSample(lut, samp, vec2<f32>(uHi, v)).rgb;
   return mix(lo, hi, tz);
+}
+
+// `highlight-hue` — sampleLut clamps each channel to [0, 1]: a colour
+// brighter than 1 clipped toward white channel by channel and lost its
+// hue. Ease the brightest channel under 1 above the knee and scale the
+// others with it (CPU twin: postFxMath `highlightCompress`).
+const HIGHLIGHT_HUE: bool = false;
+const HIGHLIGHT_KNEE: f32 = 0.8;
+fn highlightCompress(c: vec3<f32>) -> vec3<f32> {
+  let m = max(max(c.r, c.g), c.b);
+  if (m <= HIGHLIGHT_KNEE) {
+    return c;
+  }
+  let room = 1.0 - HIGHLIGHT_KNEE;
+  let eased = HIGHLIGHT_KNEE + room * (1.0 - exp(-(m - HIGHLIGHT_KNEE) / room));
+  return c * (eased / m);
 }
 
 fn acesFilmic(x: vec3<f32>) -> vec3<f32> {
@@ -191,10 +207,15 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (u.exposureBias != 0.0) {
     combined = combined * exp2(u.exposureBias);
   }
-  if (u.shadowLift != 0.0) {
-    combined = combined * exp2(u.shadowLift * (1.0 - smoothstep(SHADOW_LIFT_KNEE.x, SHADOW_LIFT_KNEE.y, dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722)))));
+  if (u.contrast != 0.0) {
+    // Luminance only: the three channels scale together, so hue and
+    // saturation stay where they are.
+    let lum = dot(combined, vec3<f32>(0.2126, 0.7152, 0.0722));
+    if (lum > 0.0) {
+      combined = combined * pow(lum / GRADE_PIVOT, u.contrast);
+    }
   }
-  let graded = sampleLut(combined);
+  let graded = sampleLut(select(combined, highlightCompress(combined), HIGHLIGHT_HUE));
   let v = vignetteStrength(in.uv);
   let dimmed = graded * v;
   let tm = acesFilmic(dimmed);

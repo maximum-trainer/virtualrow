@@ -37,7 +37,7 @@ const ctxWithNear = (device: GPUDevice, near: number): FrameContext => ({
 });
 
 describe('post-FX follows the near plane (depth-near)', () => {
-  const setup = async () => {
+  const setup = async (aoReach = false) => {
     const device = makeMockDevice();
     const writes = new Map<string, number[][]>();
     vi.spyOn(device.queue, 'writeBuffer').mockImplementation((buffer, _o, data) => {
@@ -49,6 +49,7 @@ describe('post-FX follows the near plane (depth-near)', () => {
       sceneFormat: 'rgba16float',
       outputFormat: 'bgra8unorm',
       caps: { ...DEFAULT_POSTFX_CAPS, ssao: true, dof: true },
+      aoReach,
     });
     handle.setInputs({ sceneView: view(), sceneTexture: tex(), depthView: view(), width: 320, height: 240 });
     return { device, handle, writes, last: (label: string) => writes.get(label)?.at(-1) };
@@ -62,6 +63,18 @@ describe('post-FX follows the near plane (depth-near)', () => {
     const before = writes.get('ssao-u')?.length;
     handle.pass.encode(ctxWithNear(device, CAMERA_NEAR_M));
     expect(writes.get('ssao-u')?.length).toBe(before);
+    handle.dispose();
+  });
+
+  it('ao-reach: SSAO is told the planes it needs to measure depth in metres, and only then', async () => {
+    const off = await setup();
+    expect(off.last('ssao-u')?.[2]).toBe(0);
+    off.handle.dispose();
+    const { device, handle, last } = await setup(true);
+    expect(last('ssao-u')?.[2]).toBeCloseTo(CAMERA_NEAR_M, 6);
+    handle.pass.encode(ctxWithNear(device, CAMERA_NEAR_PRECISE_M));
+    expect(last('ssao-u')?.[2]).toBeCloseTo(CAMERA_NEAR_PRECISE_M, 5);
+    expect(last('ssao-u')?.[3]).toBe(CAMERA_FAR_M);
     handle.dispose();
   });
 

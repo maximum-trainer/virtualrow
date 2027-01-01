@@ -12,7 +12,7 @@ import {
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
 import { importGfxRoute, serveGfxRoute } from '../../gfx/route';
-import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
+import { GFX_DEFAULT_SEASON, gfxSeasonOverride, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
  * Graphics-quality lab capture (docs/graphics-quality-lab.md).
@@ -57,6 +57,10 @@ const SKIP_PASSES = (process.env.GFX_SKIP_PASSES ?? '').split(',').map((s) => s.
 const COST_FRAMES = Number(process.env.GFX_COST_FRAMES ?? 60);
 /** GFX_DPR_CAP=2: the tier's pixel-ratio cap replaced (`__VIRTUALROW_DPR_CAP`), to see what a ratio buys. */
 const DPR_CAP = Number(process.env.GFX_DPR_CAP ?? 0);
+/** GFX_CLIMATE=australia: ride the course as another climate (`climateOverride`, treeClimate.ts). */
+const CLIMATE = process.env.GFX_CLIMATE?.trim() || null;
+/** GFX_ORBIT=-60: the view's camera nudge orbit in degrees (±60), e.g. a side view of the other bank. */
+const ORBIT = Number(process.env.GFX_ORBIT ?? 0) || 0;
 /**
  * GFX_APPEARANCE='{"top":"red","hat":"cap"}': the rower's appearance
  * preference, stored before the page loads (`virtualrow:appearance:v2`).
@@ -70,6 +74,34 @@ const MOTION = process.env.GFX_MOTION === '1';
 // row after the first, as fast as the browser gives them (<shot>-m01.png ...),
 // to measure flicker as frame-to-frame change rather than judge one frame.
 const MOTION_FRAMES = MOTION ? Math.max(0, Math.min(60, Number(process.env.GFX_MOTION_FRAMES ?? 0) || 0)) : 0;
+/**
+ * GFX_FOCUS=f25-bramble-scrub: park the boat where it passes closest to that
+ * kit model (`__ROWER3D_SCENERY.focus`), so a rebuilt model is in frame up
+ * close. The ride loads once to find the spot, then again frozen there; the
+ * shot's own progress is ignored. Pair it with GFX_SURVEY=side,chase and one
+ * GFX_SURVEY_AT, or with named shots.
+ */
+const FOCUS = process.env.GFX_FOCUS?.trim() || null;
+/**
+ * GFX_AIM=150,30,2 (with GFX_FOCUS): the camera stands 150 m from the focus
+ * model's nearest instance, on the boat's side, 2 m above the water, and
+ * looks at it 30 m up (`cameraAim.ts`). For a landmark hundreds of metres
+ * inland, which the rig's views leave at the frame's edge.
+ */
+const AIM = (() => {
+  const raw = process.env.GFX_AIM?.trim();
+  if (!raw) return null;
+  const [distanceM = 150, lookY = 20, eyeY = 2] = raw.split(',').map(Number);
+  return { distanceM, lookY, eyeY };
+})();
+interface FocusSpot {
+  progress: number;
+  lateralM: number;
+  x?: number;
+  z?: number;
+}
+/** One spot per route and model: the probe load is as slow as a shot. */
+const focusSpots = new Map<string, FocusSpot>();
 
 
 test.use({
@@ -105,11 +137,13 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap }) => {
+    ({ lighting, view, freeze, spec, season, passTiming, skipPasses, appearance, dprCap, climate, orbit }) => {
       try {
         if (appearance) localStorage.setItem('virtualrow:appearance:v2', appearance);
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
+        // GFX_ORBIT: swing the camera round the boat (#1609 nudge), e.g. to face the other bank.
+        if (orbit !== 0) localStorage.setItem('virtualrow:camera-nudge', JSON.stringify({ [view]: { distance: 1, orbitDeg: orbit } }));
         // Pins the whole flag set the same way the 🐛 panel does; `none,...`
         // makes the variant independent of the tier's defaults.
         localStorage.setItem('virtualrow:gfx-features', spec);
@@ -125,17 +159,21 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
       // GFX_SKIP_PASSES: passes left out of every frame (frameGraph.ts).
       if (skipPasses.length > 0) (window as unknown as { __ROWER3D_SKIP_PASSES?: string[] }).__ROWER3D_SKIP_PASSES = skipPasses;
       if (dprCap > 0) (window as unknown as { __VIRTUALROW_DPR_CAP?: number }).__VIRTUALROW_DPR_CAP = dprCap;
+      if (climate) (window as unknown as { __ROWER3D_CLIMATE?: string }).__ROWER3D_CLIMATE = climate;
     },
     {
       lighting: shot.lighting,
       view: shot.view,
-      freeze: MOTION ? null : { progress: shot.progress, time: shot.time },
+      freeze: MOTION ? null : { progress: shot.progress, time: shot.time, ...(shot.coach === true ? { coach: true } : {}) },
       spec: variant.spec,
-      season: shot.season ?? GFX_DEFAULT_SEASON,
+      // GFX_SEASON overrides every shot's season (spring, summer, autumn, winter).
+      season: gfxSeasonOverride() ?? shot.season ?? GFX_DEFAULT_SEASON,
       passTiming: PASS_TIMING,
       skipPasses: SKIP_PASSES,
       appearance: APPEARANCE,
       dprCap: DPR_CAP,
+      climate: CLIMATE,
+      orbit: ORBIT,
     },
   );
 }
@@ -168,21 +206,43 @@ for (const variant of VARIANTS) {
       const pageErrors: string[] = [];
       page.on('pageerror', (err) => pageErrors.push(err.message));
 
-      await page.setViewportSize(shot.viewport);
-      await installRideHarness(page);
-      await pinGpuGovernor(page);
-      await pinTier(page, shot.tier);
-      await pinShot(page, shot, variant);
       const route = ROUTE ?? shot.route ?? null;
-      if (route !== null) {
-        await serveGfxRoute(page, route);
-        await importGfxRoute(page, route, shot.viewport);
-        await startDemoRide(page, { inApp: true });
-      } else {
-        await startDemoRide(page);
-      }
+      const openRide = async (target: Page, framed: GfxShot): Promise<string> => {
+        await target.setViewportSize(framed.viewport);
+        await installRideHarness(target);
+        await pinGpuGovernor(target);
+        await pinTier(target, framed.tier);
+        await pinShot(target, framed, variant);
+        if (route !== null) {
+          await serveGfxRoute(target, route);
+          await importGfxRoute(target, route, framed.viewport);
+          await startDemoRide(target, { inApp: true });
+        } else {
+          await startDemoRide(target);
+        }
+        return waitForRideOutcome(target, 60_000);
+      };
 
-      if ((await waitForRideOutcome(page, 60_000)) !== 'ready') {
+      let focusSpot: FocusSpot | null = null;
+      if (FOCUS !== null) {
+        const key = `${route ?? 'demo'}|${FOCUS}`;
+        focusSpot = focusSpots.get(key) ?? null;
+        if (focusSpot === null) {
+          const probe = await page.context().newPage();
+          if ((await openRide(probe, shot)) === 'ready') {
+            focusSpot = await probe.evaluate((id) => {
+              const scenery = (window as unknown as { __ROWER3D_SCENERY?: { focus?: Record<string, FocusSpot> } }).__ROWER3D_SCENERY;
+              return scenery?.focus?.[id] ?? null;
+            }, FOCUS);
+          }
+          await probe.close();
+          if (focusSpot === null) throw new Error(`GFX_FOCUS: no instance of ${FOCUS} on this route`);
+          focusSpots.set(key, focusSpot);
+        }
+      }
+      const framed: GfxShot = focusSpot === null ? shot : { ...shot, progress: focusSpot.progress };
+
+      if ((await openRide(page, framed)) !== 'ready') {
         const health = await readHealth(page);
         record({ outcome: 'declined', fallbackReason: health?.fallbackReason ?? 'unknown' });
         test.skip(true, `engine declined (${health?.fallbackReason ?? 'unknown'}): needs a hardware WebGPU adapter`);
@@ -191,6 +251,18 @@ for (const variant of VARIANTS) {
 
       const canvas = page.locator('.rower3d-canvas-container canvas').first();
       await expect(canvas).toBeVisible({ timeout: 20_000 });
+      if (AIM !== null && focusSpot?.x !== undefined && focusSpot.z !== undefined) {
+        const aim = { at: [focusSpot.x, AIM.lookY, focusSpot.z], distanceM: AIM.distanceM, eyeY: AIM.eyeY };
+        await page.evaluate((a) => {
+          (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = a;
+        }, aim);
+      }
+
+      if (shot.boatCam !== undefined) {
+        await page.evaluate((boat) => {
+          (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = { boat };
+        }, shot.boatCam);
+      }
 
       const settleStart = Date.now();
       while (Date.now() - settleStart < SETTLE_MS) {
@@ -287,9 +359,11 @@ for (const variant of VARIANTS) {
           // The landforms placed from the elevation grid, and how the
           // scenery sits on the ground (#763 FR9, #886 FR5).
           scenery: (() => {
-            const sc = w['__ROWER3D_SCENERY'] as { relief?: unknown; grounding?: unknown } | undefined;
+            const sc = w['__ROWER3D_SCENERY'] as { relief?: unknown; grounding?: unknown; composed?: unknown[]; focus?: Record<string, { count?: number }> } | undefined;
             const route = w['__ROWER3D_ROUTE'] as { spans?: unknown[]; ramps?: unknown[] } | undefined;
-            return sc ? { relief: sc.relief ?? null, grounding: sc.grounding ?? null, spans: route?.spans ?? null, ramps: route?.ramps ?? null } : null;
+            // Instances per kit model on the whole course: the variety count.
+            const models = sc?.focus ? Object.fromEntries(Object.entries(sc.focus).map(([id, f]) => [id, f.count ?? null])) : null;
+            return sc ? { relief: sc.relief ?? null, grounding: sc.grounding ?? null, spans: route?.spans ?? null, ramps: route?.ramps ?? null, composed: sc.composed ?? null, models } : null;
           })(),
         };
       });
@@ -311,6 +385,7 @@ for (const variant of VARIANTS) {
       record({
         outcome: 'captured',
         route: route ?? 'demo',
+        focus: FOCUS === null ? null : { id: FOCUS, ...focusSpot },
         pixels,
         features: probe.features,
         renderStats: probe.renderStats,

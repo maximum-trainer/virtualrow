@@ -1,5 +1,6 @@
 // #731 VP-13 FR3 — 4x MSAA on the scene at medium and up, FXAA below.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 import { WgslReflect } from 'wgsl_reflect/wgsl_reflect.module.js';
 import {
   createMsaaResolvePass,
@@ -100,7 +101,14 @@ describe('attach builds the scene at the tier sample count', () => {
     return log;
   };
 
+  it('high by default: taa (graduated) in place of MSAA, single-sample scene', async () => {
+    const log = await ride('high');
+    expect(log.createdTextures.filter((t) => t.sampleCount !== 1)).toEqual([]);
+    expect(log.encoderPasses).not.toContain('msaa-depth-resolve');
+  });
+
   it('medium: 4-sample scene targets and pipelines, resolved before post-FX', async () => {
+    // Medium keeps its MSAA path: the overhaul's taa starts at high.
     const log = await ride('medium');
     const msaa = log.createdTextures.filter((t) => t.sampleCount === 4).map((t) => t.label);
     expect(msaa).toEqual(expect.arrayContaining(['scene-hdr-msaa', 'depth-msaa']));
@@ -113,10 +121,38 @@ describe('attach builds the scene at the tier sample count', () => {
     }
     expect(log.resolvingPasses).toContain('msaa-colour-resolve');
     const order = log.encoderPasses;
-    const resolveAt = order.indexOf('msaa-depth-resolve');
+    const resolveAt = order.indexOf('msaa-colour-resolve');
     expect(resolveAt).toBeGreaterThan(0);
     const firstPost = order.findIndex((n, i) => i > resolveAt && /post|composite|bloom|tonemap/i.test(n));
     expect(firstPost).toBeGreaterThan(resolveAt);
+    // Nothing at medium reads the resolved depth (no SSAO, no DOF).
+    expect(order).not.toContain('msaa-depth-resolve');
+  });
+
+  it('high: the depth is resolved too, before the SSAO that reads it, and the far ground is drawn after the water (ground-late)', async () => {
+    // The MSAA path, with the graduated taa pinned off.
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa');
+    const order = (await ride('high')).encoderPasses;
+    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    const resolveAt = order.indexOf('msaa-depth-resolve');
+    expect(resolveAt).toBeGreaterThan(0);
+    expect(order.indexOf('ssao')).toBeGreaterThan(resolveAt);
+    expect(order.indexOf('bank-ground')).toBeGreaterThan(order.indexOf('water'));
+  });
+
+  it('high without ground-late: the ground is drawn with the bank', async () => {
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa,-ground-late');
+    const order = (await ride('high')).encoderPasses;
+    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    expect(order).not.toContain('bank-ground');
+  });
+
+  it('medium: the far ground is drawn after the water, which covers most of it', async () => {
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-taa');
+    const order = (await ride('medium')).encoderPasses;
+    localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
+    expect(order.indexOf('bank-ground')).toBeGreaterThan(order.indexOf('water'));
+    expect(order.indexOf('msaa-colour-resolve')).toBeGreaterThan(order.indexOf('bank-ground'));
   });
 
   it('basic: single-sample everywhere, no resolve', async () => {

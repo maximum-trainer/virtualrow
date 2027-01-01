@@ -33,7 +33,7 @@ export const LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES = 400 * 1024;
 /**
  * Courses allowed more than {@link LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES}. Charles
  * 142 (central Boston, the guest demo) bakes at about 760 kB with its
- * skyline; Dan 12-12: give it 800 kB rather than trim its buildings.
+ * skyline; the maintainer 12-12: give it 800 kB rather than trim its buildings.
  */
 export const LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES: Readonly<Record<string, number>> = {
   '142': 800 * 1024,

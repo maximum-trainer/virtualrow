@@ -3,7 +3,7 @@
 
   Shows the latest stroke in accent colour and up to four previous strokes
   fading to grey. Which viewports show it is the parent's call (RowHud:
-  wide screens by default, phones only when the rower opts in, Dan 12-12).
+  wide screens by default, phones only when the rower opts in, the maintainer 12-12).
   The painter is pure (`forceCurvePanelDraw.ts`); this component
   only owns the canvas, the rolling trail buffer, and the device-pixel sizing.
 -->
@@ -12,7 +12,7 @@
   import { drawForceCurvePanel } from './forceCurvePanelDraw';
 
   interface Props {
-    /** The latest completed stroke's force curve (Newtons). Null before any stroke arrives. */
+    /** The latest completed stroke's force curve (Newtons or relative samples). Null before any stroke arrives. */
     curve: readonly number[] | null;
     /** Panel is hidden when false. */
     enabled?: boolean;

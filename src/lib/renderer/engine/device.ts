@@ -17,7 +17,8 @@ import {
 import { DEBUG_TOOLS } from '../../deployEnv';
 import { xrCapability } from './xrCapability';
 
-const SOFTWARE_HINTS = [
+/** Adapter names that mean software rendering; the website's WebGPU check (webgpuCheck.ts) uses the same list. */
+export const SOFTWARE_HINTS: readonly string[] = [
   'swiftshader',
   'software',
   'microsoft basic render',
@@ -139,7 +140,7 @@ interface EarlyDevice {
 let prewarm: Promise<EarlyDevice | null> | null = null;
 
 /**
- * #729 (Dan's choice, 2026-11-23): Chrome runs most of
+ * #729 (maintainer's choice, 2026-11-23): Chrome runs most of
  * `requestAdapter` / `requestDevice` synchronously on the main thread
  * (275-300 ms on a Windows laptop), which was the last long task between the
  * start click and the first frame. The start buttons call this on hover or

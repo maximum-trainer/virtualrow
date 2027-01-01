@@ -2,7 +2,7 @@
 // Generates docs/changelog.html — a self-contained static page for the
 // VirtualRow marketing site under `docs/` (served at /virtualrow/changelog.html).
 //
-// The page lists every change landed on `main` since 2026-11-01 (Dan's ask:
+// The page lists every change landed on `main` since 2026-11-01 (maintainer's ask:
 // the start of the dev→main promotion process). A dev→main promotion merge
 // becomes a "release" that groups its underlying commits; a direct
 // squash-merge (pre-split) is a single-commit release. Mechanical
@@ -26,6 +26,17 @@ const OUT_PATH = join(REPO_ROOT, 'docs/changelog.html');
 const SINCE = '2026-11-01';
 const REPO_URL = 'https://github.com/maximum-trainer/virtualrow';
 const DELIM = '\x1e';
+
+// Published subjects that named a person before the no-personal-data rule.
+// History is never rewritten, so the page shows a neutral subject instead.
+const TITLE_OVERRIDES = new Map([
+  ['7013b4588b3782986866737e2a79494d21523697', 'test(pm5): replay a real 2x500 r1:00 + 230 m row (#1124)'],
+  ['da3310f7b424c4307204538a7fe58e94d30a1c22', 'docs(shots): take the #1610 screenshots back out of the repo (no images in git)'],
+]);
+
+function publishedTitle(sha, title) {
+  return TITLE_OVERRIDES.get(sha) ?? title;
+}
 
 /** @typedef {{ sha: string, shortSha: string, dateIso: string, title: string, prNumber: number | null, prUrl: string | null, commitUrl: string }} Commit */
 /** @typedef {Commit & { kind: 'promotion' | 'direct', commits: Commit[] }} Release */
@@ -70,7 +81,7 @@ function parseCommitLines(raw) {
     if (!line.trim()) continue;
     const [sha, dateIso, ...rest] = line.split(DELIM);
     if (!sha || !dateIso || rest.length === 0) continue;
-    const title = rest.join(DELIM);
+    const title = publishedTitle(sha, rest.join(DELIM));
     if (isNoise(title)) continue;
     const prNumber = extractPr(title);
     out.push({
@@ -108,7 +119,7 @@ export function buildReleases(firstParentRaw, lookupBranchCommits) {
     if (!line.trim()) continue;
     const [sha, dateIso, ...rest] = line.split(DELIM);
     if (!sha || !dateIso || rest.length === 0) continue;
-    const title = rest.join(DELIM);
+    const title = publishedTitle(sha, rest.join(DELIM));
     const prNumber = extractPr(title);
     const commit = {
       sha,

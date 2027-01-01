@@ -13,6 +13,7 @@
 //
 // Pure, framework-free, strict-ready. No DOM, no Effect — this is domain.
 
+import type { DeviceSplitPart, DeviceSummary } from './deviceRecords';
 import {
   kcal as asKcal,
   metres as asMetres,
@@ -59,6 +60,14 @@ export interface RawReading {
   forceCurve?: readonly number[] | undefined;
   /** #1109 D1 — `forceCurve`'s axis: handle travel (0x0043) or time. */
   forceCurveAxis?: 'distance' | 'time' | undefined;
+  /** #1714 — the PM5's per-stroke drag factor (0x0031) and calorie rate (0x0036). */
+  strokeDragFactor?: number | undefined;
+  strokeCaloricBurnRate?: number | undefined;
+  /** #1714 — an FTMS rower's resistance level. */
+  resistanceLevel?: number | undefined;
+  /** #1714 — the latest PM5 split half and end-of-workout summary frame. */
+  deviceSplit?: DeviceSplitPart | undefined;
+  deviceSummary?: DeviceSummary | undefined;
 }
 
 /**

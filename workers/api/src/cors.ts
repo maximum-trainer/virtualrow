@@ -1,4 +1,4 @@
-const ALLOW_METHODS = 'GET, PUT, POST, OPTIONS';
+const ALLOW_METHODS = 'GET, PUT, POST, DELETE, OPTIONS';
 const ALLOW_HEADERS = 'Authorization, Content-Type';
 
 export function allowedOrigin(request: Request, allowList: string | undefined): string | null {

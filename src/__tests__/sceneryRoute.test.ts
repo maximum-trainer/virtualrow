@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
-import { prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
+import { engineRouteOptionsOn, prepareEngineRouteCached, toEngineRoute, toEngineRouteCached, turnBuoysInScene } from '../lib/ui/sceneryRoute';
 import { COASTAL_SEA_HALF_WIDTH_METERS } from '../lib/scenery/waterType';
+import { DEFAULT_WATER_WIDTH_METERS } from '../lib/scenery/waterHalfWidth';
+import { keepClearHalfWidth } from '../lib/scenery/laneClearance';
 import { RING_RIDGE_ID, RING_SKYLINE_ID } from '../lib/scenery/sceneryPlacement';
 import { RELIEF_MODELS } from '../lib/scenery/horizonRelief';
 
@@ -239,6 +241,23 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 
   it('passes no route through as null', () => {
     expect(toEngineRouteCached(null, null, 'medium')).toBeNull();
+  });
+
+  it('lays out again when an option turns on, and treats off and absent alike', () => {
+    const route = makeRoute({ id: 'cache-c' });
+    const plain = toEngineRouteCached(route, null, 'medium', null, {});
+    expect(toEngineRouteCached(route, null, 'medium', null, { bankGrass: false })).toBe(plain);
+    const grass = toEngineRouteCached(route, null, 'medium', null, { bankGrass: true });
+    expect(grass).not.toBe(plain);
+    expect(toEngineRouteCached(route, null, 'medium', null, { regionalTrees: false, bankGrass: true })).toBe(grass);
+  });
+});
+
+describe('engineRouteOptionsOn', () => {
+  it('names the options that are on, sorted, whatever their order', () => {
+    expect(engineRouteOptionsOn({})).toBe('');
+    expect(engineRouteOptionsOn({ regionalTrees: true, bankGrass: true, osmTerraces: false })).toBe('bankGrass,regionalTrees');
+    expect(engineRouteOptionsOn({ bankGrass: true, regionalTrees: true })).toBe(engineRouteOptionsOn({ regionalTrees: true, bankGrass: true }));
   });
 });
 
@@ -488,7 +507,7 @@ describe('hills from the real terrain in the engine route (#763)', () => {
     expect(onRidge.length).toBeGreaterThan(0);
   });
 
-  it('drops the invented ring ridges and landforms where real terrain exists (Dan, 11-24)', () => {
+  it('drops the invented ring ridges and landforms where real terrain exists (maintainer, 11-24)', () => {
     const plain = toEngineRoute(makeRoute(), null, 'medium')!;
     const plainIds = new Set((plain.sceneryGlbs ?? []).map((g) => g.id));
     expect(plainIds.has(RING_RIDGE_ID)).toBe(true);
@@ -588,9 +607,64 @@ describe('the map built form in the engine route (#765)', () => {
     expect(ids).toContain('f47-skyline-strip');
     expect(ids).toContain('d-gb-02-church-square-tower');
     expect(route.builtSummary).toEqual({ near: 1, mid: 0, skylineInstances: 3, landmarks: 1, source: 'network' });
-    // The ring's invented skylines give way to the real one (Dan, 11-24).
+    // The ring's invented skylines give way to the real one (maintainer, 11-24).
     const skylines = (route.sceneryGlbs ?? []).find((g) => g.id === RING_SKYLINE_ID)?.instances.length ?? 0;
     expect(skylines).toBe(3);
+  });
+
+  it('draws the town skyline as the low town where the map\'s buildings are low (skyline-heights)', () => {
+    const low = withBuilt('network') as { built: { data: { footprints: unknown[] } } };
+    const lowTown = {
+      ...low,
+      built: { ...low.built, data: { ...low.built.data, footprints: Array.from({ length: 30 }, (_, i) => ({ kind: 'house', heightM: 9, points: sq(40 + i * 15, -100, 5) })) } },
+    } as never;
+    const count = (r: ReturnType<typeof toEngineRoute>, id: string) => (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances.length ?? 0;
+    const off = toEngineRoute(makeRoute(), null, 'medium', lowTown)!;
+    const on = toEngineRoute(makeRoute(), null, 'medium', lowTown, { skylineHeights: true })!;
+    expect(count(off, 'f47-skyline-strip')).toBe(3);
+    expect(count(on, 'f47-skyline-strip')).toBe(0);
+    expect(count(on, 'f50-townscape-strip')).toBe(3);
+  });
+
+  it('clads the houses in the region\'s walls and roofs (regional-buildings)', () => {
+    // The test course lies on the equator: the tropical style.
+    const houses = (r: ReturnType<typeof toEngineRoute>) =>
+      (r?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-')).flatMap((g) => g.instances).filter((i) => i.position[0] === 50 && i.position[2] === -100);
+    const off = houses(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network')));
+    const on = houses(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network'), { regionalBuildings: true }));
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.every((i) => i.regionPaint === undefined)).toBe(true);
+    expect(on.every((i) => (i.regionPaint?.[1] ?? 0) > 0)).toBe(true);
+  });
+
+  it('puts the mapped homes under their region\'s roofs (regional-roofs)', () => {
+    const small = (r: ReturnType<typeof toEngineRoute>) => (r?.sceneryGlbs ?? []).map((g) => g.id).filter((id) => /^d-osm-(house|residential)-small/.test(id));
+    const footprints = Array.from({ length: 30 }, (_, i) => ({ kind: 'house', points: sq(40 + i * 15, -100, 3.5) }));
+    const homes = { ...(withBuilt('network') as object), built: { source: 'network', ms: 0, count: 30, data: { footprints, places: [], landmarks: [] } } } as never;
+    const [base, ...rest] = small(toEngineRoute(makeRoute(), null, 'medium', homes));
+    expect(rest).toEqual([]);
+    // The test course is on the equator: low and hipped roofs, and verandas
+    // (high draws the whole mix; medium only its two most-weighted forms, `maxRoofForms`).
+    expect(small(toEngineRoute(makeRoute(), null, 'high', homes, { regionalRoofs: true })).sort()).toEqual([`${base}-hip`, `${base}-low`, `${base}-veranda`]);
+    expect(small(toEngineRoute(makeRoute(), null, 'medium', homes, { regionalRoofs: true }))).toHaveLength(2);
+  });
+
+  it('lines the water with its region\'s fringe (regional-reeds)', () => {
+    const ids = (r: ReturnType<typeof toEngineRoute>) => (r?.sceneryGlbs ?? []).map((g) => [g.id, g.instances.length] as const).filter(([id]) => id.startsWith('f03-'));
+    const plain = ids(toEngineRoute(makeRoute(), null, 'medium'));
+    expect(plain.map(([id]) => id)).toEqual(['f03-bank-reed-margin']);
+    // The test course is on the equator: mostly papyrus among Phragmites, as many pieces.
+    const mixed = ids(toEngineRoute(makeRoute(), null, 'medium', undefined, { regionalReeds: true }));
+    expect(mixed.reduce((n, [, c]) => n + c, 0)).toBe(plain[0]![1]);
+    expect([...mixed].sort((a, b) => b[1] - a[1])[0]![0]).toBe('f03-bank-reed-margin-papyrus');
+  });
+
+  it('turns and varies the mapped buildings (building-variety)', () => {
+    const at = (r: ReturnType<typeof toEngineRoute>) =>
+      (r?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-')).flatMap((g) => g.instances).find((i) => i.position[0] === 50 && i.position[2] === -100)!;
+    const off = at(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network')));
+    const on = at(toEngineRoute(makeRoute(), null, 'medium', withBuilt('network'), { buildingVariety: true }));
+    expect(on.scaleY).not.toBe(off.scaleY);
   });
 
   it('is unchanged without built-form data (FR9)', () => {
@@ -701,6 +775,31 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     expect(toEngineRouteCached(r, null, 'medium', land, { woodDrawnGround: true })).toBe(on);
   });
 
+  it('terrain-heightmap: draws the plateau itself, stands every tree beyond the bank on it, and plans no kit hill', () => {
+    const land = landscape(12);
+    const r = toEngineRoute(makeRoute(), null, 'medium', land, { terrainHeightmap: true })!;
+    expect(r.terrain).toBeDefined();
+    expect(r.reliefSummary).toBeUndefined();
+    let beyond = 0;
+    for (const g of (r.sceneryGlbs ?? []).filter((s) => !s.id.includes('@') && !s.id.startsWith('c'))) {
+      for (const { position: [x, y, z] } of g.instances) {
+        if (r.terrain!.shoreAt(x, z).shoreM <= 60) continue;
+        beyond += 1;
+        expect(Math.abs(y - r.terrain!.groundHeightAt(x, z))).toBeLessThanOrEqual(0.5);
+      }
+    }
+    expect(beyond).toBeGreaterThan(20);
+  });
+
+  it('terrain-heightmap: with no elevation, or a grid with holes, the layout is exactly today\'s', () => {
+    const holed = landscape(8) as unknown as { elevation: { data: { complete: boolean } } };
+    holed.elevation.data.complete = false;
+    for (const land of [null, holed as never]) {
+      const strip = (o: object) => JSON.stringify(toEngineRoute(makeRoute(), null, 'medium', land, o));
+      expect(strip({ terrainHeightmap: true })).toBe(strip({}));
+    }
+  });
+
   it('leaves woodland trees at y=0 where the terrain is flat', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', landscape(0))!;
     const wooded = kitInsideWood(route);
@@ -778,5 +877,152 @@ describe('#1404 (RR-07) FR3 routeWaterEdgesMetres — the water the lanes fit, w
         expect(edges(p).right).toBeCloseTo(engine.waterEdgesForProgress!(p).right, 6);
       }
     }
+  });
+});
+
+// `bank-grass` — the grass margin (`f48`) along each bare run of the
+// waterline margin (`scenery/waterlineMargin.ts`).
+describe('toEngineRoute (bank-grass)', () => {
+  const margin = (r: ReturnType<typeof toEngineRoute>) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === 'f48-grass-margin')?.instances ?? [];
+
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+
+  it('lines both banks with grass-margin pieces at the waterline', () => {
+    expect(margin(toEngineRoute(long(), null, 'medium'))).toEqual([]);
+    const pieces = margin(toEngineRoute(long(), null, 'medium', null, { bankGrass: true }));
+    expect(pieces.length).toBeGreaterThan(20);
+    const zs = pieces.map((i) => i.position[2]);
+    expect(Math.min(...zs)).toBeLessThan(0);
+    expect(Math.max(...zs)).toBeGreaterThan(0);
+    // One line per bank, at the bank's inner edge.
+    const offsets = pieces.map((i) => Math.abs(i.position[2]));
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+    // As near the water as the footing margin (1 m) and the racing corridor
+    // allow: the strip lies along the bank, so its half-depth (0.52 m), not
+    // its 1.95 m radius, is what it keeps clear by.
+    const nearest = Math.max(DEFAULT_WATER_WIDTH_METERS / 2 + 1, keepClearHalfWidth());
+    expect(Math.max(...offsets)).toBeLessThan(nearest + 0.6);
+  });
+
+  it('leaves the trees as they were (the density floor counts the pieces as bank objects, so its fill thins)', () => {
+    const trees = (r: ReturnType<typeof toEngineRoute>) =>
+      JSON.stringify((r?.sceneryGlbs ?? []).filter((g) => /^e\d\d-/.test(g.id) && !/reed|grass/.test(g.id)));
+    expect(trees(toEngineRoute(long(), null, 'medium', null, { bankGrass: true }))).toBe(trees(toEngineRoute(long(), null, 'medium')));
+  });
+});
+
+// `town-furniture` — lamps, benches and bins along a town reach
+// (`scenery/townFurniture.ts`).
+describe('toEngineRoute (town-furniture)', () => {
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+  const segment = {
+    waterBodyType: 'river', waterWidthMeters: 40, leftShoreMeters: 20, rightShoreMeters: 20, waterBodyName: null,
+    dragModifier: 1, elevationMeters: 0, windModifier: 1, onMappedWater: true, mappedWaterType: 'river',
+    mappedWaterSource: 'overpass', sceneryProfile: 'residential',
+  };
+  const town = {
+    source: 'overpass', enrichedAt: 0, waterWidthMeters: 40, segmentProfiles: [segment, segment],
+    elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+  } as unknown as Parameters<typeof toEngineRoute>[1];
+  const ids = (r: ReturnType<typeof toEngineRoute>, id: string) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances ?? [];
+
+  it('lights a town bank with lamps and sets benches and bins along it while the flag is on', () => {
+    expect(ids(toEngineRoute(long(), town, 'medium'), 'f38-lamp-post')).toEqual([]);
+    const on = toEngineRoute(long(), town, 'medium', null, { townFurniture: true });
+    // 2.2 km a bank, a lamp every 30 m.
+    expect(ids(on, 'f38-lamp-post').length).toBeGreaterThan(120);
+    expect(ids(on, 'f37-park-bench').length).toBeGreaterThan(20);
+    expect(ids(on, 'f39-litter-bin').length).toBeGreaterThan(10);
+  });
+});
+
+// `regional-trees` — the kit trees follow the course's climate
+// (`scenery/treeClimate.ts`): the Tiber plants olives and stone pines.
+describe('toEngineRoute (regional-trees)', () => {
+  const treeIds = (r: ReturnType<typeof toEngineRoute>): Set<string> =>
+    new Set((r?.sceneryGlbs ?? []).filter((g) => /^e\d\d-/.test(g.id) && !/reed|grass|litter/.test(g.id) && g.instances.length > 0).map((g) => g.id.replace(/-autumn$/, '')));
+  const at = (lat: number, lng: number) => makeRoute({ coordinates: [{ lat, lng }, { lat, lng: lng + 0.02 }] });
+  const local = ['e29-olive', 'e28-mediterranean-stone-pine', 'e27-live-oak', 'e15-palm'];
+
+  it('plants the local trees with the flag, and the generic ones without', () => {
+    const plain = treeIds(toEngineRoute(at(41.92, 12.47), null, 'medium'));
+    expect(plain.size).toBeGreaterThan(0);
+    for (const id of local) expect(plain.has(id), id).toBe(false);
+    const rome = treeIds(toEngineRoute(at(41.92, 12.47), null, 'medium', null, { regionalTrees: true }));
+    expect(['e29-olive', 'e28-mediterranean-stone-pine'].some((id) => rome.has(id))).toBe(true);
+    const texas = treeIds(toEngineRoute(at(30.26, -97.75), null, 'medium', null, { regionalTrees: true }));
+    expect(['e27-live-oak', 'e15-palm'].some((id) => texas.has(id))).toBe(true);
+  });
+
+  it('changes nothing where it knows no climate (Karapiro, New Zealand)', () => {
+    const json = (r: ReturnType<typeof toEngineRoute>) => JSON.stringify(r?.sceneryGlbs ?? []);
+    expect(json(toEngineRoute(at(-37.93, 175.53), null, 'medium', null, { regionalTrees: true }))).toBe(json(toEngineRoute(at(-37.93, 175.53), null, 'medium')));
+  });
+});
+
+// `ground-climate` — the route carries its climate's summer dryness for the
+// bank to dry its grass by; a lush climate carries none.
+describe('toEngineRoute (ground-climate)', () => {
+  const at = (lat: number, lng: number) => makeRoute({ coordinates: [{ lat, lng }, { lat, lng: lng + 0.02 }] });
+  it('carries the dryness of a dry climate, and none in a lush one', () => {
+    const rome = toEngineRoute(at(41.92, 12.47), null, 'medium') as { groundDryness?: number } | null;
+    expect(rome?.groundDryness).toBeGreaterThan(0.3);
+    const london = toEngineRoute(at(51.48, -0.22), null, 'medium') as { groundDryness?: number } | null;
+    expect(london?.groundDryness).toBeUndefined();
+  });
+
+  it('takes the lab\'s climate override over the map (GFX_CLIMATE)', () => {
+    const win = window as unknown as Record<string, unknown>;
+    win['__PLAYWRIGHT_TESTING'] = true;
+    win['__ROWER3D_CLIMATE'] = 'southern-africa';
+    try {
+      const london = toEngineRoute(at(51.48, -0.22), null, 'medium') as { groundDryness?: number } | null;
+      expect(london?.groundDryness).toBeCloseTo(0.65, 5);
+    } finally {
+      delete win['__PLAYWRIGHT_TESTING'];
+      delete win['__ROWER3D_CLIMATE'];
+    }
+  });
+});
+
+// `bank-berm` — a grassy berm (f49) along the bare and wooded runs, its
+// toe at the waterline, so the land does not meet the water flush.
+describe('toEngineRoute (bank-berm)', () => {
+  const ids = (r: ReturnType<typeof toEngineRoute>, id: string) =>
+    (r?.sceneryGlbs ?? []).find((g) => g.id === id)?.instances ?? [];
+  // Along the x axis at the equator: the banks are at ±z.
+  const long = () => makeRoute({ coordinates: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.02 }] });
+  // A 40 m river: a narrower one's banks lie in the racing corridor, where nothing stands.
+  const wide = {
+    waterWidthMeters: 40, segmentProfiles: [], elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+  } as unknown as Parameters<typeof toEngineRoute>[1];
+
+  it('lays berm tiles along both banks, their water edge just past the waterline', () => {
+    expect(ids(toEngineRoute(long(), wide, 'medium'), 'f49-grassy-berm')).toEqual([]);
+    const pieces = ids(toEngineRoute(long(), wide, 'medium', null, { bankBerm: true }), 'f49-grassy-berm');
+    expect(pieces.length).toBeGreaterThan(40);
+    const zs = pieces.map((i) => Math.abs(i.position[2]));
+    // Every tile at one distance from the centre line, on both sides: the
+    // waterline (20 m) plus its 1.5 m water-side reach less its 0.25 m toe.
+    for (const z of zs) expect(z).toBeCloseTo(21.25, 6);
+    expect(pieces.some((i) => i.position[2] < 0) && pieces.some((i) => i.position[2] > 0)).toBe(true);
+    // At the water level, plus what the bank's relief ramp gives 1.25 m in
+    // (the route's own relief, a few tenths of a metre here).
+    expect(Math.max(...pieces.map((i) => Math.abs(i.position[1])))).toBeLessThan(0.25);
+  });
+
+  it('stands the grass margin on the crest', () => {
+    const plain = ids(toEngineRoute(long(), wide, 'medium', null, { bankGrass: true }), 'f48-grass-margin');
+    const both = ids(toEngineRoute(long(), wide, 'medium', null, { bankGrass: true, bankBerm: true }), 'f48-grass-margin');
+    expect(both.length).toBe(plain.length);
+    expect(both.every((i, k) => i.position[1] > plain[k]!.position[1] + 0.3)).toBe(true);
+  });
+
+  it('leaves every other model as it was', () => {
+    const rest = (r: ReturnType<typeof toEngineRoute>) =>
+      JSON.stringify((r?.sceneryGlbs ?? []).filter((g) => g.id !== 'f49-grassy-berm'));
+    expect(rest(toEngineRoute(long(), wide, 'medium', null, { bankBerm: true }))).toBe(rest(toEngineRoute(long(), wide, 'medium')));
   });
 });

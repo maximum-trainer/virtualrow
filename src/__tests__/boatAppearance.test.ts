@@ -72,11 +72,11 @@ describe('boat slots in the scull GLBs (#650 AC2, AC3)', () => {
 });
 
 describe('boat palettes (#650 FR7 / D9-a)', () => {
-  it('eight named options per slot, the authored colour first', () => {
+  it('eight or more named options per slot, the authored colour first', () => {
     for (const slot of BOAT_SLOTS) {
       const options = BOAT_SLOT_PALETTE[slot];
-      expect(options, slot).toHaveLength(8);
-      expect(new Set(options.map((o) => o.id)).size, slot).toBe(8);
+      expect(options.length, slot).toBeGreaterThanOrEqual(8);
+      expect(new Set(options.map((o) => o.id)).size, slot).toBe(options.length);
       expect(DEFAULT_SCULL_APPEARANCE[slot]).toBe(options[0]!.id);
     }
   });
@@ -126,6 +126,15 @@ describe('appearance storage v2 (#650 FR3, D7-a, AC2)', () => {
       ...DEFAULT_SCULL_APPEARANCE,
       bladePattern: 'plain',
       bladeAccent: 'white',
+      body: 'beech',
+      trim: 'white',
+      figure: 'neutral',
+      look: 'human',
+      skin: 'medium',
+      sleeves: 'short',
+      legs: 'shorts',
+      deck: 'cedar',
+      bladeMatch: 'own',
     });
     expect(localStorage.getItem(ROWER_APPEARANCE_V1_STORAGE_KEY)).toBeNull();
     expect(JSON.parse(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY)!)).toEqual(read);

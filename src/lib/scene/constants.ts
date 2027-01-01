@@ -1,6 +1,7 @@
 // Shared constants and types for the Rower3D component and its sub-modules.
 import { testSeamsEnabled } from '../deployEnv';
 import { readAutoTier } from '../adapters/autoTierStore';
+import { isPerformanceMode, type PerformanceMode } from '../domain/performanceTier';
 
 declare global {
   interface Window {
@@ -96,9 +97,19 @@ export function resolvePerformanceMode(): PerformanceMode {
  * a spec asks with `__VIRTUALROW_FORCE_TIER_PROBE`.
  */
 export function shouldProbeTiers(): boolean {
+  return shouldCheckGpu() && readAutoTier() === null;
+}
+
+/**
+ * #1691 FR4 — whether the ride page should ask the browser about the GPU
+ * before it builds: Auto is on (no pin), outside automation unless a spec
+ * asks with `__VIRTUALROW_FORCE_TIER_PROBE`. The answer gives the device
+ * check its start (FR2) and tells whether a stored tier was measured on
+ * another GPU (FR4).
+ */
+export function shouldCheckGpu(): boolean {
   if (typeof window === 'undefined') return false;
   if (normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE)) return false;
-  if (readAutoTier() !== null) return false;
   if (testSeamsEnabled()) return window.__VIRTUALROW_FORCE_TIER_PROBE === true;
   return true;
 }
@@ -113,15 +124,7 @@ export function shouldProbeTiers(): boolean {
 export function normalizePerformanceModeOverride(
   override: unknown,
 ): PerformanceMode | null {
-  if (
-    override === 'basic' ||
-    override === 'low' ||
-    override === 'medium' ||
-    override === 'high' ||
-    override === 'extra-high'
-  ) {
-    return override as PerformanceMode;
-  }
+  if (isPerformanceMode(override)) return override;
   if (override === 'auto') return 'medium';
   return null;
 }
@@ -169,6 +172,7 @@ export const LAKE_VERTEX_CAP: Readonly<Record<PerformanceMode, number>> = {
   medium: 512,
   high: 1024,
   'extra-high': 2048,
+  ultra: 4096,
 };
 /** Metres of bank either side of the water. */
 export const RIVERBANK_WIDTH = 60;
@@ -194,26 +198,5 @@ export const RENDER_CONFIG = {
  * telemetry log that #232 and #309 read (#345).
  */
 export type GPUBackend = 'webgl' | 'none';
-/**
- * Rendering tier the scene draws at (#455).
- *
- * Five tiers, weakest first: `basic` (the old `low`), `low` (new middle-low),
- * `medium` (the old `auto`), `high` (new upper-mid), `extra-high` (the old
- * `high`). The two extremes keep today's pixel-level behaviour; the three
- * middle tiers slide along axes the code already uses (dpr, shadowMapSize,
- * MOST_CLOUDS, budgetFor, water uniforms, effect stack).
- *
- * `auto` is no longer a tier at runtime — it stays in `GraphicsQuality`
- * (`useGraphicsQuality.ts`) as the picker's "let the app decide" choice,
- * which resolves to one of the five via the #454 probe.
- */
-export type PerformanceMode = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
-
-/** Five tiers in order, weakest first. One source of truth for every table. */
-export const ALL_PERFORMANCE_MODES: readonly PerformanceMode[] = [
-  'basic',
-  'low',
-  'medium',
-  'high',
-  'extra-high',
-] as const;
+/** Rendering tiers (#455), declared once in `domain/performanceTier`. */
+export { ALL_PERFORMANCE_MODES, type PerformanceMode } from '../domain/performanceTier';

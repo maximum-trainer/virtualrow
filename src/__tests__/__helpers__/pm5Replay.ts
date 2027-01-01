@@ -43,6 +43,11 @@ export const PM5_CHARACTERISTICS = {
   forceCurve: 'ce06003d-43e5-11e4-916c-0800200c9a66',
   /** #1109: force against handle travel (2026 firmware). */
   forceCurveDistance: 'ce060043-43e5-11e4-916c-0800200c9a66',
+  /** #1714: the PM5's split/interval records and the rest of its summary. */
+  splitData: 'ce060037-43e5-11e4-916c-0800200c9a66',
+  additionalSplitData: 'ce060038-43e5-11e4-916c-0800200c9a66',
+  additionalWorkoutSummary: 'ce06003a-43e5-11e4-916c-0800200c9a66',
+  additionalWorkoutSummary2: 'ce06003c-43e5-11e4-916c-0800200c9a66',
 } as const;
 
 const FORCE_CURVE_UUIDS: readonly string[] = [
@@ -59,6 +64,10 @@ const SHORT_CODE_TO_UUID: Readonly<Record<string, string>> = {
   '0x0039': PM5_CHARACTERISTICS.endOfWorkoutSummary,
   '0x003d': PM5_CHARACTERISTICS.forceCurve,
   '0x0043': PM5_CHARACTERISTICS.forceCurveDistance,
+  '0x0037': PM5_CHARACTERISTICS.splitData,
+  '0x0038': PM5_CHARACTERISTICS.additionalSplitData,
+  '0x003a': PM5_CHARACTERISTICS.additionalWorkoutSummary,
+  '0x003c': PM5_CHARACTERISTICS.additionalWorkoutSummary2,
 };
 
 /** The pm5-base event type each characteristic's listener reports. */
@@ -69,6 +78,10 @@ const MESSAGE_TYPE_BY_UUID: Readonly<Record<string, string>> = {
   [PM5_CHARACTERISTICS.strokeData]: 'stroke-data',
   [PM5_CHARACTERISTICS.additionalStrokeData]: 'additional-stroke-data',
   [PM5_CHARACTERISTICS.endOfWorkoutSummary]: 'end-of-workout-summary',
+  [PM5_CHARACTERISTICS.splitData]: 'split-data',
+  [PM5_CHARACTERISTICS.additionalSplitData]: 'additional-split-data',
+  [PM5_CHARACTERISTICS.additionalWorkoutSummary]: 'additional-workout-summary',
+  [PM5_CHARACTERISTICS.additionalWorkoutSummary2]: 'additional-workout-summary2',
 };
 
 /** One raw PM5 BLE notification, as recorded over a real session. */
@@ -193,6 +206,14 @@ export function parseFrame(frame: PM5RecordingFrame, parser: PM5 = makeParser())
       })._extractAdditionalStrokeData(event, false);
     case PM5_CHARACTERISTICS.endOfWorkoutSummary:
       return parser._extractEndOfWorkoutSummary(event, false);
+    case PM5_CHARACTERISTICS.splitData:
+      return parser._extractSplitData(event);
+    case PM5_CHARACTERISTICS.additionalSplitData:
+      return parser._extractAdditionalSplitData(event);
+    case PM5_CHARACTERISTICS.additionalWorkoutSummary:
+      return parser._extractAdditionalWorkoutSummary(event);
+    case PM5_CHARACTERISTICS.additionalWorkoutSummary2:
+      return parser._extractAdditionalWorkoutSummary2(event);
     default:
       throw new Error(`pm5-replay: no parser wired for "${uuid}"`);
   }
@@ -290,6 +311,36 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
 
   const fit = encodeSession(ended);
   return { session: ended, progress: lastProgress, fit };
+}
+
+/** One parsed frame and the running PM5Data snapshot after it (#1607 AC2). */
+export interface ReplayedFrame {
+  readonly frame: PM5RecordingFrame;
+  /** The frame's own fields, as `pm5MessageToData` maps them. */
+  readonly partial: Partial<PM5Data>;
+  /** The merged snapshot the live BLE service would hand on. */
+  readonly data: PM5Data;
+}
+
+/**
+ * The merged PM5Data snapshot after every non-curve frame, in recorded order —
+ * the stream `replaySession` feeds `WorkoutService`, for tests that consume
+ * the readings themselves (#1607 AC2).
+ */
+export function replayFrames(recording: PM5Recording): ReplayedFrame[] {
+  const parser = makeParser();
+  const frames = [...recording.frames].sort((a, b) => a.t - b.t);
+  const out: ReplayedFrame[] = [];
+  let last: PM5Data | null = null;
+  for (const frame of frames) {
+    const uuid = resolveCharacteristicUuid(frame.char);
+    if (FORCE_CURVE_UUIDS.includes(uuid)) continue;
+    const partial = pm5MessageToData(parseFrame(frame, parser), MESSAGE_TYPE_BY_UUID[uuid]);
+    const data: PM5Data = { ...(last ?? { distance: 0, elapsedTime: 0 }), ...partial };
+    last = data;
+    out.push({ frame, partial, data });
+  }
+  return out;
 }
 
 /** One stroke's force curve from a recording, next to the PM5's own stroke figures. */

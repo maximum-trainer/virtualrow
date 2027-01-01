@@ -4,7 +4,11 @@ import { flushSync } from 'svelte';
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
 import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { Effect } from 'effect';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
+import { type TerrainGridFile } from '../lib/adapters/terrainGrid';
+import { TerrainGridUnavailable } from '../lib/adapters/terrainGridLoader';
+import { bakeTerrainGrid } from '../../scripts/terrainGridBake';
 import type { WaterRoute } from '../lib/types/index';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
@@ -406,7 +410,7 @@ describe('RoutesStore enrichment phase (#741 FR5)', () => {
   });
 });
 
-// Dan, 2026-11-23: the demo route and a guest (not signed in) need no
+// the maintainer, 2026-11-23: the demo route and a guest (not signed in) need no
 // external map data; neither asks Overpass or Open-Meteo, and so neither
 // waits for it before a row.
 describe('RoutesStore map data for the demo route and guests', () => {
@@ -434,6 +438,19 @@ describe('RoutesStore map data for the demo route and guests', () => {
     signedIn.setAthlete('user-1');
     signedIn.selectRoute(signedIn.routes[0]!);
     expect(signedInServices.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1629 — the device check loads the demo scene for a signed-in athlete without selecting it', () => {
+    const services = stubServices([route('1'), route('7')]);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[1]!);
+    const demo = store.probeSceneRoute();
+    expect(demo?.id).toBe('1');
+    store.prepareProbeScene();
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(demo, expect.any(Function));
+    expect(store.selectedRoute?.id).toBe('7');
   });
 
   it('enriches the selected route once the guest signs in', () => {
@@ -597,6 +614,31 @@ describe('RoutesStore landscape', () => {
     );
     // Its parks come from the bundle's scenery answer when the bake predates them.
     expect(load).toHaveBeenCalledWith(coords, expect.objectContaining({ sceneryElements: bundle.scenery }));
+  });
+
+  // `terrain-heightmap` — the 30 m terrain file beside the bundle.
+  const withTerrain = (terrain: Effect.Effect<TerrainGridFile, TerrainGridUnavailable>) => {
+    const base = withBundle(coordinatesKey(coords));
+    const grids = { load: vi.fn(() => terrain) };
+    const landed = { origin: coords[0], key: 'k', elevation: { source: 'bundle', ms: 0, count: 0, data: null }, landCover: { source: 'unavailable' }, built: { source: 'unavailable' } };
+    const store = new RoutesStore({ ...base.services, terrainGrids: grids, landscapeService: { load: async () => landed } } as unknown as Services);
+    store.load();
+    store.selectRoute(store.routes[0]!);
+    return { store, grids };
+  };
+
+  it('hands a course its own terrain file with the landscape', async () => {
+    const file = await bakeTerrainGrid('142', coords, async (lat) => (lat - coords[0]!.lat) * 1000, { sourceSha: 's' });
+    const { store, grids } = withTerrain(Effect.succeed(file));
+    await vi.waitFor(() => expect(store.routeLandscapes['7']?.terrain?.near?.spacingM).toBe(30));
+    expect(grids.load).toHaveBeenCalledWith('142');
+  });
+
+  it('keeps the landscape as it is without the file', async () => {
+    const { store } = withTerrain(Effect.fail(new TerrainGridUnavailable({ reason: 'missing' })));
+    await vi.waitFor(() => expect(store.routeLandscapes['7']).toBeDefined());
+    expect(store.routeLandscapes['7']!.terrain).toBeUndefined();
+    expect(store.routeLandscapes['7']!.elevation.source).toBe('bundle');
   });
 
   it('loads live when the bundle was baked from another line (#1181)', async () => {
@@ -813,7 +855,7 @@ describe('RoutesStore landscape', () => {
 });
 
 // #1574 D1-a — a guest rows any pre-baked catalogue course; its map data is
-// read from the bundle only (Dan, 23 Nov: guests need no external map data).
+// read from the bundle only (maintainer, 23 Nov: guests need no external map data).
 describe('RoutesStore — a guest on a catalogue course (#1574)', () => {
   const course = route('rownative-48', {
     source: 'rownative',

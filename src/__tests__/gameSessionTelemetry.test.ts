@@ -53,6 +53,14 @@ describe('shipGameSession (#1086)', () => {
     expect(payload['deployEnv']).toBeDefined();
   });
 
+  // #1612 FR1 — the Worker reads `account` to tell guest rows apart.
+  it('sends whether the row was a guest\'s', () => {
+    const sendBeacon = vi.fn((_url: string, _body: string) => true);
+    shipGameSession({ ...INPUT, account: 'guest', outcome: 'abandoned' }, { prefs: PREFS, apiBaseUrl: 'https://api.test', sendBeacon });
+    const body = sendBeacon.mock.calls[0]?.[1] ?? '{}';
+    expect(JSON.parse(body)).toMatchObject({ account: 'guest', outcome: 'abandoned' });
+  });
+
   it('is a no-op when the user has opted out', () => {
     localStorage.setItem(GAME_TELEMETRY_ENABLED_KEY, 'false');
     const sendBeacon = vi.fn(() => true);
@@ -88,6 +96,44 @@ describe('shipGameSession (#1086)', () => {
     const init = fetchCall![1];
     expect(init.keepalive).toBe(true);
     expect(init.method).toBe('POST');
+  });
+
+  // Production's game_sessions table never held a row (26 Dec 2026): a beacon
+  // is credentialed, so an application/json beacon to the cross-origin Worker
+  // needs a preflight the Worker does not grant, and the browser drops it
+  // silently while sendBeacon still reports it queued. text/plain is
+  // CORS-safelisted (no preflight), like the telemetry shipper's beacon.
+  it('sends the default beacon as text/plain so the cross-origin Worker gets it without a preflight', async () => {
+    const beacon = vi.fn((_url: string, _data?: BodyInit | null) => true);
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true, writable: true });
+    try {
+      expect(shipGameSession(INPUT, { prefs: PREFS, apiBaseUrl: 'https://api.test' })).toBe(true);
+      expect(beacon).toHaveBeenCalledTimes(1);
+      const data = beacon.mock.calls[0]?.[1];
+      expect(data).toBeInstanceOf(Blob);
+      const blob = data as Blob;
+      expect(blob.type.split(';')[0]).toBe('text/plain');
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(blob);
+      });
+      expect(JSON.parse(text)).toMatchObject({ id: INPUT.id, routeId: 'charles' });
+    } finally {
+      Reflect.deleteProperty(navigator, 'sendBeacon');
+    }
+  });
+
+  it('sends the fetch fallback as text/plain too, so it needs no preflight', () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(new Response(null, { status: 202 })));
+    shipGameSession(INPUT, {
+      prefs: PREFS,
+      apiBaseUrl: 'https://api.test',
+      sendBeacon: () => false,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(new Headers(init.headers).get('Content-Type')?.split(';')[0]).toBe('text/plain');
   });
 
   it('reuses the same anon user id across calls', () => {

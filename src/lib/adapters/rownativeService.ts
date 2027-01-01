@@ -2,7 +2,7 @@ import type { WaterBodyType } from './routeEnrichmentService';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import { OsmWaterwayPathProvider } from './osmWaterwayPathProvider';
 import { overpassWaterCache } from './overpassWaterCache';
-import { findLandCrossings } from './landCrossings';
+import { LAND_CROSSING_MIN_M, findLandCrossings, longestLandRunMeters } from './landCrossings';
 import type { Coordinate, LandCrossing, WaterRoute } from '../types/index';
 import { routeService, type RownativeRouteImportData } from './routeService';
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
@@ -11,8 +11,10 @@ import {
   classifyPolygons,
   type RownativeCourseGeometryInput,
   type RownativeCoursePolygon,
+  type ResolvedGeometry,
   type WaterwayPathProvider,
 } from './rownativeGeometry';
+import { withTracedPath } from './rownativeTracedPaths';
 import { readBundledIndex, type RownativeBundledCourse } from './rownativeBundledIndex';
 import { assetUrl } from '../utils/assetUrl';
 import { cachedWaterwayProvider, waterwayPathCache, type WaterwayPathCache } from './waterwayPathCache';
@@ -166,6 +168,17 @@ function landCrossingsFor(
   return findLandCrossings(chain.map((center, i) => ({ name: nameOf(center, i), center })), water) ?? undefined;
 }
 
+/**
+ * #1744 — whether a walked line runs over land for more than
+ * {@link LAND_CROSSING_MIN_M}, judged against the water the walk had. A
+ * line with no water to judge it by is trusted, as before.
+ */
+function walkedLineLeavesWater(geometry: ResolvedGeometry, provider: WaterwayPathProvider): boolean {
+  const water = provider.waterAround?.(geometry.gates);
+  if (!water) return false;
+  return (longestLandRunMeters(geometry.coordinates, water) ?? 0) > LAND_CROSSING_MIN_M;
+}
+
 export class RownativeService {
   private courseIndexCache: RownativeCourseSummary[] | null = null;
   private courseIndexPromise: Promise<RownativeCourseSummary[]> | null = null;
@@ -313,6 +326,8 @@ export class RownativeService {
         const walker = this.waterwayProviderFor(provider, courseId);
         const geometry = await resolveCourseGeometry(course, { osmProvider: walker });
         if (geometry.coordinates.length < 2) return;
+        // #1744: a walked line that leaves the water is not rowed.
+        if (geometry.source === 'osm-derived' && walkedLineLeavesWater(geometry, walker)) return;
         // Still water keeps its straight lanes unless they cross land, and
         // with no water to judge by.
         if (geometry.source === 'osm-derived' && STILL_WATER_TYPES.has(waterBodyFromName(course.name))) {
@@ -524,6 +539,20 @@ export class RownativeService {
   }
 
   /**
+   * #1713 FR1 — import a rownative built course from the file the rower
+   * downloaded, as `courseId` (`built-<courseKey>`, from the Worker), so the
+   * route finds its private bundle. Nothing is fetched from the mirror; the
+   * waterway is walked in the background as for any gates-only course.
+   */
+  async importBuiltCourse(course: Readonly<Record<string, unknown>>, courseId: string): Promise<WaterRoute> {
+    if (typeof course['name'] !== 'string' || !Array.isArray(course['polygons'])) {
+      throw new Error('This file is not a rownative course.');
+    }
+    const detail = { ...course, id: courseId } as unknown as RownativeCourseFile;
+    return this.importCourseDetail(detail, { id: courseId });
+  }
+
+  /**
    * Load a course's raw geometry without importing it.
    *
    * Still used by callers that want to inspect gate placements without
@@ -583,7 +612,8 @@ export class RownativeService {
     const courseId = detail.id || fallback.id;
     const name = detail.name || fallback.name || `Course ${fallback.id}`;
 
-    const course: RownativeCourseFile = { ...detail, id: courseId, name };
+    // #1567: a course whose file has no path may have a traced sea line here.
+    const course: RownativeCourseFile = withTracedPath({ ...detail, id: courseId, name });
     // #750 FR1: the import no longer waits for the waterway lookup, which can
     // take half a minute; the course is in My routes on its gate chain (or
     // its own line) at once, and the lookup refines it in the background.

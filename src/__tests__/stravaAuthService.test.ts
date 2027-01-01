@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Effect, Either } from 'effect';
 import { StravaAuthService, toStravaUser } from '../lib/adapters/stravaAuthService';
 import type { TokensApiClient } from '../lib/adapters/tokensApiClient';
+import { PartnerLinkStore } from '../lib/adapters/partnerLinkStore';
 
 // #417 — the Strava link: consent redirect, code exchange through the Worker,
 // rotating refresh tokens mirrored into the encrypted D1 store.
@@ -19,9 +20,15 @@ function tokensClient(stored: string | null = null) {
   } satisfies TokensApiClient;
 }
 
+/** #1707 — the link's state lives in the partner store, keyed to the signed-in account. */
+const signedIn = { account: 'i1' as string | null };
+function links(client: TokensApiClient | null = tokensClient()) {
+  return new PartnerLinkStore({ account: () => signedIn.account, tokens: client, profile: null });
+}
+
 function make(fetchImpl = vi.fn(), client: TokensApiClient | null = tokensClient(), redirect = vi.fn()) {
   return new StravaAuthService({
-    tokensClient: client,
+    links: links(client),
     apiBaseUrl: API,
     clientId: '12345',
     fetch: fetchImpl as unknown as typeof fetch,
@@ -41,7 +48,10 @@ const exchange = {
 const callback = (over: Record<string, string> = {}) =>
   new URLSearchParams({ code: 'the-code', state: 'state-1', scope: 'read,activity:write', ...over });
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  signedIn.account = 'i1';
+});
 
 describe('StravaAuthService (#417)', () => {
   it('sends the athlete to Strava with the scopes and the callback', () => {
@@ -116,15 +126,17 @@ describe('StravaAuthService (#417)', () => {
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(`${API}/proxy/strava/oauth/deauthorize`);
     expect(client.delete).toHaveBeenCalledWith('strava');
     expect(svc.isLinked).toBe(false);
-    expect(sessionStorage.getItem('vr_strava_refresh_token')).toBeNull();
+    expect(Object.keys(sessionStorage).filter((k) => k.includes('strava'))).toEqual(['vr_strava_link']);
+    expect(sessionStorage.getItem('vr_strava_link')).not.toContain('ref-1');
   });
 
   it('without a client id in the build, links through the Worker, which holds it', () => {
     // The dev site is built by main's workflow copy, so a build can lack
     // VITE_STRAVA_CLIENT_ID; the Worker's authorize route fills it in.
     const redirect = vi.fn();
+    const store = links(null);
     const svc = new StravaAuthService({
-      tokensClient: null,
+      links: store,
       apiBaseUrl: `${API}/`,
       clientId: undefined,
       redirect,
@@ -138,13 +150,46 @@ describe('StravaAuthService (#417)', () => {
     expect(url.searchParams.get('redirect_uri')).toBe('https://maximum-trainer.github.io/virtualrow/dev/auth/strava/callback/');
     expect(url.searchParams.get('state')).toBe('state-1');
     expect(url.searchParams.has('client_id')).toBe(false);
-    expect(sessionStorage.getItem('vr_strava_oauth_state')).toBe('state-1');
+    expect(store.takeOAuthState('strava')).toBe('state-1');
   });
 
   it('is disabled without a Worker', () => {
-    const svc = new StravaAuthService({ tokensClient: null, apiBaseUrl: null, clientId: '12345' });
+    const svc = new StravaAuthService({ links: links(null), apiBaseUrl: null, clientId: '12345' });
     expect(svc.isEnabled).toBe(false);
     expect(() => svc.startLogin()).toThrow(/Worker/);
+  });
+
+  it('refuses to start or finish a link while signed out (#1707)', async () => {
+    signedIn.account = null;
+    const redirect = vi.fn();
+    const fetchImpl = vi.fn().mockResolvedValue(json(exchange));
+    const svc = make(fetchImpl, tokensClient(), redirect);
+    expect(() => svc.startLogin()).toThrow(/Sign in first/);
+    expect(redirect).not.toHaveBeenCalled();
+    const out = await Effect.runPromise(Effect.either(svc.handleCallback(callback())));
+    expect(Either.isLeft(out)).toBe(true);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(svc.isLinked).toBe(false);
+  });
+
+  it('a sign-out reset in the store unlinks the service at once (#1707)', async () => {
+    const store = links();
+    const svc = new StravaAuthService({
+      links: store,
+      apiBaseUrl: API,
+      clientId: '12345',
+      fetch: vi.fn().mockResolvedValue(json(exchange)) as unknown as typeof fetch,
+      redirect: vi.fn(),
+      generateState: () => 'state-1',
+      getRedirectUri: () => 'https://example.test/cb/',
+      now: () => NOW,
+    });
+    svc.startLogin();
+    await Effect.runPromise(svc.handleCallback(callback()));
+    expect(svc.getUser()?.name).toBe('Ada Row');
+    store.reset();
+    expect(svc.isLinked).toBe(false);
+    expect(svc.getUser()).toBeNull();
   });
 
   it('names the athlete sensibly', () => {

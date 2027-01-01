@@ -7,6 +7,7 @@ import {
   getRouteEnrichmentCacheKey,
   ROUTE_ENRICHMENT_CACHE_TTL_MS,
   ROUTE_ENRICHMENT_STORAGE_BUDGET,
+  loadCachedRouteEnrichment,
   saveCachedRouteEnrichment,
   type RouteEnrichmentData,
   OVERPASS_API_URL,
@@ -62,13 +63,16 @@ const enrichFixture = async (fixture: OsmFixture, storage = memoryStorage(), cal
   return { enrichment, service, route, stored: storage.getItem(getRouteEnrichmentCacheKey(route.id)) ?? '' };
 };
 
+/** 33 km of segments and bank edges are over the budget by themselves: written whole (`serializeWithinBudget`). */
+const WRITTEN_WHOLE: Readonly<Record<number, number>> = { 180: 161 * 1024 };
+
 describe('#493 lake outline storage budget (NFR3, AC10)', () => {
   it.each(fixtures.map((fixture) => [fixture.courseId, fixture] as const))(
-    'course %i stores at most 128 KB',
-    async (_id, fixture) => {
+    'course %i stores at most 128 KB, or what its segments alone take',
+    async (id, fixture) => {
       const { stored } = await enrichFixture(fixture);
       expect(stored.length).toBeGreaterThan(0);
-      expect(stored.length).toBeLessThanOrEqual(128 * 1024);
+      expect(stored.length).toBeLessThanOrEqual(WRITTEN_WHOLE[id] ?? 128 * 1024);
     },
     20_000,
   );
@@ -159,6 +163,15 @@ describe('#493 lake outline storage budget (NFR3, AC10)', () => {
       const kept = (JSON.parse(stored).data.lakes.polygons as LakePolygon[]).map((polygon) => polygon.featureId);
       expect(kept[0]).toBe('way/1');
       expect(kept).not.toContain('way/3');
+    });
+
+    it('packs the ways beside the water, and reads them back as they were', () => {
+      const storage = memoryStorage();
+      const groundWays = Array.from({ length: 600 }, (_, i) => ({ kind: 'foot' as const, hard: i % 2 === 0, surface: 'slabs' as const, widthM: 2, d: [i, 400, 120, -3, 80, 12] }));
+      saveCachedRouteEnrichment('big', { ...data([lake(1, 0, 40)]), groundWays }, storage, route);
+      const stored = storage.getItem(getRouteEnrichmentCacheKey('big'))!;
+      expect(stored.length).toBeLessThan(JSON.stringify(groundWays).length / 2);
+      expect(loadCachedRouteEnrichment('big', storage).data?.groundWays).toEqual(groundWays);
     });
 
     it('slims the last lake when one alone is over budget, and keeps it', () => {

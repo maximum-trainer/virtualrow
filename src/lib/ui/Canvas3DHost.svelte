@@ -132,6 +132,12 @@
      * Off by default so a test-mode run still creates exactly one device.
      */
     rebuildOnRouteChange?: boolean;
+    /**
+     * Who the scene is built for (`rowerSceneKey`). Their build and look are in
+     * the models, so a choice that arrives from another device mid-row takes a
+     * new scene, where a colour goes through `appearancePatch`.
+     */
+    rebuildKey?: string;
     /** #1083 Phase 4 — published once per frame, if provided. */
     publishLocalPresence?: RideRendererOptions['publishLocalPresence'];
     /** #1083 Phase 4 — remote rowers pulled once per frame, if provided. */
@@ -163,6 +169,7 @@
     onWarmupCost,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
+    rebuildKey,
     reversible = false,
     publishLocalPresence,
     remoteRowersSource,
@@ -269,6 +276,7 @@
   let mounted = false;
   let currentHandle: RideRenderer | null = null;
   let attachedRoute: unknown = undefined;
+  let attachedKey: string | undefined = undefined;
 
   const startAttach = (
     routeForAttach: unknown,
@@ -278,6 +286,7 @@
     if (!attach || !target) return;
     const mine = (generation += 1);
     attachedRoute = routeForAttach;
+    attachedKey = rebuildKey;
     const run = attach;
     // Wrap in Promise.resolve(fn).then so a sync throw inside `attach` lands
     // in the catch path alongside a rejected promise, instead of escaping the
@@ -322,7 +331,7 @@
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
           ...(onWarmupCost
             ? {
-                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => {
+                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly p50Ms?: number | null; readonly budgetMs: number; readonly source?: 'gpu' | 'frames' }) => {
                   if (mine === generation) onWarmupCost(cost);
                 },
               }
@@ -375,21 +384,29 @@
   });
 
   // Late route data (enrichment landing, a tier change that re-plans the
-  // scenery): swap the scene for one built from it. Skipped once the engine
+  // scenery) or another rower: swap the scene for one built from it. Skipped once the engine
   // has declined — a new route does not make WebGPU appear, and asking again
   // would only request another adapter.
   $effect(() => {
     const next = route;
-    if (!rebuildOnRouteChange) return;
+    const key = rebuildKey;
+    const followsRoute = rebuildOnRouteChange;
     untrack(() => {
-      if (!mounted || next === attachedRoute) return;
+      if (!mounted || (key === attachedKey && (!followsRoute || next === attachedRoute))) return;
       if (backend === 'unavailable') return;
       // #753 FR5: a spec counts the rebuilds a late route causes.
       if (typeof window !== 'undefined') window.__ROWER3D_REBUILDS = (window.__ROWER3D_REBUILDS ?? 0) + 1;
       if (!currentHandle) {
-        // Nothing on screen yet: build the newer scene in place.
+        // Nothing on screen yet: build the newer scene in place, on a fresh
+        // canvas element. An attach still in flight has configured the old
+        // one's WebGPU context with its own device and may still be drawing
+        // its warm-up; a second device on that context makes Chrome reject
+        // every frame (#1658). The stale attach is disposed when it lands.
         releaseCurrent();
-        startAttach(next);
+        slots = [{ key: nextSlotKey++, incoming: false, shown: true }];
+        void tick().then(() => {
+          if (mounted && next === route) startAttach(next);
+        });
         return;
       }
       crossfadeTo(next);
@@ -402,12 +419,10 @@
 
   /** #741 FR5 — build `next` on a canvas over the live one, then fade it in. */
   const crossfadeTo = (next: unknown): void => {
-    let slot = slots.find((s) => s.incoming);
-    if (!slot) {
-      slots.push({ key: nextSlotKey++, incoming: true, shown: false });
-      slot = slots[slots.length - 1];
-    }
-    const incomingKey = slot.key;
+    // #1658 — always a fresh canvas: an incoming one whose attach is still
+    // in flight already has that attach's device on its context.
+    const incomingKey = nextSlotKey++;
+    slots = [...slots.filter((s) => !s.incoming), { key: incomingKey, incoming: true, shown: false }];
     // The new canvas is in the DOM after this microtask's render.
     void tick().then(() => {
       const target = slots.find((s) => s.key === incomingKey)?.el;

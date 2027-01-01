@@ -1,7 +1,7 @@
 /**
  * #1146 FR3 / FR7 — the gait of a bank-side figure, as rigid-limb joint angles.
  *
- * Dan chose multi-part rigid limbs (12-11): a figure is a torso, a head, two
+ * The maintainer chose multi-part rigid limbs (12-11): a figure is a torso, a head, two
  * arms, two thighs and two shins, each its own kit GLB, posed every frame on
  * the CPU. This module is the pose: given a gait and a phase it gives the
  * angle of every joint. `figuresScene.ts` turns the angles into matrices.

@@ -175,6 +175,35 @@ describe('/proxy/c2/users/me/results', () => {
     expect(JSON.parse(init.body as string)).toEqual(payload);
   });
 
+  // A 4.3 km row (834 strokes) came back "too-large" against the old 32 KB cap
+  // (2026-12-31). The product has to carry stroke data for rows up to 50 km.
+  it('forwards a 50 km row with stroke data for every stroke', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 778 } }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
+    );
+    // ~4 h at 24 spm: 6,000 strokes with heart rate, the worst case per stroke.
+    const stroke_data = Array.from({ length: 6_000 }, (_, i) => ({ t: 144_000 + i, d: 500_000 + i, p: 1_234, spm: 24, hr: 150 }));
+    const body = JSON.stringify({ type: 'rower', date: '2026-12-31 07:40:00', distance: 50_000, time: 144_000, workout_type: 'other', stroke_data });
+    expect(body.length).toBeGreaterThan(250_000);
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body,
+    });
+    expect(res.status).toBe(201);
+    expect(upstream).toHaveBeenCalledOnce();
+  });
+
+  it('still refuses an absurd body (over 2 MB) with 413 and sends nothing on', async () => {
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'rower', pad: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+    expect(res.status).toBe(413);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   it('refuses without a bearer with 401', async () => {
     const res = await call('/proxy/c2/users/me/results', {
       method: 'POST',

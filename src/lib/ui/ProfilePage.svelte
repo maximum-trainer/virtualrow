@@ -1,31 +1,37 @@
 <!--
   Profile page (#777). The home for settings that belong to the athlete rather
-  than to one row: linked accounts, the rower's appearance (moved off the Row
-  screen) and a reserved Preferences section for what comes next. Everything
+  than to one row: linked accounts, their devices (#1627, moved off the Row
+  screen), the rower's appearance (moved off the Row screen) and Preferences. #1707: the
+  linked accounts are the partners (Strava, Concept2); intervals.icu is the sign-in itself,
+  in the header. Partner links follow the session through the shared partner store. Everything
   here reads and writes the same stores the Row screen used, so nothing new is
   persisted (FR9) and the engine is untouched (FR10).
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { getAuth } from './authContext';
   import { CrewPreferenceStore } from './useCrewPreference.svelte';
   import { RowerAppearanceStore } from './useRowerAppearance.svelte';
   import RowerAppearancePicker from './RowerAppearancePicker.svelte';
+  import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
+  import { puppetFigureFor } from '../scene/graphicsFeatures';
+  import { resolvePerformanceMode } from '../scene/constants';
+  import { getGraphicsStore } from './graphicsContext';
   import type { C2AuthService, C2User } from '../adapters/c2AuthService';
-  import { sharedC2Auth } from './sharedC2';
-  import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
+  import type { PartnerLinkPort, PartnerPushPreference } from '../adapters/partnerLinkStore';
+  import {
+    sharedC2Auth,
+    sharedC2PushPreference,
+    sharedPartnerLinks,
+    sharedStravaAuth,
+    sharedStravaPushPreference,
+  } from './sharedPartners';
   import {
     gameTelemetryPreferenceStore,
     type GameTelemetryPreferenceStore,
   } from '../adapters/gameSessionTelemetryPreferenceStore';
-  import { Either } from 'effect';
   import { runEither } from '../entry/runEffect';
   import type { StravaAuthService, StravaUser } from '../adapters/stravaAuthService';
-  import {
-    stravaPushPreferenceStore,
-    type StravaPushPreferenceStore,
-  } from '../adapters/stravaPushPreferenceStore';
-  import { sharedStravaAuth, sharedStravaPushSync } from './sharedStrava';
   import './ProfilePage.css';
 
   interface Props {
@@ -35,17 +41,25 @@
     rowerAppearance?: RowerAppearanceStore;
     /** Test seam — tests pass a stub so no network or redirect happens. */
     c2Service?: C2AuthService;
-    /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
-    c2Pref?: C2PushPreferenceStore;
+    /** #1707 — the Concept2 push setting, held by the partner store. Tests pass a fake. */
+    c2Pref?: PartnerPushPreference;
     /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
     gameTelemetryPref?: GameTelemetryPreferenceStore;
-    /** #417 test seams — a stub link and a fresh setting store. */
+    /** #417 test seams — a stub link and a fake setting. */
     stravaService?: StravaAuthService;
-    stravaPref?: StravaPushPreferenceStore;
-    /** #417 — pull the setting from the athlete's other devices. Tests pass a no-op. */
-    syncStravaPref?: () => Promise<void>;
+    stravaPref?: PartnerPushPreference;
+    /**
+     * #1707 — the partner store's change feed: a sign-out reset, a restore
+     * from D1 or a link made in another view re-reads both rows.
+     */
+    links?: Pick<PartnerLinkPort, 'subscribe'>;
     /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
     onOpenSettings?: (() => void) | undefined;
+    /**
+     * #1627 FR1 — the Devices section's body: the rowing machine (#1738: one button, kind detected), heart-rate strap,
+     * pair and test. The route supplies it, as it needs the app's session.
+     */
+    devices?: Snippet | undefined;
   }
 
   let {
@@ -53,64 +67,63 @@
     crew = new CrewPreferenceStore(),
     rowerAppearance = new RowerAppearanceStore(),
     c2Service = sharedC2Auth(),
-    c2Pref = c2PushPreferenceStore,
+    c2Pref = sharedC2PushPreference,
     gameTelemetryPref = gameTelemetryPreferenceStore,
     stravaService = sharedStravaAuth(),
-    stravaPref = stravaPushPreferenceStore,
-    syncStravaPref = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
+    stravaPref = sharedStravaPushPreference,
+    links = sharedPartnerLinks(),
     onOpenSettings = undefined,
+    devices = undefined,
   }: Props = $props();
 
+  // `puppet-rower` — the picker offers the crew the next row will draw, which
+  // the quality decides: the one chosen, or what Auto comes to on this device.
+  const graphics = getGraphicsStore();
+  const puppetRows = $derived(
+    typeof window !== 'undefined' &&
+      puppetFigureFor(readGraphicsFeatures(window, graphics?.performanceMode ?? resolvePerformanceMode()).flags) !== null,
+  );
+
   const auth = getAuth();
-  let loginError = $state<string | null>(null);
   // svelte-ignore state_referenced_locally
-  let c2User = $state<C2User | null>(c2Service.getUser());
+  let c2Linked = $state<C2User | null>(c2Service.getUser());
   let c2Error = $state<string | null>(null);
   let c2Busy = $state(false);
   // svelte-ignore state_referenced_locally
   let c2PushEnabled = $state(c2Pref.isEnabled());
 
   // svelte-ignore state_referenced_locally
-  let stravaUser = $state<StravaUser | null>(stravaService.getUser());
+  let stravaLinked = $state<StravaUser | null>(stravaService.getUser());
   let stravaError = $state<string | null>(null);
   let stravaBusy = $state(false);
   // svelte-ignore state_referenced_locally
   let stravaPushEnabled = $state(stravaPref.isEnabled());
 
-  onMount(() => {
-    // #417 — a Strava link made on another device comes back from D1, and
-    // so does the yes/no push setting.
-    if (!stravaUser && stravaService.isEnabled) {
-      void runEither(stravaService.hydrateFromStore()).then((outcome) => {
-        if (Either.isRight(outcome) && outcome.right) stravaUser = outcome.right;
-      });
-    }
-    const unsubscribe = stravaPref.subscribe((next) => {
-      stravaPushEnabled = next;
-    });
-    syncStravaPref().catch(() => { /* soft-fail: the local copy stands */ });
-    return unsubscribe;
-  });
+  // #1707 AC1 — a partner link belongs to the signed-in account: signed out,
+  // nothing shows as linked, whatever is still in memory.
+  const c2User = $derived(auth.isAuthenticated ? c2Linked : null);
+  const stravaUser = $derived(auth.isAuthenticated ? stravaLinked : null);
 
   onMount(() => {
-    // #999 FR5 / AC4 — recover a Logbook link from D1 so a fresh browser
-    // sees the same linked account. Guest or offline → no-op.
-    if (!c2User && c2Service.isEnabled) {
-      c2Service
-        .hydrateFromStore()
-        .then((user) => {
-          if (user) c2User = user;
-        })
-        .catch(() => { /* soft-fail */ });
-    }
+    // #1707 — the session restores links from D1 and resets them on
+    // sign-out (`startPartnerSession`); this page only follows the store.
+    const reread = () => {
+      c2Linked = c2Service.getUser();
+      stravaLinked = stravaService.getUser();
+    };
+    const stops = [
+      links.subscribe(reread),
+      c2Pref.subscribe((next) => {
+        c2PushEnabled = next;
+      }),
+      stravaPref.subscribe((next) => {
+        stravaPushEnabled = next;
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
   });
-
-  function connect() {
-    loginError = null;
-    auth.login().catch((err: unknown) => {
-      loginError = err instanceof Error ? err.message : 'Login failed';
-    });
-  }
 
   function connectC2() {
     c2Error = null;
@@ -125,7 +138,7 @@
     c2Busy = true;
     try {
       await c2Service.disconnect();
-      c2User = null;
+      c2Linked = null;
     } finally {
       c2Busy = false;
     }
@@ -150,7 +163,7 @@
     stravaBusy = true;
     try {
       await runEither(stravaService.disconnect());
-      stravaUser = null;
+      stravaLinked = null;
     } finally {
       stravaBusy = false;
     }
@@ -187,40 +200,6 @@
   >
     <h2 id="profile-linked-accounts" class="profile-section__title">Linked accounts</h2>
     <ul class="linked-accounts">
-      <li class="linked-account" data-testid="linked-account-intervals-icu">
-        <div class="linked-account__info">
-          <span class="linked-account__name">intervals.icu</span>
-          {#if auth.isLoading}
-            <span class="linked-account__status">Signing in…</span>
-          {:else if auth.isAuthenticated && auth.user}
-            <span class="linked-account__status linked-account__status--connected">
-              Connected as {auth.user.name}
-            </span>
-          {:else}
-            <span class="linked-account__status">
-              Sign in to save your rows and load today's workout.
-            </span>
-          {/if}
-        </div>
-        {#if !auth.isLoading}
-          {#if auth.isAuthenticated && auth.user}
-            <button type="button" class="linked-account__action" onclick={() => auth.logout()}>
-              Disconnect
-            </button>
-          {:else}
-            <button
-              type="button"
-              class="linked-account__action linked-account__action--primary"
-              onclick={connect}
-            >
-              Connect intervals.icu
-            </button>
-          {/if}
-        {/if}
-        {#if loginError}
-          <p class="linked-account__error" role="alert">{loginError}</p>
-        {/if}
-      </li>
       <li class="linked-account" data-testid="linked-account-concept2">
         <div class="linked-account__info">
           <span class="linked-account__name">Concept2 Logbook</span>
@@ -232,6 +211,8 @@
             <span class="linked-account__status">
               Concept2 linking is unavailable in this build.
             </span>
+          {:else if !auth.isAuthenticated}
+            <span class="linked-account__status">Sign in first, then link Concept2.</span>
           {:else}
             <span class="linked-account__status">
               Link your Concept2 account to push rows to your online logbook.
@@ -247,16 +228,15 @@
           >
             Disconnect
           </button>
-        {:else if c2Service.isEnabled}
+        {:else}
           <button
             type="button"
             class="linked-account__action linked-account__action--primary"
+            disabled={!c2Service.isEnabled || !auth.isAuthenticated}
             onclick={connectC2}
           >
             Connect Concept2
           </button>
-        {:else}
-          <button type="button" class="linked-account__action" disabled>Connect Concept2</button>
         {/if}
         {#if c2Error}
           <p class="linked-account__error" role="alert">{c2Error}</p>
@@ -272,7 +252,7 @@
           {:else if !stravaService.isEnabled}
             <span class="linked-account__status">Strava linking is unavailable in this build.</span>
           {:else if !auth.isAuthenticated}
-            <span class="linked-account__status">Sign in with intervals.icu first, then link Strava.</span>
+            <span class="linked-account__status">Sign in first, then link Strava.</span>
           {:else}
             <span class="linked-account__status">
               Link your Strava account to post your rows there automatically.
@@ -300,6 +280,16 @@
     </ul>
   </section>
 
+  {#if devices}
+    <section class="profile-section" data-testid="profile-section-devices" aria-labelledby="profile-devices">
+      <h2 id="profile-devices" class="profile-section__title">Devices</h2>
+      <p class="profile-section__hint">
+        Set up your rowing machine and heart-rate monitor once. Before each row a short check connects them.
+      </p>
+      {@render devices()}
+    </section>
+  {/if}
+
   <section
     class="profile-section"
     data-testid="profile-section-rower-appearance"
@@ -312,6 +302,8 @@
       onChange={rowerAppearance.setSlot.bind(rowerAppearance)}
       crew={crew.preference}
       onCrewChange={(preference) => crew.setPreference(preference)}
+      puppet={puppetRows}
+      onKit={(colours) => rowerAppearance.apply(colours)}
     />
   </section>
 
@@ -332,7 +324,7 @@
         onchange={toggleC2Push}
       />
       <span>
-        Also push my rows to Concept2 Logbook when I save.
+        Post every finished row to Concept2 Logbook automatically.
         {#if !c2User}
           <span class="profile-preference__hint">
             Link your Concept2 account above to enable this.

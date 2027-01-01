@@ -81,52 +81,106 @@ export interface XrPresentation {
 // One presenter per page: a newer presentation retires the previous one.
 let activeFinish: ((state: 'ended' | 'failed') => void) | null = null;
 
-export const createXrPresentation = (deps: XrPresentationDeps): XrPresentation | null => {
-  // One presenter per page: retire the previous one before this one publishes.
-  activeFinish?.('ended');
-  activeFinish = null;
-  let binding: XRGPUBinding;
-  let layer: XRProjectionLayer;
+interface ProjectionTarget {
+  readonly binding: XRGPUBinding;
+  readonly layer: XRProjectionLayer;
+}
+
+/** What one presentation keeps between frames. */
+interface Presenter extends ProjectionTarget {
+  readonly device: GPUDevice;
+  readonly hud: XrHud;
+  readonly rig: Float32Array;
+  readonly rigInverse: Float32Array;
+  readonly slots: readonly [ReturnType<typeof scratchXrEyePose>, ReturnType<typeof scratchXrEyePose>];
+  /** Set once the session presents; null before, and after it ends. */
+  space: XRReferenceSpace | null;
+  frames: number;
+}
+
+const createProjection = (deps: XrPresentationDeps): ProjectionTarget | null => {
   try {
-    binding = new XRGPUBinding(deps.session, deps.device);
+    const binding = new XRGPUBinding(deps.session, deps.device);
     // The scene's own canvas format, so no pass needs a second pipeline; the
     // scene draws into its own depth32float targets, so no depth format here.
-    layer = binding.createProjectionLayer({
+    const layer = binding.createProjectionLayer({
       colorFormat: deps.colorFormat,
       scaleFactor: XR_PROJECTION_SCALE_FACTOR,
     });
+    return { binding, layer };
   } catch {
-    publishXrState({ state: 'failed' });
     return null;
   }
-  const hud: XrHud = createXrHud({
+};
+
+const createPresenter = (deps: XrPresentationDeps, target: ProjectionTarget): Presenter => ({
+  ...target,
+  device: deps.device,
+  hud: createXrHud({
     device: deps.device,
-    binding,
+    binding: target.binding,
     session: deps.session,
     ...(deps.makeCanvas ? { makeCanvas: deps.makeCanvas } : {}),
-  });
+  }),
+  rig: new Float32Array(16),
+  rigInverse: new Float32Array(16),
+  slots: [scratchXrEyePose(), scratchXrEyePose()],
+  space: null,
+  frames: 0,
+});
 
-  let presenting = false;
-  let finished = false;
-  let referenceSpace: XRReferenceSpace | null = null;
-  let frames = 0;
-  let eyes = 0;
-  const rig = new Float32Array(16);
-  const rigInverse = new Float32Array(16);
-  const slots = [scratchXrEyePose(), scratchXrEyePose()];
-
-  const finish = (state: 'ended' | 'failed'): void => {
-    if (finished) return;
-    finished = true;
-    presenting = false;
-    if (activeFinish === finish) activeFinish = null;
-    publishXrState({ state });
-    deps.onEnd();
+const sceneEye = (p: Presenter, view: XRView, slot: Presenter['slots'][number]): SceneEye => {
+  const sub = p.binding.getViewSubImage(p.layer, view);
+  xrEyePose(slot, p.rig, p.rigInverse, view.transform, view.projectionMatrix);
+  return {
+    view: slot.view,
+    proj: view.projectionMatrix,
+    position: slot.position,
+    lookAt: slot.lookAt,
+    fovY: slot.fovY,
+    width: sub.viewport.width,
+    height: sub.viewport.height,
+    output: sub.colorTexture.createView(sub.getViewDescriptor()),
   };
+};
 
-  const onSessionEnd = (): void => finish('ended');
-  deps.session.addEventListener('end', onSessionEnd);
+const eyesFor = (p: Presenter, xrFrame: XRFrame, inputs: XrFrameInputs): ReadonlyArray<SceneEye> | null => {
+  const pose = p.space && xrFrame.getViewerPose(p.space);
+  if (!pose) return null;
+  xrRigMatrix(p.rig, inputs.anchor);
+  if (!mat4Invert(p.rigInverse, p.rig)) return null;
+  const eyes = pose.views.slice(0, 2).map((view, i) => sceneEye(p, view, p.slots[i]!));
+  p.hud.update(xrFrame, hudValuesFrom(inputs.rideFrame), inputs.anchor);
+  p.frames += 1;
+  if (p.frames === 1 || p.frames % 60 === 0) publishXrState({ frames: p.frames, eyes: eyes.length });
+  return eyes;
+};
 
+const clearEye = (p: Presenter, view: XRView, encoder: GPUCommandEncoder): void => {
+  const sub = p.binding.getViewSubImage(p.layer, view);
+  const pass = encoder.beginRenderPass({
+    label: 'xr-loading',
+    colorAttachments: [
+      {
+        view: sub.colorTexture.createView(sub.getViewDescriptor()),
+        loadOp: 'clear',
+        clearValue: XR_LOADING_COLOUR,
+        storeOp: 'store',
+      },
+    ],
+  });
+  pass.end();
+};
+
+const clearEyes = (p: Presenter, xrFrame: XRFrame): void => {
+  if (!p.space) return;
+  const views = xrFrame.getViewerPose(p.space)?.views ?? [];
+  const encoder = p.device.createCommandEncoder({ label: 'xr-loading' });
+  for (const view of views) clearEye(p, view, encoder);
+  p.device.queue.submit([encoder.finish()]);
+};
+
+const publishEntering = (layer: XRProjectionLayer): void =>
   publishXrState({
     state: 'entering',
     frames: 0,
@@ -135,85 +189,56 @@ export const createXrPresentation = (deps: XrPresentationDeps): XrPresentation |
     eyeHeight: layer.textureHeight,
     hud: 'unavailable',
   });
-  deps.session
-    .requestReferenceSpace('local-floor')
-    .then((space) => {
-      referenceSpace = space;
-      hud.start(space);
-      return deps.session.updateRenderState({ layers: [layer, ...hud.layers()] });
-    })
-    .then(() => {
-      presenting = true;
-      publishXrState({ state: 'presenting', hud: hud.status });
-    }, () => finish('failed'));
 
-  const clearEye = (view: XRView, encoder: GPUCommandEncoder): void => {
-    const sub = binding.getViewSubImage(layer, view);
-    const pass = encoder.beginRenderPass({
-      label: 'xr-loading',
-      colorAttachments: [
-        {
-          view: sub.colorTexture.createView(sub.getViewDescriptor()),
-          loadOp: 'clear',
-          clearValue: XR_LOADING_COLOUR,
-          storeOp: 'store',
-        },
-      ],
-    });
-    pass.end();
+/** Hand the session its layers; resolves to the space the frames are posed in. */
+const startLayers = (session: XRSession, p: Presenter): Promise<XRReferenceSpace> =>
+  session.requestReferenceSpace('local-floor').then((space) => {
+    p.hud.start(space);
+    return session.updateRenderState({ layers: [p.layer, ...p.hud.layers()] }).then(() => space);
+  });
+
+export const createXrPresentation = (deps: XrPresentationDeps): XrPresentation | null => {
+  // Retire the previous presenter before this one publishes.
+  activeFinish?.('ended');
+  activeFinish = null;
+  const target = createProjection(deps);
+  if (!target) {
+    publishXrState({ state: 'failed' });
+    return null;
+  }
+  const p = createPresenter(deps, target);
+  let finished = false;
+  const finish = (state: 'ended' | 'failed'): void => {
+    if (finished) return;
+    finished = true;
+    p.space = null;
+    if (activeFinish === finish) activeFinish = null;
+    publishXrState({ state });
+    deps.onEnd();
   };
-
-  const presentation: XrPresentation = {
+  const onSessionEnd = (): void => finish('ended');
+  deps.session.addEventListener('end', onSessionEnd);
+  publishEntering(p.layer);
+  startLayers(deps.session, p).then(
+    (space) => {
+      if (finished) return;
+      p.space = space;
+      publishXrState({ state: 'presenting', hud: p.hud.status });
+    },
+    () => finish('failed'),
+  );
+  activeFinish = finish;
+  return {
     scene: {
-      eyesFor: (xrFrame, inputs) => {
-        if (!presenting || referenceSpace === null) return null;
-        const pose = xrFrame.getViewerPose(referenceSpace);
-        if (!pose) return null;
-        xrRigMatrix(rig, inputs.anchor);
-        if (!mat4Invert(rigInverse, rig)) return null;
-        const count = Math.min(2, pose.views.length);
-        const result: SceneEye[] = [];
-        for (let i = 0; i < count; i++) {
-          const view = pose.views[i]!;
-          const sub = binding.getViewSubImage(layer, view);
-          const slot = slots[i]!;
-          xrEyePose(slot, rig, rigInverse, view.transform, view.projectionMatrix);
-          result.push({
-            view: slot.view,
-            proj: view.projectionMatrix,
-            position: slot.position,
-            lookAt: slot.lookAt,
-            fovY: slot.fovY,
-            width: sub.viewport.width,
-            height: sub.viewport.height,
-            output: sub.colorTexture.createView(sub.getViewDescriptor()),
-          });
-        }
-        hud.update(xrFrame, hudValuesFrom(inputs.rideFrame), inputs.anchor);
-        frames += 1;
-        eyes = result.length;
-        if (frames === 1 || frames % 60 === 0) publishXrState({ frames, eyes });
-        return result;
-      },
-      outputSize: () =>
-        presenting ? { width: layer.textureWidth, height: layer.textureHeight } : null,
+      eyesFor: (xrFrame, inputs) => eyesFor(p, xrFrame, inputs),
+      outputSize: () => (p.space ? { width: p.layer.textureWidth, height: p.layer.textureHeight } : null),
     },
-    clear: (xrFrame) => {
-      if (!presenting || referenceSpace === null) return;
-      const pose = xrFrame.getViewerPose(referenceSpace);
-      const views = pose ? pose.views : [];
-      const encoder = deps.device.createCommandEncoder({ label: 'xr-loading' });
-      for (const view of views) clearEye(view, encoder);
-      deps.device.queue.submit([encoder.finish()]);
-    },
+    clear: (xrFrame) => clearEyes(p, xrFrame),
     dispose: () => {
       deps.session.removeEventListener('end', onSessionEnd);
-      hud.dispose();
-      layer.destroy();
+      p.hud.dispose();
+      p.layer.destroy();
       if (activeFinish === finish) activeFinish = null;
     },
   };
-
-  activeFinish = finish;
-  return presentation;
 };

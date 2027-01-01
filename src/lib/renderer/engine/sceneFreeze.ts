@@ -19,6 +19,8 @@ export interface SceneFreeze {
   time: number;
   /** Where along the route the boat sits, 0 at the start and 1 at the finish. */
   progress: number;
+  /** Put the coach launch at its station, the megaphone up, for a picture of it. */
+  coach?: boolean;
 }
 
 /** Whatever object carries the hook — `window` in the app, a literal in a test. */
@@ -45,10 +47,10 @@ export const readSceneFreeze = (
   const raw = host?.__ROWER3D_FREEZE;
   if (!raw || typeof raw !== 'object') return null;
 
-  const { time, progress } = raw as Partial<SceneFreeze>;
+  const { time, progress, coach } = raw as Partial<SceneFreeze>;
   if (!isFiniteNumber(time) || !isFiniteNumber(progress)) return null;
 
-  return { time: Math.max(0, time), progress: clamp(progress, 0, 1) };
+  return { time: Math.max(0, time), progress: clamp(progress, 0, 1), ...(coach === true ? { coach } : {}) };
 };
 
 /** The second the scene should animate at. */

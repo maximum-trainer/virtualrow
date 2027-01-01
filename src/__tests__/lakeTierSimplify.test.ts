@@ -45,7 +45,7 @@ const shoreDistance = (point: Coordinate, lakes: LakePolygon[]) => {
 
 describe('#493 Phase 4 lake outline detail per tier (FR9)', () => {
   it('caps each tier at the vertex count the issue sets', () => {
-    expect(LAKE_VERTEX_CAP).toEqual({ basic: 256, low: 512, medium: 512, high: 1024, 'extra-high': 2048 });
+    expect(LAKE_VERTEX_CAP).toEqual({ basic: 256, low: 512, medium: 512, high: 1024, 'extra-high': 2048, ultra: 4096 });
   });
 
   it.each(ALL_PERFORMANCE_MODES)('keeps the %s tier inside its cap', (mode) => {

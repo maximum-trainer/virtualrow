@@ -137,6 +137,15 @@ describe('shoreDetection — samples on land (D21)', () => {
     expect(detection.samples[0]!.driftMeters).toBeCloseTo(10, 0);
   });
 
+  it('measures a drifted sample\'s shores from the route line, not as open water', () => {
+    // 10 m west of the west bank, heading north: the 60 m channel is to the right.
+    const drifting = [at(-25, 0), at(-25, 1000)];
+    const detection = detectRoute(drifting, buildWaterMask([narrow]), { landToleranceMeters: 15 });
+    const [first] = detection.samples;
+    expect(first!.rightShoreMeters).toBeCloseTo(70, 0);
+    expect(first!.leftShoreMeters).toBe(0);
+  });
+
   it('counts a sample past the tolerance as land, with no shore distances', () => {
     const ashore = [at(-60, 0), at(-60, 1000)];
     const detection = detectRoute(ashore, buildWaterMask([narrow]), { landToleranceMeters: 15 });

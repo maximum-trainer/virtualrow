@@ -2,6 +2,30 @@
 
 // Minimal PM5 wrapper (extracted and adapted from ergarcade/pm5-base/js/pm5.js)
 // This file is included as a vendor copy to provide PM5 parsing and event dispatching.
+//
+// Original licence (https://github.com/ergarcade/pm5-base/blob/master/LICENSE):
+//
+// MIT License
+//
+// Copyright (c) 2019 ergarcade
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
 class EventTargetPoly {
   constructor() {
@@ -63,6 +87,21 @@ const characteristics = {
     forceCurve: { id: 'ce06003d-43e5-11e4-916c-0800200c9a66', service: services.rowing },
     // #1109 FR1 — force against handle travel, sent by 2026 firmware after 0x003D.
     forceCurveDistance: { id: 'ce060043-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    // #1714 FR1 — the PM5's own split/interval and end-of-workout records.
+    // Sent once per split (0x0037 + 0x0038) and once at the end of a workout
+    // (0x003A + 0x003C), never on a timer.
+    splitData: { id: 'ce060037-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    additionalSplitData: { id: 'ce060038-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    additionalWorkoutSummary: { id: 'ce06003a-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    additionalWorkoutSummary2: { id: 'ce06003c-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+  },
+  // #1714 FR10 — the PM5's Device Information service (read-only strings).
+  informationService: {
+    modelNumber: { id: 'ce060011-43e5-11e4-916c-0800200c9a66', service: services.information },
+    serialNumber: { id: 'ce060012-43e5-11e4-916c-0800200c9a66', service: services.information },
+    hardwareRevision: { id: 'ce060013-43e5-11e4-916c-0800200c9a66', service: services.information },
+    firmwareRevision: { id: 'ce060014-43e5-11e4-916c-0800200c9a66', service: services.information },
+    manufacturerName: { id: 'ce060015-43e5-11e4-916c-0800200c9a66', service: services.information },
   },
 };
 
@@ -85,8 +124,9 @@ class PM5 {
     this.server = null;
   }
 
-  doConnect() {
-    return this.connect()
+  // #1627 FR5 — an optional, already-permitted device skips the picker.
+  doConnect(device) {
+    return this.connect(device)
       .then(() => {
         if (this.cb_connecting) this.cb_connecting();
         return this.addEventListener('multiplexed-information', this.cb_message || (() => {}));
@@ -127,6 +167,14 @@ class PM5 {
         return this._addForceCurve();
       case 'force-curve-distance':
         return this._addForceCurveDistance();
+      case 'split-data':
+        return this._setupCharacteristicValueListener(characteristics.rowingService.splitData, this._cbSplitData);
+      case 'additional-split-data':
+        return this._setupCharacteristicValueListener(characteristics.rowingService.additionalSplitData, this._cbAdditionalSplitData);
+      case 'additional-workout-summary':
+        return this._setupCharacteristicValueListener(characteristics.rowingService.additionalWorkoutSummary, this._cbAdditionalWorkoutSummary);
+      case 'additional-workout-summary2':
+        return this._setupCharacteristicValueListener(characteristics.rowingService.additionalWorkoutSummary2, this._cbAdditionalWorkoutSummary2);
       default:
         return Promise.resolve();
     }
@@ -154,18 +202,28 @@ class PM5 {
         return this._removeForceCurve();
       case 'force-curve-distance':
         return this._removeForceCurveDistance();
+      case 'split-data':
+        return this._teardownCharacteristicValueListener(characteristics.rowingService.splitData, this._cbSplitData);
+      case 'additional-split-data':
+        return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalSplitData, this._cbAdditionalSplitData);
+      case 'additional-workout-summary':
+        return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalWorkoutSummary, this._cbAdditionalWorkoutSummary);
+      case 'additional-workout-summary2':
+        return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalWorkoutSummary2, this._cbAdditionalWorkoutSummary2);
       default:
         return Promise.resolve();
     }
   }
 
-  connect() {
+  connect(knownDevice) {
     if (!navigator.bluetooth) return Promise.reject('Bluetooth not available');
-    return navigator.bluetooth
-      .requestDevice({
-        filters: [{ services: [services.discovery.id] }],
-        optionalServices: [services.information.id, services.control.id, services.rowing.id],
-      })
+    const chosen = knownDevice
+      ? Promise.resolve(knownDevice)
+      : navigator.bluetooth.requestDevice({
+          filters: [{ services: [services.discovery.id] }],
+          optionalServices: [services.information.id, services.control.id, services.rowing.id],
+        });
+    return chosen
       .then((device) => {
         this.device = device;
         this.device.addEventListener('gattserverdisconnected', () => {
@@ -279,15 +337,31 @@ class PM5 {
   _extractGeneralStatus(e, multiplexed = false) {
     const v = new Uint8Array(e.target.value.buffer);
     const o = multiplexed ? 1 : 0;
+    // #1714 FR1 — every byte of the 19-byte frame (Concept2 PM5 Bluetooth
+    // Smart Interface Definition, 0x0031):
+    //   0-2 elapsed time (0.01 s)   3-5 distance (0.1 m)   6 workout type
+    //   7 interval type             8 workout state        9 rowing state
+    //   10 stroke state             11-13 total work distance (1 m)
+    //   14-16 workout duration (0.01 s if time, else 1 m / 1 cal)
+    //   17 workout duration type    18 drag factor
+    // Checked against a real PM5 capture (#1124 fixture): byte 18 reads 0
+    // before the first stroke and 85-102 while rowing; total work distance
+    // steps up by each finished interval.
     const data = {
       elapsedTime: (v[o + 0] + (v[o + 1] << 8) + (v[o + 2] << 16)) * 0.01,
       distance: (v[o + 3] + (v[o + 4] << 8) + (v[o + 5] << 16)) * 0.1,
+      workoutType: v[o + 6],
       // Concept2 BT spec: byte 7 interval type (2 = rest), byte 8 workout
       // state (3 = interval rest). On an interval workout elapsed time and
       // distance are per interval and keep counting into the rest (#1124).
       intervalType: v[o + 7],
       workoutState: v[o + 8],
+      rowingState: v[o + 9],
       strokeState: v[o + 10],
+      totalWorkDistance: v[o + 11] + (v[o + 12] << 8) + (v[o + 13] << 16),
+      workoutDuration: v[o + 14] + (v[o + 15] << 8) + (v[o + 16] << 16),
+      workoutDurationType: v[o + 17],
+      strokeDragFactor: v[o + 18],
     };
     return data;
   }
@@ -307,6 +381,11 @@ class PM5 {
       heartRate: v[o + 6],
       currentPace: (v[o + 7] + (v[o + 8] << 8)) * 0.01,
       averagePace: (v[o + 9] + (v[o + 10] << 8)) * 0.01,
+      // #1714 FR1 — bytes 11-16. Real capture: rest distance counts up 1-16 m
+      // through a 60 s rest and rest time counts down from 6000 (0.01 s).
+      restDistance: v[o + 11] + (v[o + 12] << 8),
+      restTime: (v[o + 13] + (v[o + 14] << 8) + (v[o + 15] << 16)) * 0.01,
+      ergMachineType: v[o + 16],
     };
     return r;
   }
@@ -341,7 +420,9 @@ class PM5 {
     };
     if (multiplexed) {
       r.workPerStroke = v[o + 15] + (v[o + 16] << 8);
-    } else {
+    } else if (v.length >= 18) {
+      // Not in the Concept2 spec's 15-byte frame (a real PM5 sends 15 bytes,
+      // #1714); kept for the 18-byte frame ergarcade/pm5-base describes.
       r.projectedWorkOther = v[o + 15] + (v[o + 16] << 8) + (v[o + 17] << 16);
     }
     return r;
@@ -405,9 +486,10 @@ class PM5 {
    *   6-7   total calories       (cal)
    *   8-9   split/interval pace  (0.01 s)
    *   10-11 split/interval power (W)
-   *   12-13 split/interval cals  (cal)
-   *   14    last split time
-   *   15-17 last split distance
+   *   12-13 split/interval cals  (cal/h)
+   *   14-16 last split time      (0.01 s — the spec says 0.1 s; a real
+   *                               capture reads 15032 for a 2:30.3 500 m)
+   *   17-19 last split distance  (1 m)
    */
   _extractAdditionalStatus2(e, multiplexed = false) {
     const v = new Uint8Array(e.target.value.buffer);
@@ -420,6 +502,8 @@ class PM5 {
       splitIntervalAvgPace: (v[o + 8] + (v[o + 9] << 8)) * 0.01,
       splitIntervalAvgPower: v[o + 10] + (v[o + 11] << 8),
       splitIntervalAvgCalories: v[o + 12] + (v[o + 13] << 8),
+      lastSplitTime: (v[o + 14] + (v[o + 15] << 8) + (v[o + 16] << 16)) * 0.01,
+      lastSplitDistance: v[o + 17] + (v[o + 18] << 8) + (v[o + 19] << 16),
     };
   }
 
@@ -454,10 +538,12 @@ class PM5 {
    *   17    workout type           (uint8)
    *   18-19 average pace           (0.1 s per 500 m, uint16)
    *
-   * Only the fields the app reads are returned so the shape stays small; add
-   * more here when they are wired through `handlePM5Message`. Drag factor
-   * comes out as a raw uint8 — a typical PM5 reports values between about 90
-   * and 220, and both FIT and intervals.icu treat it as unitless.
+   * Every byte is returned (#1714 FR1). Drag factor comes out as a raw
+   * uint8 — a typical PM5 reports values between about 90 and 220, and both
+   * FIT and intervals.icu treat it as unitless. Elapsed time and distance are
+   * the workout's WORK totals (a real 2x500 m + 230 m capture reads 351.70 s
+   * and 1230.0 m). The PM5 sends this frame again about a minute after the
+   * row with the recovery heart rate filled in.
    */
   _extractEndOfWorkoutSummary(e, multiplexed = false) {
     const v = new Uint8Array(e.target.value.buffer);
@@ -473,7 +559,131 @@ class PM5 {
       dragFactor: v[o + 15],
       recoveryHeartRate: v[o + 16],
       workoutType: v[o + 17],
+      logEntryDate: v[o + 0] + (v[o + 1] << 8),
+      logEntryTime: v[o + 2] + (v[o + 3] << 8),
+      summaryAveragePace: (v[o + 18] + (v[o + 19] << 8)) * 0.1,
     };
+  }
+
+  /**
+   * Split/Interval Data (0x0037, #1714 FR1). Sent once when a split or
+   * interval ends, about the one that ended. 18 bytes little-endian:
+   *   0-2   elapsed time            (0.01 s)
+   *   3-5   distance                (0.1 m)
+   *   6-8   split/interval time     (0.1 s)
+   *   9-11  split/interval distance (1 m)
+   *   12-13 interval rest time      (1 s)
+   *   14-15 interval rest distance  (1 m)
+   *   16    split/interval type
+   *   17    split/interval number   (counts from 1)
+   */
+  _extractSplitData(e) {
+    const v = new Uint8Array(e.target.value.buffer);
+    return {
+      elapsedTime: (v[0] + (v[1] << 8) + (v[2] << 16)) * 0.01,
+      distance: (v[3] + (v[4] << 8) + (v[5] << 16)) * 0.1,
+      splitTime: (v[6] + (v[7] << 8) + (v[8] << 16)) * 0.1,
+      splitDistance: v[9] + (v[10] << 8) + (v[11] << 16),
+      splitRestTime: v[12] + (v[13] << 8),
+      splitRestDistance: v[14] + (v[15] << 8),
+      splitType: v[16],
+      splitNumber: v[17],
+    };
+  }
+
+  _cbSplitData(monitor, e) {
+    monitor.eventTarget.dispatchEvent({ type: 'split-data', source: monitor, raw: e.target.value, data: monitor._extractSplitData(e) });
+  }
+
+  /**
+   * Additional Split/Interval Data (0x0038, #1714 FR1). Sent with 0x0037.
+   * 19 bytes little-endian:
+   *   0-2   elapsed time             (0.01 s)
+   *   3     split avg stroke rate    (spm)
+   *   4     split work heart rate    (bpm)
+   *   5     split rest heart rate    (bpm)
+   *   6-7   split avg pace           (0.1 s / 500 m)
+   *   8-9   split total calories     (cal)
+   *   10-11 split avg calories       (cal/h)
+   *   12-13 split speed              (0.001 m/s)
+   *   14-15 split power              (W)
+   *   16    split avg drag factor
+   *   17    split/interval number
+   *   18    erg machine type
+   */
+  _extractAdditionalSplitData(e) {
+    const v = new Uint8Array(e.target.value.buffer);
+    return {
+      elapsedTime: (v[0] + (v[1] << 8) + (v[2] << 16)) * 0.01,
+      splitAvgStrokeRate: v[3],
+      splitWorkHeartRate: v[4],
+      splitRestHeartRate: v[5],
+      splitAvgPace: (v[6] + (v[7] << 8)) * 0.1,
+      splitTotalCalories: v[8] + (v[9] << 8),
+      splitAvgCaloriesPerHour: v[10] + (v[11] << 8),
+      splitSpeed: (v[12] + (v[13] << 8)) * 0.001,
+      splitPower: v[14] + (v[15] << 8),
+      splitDragFactor: v[16],
+      splitNumber: v[17],
+      ergMachineType: v[18],
+    };
+  }
+
+  _cbAdditionalSplitData(monitor, e) {
+    monitor.eventTarget.dispatchEvent({ type: 'additional-split-data', source: monitor, raw: e.target.value, data: monitor._extractAdditionalSplitData(e) });
+  }
+
+  /**
+   * Additional End of Workout Summary (0x003A, #1714 FR1). 19 bytes:
+   *   0-1   log entry date   2-3 log entry time
+   *   4     split/interval type
+   *   5-6   split/interval size (m or s)
+   *   7     split/interval count
+   *   8-9   total calories   (cal)
+   *   10-11 watts            (W, workout average)
+   *   12-14 total rest distance (1 m)
+   *   15-16 interval rest time  (1 s)
+   *   17-18 average calories (cal/h)
+   */
+  _extractAdditionalWorkoutSummary(e) {
+    const v = new Uint8Array(e.target.value.buffer);
+    return {
+      logEntryDate: v[0] + (v[1] << 8),
+      logEntryTime: v[2] + (v[3] << 8),
+      summarySplitType: v[4],
+      summarySplitSize: v[5] + (v[6] << 8),
+      summarySplitCount: v[7],
+      summaryTotalCalories: v[8] + (v[9] << 8),
+      summaryWatts: v[10] + (v[11] << 8),
+      summaryTotalRestDistance: v[12] + (v[13] << 8) + (v[14] << 16),
+      summaryIntervalRestTime: v[15] + (v[16] << 8),
+      summaryAverageCaloriesPerHour: v[17] + (v[18] << 8),
+    };
+  }
+
+  _cbAdditionalWorkoutSummary(monitor, e) {
+    monitor.eventTarget.dispatchEvent({ type: 'additional-workout-summary', source: monitor, raw: e.target.value, data: monitor._extractAdditionalWorkoutSummary(e) });
+  }
+
+  /**
+   * Additional End of Workout Summary 2 (0x003C, #1714 FR1). 10 bytes:
+   *   0-1 log entry date   2-3 log entry time   4-5 average pace (0.1 s)
+   *   6 game id / workout verified   7-8 game score   9 erg machine type
+   */
+  _extractAdditionalWorkoutSummary2(e) {
+    const v = new Uint8Array(e.target.value.buffer);
+    return {
+      logEntryDate: v[0] + (v[1] << 8),
+      logEntryTime: v[2] + (v[3] << 8),
+      summaryAveragePace: (v[4] + (v[5] << 8)) * 0.1,
+      gameId: v[6],
+      gameScore: v[7] + (v[8] << 8),
+      ergMachineType: v[9],
+    };
+  }
+
+  _cbAdditionalWorkoutSummary2(monitor, e) {
+    monitor.eventTarget.dispatchEvent({ type: 'additional-workout-summary2', source: monitor, raw: e.target.value, data: monitor._extractAdditionalWorkoutSummary2(e) });
   }
 
   _cbEndOfWorkoutSummary(monitor, e, multiplexed = false) {
@@ -502,6 +712,28 @@ class PM5 {
     const v = e.target.value;
     const data = { forceCurveDistancePacket: new Uint8Array(v.buffer, v.byteOffset, v.byteLength) };
     monitor.eventTarget.dispatchEvent({ type: 'force-curve-distance', source: monitor, raw: v, data });
+  }
+
+  /**
+   * #1714 FR10 — read the PM5's Device Information service. Every string is
+   * optional: a characteristic the monitor lacks, or a read that fails,
+   * leaves its key out. Never rejects.
+   */
+  readDeviceInformation() {
+    const info = characteristics.informationService;
+    const decoder = new TextDecoder();
+    const read = (key, characteristic) =>
+      this._getCharacteristic(characteristic)
+        .then((c) => c.readValue())
+        .then((value) => [key, decoder.decode(value).replace(/\0+$/, '').trim()])
+        .catch(() => [key, '']);
+    return Promise.all([
+      read('modelNumber', info.modelNumber),
+      read('serialNumber', info.serialNumber),
+      read('hardwareRevision', info.hardwareRevision),
+      read('firmwareRevision', info.firmwareRevision),
+      read('manufacturerName', info.manufacturerName),
+    ]).then((pairs) => Object.fromEntries(pairs.filter(([, value]) => value !== '')));
   }
 
   // Expose a helper to write to the control transmit characteristic

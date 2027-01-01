@@ -140,6 +140,19 @@ export class DriveFractionSmoother {
 }
 
 /**
+ * `puppet-rower` — the same contract as {@link warpPhase} with gentler easing.
+ * The oar's cosine already eases both ends of the stroke; warping it again by a
+ * cube left the crew creeping at the catch for the last 40% of the recovery.
+ * Hands still leave quickly and the slide still slows into the catch.
+ */
+export const warpPuppetPhase = (phase: number, driveFraction: number): number => {
+  const df = clampDriveFraction(driveFraction);
+  const p = phase - Math.floor(phase);
+  if (p < df) return 0.5 * Math.pow(p / df, 1.2);
+  return 0.5 + 0.5 * (1 - Math.pow(1 - (p - df) / (1 - df), 1.25));
+};
+
+/**
  * Warp `phase` ∈ [0, 1) so the drive occupies [0, driveFraction) with
  * easeInQuad and the recovery occupies [driveFraction, 1) with
  * easeOutCubic. Both sub-phases map to the conventional [0, 0.5) / [0.5, 1)

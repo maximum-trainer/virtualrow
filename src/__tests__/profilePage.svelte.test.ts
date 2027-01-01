@@ -7,13 +7,48 @@ import { AuthStore } from '../lib/ui/auth.svelte';
 import { CrewPreferenceStore, CREW_PREFERENCE_STORAGE_KEY } from '../lib/ui/useCrewPreference.svelte';
 import { RowerAppearanceStore } from '../lib/ui/useRowerAppearance.svelte';
 import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/adapters/rowerAppearanceService';
+import { ALL_PERFORMANCE_MODES } from '../lib/domain/performanceTier';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../lib/scene/graphicsFeatures';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
 import type { C2AuthService, C2User } from '../lib/adapters/c2AuthService';
-import { C2PushPreferenceStore, C2_PUSH_ENABLED_KEY } from '../lib/adapters/c2PushPreferenceStore';
 import { Effect } from 'effect';
 import type { StravaAuthService, StravaUser } from '../lib/adapters/stravaAuthService';
-import { StravaPushPreferenceStore, STRAVA_PUSH_ENABLED_KEY } from '../lib/adapters/stravaPushPreferenceStore';
+import type { PartnerPushPreference } from '../lib/adapters/partnerLinkStore';
+
+/** A push setting held in memory, as the partner store's facade presents it. */
+function memoryPref(initial = false): PartnerPushPreference & { listeners: Set<(v: boolean) => void> } {
+  let value = initial;
+  const listeners = new Set<(v: boolean) => void>();
+  return {
+    listeners,
+    isEnabled: () => value,
+    setEnabled: (next) => {
+      value = next;
+      for (const l of listeners) l(next);
+    },
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+}
+
+/** The partner store's change feed, driven by the test. */
+function linksFeed() {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    changed: () => {
+      for (const l of listeners) l();
+    },
+  };
+}
 
 function stubStrava(user: StravaUser | null = null, overrides: Partial<StravaAuthService> = {}): StravaAuthService {
   return {
@@ -58,10 +93,9 @@ function stubAuth(user: AuthUser | null = null, startLogin = vi.fn(async () => {
 }
 
 beforeEach(() => {
+  localStorage.removeItem(GRAPHICS_FEATURES_STORAGE_KEY);
   localStorage.removeItem(CREW_PREFERENCE_STORAGE_KEY);
   localStorage.removeItem(ROWER_APPEARANCE_STORAGE_KEY);
-  localStorage.removeItem(C2_PUSH_ENABLED_KEY);
-  localStorage.removeItem(STRAVA_PUSH_ENABLED_KEY);
 });
 
 // #777: the profile page hosts linked accounts, the moved appearance picker and
@@ -100,100 +134,129 @@ describe('ProfilePage.svelte', () => {
     expect(container.querySelector('.profile-page__back')?.getAttribute('href')).toBe('/');
   });
 
-  it('hosts the rower appearance picker, Male / Female / Auto included', () => {
+  it('hosts the rower appearance picker, Neutral / Female / Male included', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
     const section = container.querySelector('[data-testid="profile-section-rower-appearance"]');
     expect(section?.querySelector('[data-testid="rower-appearance"]')).not.toBeNull();
-    expect(section?.querySelector('[aria-label="Rower appearance"][role="radiogroup"]')).not.toBeNull();
+    const builds = section?.querySelectorAll('[aria-label="Build"][role="radiogroup"] [role="radio"]');
+    expect(Array.from(builds ?? []).map((el) => el.textContent?.trim())).toEqual(['Neutral', 'Female', 'Male']);
   });
 
-  it('persists a crew and an appearance change through the shared stores', async () => {
-    const crew = new CrewPreferenceStore();
-    const rowerAppearance = new RowerAppearanceStore();
-    const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
-      crew,
-      rowerAppearance,
-    });
+  it('offers the crew the next row draws: the puppets at every quality, the first crews with them switched off', () => {
+    const labels = (mode: string): (string | undefined)[] => {
+      vi.stubGlobal('__VIRTUALROW_PERFORMANCE_MODE', mode);
+      const { container, unmount } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
+      const radios = Array.from(container.querySelectorAll('[role="radio"]')).map((el) => el.textContent?.trim());
+      unmount();
+      return radios;
+    };
+    for (const mode of ALL_PERFORMANCE_MODES) {
+      expect(labels(mode), mode).toEqual(expect.arrayContaining(['Puppet', 'Human', 'Neutral', 'Female', 'Male']));
+    }
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-puppet-rower');
+    expect(labels('medium')).toEqual(expect.arrayContaining(['Auto', 'Female', 'Male']));
+    expect(labels('medium')).not.toContain('Neutral');
+    vi.unstubAllGlobals();
+  });
 
+  it('persists a build and a colour through the shared store', async () => {
+    const rowerAppearance = new RowerAppearanceStore();
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), rowerAppearance });
+    const stored = (): unknown => JSON.parse(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY) ?? 'null');
+
+    const female = Array.from(container.querySelectorAll<HTMLElement>('[role="radio"]')).find(
+      (el) => el.textContent?.trim() === 'Female',
+    );
+    await fireEvent.click(female!);
+    expect(rowerAppearance.appearance.figure).toBe('female');
+
+    const swatch = container.querySelector<HTMLElement>(
+      '.rower-appearance-swatches[aria-label="Top colour"] [role="radio"]:not(.is-selected)',
+    );
+    await fireEvent.click(swatch!);
+    expect(rowerAppearance.appearance.top).not.toBe('navy');
+    expect(stored()).toMatchObject({ figure: 'female', top: rowerAppearance.appearance.top });
+  });
+
+  it('persists a first crew, where those row', async () => {
+    localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, '-puppet-rower');
+    const crew = new CrewPreferenceStore();
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), crew });
     const female = Array.from(container.querySelectorAll<HTMLElement>('[role="radio"]')).find(
       (el) => el.textContent?.includes('Female'),
     );
     await fireEvent.click(female!);
     expect(crew.preference).toBe('female');
     expect(localStorage.getItem(CREW_PREFERENCE_STORAGE_KEY)).toBe('female');
-
-    const swatch = container.querySelector<HTMLElement>(
-      '.rower-appearance-swatches[aria-label="Top"] [role="radio"]:not(.is-selected)',
-    );
-    await fireEvent.click(swatch!);
-    expect(rowerAppearance.appearance.top).not.toBe('navy');
-    expect(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY)).toContain(
-      rowerAppearance.appearance.top,
-    );
   });
 
-  it('offers a guest the intervals.icu connect, which starts the sign-in', async () => {
-    const startLogin = vi.fn(async () => {});
+  // #1707 AC8 — intervals.icu is the sign-in itself (the header), not a linked account.
+  it('lists only Strava and Concept2 under Linked accounts', () => {
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
+      store: new AuthStore(stubAuth(USER)),
+      c2Service: stubC2(),
+      stravaService: stubStrava(),
     });
-
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]');
-    expect(row?.textContent).toContain('Sign in to save your rows');
-    const connect = row?.querySelector<HTMLButtonElement>('.linked-account__action--primary');
-    expect(connect?.textContent).toContain('Connect intervals.icu');
-    await fireEvent.click(connect!);
-    expect(startLogin).toHaveBeenCalledTimes(1);
+    const rows = [...container.querySelectorAll('[data-testid="profile-section-linked-accounts"] [data-testid^="linked-account-"]')];
+    expect(rows.map((r) => r.getAttribute('data-testid')).sort()).toEqual(['linked-account-concept2', 'linked-account-strava']);
+    expect(container.querySelector('[data-testid="linked-account-intervals-icu"]')).toBeNull();
+    expect(container.querySelector('[data-testid="profile-section-linked-accounts"]')!.textContent).not.toContain('intervals.icu');
   });
 
-  it('reports a failed connect next to the row', async () => {
-    const startLogin = vi.fn(async () => {
-      throw new Error('popup blocked');
+  // #1707 AC1 — signed out, neither partner can be linked, and none shows as linked.
+  it('signed out, both rows are not connected, with a disabled Connect and a sign-in hint', () => {
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      // Even a service that still reports a user is not shown signed out.
+      c2Service: stubC2({ id: '42', username: 'rower1' }),
+      stravaService: stubStrava({ id: '9', name: 'Ada Row' }),
     });
-    const { container, findByRole } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
-    });
-    await fireEvent.click(container.querySelector('.linked-account__action--primary')!);
-    expect((await findByRole('alert')).textContent).toContain('popup blocked');
+    const c2 = container.querySelector('[data-testid="linked-account-concept2"]')!;
+    const strava = container.querySelector('[data-testid="linked-account-strava"]')!;
+    expect(c2.textContent).toContain('Sign in first, then link Concept2.');
+    expect(strava.textContent).toContain('Sign in first, then link Strava.');
+    for (const row of [c2, strava]) {
+      expect(row.textContent).not.toContain('Connected as');
+      const button = row.querySelector<HTMLButtonElement>('button')!;
+      expect(button.textContent).toMatch(/Connect/);
+      expect(button.disabled).toBe(true);
+    }
+    expect(container.textContent).not.toContain('rower1');
+    expect(container.textContent).not.toContain('Ada Row');
   });
 
-  it('falls back to a generic message for a non-Error rejection', async () => {
-    const startLogin = vi.fn(() => Promise.reject('nope'));
-    const { container, findByRole } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null, startLogin)),
+  it('follows the partner store: a sign-out reset clears the rows, a restore fills them (AC2, AC3)', async () => {
+    let c2User: C2User | null = { id: '42', username: 'rower1' };
+    let stravaUser: StravaUser | null = { id: '9', name: 'Ada Row' };
+    const links = linksFeed();
+    const { container, findByText } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      c2Service: stubC2(null, { getUser: vi.fn(() => c2User) }),
+      stravaService: stubStrava(null, { getUser: vi.fn(() => stravaUser) }),
+      links,
     });
-    await fireEvent.click(container.querySelector('.linked-account__action--primary')!);
-    expect((await findByRole('alert')).textContent).toContain('Login failed');
+    await findByText('Connected as rower1');
+    c2User = null;
+    stravaUser = null;
+    links.changed();
+    await vi.waitFor(() => expect(container.textContent).not.toContain('Connected as'));
+    stravaUser = { id: '9', name: 'Ada Row' };
+    links.changed();
+    await findByText('Connected as Ada Row');
   });
 
-  it('shows a signed-in athlete as connected, and disconnects', async () => {
-    const service = stubAuth(USER);
-    const store = new AuthStore(service);
-    const { container } = render(ProfilePageHarness, { store });
-
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]')!;
-    expect(row.textContent).toContain('Connected as Dana Rower');
-    const disconnect = row.querySelector<HTMLButtonElement>('.linked-account__action')!;
-    expect(disconnect.textContent).toContain('Disconnect');
-    await fireEvent.click(disconnect);
-    expect(service.logout).toHaveBeenCalledTimes(1);
-    expect(store.user).toBeNull();
-  });
-
-  it('shows the sign-in in progress without an action', () => {
-    const store = new AuthStore(stubAuth(null));
-    store.isLoading = true;
-    const { container } = render(ProfilePageHarness, { store });
-    const row = container.querySelector('[data-testid="linked-account-intervals-icu"]')!;
-    expect(row.textContent).toContain('Signing in…');
-    expect(row.querySelector('.linked-account__action')).toBeNull();
+  it('does not itself restore links from D1: the session does (AC3)', () => {
+    const c2 = stubC2();
+    const strava = stubStrava();
+    render(ProfilePageHarness, { store: new AuthStore(stubAuth(USER)), c2Service: c2, stravaService: strava });
+    expect(c2.hydrateFromStore).not.toHaveBeenCalled();
+    expect(strava.hydrateFromStore).not.toHaveBeenCalled();
   });
 
   it('offers an unlinked Concept2 row that starts the OAuth flow', async () => {
     const service = stubC2(null);
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
@@ -205,13 +268,13 @@ describe('ProfilePage.svelte', () => {
   });
 
   it('shows a linked Concept2 account with a Disconnect that clears it', async () => {
-    const service = stubC2({ id: '42', username: 'danwo' });
+    const service = stubC2({ id: '42', username: 'rower1' });
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
-    expect(row.textContent).toContain('Connected as danwo');
+    expect(row.textContent).toContain('Connected as rower1');
     const disconnect = row.querySelector<HTMLButtonElement>('.linked-account__action')!;
     expect(disconnect.textContent).toContain('Disconnect');
     await fireEvent.click(disconnect);
@@ -219,9 +282,9 @@ describe('ProfilePage.svelte', () => {
   });
 
   it('keeps the Concept2-push toggle disabled while no account is linked', () => {
-    const pref = new C2PushPreferenceStore();
+    const pref = memoryPref();
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: stubC2(null),
       c2Pref: pref,
     });
@@ -233,9 +296,9 @@ describe('ProfilePage.svelte', () => {
   });
 
   it('enables the Concept2-push toggle for a linked account and flips the preference on tick (D5(a))', async () => {
-    const pref = new C2PushPreferenceStore();
+    const pref = memoryPref();
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: stubC2({ id: '1', username: 'u' }),
       c2Pref: pref,
     });
@@ -248,10 +311,21 @@ describe('ProfilePage.svelte', () => {
     expect(pref.isEnabled()).toBe(true);
   });
 
+  it('describes the Concept2 push as automatic, not tied to a Save button (2026-12-30)', () => {
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      c2Service: stubC2({ id: '1', username: 'u' }),
+      c2Pref: memoryPref(),
+    });
+    const label = container.querySelector('[data-testid="profile-preference-c2-push"]')!.textContent ?? '';
+    expect(label).toContain('Post every finished row to Concept2 Logbook automatically.');
+    expect(label).not.toMatch(/when I save/i);
+  });
+
   it('disables the Concept2 button when the Worker feature is not available', () => {
     const service = stubC2(null, { isEnabled: false });
     const { container } = render(ProfilePageHarness, {
-      store: new AuthStore(stubAuth(null)),
+      store: new AuthStore(stubAuth(USER)),
       c2Service: service,
     });
     const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
@@ -268,7 +342,7 @@ describe('ProfilePage.svelte', () => {
   it('asks a guest to sign in before linking Strava', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), stravaService: stubStrava() });
     const row = container.querySelector('[data-testid="linked-account-strava"]')!;
-    expect(row.textContent).toContain('Sign in with intervals.icu first');
+    expect(row.textContent).toContain('Sign in first, then link Strava.');
     expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
@@ -282,21 +356,21 @@ describe('ProfilePage.svelte', () => {
     expect(strava.startLogin).toHaveBeenCalledTimes(1);
   });
 
-  it('recovers a link made on another device and pulls the setting', async () => {
-    const strava = stubStrava(null, { hydrateFromStore: vi.fn(() => Effect.succeed({ id: '9', name: 'Ada Row' })) });
-    const sync = vi.fn(async () => undefined);
-    const { container, findByText } = render(ProfilePageHarness, {
+  it('a setting changed on another device shows as soon as the store has it (AC4)', async () => {
+    const pref = memoryPref();
+    const { container } = render(ProfilePageHarness, {
       store: new AuthStore(stubAuth(USER)),
-      stravaService: strava,
-      syncStravaPref: sync,
+      stravaService: stubStrava({ id: '9', name: 'Ada Row' }),
+      stravaPref: pref,
     });
-    await findByText('Connected as Ada Row');
-    expect(container.querySelector('[data-testid="linked-account-strava"]')!.textContent).toContain('Ada Row');
-    expect(sync).toHaveBeenCalledTimes(1);
+    const toggle = container.querySelector<HTMLInputElement>('[data-testid="profile-preference-strava-push"] input')!;
+    expect(toggle.checked).toBe(false);
+    pref.setEnabled(true);
+    await vi.waitFor(() => expect(toggle.checked).toBe(true));
   });
 
   it('turns the Strava push on for a linked account, and disconnects', async () => {
-    const pref = new StravaPushPreferenceStore();
+    const pref = memoryPref();
     const strava = stubStrava({ id: '9', name: 'Ada Row' });
     const { container } = render(ProfilePageHarness, {
       store: new AuthStore(stubAuth(USER)),

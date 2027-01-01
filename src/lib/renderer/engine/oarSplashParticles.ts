@@ -14,7 +14,7 @@
  *   [0..3]   x, y, z, age
  *   [4..7]   lifetime, size, vx, vz (vy comes from the shader-side arc,
  *            `oarSplashDropHeight`, so it isn't stored)
- *   [8..11]  kind (drop / ring), seed, _pad, _pad
+ *   [8..11]  kind (drop / ring / drip / wash), seed, launch speed up (0: the default), _pad
  */
 
 import { bladeHeightMeters } from '../plan/oarBlade';
@@ -86,6 +86,10 @@ export interface OarSplashState {
   /** #1165: seconds accumulated towards the next recovery drip emission.
    *  One counter covers both blades — they emit together. */
   dripAccumSec: number;
+  /** `oar-water` — seconds towards the next patch of wash off the working blades. */
+  washAccumSec: number;
+  /** `oar-water` — where the spoons were last frame, so a slow frame lays its wash along their path. */
+  readonly lastTips: OarDripTips;
   /**
    * #1146 FR5 — the water state's spray multiplier on drops per burst. 1 is
    * Flat (today's spray); chop throws more water off the blades.
@@ -104,6 +108,8 @@ export const createOarSplashState = (
   lastPhase: 0,
   spawnCount: 0,
   dripAccumSec: 0,
+  washAccumSec: 0,
+  lastTips: { portX: 0, portZ: 0, stbdX: 0, stbdZ: 0 },
   sprayScale: 1,
 });
 
@@ -131,19 +137,21 @@ const spawnOne = (
   size: number,
   vx: number,
   vz: number,
+  lifetime = state.lifetimeSec,
+  up = 0,
 ): void => {
   const base = state.cursor * OAR_SPLASH_FLOATS_PER_PARTICLE;
   state.pool[base + 0] = x;
   state.pool[base + 1] = y;
   state.pool[base + 2] = z;
   state.pool[base + 3] = 0;
-  state.pool[base + 4] = state.lifetimeSec;
+  state.pool[base + 4] = lifetime;
   state.pool[base + 5] = size;
   state.pool[base + 6] = vx;
   state.pool[base + 7] = vz;
   state.pool[base + 8] = kind;
   state.pool[base + 9] = (state.spawnCount * 0.618034) % 1;
-  state.pool[base + 10] = 0;
+  state.pool[base + 10] = up;
   state.pool[base + 11] = 0;
   state.cursor = (state.cursor + 1) % state.size;
   state.spawnCount += 1;
@@ -298,6 +306,7 @@ export const updateOarDrips = (
   strokeAmp: number,
   enabled: boolean,
   dt: number,
+  height = bladeHeightMeters(warpedPhase),
 ): void => {
   if (!enabled || strokeAmp <= 0 || !(dt > 0)) {
     state.dripAccumSec = 0;
@@ -310,7 +319,6 @@ export const updateOarDrips = (
     state.dripAccumSec = 0;
     return;
   }
-  const height = bladeHeightMeters(warpedPhase);
   // Only drip while the blade is actually above water — the extraction
   // ramp and the drop-in before the catch both cross through zero.
   if (height <= 0) {
@@ -363,4 +371,104 @@ export const activeOarSplashCount = (state: OarSplashState): number => {
     if (state.pool[base + 3]! < state.pool[base + 4]!) n += 1;
   }
   return n;
+};
+
+// --- `oar-water`: what the blades do to the water ----------------------------
+//
+// The first splash is four 6-14 cm blobs and a ring abeam of the hull, the same
+// at both ends of the stroke. A blade throws small drops: up and toward the bow
+// as it goes in, fewer and lower toward the stern as it comes out. In between
+// it drags a patch of broken water along behind it, which is what shows from a
+// chase camera that the oar is working at all.
+
+/** A soft flat patch of aerated water left behind the blade. */
+export const OAR_SPLASH_KIND_WASH = 3;
+export const BLADE_WASH_INTERVAL_SEC = 0.045;
+export const BLADE_WASH_LIFETIME_SEC = 0.9;
+export const BLADE_WASH_RADIUS_METRES = 0.2;
+export const BLADE_ENTRY_DROPS = 9;
+export const BLADE_EXIT_DROPS = 5;
+/** Drops of 1 to 4 cm: seen as spray, not as balls. */
+export const BLADE_DROP_MIN_SIZE_METRES = 0.012;
+export const BLADE_DROP_MAX_SIZE_METRES = 0.038;
+/** Of the drive: the wash runs once the blade is covered, and stops before it is drawn out. */
+const WASH_FROM = 0.03;
+const WASH_TO = 0.46;
+
+const throwDrops = (
+  state: OarSplashState,
+  x: number,
+  z: number,
+  out: { readonly x: number; readonly z: number },
+  along: { readonly x: number; readonly z: number },
+  count: number,
+  speed: number,
+  up: number,
+): void => {
+  const drops = Math.max(1, Math.round((count * dropsPerBurst(state.sprayScale)) / OAR_SPLASH_DROPS_PER_BLADE));
+  for (let i = 0; i < drops; i += 1) {
+    const seed = state.spawnCount * 1.7 + i * 0.37;
+    // Along the 48 cm spoon, thrown forward of it and fanning out.
+    const place = (jitter(seed) - 0.5) * 0.4;
+    const v = speed * (0.4 + 0.9 * jitter(seed + 1));
+    const fan = (jitter(seed + 2) - 0.35) * speed * 0.7;
+    const launch = up * (0.55 + 0.75 * jitter(seed + 3));
+    const size = BLADE_DROP_MIN_SIZE_METRES + jitter(seed + 4) ** 2 * (BLADE_DROP_MAX_SIZE_METRES - BLADE_DROP_MIN_SIZE_METRES);
+    // In the air until it is back at the water, and gone then.
+    const lifetime = (2 * launch) / GRAVITY_MPS2 + 0.05;
+    spawnOne(state, OAR_SPLASH_KIND_DROP, x + out.x * place, WATER_SURFACE_Y, z + out.z * place, size, along.x * v + out.x * fan, along.z * v + out.z * fan, lifetime, launch);
+  }
+};
+
+/**
+ * One frame of the blades in the water, in place of {@link updateOarSplash}:
+ * ages the pool, throws the entry and exit drops, and lays the wash.
+ * `tips` are the two spoons in the world; `warpedPhase` is the drawn stroke's.
+ */
+export const updateBladeWater = (
+  state: OarSplashState,
+  tips: Readonly<OarDripTips>,
+  boatHeadingRadians: number,
+  warpedPhase: number,
+  strokeAmp: number,
+  dt: number,
+): void => {
+  ageAll(state, dt);
+  const prev = state.lastPhase;
+  state.lastPhase = warpedPhase;
+  if (!(strokeAmp > 0)) {
+    state.washAccumSec = 0;
+    return;
+  }
+  const bow = { x: Math.sin(boatHeadingRadians), z: Math.cos(boatHeadingRadians) };
+  const stern = { x: -bow.x, z: -bow.z };
+  // Scull space +x is the rig's left, the port tip: the boat's x axis after its yaw.
+  const port = { x: bow.z, z: -bow.x };
+  const stbd = { x: -port.x, z: -port.z };
+  if (crossedBoundary(prev, warpedPhase, 0)) {
+    throwDrops(state, tips.portX, tips.portZ, port, bow, BLADE_ENTRY_DROPS, 0.9, 1.7);
+    throwDrops(state, tips.stbdX, tips.stbdZ, stbd, bow, BLADE_ENTRY_DROPS, 0.9, 1.7);
+  }
+  if (crossedBoundary(prev, warpedPhase, 0.5)) {
+    throwDrops(state, tips.portX, tips.portZ, port, stern, BLADE_EXIT_DROPS, 0.6, 1.1);
+    throwDrops(state, tips.stbdX, tips.stbdZ, stbd, stern, BLADE_EXIT_DROPS, 0.6, 1.1);
+  }
+  const from = { ...state.lastTips };
+  Object.assign(state.lastTips, tips);
+  // Only while the blade was and is in the water: the first frame has no path yet.
+  if (prev < WASH_FROM || prev > WASH_TO || warpedPhase < prev || warpedPhase > WASH_TO || !(dt > 0)) {
+    state.washAccumSec = 0;
+    return;
+  }
+  state.washAccumSec = Math.min(state.washAccumSec + dt, 0.2);
+  while (state.washAccumSec >= BLADE_WASH_INTERVAL_SEC) {
+    state.washAccumSec -= BLADE_WASH_INTERVAL_SEC;
+    const back = Math.min(1, state.washAccumSec / dt);
+    const between = (now: number, then: number): number => now + (then - now) * back;
+    for (const [x, z] of [[between(tips.portX, from.portX), between(tips.portZ, from.portZ)], [between(tips.stbdX, from.stbdX), between(tips.stbdZ, from.stbdZ)]] as const) {
+      const seed = state.spawnCount * 2.3;
+      const size = BLADE_WASH_RADIUS_METRES * (0.7 + 0.6 * jitter(seed)) * Math.min(1, 0.5 + strokeAmp / 2);
+      spawnOne(state, OAR_SPLASH_KIND_WASH, x + (jitter(seed + 1) - 0.5) * 0.14, OAR_SPLASH_RING_Y, z + (jitter(seed + 2) - 0.5) * 0.14, size, 0, 0, BLADE_WASH_LIFETIME_SEC);
+    }
+  }
 };

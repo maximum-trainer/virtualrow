@@ -10,7 +10,7 @@ name: Regenerate marketing screenshots
 # fails, the deploy publishes the committed `docs/*.png` unchanged.
 #
 # Also fires on-demand from a PR carrying the `regen-marketing-shots` label
-# (#648 D10 = c): the PR gets a workflow-artifact Dan can eyeball without
+# (#648 D10 = c): the PR gets a workflow-artifact the maintainer can eyeball without
 # merging.
 
 on:
@@ -48,7 +48,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Dan, 2026-12-12: GPU work runs only for `main` and not before
+  # the maintainer, 2026-12-12: GPU work runs only for `main` and not before
   # GPU_JOBS_FROM (UTC). A skipped render leaves deploy-pages on its committed
   # fallback PNGs (#648 FR8 / D5 = b).
   gpu-gate:

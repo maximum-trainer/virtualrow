@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  DETAIL_SHED_SCALE,
   GOVERNOR_SETTLE_MS,
   PROBE_MS,
   GOVERNOR_WINDOW_MS,
@@ -70,6 +71,19 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.renderScale).toBe(RENDER_SCALE_STEPS[RENDER_SCALE_STEPS.length - 1]);
     expect(g.tierDropDue).toBe(true);
     expect(g.steps).toBe(4);
+  });
+
+  it('#1629 — laptop pass 3: Intel high at 0.7 costing 22–26 ms holds 30 fps, so the ladder ends without a drop', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 26, cpuMs: 0 });
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade']);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('#1629 — a row that misses 30 fps even at the lowest scale still drops a tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    const { actions } = run(g, 0, 60_000, { dtMs: 16.7, gpuMs: 36, cpuMs: 0 });
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
   });
 
   it('skips cascade shedding where shadows were not measured to cost GPU time', () => {
@@ -270,9 +284,30 @@ describe('GPU-time governor (#1187 FR5)', () => {
       return { g, actions };
     };
 
-    it('Scenario: 30 ms at medium is over budget, so the next row starts a tier lower', () => {
+    it('Scenario: 30 ms at medium is over the 60 Hz budget, so it softens, but holds 30 fps and keeps its tier (#1629)', () => {
       const { g } = probe(30);
+      expect(g.renderScale).toBeLessThan(1);
+      expect(g.probeTierDrop).toBe(false);
+    });
+
+    it('Scenario: 36 ms at medium misses 30 fps, so the next row starts a tier lower (#1629)', () => {
+      // Measured at full scale, as drawn: no credit for a softer picture (laptop pass 3:
+      // Intel gen-9 at 0.7 still cost 22–26 ms, far above the pixel-count guess).
+      const { g } = probe(36);
       expect(g.probeTierDrop).toBe(true);
+    });
+
+    it('judges the tier drop by the warm-up median, not upload spikes (#1629, Intel gen-9 laptop)', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        // Median 30 ms, with one 70 ms upload frame in ten.
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 30, cpuMs: 0 });
+        t += 16.7;
+        i += 1;
+      }
+      expect(g.probeTierDrop).toBe(false);
     });
 
     it('jumps straight to the render scale the pixel cost says fits, without waiting out 5 s windows', () => {
@@ -285,7 +320,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
       // 20 × 0.85² = 14.5 ms fits.
       const { g } = probe(20);
       expect(g.renderScale).toBe(0.85);
-      expect(g.probeTierDrop).toBe(true);
+      expect(g.probeTierDrop).toBe(false);
     });
 
     it('leaves a scene that fits at full scale alone', () => {
@@ -319,10 +354,52 @@ describe('GPU-time governor (#1187 FR5)', () => {
       expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
     });
 
-    it('reports an untimed warm-up as null', () => {
+    // #1629 — laptop, 21 Dec: Intel's medium warm-up had a median of 32–39 ms
+    // but a p95 of 50–64 ms from a few ~70 ms upload frames. The tier search
+    // reads the median; the p95 still drives the governor's own scale step.
+    it('reports the warm-up median beside its p95', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        g.sample({ nowMs: t, dtMs: 16.7, gpuMs: i % 10 === 0 ? 70 : 30, cpuMs: 0 });
+        t += 16.7;
+        i += 1;
+      }
+      expect(g.probeResult?.p95Ms).toBe(70);
+      expect(g.probeResult?.p50Ms).toBe(30);
+    });
+
+    // #1691 FR3 — no `timestamp-query` (Safari, some Android drivers): the
+    // warm-up is read from rAF frame intervals instead, and says so.
+    it('reports an untimed warm-up from its frame intervals, marked as frames', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
-      expect(g.probeResult?.p95Ms).toBeNull();
+      expect(g.probeResult?.source).toBe('frames');
+      expect(g.probeResult?.p50Ms).toBeCloseTo(16.7, 5);
+      expect(g.probeResult?.p95Ms).toBeCloseTo(16.7, 5);
+      // Held to the display itself, not the untimed fallback's 1.25x tolerance.
+      expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
+    });
+
+    it('a frame-timed warm-up reads its median: a few loading hitches do not set it', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      let t = 0;
+      let i = 0;
+      while (t < GOVERNOR_SETTLE_MS + PROBE_MS + 100) {
+        const dtMs = i % 10 === 0 ? 120 : 33.4;
+        t += dtMs;
+        g.sample({ nowMs: t, dtMs, gpuMs: 0, cpuMs: 0 });
+        i += 1;
+      }
+      expect(g.probeResult?.source).toBe('frames');
+      expect(g.probeResult?.p50Ms).toBeCloseTo(33.4, 5);
+    });
+
+    it('a GPU-timed warm-up is marked as gpu', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 10, cpuMs: 0 });
+      expect(g.probeResult?.source).toBe('gpu');
     });
 
     // Laptop, 11 Dec (90bede5f): each candidate scene's governor started with
@@ -357,7 +434,7 @@ describe('GPU-time governor (#1187 FR5)', () => {
   });
 });
 
-// #1149 FR5 / D1149-a (Dan, 12-11): a CPU p95 over the tier's budget for
+// #1149 FR5 / D1149-a (maintainer, 12-11): a CPU p95 over the tier's budget for
 // 10 s asks for a tier drop through this governor's own tier-drop path. One
 // tier, never raised, and the render scale (which cannot buy back CPU time)
 // is left alone.
@@ -407,5 +484,91 @@ describe('CPU overload drops a tier through the governor (#1149 FR5)', () => {
     const t = run(g, 0, GOVERNOR_SETTLE_MS + 9_000, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).end;
     g.beginRow(t);
     expect(run(g, t, 9_500, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).actions).toEqual([]);
+  });
+});
+
+// `governor-detail` — before the picture softens, small ground detail (scrub,
+// flower patches, boulders) is drawn to a shorter distance: the planted
+// slopes by a bridge cost 0.2 ms on the laptop and more on a phone.
+describe('GPU-time governor: shedding ground detail (governor-detail)', () => {
+  it('draws detail to its full distance until a step is needed, and only when asked', () => {
+    const off = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(off.detailScale).toBe(1);
+    expect(run(off, 0, 60_000, heavy).actions.map((a) => a.action)).not.toContain('shed-detail');
+    expect(off.detailScale).toBe(1);
+    const on = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    run(on, 0, 60_000, light);
+    expect(on.detailScale).toBe(1);
+  });
+
+  it('sheds detail first, then steps down as before: scale, scale, cascade, tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    const { actions } = run(g, 0, 80_000, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['shed-detail', 'scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.steps).toBe(5);
+  });
+
+  it('the detail step does not hold back the scale step a window', () => {
+    // The detail limit comes in no faster than the boat (27 s for 125 m in a
+    // real ride), so a 5 s window could never judge it: an over-budget frame
+    // gets its scale step at the next evaluation, not a window later.
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+    const { actions } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 500, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['shed-detail', 'scale-down']);
+    expect(actions[1]!.at - actions[0]!.at).toBeLessThan(500);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.renderScale).toBe(0.85);
+  });
+
+  it('the render scale steps down when it would without governor-detail (a boat at rest sheds no detail)', () => {
+    const at = (canShedDetail: boolean): number => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail });
+      const first = run(g, 0, 20_000, heavy).actions.find((a) => a.action === 'scale-down');
+      return first!.at;
+    };
+    expect(at(true) - at(false)).toBeLessThan(500);
+  });
+
+  it('gives the scale back before the detail between rows, one step a row', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canShedDetail: true });
+    // Two steps, a quarter second apart; the heavy frames end inside the next settle.
+    let t = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS + 400, heavy).end;
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    expect(g.renderScale).toBe(0.85);
+    const roomy = { dtMs: 16.7, gpuMs: 4, cpuMs: 2 };
+    t = run(g, t, 20_000, roomy).end;
+    g.beginRow(t);
+    expect(g.renderScale).toBe(1);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+    t = run(g, t, 20_000, roomy).end;
+    g.beginRow(t);
+    expect(g.detailScale).toBe(1);
+  });
+
+  it('holds the shed detail between rows when the last row was near its budget', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canShedDetail: true });
+    const { end } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS, heavy);
+    const after = run(g, end, 20_000, { dtMs: 16.7, gpuMs: 12, cpuMs: 3 });
+    g.beginRow(after.end);
+    expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+  });
+
+  it('law: the detail scale is always full or shed, and never comes back mid-row', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 1, max: 60, noNaN: true }), { minLength: 50, maxLength: 400 }), (gpu) => {
+        const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canShedDetail: true });
+        let t = 0;
+        let shed = false;
+        for (const gpuMs of gpu) {
+          t += 50;
+          g.sample({ nowMs: t, dtMs: 16.7, gpuMs, cpuMs: 2 });
+          expect([1, DETAIL_SHED_SCALE]).toContain(g.detailScale);
+          if (shed) expect(g.detailScale).toBe(DETAIL_SHED_SCALE);
+          shed = g.detailScale !== 1;
+        }
+      }),
+      { numRuns: 60 },
+    );
   });
 });

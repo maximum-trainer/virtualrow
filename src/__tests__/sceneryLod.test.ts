@@ -32,6 +32,11 @@ describe('scenery LOD1 (#727 FR4)', () => {
     expect(scenery.filter(([, m]) => m.lod1).length).toBeGreaterThanOrEqual(45);
   });
 
+  it('lists an LOD1 for every bank-side figure part above 600 triangles (tri5: a figure drew ~7,700 at any distance)', () => {
+    const missing = scenery.filter(([id, m]) => /^w\d\d-figure-/.test(id) && m.triangles > 600 && !m.lod1).map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
   it('keeps each LOD1 at no more than 35% of its model\'s triangles', () => {
     for (const [id, m] of scenery) {
       if (!m.lod1) continue;
@@ -48,9 +53,12 @@ describe('scenery LOD1 (#727 FR4)', () => {
     }
   });
 
-  it('never lists an LOD1 file as a model of its own, and leaves boats alone', () => {
+  it('never lists an LOD1 file as a model of its own, and gives boats none but the light crews and coach', () => {
     expect(Object.keys(models).filter((id) => id.endsWith('.lod1'))).toEqual([]);
-    expect(Object.values(models).filter((m) => m.path.startsWith('assets/boat/') && m.lod1)).toEqual([]);
+    // A boat's is not for the distance: it is the whole boat on the lower tiers (`scripts/build-light-boats.mjs`).
+    const boats = Object.keys(models).filter((id) => models[id]!.path.startsWith('assets/boat/') && models[id]!.lod1);
+    const light = ['coach-launch', 'scull-puppet'].flatMap((m) => ['female', 'male', 'neutral'].map((f) => `${m}-${f}`));
+    expect(boats.sort()).toEqual(light);
   });
 
   it('wires LOD emission into build:assets between compression and the manifest', () => {

@@ -32,15 +32,20 @@
         {
           "modelId": "r-1-route-9-arch-bridge",
           "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-          "lat": 42.2700823,
-          "lng": -71.7513305,
+          "lat": 42.274343,
+          "lng": -71.7557724,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "1",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 582299603,
+            "name": "Boston Worcester Turnpike"
+          }
         },
         {
           "modelId": "r-1-south-cove-gazebo",
@@ -102,15 +107,20 @@
         {
           "modelId": "r-116-i290-lake-bridge",
           "assetPath": "/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-          "lat": 42.2941495,
-          "lng": -71.7577279,
+          "lat": 42.2938696,
+          "lng": -71.7573598,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 90,
           "scale": 1,
           "sourceCourseId": "116",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 73657893,
+            "name": "I 290"
+          }
         },
         {
           "modelId": "r-116-regatta-point-finish-tower",
@@ -1039,15 +1049,20 @@
         {
           "modelId": "r-123-krugkoppel-bridge",
           "assetPath": "/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-          "lat": 53.5795691,
-          "lng": 9.9998254,
+          "lat": 53.5799242,
+          "lng": 9.9991043,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "123",
           "sourceGates": 10,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 380884243,
+            "name": "Krugkoppelbrücke"
+          }
         },
         {
           "modelId": "r-124-alster-brick-arch-bridge",
@@ -1318,15 +1333,20 @@
         {
           "modelId": "r-147-twentekanaal-bowstring-bridge",
           "assetPath": "/assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.glb",
-          "lat": 52.234249,
-          "lng": 6.8369763,
+          "lat": 52.2317328,
+          "lng": 6.8411701,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "147",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 371652988,
+            "name": "Lonnekerbrug"
+          }
         },
         {
           "modelId": "r-149-canal-riprap-revetment",
@@ -1620,19 +1640,6 @@
           "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
         },
         {
-          "modelId": "r-171-cam-railway-girder-bridge",
-          "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
-          "lat": 52.2185236,
-          "lng": 0.1482169,
-          "kind": "span",
-          "authoredLateralMeters": 0,
-          "orientationDegrees": 0,
-          "scale": 1,
-          "sourceCourseId": "171",
-          "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-        },
-        {
           "modelId": "r-171-ditton-meadow-willows",
           "assetPath": "/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
           "lat": 52.227933,
@@ -1713,15 +1720,20 @@
         {
           "modelId": "r-174-chesterton-railway-bridge",
           "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
-          "lat": 52.2210789,
-          "lng": 0.1572298,
+          "lat": 52.2202058,
+          "lng": 0.1564169,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "174",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676",
+          "osm": {
+            "type": "way",
+            "id": 208455524,
+            "name": "railway bridge over the Cam (unnamed in OSM)"
+          }
         }
       ]
     },

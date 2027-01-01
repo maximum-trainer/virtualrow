@@ -1,4 +1,4 @@
-// #1327 FR4 (Dan 12-13: more servers, round robin so none is overloaded) —
+// #1327 FR4 (maintainer 12-13: more servers, round robin so none is overloaded) —
 // every Overpass client takes its endpoints in turn from one shared list,
 // sends a regional mirror only queries inside its region, and leaves a server
 // that just failed alone for a while.

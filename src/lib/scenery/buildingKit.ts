@@ -36,8 +36,11 @@ import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
 import { REPEATED_KIT_IDS, REPEAT_MAX_COUNT, REPEAT_MAX_LARGE, REPEAT_OVERLAP, REPEAT_MAX_ROWS, TERRACE_KIT_IDS, chooseTerrace, terraceId } from './osmTerraces';
-import { buildingIdFor, osmColourTint } from './buildingPalette';
-import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
+import { buildingIdFor, hashBuildingId, osmColourTint } from './buildingPalette';
+import { facadeFromOsm, kitMaterialFor, packKitMaterial } from './buildingMaterials';
+import { regionalLookFor, type BuildingStyle } from './regionalBuildings';
+import { roofFormFor, roofVariantId, roofedTerraceId } from './regionalRoofs';
+import type { TreeClimate } from './treeClimate';
 import { visitNearSegments } from './courseIndex';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
@@ -64,7 +67,7 @@ export interface BuildingSpec {
   profile?: BuildingProfile | undefined;
   /** OSM `building=*` tag value, when the spec was built from an OSM footprint. */
   tagKind?: string | undefined;
-  /** Yaw of the footprint's long axis (radians against +X). 0 for AABB facades. */
+  /** The footprint's long side as an angle in (x, z): (cos yaw, sin yaw). 0 for AABB facades. Not a turn about +Y, which goes the other way. */
   yaw?: number;
   /** Stable id for #846's palette variant pick; absent → centre-keyed. */
   id?: number;
@@ -136,6 +139,8 @@ export interface BuildingKitInstance extends SceneryInstance {
   osmTint?: [number, number, number, number];
   /** #1194 FR5 — the facade and roof atlas tiles (`packKitMaterial`). */
   materialCode?: number;
+  /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`); 0 keeps a surface as authored. */
+  regionPaint?: [number, number];
 }
 
 const AUTHORED_HALF_X = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentX / 2);
@@ -158,14 +163,41 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 export interface BuildingKitOptions {
   /** `osm-terraces` — a long footprint takes a row of the kit building (`osmTerraces.ts`). */
   terraces?: boolean;
+  /** `regional-buildings` — the course's building style; null or absent keeps the kit's look. */
+  style?: BuildingStyle | null;
+  /** `building-variety` — about half turned end for end, untagged heights ±{@link VARIETY_HEIGHT}. */
+  variety?: boolean;
+  /** `regional-roofs` — the course's climate: a single small home takes one of its roof forms. */
+  roofs?: TreeClimate | null;
+  /** `regional-roofs` — at most this many of the climate's roof forms (the tier's `maxRoofForms`). */
+  roofForms?: number;
+  /**
+   * `terraces-near` — whether a building at (x, z) is near enough the water
+   * for `osm-terraces` to repeat its kit block; one stretched block where
+   * not. Absent: every building.
+   */
+  repeatNear?: ((x: number, z: number) => boolean) | undefined;
 }
+
+/** `terraces-near` — how near the course a repeated kit block keeps its copies. */
+export const REPEAT_NEAR_METRES = 250;
+
+/** `building-variety` — the share an untagged building's height varies either way. */
+export const VARIETY_HEIGHT = 0.12;
 
 export const buildingSpecToKitInstance = (
   spec: BuildingSpec,
   lookup: FootprintLookup,
   options: BuildingKitOptions = {},
 ): { assetId: string; instance: BuildingKitInstance } => {
-  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { terraces: options.terraces === true, repeat: false });
+  const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, {
+    terraces: options.terraces === true,
+    style: options.style ?? null,
+    variety: options.variety === true,
+    roofs: options.roofs ?? null,
+    ...(options.roofForms !== undefined ? { roofForms: options.roofForms } : {}),
+    repeat: false,
+  });
   return { assetId, instance: instances[0]! };
 };
 
@@ -183,11 +215,17 @@ export const buildingSpecToKitInstances = (
   const key = buildingKitKeyForSpec(spec);
   const fp = lookup(key.assetId);
   const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
-  const scaleY = clamp(
-    Math.max(0.1, spec.height) / authoredH,
-    HEIGHT_RATIO_MIN,
-    spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
-  );
+  // `building-variety` — a second hash of the building, apart from the
+  // palette's and the region's: one bit turns it end for end, eight bits
+  // set an untagged height.
+  const varietyHash = options.variety === true ? hashBuildingId(buildingIdFor(spec) ^ 0x2545f491) : null;
+  const heightJitter = varietyHash !== null && spec.heightTagged !== true ? 1 + VARIETY_HEIGHT * ((((varietyHash >>> 1) & 0xff) / 0xff) * 2 - 1) : 1;
+  const scaleY =
+    clamp(
+      Math.max(0.1, spec.height) / authoredH,
+      HEIGHT_RATIO_MIN,
+      spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
+    ) * heightJitter;
   // `osm-terraces` — how many of the model to stand in the footprint, and
   // whether the row runs along its depth (the model a quarter turned).
   const built = TERRACE_KIT_IDS.has(key.assetId);
@@ -203,14 +241,45 @@ export const buildingSpecToKitInstances = (
       : { count: 1, rows: 1, turn: false };
   const halfAlong = row.turn ? spec.halfDepth : spec.halfWidth;
   const halfAcross = row.turn ? spec.halfWidth : spec.halfDepth;
-  const assetId = built ? terraceId(key.assetId, row.count, row.rows) : key.assetId;
+  const single = row.count * row.rows === 1;
+  // `regional-roofs` — a home, or a row of them under one roof, wears its region's roof form.
+  const form = options.roofs ? roofFormFor(options.roofs, buildingIdFor(spec), spec.roofShape, options.roofForms ?? Infinity) : null;
+  const assetId =
+    built && !single
+      ? form
+        ? roofedTerraceId(key.assetId, row.count, row.rows, form)
+        : terraceId(key.assetId, row.count, row.rows)
+      : form
+        ? roofVariantId(key.assetId, form)
+        : key.assetId;
   const scaleX = fp ? clamp(halfAlong / (AUTHORED_HALF_X(fp) * row.count), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(halfAcross / (AUTHORED_HALF_Z(fp) * row.rows), 0.25, 4) : 1;
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
+  const id = buildingIdFor(spec);
+  const regional = options.style
+    ? regionalLookFor({
+        style: options.style,
+        profile: key.profile,
+        id,
+        pitched: key.sizeBand !== 'large' && (key.profile === 'house' || key.profile === 'residential'),
+        taggedColour: tint !== null,
+        taggedFacade: facadeFromOsm(spec.material),
+        flatRoof: spec.roofShape === 'flat',
+      })
+    : null;
   const materialCode = packKitMaterial(
-    kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
+    kitMaterialFor({
+      profile: key.profile,
+      id,
+      material: regional?.facade ?? spec.material,
+      roofMaterial: regional?.roof,
+      roofShape: spec.roofShape,
+    }),
   );
-  const rotationY = (spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0);
+  const regionPaint: [number, number] | null = regional && (regional.wall > 0 || regional.roofMul > 0) ? [regional.roofMul, regional.wall] : null;
+  const endForEnd = varietyHash !== null && (varietyHash & 1) === 1;
+  // `spec.yaw` is the long side's angle in (x, z); a turn about +Y takes +X to (cos r, -sin r).
+  const rotationY = -(spec.yaw ?? 0) + (row.turn ? Math.PI / 2 : 0) + (endForEnd ? Math.PI : 0);
   // A built terrace is one model; a repeated kit building, one per cell.
   const along = built ? 1 : row.count;
   const deep = built ? 1 : row.rows;
@@ -231,6 +300,7 @@ export const buildingSpecToKitInstances = (
         scaleY,
         ...(tint ? { osmTint: tint } : {}),
         materialCode,
+        ...(regionPaint ? { regionPaint } : {}),
       });
     }
   }
@@ -249,7 +319,8 @@ export const buildingSpecsToSceneryGlbs = (
 ): SceneryGlbGroup[] => {
   const byId = new Map<string, SceneryInstance[]>();
   for (const spec of specs) {
-    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, options);
+    const repeat = options.repeatNear ? options.repeatNear(spec.x, spec.z) : true;
+    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { ...options, repeat });
     const list = byId.get(assetId);
     if (list) list.push(...instances);
     else byId.set(assetId, [...instances]);
@@ -316,6 +387,24 @@ export const applyMaxBuildingsPerSegment = (
   return kept;
 };
 
+/** The distance from (x, z) to the course polyline; only the segments near it are measured (#729 FR6). */
+export const courseDistance =
+  (course: ReadonlyArray<readonly [number, number]>) =>
+  (x: number, z: number): number => {
+    let best = Infinity;
+    visitNearSegments(course, x, z, (k) => {
+      const [x0, z0] = course[k]!;
+      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
+      best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
+      return best;
+    });
+    return best;
+  };
+
 /**
  * #765 FR2 — keep the buildings a rower would notice: rank every spec by its
  * apparent size from the nearest course point (height × width / distance)
@@ -334,21 +423,7 @@ export const rankBuildingsByVisibility = (
   }
   const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
   if (specs.length <= budget) return [...specs];
-  // Only the segments near (x, z) are measured (#729 FR6).
-  const distanceTo = (x: number, z: number): number => {
-    let best = Infinity;
-    visitNearSegments(course, x, z, (k) => {
-      const [x0, z0] = course[k]!;
-      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const len2 = dx * dx + dz * dz;
-      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
-      best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
-      return best;
-    });
-    return best;
-  };
+  const distanceTo = courseDistance(course);
   const ranked = specs.map((spec, index) => ({
     index,
     apparent: (spec.height * 2 * Math.max(spec.halfWidth, spec.halfDepth)) / Math.max(1, distanceTo(spec.x, spec.z)),

@@ -8,6 +8,8 @@
  * its IP; the Worker never stores one.
  */
 
+import type { PerformanceMode } from '../domain/performanceTier';
+import type { TelemetryDeviceKind } from '../domain/telemetryDeviceKind';
 import { readApiBaseUrl } from './apiBaseUrl';
 import { DEPLOY_ENV, type DeployEnv } from '../deployEnv';
 import {
@@ -15,9 +17,11 @@ import {
   type GameTelemetryPreferenceStore,
 } from './gameSessionTelemetryPreferenceStore';
 
-export type DeviceKind = 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown';
-export type Tier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
+export type DeviceKind = TelemetryDeviceKind;
+export type Tier = PerformanceMode;
 export type Outcome = 'completed' | 'abandoned' | 'disconnected';
+/** #1612 — whether the rower was signed in when the row started. */
+export type Account = 'guest' | 'signed-in';
 
 export const ANON_USER_ID_KEY = 'virtualrow:anonUserId';
 
@@ -44,6 +48,8 @@ export interface GameSessionTelemetryInput {
   frameP50Ms?: number | null;
   frameP95Ms?: number | null;
   gpuP95Ms?: number | null;
+  /** #1612 — guest (not signed in) or signed-in row; the row's own `isGuest`. */
+  account?: Account | null;
 }
 
 export interface GameSessionTelemetryPayload extends GameSessionTelemetryInput {
@@ -101,6 +107,16 @@ export interface ShipDeps {
  * Best-effort send. Returns `true` when a beacon or fetch was attempted.
  * Opt-out and a missing API base URL return `false` silently.
  */
+/**
+ * The body goes as `text/plain`, a CORS-safelisted type, so neither the
+ * beacon nor the fetch needs a preflight. A beacon is credentialed: an
+ * `application/json` one to the cross-origin Worker was preflighted, refused
+ * (no `Access-Control-Allow-Credentials`) and dropped without a trace while
+ * `sendBeacon` still returned true, so production's game_sessions never got a
+ * row (26 Dec 2026). The Worker reads the body as text either way.
+ */
+const BODY_TYPE = 'text/plain;charset=UTF-8';
+
 export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps = {}): boolean {
   const prefs = deps.prefs ?? gameTelemetryPreferenceStore;
   if (!prefs.isEnabled()) return false;
@@ -113,7 +129,7 @@ export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps
   const body = JSON.stringify(payload);
 
   const sendBeacon = deps.sendBeacon ?? (typeof navigator !== 'undefined' && 'sendBeacon' in navigator
-    ? (u: string, b: string) => navigator.sendBeacon(u, new Blob([b], { type: 'application/json' }))
+    ? (u: string, b: string) => navigator.sendBeacon(u, new Blob([b], { type: BODY_TYPE }))
     : null);
   if (sendBeacon) {
     try {
@@ -128,7 +144,7 @@ export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps
   // keepalive lets the request survive page-unload when sendBeacon didn't exist.
   fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': BODY_TYPE },
     body,
     keepalive: true,
   }).catch(() => {

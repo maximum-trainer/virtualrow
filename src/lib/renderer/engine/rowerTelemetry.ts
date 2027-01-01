@@ -26,31 +26,28 @@ export const localPresenceUpdate = (
 });
 
 interface CameraState {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly lookX: number;
-  readonly lookY: number;
-  readonly lookZ: number;
+  readonly position: ArrayLike<number>;
+  readonly lookAt: ArrayLike<number>;
   readonly fov: number;
   readonly fovV: number;
   readonly fovH: number;
-  /** From the route's ceiling probe; a non-finite value means open sky. */
-  readonly ceiling: number;
 }
 
-/** The flat camera's pose, once per frame (#1186 FR5 publishes both angles). */
-export const publishCameraTelemetry = (telemetry: TelemetryHandles, camera: CameraState): void => {
-  telemetry.camera.x = camera.x;
-  telemetry.camera.y = camera.y;
-  telemetry.camera.z = camera.z;
-  telemetry.camera.lookX = camera.lookX;
-  telemetry.camera.lookY = camera.lookY;
-  telemetry.camera.lookZ = camera.lookZ;
+/**
+ * The flat camera's pose, once per frame (#1186 FR5 publishes both angles).
+ * `ceiling` is the route's ceiling probe; a non-finite value means open sky.
+ */
+export const publishCameraTelemetry = (telemetry: TelemetryHandles, camera: CameraState, ceiling: number): void => {
+  telemetry.camera.x = camera.position[0]!;
+  telemetry.camera.y = camera.position[1]!;
+  telemetry.camera.z = camera.position[2]!;
+  telemetry.camera.lookX = camera.lookAt[0]!;
+  telemetry.camera.lookY = camera.lookAt[1]!;
+  telemetry.camera.lookZ = camera.lookAt[2]!;
   telemetry.camera.fov = camera.fov;
   telemetry.camera.fovV = camera.fovV;
   telemetry.camera.fovH = camera.fovH;
-  telemetry.camera.ceiling = Number.isFinite(camera.ceiling) ? camera.ceiling : null;
+  telemetry.camera.ceiling = Number.isFinite(ceiling) ? ceiling : null;
 };
 
 /** The rower's position and stroke, once per frame. */

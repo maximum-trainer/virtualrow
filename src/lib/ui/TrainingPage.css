@@ -1,0 +1,113 @@
+/* #1674 Training tab. Single column like Progress (#1144). */
+.training-page {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  box-sizing: border-box;
+}
+.training-page h1 { margin: 0; }
+.training-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+}
+.training-section h2 { margin: 0; font-size: 1.1rem; }
+.training-section h3 { margin: 0.5rem 0 0.25rem; font-size: 0.95rem; }
+.training-note { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
+.training-note--warn { color: #8a4b00; }
+.training-empty { margin: 0; font-size: 0.9rem; }
+.training-filters { display: flex; flex-direction: column; gap: var(--space-xs); }
+.training-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.training-chip {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.training-chip[aria-pressed='true'] { background: var(--color-primary); border-color: var(--color-primary); color: #ffffff; }
+.training-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-sm); }
+.training-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: left;
+  padding: var(--space-sm);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--surface-secondary);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.training-card--selected { border-color: var(--color-primary); box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.35); }
+.training-card__name { font-weight: 700; }
+.training-card__meta, .training-card__week { font-size: 0.8rem; color: var(--text-secondary); }
+.training-card__desc { font-size: 0.85rem; }
+.training-form { display: flex; flex-direction: column; gap: var(--space-sm); }
+.training-form fieldset { border: 1px solid var(--border-color); border-radius: 8px; padding: var(--space-sm); margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.training-form legend { font-weight: 600; padding: 0 0.25rem; }
+.training-form label { display: flex; align-items: center; gap: 0.4rem; min-height: 32px; flex-wrap: wrap; }
+.training-field input { min-height: 36px; padding: 0 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; }
+.training-days { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.training-day { min-width: 3.5rem; }
+.training-primary, .training-secondary, .training-danger {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.training-primary { border: none; background: var(--color-primary); color: #ffffff; }
+.training-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.training-secondary { border: 1px solid var(--border-color); background: var(--surface-secondary); color: inherit; }
+.training-danger { border: none; background: #b3261e; color: #ffffff; }
+.training-confirm { display: flex; flex-direction: column; gap: 0.5rem; }
+.training-confirm p { margin: 0; }
+.training-weeks { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
+.training-sessions { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.875rem; }
+.training-steps { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.8rem; color: var(--text-secondary); }
+.training-outline { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-md); }
+.training-outline div { display: flex; flex-direction: column; }
+.training-outline dt { font-size: 0.75rem; color: var(--text-secondary); }
+.training-outline dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.training-calendar__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
+.training-calendar__link { color: var(--color-primary); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.training-calendar__scroll { overflow-x: auto; }
+.training-calendar { width: 100%; min-width: 640px; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.training-calendar th { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); padding: 0.25rem; text-align: left; }
+.training-calendar tbody th { width: 3.5rem; vertical-align: top; color: inherit; }
+.training-calendar td { vertical-align: top; height: 3.5rem; padding: 0.25rem; border: 1px solid var(--border-color); font-size: 0.75rem; }
+.training-calendar__week--current { background: rgba(var(--color-primary-rgb), 0.07); outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.training-calendar__date { display: block; font-size: 0.7rem; font-weight: 400; color: var(--text-secondary); }
+.training-calendar__session { display: flex; flex-direction: column; padding: 2px 4px; border-radius: 4px; border-left: 3px solid var(--border-color); background: var(--surface-secondary); }
+.training-calendar__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.training-calendar__state { font-size: 0.7rem; font-weight: 700; }
+.training-calendar__session--done { border-left-color: var(--color-success, #226622); }
+.training-calendar__session--done .training-calendar__state { color: var(--color-success, #226622); }
+.training-calendar__session--missed { border-left-color: #b3261e; opacity: 0.8; }
+.training-calendar__session--missed .training-calendar__state { color: #b3261e; }
+.training-calendar__session--today { border-left-color: var(--color-primary); }
+.training-calendar__session--today .training-calendar__state { color: var(--color-primary); }
+.training-calendar__extra { font-size: 0.7rem; color: var(--text-secondary); }
+.training-calendar__total { width: 8.5rem; font-weight: 600; }
+.training-calendar__total span { display: block; font-weight: 400; color: var(--text-secondary); }
+@media (max-width: 560px) {
+  .training-page { padding: var(--space-sm); }
+  .training-calendar td { height: auto; font-size: 0.7rem; padding: 2px; }
+}

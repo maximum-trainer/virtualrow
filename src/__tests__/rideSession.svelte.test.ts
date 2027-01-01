@@ -1,3 +1,4 @@
+import type { GameSessionTelemetryInput } from '../lib/adapters/gameSessionTelemetry';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -20,7 +21,8 @@ vi.mock('../lib/ui/progressOnFinish', () => progress);
 const screenshot = vi.hoisted(() => ({ captureRowScreenshot: vi.fn() }));
 vi.mock('../lib/ui/rowScreenshot', () => screenshot);
 
-import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
+import { WorkoutService } from '../lib/adapters/workoutService';
+import { RideSessionStore, FINISH_BANNER_MS, REST_PADDLE_FACTOR } from '../lib/ui/rideSession.svelte';
 import type {
   RideSessionSession,
   RideSessionRoutes,
@@ -43,6 +45,7 @@ class SessionStub implements RideSessionSession {
   sessionState = $state<SessionState>('idle');
   pm5Connected = $state(true);
   ftmsConnected = $state(false);
+  ftmsDeviceName = $state<string | null>(null);
   hrConnected = $state(true);
   ghostChoice = $state<GhostChoice>({ kind: 'none' });
   currentWorkout = {
@@ -200,6 +203,59 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  function smartRowRide(warmup: PM5Data | null) {
+    let emit: (data: PM5Data) => void = () => {};
+    const workoutService = new WorkoutService();
+    const { ride, session } = setup({ deps: {
+      workoutService,
+      smartRowBluetoothService: {
+        snapshot: { status: 'connected', error: null, reading: warmup, relativeCurve: null },
+        on(_, listener) { emit = listener; },
+        off() { emit = () => {}; },
+      },
+    } });
+    const teardown = ride.init();
+    session.activeRowerType = 'smartrow';
+    session.sessionState = 'active';
+    session.sessionActive = true;
+    ride.onStarted(workoutService.startSession('r', 'Lake', undefined, 'smartrow', false, false, [], warmup));
+    return { ride, emit, teardown };
+  }
+
+  it.each([true, false])('excludes SmartRow warm-up counters (known at start: %s)', (known) => {
+    const warmup = packet({ elapsedTime: 40, distance: 125, power: 180, strokeCount: known ? 29 : 0 });
+    const { ride, emit, teardown } = smartRowRide(warmup);
+    emit({ ...warmup, elapsedTime: 54, distance: 124 });
+    emit({ ...warmup, elapsedTime: 55, distance: 124 });
+    expect(ride.pm5Data).toBeNull();
+    expect(ride.workoutElapsedTimeMs).toBe(0);
+    emit(packet({ elapsedTime: 60, distance: 137, power: 187, strokeCount: 30 }));
+    expect(ride.reading).toMatchObject({ d: 12, t: 0, strokes: known ? 1 : 0 });
+    emit(packet({ elapsedTime: 61, distance: 0, strokeCount: 0 }));
+    emit(packet({ elapsedTime: 63, distance: 142, power: 200, strokeCount: 31 }));
+    expect(ride.reading).toMatchObject({ d: 17, t: 3, strokes: known ? 2 : 1 });
+    // A reconnect can start the pulley counters from zero again.
+    emit(packet({ elapsedTime: 64, distance: 1, strokeCount: 0 }));
+    emit(packet({ elapsedTime: 66, distance: 6, strokeCount: 1 }));
+    expect(ride.reading).toMatchObject({ d: 22, strokes: known ? 3 : 2 });
+    teardown();
+  });
+
+  it('keeps the SmartRow clocks at zero until the first stroke and counts its metres without a warm-up', () => {
+    vi.useFakeTimers();
+    const { ride, emit, teardown } = smartRowRide(null);
+    ride.setActive(true);
+    vi.advanceTimersByTime(15_000);
+    expect(ride.workoutElapsedTimeMs).toBe(0);
+    expect(ride.ghostElapsedMs).toBe(0);
+    emit(packet({ elapsedTime: 18, distance: 2, strokeCount: 1, power: 90 }));
+    vi.advanceTimersByTime(1);
+    expect(ride.strokeAt).not.toBeNull();
+    expect(ride.reading).toMatchObject({ d: 2, t: 0, strokes: 1 });
+    teardown();
+    vi.useRealTimers();
+  });
+
   it('feeds a simulated PM5 frame from the debug panel into the session', () => {
     const { ride, session, deps } = setup();
     const teardown = ride.init();
@@ -238,7 +294,7 @@ describe('RideSessionStore', () => {
     const stop = $effect.root(() => {
       hr.emit('heartRate', { bpm: 142 });
       flushSync();
-      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142, 'strap');
+      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142, 'strap', undefined);
       expect(ride.heartRateSamples).toHaveLength(1);
       expect(ride.latestHeartRate).toBe(142);
     });
@@ -301,6 +357,58 @@ describe('RideSessionStore', () => {
     });
     stop();
     teardown();
+  });
+
+  // the maintainer 21 Dec 2026: the row screen's map marks where the rower is, from the
+  // start they set off from — a row begun part-way and a looped row included.
+  it('places the map marker from the rower’s own start, part-way starts and laps included', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    ride.startOffsetM = 600;
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 400, elapsedTime: 90 }));
+      flushSync();
+      // 600 m + 400 m of a 2 km route.
+      expect(ride.mapProgressPercent).toBeCloseTo(50);
+    });
+    stop();
+    teardown();
+  });
+
+  it('brings the map marker back along the route after turning at the finish', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'distance', value: 10_000 } });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 2500, elapsedTime: 600 }));
+      flushSync();
+      // An open route turns at the finish (#748): 500 m back from it.
+      expect(ride.mapProgressPercent).toBeCloseTo(75);
+    });
+    stop();
+    teardown();
+  });
+
+  it('takes the route’s saved starting direction when a route is chosen between rows', () => {
+    localStorage.setItem('virtualrow:route-direction', JSON.stringify({ r1: 'reverse' }));
+    const { ride, deps } = setup({ route: route(2) });
+    ride.adoptSavedDirection('r1');
+    expect(ride.direction).toBe('reverse');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
+    ride.adoptSavedDirection('r2');
+    expect(ride.direction).toBe('forward');
+    localStorage.removeItem('virtualrow:route-direction');
+  });
+
+  it('keeps the direction of a row already under way, or a start alongside', () => {
+    localStorage.setItem('virtualrow:route-direction', JSON.stringify({ r1: 'reverse' }));
+    const { ride } = setup({ route: route(2) });
+    ride.startAlongside({ playerId: 'sam', routeM: 1_000, dir: 1 }, 2_000);
+    ride.adoptSavedDirection('r1');
+    expect(ride.direction).toBe('forward');
+    localStorage.removeItem('virtualrow:route-direction');
   });
 
   it('reads the gap to a pace ghost once the row has started', () => {
@@ -624,6 +732,68 @@ describe('RideSessionStore', () => {
     expect(ride.activityElapsedMs).toBe(0);
   });
 
+  describe('pausing and resting (2026-12-31 frozen rower)', () => {
+    /** Start a live PM5 row and take `strokes` strokes, 5 m and 2.5 s apart. */
+    function rowing() {
+      const t = setup();
+      t.ride.init();
+      t.session.sessionActive = true;
+      t.session.sessionState = 'active';
+      let strokes = 0;
+      const stroke = (n = 1) => {
+        for (let i = 0; i < n; i++) {
+          strokes += 1;
+          t.pm5.emit('data', packet({ distance: strokes * 5, elapsedTime: strokes * 2.5, strokeCount: strokes, cadence: 24, pace: 120 }));
+        }
+      };
+      return { ...t, stroke };
+    }
+
+    it('Restart row on the pause card starts the row again', () => {
+      const { ride, session, deps, stroke } = rowing();
+      stroke(3);
+      ride.pauseWorkout();
+      ride.resetWorkout();
+      expect(session.sessionState).toBe('active');
+      expect(deps.workoutService.resumeSession).toHaveBeenCalled();
+      expect(ride.frame().isPlaying).toBe(true);
+    });
+
+    /** Put the running workout on its rest ("Drift") segment. */
+    function onRest(session: SessionStub) {
+      session.currentWorkout.isRunning = true;
+      session.currentWorkout.speedFactor = 0;
+      session.currentWorkout.progress = { currentSegment: { type: 'rest', duration: 120 } } as unknown as WorkoutProgress;
+    }
+
+    it('the crew paddles on a rest segment while the rower is stroking', () => {
+      const { ride, session, pm5 } = rowing();
+      onRest(session);
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29, power: 40, powerStale: false }));
+      expect(ride.frame().intensityFactor).toBe(REST_PADDLE_FACTOR);
+      expect(REST_PADDLE_FACTOR).toBeGreaterThan(0);
+    });
+
+    it('the crew sits easy on a rest segment once the rower has stopped', () => {
+      const { ride, session, pm5 } = rowing();
+      onRest(session);
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 0 }));
+      expect(ride.frame().intensityFactor).toBe(0);
+      // The PM5 holds its last stroke rate; stale stroke power says it stopped.
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29, power: 0, powerStale: true }));
+      expect(ride.frame().intensityFactor).toBe(0);
+    });
+
+    it('a work segment keeps its own intensity', () => {
+      const { ride, session, pm5 } = rowing();
+      session.currentWorkout.isRunning = true;
+      session.currentWorkout.speedFactor = 0.9;
+      session.currentWorkout.progress = { currentSegment: { type: 'work', duration: 120 } } as unknown as WorkoutProgress;
+      pm5.emit('data', packet({ distance: 30, elapsedTime: 10, strokeCount: 4, cadence: 29 }));
+      expect(ride.frame().intensityFactor).toBe(0.9);
+    });
+  });
+
   it('#1147 FR1 — pause, resume and end send FTMS Control Point commands', () => {
     const ftmsControl = {
       pauseRow: vi.fn(async () => 'success'),
@@ -788,7 +958,7 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
-  describe('#1145 — On-water mode (Dan 12-12: on-water mode only, 1x)', () => {
+  describe('#1145 — On-water mode (maintainer 12-12: on-water mode only, 1x)', () => {
     const onWater = { mode: 'on-water' as const, classFactor: 0.86, headwindMps: 0 };
 
     it('frame() moves the boat at the on-water share and slows the pace', () => {
@@ -869,7 +1039,7 @@ describe('RideSessionStore', () => {
     });
   });
 
-  describe('#1139 FR3 — structured rest (D1, Dan 12-12: the boat keeps following PM5 metres)', () => {
+  describe('#1139 FR3 — structured rest (D1, the maintainer 12-12: the boat keeps following PM5 metres)', () => {
     const resting = { currentSegment: { type: 'rest' } } as unknown as WorkoutProgress;
     const working = { currentSegment: { type: 'work' } } as unknown as WorkoutProgress;
 
@@ -1062,6 +1232,43 @@ describe('RideSessionStore', () => {
       expect(demoteAutoTier).not.toHaveBeenCalled();
     });
 
+    // #1691 FR5 — a phone's held-back pick is tried once a row proves it smooth.
+    it('offers the row to the waiting phone pick when it ran smooth, and not when it was demoted', () => {
+      const completed = { id: 's11', isGuest: false, distance: 0, duration: 0, startTime: new Date(1), endTime: new Date(2) } as unknown as WorkoutSession;
+      const promoteAutoTier = vi.fn();
+      const smooth = {
+        tier: 'medium' as const,
+        renderScale: 1,
+        governorSteps: 0,
+        frames: 6000,
+        frameP50Ms: 33.3,
+        frameP95Ms: 34,
+        gpuP95Ms: null,
+        tierDropDue: false,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => smooth }, demoteAutoTier: vi.fn(), promoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(promoteAutoTier).toHaveBeenCalledWith('medium');
+
+      const promoteAgain = vi.fn();
+      const { ride: rough } = setup({
+        auth: athlete,
+        session: { ...completed, id: 's12' } as unknown as WorkoutSession,
+        deps: {
+          shipGameSession: vi.fn(() => true),
+          rowPerformance: { begin: vi.fn(), read: () => ({ ...smooth, governorSteps: 2 }) },
+          demoteAutoTier: vi.fn(),
+          promoteAutoTier: promoteAgain,
+        },
+      });
+      rough.endWorkout();
+      expect(promoteAgain).not.toHaveBeenCalled();
+    });
+
     it('ships a null tier and no frame times when the engine drew nothing', () => {
       const completed = {
         id: 's8',
@@ -1215,6 +1422,116 @@ describe('RideSessionStore', () => {
       );
       expect(ride.guestCompletedSession?.id).toBe('g7');
       expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
+    });
+
+    // #1612 FR1 — the beacon says whether the rower was signed in.
+    it('marks a guest row "guest" and a signed-in row "signed-in" in the session telemetry', () => {
+      const base = {
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      };
+      const ship = vi.fn(() => true);
+      const perf = { begin: vi.fn(), read: () => null };
+      setup({ session: { ...base, id: 'g8', isGuest: true } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } }).ride.endWorkout();
+      setup({ auth: athlete, session: { ...base, id: 's10', isGuest: false } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } }).ride.endWorkout();
+      expect(ship).toHaveBeenNthCalledWith(1, expect.objectContaining({ id: 'g8', account: 'guest', outcome: 'completed' }));
+      expect(ship).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 's10', account: 'signed-in', outcome: 'completed' }));
+    });
+
+    // A PM5 speaks FTMS too: joined through the FTMS tab it is still a PM5.
+    it('tells a PM5, a PM5 over FTMS, another FTMS rower and a SmartRow apart', () => {
+      const base = { isGuest: false, distance: 500, duration: 0, routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000), endTime: new Date(31_000) };
+      const ship = vi.fn((_p: GameSessionTelemetryInput) => true);
+      const perf = { begin: vi.fn(), read: () => null };
+      const row = (id: string, rowerType: string, ftmsName: string | null) => {
+        const { ride, session } = setup({ auth: athlete, session: { ...base, id, rowerType } as unknown as WorkoutSession, deps: { shipGameSession: ship, rowPerformance: perf } });
+        session.ftmsDeviceName = ftmsName;
+        ride.endWorkout();
+      };
+      row('k1', 'pm5', null);
+      row('k2', 'ftms', 'PM5 430123456');
+      row('k3', 'ftms', 'WaterRower S4');
+      row('k4', 'smartrow', null);
+      expect(ship.mock.calls.map(([p]) => [p.id, p.deviceKind, p.account])).toEqual([
+        ['k1', 'pm5-ble', 'signed-in'],
+        ['k2', 'pm5-ftms', 'signed-in'],
+        ['k3', 'ftms-ble', 'signed-in'],
+        ['k4', 'smartrow-ble', 'signed-in'],
+      ]);
+    });
+
+    it('marks a signed-out demo row "guest" with the demo device', () => {
+      const ship = vi.fn(() => true);
+      const { ride, session } = setup({
+        session: { id: 'd9', isGuest: true, distance: 500, duration: 0, rowerType: 'pm5', routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000), endTime: new Date(31_000) } as unknown as WorkoutSession,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      session.isDemoMode = true;
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(expect.objectContaining({ account: 'guest', deviceKind: 'demo' }));
+    });
+
+    // #1612 FR2 — rows that never reach the summary still count.
+    it('ships a discarded guest row as abandoned and keeps nothing', () => {
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        session: { id: 'g9', isGuest: true, distance: 300, duration: 0, rowerType: 'ftms', routeId: 'thames', routeName: 'Thames', startTime: new Date(1_000), endTime: new Date(91_000) } as unknown as WorkoutSession,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.discardWorkout();
+      expect(ship).toHaveBeenCalledTimes(1);
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'g9', account: 'guest', outcome: 'abandoned', elapsedMs: 90_000, deviceKind: 'ftms-ble' }),
+      );
+      expect(ride.guestCompletedSession).toBeNull();
+    });
+
+    it('ships the row in progress as abandoned when the page goes away mid-row', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(121_000);
+      try {
+        let hide: (() => void) | null = null;
+        const off = vi.fn();
+        const ship = vi.fn(() => true);
+        const { ride, session } = setup({
+          session: { id: 'g10', isGuest: true, distance: 400, duration: 0, rowerType: 'pm5', routeId: 'charles', routeName: 'Charles', startTime: new Date(1_000) } as unknown as WorkoutSession,
+          deps: {
+            shipGameSession: ship,
+            rowPerformance: { begin: vi.fn(), read: () => null },
+            onPageHide: (cb) => {
+              hide = cb;
+              return off;
+            },
+          },
+        });
+        const teardown = ride.init();
+        session.sessionState = 'active';
+        hide!();
+        expect(ship).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'g10', account: 'guest', outcome: 'abandoned', startedAt: 1_000, endedAt: 121_000, elapsedMs: 120_000 }),
+        );
+        teardown();
+        expect(off).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('ships nothing on page hide when no row is under way', () => {
+      let hide: (() => void) | null = null;
+      const ship = vi.fn(() => true);
+      const { ride, session } = setup({
+        deps: { shipGameSession: ship, onPageHide: (cb) => ((hide = cb), () => undefined) },
+      });
+      ride.init();
+      session.sessionState = 'idle';
+      hide!();
+      expect(ship).not.toHaveBeenCalled();
     });
 
     it('sends a guest row to the guest summary and never stores it (AC5.1)', () => {
@@ -1397,5 +1714,26 @@ describe('RideSessionStore', () => {
       stop();
       stop2();
     });
+  });
+});
+
+describe('RideSessionStore stroke log (#1607)', () => {
+  it('logs every stroke of the session and starts again with the next one', () => {
+    const { ride, session, pm5 } = setup();
+    const teardown = ride.init();
+    session.sessionActive = true;
+    const stop = $effect.root(() => {
+      const before = ride.strokeVersion;
+      pm5.emit('data', packet({ distance: 10, elapsedTime: 2, strokeCount: 1, power: 200, pace: 120 }));
+      pm5.emit('data', packet({ distance: 20, elapsedTime: 4, strokeCount: 2, power: 220, pace: 118 }));
+      flushSync();
+      expect(ride.strokeLog.strokes()).toHaveLength(2);
+      expect(ride.strokeVersion).toBeGreaterThan(before);
+      ride.setActive(false);
+      flushSync();
+      expect(ride.strokeLog.strokes()).toHaveLength(0);
+    });
+    stop();
+    teardown();
   });
 });

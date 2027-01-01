@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   RIPPLE_CELL_M,
+  RIPPLE_OCTAVES,
+  RIPPLE_OCTAVE_SHRINK,
   RIPPLE_FADE,
   RIPPLE_SLOPE,
   WATER_RIPPLES_WGSL,
@@ -107,12 +109,17 @@ describe('rippleSlope with crests', () => {
   const h = 1e-6;
   const matchesHeight = (crest: boolean) => (x: number, z: number, t: number, fp: number) => {
     const [gx, gz] = rippleSlope(x, z, t, fp, 1, crest);
-    const dx = (rippleHeight(x + h, z, t, fp, crest) - rippleHeight(x - h, z, t, fp, crest)) / (2 * h);
-    const dz = (rippleHeight(x, z + h, t, fp, crest) - rippleHeight(x, z - h, t, fp, crest)) / (2 * h);
     // Each octave's height is scaled by its cell, so its gradient is the
-    // cell-relative slope rippleSlope sums.
-    expect(Math.abs(gx - dx)).toBeLessThan(1e-3 * (1 + Math.abs(dx)));
-    expect(Math.abs(gz - dz)).toBeLessThan(1e-3 * (1 + Math.abs(dz)));
+    // cell-relative slope rippleSlope sums. A crest is a crease: where one
+    // falls between the two samples the slope is one-sided, so a forward or
+    // backward difference may match where the central one cannot (a seed
+    // missed by 1e-11, 2026-12-23).
+    const close = (g: number, at: (d: number) => number): boolean => {
+      const c = at(0);
+      return [(at(h) - at(-h)) / (2 * h), (at(h) - c) / h, (c - at(-h)) / h].some((d) => Math.abs(g - d) < 1e-3 * (1 + Math.abs(d)));
+    };
+    expect(close(gx, (d) => rippleHeight(x + d, z, t, fp, crest))).toBe(true);
+    expect(close(gz, (d) => rippleHeight(x, z + d, t, fp, crest))).toBe(true);
   };
 
   it('is the gradient of the height, round or crested', () => {
@@ -167,5 +174,31 @@ describe('rippleHash wraps the cell', () => {
   it('the WGSL twin wraps the same way', () => {
     expect(WATER_RIPPLES_WGSL).toContain('let w = c - 289.0 * floor(c / 289.0);');
     expect(WATER_RIPPLES_WGSL).toContain('return fract(sin(dot(w, vec2<f32>(127.1, 311.7))) * 43758.5453);');
+  });
+});
+
+describe('waterRippleNoise early-outs (phone cost)', () => {
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const fadeAt = (octave: number, footprint: number) => {
+    const cell = RIPPLE_CELL_M * RIPPLE_OCTAVE_SHRINK ** octave;
+    return 1 - smooth(cell / 4, cell / 1.5, footprint);
+  };
+
+  it('fades each octave no less than the one before, so a zero fade ends the loop exactly', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 2, noNaN: true }), (footprint) => {
+        for (let i = 1; i < RIPPLE_OCTAVES; i += 1) expect(fadeAt(i, footprint)).toBeLessThanOrEqual(fadeAt(i - 1, footprint) + 1e-12);
+      }),
+    );
+  });
+
+  it('skips the noise where it adds nothing: no scale, or an octave faded out', () => {
+    expect(WATER_RIPPLES_WGSL).toContain('if (scale <= 0.0) {\n    return vec2<f32>(0.0, 0.0);\n  }');
+    const loop = WATER_RIPPLES_WGSL.slice(WATER_RIPPLES_WGSL.indexOf('for (var i = 0;'));
+    expect(loop.indexOf('if (fade <= 0.0) {\n      break;\n    }')).toBeGreaterThan(0);
+    expect(loop.indexOf('if (fade <= 0.0)')).toBeLessThan(loop.indexOf('rippleNoiseGrad(q)'));
   });
 });

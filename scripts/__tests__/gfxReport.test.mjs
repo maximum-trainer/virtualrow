@@ -76,6 +76,24 @@ describe('gfx:report on a capture run', () => {
     expect(fs.readFileSync(path.join(second, 'report.md'), 'utf8')).toContain('## Against the previous run');
   });
 
+  it('measures reference photos without their sensor noise', async () => {
+    const run = tmp();
+    fs.writeFileSync(path.join(run, 'run.json'), JSON.stringify({ shots: [SHOT], variants: [{ name: 'baseline', spec: 'none' }] }));
+    await capture(run, 'baseline', '#336699');
+    // A flat grey photo with isolated single-pixel speckle: noise, not detail.
+    const width = 64;
+    const height = 36;
+    const raw = Buffer.alloc(width * height * 3, 120);
+    for (let i = 0; i < width * height; i += 7) raw.fill(i % 2 ? 200 : 40, i * 3, i * 3 + 3);
+    const ref = tmp();
+    await sharp(raw, { raw: { width, height, channels: 3 } }).png().toFile(path.join(ref, 'photo.png'));
+
+    const { model } = await buildRunReport({ runDir: run, baseline: null, reference: ref, against: null, assets: false });
+
+    expect(model.reference.denoise).toBe(3);
+    expect(model.reference.stats.flatFraction.mean).toBeGreaterThan(0.5);
+  });
+
   it('refuses a folder that is not a capture run, and an unknown baseline', async () => {
     await expect(buildRunReport({ runDir: tmp(), assets: false })).rejects.toThrow(/no run.json/);
     const run = tmp();

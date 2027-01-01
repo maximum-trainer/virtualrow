@@ -81,7 +81,12 @@ describe('HeartRateMonitor.svelte', () => {
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) =>
       n.textContent,
     );
-    expect(values).toEqual(['--', '--', '--']);
+    expect(values).toEqual(['--']); // #1627 D4 — one live value
+  });
+
+  it('#1627 — starts connected when mounted after the strap connected elsewhere', () => {
+    const { getByTestId } = render(HeartRateMonitor, { initiallyConnected: true });
+    expect(getByTestId('hr-device-status').textContent?.trim()).toBe('Connected');
   });
 
   it('connects via the service', async () => {
@@ -90,7 +95,7 @@ describe('HeartRateMonitor.svelte', () => {
     expect(fake.connect).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onSample synchronously and updates the current/avg/max readout', async () => {
+  it('fires onSample synchronously and updates the current readout', async () => {
     const onSample = vi.fn();
     const { container } = render(HeartRateMonitor, { onSample });
 
@@ -102,7 +107,7 @@ describe('HeartRateMonitor.svelte', () => {
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) =>
       n.textContent,
     );
-    expect(values).toEqual(['140', '130', '140']); // current, avg, max
+    expect(values).toEqual(['140']); // #1627 D4 — current only
   });
 
   it('fires onConnected / onDisconnected on the service events', async () => {
@@ -135,13 +140,12 @@ describe('HeartRateMonitor.svelte', () => {
     expect(onSample).toHaveBeenCalledWith(150);
   });
 
-  it('sets the current bpm but leaves avg/max blank with no stored samples', async () => {
+  it('sets the current bpm with no stored samples', async () => {
     const { container } = render(HeartRateMonitor);
-    // getSamples() returns the empty fake.samples, so the avg/max branch is skipped.
     fake.emit('heartRate', { bpm: 132 });
     await tick();
     const values = Array.from(container.querySelectorAll('.metric-value')).map((n) => n.textContent);
-    expect(values).toEqual(['132', '--', '--']);
+    expect(values).toEqual(['132']);
   });
 
   it('stringifies a non-Error error event', async () => {

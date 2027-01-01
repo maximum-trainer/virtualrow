@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-27T09:04:58.757Z",
+  "weekStart": "2026-12-20",
+  "weekEnd": "2026-12-26",
+  "routes": [
+    {
+      "routeId": "1",
+      "routeName": "Charles River - DeWolfe to Soldiers Field Rev F",
+      "riders": 2,
+      "sessions": 4
+    },
+    {
+      "routeId": "1798321500056",
+      "routeName": "Tiber Upstream - Head of the Lake",
+      "riders": 1,
+      "sessions": 2
+    },
+    {
+      "routeId": "1798321325797",
+      "routeName": "Tiber Upstream - Head of the Lake",
+      "riders": 1,
+      "sessions": 1
+    },
+    {
+      "routeId": "1798322475290",
+      "routeName": "Head of Prague",
+      "riders": 1,
+      "sessions": 1
+    }
+  ]
+}

@@ -107,7 +107,7 @@ describe('parseUserAgent', () => {
 
 describe('recordBleConnectError', () => {
   it('emits ble.connect-error with role, category, step, errorName and no message', () => {
-    const err = Object.assign(new Error('Failed to connect to "Dan\'s HRM 41:AA:BB:CC:DD:EE"'), {
+    const err = Object.assign(new Error('Failed to connect to "Sam\'s HRM 41:AA:BB:CC:DD:EE"'), {
       name: 'NetworkError',
     });
     recordBleConnectError({ role: 'hr', step: 'gatt', error: err, elapsedMs: 123.6 });
@@ -123,7 +123,7 @@ describe('recordBleConnectError', () => {
     });
     // Nothing anywhere in the payload mentions the device name or MAC
     const serialised = JSON.stringify(events[0]);
-    expect(serialised).not.toContain('Dan');
+    expect(serialised).not.toContain('Sam');
     expect(serialised).not.toContain('HRM');
     expect(serialised).not.toContain('41:AA');
   });

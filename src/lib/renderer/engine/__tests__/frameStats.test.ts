@@ -82,6 +82,19 @@ describe('createFrameStats', () => {
     releaseTelemetry();
   });
 
+  it('counts the land the bank pass drew, frame by frame (`terrain-heightmap`)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });
+    const drawn = { draws: 9, triangles: 5000 };
+    stats.bind({ ...targets(['bank', 'sceneryMesh']), bankPass: { terrain: { drawn, drawTiles: () => undefined, treelineY: 0 } } });
+    stats.record(16, false, 0);
+    expect(telemetry.renderStats.triangles).toBe(5000);
+    drawn.triangles = 700;
+    stats.record(16, false, 0);
+    expect(telemetry.renderStats.triangles).toBe(700);
+    releaseTelemetry();
+  });
+
   it('reports the far-rung trees the mesh pass drew as __ROWER3D_FOLIAGE.farDrawn (#1184 FR1/FR6)', () => {
     const telemetry = createTelemetry(() => undefined);
     const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });
@@ -91,5 +104,68 @@ describe('createFrameStats', () => {
     stats.record(16, false, 0);
     expect(telemetry.foliage.farDrawn).toBe(37);
     releaseTelemetry();
+  });
+});
+
+// `governor-detail` — no hard removals (owner, 2026-12-25): the detail
+// distance moves in no faster than the boat moves forward, so what is in
+// view ahead stays; a boat at rest changes nothing.
+describe('createFrameStats: ground detail (governor-detail)', () => {
+  const run = (canShedDetail: boolean, gpuMs: number, ms: number, metresPerSecond: number) => {
+    let clock = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const telemetry = createTelemetry(() => undefined);
+    const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: false, canShedDetail });
+    const sent: { k: number; x: number }[] = [];
+    stats.bind({
+      ...targets(['sceneryMesh']),
+      gpuTimer: { gpuMs },
+      sceneryMeshPass: { stats: { draws: 0, instances: 0, triangles: 0 }, setDetailDistanceScale: (k: number) => sent.push({ k, x: telemetry.pos.x }) } as unknown as FrameStatsTargets['sceneryMeshPass'],
+    });
+    for (; clock < ms; clock += 16.7) {
+      telemetry.pos.x += metresPerSecond * 0.0167;
+      stats.record(16.7, false, clock);
+    }
+    const detailScale = telemetry.surface.detailScale;
+    releaseTelemetry();
+    spy.mockRestore();
+    return { sent, detailScale };
+  };
+
+  it('leaves the detail at its full distance without the flag, however heavy the frame', () => {
+    const { sent, detailScale } = run(false, 40, 30_000, 4.5);
+    expect(sent.every(({ k }) => k === 1)).toBe(true);
+    expect(detailScale).toBe(1);
+  });
+
+  it('with the flag, a heavy frame on the move draws the detail nearer in steps, down to the shed scale', async () => {
+    const { DETAIL_SHED_SCALE } = await import('../../plan/gpuGovernor');
+    const { sent, detailScale } = run(true, 40, 60_000, 4.5);
+    const ks = sent.map(({ k }) => k);
+    expect(ks[0]).toBe(1);
+    expect(ks[ks.length - 1]).toBe(DETAIL_SHED_SCALE);
+    expect(ks.length).toBeGreaterThan(3);
+    for (let i = 1; i < ks.length; i += 1) expect(ks[i]!).toBeLessThan(ks[i - 1]!);
+    expect(detailScale).toBe(DETAIL_SHED_SCALE);
+  });
+
+  it('never draws the detail nearer faster than the boat moves', async () => {
+    const { DETAIL_DRAW_METRES } = await import('../../plan/sceneryDrawDistance');
+    const { sent } = run(true, 40, 60_000, 4.5);
+    for (let i = 1; i < sent.length; i += 1) {
+      const fell = (sent[i - 1]!.k - sent[i]!.k) * DETAIL_DRAW_METRES;
+      const moved = sent[i]!.x - sent[i - 1]!.x;
+      expect(fell).toBeLessThanOrEqual(moved + 1e-6);
+    }
+  });
+
+  it('with the boat at rest, removes nothing however heavy the frame', () => {
+    const { sent } = run(true, 40, 60_000, 0);
+    expect(sent.every(({ k }) => k === 1)).toBe(true);
+  });
+
+  it('with the flag, a light frame keeps the full distance', () => {
+    const { sent } = run(true, 4, 30_000, 4.5);
+    expect(sent.every(({ k }) => k === 1)).toBe(true);
   });
 });

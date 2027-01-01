@@ -88,6 +88,106 @@ export interface XrHud {
   dispose(): void;
 }
 
+interface HudPanel {
+  readonly quad: XRQuadLayer;
+  readonly texture: GPUTexture;
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+}
+
+const PANEL_SIZE = { width: XR_HUD_WIDTH, height: XR_HUD_HEIGHT } as const;
+
+const defaultCanvas = (): HTMLCanvasElement | null => {
+  try {
+    const el = document.createElement('canvas');
+    el.width = XR_HUD_WIDTH;
+    el.height = XR_HUD_HEIGHT;
+    return el;
+  } catch {
+    return null;
+  }
+};
+
+const createPanelTexture = (device: GPUDevice): GPUTexture =>
+  device.createTexture({
+    label: 'xr-hud',
+    size: PANEL_SIZE,
+    format: 'rgba8unorm',
+    // COPY_DST: the canvas upload (copyExternalImageToTexture) demands it;
+    // COPY_SRC: the per-frame copy into the quad layer's sub image.
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+  });
+
+const createPanelQuad = (binding: XRGPUBinding, space: XRReferenceSpace): XRQuadLayer =>
+  binding.createQuadLayer({
+    space,
+    viewPixelWidth: XR_HUD_WIDTH,
+    viewPixelHeight: XR_HUD_HEIGHT,
+    layout: 'mono',
+    transform: new XRRigidTransform(),
+    width: XR_HUD_WIDTH_M,
+    height: XR_HUD_HEIGHT_M,
+    colorFormat: 'rgba8unorm',
+    textureUsage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST,
+  });
+
+/** Null without the `layers` feature, a 2D canvas, or a working quad layer. */
+const createPanel = (deps: XrHudDeps, space: XRReferenceSpace): HudPanel | null => {
+  if (!deps.session.enabledFeatures?.includes('layers')) return null;
+  const canvas = (deps.makeCanvas ?? defaultCanvas)();
+  const ctx = canvas?.getContext('2d');
+  if (!canvas || !ctx) return null;
+  let texture: GPUTexture | null = null;
+  try {
+    texture = createPanelTexture(deps.device);
+    return { quad: createPanelQuad(deps.binding, space), texture, canvas, ctx };
+  } catch {
+    texture?.destroy();
+    return null;
+  }
+};
+
+const sameReadout = (a: HudReadout | null, b: HudReadout): boolean =>
+  a !== null && a.split === b.split && a.rate === b.rate && a.time === b.time && a.distance === b.distance;
+
+const hudTransform = (anchor: XrRigAnchor): XRRigidTransform => {
+  const length = Math.hypot(anchor.forwardX, anchor.forwardZ) || 1;
+  const fx = anchor.forwardX / length;
+  const fz = anchor.forwardZ / length;
+  // The quad shows its +Z face; yaw turns that face back at the seat,
+  // and the tilt about the quad's own X leans its top away from the rower.
+  const yaw = Math.atan2(-fx, -fz);
+  const tilt = -XR_HUD_TILT_RAD;
+  const sinY = Math.sin(yaw / 2);
+  const cosY = Math.cos(yaw / 2);
+  const sinP = Math.sin(tilt / 2);
+  const cosP = Math.cos(tilt / 2);
+  const orientation = { x: cosY * sinP, y: sinY * cosP, z: -sinY * sinP, w: cosY * cosP };
+  const position = {
+    x: anchor.x + fx * XR_HUD_DISTANCE_M,
+    y: anchor.y + XR_EYE_HEIGHT_M - XR_HUD_DROP_M,
+    z: anchor.z + fz * XR_HUD_DISTANCE_M,
+    w: 1,
+  };
+  return new XRRigidTransform(position, orientation);
+};
+
+const uploadReadout = (device: GPUDevice, panel: HudPanel, readout: HudReadout): void => {
+  drawHudPanel(panel.ctx, readout);
+  device.queue.copyExternalImageToTexture(
+    { source: panel.canvas, flipY: true },
+    { texture: panel.texture },
+    PANEL_SIZE,
+  );
+};
+
+const copyPanel = (deps: XrHudDeps, panel: HudPanel, xrFrame: XRFrame): void => {
+  const sub = deps.binding.getSubImage(panel.quad, xrFrame);
+  const encoder = deps.device.createCommandEncoder({ label: 'xr-hud' });
+  encoder.copyTextureToTexture({ texture: panel.texture }, { texture: sub.colorTexture }, PANEL_SIZE);
+  deps.device.queue.submit([encoder.finish()]);
+};
+
 /**
  * The panel in front of the seat: a quad composition layer fed from a 2D
  * canvas. Values redraw the canvas only when one of the four readouts
@@ -95,119 +195,32 @@ export interface XrHud {
  * layer's sub image for this frame.
  */
 export const createXrHud = (deps: XrHudDeps): XrHud => {
-  let quad: XRQuadLayer | null = null;
-  let texture: GPUTexture | null = null;
-  let canvas: HTMLCanvasElement | null = null;
-  let ctx: CanvasRenderingContext2D | null = null;
-  let status: 'quad-layer' | 'unavailable' = 'unavailable';
+  let panel: HudPanel | null = null;
+  let status: XrHud['status'] = 'unavailable';
   let last: HudReadout | null = null;
-
-  const defaultCanvas = (): HTMLCanvasElement | null => {
-    try {
-      const el = document.createElement('canvas');
-      el.width = XR_HUD_WIDTH;
-      el.height = XR_HUD_HEIGHT;
-      return el;
-    } catch {
-      return null;
-    }
+  return {
+    get status() {
+      return status;
+    },
+    start: (space) => {
+      panel = createPanel(deps, space);
+      if (panel) status = 'quad-layer';
+    },
+    layers: () => (panel ? [panel.quad] : []),
+    update: (xrFrame, values, anchor) => {
+      if (!panel) return;
+      const readout = hudReadout(values);
+      if (!sameReadout(last, readout)) {
+        uploadReadout(deps.device, panel, readout);
+        last = readout;
+      }
+      panel.quad.transform = hudTransform(anchor);
+      copyPanel(deps, panel, xrFrame);
+    },
+    dispose: () => {
+      panel?.quad.destroy();
+      panel?.texture.destroy();
+      panel = null;
+    },
   };
-
-  const start = (space: XRReferenceSpace): void => {
-    if (!deps.session.enabledFeatures?.includes('layers')) return;
-    const el = (deps.makeCanvas ?? defaultCanvas)();
-    if (!el) return;
-    const context = el.getContext('2d');
-    if (!context) return;
-    try {
-      texture = deps.device.createTexture({
-        label: 'xr-hud',
-        size: { width: XR_HUD_WIDTH, height: XR_HUD_HEIGHT },
-        format: 'rgba8unorm',
-        // COPY_DST: the canvas upload (copyExternalImageToTexture) demands it;
-        // COPY_SRC: the per-frame copy into the quad layer's sub image.
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
-      });
-      quad = deps.binding.createQuadLayer({
-        space,
-        viewPixelWidth: XR_HUD_WIDTH,
-        viewPixelHeight: XR_HUD_HEIGHT,
-        layout: 'mono',
-        transform: new XRRigidTransform(),
-        width: XR_HUD_WIDTH_M,
-        height: XR_HUD_HEIGHT_M,
-        colorFormat: 'rgba8unorm',
-        textureUsage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST,
-      });
-      canvas = el;
-      ctx = context;
-      status = 'quad-layer';
-    } catch {
-      texture?.destroy();
-      texture = null;
-    }
-  };
-
-  const readoutChanged = (next: HudReadout): boolean =>
-    last === null ||
-    next.split !== last.split ||
-    next.rate !== last.rate ||
-    next.time !== last.time ||
-    next.distance !== last.distance;
-
-  const update = (xrFrame: XRFrame, values: XrHudValues, anchor: XrRigAnchor): void => {
-    if (!quad || !ctx || !texture || !canvas) return;
-    const readout = hudReadout(values);
-    if (readoutChanged(readout)) {
-      drawHudPanel(ctx, readout);
-      last = readout;
-      deps.device.queue.copyExternalImageToTexture(
-        { source: canvas, flipY: true },
-        { texture },
-        { width: XR_HUD_WIDTH, height: XR_HUD_HEIGHT },
-      );
-    }
-    quad.transform = hudTransform(anchor);
-    const sub = deps.binding.getSubImage(quad, xrFrame);
-    const encoder = deps.device.createCommandEncoder({ label: 'xr-hud' });
-    encoder.copyTextureToTexture(
-      { texture },
-      { texture: sub.colorTexture },
-      { width: XR_HUD_WIDTH, height: XR_HUD_HEIGHT },
-    );
-    deps.device.queue.submit([encoder.finish()]);
-  };
-
-  const hudTransform = (anchor: XrRigAnchor): XRRigidTransform => {
-    const length = Math.hypot(anchor.forwardX, anchor.forwardZ) || 1;
-    const fx = anchor.forwardX / length;
-    const fz = anchor.forwardZ / length;
-    // The quad shows its +Z face; yaw turns that face back at the seat,
-    // and the tilt about the quad's own X leans its top away from the rower.
-    const yaw = Math.atan2(-fx, -fz);
-    const tilt = -XR_HUD_TILT_RAD;
-    const sinY = Math.sin(yaw / 2);
-    const cosY = Math.cos(yaw / 2);
-    const sinP = Math.sin(tilt / 2);
-    const cosP = Math.cos(tilt / 2);
-    const orientation = { x: cosY * sinP, y: sinY * cosP, z: -sinY * sinP, w: cosY * cosP };
-    const position = {
-      x: anchor.x + fx * XR_HUD_DISTANCE_M,
-      y: anchor.y + XR_EYE_HEIGHT_M - XR_HUD_DROP_M,
-      z: anchor.z + fz * XR_HUD_DISTANCE_M,
-      w: 1,
-    };
-    return new XRRigidTransform(position, orientation);
-  };
-
-  const dispose = (): void => {
-    quad?.destroy();
-    texture?.destroy();
-    quad = null;
-    texture = null;
-    canvas = null;
-    ctx = null;
-  };
-
-  return { get status() { return status; }, start, layers: () => (quad ? [quad] : []), update, dispose };
 };

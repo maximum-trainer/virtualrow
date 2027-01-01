@@ -17,14 +17,19 @@ import { mat4, mat4Identity } from '../../math/mat4';
 import { WgslReflect } from 'wgsl_reflect/wgsl_reflect.module.js';
 import { ALWAYS_REVEALED, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES } from '../sceneryReveal';
 
-// jsdom doesn't ship the WebGPU globals; the pass only reads
-// GPUBufferUsage.*, so a numeric stub is enough for coverage.
+// jsdom doesn't ship the WebGPU globals; the pass reads a few usage and
+// stage flags, so numeric stubs are enough for coverage.
 beforeAll(() => {
   (globalThis as unknown as { GPUBufferUsage: Record<string, number> }).GPUBufferUsage = {
     VERTEX: 32, INDEX: 16, STORAGE: 128, UNIFORM: 64, COPY_DST: 8,
   };
   (globalThis as unknown as { GPUTextureUsage: Record<string, number> }).GPUTextureUsage ??= {
     COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, STORAGE_BINDING: 8, RENDER_ATTACHMENT: 16,
+  };
+  // The pipelines read GPUShaderStage too: stub it here, so no test leans on
+  // another having loaded _mockWebGPU first (a shuffled run failed on that).
+  (globalThis as unknown as { GPUShaderStage: Record<string, number> }).GPUShaderStage ??= {
+    VERTEX: 1, FRAGMENT: 2, COMPUTE: 4,
   };
 });
 
@@ -336,7 +341,7 @@ describe('createSceneryMeshPass', () => {
   // `(0.72, 0.78, 0.82)` at the full exponential mix (`f` up to 1.0), so a
   // tree 60 m from the camera read as a near-pure pale-blue silhouette with
   // only a hint of leaf colour (frame.fog baseline `[0.001, 0.0005]` gives
-  // `f ≈ 0.84` at 60 m). Dan filed this as "trees appear transparent" — the
+  // `f ≈ 0.84` at 60 m). The maintainer filed this as "trees appear transparent" — the
   // trees were being bleached to the fog colour, not actually blended out.
   // The fix caps the mix at a modest ceiling so distant trees retain their
   // authored tint while still sitting under atmospheric haze.
@@ -346,7 +351,7 @@ describe('createSceneryMeshPass', () => {
   });
 
   it('fades far models into the sky over the ground\'s horizon range (#763 FR5, #764 FR7)', () => {
-    expect(sceneryMeshWgsl).toContain('let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));');
+    expect(sceneryMeshWgsl).toContain('let hazed = mix(toSky, fogged, landAlpha(in.worldDist, frame.fog.z));');
     expect(sceneryMeshWgsl).toContain('mix(col, hazed, inst.fx.w)');
   });
 
@@ -569,6 +574,8 @@ describe('createSceneryMeshPass', () => {
       expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
       expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
       expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
+      // Only bare carbon shows its weave; a painted or timber loom does not read as rope.
+      expect(sceneryMeshWgsl).toMatch(/let k = 0\.22 \* bare \*/);
       // Leaves stay uv.z 2 and 3 (and cards 6, 7), so a blade or loom is never read as a crown.
       expect(sceneryMeshWgsl).toMatch(/let leaf = \(in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5\) \|\| card;/);
       expect(sceneryMeshWgsl).toMatch(/let card = in\.uv\.z > 5\.5;/);
@@ -768,11 +775,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
@@ -783,6 +790,23 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(glassBranch).not.toContain('worldPos');
     // The dusk rooms light by the pane too under the flag, so no window is half lit.
     expect(sceneryMeshWgsl).toMatch(/let h = select\(\s*fract\(sin\(dot\(cell,[^;]*fract\(sin\(in\.uv\.x \* 53\.1 \+ in\.treeSeed \* 19\.7\)[^;]*GLASS_VARIETY,\s*\);/);
+    // `kit-weathering` — metre-scale wear on the atlas walls, the formwork
+    // joints on a deck (no roof code), not on a roof seen from above.
+    const worn = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'kit-weathering').flags;
+    expect(sceneryFeatureWgsl(worn)).toContain('const KIT_WEATHERING: bool = true;');
+    expect(sceneryMeshWgsl).toContain('if (KIT_WEATHERING && !up) {');
+    expect(sceneryMeshWgsl).toContain('kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u)');
+    // `terrain-cliffs`: the kit's rock, told by its paint lane, wears the rock surface before the grass and season rules.
+    const rocky = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'terrain-cliffs').flags;
+    expect(sceneryFeatureWgsl(rocky)).toContain('const ROCK_SURFACE: bool = true;');
+    expect(sceneryMeshWgsl).toContain('let rock = ROCK_SURFACE && paint.w < -0.5;');
+    expect(sceneryMeshWgsl.indexOf('rockSurface(in.worldPos')).toBeLessThan(sceneryMeshWgsl.indexOf('let kitGround ='));
+    expect(sceneryMeshWgsl).toContain('n = rockNormal(n, rockBump);');
+    expect(sceneryMeshWgsl).toContain('if (turfed) { sunVis = mix(1.0, sunVis, ROCK_TURF_SHADOW); }');
+    // Its turf is lit and shaded as the land's, stone where it is steep, and only where the model has it: none on the ledges.
+    expect(sceneryMeshWgsl).toContain('turfed = isKitGrass(in.color.rgb) && side.y > ROCK_TURF_UP;');
+    expect(sceneryMeshWgsl).toContain('const ROCK_TURF: vec3<f32> = vec3<f32>(0.042, 0.135, 0.02);');
+    expect(sceneryMeshWgsl).toContain('select(albedo, ROCK_STONE, isKitGrass(in.color.rgb)) * surface.tone');
     // `bank-detail` carries its grass onto the kit's grassy ground.
     const bank = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'bank-detail').flags;
     expect(sceneryFeatureWgsl(bank)).toContain('const KIT_GRASS: bool = true;');
@@ -804,6 +828,11 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     // The per-frame shift is the TAA jitter in the projection: none without TAA.
     expect(sceneryMeshWgsl).toContain('if (TEMPORAL_DITHER) {');
     expect(sceneryMeshWgsl).toContain('frame.proj[2].xy');
+  });
+
+  it('town-furniture: lights a lamp post lantern (uv.z -1) with the hour\'s dusk glow, and nothing else', () => {
+    expect(sceneryMeshWgsl).toContain('if (in.uv.z < -0.5 && in.uv.z > -1.5) {');
+    expect(sceneryMeshWgsl).toContain('lit = lit + LAMP_LIGHT * vegetation.y * LAMP_GLOW;');
   });
 
   it('keeps every new term behind its constant, so the flags-off shader lights as before', () => {
@@ -901,6 +930,8 @@ describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
     expect(cutout?.layout).toBe(lit?.layout);
     expect(on.get('sceneryMesh')?.layout).toBe(cutout?.layout);
     expect(cutout?.layout).not.toBe('auto');
+    // Created one after another: opaque, the card pair, then the ghost.
+    expect([...on.keys()]).toEqual(['sceneryMesh', 'sceneryMesh-cutout', 'sceneryMesh-cards-lit', 'sceneryMesh-translucent']);
     expect((await pipelines(cards, 4)).has('sceneryMesh-cutout')).toBe(false);
     expect((await pipelines(undefined, 1)).has('sceneryMesh-cutout')).toBe(false);
   });
@@ -911,7 +942,7 @@ describe('leaf-card alpha-to-coverage (foliage-cards, MSAA)', () => {
     expect(cutout).toContain('if (cutAway(in, texelA.a, uvDx, uvDy)) {');
     const cut = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('fn cutAway('), sceneryMeshWgsl.indexOf('fn fs_cutout('));
     // Each discard of fs_main outside alpha-to-coverage has its twin here.
-    expect(cut).toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(cut).toContain('!winterCrownKept(in.worldPos, in.worldDist)');
     expect(cut).toContain('if (card && !CARD_A2C) {');
     expect(cut).toContain('alpha * (1.0 + mip * LEAF_CARD_MIP_SHARPEN) < LEAF_CARD_CUTOFF');
     expect(cut).toContain('noise >= revealA || (1.0 - noise) > fadeInA');
@@ -1269,6 +1300,85 @@ describe('culling by cell (#727)', () => {
     expect(labels).toContain('sceneryMesh:oak-far-pos');
   });
 
+  it('frees the UV and AO buffers of every rung on unregister', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const rung = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+      uvs: new Float32Array([0, 0, 6, 1, 0, 6, 0, 1, 6]),
+      ao: new Float32Array([1, 0.5, 0.8]),
+    };
+    const before = (device.createBuffer as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    p.register({ ...withFar(), id: 'oak', lod1: rung, lod0_hq: rung, far: { ...withFar().far, uvs: new Float32Array(12).fill(6) } });
+    const mockOf = device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[]; calls: [GPUBufferDescriptor][] } };
+    const created = mockOf.mock.results.slice(before).map((r) => r.value);
+    const labels = mockOf.mock.calls.slice(before).map((c) => c[0].label);
+    expect(labels).toEqual(expect.arrayContaining(['sceneryMesh:oak-lod1-uv', 'sceneryMesh:oak-lod1-ao', 'sceneryMesh:oak-lod0_hq-uv', 'sceneryMesh:oak-lod0_hq-ao']));
+    expect(p.unregister('oak')).toBe(true);
+    const destroyed = created.filter((b) => (b.destroy as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0);
+    expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
+  });
+
+  // `governor-detail` — the governor draws small ground detail nearer when
+  // the GPU is over budget: its mesh to a share of its distance, its far
+  // rung taking over from there.
+  describe('setDetailDistanceScale (governor-detail)', () => {
+    const drawn = (p: Awaited<ReturnType<typeof createSceneryMeshPass>>): Map<number, number> => {
+      p.setView(lookingNorth(), [0, 0, 0]);
+      const { drawIndexed } = encodeAll(p);
+      const by = new Map<number, number>();
+      for (const c of drawIndexed.mock.calls) by.set(c[0] as number, (by.get(c[0] as number) ?? 0) + (c[1] as number));
+      return by;
+    };
+    const paramWrites = (queue: GPUQueue): Float32Array[] =>
+      (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls
+        .map((c) => c[2])
+        .filter((d): d is Float32Array => d instanceof Float32Array && d.length === 8);
+
+    it('draws a detail mesh to the share of its distance, its far rung from there', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(), detail: true });
+      p.setInstances('tree', [at(0, -150), at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.setDetailDistanceScale(0.5);
+      const shed = drawn(p);
+      // 150 m: still the mesh (LOD1); 250 m: past the mesh's 200 m, the far rung's from 160 m.
+      expect(shed.get(3)).toBe(1);
+      expect(shed.get(15)).toBe(1);
+      p.setDetailDistanceScale(1);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+    });
+
+    it('moves the mesh fade and the far rung fade-in with it', async () => {
+      const { device, queue } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withFar(2000), detail: true });
+      p.setDetailDistanceScale(0.5);
+      const writes = paramWrites(queue);
+      const near = writes.filter((d) => d[3] === 200);
+      const far = writes.filter((d) => d[5] === 160);
+      expect(near.length).toBeGreaterThan(0);
+      expect(far.length).toBeGreaterThan(0);
+      expect(far[far.length - 1]![6]).toBe(200);
+      expect(far[far.length - 1]![3]).toBe(2000);
+    });
+
+    it('leaves meshes that are not detail alone, and applies the scale to detail registered later', async () => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(withFar());
+      p.setDetailDistanceScale(0.5);
+      p.setInstances('tree', [at(0, -250)]);
+      expect(drawn(p).get(15) ?? 0).toBe(0);
+      p.register({ ...withFar(), id: 'scrub', detail: true });
+      p.setInstances('scrub', [at(0, -250)]);
+      expect(drawn(p).get(15)).toBe(1);
+    });
+  });
+
   it('dithers the far rung in on the pixels its near rung dithered out (#1184 FR1)', () => {
     expect(sceneryMeshWgsl).toContain('let fadeIn = meshParams.motion.yz;');
     expect(sceneryMeshWgsl).toContain('if (noise >= revealA || (1.0 - noise) > fadeInA) {');
@@ -1332,6 +1442,48 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0.25]);
   });
 
+  it('packs ground-climate\'s dryness into the season\'s fraction, which setSeason keeps', async () => {
+    // vegetation.x = season + dryness × 0.4: every reader rounds the season
+    // with u32(x + 0.5), so a fraction under 0.5 never moves it.
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1, dryness: 0.5 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const veg = writes.find((c) => (c[2] as Float32Array).length === 4 && Math.floor((c[2] as Float32Array)[0]!) === 1)![2] as Float32Array;
+    expect(veg[0]).toBeCloseTo(1.2, 5);
+    p.setSeason(3);
+    expect(veg[0]).toBeCloseTo(3.2, 5);
+    const wgsl = sceneryMeshWgsl;
+    expect(wgsl).toContain('let kitDryness = fract(vegetation.x) / 0.4;');
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const GROUND_CLIMATE: bool = false;\n');
+  });
+
+  // `kit-ground-season` — the kit's grass (margins, berms, tufts) turns with
+  // the season as the bank's ground does, rather than staying summer-green
+  // beside a winter-grey bank.
+  it('kit-ground-season: the kit grass takes the bank\'s seasonal ground tint', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const KIT_GROUND_SEASON: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'kit-ground-season': true } as never)).toContain('const KIT_GROUND_SEASON: bool = true;\n');
+    const at = sceneryMeshWgsl.indexOf('if (KIT_GROUND_SEASON && kitGround && in.uv.z < 1.5 && isKitGrass(albedo)) {');
+    expect(at).toBeGreaterThan(sceneryMeshWgsl.indexOf('let kitDryness = fract(vegetation.x) / 0.4;'));
+    expect(sceneryMeshWgsl.indexOf('albedo = seasonalGround(albedo, season);', at)).toBeGreaterThan(at);
+    expect(sceneryMeshWgsl.indexOf('let season = u32(vegetation.x + 0.5);')).toBeLessThan(at);
+  });
+
+  // `winter-bare` — a deciduous crown near the camera keeps fewer of its
+  // leaf cells in winter, darkened to twigs: the branches show through
+  // instead of a full crown of dry tan cards.
+  it('winter-bare: both winter cuts go through the barer test, and the kept cells darken', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl(undefined)).toContain('const WINTER_BARE: bool = false;\n');
+    expect(sceneryFeatureWgsl({ 'winter-bare': true } as never)).toContain('const WINTER_BARE: bool = true;\n');
+    expect(sceneryMeshWgsl).not.toContain('!winterLeafKept(in.worldPos, in.worldDist)');
+    expect(sceneryMeshWgsl.split('!winterCrownKept(in.worldPos, in.worldDist)').length - 1).toBe(2);
+    expect(sceneryMeshWgsl).toContain('fn winterCrownKept(p: vec3<f32>, dist: f32) -> bool {');
+    expect(sceneryMeshWgsl).toContain('if (WINTER_BARE && season == 3u && !evergreen) { albedo = albedo * WINTER_TWIG_SHADE; }');
+  });
+
   it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
     const { device, queue } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1 });
@@ -1365,6 +1517,23 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(motionFor('e11-reed-bed-clump')).toBe(2);
     expect(motionFor('a12-regatta-flagpole')).toBe(3);
     expect(motionFor('e04-english-oak')).toBe(1);
+  });
+
+  it('marks what moves, so no green shirt, deck or rigger is taken for grass', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const movesFor = (dynamic: boolean): number => {
+      const calls = (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls;
+      const before = calls.length;
+      p.register({ ...makeInput({ id: `m-${dynamic}` }), dynamic });
+      return calls.slice(before).find(([, , d]) => d instanceof Float32Array && d.length === 8)![2][7]!;
+    };
+    expect([movesFor(true), movesFor(false)]).toEqual([1, 0]);
+    expect(sceneryMeshWgsl).toContain('let kitGround = meshParams.motion.w < 0.5 && !leaf && paint.x < 0.5 && paint.w < 0.5;');
+    // Every place that asks for grass asks for ground first.
+    const asks = sceneryMeshWgsl.split('\n').filter((l) => l.includes('isKitGrass(albedo)'));
+    expect(asks).toHaveLength(3);
+    for (const line of asks) expect(line).toContain('kitGround && ');
   });
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
@@ -1415,7 +1584,7 @@ describe('kit grass (bank-detail on kit ground)', () => {
     const at = sceneryMeshWgsl.indexOf('if (KIT_GRASS');
     expect(at).toBeGreaterThan(0);
     const guard = sceneryMeshWgsl.slice(at, sceneryMeshWgsl.indexOf('{', at));
-    for (const term of ['!leaf', '!textured', 'paint.w < 0.5', 'paint.x < 0.5', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
+    for (const term of ['kitGround', '!textured', 'in.uv.z < 0.5', 'isKitGrass(albedo)']) expect(guard).toContain(term);
     expect(sceneryMeshWgsl).toContain('albedo = kitGrassDetail(albedo, in.worldPos, normalize(in.worldNormal), in.worldDist);');
   });
 
@@ -1438,10 +1607,25 @@ describe('kit grass (bank-detail on kit ground)', () => {
 
 describe('gelcoat hull (scenery-pbr)', () => {
   it('gives a gloss vertex (uv.z < 0) a sharp highlight and a Fresnel reflection, behind SCENERY_PBR', () => {
-    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5;');
-    expect(sceneryMeshWgsl).toContain('let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);');
+    expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5 && in.uv.z > -2.5;');
+    expect(sceneryMeshWgsl).toMatch(/let rough = select\(.*0\.08, isWindow\), GLOSS_ROUGHNESS, gloss\);/);
     const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
     expect(at).toBeGreaterThan(0);
     expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');
+  });
+});
+
+describe('canopy-depth', () => {
+  it('compiles the switch from the flag', async () => {
+    const { sceneryFeatureWgsl } = await import('../sceneryMesh');
+    expect(sceneryFeatureWgsl({ 'canopy-depth': true } as never)).toContain('const CANOPY_DEPTH: bool = true;\n');
+  });
+
+  it('steepens the baked AO of leaves only, before its strength mix', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const wgsl = readFileSync(join(__dirname, '..', 'sceneryMesh.wgsl'), 'utf8');
+    expect(wgsl).toContain('let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);');
+    expect(wgsl).toContain('let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));');
   });
 });
