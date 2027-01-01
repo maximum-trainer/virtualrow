@@ -97,6 +97,26 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     });
   });
 
+  it('adds one description line per computed estimate (#1761 / #1762)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: 'i1' }));
+    const service = new IntervalsIcuActivityService();
+    const estimate = {
+      field: 'VirtualRowVO2max',
+      label: 'VO2max',
+      value: 52.34,
+      unit: 'ml/kg/min',
+      decimals: 1,
+      method: 'Concept2 formula',
+    };
+
+    await Effect.runPromise(Effect.either(service.uploadActivity(makeSession(), FILE, makeAuth(), [estimate])));
+
+    const requested = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(requested.searchParams.get('description')).toBe(
+      'Rowed in VirtualRow on Charles River - DeWolfe to Soldiers Field Rev F.\nVO2max (est., Concept2 formula): 52.3 ml/kg/min',
+    );
+  });
+
   it('posts multipart to athlete 0 with the session external id (AC3.2)', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: 'i1' }));
     const service = new IntervalsIcuActivityService();
