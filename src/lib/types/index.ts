@@ -960,8 +960,8 @@ declare global {
      * off and on. Test seams only.
      */
     __HUD_BOAT_BOX?: {
-      plain: import('../renderer/math/projectionWithInsets').ScreenRect;
-      framed: import('../renderer/math/projectionWithInsets').ScreenRect;
+      plain: { left: number; top: number; right: number; bottom: number };
+      framed: { left: number; top: number; right: number; bottom: number };
     };
     /** `false` leaves the billboard foliage out, so a spec can measure its cost (#333). */
     __VIRTUALROW_FOLIAGE?: boolean;
