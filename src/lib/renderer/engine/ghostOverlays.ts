@@ -26,7 +26,7 @@ import type { TelemetryHandles } from './telemetry';
  * bow and stern, both blade tips at the catch and the finish, and the
  * rower's head. `__ROWER3D_BOAT.screenBounds` is the box around them.
  */
-const BOAT_FOOTPRINT: readonly (readonly [number, number, number])[] = [
+export const BOAT_FOOTPRINT: readonly (readonly [number, number, number])[] = [
   [0, 0, 4.1],
   [0, 0, -4.1],
   [2.9, 0, 1.4],
