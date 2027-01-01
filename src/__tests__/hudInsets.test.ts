@@ -107,6 +107,32 @@ describe('observeHudInsets', () => {
     stage.remove();
   });
 
+  // #1739 — the workout bar sits on the stage's foot and the stack stands on
+  // it: the page pads the HUD up by the bar's height, and lifts the Debug
+  // button by how far the stack reaches up the viewport.
+  it('reports the workout bar height and the gap below the stage (#1739)', async () => {
+    const stage = document.createElement('div');
+    document.body.append(stage);
+    rect(stage, { left: 0, top: 0, right: 1280, bottom: 700 });
+    const strip = document.createElement('div');
+    strip.className = 'row-hud-strip';
+    rect(strip, { left: 0, top: 596, right: 1280, bottom: 652 });
+    stage.append(strip);
+    const onChange = vi.fn();
+    const stop = observeHudInsets(stage, onChange);
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 0, stageToViewportFoot: window.innerHeight - 700 });
+
+    const hub = document.createElement('div');
+    hub.className = 'workout-block-panel';
+    rect(hub, { left: 0, top: 652, right: 1280, bottom: 700 });
+    stage.append(hub);
+    await flush();
+    expect(onChange.mock.calls.at(-1)![1]).toMatchObject({ hub: 48, bottomStack: 104 });
+    expect(onChange.mock.calls.at(-1)![0].bottom).toBe(104);
+    stop();
+    stage.remove();
+  });
+
   it('watches the panels the issue names', () => {
     for (const cls of ['.row-hud-strip', '.workout-block-panel', '.row-hud-gap', '.row-hud-lap']) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(cls);
