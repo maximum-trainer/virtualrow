@@ -80,6 +80,17 @@ describe('SessionSummary FTP estimate (#1762)', () => {
     warn.mockRestore();
   });
 
+  it('waits for estimatesReady before the upload reads the estimates', async () => {
+    const uploadActivity = uploaded();
+    let release: () => void = () => {};
+    const estimatesReady = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    render(Harness, { session: session(), onDone: vi.fn(), uploadActivity, activityFields: fields(), rowingFtp: rowingFtp(), estimatesReady });
+    await waitFor(() => expect(estimatesReady).toHaveBeenCalled());
+    expect(uploadActivity).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(uploadActivity).toHaveBeenCalled());
+  });
+
   it('shows no estimate and sends no field for a row under 2,000 m', async () => {
     const uploadActivity = uploaded();
     const activityFields = fields();
