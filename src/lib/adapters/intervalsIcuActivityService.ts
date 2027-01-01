@@ -20,6 +20,7 @@ import { Data, Effect } from 'effect';
 import type { WorkoutSession } from '../types/index';
 import { PROXY_BASE } from './authService';
 import { activityFileName } from '../utils/exporters';
+import { activityDescription, type ActivityEstimate } from '../domain/activityEstimates';
 
 const ACTIVITIES_PATH = '/api/v1/athlete/0/activities';
 const ACTIVITY_BASE_URL = 'https://intervals.icu/activities';
@@ -90,10 +91,16 @@ function activityUrl(activityId: string): string {
 /** #1410 (RR-13) FR5 — a race names the activity; otherwise the route does. */
 export const activityName = (session: WorkoutSession): string => session.race?.title ?? session.routeName;
 
-function uploadUrl(session: WorkoutSession): string {
+/** #1761 / #1762 — the base line, then one line per computed estimate. */
+export const uploadDescription = (
+  session: WorkoutSession,
+  estimates: readonly ActivityEstimate[] = [],
+): string => activityDescription(`Rowed in VirtualRow on ${session.routeName}.`, estimates);
+
+function uploadUrl(session: WorkoutSession, estimates: readonly ActivityEstimate[]): string {
   const params = new URLSearchParams({
     name: activityName(session),
-    description: `Rowed in VirtualRow on ${session.routeName}.`,
+    description: uploadDescription(session, estimates),
     external_id: externalId(session),
   });
   return `${PROXY_BASE}${ACTIVITIES_PATH}?${params.toString()}`;
@@ -149,6 +156,7 @@ export class IntervalsIcuActivityService {
     session: WorkoutSession,
     fileBytes: Uint8Array,
     auth: ActivityUploadAuth,
+    estimates: readonly ActivityEstimate[] = [],
   ): Effect.Effect<ActivityUploaded, ActivityUploadError> {
     return Effect.suspend(() => {
       if (session.isGuest) {
@@ -162,7 +170,7 @@ export class IntervalsIcuActivityService {
         return Effect.succeed(uploaded('already-uploaded', alreadyUploaded));
       }
 
-      return this.postWithOneRefresh(session, fileBytes, auth).pipe(
+      return this.postWithOneRefresh(session, fileBytes, auth, estimates).pipe(
         Effect.map((attempt) => this.record(session, attempt)),
       );
     });
@@ -172,11 +180,12 @@ export class IntervalsIcuActivityService {
     session: WorkoutSession,
     fileBytes: Uint8Array,
     auth: ActivityUploadAuth,
+    estimates: readonly ActivityEstimate[],
   ): Effect.Effect<Exclude<UploadAttempt, { kind: 'unauthorized' }>, ActivityUploadError> {
     const withToken = (
       token: string | null,
     ): Effect.Effect<UploadAttempt, ActivityUploadError> =>
-      token ? this.post(session, fileBytes, token) : Effect.fail(authExpired());
+      token ? this.post(session, fileBytes, token, estimates) : Effect.fail(authExpired());
 
     return withToken(auth.getAccessToken()).pipe(
       Effect.flatMap((first) => {
@@ -203,13 +212,14 @@ export class IntervalsIcuActivityService {
     session: WorkoutSession,
     fileBytes: Uint8Array,
     token: string,
+    estimates: readonly ActivityEstimate[],
   ): Effect.Effect<UploadAttempt, UploadUnreachable | UploadRejected> {
     return Effect.tryPromise({
       try: () => {
         const form = new FormData();
         const blob = new Blob([fileBytes as BlobPart], { type: 'application/octet-stream' });
         form.append('file', blob, activityFileName(session));
-        return fetch(uploadUrl(session), {
+        return fetch(uploadUrl(session, estimates), {
           method: 'POST',
           // No Content-Type: the browser must set it so the multipart boundary
           // matches the body it generated.
