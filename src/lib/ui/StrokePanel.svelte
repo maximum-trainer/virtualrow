@@ -215,8 +215,9 @@
     max-height: 100%;
     position: relative;
   }
-  @media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
-    /* A sheet up from the bottom edge on a phone (FR4). */
+  @media (max-width: 599px) {
+    /* A sheet up from the bottom edge on a portrait phone (FR4; #1751 moved
+       a landscape phone's to a card on the left edge). */
     .stroke-panel {
       border-radius: 12px 12px 0 0;
       background: rgb(8, 14, 20);
@@ -257,8 +258,9 @@
     padding: 0;
     font-size: 16px;
   }
-  @media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
-    /* #1631 D4 — folded: the headline alone, so the boat keeps the stage. */
+  @media (max-width: 599px), (max-height: 560px) and (orientation: landscape), (min-width: 2400px), (min-width: 1800px) and (min-aspect-ratio: 2/1) {
+    /* #1631 D4 — folded: the headline alone, so the boat keeps the stage.
+       #1751 D1 (b) — a widescreen's compact number row folds the same way. */
     .stroke-panel .stroke-panel-handle {
       display: inline-flex;
       align-items: center;

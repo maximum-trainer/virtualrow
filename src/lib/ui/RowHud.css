@@ -697,7 +697,7 @@
 
 /* #1631 D4 — a folded phone sheet is the headline alone: no rule under it,
    and room on the right for the handle. */
-@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
+@media (max-width: 599px), (max-height: 560px) and (orientation: landscape), (min-width: 2400px), (min-width: 1800px) and (min-aspect-ratio: 2/1) {
   .stroke-panel[data-collapsed='true'] .stroke-headline {
     margin-bottom: 0;
     padding: 0 48px 0 0;
@@ -705,19 +705,107 @@
   }
 }
 
-/* #1631 D4 — a phone on its side: the corner holds the demo chip and the
-   stage is ~180-400px tall, so the overlay is a sheet there too, on the
-   bar's left, folded to the headline by default. */
+/* #1751 FR3 — a phone on its side: the numbers are a card down the left
+   edge under the corner buttons, folded to the headline by default (#1631
+   D4), and the workout bar keeps the bottom edge. As a bottom sheet with the
+   bar on it they crossed the middle of the stage and hid the boat. */
 @media (max-height: 560px) and (orientation: landscape) {
   .row-hud-stroke-panel {
-    position: static;
-    order: 1;
-    width: min(400px, 60%);
-    max-height: 60%;
-    margin: 0 0 0 calc(var(--space-xs) + env(safe-area-inset-left, 0px));
+    top: calc(var(--space-sm) + 44px + var(--space-xs));
+    left: calc(var(--space-xs) + env(safe-area-inset-left, 0px));
+    /* Clear of the boat, which the chase camera centres (AC3): at 844 px the
+       blade tips reach in to ~320 px. */
+    width: min(310px, 38%);
+    max-height: calc(100% - var(--space-sm) - 44px - 2 * var(--space-xs) - var(--row-hud-hub-height, 0px) - 3.5rem);
+  }
+}
+
+/* A 750 px landscape iPhone gives the card ~285 px: three tiles and the
+   handle fit at this size, not at the 26 px of a wider card. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .row-hud .stroke-headline-value {
+    font-size: 1.375rem;
+  }
+}
+
+/* #1751 FR4 — a portrait phone's tiles fill every row: three to a row, and a
+   short last row shares the width rather than leaving a cell empty. */
+@media (max-width: 599px) {
+  .row-hud .stroke-headline {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .row-hud .stroke-headline-item {
+    grid-column: span 2;
+  }
+
+  .row-hud .stroke-headline-item:nth-last-child(2):nth-child(3n + 1),
+  .row-hud .stroke-headline-item:last-child:nth-child(3n + 2) {
+    grid-column: span 3;
+  }
+
+  .row-hud .stroke-headline-item:last-child:nth-child(3n + 1) {
+    grid-column: span 6;
+  }
+}
+
+/* #1751 FR5, D1 (b) — a widescreen: the numbers are one compact row centred
+   under the boat, standing on the workout bar, and they grow with the
+   screen. The corner controls, the minimap and Pause / End come in from the
+   screen's edges to a 16:9 column round the boat, so no glance crosses the
+   whole width. 1280-1920 px screens keep the top-left card (AC5). */
+@media (min-width: 2400px), (min-width: 1800px) and (min-aspect-ratio: 2/1) {
+  .activity-route-stage {
+    --row-hud-wide-gutter: max(var(--space-lg), calc(50vw - 88.9vh));
+  }
+
+  .row-hud-stroke-panel {
+    top: auto;
+    left: 50%;
+    /* Over the Pause / End bar (44 px buttons and its padding), not in it:
+       the bar's row spans the width. */
+    bottom: calc(var(--row-hud-hub-height, 0px) + 44px + 2 * var(--space-sm));
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(60%, 72rem);
+    max-height: calc(50% - var(--row-hud-hub-height, 0px));
+  }
+
+  .row-hud .stroke-headline {
+    --hud-wide-label: clamp(0.75rem, 0.55vw, 1.1rem);
+    --hud-wide-value: clamp(1.625rem, 1.9vw, 3.25rem);
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 0 clamp(8px, 1.2vw, 40px);
+  }
+
+  .row-hud .stroke-headline-label {
+    font-size: var(--hud-wide-label);
+    white-space: nowrap;
+  }
+
+  .row-hud .stroke-headline-value {
+    font-size: var(--hud-wide-value);
+  }
+
+  /* The split tile is a size container (#1606 FR4), so its width cannot come
+     from its content: it is given room for "SPLIT (/500M)" and "2:00.0". */
+  .row-hud .stroke-headline-item[data-metric='split'] {
+    min-width: max(calc(var(--hud-wide-value) * 3.4), calc(var(--hud-wide-label) * 9));
+  }
+
+  .row-hud-actions,
+  .row-hud-force-curve {
+    left: var(--row-hud-wide-gutter);
   }
 
   .row-hud-strip {
-    order: 2;
+    padding-inline: var(--row-hud-wide-gutter);
+  }
+
+  .activity-route-stage .activity-map-overlay {
+    right: var(--row-hud-wide-gutter);
+    width: clamp(280px, 13vw, 460px);
   }
 }
