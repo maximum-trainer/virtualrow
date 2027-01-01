@@ -48,18 +48,33 @@ export const sharedC2PushPreference: PartnerPushPreference = partnerPushPreferen
 export const sharedStravaPushPreference: PartnerPushPreference = partnerPushPreference(sharedPartnerLinks, 'strava');
 
 export interface PartnerSessionDeps {
-  auth: { readonly isAuthenticated: boolean; subscribe(listener: (event: AuthEvent) => void): () => void };
+  auth: {
+    readonly isAuthenticated: boolean;
+    subscribe(listener: (event: AuthEvent) => void): () => void;
+    revalidateAccessToken(): Promise<boolean>;
+  };
   links: Pick<PartnerLinkPort, 'reset' | 'syncPush'>;
-  c2: Pick<C2AuthService, 'hydrateFromStore'>;
-  strava: { hydrateFromStore(): Effect.Effect<unknown> };
+  c2: Pick<C2AuthService, 'hydrateFromStore' | 'revalidate'>;
+  strava: { hydrateFromStore(): Effect.Effect<unknown>; revalidate(): Effect.Effect<boolean> };
 }
 
-/** Bring both links and both push settings back from the account's D1 copy. Soft-fails. */
+/**
+ * Bring both links and both push settings back from the account's D1 copy,
+ * then check every token with its partner and refresh any it refuses (01-01,
+ * the owner: "refresh when a user logs back in"). A link this tab already
+ * held used to be kept however stale. Each revalidation runs after its own
+ * restore, never racing it with the same refresh token. Soft-fails.
+ */
 function restore(deps: PartnerSessionDeps): void {
   void deps.links.syncPush('strava').catch(() => undefined);
   void deps.links.syncPush('c2').catch(() => undefined);
-  void deps.c2.hydrateFromStore().catch(() => null);
-  void runEither(deps.strava.hydrateFromStore());
+  void deps.auth.revalidateAccessToken().catch(() => false);
+  void deps.c2
+    .hydrateFromStore()
+    .catch(() => null)
+    .then(() => deps.c2.revalidate())
+    .catch(() => false);
+  void runEither(deps.strava.hydrateFromStore()).then(() => runEither(deps.strava.revalidate()));
 }
 
 /**

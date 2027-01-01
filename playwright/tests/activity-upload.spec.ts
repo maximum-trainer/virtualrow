@@ -89,7 +89,7 @@ async function openApp(page: Page) {
 /** Connect the mocked PM5 and heart-rate strap. */
 async function connectDevices(page: Page) {
   await openDevices(page);
-  await page.click('button:has-text("Connect PM5")');
+  await page.click('button:has-text("Connect rowing machine")');
   await page.waitForFunction(() => {
     const names = Array.from(document.querySelectorAll('.device-name'));
     const pm5 = names.find((n) => String(n.textContent).includes('Concept2 PM5'));

@@ -56,7 +56,7 @@
     /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
     onOpenSettings?: (() => void) | undefined;
     /**
-     * #1627 FR1 — the Devices section's body: machine type, heart-rate strap,
+     * #1627 FR1 — the Devices section's body: the rowing machine (#1738: one button, kind detected), heart-rate strap,
      * pair and test. The route supplies it, as it needs the app's session.
      */
     devices?: Snippet | undefined;

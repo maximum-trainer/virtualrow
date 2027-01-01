@@ -57,6 +57,7 @@ jobs:
           - plan-s-5
           - plan-t-z-1
           - plan-t-z-2
+          - plan-t-z-3
           - domain-a-l-1
           - domain-a-l-2
           - domain-m-p

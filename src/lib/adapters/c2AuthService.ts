@@ -49,7 +49,15 @@ export interface C2AuthServiceDeps {
   generateState?: () => string;
   /** Resolves the OAuth redirect URI the SPA registered with Concept2. */
   getRedirectUri?: () => string;
+  /** Clock in epoch ms — injection for tests. */
+  now?: () => number;
 }
+
+/**
+ * Refresh this long before the held token's expiry, so an upload never goes
+ * out on a token that lapses in flight. Concept2 access tokens last 7 days.
+ */
+const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 
 interface TokenResponse {
   accessToken: string;
@@ -109,6 +117,50 @@ export class C2AuthService {
   /** Access token the Logbook `/results` endpoint needs. Phase 5 push reads this. */
   getAccessToken(): string | null {
     return this.#deps.links.get('c2').accessToken;
+  }
+
+  /**
+   * An access token the Logbook should still take: the held one while it is
+   * not near its expiry, otherwise a refreshed one. Null when there is no
+   * link or the refresh fails (the rower must reconnect). 01-01: the push
+   * used to send whatever the tab held, days after Concept2 stopped taking it.
+   */
+  freshAccessToken(): Promise<string | null> {
+    const { accessToken, expiresAt } = this.#deps.links.get('c2');
+    if (accessToken && (expiresAt === null || expiresAt - EXPIRY_MARGIN_MS > this.#now())) {
+      return Promise.resolve(accessToken);
+    }
+    return this.refreshAccessToken();
+  }
+
+  /**
+   * Trade the refresh token (this tab's, else the account's D1 copy) for a new
+   * access token, and keep the result. Null when there is none or Concept2
+   * refuses it. The push calls this when the Logbook answers 401.
+   */
+  refreshAccessToken(): Promise<string | null> {
+    const held = this.#deps.links.get('c2').refreshToken;
+    const source = held ? Promise.resolve<string | null>(held) : this.#deps.links.storedRefreshToken('c2');
+    return source
+      .then((refreshToken) =>
+        refreshToken ? this.#link(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken })) : null,
+      )
+      .then((user) => (user ? this.#deps.links.get('c2').accessToken : null))
+      .catch(() => null);
+  }
+
+  /**
+   * Check with Concept2 that the link still works, refreshing when it refuses
+   * the held token (expired or not). Run in the background once a row starts
+   * (01-01, the owner), so the upload at the summary has a token it will
+   * take. False when not linked or no refresh helps. Never throws.
+   */
+  revalidate(): Promise<boolean> {
+    if (!this.isLinked) return Promise.resolve(false);
+    return this.freshAccessToken()
+      .then((token) => (token ? this.#fetchUser(token) : null))
+      .then((user) => (user ? true : this.refreshAccessToken().then((token) => token !== null)))
+      .catch(() => false);
   }
 
   /** Begin the OAuth flow by redirecting to log.concept2.com. Refused while signed out (#1707 AC5). */
@@ -176,12 +228,16 @@ export class C2AuthService {
         this.#deps.links.save('c2', {
           user: identityOf(user),
           accessToken: tokens.accessToken,
-          expiresAt: tokens.expiresIn === null ? null : Date.now() + tokens.expiresIn * 1000,
+          expiresAt: tokens.expiresIn === null ? null : this.#now() + tokens.expiresIn * 1000,
           ...(tokens.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
         });
         return user;
       });
     });
+  }
+
+  #now(): number {
+    return (this.#deps.now ?? Date.now)();
   }
 
   #base(): string {

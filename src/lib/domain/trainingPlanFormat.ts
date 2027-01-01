@@ -178,10 +178,66 @@ export const printStep = (step: PlanStep): string => {
   return `- ${parts.join(' ')}`;
 };
 
+const RATE_TARGET = /^@(\d+)(?:-(\d+))?spm$/;
+const ZONE_TARGET = /^Z(\d)(?:-Z(\d))?$/i;
+
+/** The targets of one step while it is read; each may be given once. */
+interface TargetDraft {
+  rate?: Band | undefined;
+  hrZone?: Band | undefined;
+  pace?: Band | undefined;
+}
+
+/** `pace <operand>`: the number of tokens used (2), or 0 when the operand is unreadable. */
+const readPaceTarget = (operand: string | undefined, draft: TargetDraft, line: number, problems: PlanProblem[]): number => {
+  const pace = operand ? parsePace(operand) : null;
+  if (!pace) {
+    problems.push({ line, message: `pace needs "2k", "+8", "-2" or "+6..+10" after it, got "${operand ?? ''}"` });
+    return 0;
+  }
+  if (draft.pace) problems.push({ line, message: 'pace given twice' });
+  draft.pace = pace;
+  return 2;
+};
+
+/** Reads the target starting at `tokens[i]`: the number of tokens used, or 0 when the step is rejected. */
+const readTarget = (tokens: readonly string[], i: number, draft: TargetDraft, line: number, problems: PlanProblem[]): number => {
+  const token = tokens[i] ?? '';
+  const rate = RATE_TARGET.exec(token);
+  if (rate?.[1]) {
+    if (draft.rate) problems.push({ line, message: 'stroke rate given twice' });
+    draft.rate = band(Number(rate[1]), Number(rate[2] ?? rate[1]));
+    return 1;
+  }
+  const zone = ZONE_TARGET.exec(token);
+  if (zone?.[1]) {
+    if (draft.hrZone) problems.push({ line, message: 'heart-rate zone given twice' });
+    draft.hrZone = band(Number(zone[1]), Number(zone[2] ?? zone[1]));
+    return 1;
+  }
+  if (token === 'pace') return readPaceTarget(tokens[i + 1], draft, line, problems);
+  problems.push({ line, message: `unknown target "${token}" (use @20-22spm, Z2 or pace +8)` });
+  return 0;
+};
+
+/** Every target after a step's kind, or null when one of them is unreadable. */
+const readTargets = (tokens: readonly string[], line: number, problems: PlanProblem[]): StepTargets | null => {
+  const draft: TargetDraft = {};
+  for (let i = 0; i < tokens.length; ) {
+    const used = readTarget(tokens, i, draft, line, problems);
+    if (used === 0) return null;
+    i += used;
+  }
+  return {
+    ...(draft.rate ? { rate: draft.rate } : {}),
+    ...(draft.hrZone ? { hrZone: draft.hrZone } : {}),
+    ...(draft.pace ? { pace: draft.pace } : {}),
+  };
+};
+
 /** Parse "- 10m work @20-22spm Z2 pace +8" (the leading "- " already checked). */
 const parseStep = (body: string, line: number, problems: PlanProblem[]): PlanStep | null => {
-  const tokens = body.trim().split(/\s+/).filter((t) => t !== '');
-  const [lenTok, kindTok, ...rest] = tokens;
+  const [lenTok, kindTok, ...rest] = body.trim().split(/\s+/).filter((t) => t !== '');
   const length = lenTok ? parseLength(lenTok) : null;
   if (!length) {
     problems.push({ line, message: `step needs a length first (10m, 90s, 500mtr, 2km), got "${lenTok ?? ''}"` });
@@ -191,40 +247,8 @@ const parseStep = (body: string, line: number, problems: PlanProblem[]): PlanSte
     problems.push({ line, message: `step kind must be one of ${STEP_KINDS.join(', ')}, got "${kindTok ?? ''}"` });
     return null;
   }
-  let rate: Band | undefined;
-  let hrZone: Band | undefined;
-  let pace: Band | undefined;
-  for (let i = 0; i < rest.length; i++) {
-    const tok = rest[i] ?? '';
-    const r = /^@(\d+)(?:-(\d+))?spm$/.exec(tok);
-    const z = /^Z(\d)(?:-Z(\d))?$/i.exec(tok);
-    if (r?.[1]) {
-      if (rate) problems.push({ line, message: 'stroke rate given twice' });
-      rate = band(Number(r[1]), Number(r[2] ?? r[1]));
-    } else if (z?.[1]) {
-      if (hrZone) problems.push({ line, message: 'heart-rate zone given twice' });
-      hrZone = band(Number(z[1]), Number(z[2] ?? z[1]));
-    } else if (tok === 'pace') {
-      const operand = rest[i + 1];
-      const p = operand ? parsePace(operand) : null;
-      if (!p) {
-        problems.push({ line, message: `pace needs "2k", "+8", "-2" or "+6..+10" after it, got "${operand ?? ''}"` });
-        return null;
-      }
-      if (pace) problems.push({ line, message: 'pace given twice' });
-      pace = p;
-      i++;
-    } else {
-      problems.push({ line, message: `unknown target "${tok}" (use @20-22spm, Z2 or pace +8)` });
-      return null;
-    }
-  }
-  const targets: StepTargets = {
-    ...(rate ? { rate } : {}),
-    ...(hrZone ? { hrZone } : {}),
-    ...(pace ? { pace } : {}),
-  };
-  return { type: 'step', kind: kindTok, length, targets };
+  const targets = readTargets(rest, line, problems);
+  return targets ? { type: 'step', kind: kindTok, length, targets } : null;
 };
 
 const HEADER_KEYS = ['id', 'name', 'distance', 'level', 'weeks', 'sessions-per-week', 'description'] as const;
@@ -250,154 +274,226 @@ const closeRepeat = (s: DraftSession, problems: PlanProblem[]): void => {
   s.open = null;
 };
 
+interface HeaderEntry {
+  value: string;
+  line: number;
+}
+type Header = Map<HeaderKey, HeaderEntry>;
+
+/** What the line-by-line read has gathered so far. */
+interface PlanDraft {
+  readonly header: Header;
+  readonly weeks: DraftWeek[];
+  readonly problems: PlanProblem[];
+  week: DraftWeek | null;
+  session: DraftSession | null;
+}
+
+const stripComment = (raw: string): string => raw.replace(/\/\/.*$/, '');
+
+const splitLines = (text: string): string[] => text.replace(/^\uFEFF/, '').split(/\r?\n/);
+
+/** `# Week N`: opens a week. False when the line is not one. */
+const readWeekHeading = (d: PlanDraft, content: string, line: number): boolean => {
+  const head = /^#\s+Week\s+(\d+)\s*$/i.exec(content);
+  if (!head?.[1]) return false;
+  if (d.session) closeRepeat(d.session, d.problems);
+  d.session = null;
+  d.week = { number: Number(head[1]), line, sessions: [] };
+  d.weeks.push(d.week);
+  return true;
+};
+
+/** `## Session N: Title`: opens a session in the current week. False when the line is not one. */
+const readSessionHeading = (d: PlanDraft, content: string, line: number): boolean => {
+  const head = /^##\s+Session\s+(\d+)\s*:\s*(.+)$/i.exec(content);
+  if (!head?.[1] || !head[2]) return false;
+  if (!d.week) {
+    d.problems.push({ line, message: 'session before any "# Week N" heading' });
+    return true;
+  }
+  if (d.session) closeRepeat(d.session, d.problems);
+  d.session = { number: Number(head[1]), title: head[2].trim(), line, items: [], open: null };
+  d.week.sessions.push(d.session);
+  return true;
+};
+
+/** A `key: value` line before the first week. */
+const readHeaderLine = (d: PlanDraft, content: string, line: number): void => {
+  const kv = /^([a-z-]+)\s*:\s*(.*)$/.exec(content);
+  if (!kv?.[1]) {
+    d.problems.push({ line, message: `header lines are "key: value", got "${content}"` });
+    return;
+  }
+  const key = kv[1];
+  if (!isIn(HEADER_KEYS, key)) {
+    d.problems.push({ line, message: `unknown header "${key}" (expected ${HEADER_KEYS.join(', ')})` });
+    return;
+  }
+  if (d.header.has(key)) d.problems.push({ line, message: `header "${key}" given twice` });
+  d.header.set(key, { value: (kv[2] ?? '').trim(), line });
+};
+
+/** `Nx`: opens a repeat block in the session. False when the line is not one. */
+const readRepeatHead = (session: DraftSession, content: string, line: number, problems: PlanProblem[]): boolean => {
+  const reps = /^(\d+)x$/.exec(content);
+  if (!reps?.[1]) return false;
+  closeRepeat(session, problems);
+  const n = Number(reps[1]);
+  if (n < 2 || n > MAX_REPS) problems.push({ line, message: `repeat count must be 2–${MAX_REPS}, got ${n}` });
+  session.open = { reps: n, steps: [], line };
+  return true;
+};
+
+/** An indented step joins the open repeat; an unindented one closes it and stands alone. */
+const addStep = (session: DraftSession, step: PlanStep, indented: boolean, line: number, problems: PlanProblem[]): void => {
+  if (indented && session.open) {
+    session.open.steps.push(step);
+    return;
+  }
+  if (indented) {
+    problems.push({ line, message: 'indented step with no "Nx" repeat above it' });
+    return;
+  }
+  closeRepeat(session, problems);
+  session.items.push(step);
+};
+
+/** A repeat head or a step, inside a session. */
+const readSessionLine = (d: PlanDraft, content: string, indented: boolean, line: number): void => {
+  const session = d.session;
+  if (!session) {
+    d.problems.push({ line, message: 'step before any "## Session N: Title" heading' });
+    return;
+  }
+  if (readRepeatHead(session, content, line, d.problems)) return;
+  if (!content.startsWith('- ')) {
+    d.problems.push({ line, message: `steps start with "- ", got "${content}"` });
+    return;
+  }
+  const step = parseStep(content.slice(2), line, d.problems);
+  if (step) addStep(session, step, indented, line, d.problems);
+};
+
+const readLine = (d: PlanDraft, raw: string, line: number): void => {
+  const noComment = stripComment(raw);
+  const content = noComment.trim();
+  if (content === '') return;
+  if (readWeekHeading(d, content, line) || readSessionHeading(d, content, line)) return;
+  if (content.startsWith('#')) {
+    d.problems.push({ line, message: `headings are "# Week N" and "## Session N: Title", got "${content}"` });
+    return;
+  }
+  if (!d.week) readHeaderLine(d, content, line);
+  else readSessionLine(d, content, /^\s+/.test(noComment), line);
+};
+
+/** Read every line into header entries and weeks of sessions, noting each problem. */
+const readPlanLines = (lines: readonly string[], problems: PlanProblem[]): PlanDraft => {
+  const d: PlanDraft = { header: new Map(), weeks: [], problems, week: null, session: null };
+  lines.forEach((raw, i) => readLine(d, raw, i + 1));
+  if (d.session) closeRepeat(d.session, problems);
+  return d;
+};
+
+interface HeaderFields {
+  readonly id: string;
+  readonly distance: string;
+  readonly level: string;
+  readonly weekCount: number;
+  readonly perWeek: number;
+}
+
+const headerValue = (header: Header, key: HeaderKey): string => header.get(key)?.value ?? '';
+const headerLine = (header: Header, key: HeaderKey): number => header.get(key)?.line ?? 0;
+
+/** A header value that, when given, must pass `valid`. */
+const checkedHeader = (header: Header, key: HeaderKey, valid: (v: string) => boolean, message: (v: string) => string, problems: PlanProblem[]): string => {
+  const value = headerValue(header, key);
+  if (value && !valid(value)) problems.push({ line: headerLine(header, key), message: message(value) });
+  return value;
+};
+
+/** A whole-number header in 1..max; 0 when absent or unreadable. */
+const intHeader = (header: Header, key: 'weeks' | 'sessions-per-week', max: number, problems: PlanProblem[]): number => {
+  const value = headerValue(header, key);
+  if (value === '') return 0;
+  const n = /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!(n >= 1 && n <= max)) problems.push({ line: headerLine(header, key), message: `${key} must be a whole number 1–${max}, got "${value}"` });
+  return Number.isFinite(n) ? n : 0;
+};
+
+const validateHeader = (header: Header, problems: PlanProblem[]): HeaderFields => {
+  for (const k of HEADER_KEYS) if (!headerValue(header, k)) problems.push({ line: 0, message: `missing header "${k}"` });
+  const id = checkedHeader(header, 'id', (v) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v), (v) => `id must be lower-case words joined by "-", got "${v}"`, problems);
+  const distance = checkedHeader(header, 'distance', (v) => isIn(PLAN_DISTANCES, v), () => `distance must be one of ${PLAN_DISTANCES.join(', ')}`, problems);
+  const level = checkedHeader(header, 'level', (v) => isIn(PLAN_LEVELS, v), () => `level must be one of ${PLAN_LEVELS.join(', ')}`, problems);
+  const weekCount = intHeader(header, 'weeks', MAX_WEEKS, problems);
+  const perWeek = intHeader(header, 'sessions-per-week', MAX_SESSIONS, problems);
+  return { id, distance, level, weekCount, perWeek };
+};
+
+const validateWeek = (w: DraftWeek, index: number, perWeek: number, problems: PlanProblem[]): void => {
+  if (w.number !== index + 1) problems.push({ line: w.line, message: `expected "# Week ${index + 1}", got Week ${w.number}` });
+  if (perWeek > 0 && w.sessions.length !== perWeek) problems.push({ line: w.line, message: `Week ${w.number} has ${w.sessions.length} sessions, sessions-per-week is ${perWeek}` });
+  w.sessions.forEach((s, si) => {
+    if (s.number !== si + 1) problems.push({ line: s.line, message: `expected "## Session ${si + 1}", got Session ${s.number}` });
+    if (s.items.length === 0) problems.push({ line: s.line, message: `Week ${w.number} Session ${s.number} has no steps` });
+  });
+};
+
+/** Structure (AC1): weeks × sessions consistent, numbering in order. */
+const validateStructure = (weeks: readonly DraftWeek[], fields: HeaderFields, problems: PlanProblem[]): void => {
+  if (fields.weekCount > 0 && weeks.length !== fields.weekCount) problems.push({ line: 0, message: `weeks: ${fields.weekCount} but the file has ${weeks.length} "# Week" sections` });
+  weeks.forEach((w, wi) => validateWeek(w, wi, fields.perWeek, problems));
+};
+
+/** Targets (AC1): every value in range, and work and rest steps carry one. */
+const targetProblems = (step: PlanStep, line: number): PlanProblem[] => {
+  const { rate, hrZone, pace } = step.targets;
+  const problems: PlanProblem[] = [];
+  if (rate && (rate.min < RATE_RANGE.min || rate.max > RATE_RANGE.max)) problems.push({ line, message: `stroke rate must be within ${RATE_RANGE.min}–${RATE_RANGE.max} spm` });
+  if (hrZone && (hrZone.min < ZONE_RANGE.min || hrZone.max > ZONE_RANGE.max)) problems.push({ line, message: `heart-rate zone must be Z${ZONE_RANGE.min}–Z${ZONE_RANGE.max}` });
+  if (pace && (Math.abs(pace.min) > PACE_OFFSET_LIMIT || Math.abs(pace.max) > PACE_OFFSET_LIMIT)) problems.push({ line, message: `pace offset must be within ±${PACE_OFFSET_LIMIT} s` });
+  if ((step.kind === 'work' || step.kind === 'rest') && !rate && !hrZone && !pace) problems.push({ line, message: `a ${step.kind} step needs at least one target (@20-22spm, Z2 or pace +8)` });
+  return problems;
+};
+
+/** Checks the targets of every readable step line, wherever it stands in the file. */
+const validateTargets = (lines: readonly string[], problems: PlanProblem[]): void => {
+  lines.forEach((raw, i) => {
+    const content = stripComment(raw).trim();
+    if (!content.startsWith('- ')) return;
+    const step = parseStep(content.slice(2), i + 1, []);
+    if (step) problems.push(...targetProblems(step, i + 1));
+  });
+};
+
+const buildPlan = (header: Header, fields: HeaderFields, weeks: readonly DraftWeek[]): TrainingPlan => ({
+  id: fields.id,
+  name: headerValue(header, 'name'),
+  // Both checked by validateHeader; narrowed again for the type.
+  distance: isIn(PLAN_DISTANCES, fields.distance) ? fields.distance : '2k',
+  level: isIn(PLAN_LEVELS, fields.level) ? fields.level : 'beginner',
+  weeks: fields.weekCount,
+  sessionsPerWeek: fields.perWeek,
+  description: headerValue(header, 'description'),
+  schedule: weeks.map((w) => ({
+    number: w.number,
+    sessions: w.sessions.map((s) => ({ number: s.number, title: s.title, items: s.items })),
+  })),
+});
+
 /** Parse a `.plan` file and validate it (AC1). */
 export const parsePlan = (text: string): PlanParse => {
   const problems: PlanProblem[] = [];
-  const header = new Map<HeaderKey, { value: string; line: number }>();
-  const weeks: DraftWeek[] = [];
-  let week: DraftWeek | null = null;
-  let session: DraftSession | null = null;
-
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-  lines.forEach((raw, i) => {
-    const line = i + 1;
-    const noComment = raw.replace(/\/\/.*$/, '');
-    if (noComment.trim() === '') return;
-    const indented = /^\s+/.test(noComment);
-    const content = noComment.trim();
-
-    const weekHead = /^#\s+Week\s+(\d+)\s*$/i.exec(content);
-    const sessionHead = /^##\s+Session\s+(\d+)\s*:\s*(.+)$/i.exec(content);
-    if (weekHead?.[1]) {
-      if (session) closeRepeat(session, problems);
-      session = null;
-      week = { number: Number(weekHead[1]), line, sessions: [] };
-      weeks.push(week);
-      return;
-    }
-    if (sessionHead?.[1] && sessionHead[2]) {
-      if (!week) {
-        problems.push({ line, message: 'session before any "# Week N" heading' });
-        return;
-      }
-      if (session) closeRepeat(session, problems);
-      session = { number: Number(sessionHead[1]), title: sessionHead[2].trim(), line, items: [], open: null };
-      week.sessions.push(session);
-      return;
-    }
-    if (content.startsWith('#')) {
-      problems.push({ line, message: `headings are "# Week N" and "## Session N: Title", got "${content}"` });
-      return;
-    }
-    if (!week) {
-      const kv = /^([a-z-]+)\s*:\s*(.*)$/.exec(content);
-      if (!kv?.[1]) {
-        problems.push({ line, message: `header lines are "key: value", got "${content}"` });
-        return;
-      }
-      const key = kv[1];
-      if (!isIn(HEADER_KEYS, key)) {
-        problems.push({ line, message: `unknown header "${key}" (expected ${HEADER_KEYS.join(', ')})` });
-        return;
-      }
-      if (header.has(key)) problems.push({ line, message: `header "${key}" given twice` });
-      header.set(key, { value: (kv[2] ?? '').trim(), line });
-      return;
-    }
-    if (!session) {
-      problems.push({ line, message: 'step before any "## Session N: Title" heading' });
-      return;
-    }
-    const reps = /^(\d+)x$/.exec(content);
-    if (reps?.[1]) {
-      closeRepeat(session, problems);
-      const n = Number(reps[1]);
-      if (n < 2 || n > MAX_REPS) problems.push({ line, message: `repeat count must be 2–${MAX_REPS}, got ${n}` });
-      session.open = { reps: n, steps: [], line };
-      return;
-    }
-    if (!content.startsWith('- ')) {
-      problems.push({ line, message: `steps start with "- ", got "${content}"` });
-      return;
-    }
-    const step = parseStep(content.slice(2), line, problems);
-    if (!step) return;
-    if (indented && session.open) {
-      session.open.steps.push(step);
-      return;
-    }
-    if (indented && !session.open) {
-      problems.push({ line, message: 'indented step with no "Nx" repeat above it' });
-      return;
-    }
-    closeRepeat(session, problems);
-    session.items.push(step);
-  });
-  if (session) closeRepeat(session, problems);
-
-  // Header.
-  const get = (k: HeaderKey): { value: string; line: number } | undefined => header.get(k);
-  for (const k of HEADER_KEYS) if (!get(k)?.value) problems.push({ line: 0, message: `missing header "${k}"` });
-  const id = get('id')?.value ?? '';
-  if (id && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) problems.push({ line: get('id')?.line ?? 0, message: `id must be lower-case words joined by "-", got "${id}"` });
-  const distance = get('distance')?.value ?? '';
-  if (distance && !isIn(PLAN_DISTANCES, distance)) problems.push({ line: get('distance')?.line ?? 0, message: `distance must be one of ${PLAN_DISTANCES.join(', ')}` });
-  const level = get('level')?.value ?? '';
-  if (level && !isIn(PLAN_LEVELS, level)) problems.push({ line: get('level')?.line ?? 0, message: `level must be one of ${PLAN_LEVELS.join(', ')}` });
-  const intHeader = (k: 'weeks' | 'sessions-per-week', max: number): number => {
-    const v = get(k)?.value ?? '';
-    if (v === '') return 0;
-    const n = /^\d+$/.test(v) ? Number(v) : NaN;
-    if (!(n >= 1 && n <= max)) problems.push({ line: get(k)?.line ?? 0, message: `${k} must be a whole number 1–${max}, got "${v}"` });
-    return Number.isFinite(n) ? n : 0;
-  };
-  const weekCount = intHeader('weeks', MAX_WEEKS);
-  const perWeek = intHeader('sessions-per-week', MAX_SESSIONS);
-
-  // Structure (AC1): weeks × sessions consistent, numbering in order.
-  if (weekCount > 0 && weeks.length !== weekCount) problems.push({ line: 0, message: `weeks: ${weekCount} but the file has ${weeks.length} "# Week" sections` });
-  weeks.forEach((w, wi) => {
-    if (w.number !== wi + 1) problems.push({ line: w.line, message: `expected "# Week ${wi + 1}", got Week ${w.number}` });
-    if (perWeek > 0 && w.sessions.length !== perWeek) problems.push({ line: w.line, message: `Week ${w.number} has ${w.sessions.length} sessions, sessions-per-week is ${perWeek}` });
-    w.sessions.forEach((s, si) => {
-      if (s.number !== si + 1) problems.push({ line: s.line, message: `expected "## Session ${si + 1}", got Session ${s.number}` });
-      if (s.items.length === 0) problems.push({ line: s.line, message: `Week ${w.number} Session ${s.number} has no steps` });
-    });
-  });
-
-  // Targets (AC1).
-  lines.forEach((raw, i) => {
-    const content = raw.replace(/\/\/.*$/, '').trim();
-    if (!content.startsWith('- ')) return;
-    const scratch: PlanProblem[] = [];
-    const step = parseStep(content.slice(2), i + 1, scratch);
-    if (!step) return;
-    const { rate, hrZone, pace } = step.targets;
-    const line = i + 1;
-    if (rate && (rate.min < RATE_RANGE.min || rate.max > RATE_RANGE.max)) problems.push({ line, message: `stroke rate must be within ${RATE_RANGE.min}–${RATE_RANGE.max} spm` });
-    if (hrZone && (hrZone.min < ZONE_RANGE.min || hrZone.max > ZONE_RANGE.max)) problems.push({ line, message: `heart-rate zone must be Z${ZONE_RANGE.min}–Z${ZONE_RANGE.max}` });
-    if (pace && (Math.abs(pace.min) > PACE_OFFSET_LIMIT || Math.abs(pace.max) > PACE_OFFSET_LIMIT)) problems.push({ line, message: `pace offset must be within ±${PACE_OFFSET_LIMIT} s` });
-    if ((step.kind === 'work' || step.kind === 'rest') && !rate && !hrZone && !pace) problems.push({ line, message: `a ${step.kind} step needs at least one target (@20-22spm, Z2 or pace +8)` });
-  });
-
+  const lines = splitLines(text);
+  const { header, weeks } = readPlanLines(lines, problems);
+  const fields = validateHeader(header, problems);
+  validateStructure(weeks, fields, problems);
+  validateTargets(lines, problems);
   if (problems.length > 0) return { ok: false, problems: [...problems].sort((a, b) => a.line - b.line) };
-  return {
-    ok: true,
-    plan: {
-      id,
-      name: get('name')?.value ?? '',
-      // Both checked above; narrowed again for the type.
-      distance: isIn(PLAN_DISTANCES, distance) ? distance : '2k',
-      level: isIn(PLAN_LEVELS, level) ? level : 'beginner',
-      weeks: weekCount,
-      sessionsPerWeek: perWeek,
-      description: get('description')?.value ?? '',
-      schedule: weeks.map((w) => ({
-        number: w.number,
-        sessions: w.sessions.map((s) => ({ number: s.number, title: s.title, items: s.items })),
-      })),
-    },
-  };
+  return { ok: true, plan: buildPlan(header, fields, weeks) };
 };
 
 /** The canonical text of a plan: `parsePlan(printPlan(p))` gives `p` back. */

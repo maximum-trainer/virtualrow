@@ -1,0 +1,53 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`enrichRoute — characterisation > gives the recorded enrichment for every course under every upstream answer 1`] = `
+"13 all-up network osm network reservoir [water,scenery] [elevation,water,scenery] e41b7b508188007f
+13 scenery-down network osm network reservoir [water,scenery] [elevation,water,scenery,scenery,scenery] 86de4b73588a62c3
+13 elevation-down network osm-no-elevation unavailable reservoir [water,scenery] [elevation,water,scenery] 53e9258bf93bae3f
+13 overpass-down fallback fallback network river [water] [elevation,water,water,water] 7cfedba34903eac5
+13 all-down fallback fallback - river [water] [elevation,water,water,water] b684761812cb2214
+13 bundle bundle bundle network reservoir [] [] bd3f731667377069
+13 bundle-only-missing fallback fallback - river [] [] b684761812cb2214
+13 chunked bundle bundle network reservoir [] [] b625aa38c76d16b8
+61 all-up network osm network river [water,scenery] [elevation,water,scenery] 58b1bd50673f8fd7
+61 scenery-down network osm network river [water,scenery] [elevation,water,scenery,scenery,scenery] dc1bd1de12ee109a
+61 elevation-down network osm-no-elevation unavailable river [water,scenery] [elevation,water,scenery] 7ec15e6fb172c4fa
+61 overpass-down fallback fallback network river [water] [elevation,water,water,water] c32628bda7eda2a5
+61 all-down fallback fallback - river [water] [elevation,water,water,water] 70cbcbf9a5a37b22
+61 bundle bundle bundle network river [] [] b004ea2ff4844fd6
+61 bundle-only-missing fallback fallback - river [] [] 70cbcbf9a5a37b22
+61 chunked bundle bundle network river [] [] fd6a3a03975a03c5
+104 all-up network osm network river [water,scenery] [elevation,water,scenery] 034f4f2d7fd8955f
+104 scenery-down network osm network river [water,scenery] [elevation,water,scenery,scenery,scenery] 8c031adb5fa39a78
+104 elevation-down network osm-no-elevation unavailable river [water,scenery] [elevation,water,scenery] 15d789196af1ac04
+104 overpass-down fallback fallback network river [water] [elevation,water,water,water] 5ade79aedd1d0bf5
+104 all-down fallback fallback - river [water] [elevation,water,water,water] a846fc7c22eef959
+104 bundle bundle bundle network river [] [] ea4b556c79b805b1
+104 bundle-only-missing fallback fallback - river [] [] a846fc7c22eef959
+104 chunked bundle bundle network river [] [] 1a0a0e388f436060
+175 all-up network osm network open_water [water,scenery] [elevation,water,scenery] f07a2ffe3533c2be
+175 scenery-down network osm network open_water [water,scenery] [elevation,water,scenery,scenery,scenery,scenery] 5b957fa76b4fb316
+175 elevation-down network osm-no-elevation unavailable open_water [water,scenery] [elevation,water,scenery] b88bf5c3f4bfdcfb
+175 overpass-down fallback fallback network river [water] [elevation,water,water,water,water] 34b1e51fd0b7f664
+175 all-down fallback fallback - river [water] [elevation,water,water,water,water] f4d7c07acfb51081
+175 bundle bundle bundle network open_water [] [] 6e3dcb426599ad72
+175 bundle-only-missing fallback fallback - river [] [] f4d7c07acfb51081
+175 chunked bundle bundle network open_water [] [] d1ea3c81413f3835
+180 all-up network osm network lake [water,scenery] [elevation,water,scenery] 55c782d2fbca5ebc
+180 scenery-down network osm network lake [water,scenery] [elevation,water,scenery,scenery,scenery,scenery] 43106e1ca62d3495
+180 elevation-down network osm-no-elevation unavailable lake [water,scenery] [elevation,water,scenery] 5d7de2c7c6d2f211
+180 overpass-down fallback fallback network river [water] [elevation,water,water,water,water] 03f31ab319e01eaa
+180 all-down fallback fallback - river [water] [elevation,water,water,water,water] 1ac203159e20ec74
+180 bundle bundle bundle network lake [] [] ab9cc2a99697db71
+180 bundle-only-missing fallback fallback - river [] [] 1ac203159e20ec74
+180 chunked bundle bundle network lake [] [] b447e3592997cf5b
+277 all-up network osm network canal [water,scenery] [elevation,water,scenery] d958feab66164144
+277 scenery-down network osm network canal [water,scenery] [elevation,water,scenery,scenery,scenery] 68c6dfd4a83ba6ff
+277 elevation-down network osm-no-elevation unavailable canal [water,scenery] [elevation,water,scenery] d3c198e83287240a
+277 overpass-down fallback fallback network river [water] [elevation,water,water,water] 19950ca09ee27284
+277 all-down fallback fallback - river [water] [elevation,water,water,water] 28d1366946d5c7d3
+277 bundle bundle bundle network canal [] [] 430a43a29b0d4322
+277 bundle-only-missing fallback fallback - river [] [] 28d1366946d5c7d3
+277 chunked bundle bundle network canal [] [] 6b098ca71d860b1a
+empty fallback fallback - river [] [] 14d9cde53ea5aaa5"
+`;

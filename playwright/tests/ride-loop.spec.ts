@@ -108,7 +108,7 @@ async function startRow(page: Page): Promise<void> {
   await page.goto('./');
 
   await openDevices(page);
-  await page.click('button:has-text("Connect PM5")');
+  await page.click('button:has-text("Connect rowing machine")');
   await waitForPM5Connected(page);
 
   await page.evaluate(() => {

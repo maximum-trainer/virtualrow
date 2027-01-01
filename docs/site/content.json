@@ -264,7 +264,8 @@
         "q": "Which rowers work?",
         "a": "Concept2 RowErgs (Model D, E and Dynamic) with a PM5 monitor, WaterRowers fitted with a SmartRow pulley, and rowing machines that speak Bluetooth FTMS. A Bluetooth heart-rate strap is optional. VirtualRow talks to the SmartRow pulley directly, so close the SmartRow app first; those rows don't sync back to it, and its force graph shows the shape of each stroke rather than calibrated newtons.",
         "backedBy": [
-          "src/lib/ui/DeviceSetup.svelte#{ type: 'smartrow', label: 'SmartRow' }",
+          "src/lib/ui/DeviceSetup.svelte#<RowerConnect onDetected=",
+          "src/lib/domain/rowerDetection.ts#Works with Concept2 PM5, SmartRow and FTMS rowers.",
           "src/lib/ui/SmartRowDevice.svelte#Close the SmartRow app and pull the handle to wake the pulley."
         ]
       },

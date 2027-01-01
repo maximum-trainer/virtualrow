@@ -1,0 +1,163 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`resolveCourseGeometry — characterisation > gives the recorded geometry for every recorded course under every source 1`] = `
+"1.json none gate-chain 0 [] 2 41797b2426b2f800 41797b2426b2f800 4f53cda18c2baa0c
+1.json track track 1 [] 2 41797b2426b2f800 41797b2426b2f800 4f53cda18c2baa0c
+1.json stray gate-chain 0 ["Attached track ignored: That line passes 9261854 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 41797b2426b2f800 41797b2426b2f800 4f53cda18c2baa0c
+1.json wobbly osm-derived 1 [] 5 719aa1762f16c5f2 41797b2426b2f800 4f53cda18c2baa0c
+1.json null gate-chain 0 [] 2 41797b2426b2f800 41797b2426b2f800 4f53cda18c2baa0c
+1.json throws gate-chain 0 [] 2 41797b2426b2f800 41797b2426b2f800 4f53cda18c2baa0c
+104.json none gate-chain 0 [] 65 7e10c35c851309b7 9a368afbd67fc86a bd368277299075ad
+104.json track track 1 [] 9 9a368afbd67fc86a 9a368afbd67fc86a bd368277299075ad
+104.json stray gate-chain 0 ["Attached track ignored: That line passes 9200233 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 65 7e10c35c851309b7 9a368afbd67fc86a bd368277299075ad
+104.json wobbly osm-derived 0.951549 [] 98 b73c6835e387da46 9a368afbd67fc86a bd368277299075ad
+104.json null gate-chain 0 [] 65 7e10c35c851309b7 9a368afbd67fc86a bd368277299075ad
+104.json throws gate-chain 0 [] 65 7e10c35c851309b7 9a368afbd67fc86a bd368277299075ad
+109.json none gate-chain 0 [] 63 232e5d8c4c7fb864 18c42cac4d31afbb bd368277299075ad
+109.json track track 1 [] 10 18c42cac4d31afbb 18c42cac4d31afbb bd368277299075ad
+109.json stray gate-chain 0 ["Attached track ignored: That line passes 9200232 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 63 232e5d8c4c7fb864 18c42cac4d31afbb bd368277299075ad
+109.json wobbly osm-derived 0.960704 [] 99 eb6248f777b788c1 18c42cac4d31afbb bd368277299075ad
+109.json null gate-chain 0 [] 63 232e5d8c4c7fb864 18c42cac4d31afbb bd368277299075ad
+109.json throws gate-chain 0 [] 63 232e5d8c4c7fb864 18c42cac4d31afbb bd368277299075ad
+114.json none gate-chain 0 [] 154 fc8bd4d77cae97b5 c4da9d7399aca410 4f53cda18c2baa0c
+114.json track track 1 [] 17 c4da9d7399aca410 c4da9d7399aca410 4f53cda18c2baa0c
+114.json stray gate-chain 0 ["Attached track ignored: That line passes 10189214 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 154 fc8bd4d77cae97b5 c4da9d7399aca410 4f53cda18c2baa0c
+114.json wobbly osm-derived 0.920677 [] 215 e8b1df771dd90d0d c4da9d7399aca410 4f53cda18c2baa0c
+114.json null gate-chain 0 [] 154 fc8bd4d77cae97b5 c4da9d7399aca410 4f53cda18c2baa0c
+114.json throws gate-chain 0 [] 154 fc8bd4d77cae97b5 c4da9d7399aca410 4f53cda18c2baa0c
+115.json none gate-chain 0 [] 66 d47102d0c9f2ccc9 c3bafd0222d467e8 4f53cda18c2baa0c
+115.json track track 1 [] 10 c3bafd0222d467e8 c3bafd0222d467e8 4f53cda18c2baa0c
+115.json stray gate-chain 0 ["Attached track ignored: That line passes 9261703 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 66 d47102d0c9f2ccc9 c3bafd0222d467e8 4f53cda18c2baa0c
+115.json wobbly osm-derived 0.946346 [] 101 3da5661172e175fe c3bafd0222d467e8 4f53cda18c2baa0c
+115.json null gate-chain 0 [] 66 d47102d0c9f2ccc9 c3bafd0222d467e8 4f53cda18c2baa0c
+115.json throws gate-chain 0 [] 66 d47102d0c9f2ccc9 c3bafd0222d467e8 4f53cda18c2baa0c
+124.json none gate-chain 0 [] 102 c7a4b7052164c454 0956fb23f9394986 4f53cda18c2baa0c
+124.json track track 1 [] 17 0956fb23f9394986 0956fb23f9394986 4f53cda18c2baa0c
+124.json stray gate-chain 0 ["Attached track ignored: That line passes 6064779 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 102 c7a4b7052164c454 0956fb23f9394986 4f53cda18c2baa0c
+124.json wobbly osm-derived 0.962862 [] 155 0d368352f44aaaa0 0956fb23f9394986 4f53cda18c2baa0c
+124.json null gate-chain 0 [] 102 c7a4b7052164c454 0956fb23f9394986 4f53cda18c2baa0c
+124.json throws gate-chain 0 [] 102 c7a4b7052164c454 0956fb23f9394986 4f53cda18c2baa0c
+13.json none gate-chain 0 [] 2 f4c7034804617dce f4c7034804617dce 4f53cda18c2baa0c
+13.json track track 1 [] 2 f4c7034804617dce f4c7034804617dce 4f53cda18c2baa0c
+13.json stray gate-chain 0 ["Attached track ignored: That line passes 5774256 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 f4c7034804617dce f4c7034804617dce 4f53cda18c2baa0c
+13.json wobbly osm-derived 1 [] 5 72c48dd66e12259c f4c7034804617dce 4f53cda18c2baa0c
+13.json null gate-chain 0 [] 2 f4c7034804617dce f4c7034804617dce 4f53cda18c2baa0c
+13.json throws gate-chain 0 [] 2 f4c7034804617dce f4c7034804617dce 4f53cda18c2baa0c
+14.json none gate-chain 0 [] 2 df6e7aa0298cb266 df6e7aa0298cb266 4f53cda18c2baa0c
+14.json track track 1 [] 2 df6e7aa0298cb266 df6e7aa0298cb266 4f53cda18c2baa0c
+14.json stray gate-chain 0 ["Attached track ignored: That line passes 5793518 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 df6e7aa0298cb266 df6e7aa0298cb266 4f53cda18c2baa0c
+14.json wobbly osm-derived 1 [] 5 3654cc2104a2fa1f df6e7aa0298cb266 4f53cda18c2baa0c
+14.json null gate-chain 0 [] 2 df6e7aa0298cb266 df6e7aa0298cb266 4f53cda18c2baa0c
+14.json throws gate-chain 0 [] 2 df6e7aa0298cb266 df6e7aa0298cb266 4f53cda18c2baa0c
+146.json none gate-chain 0 [] 8 d24344ccd15aa23a 5064471f2d92e0b1 4f53cda18c2baa0c
+146.json track track 1 [] 4 5064471f2d92e0b1 5064471f2d92e0b1 4f53cda18c2baa0c
+146.json stray gate-chain 0 ["Attached track ignored: That line passes 5858488 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 8 d24344ccd15aa23a 5064471f2d92e0b1 4f53cda18c2baa0c
+146.json wobbly osm-derived 0.999138 [] 15 83a89562725c0809 5064471f2d92e0b1 4f53cda18c2baa0c
+146.json null gate-chain 0 [] 8 d24344ccd15aa23a 5064471f2d92e0b1 4f53cda18c2baa0c
+146.json throws gate-chain 0 [] 8 d24344ccd15aa23a 5064471f2d92e0b1 4f53cda18c2baa0c
+150.json none gate-chain 0 [] 2 e4c5320fa08ad622 e4c5320fa08ad622 4f53cda18c2baa0c
+150.json track track 1 [] 2 e4c5320fa08ad622 e4c5320fa08ad622 4f53cda18c2baa0c
+150.json stray gate-chain 0 ["Attached track ignored: That line passes 5856742 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 e4c5320fa08ad622 e4c5320fa08ad622 4f53cda18c2baa0c
+150.json wobbly osm-derived 1 [] 5 9d44e443d9e7bd7b e4c5320fa08ad622 4f53cda18c2baa0c
+150.json null gate-chain 0 [] 2 e4c5320fa08ad622 e4c5320fa08ad622 4f53cda18c2baa0c
+150.json throws gate-chain 0 [] 2 e4c5320fa08ad622 e4c5320fa08ad622 4f53cda18c2baa0c
+153.json none gate-chain 0 [] 303 212023112fb1b8a7 202bfc80c61c6a83 4f53cda18c2baa0c
+153.json track track 1 [] 35 202bfc80c61c6a83 202bfc80c61c6a83 4f53cda18c2baa0c
+153.json stray gate-chain 0 ["Attached track ignored: That line passes 9207345 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 303 212023112fb1b8a7 202bfc80c61c6a83 4f53cda18c2baa0c
+153.json wobbly osm-derived 0.933928 [] 458 ebc48a0f6bd545f7 202bfc80c61c6a83 4f53cda18c2baa0c
+153.json null gate-chain 0 [] 303 212023112fb1b8a7 202bfc80c61c6a83 4f53cda18c2baa0c
+153.json throws gate-chain 0 [] 303 212023112fb1b8a7 202bfc80c61c6a83 4f53cda18c2baa0c
+17.json none gate-chain 0 [] 2 84892176fedebe27 84892176fedebe27 4f53cda18c2baa0c
+17.json track track 1 [] 2 84892176fedebe27 84892176fedebe27 4f53cda18c2baa0c
+17.json stray gate-chain 0 ["Attached track ignored: That line passes 5754039 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 84892176fedebe27 84892176fedebe27 4f53cda18c2baa0c
+17.json wobbly osm-derived 1 [] 5 cd15c5f0ab3c0418 84892176fedebe27 4f53cda18c2baa0c
+17.json null gate-chain 0 [] 2 84892176fedebe27 84892176fedebe27 4f53cda18c2baa0c
+17.json throws gate-chain 0 [] 2 84892176fedebe27 84892176fedebe27 4f53cda18c2baa0c
+171.json none gate-chain 0 [] 2 915a04692be16a81 915a04692be16a81 4f53cda18c2baa0c
+171.json track track 1 [] 2 915a04692be16a81 915a04692be16a81 4f53cda18c2baa0c
+171.json stray gate-chain 0 ["Attached track ignored: That line passes 5807887 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 915a04692be16a81 915a04692be16a81 4f53cda18c2baa0c
+171.json wobbly osm-derived 1 [] 5 72d123d901baaf11 915a04692be16a81 4f53cda18c2baa0c
+171.json null gate-chain 0 [] 2 915a04692be16a81 915a04692be16a81 4f53cda18c2baa0c
+171.json throws gate-chain 0 [] 2 915a04692be16a81 915a04692be16a81 4f53cda18c2baa0c
+175.json none threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+175.json track threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+175.json stray threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+175.json wobbly threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+175.json null threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+175.json throws threw RownativeGeometryUnavailableError: Stonehaven Return - Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json none threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json track threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json stray threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json wobbly threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json null threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+176.json throws threw RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.
+179.json none gate-chain 0 [] 2 e0afa50ef890f7f2 e0afa50ef890f7f2 4f53cda18c2baa0c
+179.json track track 1 [] 2 e0afa50ef890f7f2 e0afa50ef890f7f2 4f53cda18c2baa0c
+179.json stray gate-chain 0 ["Attached track ignored: That line passes 6240659 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 e0afa50ef890f7f2 e0afa50ef890f7f2 4f53cda18c2baa0c
+179.json wobbly osm-derived 1 [] 5 37e8ac4f46871f22 e0afa50ef890f7f2 4f53cda18c2baa0c
+179.json null gate-chain 0 [] 2 e0afa50ef890f7f2 e0afa50ef890f7f2 4f53cda18c2baa0c
+179.json throws gate-chain 0 [] 2 e0afa50ef890f7f2 e0afa50ef890f7f2 4f53cda18c2baa0c
+180.json none gate-chain 0 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
+180.json track track 1 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
+180.json stray gate-chain 0 ["Attached track ignored: That line passes 6398825 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
+180.json wobbly osm-derived 1 [] 5 247d2f10db9654b1 c8575c2f7de6885a 4f53cda18c2baa0c
+180.json null gate-chain 0 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
+180.json throws gate-chain 0 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
+237.json none gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json track track 1 [] 5 1413ee746b2e05ca 166494c2718e6ca5 4f53cda18c2baa0c
+237.json stray gate-chain 0 ["Attached track ignored: That line passes 14597623 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course.","No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json wobbly osm-derived 0.80913 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 71 409d9320113406ca 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json null gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json throws gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+243.json none gate-chain 0 [] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
+243.json track track 1 [] 34 74b8e72ca8db164c 74b8e72ca8db164c 28fa19e6fb1da3a5
+243.json stray gate-chain 0 ["Attached track ignored: That line passes 4878015 m from the \\"WP17\\" gate, more than the 40 m allowed. It is not a path around this course."] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
+243.json wobbly osm-derived 0.945242 [] 428 5c86c695cdbfe27b 74b8e72ca8db164c 28fa19e6fb1da3a5
+243.json null gate-chain 0 [] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
+243.json throws gate-chain 0 [] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
+257.json none polygon-path 0.731658 ["Discarded traced path \\"Course: Around Grassy\\": That line passes 1349 m from the \\"WP5\\" gate, more than the 40 m allowed. It is not a path around this course."] 69 58c8cc648bc83c54 f5bfa77b8564cc86 8a6c8824c5813714
+257.json track track 1 [] 8 01bddef04d02fcec f5bfa77b8564cc86 8a6c8824c5813714
+257.json stray polygon-path 0.731658 ["Attached track ignored: That line passes 10366283 m from the \\"WP1\\" gate, more than the 40 m allowed. It is not a path around this course.","Discarded traced path \\"Course: Around Grassy\\": That line passes 1349 m from the \\"WP5\\" gate, more than the 40 m allowed. It is not a path around this course."] 69 58c8cc648bc83c54 f5bfa77b8564cc86 8a6c8824c5813714
+257.json wobbly polygon-path 0.731658 ["Discarded traced path \\"Course: Around Grassy\\": That line passes 1349 m from the \\"WP5\\" gate, more than the 40 m allowed. It is not a path around this course."] 69 58c8cc648bc83c54 f5bfa77b8564cc86 8a6c8824c5813714
+257.json null polygon-path 0.731658 ["Discarded traced path \\"Course: Around Grassy\\": That line passes 1349 m from the \\"WP5\\" gate, more than the 40 m allowed. It is not a path around this course."] 69 58c8cc648bc83c54 f5bfa77b8564cc86 8a6c8824c5813714
+257.json throws polygon-path 0.731658 ["Discarded traced path \\"Course: Around Grassy\\": That line passes 1349 m from the \\"WP5\\" gate, more than the 40 m allowed. It is not a path around this course."] 69 58c8cc648bc83c54 f5bfa77b8564cc86 8a6c8824c5813714
+277-path.json none path 0.55348 [] 18 70eb4c6c2045c95f 21a3e925497b20cd 4f53cda18c2baa0c
+277-path.json track track 1 [] 2 21a3e925497b20cd 21a3e925497b20cd 4f53cda18c2baa0c
+277-path.json stray path 0.55348 ["Attached track ignored: That line passes 5933345 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 18 70eb4c6c2045c95f 21a3e925497b20cd 4f53cda18c2baa0c
+277-path.json wobbly path 0.55348 [] 18 70eb4c6c2045c95f 21a3e925497b20cd 4f53cda18c2baa0c
+277-path.json null path 0.55348 [] 18 70eb4c6c2045c95f 21a3e925497b20cd 4f53cda18c2baa0c
+277-path.json throws path 0.55348 [] 18 70eb4c6c2045c95f 21a3e925497b20cd 4f53cda18c2baa0c
+277.json none polygon-path 0.55348 [] 16 315adcd897e17fa8 21a3e925497b20cd 4f53cda18c2baa0c
+277.json track track 1 [] 2 21a3e925497b20cd 21a3e925497b20cd 4f53cda18c2baa0c
+277.json stray polygon-path 0.55348 ["Attached track ignored: That line passes 5933345 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 16 315adcd897e17fa8 21a3e925497b20cd 4f53cda18c2baa0c
+277.json wobbly polygon-path 0.55348 [] 16 315adcd897e17fa8 21a3e925497b20cd 4f53cda18c2baa0c
+277.json null polygon-path 0.55348 [] 16 315adcd897e17fa8 21a3e925497b20cd 4f53cda18c2baa0c
+277.json throws polygon-path 0.55348 [] 16 315adcd897e17fa8 21a3e925497b20cd 4f53cda18c2baa0c
+61.json none gate-chain 0 [] 118 fcf9515f632b1fd6 54f92ad30428c7ab 4f53cda18c2baa0c
+61.json track track 1 [] 19 54f92ad30428c7ab 54f92ad30428c7ab 4f53cda18c2baa0c
+61.json stray gate-chain 0 ["Attached track ignored: That line passes 9206643 m from the \\"Gate 12\\" gate, more than the 40 m allowed. It is not a path around this course."] 118 fcf9515f632b1fd6 54f92ad30428c7ab 4f53cda18c2baa0c
+61.json wobbly osm-derived 0.964771 [] 209 e0cfbf5bfd1e6eee 54f92ad30428c7ab 4f53cda18c2baa0c
+61.json null gate-chain 0 [] 118 fcf9515f632b1fd6 54f92ad30428c7ab 4f53cda18c2baa0c
+61.json throws gate-chain 0 [] 118 fcf9515f632b1fd6 54f92ad30428c7ab 4f53cda18c2baa0c
+72.json none gate-chain 0 [] 2 51c461c11fe86d28 51c461c11fe86d28 4f53cda18c2baa0c
+72.json track track 1 [] 2 51c461c11fe86d28 51c461c11fe86d28 4f53cda18c2baa0c
+72.json stray gate-chain 0 ["Attached track ignored: That line passes 9660596 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 2 51c461c11fe86d28 51c461c11fe86d28 4f53cda18c2baa0c
+72.json wobbly osm-derived 1 [] 5 e9bf8dd4b72e5020 51c461c11fe86d28 4f53cda18c2baa0c
+72.json null gate-chain 0 [] 2 51c461c11fe86d28 51c461c11fe86d28 4f53cda18c2baa0c
+72.json throws gate-chain 0 [] 2 51c461c11fe86d28 51c461c11fe86d28 4f53cda18c2baa0c
+88.json none gate-chain 0 [] 80 344062402698c37d 1d109d5a34d8430e 4f53cda18c2baa0c
+88.json track track 1 [] 8 1d109d5a34d8430e 1d109d5a34d8430e 4f53cda18c2baa0c
+88.json stray gate-chain 0 ["Attached track ignored: That line passes 13537040 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 80 344062402698c37d 1d109d5a34d8430e 4f53cda18c2baa0c
+88.json wobbly osm-derived 0.842524 [] 101 5a39d5461a4e1552 1d109d5a34d8430e 4f53cda18c2baa0c
+88.json null gate-chain 0 [] 80 344062402698c37d 1d109d5a34d8430e 4f53cda18c2baa0c
+88.json throws gate-chain 0 [] 80 344062402698c37d 1d109d5a34d8430e 4f53cda18c2baa0c
+99.json none gate-chain 0 [] 65 f1e9aa0a20b07343 d5d193507f1b150d 4f53cda18c2baa0c
+99.json track track 1 [] 9 d5d193507f1b150d d5d193507f1b150d 4f53cda18c2baa0c
+99.json stray gate-chain 0 ["Attached track ignored: That line passes 9261624 m from the \\"Finish\\" gate, more than the 40 m allowed. It is not a path around this course."] 65 f1e9aa0a20b07343 d5d193507f1b150d 4f53cda18c2baa0c
+99.json wobbly osm-derived 0.938609 [] 98 a393d20bb0bd55ab d5d193507f1b150d 4f53cda18c2baa0c
+99.json null gate-chain 0 [] 65 f1e9aa0a20b07343 d5d193507f1b150d 4f53cda18c2baa0c
+99.json throws gate-chain 0 [] 65 f1e9aa0a20b07343 d5d193507f1b150d 4f53cda18c2baa0c
+overpass-171 osm-derived 0.959479 [] 94 951bd1f012ac635e 915a04692be16a81 4f53cda18c2baa0c
+overpass-233 osm-derived 0.811023 [] 212 e3959a5b7c828996 5758de473b5a0da6 168f325a16f47b56
+overpass-261 osm-derived 0.859585 [] 11 3a34088dd0656d10 3853d4794cfbab1f 4f53cda18c2baa0c"
+`;
