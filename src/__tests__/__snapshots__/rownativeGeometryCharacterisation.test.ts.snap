@@ -103,12 +103,12 @@ exports[`resolveCourseGeometry — characterisation > gives the recorded geometr
 180.json wobbly osm-derived 1 [] 5 247d2f10db9654b1 c8575c2f7de6885a 4f53cda18c2baa0c
 180.json null gate-chain 0 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
 180.json throws gate-chain 0 [] 2 c8575c2f7de6885a c8575c2f7de6885a 4f53cda18c2baa0c
-237.json none gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 33901d8cf3e96a66 4f53cda18c2baa0c
-237.json track track 1 [] 3 166494c2718e6ca5 166494c2718e6ca5 4f53cda18c2baa0c
-237.json stray gate-chain 0 ["Attached track ignored: That line passes 14597623 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course.","No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 33901d8cf3e96a66 4f53cda18c2baa0c
-237.json wobbly osm-derived 0.80913 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 71 409d9320113406ca 33901d8cf3e96a66 4f53cda18c2baa0c
-237.json null gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 33901d8cf3e96a66 4f53cda18c2baa0c
-237.json throws gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 33901d8cf3e96a66 4f53cda18c2baa0c
+237.json none gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json track track 1 [] 5 1413ee746b2e05ca 166494c2718e6ca5 4f53cda18c2baa0c
+237.json stray gate-chain 0 ["Attached track ignored: That line passes 14597623 m from the \\"Start\\" gate, more than the 40 m allowed. It is not a path around this course.","No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json wobbly osm-derived 0.80913 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 71 409d9320113406ca 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json null gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
+237.json throws gate-chain 0 ["No traced path in this course passes within 40 m of every gate; using the gate outline."] 59 8b751a2c62c60d0e 1413ee746b2e05ca 4f53cda18c2baa0c
 243.json none gate-chain 0 [] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
 243.json track track 1 [] 34 74b8e72ca8db164c 74b8e72ca8db164c 28fa19e6fb1da3a5
 243.json stray gate-chain 0 ["Attached track ignored: That line passes 4878015 m from the \\"WP17\\" gate, more than the 40 m allowed. It is not a path around this course."] 281 66e8efdf76bf843b 74b8e72ca8db164c 28fa19e6fb1da3a5
