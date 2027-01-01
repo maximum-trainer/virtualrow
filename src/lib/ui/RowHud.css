@@ -713,8 +713,18 @@
   .row-hud-stroke-panel {
     top: calc(var(--space-sm) + 44px + var(--space-xs));
     left: calc(var(--space-xs) + env(safe-area-inset-left, 0px));
-    width: min(300px, 36%);
+    /* Clear of the boat, which the chase camera centres (AC3): at 844 px the
+       blade tips reach in to ~320 px. */
+    width: min(310px, 38%);
     max-height: calc(100% - var(--space-sm) - 44px - 2 * var(--space-xs) - var(--row-hud-hub-height, 0px) - 3.5rem);
+  }
+}
+
+/* A 750 px landscape iPhone gives the card ~285 px: three tiles and the
+   handle fit at this size, not at the 26 px of a wider card. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .row-hud .stroke-headline-value {
+    font-size: 1.375rem;
   }
 }
 
