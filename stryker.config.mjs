@@ -42,7 +42,7 @@ const GROUPS = {
   'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 4 }, // ~62 min then; a third ran past the hour (27 Dec)
   'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 4 }, // 45 min then; a half ran past the hour with the ripple field (27 Dec)
   'plan-s': { dir: PLAN, first: /^s/, parts: 5 }, // ~115 min (one quarter took 56 min)
-  'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
+  'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 3 }, // ~62 min; a half ran past the hour once terrainMesh grew (1 Jan)
   'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
   'domain-m-p': { dir: DOMAIN, first: /^[m-p]/, parts: 1 }, // 9 min
   'domain-race': { dir: DOMAIN, first: /^race/, parts: 1 }, // 13 min
