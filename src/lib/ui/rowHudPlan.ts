@@ -333,3 +333,14 @@ export const bottomStackHeight = (stage: HudRect, panels: readonly HudRect[]): n
   }
   return Math.max(0, Math.min(height, stage.bottom - top));
 };
+
+/**
+ * #1739 D1 — how far above the viewport's foot the bottom stack reaches, in
+ * CSS px: how far up the stage it reaches (stack or workout bar) plus whatever lies between the stage's bottom
+ * and the viewport's (negative when the stage runs past it). A control fixed
+ * to the viewport's bottom corner (the Debug button) lifts by this, so it
+ * sits over the workout bar and the Pause / End bar instead of on them.
+ * 0 when there is no stack to clear.
+ */
+export const viewportLiftForStack = (bottomStack: number, stageToViewportFoot: number): number =>
+  bottomStack > 0 ? Math.max(0, bottomStack + stageToViewportFoot) : 0;

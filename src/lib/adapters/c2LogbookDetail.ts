@@ -147,11 +147,13 @@ function splitsFrom(session: Pick<WorkoutSession, 'splits' | 'distance' | 'durat
   const tailTime = tenths(session.duration - time);
   if (whole.length > 0 && tailMetres >= 1 && tailTime > 0) {
     whole.push({ time: tailTime, distance: tailMetres });
-  } else if (whole.length > 0 && tailTime > 0) {
+  } else if (whole.length > 0 && (tailTime > 0 || tailMetres !== 0)) {
     // A pause after the last split covers no metres: its time still belongs
     // to the row, so it goes on the last split (12-31, a row ending paused).
+    // Likewise metres that landed in under a tenth of a second (01-01,
+    // fast-check seed 1414464771: 502 m sent as 500).
     const last = whole[whole.length - 1]!;
-    whole[whole.length - 1] = { ...last, time: last.time + tailTime };
+    whole[whole.length - 1] = { ...last, time: last.time + Math.max(0, tailTime), distance: last.distance + tailMetres };
   }
   return whole;
 }

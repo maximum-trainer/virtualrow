@@ -31,12 +31,46 @@ export interface HudStageMetrics {
   readonly width: number;
   readonly height: number;
   readonly bottomStack: number;
+  /** #1739 — the workout bar's height (0 with none), which the stack above it clears. */
+  readonly hub: number;
+  /** #1739 — how far up the stage the workout bar's top reaches (0 with none). */
+  readonly hubReach: number;
+  /** #1739 — viewport bottom minus stage bottom, for controls fixed to the viewport. */
+  readonly stageToViewportFoot: number;
 }
+
+/** #1739 — the workout bar, which sits on the stage's bottom edge. */
+export const HUD_HUB_SELECTOR = '.workout-block-panel';
 
 const toRect = (el: Element): HudRect => {
   const r = el.getBoundingClientRect();
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 };
+
+const inBottomStackOf = (stageRect: HudRect) => {
+  const mid = (stageRect.top + stageRect.bottom) / 2;
+  return (p: Element): boolean => {
+    if (p.matches(HUD_BOTTOM_STACK_SELECTOR)) return true;
+    if (!p.matches(HUD_BOTTOM_SHEET_SELECTOR)) return false;
+    const r = toRect(p);
+    return (r.top + r.bottom) / 2 >= mid;
+  };
+};
+
+/** The workout bar's height, and how far up the stage its top reaches. */
+const hubMetrics = (stageRect: HudRect, hubs: readonly HudRect[]): { hub: number; hubReach: number } => ({
+  hub: hubs.reduce((h, r) => Math.max(h, r.bottom - r.top), 0),
+  hubReach: hubs.reduce((h, r) => Math.max(h, stageRect.bottom - r.top), 0),
+});
+
+/** The stage's size, its bottom stack, and (#1739) the workout bar and the viewport gap below it. */
+const stageMetrics = (stageRect: HudRect, panels: readonly Element[]): HudStageMetrics => ({
+  width: stageRect.right - stageRect.left,
+  height: stageRect.bottom - stageRect.top,
+  bottomStack: bottomStackHeight(stageRect, panels.filter(inBottomStackOf(stageRect)).map(toRect)),
+  ...hubMetrics(stageRect, panels.filter((p) => p.matches(HUD_HUB_SELECTOR)).map(toRect)),
+  stageToViewportFoot: window.innerHeight - stageRect.bottom,
+});
 
 export const observeHudInsets = (
   stage: HTMLElement,
@@ -69,22 +103,8 @@ export const observeHudInsets = (
     rebind(panels);
     const stageRect = toRect(stage);
     const insets = hudInsetsFromRects(stageRect, panels.map(toRect));
-    const mid = (stageRect.top + stageRect.bottom) / 2;
-    const inBottomStack = (p: Element): boolean => {
-      if (p.matches(HUD_BOTTOM_STACK_SELECTOR)) return true;
-      if (!p.matches(HUD_BOTTOM_SHEET_SELECTOR)) return false;
-      const r = toRect(p);
-      return (r.top + r.bottom) / 2 >= mid;
-    };
-    const metrics: HudStageMetrics = {
-      width: stageRect.right - stageRect.left,
-      height: stageRect.bottom - stageRect.top,
-      bottomStack: bottomStackHeight(
-        stageRect,
-        panels.filter(inBottomStack).map(toRect),
-      ),
-    };
-    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack}`;
+    const metrics = stageMetrics(stageRect, panels);
+    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack},${metrics.hub},${metrics.hubReach},${metrics.stageToViewportFoot}`;
     if (key === last) return;
     last = key;
     onChange(insets, metrics);
