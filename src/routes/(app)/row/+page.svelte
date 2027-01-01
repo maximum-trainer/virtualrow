@@ -46,7 +46,7 @@
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
-  import { isCompactHud, isCondensedWorkout, rowViewOf, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
+  import { isCompactHud, isCondensedWorkout, rowViewOf, viewportLiftForStack, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
   import { forceCurvePanelPreferenceStore } from '$lib/adapters/forceCurvePanelPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
@@ -186,6 +186,10 @@
   // #1251 FR3 — how far up the stage the strip and its chips reach, so the
   // workout block sits on them rather than on a CSS guess.
   let bottomStack = $state(0);
+  // #1739 — the workout bar sits on the stage's bottom edge and the stack
+  // stands on it, so the HUD is padded up by the bar's measured height.
+  let hubHeight = $state(0);
+  let stageToViewportFoot = $state(0);
   $effect(() => {
     const el = stageEl;
     if (!el) return;
@@ -194,7 +198,19 @@
       stageHeight = stage.height;
       stageWidth = stage.width;
       bottomStack = stage.bottomStack;
+      hubHeight = stage.hub;
+      stageToViewportFoot = stage.stageToViewportFoot;
     });
+  });
+  // #1739 D1 — controls fixed to the viewport's bottom-right corner (the
+  // Debug button, which lives in the app layout, outside the stage) lift
+  // clear of the workout bar and the Pause / End bar above it.
+  $effect(() => {
+    const lift = viewportLiftForStack(bottomStack, stageToViewportFoot);
+    const root = document.documentElement;
+    if (lift > 0) root.style.setProperty('--row-hud-viewport-lift', `${lift}px`);
+    else root.style.removeProperty('--row-hud-viewport-lift');
+    return () => root.style.removeProperty('--row-hud-viewport-lift');
   });
   const compactHud = $derived(isCompactHud(stageHeight, stageWidth));
   const condensedWorkout = $derived(isCondensedWorkout(stageHeight, stageWidth));
@@ -783,6 +799,7 @@
             ? ' activity-route-stage--condensed-workout'
             : ''}"
           style:--row-hud-stack-height={bottomStack > 0 ? `${bottomStack}px` : undefined}
+          style:--row-hud-hub-height={hubHeight > 0 ? `${hubHeight}px` : undefined}
           style:--row-hud-bottom-inset={hudInsets && hudInsets.bottom > 0 ? `${hudInsets.bottom}px` : undefined}
           bind:this={stageEl}
         >

@@ -162,7 +162,6 @@
     "src/lib/scenery/terrainField.ts::terrainFieldSteps": 106,
     "src/lib/scenery/woodlandBlockPlan.ts::planWoodlandBlocks": 71,
     "src/lib/scenery/woodlandTreePlan.ts::planWoodlandTrees": 92,
-    "src/lib/ui/hudInsets.ts::observeHudInsets": 68,
     "src/lib/ui/rideSession.svelte.ts::RideSessionStore.#handleData": 74,
     "src/lib/ui/rideSession.svelte.ts::RideSessionStore.endWorkout": 71,
     "src/lib/ui/rideSession.svelte.ts::RideSessionStore.frame": 67,

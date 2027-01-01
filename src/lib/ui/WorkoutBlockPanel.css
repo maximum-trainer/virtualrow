@@ -1,7 +1,9 @@
 /*
  * Below-rower block panel styles (issue #445, D5(a); #1640).
  *
- * #1640: one slim line pinned straight on the Pause / End bar (D1) — a thin
+ * #1739: the bar is the stage's bottom edge; the Pause / End bar, the "Live"
+ * row and the chips stand on it (this reverses #1640 D1, which had it on top
+ * of them). #1640: one slim line — a thin
  * progress bar of the workout's blocks along its top (D2), then the current
  * block and its pace / rate targets against the live numbers. At most 64 px
  * tall on a laptop and 48 px on a phone (`workout-hub-layout.spec.ts`). The
@@ -12,9 +14,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  /* On the strip and its chips as measured (#1251 FR3); the CSS guess is
-     only the first frame's. */
-  bottom: var(--row-hud-stack-height, var(--row-hud-strip-height, 0));
+  /* #1739 FR1 — flush with the stage's foot; the notch's home indicator is
+     padding inside the bar, so no water shows below it. */
+  bottom: 0;
+  --hub-pad-y: 4px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
@@ -23,7 +26,7 @@
   align-items: center;
   column-gap: 8px;
   row-gap: 4px;
-  padding: 4px 16px;
+  padding: var(--hub-pad-y) 16px calc(var(--hub-pad-y) + env(safe-area-inset-bottom, 0px));
   /* 0.8, not 0.55 (#1251 FR5): at 0.55 over the brightest water the
      "Ease off" amber read 2.1:1 and the muted labels 2.8:1. */
   background: rgba(10, 14, 20, 0.8);
@@ -33,12 +36,21 @@
   pointer-events: none;
 }
 
-/* #1640 D1 — with the hub on the stage the Pause / End bar gives up its spare
-   top band, so the hub sits on the buttons rather than a strip's height above
-   them. Its padding is the only gap left. */
+/* #1739 FR2/FR3 — the HUD's bottom stack (Pause / End and their confirms,
+   the "Live" row, the gap and lap chips, a phone's strokes sheet) stands on
+   the bar: the HUD layer is padded up by the bar's measured height. The rem
+   is only the first frame's guess, before the page has measured it. */
+.activity-route-stage:has(.workout-block-panel) .row-hud {
+  padding-bottom: var(--row-hud-hub-height, 3rem);
+}
+
+/* With the bar below it the Pause / End bar gives up its spare top band and
+   the notch padding (the bar carries that now), so the buttons sit straight
+   on the bar. Their padding is the only gap left (#1640 minimal gap). */
 .activity-route-stage:has(.workout-block-panel) .row-hud-strip {
   min-height: 0;
   padding-top: var(--space-2xs);
+  padding-bottom: var(--space-2xs);
 }
 
 /* --- the progress bar (#1640 D2) ------------------------------------------ */
@@ -223,7 +235,8 @@
 }
 
 .activity-route-stage--condensed-workout .workout-block-panel {
-  padding: 2px 12px;
+  --hub-pad-y: 2px;
+  padding-inline: 12px;
   row-gap: 3px;
 }
 
@@ -240,7 +253,8 @@
   }
 
   .activity-route-stage--condensed-workout .workout-block-panel {
-    padding: 2px var(--space-sm);
+    --hub-pad-y: 2px;
+    padding-inline: var(--space-sm);
   }
 
   .activity-route-stage--condensed-workout .workout-block-timeline {
