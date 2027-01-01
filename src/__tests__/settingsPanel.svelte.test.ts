@@ -404,6 +404,18 @@ describe('SettingsPanel heart-rate zones (#1610 D1)', () => {
     expect(store.get().maxHr).toBeNull();
   });
 
+  it('keeps weight, sex and training level for the VO2max estimate (#1761 D3)', async () => {
+    const store = await renderWith();
+    await fireEvent.change(screen.getByTestId<HTMLInputElement>('settings-weight'), { target: { value: '72.5' } });
+    await fireEvent.change(screen.getByTestId<HTMLSelectElement>('settings-sex'), { target: { value: 'F' } });
+    await fireEvent.change(screen.getByTestId<HTMLSelectElement>('settings-training-level'), { target: { value: 'high' } });
+    flushSync();
+    expect(store.get()).toMatchObject({ weightKg: 72.5, sex: 'F', trainingLevel: 'high' });
+    await fireEvent.change(screen.getByTestId<HTMLInputElement>('settings-weight'), { target: { value: '' } });
+    flushSync();
+    expect(store.get().weightKg).toBeNull();
+  });
+
   it('names intervals.icu when its rowing zones are kept', async () => {
     await renderWith({ maxHr: 190, zones: [120, 140, 155, 170, 200] });
     expect(screen.getByTestId('settings-hr-zones-source').textContent).toContain('intervals.icu');

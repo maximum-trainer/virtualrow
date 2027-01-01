@@ -25,7 +25,7 @@
   import { autoTierStatus, clearAutoTier, readAutoTierEntry } from '../adapters/autoTierStore';
   import { WIDE_HUD_MIN_PX, rowViewOf, type RowView } from './rowHudPlan';
   import { heartRateProfileStore as defaultHeartRate, type HeartRateProfileStore } from '../adapters/heartRateProfileStore';
-  import { MAX_HR_RANGE, isValidZones, type HeartRateProfile } from '../domain/heartRateZones';
+  import { MAX_HR_RANGE, WEIGHT_KG_RANGE, isValidZones, type BodySex, type HeartRateProfile, type TrainingLevel } from '../domain/heartRateZones';
   import './SettingsPanel.css';
 
   interface Props {
@@ -101,6 +101,19 @@
   const setMaxHr = (raw: string): void => {
     const n = Number(raw);
     heartRateStore.set({ maxHr: raw.trim() === '' || !Number.isFinite(n) ? null : Math.round(n) });
+  };
+  // #1761 D3 — body inputs for the VO2max estimate; intervals.icu's weight wins when it has one.
+  const setWeight = (raw: string): void => {
+    const n = Number(raw);
+    heartRateStore.set({ weightKg: raw.trim() === '' || !Number.isFinite(n) ? null : n });
+  };
+  const setSex = (raw: string): void => {
+    const sex: BodySex | null = raw === 'M' || raw === 'F' ? raw : null;
+    heartRateStore.set({ sex });
+  };
+  const setTrainingLevel = (raw: string): void => {
+    const trainingLevel: TrainingLevel = raw === 'high' ? 'high' : 'low';
+    heartRateStore.set({ trainingLevel });
   };
   let rowView = $state<RowView>(rowViewOf(hudLayoutStore.get()));
   $effect(() => hudLayoutStore.subscribe((next) => (rowView = rowViewOf(next))));
@@ -402,7 +415,7 @@
 
         <!-- #1610 — heart-rate zones for the HR tile. -->
         <section class="settings-subsection" aria-labelledby="settings-hr-zones-title" data-testid="settings-hr-zones">
-          <h4 id="settings-hr-zones-title">Heart-rate zones</h4>
+          <h4 id="settings-hr-zones-title">Heart rate and body</h4>
           <label class="settings-field-row">
             <span>Max heart rate (bpm)</span>
             <input
@@ -422,6 +435,37 @@
           {:else}
             <p class="settings-helper" data-testid="settings-hr-zones-hint">No heart-rate zones yet: set your max heart rate here, or rowing zones in intervals.icu.</p>
           {/if}
+          <label class="settings-field-row">
+            <span>Weight (kg)</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              min={WEIGHT_KG_RANGE.min}
+              max={WEIGHT_KG_RANGE.max}
+              data-testid="settings-weight"
+              value={heartRate.weightKg ?? ''}
+              onchange={(e) => setWeight(e.currentTarget.value)}
+            />
+          </label>
+          <label class="settings-field-row">
+            <span>Sex</span>
+            <select data-testid="settings-sex" value={heartRate.sex ?? ''} onchange={(e) => setSex(e.currentTarget.value)}>
+              <option value="">Not set</option>
+              <option value="F">Female</option>
+              <option value="M">Male</option>
+            </select>
+          </label>
+          <label class="settings-field-row">
+            <span>Training level</span>
+            <select data-testid="settings-training-level" value={heartRate.trainingLevel ?? 'low'} onchange={(e) => setTrainingLevel(e.currentTarget.value)}>
+              <option value="low">Not highly trained</option>
+              <option value="high">Highly trained (rowing 4+ days a week for years)</option>
+            </select>
+          </label>
+          <p class="settings-helper" data-testid="settings-body-helper">
+            Used for your VO2max estimate on rows of 2 km or more. Your latest weight in intervals.icu is used when there is one.
+          </p>
         </section>
 
         <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->

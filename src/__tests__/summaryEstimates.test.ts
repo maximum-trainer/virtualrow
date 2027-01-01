@@ -24,3 +24,14 @@ describe('summaryEstimates', () => {
     expect(summaryEstimates({})).toEqual([]);
   });
 });
+
+describe('summaryEstimates with VO2max (#1761)', () => {
+  it('adds the VirtualRowVO2max field after FTP', () => {
+    const vo2max = { kind: 'estimate' as const, estimate: { vo2max: 52.34, method: 'heart-rate' as const, blocks: [52.34] } };
+    expect(summaryEstimates({ ftp, vo2max }).map((e) => [e.field, e.method])).toEqual([
+      ['VirtualRowFTP', 'best 20 min × 0.95'],
+      ['VirtualRowVO2max', 'heart rate vs power'],
+    ]);
+    expect(summaryEstimates({ vo2max: { kind: 'unavailable', reason: 'missing-sex' } })).toEqual([]);
+  });
+});
