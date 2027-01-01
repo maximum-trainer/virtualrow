@@ -112,6 +112,11 @@ export class Concept2BluetoothService {
     return this.connectTo(undefined, false);
   }
 
+  /** #1738 — a PM5 the rower already picked in the one rower chooser: no second picker. */
+  connectDevice(device: BluetoothDevice): Promise<boolean> {
+    return this.connectTo(device, false);
+  }
+
   /**
    * #1627 FR5 — the PM5 this browser paired last time, with no picker.
    * False, quietly, when the browser cannot hand it back or it is out of range.

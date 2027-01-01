@@ -87,7 +87,8 @@ export class SmartRowBluetoothService {
     this.#emit('state', state);
   }
 
-  connect() {
+  /** #1738 — `device` is a pulley already picked in the one rower chooser. */
+  connect(device?: BluetoothDevice) {
     return Effect.tryPromise({
       try: () => {
         if (this.#client) return Promise.resolve();
@@ -142,7 +143,7 @@ export class SmartRowBluetoothService {
             }
             this.#publish({ ...this.#state, relativeCurve });
           },
-        }, () => this.#client, () => this.#state.reading !== null, trace);
+        }, () => this.#client, () => this.#state.reading !== null, trace, device);
         this.#client = client;
         this.#publish({ ...idle, status: 'connecting' });
         return client.connect().then(() => {

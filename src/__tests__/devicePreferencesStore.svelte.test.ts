@@ -11,7 +11,7 @@ describe('DevicePreferencesStore', () => {
 
   it('starts on the defaults with nothing stored', () => {
     const store = new DevicePreferencesStore();
-    expect(store.prefs).toEqual({ rowerType: 'pm5', usesHr: true, chosen: false });
+    expect(store.prefs).toEqual({ rowerType: 'pm5', usesHr: true, chosen: false, connectAs: 'auto' });
     expect(storedRowerType()).toBe('pm5');
   });
 
@@ -20,13 +20,18 @@ describe('DevicePreferencesStore', () => {
     first.setRowerType('ftms');
     first.setUsesHr(true);
     const reloaded = new DevicePreferencesStore();
-    expect(reloaded.prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true });
+    expect(reloaded.prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true, connectAs: 'auto' });
     expect(storedRowerType()).toBe('ftms');
   });
 
   it('remembers rowing without a strap', () => {
     new DevicePreferencesStore().setUsesHr(false);
     expect(new DevicePreferencesStore().prefs.usesHr).toBe(false);
-    expect(window.localStorage.getItem(DEVICE_PREFERENCES_STORAGE_KEY)).toBe('{"rowerType":"pm5","usesHr":false}');
+    expect(window.localStorage.getItem(DEVICE_PREFERENCES_STORAGE_KEY)).toBe('{"rowerType":"pm5","usesHr":false,"connectAs":"auto"}');
+  });
+
+  it('#1738 D2 — remembers the "Connect as" preference', () => {
+    new DevicePreferencesStore().setConnectAs('ftms');
+    expect(new DevicePreferencesStore().prefs.connectAs).toBe('ftms');
   });
 });

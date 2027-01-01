@@ -14,12 +14,13 @@ const prefsArb = fc.record({
   rowerType: fc.constantFrom('pm5' as const, 'ftms' as const, 'smartrow' as const),
   usesHr: fc.boolean(),
   chosen: fc.boolean(),
+  connectAs: fc.constantFrom('auto' as const, 'pm5' as const, 'ftms' as const, 'smartrow' as const),
 });
 
 // #1627 — device preferences on the profile, and the start gate they drive.
 describe('device preferences', () => {
   it('defaults to a PM5 with a strap expected, not yet chosen', () => {
-    expect(parseDevicePreferences(null)).toEqual({ rowerType: 'pm5', usesHr: true, chosen: false });
+    expect(parseDevicePreferences(null)).toEqual({ rowerType: 'pm5', usesHr: true, chosen: false, connectAs: 'auto' });
   });
 
   it('round-trips any choice, which then counts as chosen', () => {
@@ -42,14 +43,19 @@ describe('device preferences', () => {
     expect(parseDevicePreferences('{not json')).toBe(DEFAULT_DEVICE_PREFERENCES);
   });
 
+  it('#1738 D2 — an unknown "Connect as" reads as automatic', () => {
+    expect(parseDevicePreferences('{"rowerType":"pm5","connectAs":"usb"}').connectAs).toBe('auto');
+    expect(parseDevicePreferences('{"rowerType":"pm5","connectAs":"ftms"}').connectAs).toBe('ftms');
+  });
+
   it('keeps the default strap setting when only the machine is stored', () => {
-    expect(parseDevicePreferences('{"rowerType":"ftms"}')).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true });
+    expect(parseDevicePreferences('{"rowerType":"ftms"}')).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true, connectAs: 'auto' });
   });
 });
 
 describe('startDecision', () => {
-  const withHr: DevicePreferences = { rowerType: 'ftms', usesHr: true, chosen: true };
-  const noHr: DevicePreferences = { rowerType: 'pm5', usesHr: false, chosen: true };
+  const withHr: DevicePreferences = { rowerType: 'ftms', usesHr: true, chosen: true, connectAs: 'auto' };
+  const noHr: DevicePreferences = { rowerType: 'pm5', usesHr: false, chosen: true, connectAs: 'auto' };
 
   it('starts with no pop-up when the rower and the expected strap are connected', () => {
     expect(startDecision({ prefs: withHr, rowerConnected: true, hrConnected: true })).toBe('start');

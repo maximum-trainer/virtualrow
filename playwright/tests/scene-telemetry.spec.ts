@@ -29,7 +29,7 @@ async function startRowing(page: Page) {
   await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
   await page.goto('./');
   await openDevices(page);
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await page.waitForFunction(() => {
     const cs = Array.from(document.querySelectorAll('.bluetooth-device-container'));
     const t = cs.find((c) => c.querySelector('.device-name')?.textContent?.includes('Concept2 PM5'));

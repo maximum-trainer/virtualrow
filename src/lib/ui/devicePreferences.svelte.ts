@@ -1,10 +1,11 @@
 /**
  * #1627 FR1/FR4 (D2) — the athlete's devices, remembered in this browser:
- * the rowing machine type and whether they row with a heart-rate strap. The
+ * the rowing machine kind last detected (#1738) and whether they row with a heart-rate strap. The
  * profile's Devices section and the pre-row pop-up both write it; the session
  * store reads the machine type on load instead of always starting on PM5.
  */
 import type { RowerType } from '../types/index';
+import type { RowerConnectionPreference } from '../domain/rowerDetection';
 import {
   parseDevicePreferences,
   serializeDevicePreferences,
@@ -36,6 +37,11 @@ export class DevicePreferencesStore {
 
   setRowerType(rowerType: RowerType): void {
     this.#save({ ...this.prefs, rowerType, chosen: true });
+  }
+
+  /** #1738 D2 — the profile's "Connect as" preference. */
+  setConnectAs(connectAs: RowerConnectionPreference): void {
+    this.#save({ ...this.prefs, connectAs, chosen: true });
   }
 
   setUsesHr(usesHr: boolean): void {

@@ -34,6 +34,8 @@ declare global {
      * the socket is not open, so a spec that needs data without the server
      * should dispatch through the characteristics below instead.
      */
+    /** #1738 — the machine mock-bluetooth's one rower chooser hands back. */
+    __MOCK_ROWER_KIND?: 'pm5' | 'ftms' | 'pm5+ftms' | 'unsupported';
     __simulator?: {
       emitPM5: (payload: Record<string, number>) => void;
       emitFTMS: (payload: { flags: number; bytes: number[] }) => void;

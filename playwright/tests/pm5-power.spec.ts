@@ -67,7 +67,7 @@ test('a PM5 rower sees their power, live and in the summary', async ({ page }) =
   await page.goto('./');
 
   await openDevices(page);
-  await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');
   await page.evaluate(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
