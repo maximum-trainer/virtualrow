@@ -6,9 +6,10 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
  *
  *   #1739 AC1  its bottom edge is within 1 px of the stage's bottom edge;
  *   #1739 AC2  Pause and End Workout are in the viewport and wholly above the
- *              hub's top edge, straight on it (0–4 px gap) on a laptop; on a
- *              phone the strokes sheet sits above the Pause / End bar (#1631
- *              D4, #1739 D3);
+ *              hub's top edge, straight on it (0–4 px gap);
+ *   01-01      except on a small phone whose strokes data is a bottom sheet
+ *              (upright under 600 px, or on its side under 560 px tall): the
+ *              hub keeps its #1640 place, straight on top of that sheet;
  *   #1739 AC3  the "Live" row and the Debug button are wholly above the hub
  *              and cover neither it nor End Workout;
  *   #1640 AC2  it is at most 64 px tall on a laptop and 48 px on a phone;
@@ -53,6 +54,7 @@ const startDemoWorkout = async (page: Page, width: number, height: number): Prom
 const LAPTOPS = [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
+  { width: 768, height: 1024 },
 ] as const;
 
 const PHONES = [
@@ -100,13 +102,25 @@ test.describe('workout hub layout (#1640, #1739)', () => {
   }
 
   for (const { width, height } of PHONES) {
-    test(`${width}x${height} — slim, on the stage's foot, controls above it`, async ({ page }) => {
+    test(`${width}x${height} — strokes sheet at the bottom: hub keeps its place on top of it`, async ({ page }) => {
       await startDemoWorkout(page, width, height);
-      const { hub } = await expectHubAtFootControlsAbove(page);
-      expect(hub.height).toBeLessThanOrEqual(48);
-      // #1739 D3 — a phone's strokes sheet stands on the Pause / End bar, above the hub.
+      const hub = await box(page, '.workout-block-panel');
       const sheet = await box(page, '.row-hud-stroke-panel');
-      if (sheet && sheet.top > height / 2) expect(sheet.bottom).toBeLessThanOrEqual(hub.top + 0.5);
+      const end = await box(page, '.btn-end-workout');
+      expect(hub).not.toBeNull();
+      expect(sheet).not.toBeNull();
+      expect(end).not.toBeNull();
+      expect(hub!.height).toBeLessThanOrEqual(48);
+      const gap = sheet!.top - hub!.bottom;
+      expect(gap).toBeGreaterThanOrEqual(-0.5);
+      expect(gap).toBeLessThanOrEqual(4.5);
+      expect(end!.bottom).toBeLessThanOrEqual(height);
+      // The Debug button clears the hub and End Workout here too.
+      const debug = await box(page, '.btn-debug-toggle');
+      if (debug) {
+        expect(debug.bottom).toBeLessThanOrEqual(hub!.top + 0.5);
+        expect(overlaps(debug, end!)).toBe(false);
+      }
     });
   }
 
