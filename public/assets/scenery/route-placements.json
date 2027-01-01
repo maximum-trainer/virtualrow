@@ -32,8 +32,8 @@
         {
           "modelId": "r-1-route-9-arch-bridge",
           "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-          "lat": 42.274159,
-          "lng": -71.756252,
+          "lat": 42.274343,
+          "lng": -71.7557724,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
@@ -43,7 +43,7 @@
           "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
           "osm": {
             "type": "way",
-            "id": 582299571,
+            "id": 582299603,
             "name": "Boston Worcester Turnpike"
           }
         },
@@ -688,20 +688,15 @@
         {
           "modelId": "r-153-harvard-house-tower",
           "assetPath": "/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-          "lat": 42.3832828,
-          "lng": -71.1197976,
+          "lat": 42.3581941,
+          "lng": -71.1188194,
           "kind": "bank",
-          "authoredLateralMeters": 1284,
+          "authoredLateralMeters": 160,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "153",
           "sourceGates": 35,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
-          "osm": {
-            "type": "node",
-            "id": 6080908844,
-            "name": "Harvard House of Pizza"
-          }
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
         },
         {
           "modelId": "r-153-newell-boathouse",
@@ -1247,20 +1242,15 @@
         {
           "modelId": "r-143-route-29-schuylerville-bridge",
           "assetPath": "/assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.glb",
-          "lat": 43.0981333,
-          "lng": -73.5734801,
+          "lat": 43.0980818,
+          "lng": -73.5737381,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "143",
           "sourceGates": 6,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
-          "osm": {
-            "type": "way",
-            "id": 20644223,
-            "name": "State Highway 29"
-          }
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
         },
         {
           "modelId": "r-143-saratoga-monument",
@@ -1518,19 +1508,19 @@
         {
           "modelId": "r-156-redwood-creek-marina-houseboats",
           "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-          "lat": 37.4832137,
-          "lng": -122.2320699,
+          "lat": 37.502159,
+          "lng": -122.2125037,
           "kind": "bank",
-          "authoredLateralMeters": 2674,
+          "authoredLateralMeters": 605,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "156",
           "sourceGates": 4,
           "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
           "osm": {
-            "type": "relation",
-            "id": 9119235,
-            "name": "Redwood Creek Inn"
+            "type": "node",
+            "id": 648762059,
+            "name": "Redwood City Yacht Harbor"
           }
         }
       ]
