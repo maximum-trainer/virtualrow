@@ -50,6 +50,10 @@ npm run verify           # Lint + type-check + strict-typing, lint and small-fun
 npm run verify:strict    # #892 strict-typing ratchet only (tsconfig.strict.json)
 npm run ratchet:functions # Small-functions ratchet: no new function over 60 lines, listed ones only shrink.
                          #   `-- --write` lowers/drops entries after a split (never adds one).
+npm run ratchet:deps     # Module dependency rule (#1764): domain/types import only each other;
+                         #   renderer/scenery/scene/utils never import adapters/ui; the Worker and
+                         #   scripts/ never import src/. ratchet/dependency-rule.json only shrinks
+                         #   (`-- --write` drops entries; never add one). In verify, pre-push, unit suite.
 npm run test:contract    # Live check against the rownative mirror (network, opt-in)
 npm run test:contract:upload # Live check that intervals.icu accepts our FIT bytes
                          #   (network, opt-in behind INTERVALS_ICU_CONTRACT_CHECK=1
