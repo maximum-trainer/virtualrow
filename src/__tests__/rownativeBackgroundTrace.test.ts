@@ -156,6 +156,17 @@ describe('rownative background waterway lookup (#750)', () => {
     expect(routes.getRouteById(imported.id)!.geometrySource).toBe('gate-chain');
   });
 
+  // #1744: a walked line is only as good as the water under it.
+  it('refuses a walked line that runs over land, and keeps the gate chain', async () => {
+    const STRAIGHT_WATER = [ring([{ lat: 51.99, lng: -0.0009 }, { lat: 51.99, lng: 0.0009 }, { lat: 52.03, lng: 0.0009 }, { lat: 52.03, lng: -0.0009 }])];
+    const { routes, service } = setup({ findPath: async () => RIVER, waterAround: () => STRAIGHT_WATER });
+    const imported = await service.importCourseById('900');
+    await service.geometrySettled(imported.id);
+    const after = routes.getRouteById(imported.id)!;
+    expect(after.geometrySource).toBe('gate-chain');
+    expect(after.coordinates).toEqual(imported.coordinates);
+  });
+
   it('holds the new line while the route is being rowed, and applies it when the row ends', async () => {
     const { routes, service } = setup({ findPath: async () => RIVER });
     let rowing = true;

@@ -307,6 +307,23 @@ Close the issue once the log is empty; the next run with errors opens a new
 one. A PR's bake check prints the same comment in its job summary and never
 writes the issue.
 
+### A bundle must be rowable (#1744)
+
+Before a course's bundle is written, `scripts/landscapeBundleGuard.ts` checks
+two things, and a course that fails either is reported as failed, so the
+published bundle stays:
+
+- the walked line (`waterway.path`) has no stretch over land longer than
+  `LAND_CROSSING_MIN_M` (20 m), judged against the bundle's own water;
+- the app, importing the course from the bundle alone with no network, ends
+  on the line the bundle was baked for (`coordinatesKey`). Course 237 failed
+  this: the app asked for the bundle's water with its gates out of order,
+  kept the straight gate chain across the land by the Montlake Cut, and
+  rowed it through scenery laid round the walked line.
+
+The app applies the first rule too: a walked line that runs over land for
+more than 20 m is not taken, and the route keeps its gate chain.
+
 ## Built courses (#1713)
 
 A course a rower built on rownative.icu never reaches the public catalogue
