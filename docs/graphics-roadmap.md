@@ -400,8 +400,9 @@ texture still fails the lint, in `scenery/tier-f/` and in `backdrop/`.)
   hall on a steep hill keeps its foundation wall. Where outlines overlap, the
   smaller house has its own height. The mesh's cells there are drawn finer (2 m
   from high, 4 m below; `FineCells`), and squares of them that are flat and
-  evenly lit are drawn as one (`plan/fineCells.ts`); past 60 m on high 4 m is
-  enough. They come in blocks of 128 m, left out when out of view. In view that
+  evenly lit are drawn as one (`plan/fineCells.ts`); past 20 m from the strip on high,
+  30 m on extra-high and 200 m on ultra they are 4 m: on a cliff's wall always, on
+  turf where that moves the ground by less than 0.6 m. They come in blocks of 128 m, left out when out of view. In view that
   is 42k triangles where an even grid had 283k. So there is one ground and
   `groundHeightAt` includes it. Flat land gets no triangle more. What is laid
   round a house because it is there (paving, beds) is left out at the sides
