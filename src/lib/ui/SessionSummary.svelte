@@ -52,6 +52,16 @@
     syncSharedStravaPushPreference,
   } from './sharedStrava';
   import RouteOfTheWeekPost from './RouteOfTheWeekPost.svelte';
+  import FtpSummary from './FtpSummary.svelte';
+  import { estimateSessionFtp } from '../domain/ftpEstimate';
+  import { activityFieldMap } from '../domain/activityEstimates';
+  import { heartRateProfileStore } from '../adapters/heartRateProfileStore';
+  import {
+    intervalsIcuActivityFieldsService,
+    type IntervalsIcuActivityFieldsService,
+  } from '../adapters/intervalsIcuActivityFieldsService';
+  import type { IntervalsIcuRowingFtpService } from '../adapters/intervalsIcuRowingFtpService';
+  import { summaryEstimates } from './summaryEstimates';
   import { RouteOfTheWeekService } from '../adapters/routeOfTheWeekService';
   import './SessionSummary.css';
 
@@ -147,6 +157,12 @@
      * to the module singleton; tests pass a spy.
      */
     reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
+    /** #1762 FR5 — writes the estimates' custom fields after the upload. Tests pass a stub. */
+    activityFields?: Pick<IntervalsIcuActivityFieldsService, 'writeFields'>;
+    /** #1762 FR7 — reads and saves the rowing FTP. Tests pass a stub. */
+    rowingFtp?: Pick<IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
+    /** #1762 — the rower's max heart rate for the easy-effort check. */
+    maxHr?: number | null;
   }
 
   let {
@@ -179,6 +195,9 @@
     reportCrash = (input) => {
       void crashReporterService.reportCrash(input);
     },
+    activityFields = intervalsIcuActivityFieldsService,
+    rowingFtp,
+    maxHr = heartRateProfileStore.get().maxHr,
   }: Props = $props();
 
   /** Where the save has got to. */
@@ -226,6 +245,17 @@
   const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));
   const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
+  // #1762 — the FTP estimate (and, with #1761, VO2max) for rows of 2 km of work or more.
+  const ftpResult = $derived(estimateSessionFtp(session, maxHr));
+  const estimates = $derived(summaryEstimates({ ftp: ftpResult }));
+
+  /** #1762 FR5 — one PUT of every estimate's field; a failure never touches the upload. */
+  function writeEstimateFields(activityId: string): void {
+    const fields = activityFieldMap(estimates);
+    void runEither(activityFields.writeFields(activityId, fields, authService)).then((outcome) => {
+      if (Either.isLeft(outcome)) console.warn('[estimates] intervals.icu fields not written:', outcome.left.message);
+    });
+  }
 
   // The user's request (2026-12-30): a finished signed-in row goes to intervals.icu,
   // the Concept2 Logbook and Strava on its own, as soon as the summary shows,
@@ -240,7 +270,7 @@
     // failure can never resend a partial body (AC3.6).
     const bytes = await encode(session);
     const outcome = await runEither(
-      intervalsIcuActivityService.uploadActivity(session, bytes, authService),
+      intervalsIcuActivityService.uploadActivity(session, bytes, authService, estimates),
     );
 
     if (Either.isLeft(outcome)) {
@@ -254,6 +284,7 @@
       wasAlreadySaved: uploaded.status === 'already-uploaded',
     };
     onSaved?.(uploaded.activityId);
+    writeEstimateFields(uploaded.activityId);
   }
 
   /**
@@ -444,6 +475,13 @@
         </div>
       {/if}
     </div>
+
+    <FtpSummary
+      result={ftpResult}
+      canSave={canUpload}
+      athleteId={auth.user?.id ?? null}
+      {...rowingFtp ? { service: rowingFtp } : {}}
+    />
 
     <ProgressToasts {progress} />
 

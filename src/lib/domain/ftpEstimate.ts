@@ -17,7 +17,7 @@
 // Pure, framework-free, strict-ready.
 
 import type { IntervalBoundary } from '../types/index';
-import { computeWorkAverages } from './workoutWorkAverages';
+import { isEligibleForEstimates } from './activityEstimates';
 
 /** One second of the row: the fields the estimator reads from `ActivitySample`. */
 export interface FtpSample {
@@ -224,9 +224,6 @@ export const restWindowsOf = (
   return windows;
 };
 
-/** #1762 D5 — the shortest row, in work metres (rest excluded), that gets an estimate. */
-export const FTP_MIN_WORK_METRES = 2000;
-
 export interface FtpSessionSlice {
   readonly distance: number;
   readonly duration: number;
@@ -235,15 +232,14 @@ export interface FtpSessionSlice {
 }
 
 /**
- * #1762 FR1 — the row's FTP estimate, or a reason: a row under
- * {@link FTP_MIN_WORK_METRES} of work is `too-short-distance`.
+ * #1762 FR1 / D5 — the row's FTP estimate, or a reason: a row under
+ * 2,000 m of work (rest excluded, the rule shared with #1761) is
+ * `too-short-distance`.
  */
 export const estimateSessionFtp = (session: FtpSessionSlice, maxHr?: number | null): FtpResult | FtpIneligible => {
   const boundaries = session.intervalBoundaries ?? [];
-  const workMetres = boundaries.some((b) => b.intensity === 'rest')
-    ? computeWorkAverages({ distance: session.distance, duration: session.duration, intervalBoundaries: boundaries }).distance
-    : session.distance;
-  if (!(workMetres >= FTP_MIN_WORK_METRES)) return { reason: 'too-short-distance' };
+  const slice = { distance: session.distance, duration: session.duration, intervalBoundaries: boundaries };
+  if (!isEligibleForEstimates(slice)) return { reason: 'too-short-distance' };
   return estimateFtp({ samples: session.samples, rest: restWindowsOf(boundaries), maxHr });
 };
 

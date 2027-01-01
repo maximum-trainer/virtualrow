@@ -67,6 +67,10 @@
     subscribeSaveFailures?: typeof onSaveFailure;
     retrySave?: typeof saveCompletedSession;
     reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
+    /** #1762 — stubbed activity-fields write, rowing FTP service and max HR. */
+    activityFields?: Pick<import('../../lib/adapters/intervalsIcuActivityFieldsService').IntervalsIcuActivityFieldsService, 'writeFields'>;
+    rowingFtp?: Pick<import('../../lib/adapters/intervalsIcuRowingFtpService').IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
+    maxHr?: number | null;
   }
 
   let {
@@ -95,6 +99,9 @@
     subscribeSaveFailures,
     retrySave,
     reportCrash,
+    activityFields,
+    rowingFtp,
+    maxHr = null,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -137,4 +144,7 @@
   subscribeSaveFailures={subscribeSaveFailures}
   retrySave={retrySave}
   reportCrash={reportCrash}
+  {...activityFields ? { activityFields } : {}}
+  {...rowingFtp ? { rowingFtp } : {}}
+  {maxHr}
 />

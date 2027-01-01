@@ -12,6 +12,8 @@
   import type { WorkoutSession } from '../types/index';
   import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
+  import FtpSummary from './FtpSummary.svelte';
+  import { estimateSessionFtp } from '../domain/ftpEstimate';
   import RaceSummaryBlock from './RaceSummaryBlock.svelte';
   import type { RaceRowRecord } from './raceRowSummary';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
@@ -182,6 +184,9 @@
         </div>
       {/if}
     </div>
+
+    <!-- #1762 AC7 — a guest sees the FTP estimate; nothing is read from or sent to intervals.icu. -->
+    <FtpSummary result={estimateSessionFtp(session)} canSave={false} athleteId={null} />
 
     <!-- #1574 FR4/FR5 — above the breakdown, so a phone shows it without scrolling. -->
     <div class="guest-summary-download">
