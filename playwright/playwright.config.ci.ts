@@ -110,7 +110,10 @@ export default defineConfig({
     // Both through npm, so they run at the package root: a bare `vite preview`
     // takes its cwd from this config's directory and looks for playwright/dist.
     command:
-      'npm run build -- --base=/virtualrow/app/ && ' +
+      // #1764 FR0.3: E2E_PREBUILT=1 serves a build CI already made (the
+      // `build` job's .svelte-kit/output, same command and env) instead of
+      // building again in every e2e job.
+      (process.env['E2E_PREBUILT'] === '1' ? '' : 'npm run build -- --base=/virtualrow/app/ && ') +
       'npm run preview -- --base=/virtualrow/app/ --port 5173 --strictPort',
     url: 'http://localhost:5173/virtualrow/app/',
     reuseExistingServer: false,
