@@ -8,6 +8,7 @@ import {
   startMenuBoxes,
   strokePanelBox,
 } from '../utils/responsive-layout';
+import { auditHud } from '../utils/hud-layout';
 
 /**
  * #1751 — the start menu and the row HUD on phones and widescreens.
@@ -57,6 +58,9 @@ for (const size of LAYOUT_SIZES) {
         .poll(() => panelsOverBoat(page), { timeout: 20_000, message: 'a HUD panel covers the boat (AC3)' })
         .toEqual([]);
       expect((await horizontalFit(page)).overflowPx).toBeLessThanOrEqual(0);
+      // Every number fits its tile and no two panels overlap, in the new places too.
+      const audit = await auditHud(page);
+      expect({ truncated: audit.truncatedValues, overlaps: audit.overlaps }).toEqual({ truncated: [], overlaps: [] });
 
       if (size.width >= 2560) {
         // AC4 — larger than the same HUD at 1280x800.

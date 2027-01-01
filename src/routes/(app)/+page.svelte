@@ -61,6 +61,7 @@
   import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
   import { routeSetupSummary } from '$lib/ui/routeSetupSummary';
   import { takeStartOnArrival } from '$lib/ui/startOnArrival';
+  import { observeStartDock } from '$lib/ui/startDock';
 
   const auth = getAuth();
   const services = getServices();
@@ -227,8 +228,9 @@
           <p class="route-location">📍 {route.location}</p>
         </div>
         <!-- #1006 item 4 — Start Workout floats over the top-right of the
-             map rather than sitting inside the right-side details panel. -->
-        <div class="route-map-start-overlay">
+             map rather than sitting inside the right-side details panel.
+             #1751 D2 (b) — on phones it is pinned to the screen's bottom. -->
+        <div class="route-map-start-overlay" {@attach observeStartDock}>
           <button
             class="btn btn-start-workout"
             use:prewarmGpuOnIntent
