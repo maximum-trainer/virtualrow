@@ -79,7 +79,8 @@ export default defineConfig({
     ? undefined
     : {
         command:
-          'npm run build -- --base=/virtualrow/app/ && ' +
+          // #1764 FR0.3: E2E_PREBUILT=1 serves the CI `build` job's output.
+          (process.env['E2E_PREBUILT'] === '1' ? '' : 'npm run build -- --base=/virtualrow/app/ && ') +
           'npm run preview -- --base=/virtualrow/app/ --port 5173 --strictPort',
         url: 'http://localhost:5173/virtualrow/app/',
         reuseExistingServer: false,

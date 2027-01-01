@@ -1,7 +1,8 @@
 #!/bin/sh
 #
-# Pre-push verification — the same gate CI runs (.github/workflows/npm-preflight.yml),
-# so a red branch is caught here rather than three minutes into a PR.
+# Pre-push verification — the same gate CI runs (lint, build, unit suite with
+# coverage; parallel jobs in .github/workflows/next-branch-ci.yml since #1764),
+# so a red branch is caught here rather than minutes into a PR.
 #
 #   lint → build → full unit suite → coverage thresholds
 #
