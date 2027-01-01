@@ -27,6 +27,20 @@ export interface StoredToken {
 const MAX_TOKEN_BYTES = 8 * 1024;
 const IV_BYTES = 12;
 
+/**
+ * Why tokens can't be stored, or null when the key is usable (#1707). The
+ * health check reports it, so a missing or malformed secret fails the deploy
+ * instead of every link quietly staying on one device.
+ */
+export function tokenKeyProblem(secretBase64: string | undefined): 'token-storage-disabled' | 'token-key-malformed' | null {
+  if (!secretBase64) return 'token-storage-disabled';
+  try {
+    return atob(secretBase64).length === 32 ? null : 'token-key-malformed';
+  } catch {
+    return 'token-key-malformed';
+  }
+}
+
 async function loadKey(secretBase64: string): Promise<CryptoKey> {
   // The secret is base64(32 random bytes). Anything else is a misconfig.
   const bytes = Uint8Array.from(atob(secretBase64), (c) => c.charCodeAt(0));

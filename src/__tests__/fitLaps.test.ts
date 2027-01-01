@@ -146,6 +146,42 @@ describe('FIT laps (#1125)', () => {
   });
 });
 
+// A real 9.1 km interval row (2026-12-31) exported 2,028 laps: 2,016 of them
+// empty, all at the workout's end. Once a structured workout completes, the
+// current-workout state stops updating and the ride session passes the SAME
+// final progress, still carrying its last boundary, on every reading.
+describe('a finished structured workout records its last boundary once', () => {
+  it('ignores the same progress object handed in again on later readings', () => {
+    const svc = new WorkoutService();
+    svc.startSession('r', 'R', 'wkt-interval');
+    svc.updateSessionWithPM5Data({ distance: 0, elapsedTime: 0 });
+    const final: WorkoutProgress = {
+      workoutId: 'wkt-interval',
+      currentSegmentIndex: 1,
+      currentSegment: { id: 's1', order: 1, type: 'work' },
+      segmentElapsedTime: 0,
+      segmentProgress: 100,
+      totalElapsedTime: 120,
+      totalProgress: 100,
+      isOnTarget: true,
+      deviationPercent: 0,
+      isComplete: true,
+      boundariesCrossed: [{ time: 120, distance: 500, intensity: 'active', segmentIndex: 0 }],
+    };
+    svc.updateSessionWithPM5Data({ distance: 500, elapsedTime: 120 });
+    svc.updateWorkoutProgress(final);
+    for (let t = 121; t < 400; t += 1) {
+      svc.updateSessionWithPM5Data({ distance: 500 + (t - 120) * 4, elapsedTime: t });
+      svc.updateWorkoutProgress(final);
+    }
+    const ended = svc.endSession()!;
+    expect(ended.intervalBoundaries).toEqual([{ time: 120, distance: 500, intensity: 'active' }]);
+    const { laps } = decode(fitBytes(ended));
+    expect(laps.length).toBe(2);
+    expect(laps.every((l) => Number(l['totalElapsedTime']) > 0)).toBe(true);
+  });
+});
+
 describe('#1410 (RR-13) FR5 — a race rowed in the session is its own lap', () => {
   it('splits the row into the paddle before, the race, and the row after', () => {
     const svc = new WorkoutService();

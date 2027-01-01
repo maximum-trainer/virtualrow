@@ -14,21 +14,29 @@
 
 import type { WorkoutSession } from '../types/index';
 import { meanShape } from '../domain/forceCurveTechnique';
+import { buildC2Detail, type C2Detail } from './c2LogbookDetail';
 
-export interface C2PushPayload {
+export interface C2PushPayload extends C2Detail {
   type: 'rower';
   /** `YYYY-MM-DD HH:MM:SS` — Logbook's own format, not ISO 8601. */
   date: string;
+  /** tz database name for `date`. */
+  timezone: 'UTC';
   /** Row distance in whole metres. */
   distance: number;
   /** Row duration in **deciseconds** — Logbook's unit (seconds × 10). */
   time: number;
-  /** Logbook's workout-type tag. `other` keeps the row off C2's leaderboards. */
-  workout_type: 'fixed_distance_split' | 'other';
+  /**
+   * One of the Logbook's own workout types. `other` was never one, so every
+   * push was refused (2026-12-31): a free row is a JustRow, a row with the
+   * PM5's intervals a VariableInterval.
+   */
+  workout_type: 'JustRow' | 'VariableInterval';
   comments?: string;
   stroke_count?: number;
   drag_factor?: number;
-  weight_class?: 'H' | 'L';
+  /** Required by the Logbook on every result. */
+  weight_class: 'H' | 'L';
 }
 
 export type C2PushResult =
@@ -48,23 +56,44 @@ export interface C2PushServiceDeps {
  * Convert a `WorkoutSession` into Logbook's row-result shape. Pure — unit-
  * tested without a network.
  */
-export function buildC2Payload(session: WorkoutSession, now: Date = new Date()): C2PushPayload {
+export function buildC2Payload(
+  session: WorkoutSession,
+  now: Date = new Date(),
+  { detail = true }: { detail?: boolean } = {},
+): C2PushPayload {
   const date = session.endTime ?? session.startTime ?? now;
   const strokeCount = extractStrokeCount(session);
   const payload: C2PushPayload = {
     type: 'rower',
     date: formatLogbookDate(date),
+    // The date is written in UTC; without a zone the Logbook would read it as
+    // the user's local time and file the row hours out.
+    timezone: 'UTC',
     distance: Math.round(session.distance),
     time: Math.round(session.duration * 10),
-    // The row was rowed on a simulator route, so it is `other` — Concept2
-    // leaderboards want on-the-water-or-erg rows only (NFR), and we have no
-    // mandate from the athlete to claim a leaderboard entry on their behalf.
-    workout_type: 'other',
+    workout_type: 'JustRow',
+    // The Logbook needs a weight class on every result. We hold no weight or
+    // category to claim lightweight from, so heavyweight (open), as the PM5's
+    // own default.
+    weight_class: 'H',
     comments: `VirtualRow — ${session.routeName}${forceAnalysisComment(session)}`,
   };
   if (typeof strokeCount === 'number' && strokeCount > 0) payload.stroke_count = strokeCount;
   if (typeof session.dragFactor === 'number') payload.drag_factor = Math.round(session.dragFactor);
-  return payload;
+  // #1714 FR13 — calories, heart rate, intervals or splits, rest and strokes.
+  if (!detail) return payload;
+  const more = buildC2Detail(session);
+  const intervals = more.workout?.intervals ?? [];
+  if (intervals.length === 0) return { ...payload, ...more, workout_type: 'JustRow' };
+  // An interval workout's distance and time are "work distance / work time
+  // only" (Logbook documentation): the PM5's own interval totals.
+  return {
+    ...payload,
+    ...more,
+    workout_type: 'VariableInterval',
+    distance: intervals.reduce((s, i) => s + i.distance, 0),
+    time: intervals.reduce((s, i) => s + i.time, 0),
+  };
 }
 
 /**
@@ -103,12 +132,11 @@ export class C2PushService {
   async push(session: WorkoutSession, accessToken: string | null): Promise<C2PushResult> {
     if (!this.#deps.apiBaseUrl) return { status: 'error', message: 'Worker not configured' };
     if (!accessToken) return { status: 'not-linked' };
-    const payload = buildC2Payload(session, this.#deps.now?.() ?? new Date());
+    const now = this.#deps.now?.() ?? new Date();
     const doFetch = this.#deps.fetch ?? fetch;
     const url = `${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/users/me/results`;
-    let res: Response;
-    try {
-      res = await doFetch(url, {
+    const post = (payload: C2PushPayload) =>
+      doFetch(url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -117,27 +145,53 @@ export class C2PushService {
         },
         body: JSON.stringify(payload),
       });
+    let res: Response;
+    try {
+      res = await post(buildC2Payload(session, now));
+      // #1714 FR13 — a Logbook that refuses the detail still gets the row:
+      // the summary-only result is what it took before. 413 too: a body too
+      // large for the Worker or the Logbook must not lose the row (2026-12-31).
+      if (res.status === 400 || res.status === 413 || res.status === 422) res = await post(buildC2Payload(session, now, { detail: false }));
     } catch (err) {
       return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
     }
     if (res.status === 201 || res.status === 200) {
-      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const body = (await safeJson(res)) as { data?: LogbookResult } | null;
       const id = body?.data?.id;
       if (typeof id === 'number') {
-        return { status: 'ok', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+        return { status: 'ok', resultId: id, resultUrl: logbookResultUrl(body?.data ?? { id }) };
       }
       return { status: 'error', message: 'Logbook accepted the row but returned no id.' };
     }
     if (res.status === 409) {
-      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const body = (await safeJson(res)) as { data?: LogbookResult } | null;
       const id = body?.data?.id;
       if (typeof id === 'number') {
-        return { status: 'duplicate', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+        return { status: 'duplicate', resultId: id, resultUrl: logbookResultUrl(body?.data ?? { id }) };
       }
     }
     const message = await extractErrorMessage(res);
     return { status: 'error', message };
   }
+}
+
+/** The fields of a Logbook result this reads. */
+interface LogbookResult {
+  id?: number;
+  user_id?: number;
+}
+
+/**
+ * The result's page on the Logbook. The page lives under the owner's
+ * numeric profile id, which the result carries as `user_id`: there is no
+ * `profile/me` page (2026-12-31). Without it, the rower's own log.
+ */
+export function logbookResultUrl(result: LogbookResult): string {
+  const { id, user_id: userId } = result;
+  if (typeof userId === 'number' && Number.isInteger(userId) && userId > 0 && typeof id === 'number') {
+    return `https://log.concept2.com/profile/${userId}/log/${id}`;
+  }
+  return 'https://log.concept2.com/log';
 }
 
 function formatLogbookDate(d: Date): string {

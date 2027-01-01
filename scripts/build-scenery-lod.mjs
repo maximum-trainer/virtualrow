@@ -37,8 +37,13 @@ export const LOD_MIN_TRIANGLES = 1500;
  * Their parts get an LOD1 from 600; `lod-by-size` then switches a limb early.
  */
 export const LOD_MIN_TRIANGLES_FIGURE = 600;
+/** Parked cars stand by the dozen, about 1,000 triangles each, most of them a hundred metres off. */
+export const LOD_MIN_TRIANGLES_CAR = 800;
 /** The triangle count above which a model gets an LOD1. */
-export const lodMinTrianglesFor = (id) => (/^w\d\d-figure-/.test(id) ? LOD_MIN_TRIANGLES_FIGURE : LOD_MIN_TRIANGLES);
+export const lodMinTrianglesFor = (id) => {
+  if (/^w\d\d-figure-/.test(id)) return LOD_MIN_TRIANGLES_FIGURE;
+  return /^s\d\d-(car|van)-/.test(id) ? LOD_MIN_TRIANGLES_CAR : LOD_MIN_TRIANGLES;
+};
 /** LOD1 keeps at most this share of LOD0's triangles. */
 export const LOD_MAX_SHARE = 0.35;
 /** Bounding box movement LOD1 may show, as a share of the largest extent. */

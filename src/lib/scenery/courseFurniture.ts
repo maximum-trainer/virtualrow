@@ -18,6 +18,7 @@ import { vec3 } from '../renderer/math/vec3';
 import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
 import { LANDMARK_SPAN_SCALE_MAX, placeSpan } from './bridgeSpan';
+import { landSpan, type DrawnWaterAt } from './spanLanding';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
@@ -484,6 +485,230 @@ export interface PlaceFurnitureInput {
   footprintLookup?: FootprintLookup | null;
   /** #1410 (RR-13) FR2 — a race's course marks in place of the route's own (`raceCourseFurniture`). */
   course?: readonly Furniture[] | undefined;
+  /**
+   * The water the scene draws on every leg (`drawnWaterAt`). When given, a
+   * span with a deck end in it is fitted again to the land or left out
+   * (`landSpan`), so every bridge has land at both ends.
+   */
+  drawnWater?: DrawnWaterAt | undefined;
+}
+
+/** The course at one item's progress: its centre, unit perpendicular and tangent. */
+interface CourseFrame {
+  x: number;
+  z: number;
+  /** Unit left-hand perpendicular (tangent × up). */
+  px: number;
+  pz: number;
+  /** The curve's tangent, as sampled (not normalised). */
+  tx: number;
+  tz: number;
+  tangentAngle: number;
+}
+
+function courseFrameAt(curve: RouteCurve, progress: number): CourseFrame {
+  const sample = curve.sample(progress, { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 });
+  const tx = sample.tangent[0]!;
+  const tz = sample.tangent[2]!;
+  const perpLen = Math.hypot(-tz, tx) || 1;
+  return { x: sample.position[0]!, z: sample.position[2]!, px: -tz / perpLen, pz: tx / perpLen, tx, tz, tangentAngle: Math.atan2(tx, tz) };
+}
+
+/**
+ * #724 VP-06 — a span crosses the river: its long axis turned across the
+ * tangent, scaled to the banks, an opening on the racing line. A model that
+ * cannot fit is swapped; if none can, nothing is placed.
+ */
+function placeSpanAt(f: Furniture, frame: CourseFrame, shore: (t: number, side: 'left' | 'right') => number): FurniturePlacement | null {
+  const span = placeSpan({
+    id: f.id,
+    centre: [frame.x, frame.z],
+    tangent: [frame.tx, frame.tz],
+    leftHalfWidth: shore(f.progress, 'left'),
+    rightHalfWidth: shore(f.progress, 'right'),
+    ...(f.landmark ? { maxScale: LANDMARK_SPAN_SCALE_MAX } : {}),
+  });
+  if (!span) return null;
+  return {
+    id: span.id as SceneryModelId,
+    position: span.position,
+    rotationY: span.rotationY,
+    progress: f.progress,
+    side: f.side,
+    kind: 'span',
+    scale: span.scale,
+    ceiling: span.ceiling,
+    placement: 'bank',
+    distanceToWaterlineMeters: 0,
+  };
+}
+
+/** The span with land at both ends (`landSpan`), its ceiling refitted with it; null when it cannot be. */
+function landedSpanAt(span: FurniturePlacement, frame: CourseFrame, wet: DrawnWaterAt): FurniturePlacement | null {
+  const landed = landSpan({
+    span: { id: span.id, position: span.position, rotationY: span.rotationY, scale: span.scale ?? 1 },
+    centre: [frame.x, frame.z],
+    tangent: [frame.tx, frame.tz],
+    wet,
+  });
+  if (!landed) return null;
+  if (landed.position === span.position) return span;
+  return {
+    ...span,
+    id: landed.id as SceneryModelId,
+    position: [landed.position[0], landed.position[1], landed.position[2]],
+    rotationY: landed.rotationY,
+    scale: landed.scale,
+    ...(landed.ceiling !== undefined ? { ceiling: landed.ceiling } : {}),
+  };
+}
+
+/** A buoy on the lane at `offset` from the course line on the item's side, tangent-aligned. */
+function buoyAt(f: Furniture, frame: CourseFrame, offset: number, colour: BuoyColour | undefined): FurniturePlacement {
+  const sideSign = f.side === 'left' ? -1 : 1;
+  const along = f.alongMeters ?? 0;
+  return {
+    id: f.id,
+    position: [
+      frame.x + frame.px * sideSign * offset + frame.tx * along,
+      // #1458 — a floating model rides at its own waterline; buoys keep 0.
+      f.id in AFLOAT_ORIGIN_LIFT_METRES ? afloatY(f.id) : 0,
+      frame.z + frame.pz * sideSign * offset + frame.tz * along,
+    ],
+    rotationY: frame.tangentAngle,
+    progress: f.progress,
+    side: f.side,
+    kind: 'buoy',
+    placement: 'bank',
+    distanceToWaterlineMeters: 0,
+    ...(colour ? { tint: colour } : {}),
+  };
+}
+
+/**
+ * #1183 D3 — a start or finish line: buoys from the lane edge out to near
+ * the bank, the colours cycling outward. A channel narrower than the lane
+ * keeps one buoy short of its bank.
+ */
+function buoyLineAt(f: Furniture, frame: CourseFrame, halfWidth: number): FurniturePlacement[] {
+  const outer = halfWidth - LINE_BUOY_SHORE_MARGIN_METRES;
+  const colours = f.colours ?? [];
+  const colourAt = (k: number): BuoyColour | undefined => (colours.length > 0 ? colours[k % colours.length] : undefined);
+  if (outer < BUOY_LANE_HALF_WIDTH_METRES) {
+    const only = Math.min(BUOY_LANE_HALF_WIDTH_METRES, halfWidth - 1);
+    return only > 0 ? [buoyAt(f, frame, only, colourAt(0))] : [];
+  }
+  const line: FurniturePlacement[] = [];
+  for (let k = 0; k < MAX_LINE_BUOYS_PER_SIDE; k += 1) {
+    const offset = BUOY_LANE_HALF_WIDTH_METRES + k * LINE_BUOY_SPACING_METRES;
+    if (offset > outer) break;
+    line.push(buoyAt(f, frame, offset, colourAt(k)));
+  }
+  return line;
+}
+
+/** Where an item already stands on its side at its progress (#1183). */
+type PlacedSlots = Map<string, { offset: number; radius: number }>;
+const slotKey = (id: SceneryModelId, side: 'left' | 'right', progress: number): string => `${id}|${side}|${progress}`;
+
+/**
+ * #1183 D1 — the gantry beam: tiles between the two legs already placed on
+ * this finish line, stretched a little along their own axis to fill the
+ * span. No beam without both legs; legs too far apart for a beam are taken
+ * back out of `out`.
+ */
+function placeGantryBeam(f: Furniture, frame: CourseFrame, placedAt: PlacedSlots, out: FurniturePlacement[]): void {
+  const left = placedAt.get(slotKey(GANTRY_LEG, 'left', f.progress));
+  const right = placedAt.get(slotKey(GANTRY_LEG, 'right', f.progress));
+  if (!left || !right) return;
+  const span = left.offset + right.offset;
+  if (span > GANTRY_MAX_SPAN_METRES) {
+    for (let k = out.length - 1; k >= 0; k -= 1) {
+      if (out[k]!.id === GANTRY_LEG && out[k]!.progress === f.progress) out.splice(k, 1);
+    }
+    return;
+  }
+  const tiles = Math.max(1, Math.round(span / GANTRY_TILE_METRES));
+  const scaleX = span / (tiles * GANTRY_TILE_METRES);
+  for (let i = 0; i < tiles; i += 1) {
+    // Signed along +perp: the left leg sits at −left.offset.
+    const lateral = -left.offset + ((i + 0.5) * span) / tiles;
+    out.push({
+      id: f.id,
+      position: [frame.x + frame.px * lateral, 0, frame.z + frame.pz * lateral],
+      rotationY: frame.tangentAngle,
+      progress: f.progress,
+      side: f.side,
+      kind: 'overhead',
+      scaleX,
+      placement: 'bank',
+      distanceToWaterlineMeters: 0,
+    });
+  }
+}
+
+/** Where a kit item of one placement class stands across the bank, or null when the channel cannot hold it (FR3). */
+interface ClassPosition {
+  /** Offset of the centre from the course line, perpendicular, > 0. */
+  centreOffset: number;
+  y: number;
+  rotationY: number;
+  /**
+   * The signed perpendicular distance from the item's inner (river-side)
+   * face to the waterline: positive = the inner face stands on land past the
+   * waterline; negative = it reaches into the water.
+   */
+  distanceToWaterlineMeters: number;
+}
+
+/** #1182 FR1/FR2/FR3 — the position across the bank of a kit item by its placement class. */
+function positionByClass(
+  f: Furniture,
+  placement: PlacementClass,
+  frame: CourseFrame,
+  halfWidth: number,
+  radius: number,
+  corridor: number,
+  placedAt: PlacedSlots,
+  footprintDepth: number,
+): ClassPosition | null {
+  const sideSign = f.side === 'left' ? -1 : 1;
+  const alongBank = frame.tangentAngle + (f.rotationY ?? 0);
+  if (placement === 'bank') {
+    const defaultBankOffset = Math.max(halfWidth + FURNITURE_BANK_OFFSET_METRES + radius, corridor + radius);
+    // #909 — an authored lateral offset carries the item further back
+    // but never closer than the default shore floor.
+    let centreOffset = typeof f.lateralOffsetMeters === 'number'
+      ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
+      : defaultBankOffset;
+    // #1183 — behind another item on this side at this progress.
+    const inFront = f.beyond ? placedAt.get(slotKey(f.beyond, f.side, f.progress)) : undefined;
+    if (inFront) centreOffset = Math.max(centreOffset, inFront.offset + inFront.radius + BEYOND_GAP_METRES + radius);
+    // The bank faces the water; the inner face is centreOffset − radius.
+    const bankFacing = frame.tangentAngle + sideSign * (Math.PI / 2);
+    return { centreOffset, y: 0, rotationY: bankFacing + (f.rotationY ?? 0), distanceToWaterlineMeters: centreOffset - radius - halfWidth };
+  }
+  if (placement === 'waterside') {
+    // Inner edge sits `WATERSIDE_OVERLAP_METRES` into the water past the
+    // waterline; long axis parallel to the bank (tangent-aligned). Dropped
+    // when the channel is too narrow to clear the racing corridor.
+    const innerEdge = halfWidth - WATERSIDE_OVERLAP_METRES;
+    if (innerEdge < corridor) return null;
+    return { centreOffset: innerEdge + footprintDepth / 2, y: 0, rotationY: alongBank, distanceToWaterlineMeters: -WATERSIDE_OVERLAP_METRES };
+  }
+  if (placement === 'afloat') {
+    // Wholly on the water, outside the racing corridor and at
+    // WATER_SURFACE_Y (FR2). Dropped when the channel cannot hold the
+    // whole footprint between the corridor and the waterline.
+    const minCentre = corridor + radius + AFLOAT_CORRIDOR_MARGIN_METRES;
+    const maxCentre = halfWidth - radius;
+    if (minCentre > maxCentre) return null;
+    const centreOffset = (minCentre + maxCentre) / 2;
+    return { centreOffset, y: afloatY(f.id), rotationY: alongBank, distanceToWaterlineMeters: centreOffset - radius - halfWidth };
+  }
+  // bank-edge: centred on the waterline, bank tangent, footprint
+  // straddles the shore half in the water.
+  return { centreOffset: halfWidth, y: 0, rotationY: alongBank, distanceToWaterlineMeters: -footprintDepth / 2 };
 }
 
 export const placeFurniture = ({
@@ -494,231 +719,58 @@ export const placeFurniture = ({
   extras,
   course,
   footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
+  drawnWater,
 }: PlaceFurnitureInput): FurniturePlacement[] => {
-  const defaults = (_t: number, _side: 'left' | 'right'): number => 10;
-  const shore = shoreHalfWidth ?? defaults;
+  const shore = shoreHalfWidth ?? ((): number => 10);
   const corridor = keepClearHalfWidth();
-  const items: Furniture[] = [
-    ...(course ?? courseFurniture(routeMeters, routeId)),
-    ...(extras ?? []),
-  ];
+  const items: Furniture[] = [...(course ?? courseFurniture(routeMeters, routeId)), ...(extras ?? [])];
   const out: FurniturePlacement[] = [];
   // #1183 — where each item went, so the gantry beam spans its legs and a
   // tower can stand beyond them.
-  const placedAt = new Map<string, { offset: number; radius: number }>();
-  const slotKey = (id: SceneryModelId, side: 'left' | 'right', progress: number): string => `${id}|${side}|${progress}`;
-  const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  const placedAt: PlacedSlots = new Map();
   for (const f of items) {
-    curve.sample(f.progress, sample);
-    const perpX = -sample.tangent[2]!;
-    const perpZ = sample.tangent[0];
-    const perpLen = Math.hypot(perpX, perpZ!) || 1;
-    const px = perpX / perpLen;
-    const pz = perpZ! / perpLen;
-    const tangentAngle = Math.atan2(sample.tangent[0]!, sample.tangent[2]!);
+    const frame = courseFrameAt(curve, f.progress);
     if (f.kind === 'span') {
-      // #724 VP-06 — a span crosses the river: its long axis turned across
-      // the tangent, scaled to the banks, an opening on the racing line.
-      // A model that cannot fit is swapped; if none can, nothing is placed.
-      const span = placeSpan({
-        id: f.id,
-        centre: [sample.position[0]!, sample.position[2]!],
-        tangent: [sample.tangent[0]!, sample.tangent[2]!],
-        leftHalfWidth: shore(f.progress, 'left'),
-        rightHalfWidth: shore(f.progress, 'right'),
-        ...(f.landmark ? { maxScale: LANDMARK_SPAN_SCALE_MAX } : {}),
-      });
-      if (!span) continue;
-      out.push({
-        id: span.id as SceneryModelId,
-        position: span.position,
-        rotationY: span.rotationY,
-        progress: f.progress,
-        side: f.side,
-        kind: 'span',
-        scale: span.scale,
-        ceiling: span.ceiling,
-        placement: 'bank',
-        distanceToWaterlineMeters: 0,
-      });
+      const span = placeSpanAt(f, frame, shore);
+      const landed = span && drawnWater ? landedSpanAt(span, frame, drawnWater) : span;
+      if (landed) out.push(landed);
       continue;
     }
-    const sideSign = f.side === 'left' ? -1 : 1;
     const halfWidth = shore(f.progress, f.side);
-    const radius = footprintRadiusFor(f.id, footprintLookup);
-    // #1182 — the perpendicular ("depth") extent of the GLB footprint,
-    // used for waterside / bank-edge inner-face maths. extentZ is the
-    // dimension that lies across the bank once the item is rotated to
-    // run parallel to the tangent; it falls back to `radius` when the
-    // manifest has not been baked yet.
-    const manifestFp = SCENERY_FOOTPRINTS[f.id];
-    const footprintDepth = manifestFp ? manifestFp.extentZ : radius * 2;
-    // #1182 — buoys stay on the lane; spans were handled above; every
-    // other kit item takes a placement class (default `bank`).
-    const placement: PlacementClass =
-      f.kind === 'buoy' ? 'bank' : (f.placement ?? defaultPlacementClass(f.id));
-    const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
-
-    // Buoys live on the lane, tangent-aligned, the same as before.
-    const along = f.alongMeters ?? 0;
-    const buoyAt = (offset: number, colour: BuoyColour | undefined): void => {
-      out.push({
-        id: f.id,
-        position: [
-          sample.position[0]! + px * sideSign * offset + sample.tangent[0]! * along,
-          // #1458 — a floating model rides at its own waterline; buoys keep 0.
-          f.id in AFLOAT_ORIGIN_LIFT_METRES ? afloatY(f.id) : 0,
-          sample.position[2]! + pz * sideSign * offset + sample.tangent[2]! * along,
-        ],
-        rotationY: tangentAngle,
-        progress: f.progress,
-        side: f.side,
-        kind: 'buoy',
-        placement: 'bank',
-        distanceToWaterlineMeters: 0,
-        ...(colour ? { tint: colour } : {}),
-      });
-    };
     if (f.kind === 'buoy') {
-      buoyAt(f.laneBuoyOffsetMeters ?? BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
+      out.push(buoyAt(f, frame, f.laneBuoyOffsetMeters ?? BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]));
       continue;
     }
-    // #1183 D3 — a start or finish line: buoys from the lane edge out to
-    // near the bank, the colours cycling outward. A channel narrower than
-    // the lane keeps one buoy short of its bank.
     if (f.kind === 'buoy-line') {
-      const outer = halfWidth - LINE_BUOY_SHORE_MARGIN_METRES;
-      const colours = f.colours ?? [];
-      const colourAt = (k: number): BuoyColour | undefined =>
-        colours.length > 0 ? colours[k % colours.length] : undefined;
-      if (outer < BUOY_LANE_HALF_WIDTH_METRES) {
-        const only = Math.min(BUOY_LANE_HALF_WIDTH_METRES, halfWidth - 1);
-        if (only > 0) buoyAt(only, colourAt(0));
-        continue;
-      }
-      for (let k = 0; k < MAX_LINE_BUOYS_PER_SIDE; k += 1) {
-        const offset = BUOY_LANE_HALF_WIDTH_METRES + k * LINE_BUOY_SPACING_METRES;
-        if (offset > outer) break;
-        buoyAt(offset, colourAt(k));
-      }
+      out.push(...buoyLineAt(f, frame, halfWidth));
       continue;
     }
-    // #1183 D1 — the gantry beam: tiles between the two legs already
-    // placed on this finish line, stretched a little along their own axis
-    // to fill the span. No beam without both legs.
     if (f.kind === 'overhead') {
-      const left = placedAt.get(slotKey(GANTRY_LEG, 'left', f.progress));
-      const right = placedAt.get(slotKey(GANTRY_LEG, 'right', f.progress));
-      if (!left || !right) continue;
-      const span = left.offset + right.offset;
-      if (span > GANTRY_MAX_SPAN_METRES) {
-        for (let k = out.length - 1; k >= 0; k -= 1) {
-          if (out[k]!.id === GANTRY_LEG && out[k]!.progress === f.progress) out.splice(k, 1);
-        }
-        continue;
-      }
-      const tiles = Math.max(1, Math.round(span / GANTRY_TILE_METRES));
-      const scaleX = span / (tiles * GANTRY_TILE_METRES);
-      for (let i = 0; i < tiles; i += 1) {
-        // Signed along +perp: the left leg sits at −left.offset.
-        const lateral = -left.offset + ((i + 0.5) * span) / tiles;
-        out.push({
-          id: f.id,
-          position: [sample.position[0]! + px * lateral, 0, sample.position[2]! + pz * lateral],
-          rotationY: tangentAngle,
-          progress: f.progress,
-          side: f.side,
-          kind: 'overhead',
-          scaleX,
-          placement: 'bank',
-          distanceToWaterlineMeters: 0,
-        });
-      }
+      placeGantryBeam(f, frame, placedAt, out);
       continue;
     }
-
-    // #1182 FR1/FR2/FR3 — per-placement positioning. Each branch sets a
-    // centre offset from the centreline (perpendicular, > 0), the Y, and
-    // the rotation around Y, then the single `out.push` below shares the
-    // rest. `distanceToWaterlineMeters` is the signed perpendicular
-    // distance from the item's inner (river-side) face to the waterline:
-    // positive = inner face stands on land past the waterline; negative
-    // = inner face reaches into the water.
-    let centreOffset: number;
-    let posY = 0;
-    let rotationY = bankFacing + (f.rotationY ?? 0);
-    let distanceToWaterlineMeters = 0;
-    let drop = false;
-
-    if (placement === 'bank') {
-      const defaultBankOffset = Math.max(
-        halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
-        corridor + radius,
-      );
-      // #909 — an authored lateral offset carries the item further back
-      // but never closer than the default shore floor.
-      centreOffset = typeof f.lateralOffsetMeters === 'number'
-        ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
-        : defaultBankOffset;
-      // #1183 — behind another item on this side at this progress.
-      const inFront = f.beyond ? placedAt.get(slotKey(f.beyond, f.side, f.progress)) : undefined;
-      if (inFront) centreOffset = Math.max(centreOffset, inFront.offset + inFront.radius + BEYOND_GAP_METRES + radius);
-      // Inner face = centreOffset - radius (closest point to centreline).
-      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
-    } else if (placement === 'waterside') {
-      // Inner edge sits `WATERSIDE_OVERLAP_METRES` into the water past
-      // the waterline; long axis parallel to the bank (tangent-aligned).
-      // Drop when the channel is too narrow to clear the racing corridor
-      // (FR3).
-      const innerEdge = halfWidth - WATERSIDE_OVERLAP_METRES;
-      if (innerEdge < corridor) {
-        drop = true;
-        centreOffset = halfWidth;
-      } else {
-        centreOffset = innerEdge + footprintDepth / 2;
-      }
-      rotationY = tangentAngle + (f.rotationY ?? 0);
-      distanceToWaterlineMeters = -WATERSIDE_OVERLAP_METRES;
-    } else if (placement === 'afloat') {
-      // Wholly on the water, outside the racing corridor and at
-      // WATER_SURFACE_Y (FR2). Drop when the channel cannot hold the
-      // whole footprint between the corridor and the waterline (FR3).
-      const minCentre = corridor + radius + AFLOAT_CORRIDOR_MARGIN_METRES;
-      const maxCentre = halfWidth - radius;
-      if (minCentre > maxCentre) {
-        drop = true;
-        centreOffset = minCentre;
-      } else {
-        centreOffset = (minCentre + maxCentre) / 2;
-      }
-      posY = afloatY(f.id);
-      rotationY = tangentAngle + (f.rotationY ?? 0);
-      // Inner face = centreOffset - radius, well inside the water.
-      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
-    } else {
-      // bank-edge: centred on the waterline, bank tangent, footprint
-      // straddles the shore half in the water.
-      centreOffset = halfWidth;
-      rotationY = tangentAngle + (f.rotationY ?? 0);
-      distanceToWaterlineMeters = -footprintDepth / 2;
-    }
-
-    if (drop) continue;
-    placedAt.set(slotKey(f.id, f.side, f.progress), { offset: centreOffset, radius });
-
+    const radius = footprintRadiusFor(f.id, footprintLookup);
+    // #1182 — the perpendicular ("depth") extent of the GLB footprint, used
+    // for waterside / bank-edge inner-face maths. extentZ is the dimension
+    // that lies across the bank once the item is rotated to run parallel to
+    // the tangent; it falls back to `radius` when the manifest has not been
+    // baked yet.
+    const footprintDepth = SCENERY_FOOTPRINTS[f.id]?.extentZ ?? radius * 2;
+    // #1182 — every other kit item takes a placement class (default `bank`).
+    const placement: PlacementClass = f.placement ?? defaultPlacementClass(f.id);
+    const at = positionByClass(f, placement, frame, halfWidth, radius, corridor, placedAt, footprintDepth);
+    if (!at) continue;
+    placedAt.set(slotKey(f.id, f.side, f.progress), { offset: at.centreOffset, radius });
+    const sideSign = f.side === 'left' ? -1 : 1;
     out.push({
       id: f.id,
-      position: [
-        sample.position[0]! + px * sideSign * centreOffset,
-        posY,
-        sample.position[2]! + pz * sideSign * centreOffset,
-      ],
-      rotationY,
+      position: [frame.x + frame.px * sideSign * at.centreOffset, at.y, frame.z + frame.pz * sideSign * at.centreOffset],
+      rotationY: at.rotationY,
       progress: f.progress,
       side: f.side,
       kind: f.kind,
       placement,
-      distanceToWaterlineMeters,
+      distanceToWaterlineMeters: at.distanceToWaterlineMeters,
       // #909 — a bank item passes the authored scale multiplier through.
       ...(typeof f.scale === 'number' ? { scale: f.scale } : {}),
     });

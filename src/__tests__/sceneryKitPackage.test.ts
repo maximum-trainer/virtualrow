@@ -26,6 +26,8 @@ const TIER_MODULE: Readonly<Record<string, string>> = {
   l: 'tier_l',
   // Hand-measured venue landmarks (the rest of tier-r is generated, #449).
   r: 'tier_r',
+  // The street kit: parked cars, signs, terraces and their planting.
+  s: 'tier_s',
   // #1146 — wildlife and the bank-side figure parts.
   w: 'tier_w',
 };

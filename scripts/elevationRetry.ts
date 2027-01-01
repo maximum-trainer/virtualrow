@@ -52,3 +52,19 @@ export async function fetchElevationBatch(
   }
   return null;
 }
+
+/**
+ * The elevation profile a published bundle already holds for the same line,
+ * or null. When Open-Meteo refuses every attempt (its free quota is per IP,
+ * and Actions runners share IPs), the bake reuses that profile rather than
+ * ship a bundle with no hills: the same `coordinatesKey` means the same points,
+ * so the same heights.
+ */
+export function reusablePublishedElevation(
+  published: { readonly coordinatesKey?: string; readonly elevation?: ReadonlyArray<number | null> } | null,
+  coordinatesKey: string,
+): Array<number | null> | null {
+  if (!published || published.coordinatesKey !== coordinatesKey || !Array.isArray(published.elevation)) return null;
+  const points = Number(coordinatesKey.split(':')[0]);
+  return published.elevation.length === points ? [...published.elevation] : null;
+}

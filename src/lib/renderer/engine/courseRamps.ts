@@ -15,6 +15,9 @@ import { vec3 } from '../math/vec3';
 import type { RouteCurve } from '../math/curve';
 import type { WaterFootprint } from '../plan/waterFootprint';
 import { placeFurniture } from '../../scenery/courseFurniture';
+import { drawnWaterAt, drawnWaterWith } from '../../scenery/spanLanding';
+import { landRouteGroups, routeSpanLanding } from './routeSpanLanding';
+import { sampledCentreline } from '../../scenery/everyLegClearance';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import {
@@ -96,12 +99,21 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     const edges = waterEdgesForProgress(progress);
     return side === 'left' ? edges.left : edges.right;
   };
+  // The same landing `placeCourse` gives every span, so the ramps meet the drawn deck.
+  const drawnWater = waterEdgesForProgress
+    ? drawnWaterWith(drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress), water)
+    : undefined;
+  const routeGroups = landRouteGroups(
+    route.sceneryGlbs ?? [],
+    drawnWater ? routeSpanLanding(curvePoints, routeCurve, drawnWater) : null,
+  );
   const furnitureSpans = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
     shoreHalfWidth: shore,
     routeId: opts.routeId ?? null,
     extras: composedFurniture,
+    ...(drawnWater ? { drawnWater } : {}),
   }).filter((p) => p.kind === 'span');
   const spans: RampSpan[] = furnitureSpans.map((p) => {
     const crossing = crossings.find((c) => Math.abs(c.progress - p.progress) < 1e-6);
@@ -115,8 +127,8 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
     };
   });
   // A generic bridge where an authored span stands is that span again: no ramps of its own.
-  const authored = authoredSpansOf(furnitureSpans, route.sceneryGlbs ?? []);
-  for (const group of route.sceneryGlbs ?? []) {
+  const authored = authoredSpansOf(furnitureSpans, routeGroups);
+  for (const group of routeGroups) {
     if (!(group.id in BRIDGE_SPANS)) continue;
     for (const inst of group.instances) {
       if (isGenericSpan(group.id) && coveredBySpan(authored, inst.position[0], inst.position[2])) continue;
@@ -146,6 +158,7 @@ export const planCourseRamps = (input: CourseRampsInput): CourseRamps => {
       };
     },
     onWater: (x, z) => water.contains(x, z),
+    landAt: route.terrain?.groundHeightAt,
   });
   const instanceMats = new Map<string, Mat4[]>();
   for (const plan of plans) {

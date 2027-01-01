@@ -176,7 +176,9 @@ describe('soft ground shadow (#1185 FR7)', () => {
   it('bank.wgsl seasons the grass and mixes the soft shadow at GROUND_SHADOW_STRENGTH', () => {
     const wgsl = readFileSync(resolve(__dirname, '../lib/renderer/passes/bank.wgsl'), 'utf8');
     expect(wgsl).toMatch(/seasonalGround\(col, /);
-    expect(wgsl).toMatch(/mix\(1\.0, sampleShadowSoft\(in\.worldPos, in\.viewZ\), GROUND_SHADOW_STRENGTH\)/);
+    expect(wgsl).toMatch(/mix\(1\.0, sampleShadowSoft\(shadowAt, in\.viewZ\), GROUND_SHADOW_STRENGTH\)/);
+    // Read where the ground is, but for the terrain's steep walls.
+    expect(wgsl).toMatch(/var shadowAt = in\.worldPos;\s*if \(TERRAIN\) \{/);
   });
 });
 

@@ -62,16 +62,19 @@ describe('FIT developer fields (issue #999 FR3 / AC6)', () => {
     const names = descriptions.map((d: { fieldName?: string | string[] }) =>
       Array.isArray(d.fieldName) ? d.fieldName[0] : d.fieldName,
     );
+    // #1714 FR7: the drive mechanics are the RITA standard's fields now
+    // (developer data index 1), not our own drive_length & co.
     expect(names).toEqual(
       expect.arrayContaining([
-        'drive_length',
-        'drive_time',
-        'stroke_recovery_time',
-        'peak_drive_force',
-        'average_drive_force',
-        'work_per_stroke',
+        'DriveLength',
+        'StrokeDriveTime',
+        'StrokeRecoveryTime',
+        'PeakDriveForce',
+        'AverageDriveForce',
+        'StrokeWork',
       ]),
     );
+    expect(names).not.toContain('drive_length');
   });
 
   it('omits developer fields entirely on an FTMS session with none of them', () => {

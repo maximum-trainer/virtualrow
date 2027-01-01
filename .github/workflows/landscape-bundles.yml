@@ -106,10 +106,22 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends osmium-tool
           osmium --version | head -1
 
+      # Open-Meteo's free quota is per IP and runners share IPs: when it 429s
+      # every attempt (12-31), the bake reuses the published elevation for the
+      # same line instead of failing the contract on an empty profile.
+      - name: Fetch the published bundles (elevation fallback)
+        run: |
+          set -eu
+          mkdir -p published
+          if git ls-remote --exit-code --heads origin landscape-bundles >/dev/null; then
+            git fetch --depth 1 origin landscape-bundles
+            git archive FETCH_HEAD | tar -x -C published
+          fi
+
       - name: Bake courses 142 and 1
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142,1 --force --out out/${{ env.BUNDLE_SCHEMA }} --report out/report.json --osm-cache "$RUNNER_TEMP/osm"
+        run: npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142,1 --force --out out/${{ env.BUNDLE_SCHEMA }} --report out/report.json --osm-cache "$RUNNER_TEMP/osm" --elevation-fallback published/${{ env.BUNDLE_SCHEMA }}
 
       - name: Contract check on course 142 (#1181 case 5)
         env:
@@ -291,6 +303,10 @@ jobs:
           set -eu
           mkdir -p "published/${BUNDLE_SCHEMA}"
           if [ -d "shards/${BUNDLE_SCHEMA}" ]; then cp shards/${BUNDLE_SCHEMA}/*.json "published/${BUNDLE_SCHEMA}/" 2>/dev/null || true; fi
+          # The 30 m terrain files (`terrain-heightmap`): courses without one, or
+          # whose course file changed. A failure keeps the published file, and the
+          # time limit leaves the job enough to publish what is done: the next run goes on.
+          timeout 12m npx vite-node scripts/bake-terrain-grids.ts -- --bundles "published/${BUNDLE_SCHEMA}" || echo "::warning::terrain bake failed"
           # #1327 FR1 / FR3 — prune courses that left the catalogue, and name
           # every catalogue course that still has no bundle, with the reason.
           shopt -s nullglob

@@ -41,6 +41,9 @@ const LANDSCAPE_CACHE = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 
 /** `name` from the deploy's bundle folder, fetched once into the cache; null when it cannot be had. */
 async function publishedLandscapeFile(name: string): Promise<string | null> {
+  // GFX_LANDSCAPE_DIR=<dir>: bundles baked here first, to see a course as the next bake will give it.
+  const baked = process.env.GFX_LANDSCAPE_DIR ? path.join(process.env.GFX_LANDSCAPE_DIR, name) : null;
+  if (baked !== null && fs.existsSync(baked)) return fs.readFileSync(baked, 'utf8');
   const file = path.join(LANDSCAPE_CACHE, `landscape-${name}`);
   if (!fs.existsSync(file)) {
     const response = await fetch(`${LANDSCAPE_ORIGIN}${name}`).catch(() => null);
@@ -107,6 +110,13 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
     await page.route(`**/landscape/v1/${id}.json`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: landscape.bundle }),
     );
+    // The 30 m terrain (`terrain-heightmap`): the deploy's, or the recorded one until it has any.
+    await page.route(`**/landscape/v1/${id}.terrain.json`, async (route) => {
+      const recorded = path.join(FIXTURES, 'terrain', `${id}.json`);
+      const terrain = process.env.GFX_TERRAIN === '0' ? null
+        : (await publishedLandscapeFile(`${id}.terrain.json`)) ?? (fs.existsSync(recorded) ? fs.readFileSync(recorded, 'utf8') : null);
+      return terrain === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: terrain });
+    });
     // A course longer than the chunking length keeps its scenery in chunks
     // (<id>.c<n>.json): without them the lab rode it bare.
     await page.route(new RegExp(`/landscape/v1/${id}\\.c\\d+\\.json$`), async (route) => {

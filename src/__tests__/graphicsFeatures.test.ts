@@ -120,13 +120,18 @@ describe('formatGraphicsFeatureSpec', () => {
 describe('graphicsFeaturesForTier', () => {
   const tierArb = fc.constantFrom<string | undefined>(...ALL_PERFORMANCE_MODES, 'auto', undefined);
 
-  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look', () => {
+  it('law: a tier only ever turns on ready features, and only from high up but for the player\'s own look and the named exceptions', () => {
     fc.assert(
       fc.property(tierArb, (tier) => {
         const enabled = enabledGraphicsFeatures(graphicsFeaturesForTier(tier));
         for (const id of enabled) {
           expect(GRAPHICS_FEATURES[id].status).toBe('ready');
           if (GRAPHICS_FEATURES[id].everyTier) continue;
+          const belowHighFrom = GRAPHICS_FEATURES[id].belowHighFrom;
+          if (belowHighFrom !== undefined) {
+            expect(tierAtLeast(tier, belowHighFrom)).toBe(true);
+            continue;
+          }
           const floor = GRAPHICS_FEATURES[id].minTier ?? OVERHAUL_MIN_TIER;
           expect(tierAtLeast(tier, floor)).toBe(true);
           expect(tierAtLeast(tier, OVERHAUL_MIN_TIER)).toBe(true);
@@ -135,9 +140,16 @@ describe('graphicsFeaturesForTier', () => {
     );
   });
 
-  it('leaves basic, low and medium as they were before the overhaul, but for the rower the player chose', () => {
-    for (const tier of ['basic', 'low', 'medium'] as const) {
-      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier))).toEqual(['puppet-rower']);
+  // Basic draws no houses, so it lays no ground round them and parks no cars.
+  const BASIC_LOOK = ['field-trails', 'mapped-ways', 'puppet-rower', 'regional-lamps', 'regional-streets', 'way-furniture'];
+
+  it('gives basic the player\'s rower, the ways and their lamps and benches, and nothing else of the overhaul', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic')).sort()).toEqual(BASIC_LOOK);
+  });
+
+  it('gives low and medium the houses\' grounds and the parked cars too, and nothing else of the overhaul', () => {
+    for (const tier of ['low', 'medium'] as const) {
+      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier)).sort()).toEqual([...BASIC_LOOK, 'house-grounds', 'regional-cars'].sort());
     }
   });
 
@@ -228,9 +240,10 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // acted only where a tier lacked auto-exposure or the sky model; every
     // tier has both.
     // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
-    expect(ready.length).toBe(105);
+    // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
+    expect(ready.length).toBe(112);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
-    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium'))).toEqual(['puppet-rower']);
+    expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
   });
 });

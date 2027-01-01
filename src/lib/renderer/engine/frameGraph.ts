@@ -25,7 +25,7 @@ export interface FrameUniforms {
   viewProj: Mat4;
   camPos: Float32Array; // vec3
   sunDir: Float32Array; // vec3
-  fog: Float32Array; // (nearDensity, farDensity, _, _)
+  fog: Float32Array; // (nearDensity, farDensity, how far the land shows past its usual haze or 0, sky model)
   time: number;
   /** #567 "Animated cloud flow": a 2D wind vector in UV / second (world
    * stays zero on Y). Packed into the previously-pad slot after `time` so

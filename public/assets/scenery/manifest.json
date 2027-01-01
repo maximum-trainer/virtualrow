@@ -1,5 +1,5 @@
 {
-  "totalBytes": 11481652,
+  "totalBytes": 12006032,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4842,8 +4842,8 @@
     },
     "f37-park-bench": {
       "path": "assets/scenery/tier-f/f37-park-bench.glb",
-      "bytes": 5864,
-      "triangles": 156,
+      "bytes": 5784,
+      "triangles": 148,
       "compressed": true,
       "footprint": {
         "minX": -0.825,
@@ -4854,12 +4854,12 @@
         "extentZ": 0.5125,
         "radius": 0.825,
         "centreX": 0,
-        "centreZ": 0.0062
+        "centreZ": 0.0063
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f37-park-bench.lod0_hq.glb",
-        "bytes": 5864,
-        "triangles": 156
+        "bytes": 5568,
+        "triangles": 148
       }
     },
     "f38-lamp-post": {
@@ -5342,6 +5342,131 @@
         "path": "assets/scenery/tier-f/f54-garden-paling.lod0_hq.glb",
         "bytes": 4788,
         "triangles": 72
+      }
+    },
+    "f55-rock-face": {
+      "path": "assets/scenery/tier-f/f55-rock-face.glb",
+      "bytes": 5820,
+      "triangles": 679,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -3.9783,
+        "maxZ": 4.8874,
+        "extentX": 20,
+        "extentZ": 8.8656,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.4546
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f55-rock-face.lod1.glb",
+        "bytes": 3388,
+        "triangles": 203
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f55-rock-face.lod0_hq.glb",
+        "bytes": 17652,
+        "triangles": 3545
+      }
+    },
+    "f56-foundation": {
+      "path": "assets/scenery/tier-f/f56-foundation.glb",
+      "bytes": 2440,
+      "triangles": 12,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -5,
+        "maxZ": 5,
+        "extentX": 10,
+        "extentZ": 10,
+        "radius": 5,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "f57-broken-rock": {
+      "path": "assets/scenery/tier-f/f57-broken-rock.glb",
+      "bytes": 11804,
+      "triangles": 833,
+      "compressed": true,
+      "footprint": {
+        "minX": -6,
+        "maxX": 6,
+        "minZ": -2.7,
+        "maxZ": 2.968,
+        "extentX": 12,
+        "extentZ": 5.668,
+        "radius": 6,
+        "centreX": 0,
+        "centreZ": 0.134
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f57-broken-rock.lod1.glb",
+        "bytes": 5492,
+        "triangles": 122
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f57-broken-rock.lod0_hq.glb",
+        "bytes": 25332,
+        "triangles": 4148
+      }
+    },
+    "f58-rock-face-gullied": {
+      "path": "assets/scenery/tier-f/f58-rock-face-gullied.glb",
+      "bytes": 7584,
+      "triangles": 1038,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -3.4279,
+        "maxZ": 4.886,
+        "extentX": 20,
+        "extentZ": 8.3139,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.7291
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f58-rock-face-gullied.lod1.glb",
+        "bytes": 3784,
+        "triangles": 292
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f58-rock-face-gullied.lod0_hq.glb",
+        "bytes": 24848,
+        "triangles": 5271
+      }
+    },
+    "f59-rock-face-ledged": {
+      "path": "assets/scenery/tier-f/f59-rock-face-ledged.glb",
+      "bytes": 5252,
+      "triangles": 578,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -3.5268,
+        "maxZ": 4.8921,
+        "extentX": 20,
+        "extentZ": 8.4188,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.6827
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f59-rock-face-ledged.lod1.glb",
+        "bytes": 3120,
+        "triangles": 147
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f59-rock-face-ledged.lod0_hq.glb",
+        "bytes": 13844,
+        "triangles": 2570
       }
     },
     "g01-skyscraper-tower": {
@@ -9310,6 +9435,491 @@
         "path": "assets/scenery/tier-r/174/r-174-ditton-meadow-willows.lod0_hq.glb",
         "bytes": 268664,
         "triangles": 14661
+      }
+    },
+    "s01-car-hatch-silver": {
+      "path": "assets/scenery/tier-s/s01-car-hatch-silver.glb",
+      "bytes": 27076,
+      "triangles": 916,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.03,
+        "maxX": 2.076,
+        "minZ": -1.035,
+        "maxZ": 1.035,
+        "extentX": 4.106,
+        "extentZ": 2.07,
+        "radius": 2.053,
+        "centreX": 0.023,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s01-car-hatch-silver.lod1.glb",
+        "bytes": 16376,
+        "triangles": 294
+      }
+    },
+    "s02-car-hatch-red": {
+      "path": "assets/scenery/tier-s/s02-car-hatch-red.glb",
+      "bytes": 27080,
+      "triangles": 916,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.03,
+        "maxX": 2.076,
+        "minZ": -1.035,
+        "maxZ": 1.035,
+        "extentX": 4.106,
+        "extentZ": 2.07,
+        "radius": 2.053,
+        "centreX": 0.023,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s02-car-hatch-red.lod1.glb",
+        "bytes": 16380,
+        "triangles": 294
+      }
+    },
+    "s03-car-estate-grey": {
+      "path": "assets/scenery/tier-s/s03-car-estate-grey.glb",
+      "bytes": 26804,
+      "triangles": 922,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.32,
+        "maxX": 2.356,
+        "minZ": -1.0601,
+        "maxZ": 1.0601,
+        "extentX": 4.676,
+        "extentZ": 2.1202,
+        "radius": 2.338,
+        "centreX": 0.018,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s03-car-estate-grey.lod1.glb",
+        "bytes": 16248,
+        "triangles": 294
+      }
+    },
+    "s04-car-estate-blue": {
+      "path": "assets/scenery/tier-s/s04-car-estate-blue.glb",
+      "bytes": 26804,
+      "triangles": 922,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.32,
+        "maxX": 2.356,
+        "minZ": -1.0601,
+        "maxZ": 1.0601,
+        "extentX": 4.676,
+        "extentZ": 2.1202,
+        "radius": 2.338,
+        "centreX": 0.018,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s04-car-estate-blue.lod1.glb",
+        "bytes": 16248,
+        "triangles": 294
+      }
+    },
+    "s05-car-saloon-black": {
+      "path": "assets/scenery/tier-s/s05-car-saloon-black.glb",
+      "bytes": 27372,
+      "triangles": 958,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.36,
+        "maxX": 2.406,
+        "minZ": -1.06,
+        "maxZ": 1.06,
+        "extentX": 4.766,
+        "extentZ": 2.1199,
+        "radius": 2.383,
+        "centreX": 0.023,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s05-car-saloon-black.lod1.glb",
+        "bytes": 16196,
+        "triangles": 298
+      }
+    },
+    "s06-car-saloon-white": {
+      "path": "assets/scenery/tier-s/s06-car-saloon-white.glb",
+      "bytes": 27368,
+      "triangles": 958,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.36,
+        "maxX": 2.406,
+        "minZ": -1.06,
+        "maxZ": 1.06,
+        "extentX": 4.766,
+        "extentZ": 2.1199,
+        "radius": 2.383,
+        "centreX": 0.023,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s06-car-saloon-white.lod1.glb",
+        "bytes": 16188,
+        "triangles": 298
+      }
+    },
+    "s07-van-white": {
+      "path": "assets/scenery/tier-s/s07-van-white.glb",
+      "bytes": 25656,
+      "triangles": 844,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.48,
+        "maxX": 2.526,
+        "minZ": -1.1399,
+        "maxZ": 1.1399,
+        "extentX": 5.006,
+        "extentZ": 2.2798,
+        "radius": 2.503,
+        "centreX": 0.023,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s07-van-white.lod1.glb",
+        "bytes": 15468,
+        "triangles": 262
+      }
+    },
+    "s08-fingerpost": {
+      "path": "assets/scenery/tier-s/s08-fingerpost.glb",
+      "bytes": 6020,
+      "triangles": 44,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.806,
+        "maxX": 0.88,
+        "minZ": -0.39,
+        "maxZ": 0.0549,
+        "extentX": 1.686,
+        "extentZ": 0.445,
+        "radius": 0.843,
+        "centreX": 0.037,
+        "centreZ": -0.1675
+      }
+    },
+    "s09-sign-limit": {
+      "path": "assets/scenery/tier-s/s09-sign-limit.glb",
+      "bytes": 9280,
+      "triangles": 329,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.3,
+        "maxX": 0.3,
+        "minZ": -0.064,
+        "maxZ": 0.032,
+        "extentX": 0.6,
+        "extentZ": 0.096,
+        "radius": 0.3,
+        "centreX": 0,
+        "centreZ": -0.016
+      }
+    },
+    "s10-sign-parking": {
+      "path": "assets/scenery/tier-s/s10-sign-parking.glb",
+      "bytes": 9452,
+      "triangles": 257,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.28,
+        "maxX": 0.28,
+        "minZ": -0.062,
+        "maxZ": 0.032,
+        "extentX": 0.56,
+        "extentZ": 0.0941,
+        "radius": 0.28,
+        "centreX": 0,
+        "centreZ": -0.015
+      }
+    },
+    "s11-parasol-cream": {
+      "path": "assets/scenery/tier-s/s11-parasol-cream.glb",
+      "bytes": 24148,
+      "triangles": 1149,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.55,
+        "maxX": 1.55,
+        "minZ": -1.55,
+        "maxZ": 1.55,
+        "extentX": 3.1,
+        "extentZ": 3.1,
+        "radius": 1.55,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s12-parasol-red": {
+      "path": "assets/scenery/tier-s/s12-parasol-red.glb",
+      "bytes": 24160,
+      "triangles": 1149,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.55,
+        "maxX": 1.55,
+        "minZ": -1.55,
+        "maxZ": 1.55,
+        "extentX": 3.1,
+        "extentZ": 3.1,
+        "radius": 1.55,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s13-parasol-green": {
+      "path": "assets/scenery/tier-s/s13-parasol-green.glb",
+      "bytes": 24160,
+      "triangles": 1149,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.55,
+        "maxX": 1.55,
+        "minZ": -1.55,
+        "maxZ": 1.55,
+        "extentX": 3.1,
+        "extentZ": 3.1,
+        "radius": 1.55,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s14-terrace-deck": {
+      "path": "assets/scenery/tier-s/s14-terrace-deck.glb",
+      "bytes": 7172,
+      "triangles": 72,
+      "compressed": true,
+      "footprint": {
+        "minX": -2,
+        "maxX": 2,
+        "minZ": -1.5001,
+        "maxZ": 1.5001,
+        "extentX": 4,
+        "extentZ": 3.0002,
+        "radius": 2,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s15-shrub-border": {
+      "path": "assets/scenery/tier-s/s15-shrub-border.glb",
+      "bytes": 20408,
+      "triangles": 172,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.5028,
+        "maxX": 1.5687,
+        "minZ": -0.4499,
+        "maxZ": 0.4499,
+        "extentX": 3.0715,
+        "extentZ": 0.8999,
+        "radius": 1.5358,
+        "centreX": 0.033,
+        "centreZ": 0
+      }
+    },
+    "s16-car-suv-grey": {
+      "path": "assets/scenery/tier-s/s16-car-suv-grey.glb",
+      "bytes": 27004,
+      "triangles": 918,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.29,
+        "maxX": 2.326,
+        "minZ": -1.0949,
+        "maxZ": 1.0949,
+        "extentX": 4.616,
+        "extentZ": 2.1898,
+        "radius": 2.308,
+        "centreX": 0.018,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s16-car-suv-grey.lod1.glb",
+        "bytes": 16244,
+        "triangles": 294
+      }
+    },
+    "s17-car-suv-white": {
+      "path": "assets/scenery/tier-s/s17-car-suv-white.glb",
+      "bytes": 27000,
+      "triangles": 918,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.29,
+        "maxX": 2.326,
+        "minZ": -1.0949,
+        "maxZ": 1.0949,
+        "extentX": 4.616,
+        "extentZ": 2.1898,
+        "radius": 2.308,
+        "centreX": 0.018,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s17-car-suv-white.lod1.glb",
+        "bytes": 16240,
+        "triangles": 294
+      }
+    },
+    "s18-car-pickup-red": {
+      "path": "assets/scenery/tier-s/s18-car-pickup-red.glb",
+      "bytes": 26800,
+      "triangles": 924,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.9,
+        "maxX": 2.876,
+        "minZ": -1.1549,
+        "maxZ": 1.1549,
+        "extentX": 5.776,
+        "extentZ": 2.3099,
+        "radius": 2.888,
+        "centreX": -0.012,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s18-car-pickup-red.lod1.glb",
+        "bytes": 15968,
+        "triangles": 278
+      }
+    },
+    "s19-car-pickup-silver": {
+      "path": "assets/scenery/tier-s/s19-car-pickup-silver.glb",
+      "bytes": 26792,
+      "triangles": 924,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.9,
+        "maxX": 2.876,
+        "minZ": -1.1549,
+        "maxZ": 1.1549,
+        "extentX": 5.776,
+        "extentZ": 2.3099,
+        "radius": 2.888,
+        "centreX": -0.012,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s19-car-pickup-silver.lod1.glb",
+        "bytes": 15960,
+        "triangles": 278
+      }
+    },
+    "s20-car-mini-cream": {
+      "path": "assets/scenery/tier-s/s20-car-mini-cream.glb",
+      "bytes": 27176,
+      "triangles": 922,
+      "compressed": true,
+      "footprint": {
+        "minX": -1.79,
+        "maxX": 1.816,
+        "minZ": -0.9851,
+        "maxZ": 0.9851,
+        "extentX": 3.606,
+        "extentZ": 1.9702,
+        "radius": 1.803,
+        "centreX": 0.013,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-s/s20-car-mini-cream.lod1.glb",
+        "bytes": 16420,
+        "triangles": 294
+      }
+    },
+    "s21-lamp-mast": {
+      "path": "assets/scenery/tier-s/s21-lamp-mast.glb",
+      "bytes": 7512,
+      "triangles": 90,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.12,
+        "maxX": 0.12,
+        "minZ": -1.19,
+        "maxZ": 0.1015,
+        "extentX": 0.24,
+        "extentZ": 1.2915,
+        "radius": 0.6457,
+        "centreX": 0,
+        "centreZ": -0.5443
+      }
+    },
+    "s22-lamp-cobra": {
+      "path": "assets/scenery/tier-s/s22-lamp-cobra.glb",
+      "bytes": 8016,
+      "triangles": 94,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.1753,
+        "maxX": 0.1753,
+        "minZ": -2.78,
+        "maxZ": 0.1753,
+        "extentX": 0.3507,
+        "extentZ": 2.9553,
+        "radius": 1.4777,
+        "centreX": 0,
+        "centreZ": -1.3023
+      }
+    },
+    "s23-lamp-acorn": {
+      "path": "assets/scenery/tier-s/s23-lamp-acorn.glb",
+      "bytes": 9784,
+      "triangles": 210,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.2079,
+        "maxX": 0.2079,
+        "minZ": -0.2079,
+        "maxZ": 0.2079,
+        "extentX": 0.4157,
+        "extentZ": 0.4157,
+        "radius": 0.2079,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s24-lamp-globes": {
+      "path": "assets/scenery/tier-s/s24-lamp-globes.glb",
+      "bytes": 9232,
+      "triangles": 314,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.7579,
+        "maxX": 0.7579,
+        "minZ": -0.2126,
+        "maxZ": 0.2126,
+        "extentX": 1.5157,
+        "extentZ": 0.4251,
+        "radius": 0.7579,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "s25-lamp-mushroom": {
+      "path": "assets/scenery/tier-s/s25-lamp-mushroom.glb",
+      "bytes": 9284,
+      "triangles": 174,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.2994,
+        "maxX": 0.2994,
+        "minZ": -0.2994,
+        "maxZ": 0.2994,
+        "extentX": 0.5989,
+        "extentZ": 0.5989,
+        "radius": 0.2994,
+        "centreX": 0,
+        "centreZ": 0
       }
     },
     "w01-mallard-duck": {

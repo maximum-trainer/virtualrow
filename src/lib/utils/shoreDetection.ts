@@ -124,14 +124,22 @@ const rayHit = (origin: Metres, direction: Metres, { a, b }: Segment): number | 
   return along > 1e-9 && onEdge >= 0 && onEdge <= 1 ? along : null;
 };
 
-const distanceToSegment = (point: Metres, { a, b }: Segment): number => {
+const closestOnSegment = (point: Metres, { a, b }: Segment): Metres => {
   const edge = { x: b.x - a.x, y: b.y - a.y };
   const lengthSquared = edge.x * edge.x + edge.y * edge.y;
   const t = lengthSquared === 0
     ? 0
     : Math.max(0, Math.min(1, ((point.x - a.x) * edge.x + (point.y - a.y) * edge.y) / lengthSquared));
-  return Math.hypot(point.x - (a.x + t * edge.x), point.y - (a.y + t * edge.y));
+  return { x: a.x + t * edge.x, y: a.y + t * edge.y };
 };
+
+const distanceToSegment = (point: Metres, segment: Segment): number => {
+  const closest = closestOnSegment(point, segment);
+  return Math.hypot(point.x - closest.x, point.y - closest.y);
+};
+
+/** How far past the shore a drifted sample's rays start, so they start on the water. */
+const DRIFT_RAY_INSET_METERS = 0.5;
 
 /**
  * Shoreline segments bucketed into square cells, so a ray or a "what's near
@@ -344,8 +352,33 @@ export const detectRoute = (
   const nearestWater = (position: Metres) =>
     waters
       .near(position, landToleranceMeters)
-      .map(({ segment, owner }) => ({ feature: owner, distance: distanceToSegment(position, segment) }))
+      .map(({ segment, owner }) => ({ feature: owner, segment, distance: distanceToSegment(position, segment) }))
       .sort((a, b) => a.distance - b.distance)[0];
+
+  /**
+   * The shores either side of a sample that sits on land within the drift
+   * tolerance, measured from the route line: rays cast from just inside the
+   * nearest water, then shifted back to the sample. A return leg drawn along
+   * one bank thus gets the water it is beside, rather than nothing measured.
+   */
+  const driftedShores = (position: Metres, segment: Segment, left: Metres, right: Metres) => {
+    const shore = closestOnSegment(position, segment);
+    const away = { x: shore.x - position.x, y: shore.y - position.y };
+    const length = Math.hypot(away.x, away.y);
+    // On the shoreline itself: cast from where it stands.
+    const origin = length > 0
+      ? {
+          x: shore.x + (away.x / length) * DRIFT_RAY_INSET_METERS,
+          y: shore.y + (away.y / length) * DRIFT_RAY_INSET_METERS,
+        }
+      : position;
+    const offset = { x: origin.x - position.x, y: origin.y - position.y };
+    const fromRoute = (direction: Metres) => {
+      const hit = castRay(origin, direction);
+      return hit === null ? null : Math.max(0, hit + offset.x * direction.x + offset.y * direction.y);
+    };
+    return { leftShoreMeters: fromRoute(left), rightShoreMeters: fromRoute(right) };
+  };
 
   const sampleAt = (distanceMeters: number): DetectedSample => {
     const { position, heading } = pointAlong(points, distanceMeters);
@@ -355,15 +388,21 @@ export const detectRoute = (
 
     if (point.kind === 'unknown') return { ...base, kind: 'unknown' };
 
-    if (point.kind === 'land') {
-      const closest = point.island ? undefined : nearestWater(position);
-      return closest && closest.distance <= landToleranceMeters
-        ? { ...base, kind: 'water', featureId: closest.feature.id, driftMeters: closest.distance }
-        : { ...base, kind: 'land' };
-    }
-
     const left = { x: -heading.y, y: heading.x };
     const right = { x: heading.y, y: -heading.x };
+
+    if (point.kind === 'land') {
+      const closest = point.island ? undefined : nearestWater(position);
+      if (!closest || closest.distance > landToleranceMeters) return { ...base, kind: 'land' };
+      return {
+        ...base,
+        kind: 'water',
+        featureId: closest.feature.id,
+        driftMeters: closest.distance,
+        ...driftedShores(position, closest.segment, left, right),
+      };
+    }
+
     const leftShoreMeters = castRay(position, left);
     const rightShoreMeters = castRay(position, right);
     const beyond = (direction: Metres, shore: number | null) =>
@@ -399,7 +438,10 @@ export const detectRoute = (
       .map(({ owner }) => owner);
   const nearIsland = (sample: DetectedSample) =>
     islandsWithin(toMetres(sample.coordinate), NEAR_ISLAND_METERS).length > 0;
+  // A drifted sample's near side reads 0 because it stands on the bank, not
+  // because the water pinches there.
   const inNarrows = (sample: DetectedSample) =>
+    sample.driftMeters === undefined &&
     sample.leftShoreMeters !== null &&
     sample.rightShoreMeters !== null &&
     sample.leftShoreMeters + sample.rightShoreMeters < NARROWS_WIDTH_METERS;

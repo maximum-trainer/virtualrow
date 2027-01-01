@@ -10,9 +10,12 @@
  * {@link AuthStore.init} in `onMount` to complete an OAuth callback.
  */
 import type { AuthUser } from '../types/index';
-import { authService, type AuthErrorClass } from '../adapters/authService';
+import { authService, type AuthErrorClass, type AuthService } from '../adapters/authService';
 import type { AuthPort } from '../ports';
 import { RETURN_KEY, isSafeReturnPath, returnPathOf } from './authReturn';
+
+/** The partner OAuth callback routes (`/auth/strava/callback/`, `/auth/c2/callback/`). */
+const PARTNER_CALLBACK_PATH = /\/auth\/[^/]+\/callback\/?$/;
 
 export class AuthStore {
   user = $state<AuthUser | null>(null);
@@ -32,9 +35,20 @@ export class AuthStore {
 
   readonly #service: AuthPort;
 
-  constructor(service: AuthPort = authService) {
+  /**
+   * `events` (#1707 AC9): a sign-out this store did not start — another tab,
+   * an expired session — still clears `user`, and a restored session sets it.
+   * The app's own service is followed by default; a test stub is not.
+   */
+  constructor(
+    service: AuthPort = authService,
+    events: Pick<AuthService, 'subscribe'> | null = service === authService ? authService : null,
+  ) {
     this.#service = service;
     this.user = service.getUser();
+    events?.subscribe((event) => {
+      this.user = event === 'signed-out' ? null : this.#service.getUser();
+    });
   }
 
   get isAuthenticated(): boolean {
@@ -53,7 +67,9 @@ export class AuthStore {
     const code = params.get('code');
     const state = params.get('state');
 
-    if (!code || !state) {
+    // #1707 — a partner's OAuth callback page (Strava, Concept2) carries its
+    // own code and state; its page finishes that link. Not a sign-in.
+    if (!code || !state || PARTNER_CALLBACK_PATH.test(window.location.pathname)) {
       this.user = this.#service.getUser();
       return;
     }

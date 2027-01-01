@@ -56,11 +56,13 @@ export const workerDepsMissing = (workerDir, exists) =>
 export const migrateArgs = () => ['wrangler', 'd1', 'migrations', 'apply', 'virtualrow-dev', '--local'];
 
 /** `wrangler dev` on the top-level config only: never `--env dev`/`production`, never `--remote`. */
-export function wranglerDevArgs(port, presenceKey) {
+export function wranglerDevArgs(port, presenceKey, tokenKey = randomBytes(32).toString('base64')) {
   return [
     'wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(port),
     '--var', 'LOCAL_TEST_AUTH:1',
     '--var', `PRESENCE_ID_KEY:${presenceKey}`,
+    // #1707: partner links are stored encrypted; /health/db fails without a key.
+    '--var', `TOKEN_ENCRYPTION_KEY:${tokenKey}`,
   ];
 }
 

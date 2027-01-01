@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildC2Payload, C2PushService, forceAnalysisComment } from '../lib/adapters/c2PushService';
+import { buildC2Payload, C2PushService, forceAnalysisComment, logbookResultUrl } from '../lib/adapters/c2PushService';
 import type { WorkoutSession, ActivitySample } from '../lib/types/index';
 
 /**
@@ -31,14 +31,18 @@ function sampleSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession 
 }
 
 describe('buildC2Payload', () => {
-  it('maps distance (whole metres), time (deciseconds), date (Logbook format) and marks it rower/other', () => {
+  // 2026-12-31: Logbook pushes never landed. The Logbook needs a weight class
+  // on every result and takes only its own workout types; `other` is not one.
+  it('maps distance (whole metres), time (deciseconds), date (Logbook format) and marks it a rower JustRow, heavyweight', () => {
     const payload = buildC2Payload(sampleSession());
     expect(payload).toMatchObject({
       type: 'rower',
       date: '2026-12-05 08:20:00',
+      timezone: 'UTC',
       distance: 5000,
       time: 12000,
-      workout_type: 'other',
+      workout_type: 'JustRow',
+      weight_class: 'H',
       stroke_count: 12,
     });
     expect(payload.comments).toContain('Loch Ness');
@@ -66,17 +70,29 @@ describe('buildC2Payload', () => {
   });
 });
 
+describe('logbookResultUrl', () => {
+  it('links the result under the owner’s profile id, never profile/me', () => {
+    expect(logbookResultUrl({ id: 124986149, user_id: 7654321 })).toBe('https://log.concept2.com/profile/7654321/log/124986149');
+  });
+
+  it('falls back to the rower’s own log when the result has no usable user id', () => {
+    for (const userId of [undefined, 0, -1, 1.5]) {
+      expect(logbookResultUrl({ id: 5, ...(userId === undefined ? {} : { user_id: userId }) })).toBe('https://log.concept2.com/log');
+    }
+  });
+});
+
 describe('C2PushService.push', () => {
   it('POSTs to the Worker proxy with the Logbook bearer and returns ok+id on 201', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ data: { id: 777 } }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
+      new Response(JSON.stringify({ data: { id: 777, user_id: 1234567 } }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
     );
     const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
     const result = await svc.push(sampleSession(), 'c2-access');
     expect(result).toEqual({
       status: 'ok',
       resultId: 777,
-      resultUrl: 'https://log.concept2.com/profile/me/log/777',
+      resultUrl: 'https://log.concept2.com/profile/1234567/log/777',
     });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.test/proxy/c2/users/me/results');
@@ -87,14 +103,14 @@ describe('C2PushService.push', () => {
 
   it('treats a 409 with an id as a duplicate (still returns the Logbook URL)', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ data: { id: 42 } }), { status: 409, headers: { 'Content-Type': 'application/json' } }),
+      new Response(JSON.stringify({ data: { id: 42, user_id: 1234567 } }), { status: 409, headers: { 'Content-Type': 'application/json' } }),
     );
     const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
     const result = await svc.push(sampleSession(), 'c2-access');
     expect(result).toEqual({
       status: 'duplicate',
       resultId: 42,
-      resultUrl: 'https://log.concept2.com/profile/me/log/42',
+      resultUrl: 'https://log.concept2.com/profile/1234567/log/42',
     });
   });
 

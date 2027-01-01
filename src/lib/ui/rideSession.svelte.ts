@@ -17,6 +17,7 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
+import { isConnectedDevice } from '../domain/deviceRecords';
 import { captureRowScreenshot } from './rowScreenshot';
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
@@ -84,11 +85,20 @@ export type { RideFrame };
 
 /** The finish banner stays up this long, then the session ends (App FINISH_BANNER_MS). */
 export const FINISH_BANNER_MS = 2000;
+/**
+ * The crew's stroke on a rest segment while the rower paddles through it
+ * (2026-12-31 frozen-rower bug): the "recovery" intensity. A rest that the
+ * rower sits out still shows a crew sitting easy (#1139 FR3).
+ */
+export const REST_PADDLE_FACTOR = 0.6;
+
 
 /** A rower BLE service, down to the slice the pipeline subscribes to. */
 interface RowerEventSource {
   on(event: string, listener: (data: unknown) => void): void;
   off(event: string, listener: (data: unknown) => void): void;
+  /** #1714 FR10 — the device's details, when it has said them. */
+  getDeviceInfo?(): unknown;
 }
 
 /** The slice of {@link SessionStore} this store reads and drives. */
@@ -155,7 +165,12 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace'>>;
+    Partial<
+      Pick<
+        typeof workoutService,
+        'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace' | 'noteConnectedDevice' | 'forgetConnectedDevice'
+      >
+    >;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -688,12 +703,13 @@ export class RideSessionStore {
       if (this.#session.activeRowerType === 'ftms') this.#handleData(data as PM5Data);
     };
     const onHr = (payload: unknown) => {
-      const { bpm } = (payload ?? {}) as { bpm?: number };
+      const { bpm, rrIntervals } = (payload ?? {}) as { bpm?: number; rrIntervals?: number[] };
       if (typeof bpm !== 'number') return;
       if (this.#hrProcessing) return;
       this.#hrProcessing = true;
       try {
-        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap');
+        // #1714 FR3 — the strap's RR intervals ride along with the beat.
+        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap', rrIntervals);
       } finally {
         this.#hrProcessing = false;
       }
@@ -709,6 +725,27 @@ export class RideSessionStore {
     this.#deps.bluetoothService.on('data', onPm5);
     this.#deps.ftmsBluetoothService.on('data', onFtms);
     this.#deps.heartRateBluetoothService.on('heartRate', onHr);
+    // #1714 FR10 — which rower and strap recorded the row, for the FIT
+    // device_info. A device connected before this page opened is read back.
+    const deviceSources = [
+      { source: this.#deps.bluetoothService, role: 'rower' as const, kind: 'pm5' },
+      { source: this.#deps.ftmsBluetoothService, role: 'rower' as const, kind: 'ftms' },
+      { source: this.#deps.heartRateBluetoothService, role: 'heart-rate' as const, kind: undefined },
+    ];
+    const deviceListeners = deviceSources.map(({ source, role, kind }) => {
+      const onInfo = (info: unknown) => {
+        if (isConnectedDevice(info)) this.#deps.workoutService.noteConnectedDevice?.(info);
+      };
+      const onGone = () => this.#deps.workoutService.forgetConnectedDevice?.(role, kind);
+      const known = source.getDeviceInfo?.();
+      if (known) onInfo(known);
+      source.on('device-info', onInfo);
+      source.on('disconnected', onGone);
+      return () => {
+        source.off('device-info', onInfo);
+        source.off('disconnected', onGone);
+      };
+    });
     // #1612 FR2 — a row the rower leaves by closing the tab or navigating
     // away still counts: it goes as `abandoned`. If the page comes back
     // from the back/forward cache and the row finishes, its `completed`
@@ -721,6 +758,7 @@ export class RideSessionStore {
       this.#deps.bluetoothService.off('data', onPm5);
       this.#deps.ftmsBluetoothService.off('data', onFtms);
       this.#deps.heartRateBluetoothService.off('heartRate', onHr);
+      for (const off of deviceListeners) off();
       this.#stopActivityTimer();
       this.#clearFinishTimer();
     };
@@ -956,6 +994,10 @@ export class RideSessionStore {
     this.activityElapsedMs = 0;
     this.ghostElapsedMs = 0;
     this.#ghostTickAt = this.#session.sessionState === 'active' ? Date.now() : null;
+    // Restart row lives on the pause card (#1608), so the row is paused when
+    // it is pressed. Restarting means rowing again: leaving it paused kept
+    // the boat still while the erg counted (2026-12-31 bug).
+    if (this.#session.sessionState === 'paused') this.resumeWorkout();
   }
 
   /**
@@ -1192,7 +1234,7 @@ export class RideSessionStore {
       laneOffsetM: race ? race.laneOffsetM : 0,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
-      intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
+      intensityFactor: this.#crewIntensity(),
       // #1146 FR4 — the coach launch shadows a structured workout.
       structuredWorkout: this.#session.currentWorkout.isRunning === true,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
@@ -1369,6 +1411,31 @@ export class RideSessionStore {
       this.#restStartedAtMs = null;
       this.#restEndedAtMs = nowMs;
     }
+  }
+
+  /**
+   * The crew's stroke amplitude for the engine. A rest segment's speed
+   * factor is 0, so the crew sat still through the whole rest, even while
+   * the rower paddled it ("Easy paddle", 29 spm on the HUD) and after a
+   * stop: the rest counts on the erg's clock, which a stopped PM5 holds, so
+   * the rower who stopped and rowed on saw a frozen crew until the rest ran
+   * out (2026-12-31 bug). On a rest the crew now paddles whenever the erg
+   * reports strokes, and sits easy once it has stopped.
+   */
+  #crewIntensity(): number {
+    const factor = this.#session.currentWorkout.speedFactor ?? 1;
+    if (!this.#isResting()) return factor;
+    return this.#stroking() ? REST_PADDLE_FACTOR : factor;
+  }
+
+  /**
+   * The erg reports a live stroke: a stroke rate, and (on a PM5) stroke
+   * power that has not gone stale. The PM5 holds its last stroke rate after
+   * the rower stops; stale stroke power (#1178 FR3) is what says so.
+   */
+  #stroking(): boolean {
+    const data = this.pm5Data;
+    return (data?.cadence ?? 0) > 0 && data?.powerStale !== true;
   }
 
   /** #1139 FR3 — a structured workout is running and its current segment is a rest. */
