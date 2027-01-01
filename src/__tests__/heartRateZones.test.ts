@@ -15,6 +15,9 @@ import { HEART_RATE_PROFILE_KEY, HeartRateProfileStore } from '../lib/adapters/h
 import { createHeartRateProfileSync, HEART_RATE_PROFILE_UPDATED_AT_KEY } from '../lib/adapters/heartRateProfileSync';
 import { IntervalsIcuZonesService } from '../lib/adapters/intervalsIcuZonesService';
 
+/** #1761 — body inputs a profile without them parses to. */
+const NO_BODY = { weightKg: null, sex: null, trainingLevel: 'low' } as const;
+
 // #1610 AC1 — zone lookup at the boundaries and with missing data; D1's order.
 
 const ICU: HeartRateZones = { upper: [130, 145, 160, 172, 185], source: 'intervals' };
@@ -80,8 +83,17 @@ describe('where zones come from (#1610 D1)', () => {
   });
 
   it('cleans a stored profile', () => {
-    expect(parseHeartRateProfile({ maxHr: 300, zones: [1] })).toEqual({ maxHr: null, zones: null });
-    expect(parseHeartRateProfile('x')).toEqual({ maxHr: null, zones: null });
+    expect(parseHeartRateProfile({ maxHr: 300, zones: [1] })).toEqual({ maxHr: null, zones: null, ...NO_BODY });
+    expect(parseHeartRateProfile('x')).toEqual({ maxHr: null, zones: null, ...NO_BODY });
+    // #1761 D3 — weight, sex and training level, cleaned.
+    expect(parseHeartRateProfile({ maxHr: 190, weightKg: 80.04, sex: 'F', trainingLevel: 'high' })).toEqual({
+      maxHr: 190,
+      zones: null,
+      weightKg: 80,
+      sex: 'F',
+      trainingLevel: 'high',
+    });
+    expect(parseHeartRateProfile({ weightKg: 10, sex: 'x', trainingLevel: 'elite' })).toEqual({ maxHr: null, zones: null, ...NO_BODY });
   });
 });
 
@@ -123,7 +135,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     const seen = vi.fn();
     reloaded.subscribe(seen);
     await reloaded.whenLoaded();
-    expect(reloaded.get()).toEqual({ maxHr: 188, zones: [130, 145, 160, 172, 185] });
+    expect(reloaded.get()).toEqual({ maxHr: 188, zones: [130, 145, 160, 172, 185], ...NO_BODY });
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
@@ -174,7 +186,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     store.subscribe(seen);
     store.set({ maxHr: 188 });
     store.set({ zones: [130, 145, 160] });
-    expect(store.get()).toEqual({ maxHr: 188, zones: [130, 145, 160] });
+    expect(store.get()).toEqual({ maxHr: 188, zones: [130, 145, 160], ...NO_BODY });
     store.set({ maxHr: 20 });
     expect(store.get().maxHr).toBeNull();
     expect(seen).toHaveBeenCalledTimes(3);
@@ -185,7 +197,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     const client = { get: vi.fn(), put: vi.fn(() => Promise.resolve(null)) };
     const sync = createHeartRateProfileSync({ store, client, storage: localStorage, now: () => 100 });
     store.set({ maxHr: 190 });
-    expect(client.put).toHaveBeenCalledWith('heart_rate', { maxHr: 190, zones: null }, 100);
+    expect(client.put).toHaveBeenCalledWith('heart_rate', { maxHr: 190, zones: null, ...NO_BODY }, 100);
     expect(localStorage.getItem(HEART_RATE_PROFILE_UPDATED_AT_KEY)).toBe('100');
 
     client.get.mockResolvedValueOnce({ value: { maxHr: 181, zones: null }, updatedAt: 200 });
@@ -206,7 +218,7 @@ describe('heart-rate profile store and sync (#1610 FR1)', () => {
     const store = newStore();
     const client = { get: vi.fn().mockResolvedValue({ value: null, updatedAt: null }), put: vi.fn(() => Promise.resolve(null)) };
     await createHeartRateProfileSync({ store, client, storage: localStorage, now: () => 7 }).sync();
-    expect(client.put).toHaveBeenCalledWith('heart_rate', { maxHr: 175, zones: null }, 7);
+    expect(client.put).toHaveBeenCalledWith('heart_rate', { maxHr: 175, zones: null, ...NO_BODY }, 7);
   });
 });
 
