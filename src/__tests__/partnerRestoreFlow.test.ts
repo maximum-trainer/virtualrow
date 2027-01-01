@@ -68,6 +68,7 @@ function fakeAuth() {
     emit(e: AuthEvent) {
       for (const l of listeners) l(e);
     },
+    revalidateAccessToken: () => Promise.resolve(true),
   };
   return auth;
 }

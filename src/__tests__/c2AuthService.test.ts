@@ -278,3 +278,46 @@ describe('C2AuthService fresh access tokens', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// 01-01 (the owner): every partner token is checked, in the background, once
+// the row has started, so the summary never meets a dead one.
+describe('C2AuthService.revalidate', () => {
+  const NOW = 1_000_000_000;
+  const linked = (links: PartnerLinkStore) =>
+    links.save('c2', { user: { id: '999', name: 'rower1' }, accessToken: 'acc', expiresAt: NOW + 86_400_000, refreshToken: 'ref' });
+
+  it('is true when Concept2 still takes the held token, with no refresh', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.revalidate()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://api.test/proxy/c2/users/me');
+  });
+
+  it('refreshes when Concept2 refuses the held token, even one not yet expired', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: 'Invalid OAuth access token' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'new-acc', refresh_token: 'new-ref', expires_in: 604800 }))
+      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.revalidate()).toBe(true);
+    expect(links.get('c2').accessToken).toBe('new-acc');
+  });
+
+  it('is false when the refresh fails too, and does nothing for an unlinked account', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'invalid' }, 401));
+    expect(await new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW })).revalidate()).toBe(false);
+
+    sessionStorage.clear();
+    const unlinked = vi.fn();
+    expect(await new C2AuthService(makeDeps({ fetch: unlinked, links: linksWith(), now: () => NOW })).revalidate()).toBe(false);
+    expect(unlinked).not.toHaveBeenCalled();
+  });
+});
