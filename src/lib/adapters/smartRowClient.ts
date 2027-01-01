@@ -58,15 +58,16 @@ export class SmartRowTrace {
 /**
  * Keep the chooser user-driven and bound the whole GATT setup, not the
  * time spent picking a device. Retrying after a drop would use a cleared device.
+ * `chosenDevice` (#1738) is a pulley already picked in the one rower chooser: no second picker.
  */
 export function createSmartRowClient(
   callbacks: ConstructorParameters<ReturnType<typeof pulleyClient>>[0],
   current: () => Client | null,
   hasReading: () => boolean,
-  trace?: SmartRowTrace,
+  trace?: SmartRowTrace, chosenDevice?: BluetoothDevice,
 ): Client {
   class DirectClient extends pulleyClient() {
-    protected override findPreviousDevice() { return Promise.resolve(null); }
+    protected override findPreviousDevice() { return Promise.resolve(chosenDevice ?? null); }
 
     protected override writeToCharacteristic(name: string, data: Uint8Array) {
       return super.writeToCharacteristic(name, data).then(() => {

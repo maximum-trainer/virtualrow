@@ -115,7 +115,7 @@ test.describe('#1574 — a guest rows a pre-baked course', () => {
     await page.locator('.btn-start-workout').click();
     const start = page.getByTestId('devices-dialog-start');
     await expect(start).toBeDisabled();
-    await page.click('button:has-text("Connect PM5")');
+    await page.click('button:has-text("Connect rowing machine")');
     await expect(start).toBeEnabled({ timeout: 20_000 });
     await expect(start).not.toContainText(/sign in|heart/i);
 

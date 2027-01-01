@@ -19,6 +19,7 @@ const { fake } = vi.hoisted(() => {
       },
       connect: vi.fn(async () => true),
       disconnect: vi.fn(async () => {}),
+      getDeviceName: vi.fn((): string | null => null),
     },
   };
 });
@@ -43,7 +44,7 @@ describe('FTMSDevice.svelte', () => {
 
   it('renders the disconnected FTMS panel with its connect button and note', () => {
     const { container } = render(FTMSDevice);
-    expect(container.querySelector('.device-name')?.textContent).toBe('FTMS Rower');
+    expect(container.querySelector('.device-name')?.textContent).toBe('Rowing machine (FTMS)');
     expect(container.querySelector('.btn-connect')?.textContent?.trim()).toBe(
       'Connect FTMS Rower',
     );
@@ -79,11 +80,17 @@ describe('FTMSDevice.svelte', () => {
     expect(container.querySelector('.device-status.connected')).not.toBeNull();
   });
 
-  it('falls back to "FTMS Rower" when the connected event carries no name', async () => {
+  it('#1738 — mounted after the one rower button connected, it names the machine from the adapter', () => {
+    fake.getDeviceName.mockReturnValueOnce('WaterRower S4');
+    const { container } = render(FTMSDevice, { initiallyConnected: true });
+    expect(container.querySelector('.device-name')?.textContent).toBe('WaterRower S4');
+  });
+
+  it('falls back to "Rowing machine (FTMS)" (#1738 FR5) when the connected event carries no name', async () => {
     const { container } = render(FTMSDevice);
     fake.emit('connected', {});
     await tick();
-    expect(container.querySelector('.device-name')?.textContent).toBe('FTMS Rower');
+    expect(container.querySelector('.device-name')?.textContent).toBe('Rowing machine (FTMS)');
     expect(container.querySelector('.device-status.connected')).not.toBeNull();
   });
 

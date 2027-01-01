@@ -53,15 +53,11 @@ test('a direct SmartRow row drives the HUD and shows the relative force curve', 
   const start = page.locator('.btn-start-workout');
   const chip = page.getByTestId('device-status-chip-rower');
   await openDevices(page);
-  await page.getByTestId('device-type-smartrow').click({ timeout: 15000 });
-  await expect(chip).toContainText('SmartRow: Not connected');
-  await page.getByRole('button', { name: 'Connect SmartRow', exact: true }).click();
+  // #1738 — one button; the pulley is recognised from the chooser's pick.
+  await expect(chip).toContainText('Rowing machine: Not connected');
+  await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click({ timeout: 15000 });
   await expect(chip).toContainText('SmartRow: Connected');
   await expect(page.locator('body')).toHaveAttribute('data-pulley-starts', '1');
-  await page.getByTestId('device-type-ftms').click();
-  await expect(chip).toContainText('FTMS: Not connected');
-  await page.getByTestId('device-type-smartrow').click();
-  await expect(chip).toContainText('SmartRow: Connected');
   // Open Debug after pairing so the trace must include earlier notifications.
   await send(['\u0006']);
   await expect(page.getByRole('button', { name: 'Reset counters' })).toBeEnabled();
