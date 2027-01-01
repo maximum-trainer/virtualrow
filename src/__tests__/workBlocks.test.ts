@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { workBlocks, restSpans, HR_SETTLE_SECONDS, type BlockSample } from '../lib/domain/workBlocks';
+import { workBlocks, restSpans, HR_SETTLE_SECONDS, BLOCK_EPSILON_M, type BlockSample } from '../lib/domain/workBlocks';
 
 /** #1761 D5 — full 2,000 m blocks of work, rest excluded, part-block dropped. */
 
@@ -67,12 +67,16 @@ describe('workBlocks', () => {
     expect(block!.heartRateCoverage).toBe(0);
   });
 
+  it('closes a block the row reaches only to within rounding (fast-check seed 488785125)', () => {
+    expect(workBlocks(steady(3000, 5.999999999999666))).toHaveLength(9);
+  });
+
   it('block count is floor(work distance / 2,000) and block times sum to at most the row time', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 3000 }), fc.double({ min: 2, max: 6, noNaN: true }), (seconds, mps) => {
         const samples = steady(seconds, mps);
         const blocks = workBlocks(samples);
-        expect(blocks).toHaveLength(Math.floor((seconds * mps + 1e-9) / 2000));
+        expect(blocks).toHaveLength(Math.floor((seconds * mps + BLOCK_EPSILON_M) / 2000));
         const total = blocks.reduce((s, b) => s + b.seconds, 0);
         expect(total).toBeLessThanOrEqual(seconds + 1e-6);
       }),

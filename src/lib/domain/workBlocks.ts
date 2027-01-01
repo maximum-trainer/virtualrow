@@ -105,6 +105,12 @@ class BlockAccumulator {
   }
 }
 
+/**
+ * Float slack when a block fills: a row that reaches a block edge only to
+ * within rounding (3000 s at 5.999999999999666 m/s) still closes that block.
+ */
+export const BLOCK_EPSILON_M = 1e-6;
+
 /** Full `blockMetres` blocks of work distance, in order. */
 export function workBlocks(
   samples: readonly BlockSample[],
@@ -117,11 +123,11 @@ export function workBlocks(
   for (const step of workSteps(samples, restSpans(boundaries))) {
     let left = step.dd;
     let used = 0;
-    while (left >= room && step.dd > 0) {
-      const share = room / step.dd;
+    while (left >= room - BLOCK_EPSILON_M && step.dd > 0) {
+      const share = Math.min(room, left) / step.dd;
       acc.add(step, share, step.workStart + step.dt * used);
       used += share;
-      left -= room;
+      left = Math.max(0, left - room);
       blocks.push(acc.close(blocks.length));
       acc = new BlockAccumulator();
       room = blockMetres;
