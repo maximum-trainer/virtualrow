@@ -16,6 +16,9 @@
 //
 // Pure, framework-free, strict-ready.
 
+import type { IntervalBoundary } from '../types/index';
+import { computeWorkAverages } from './workoutWorkAverages';
+
 /** One second of the row: the fields the estimator reads from `ActivitySample`. */
 export interface FtpSample {
   readonly t: number;
@@ -219,4 +222,53 @@ export const restWindowsOf = (
     start = boundary.time;
   }
   return windows;
+};
+
+/** #1762 D5 — the shortest row, in work metres (rest excluded), that gets an estimate. */
+export const FTP_MIN_WORK_METRES = 2000;
+
+export interface FtpSessionSlice {
+  readonly distance: number;
+  readonly duration: number;
+  readonly samples: readonly FtpSample[];
+  readonly intervalBoundaries?: readonly IntervalBoundary[] | undefined;
+}
+
+/**
+ * #1762 FR1 — the row's FTP estimate, or a reason: a row under
+ * {@link FTP_MIN_WORK_METRES} of work is `too-short-distance`.
+ */
+export const estimateSessionFtp = (session: FtpSessionSlice, maxHr?: number | null): FtpResult | FtpIneligible => {
+  const boundaries = session.intervalBoundaries ?? [];
+  const workMetres = boundaries.some((b) => b.intensity === 'rest')
+    ? computeWorkAverages({ distance: session.distance, duration: session.duration, intervalBoundaries: boundaries }).distance
+    : session.distance;
+  if (!(workMetres >= FTP_MIN_WORK_METRES)) return { reason: 'too-short-distance' };
+  return estimateFtp({ samples: session.samples, rest: restWindowsOf(boundaries), maxHr });
+};
+
+export type FtpIneligible = { readonly reason: 'too-short-distance' };
+
+/** The rower's intervals.icu rowing sport settings: their id and FTP (null when unset). */
+export interface RowingFtpSetting {
+  readonly id: string;
+  readonly ftp: number | null;
+}
+
+/**
+ * #1762 FR7 — the Rowing entry of intervals.icu's sport-settings list
+ * (`GET /api/v1/athlete/{id}/sport-settings`), or null when there is none.
+ */
+export const rowingFtpFromSportSettings = (body: unknown): RowingFtpSetting | null => {
+  if (!Array.isArray(body)) return null;
+  for (const entry of body) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const types: unknown = 'types' in entry ? entry.types : undefined;
+    if (!Array.isArray(types) || !types.some((t) => typeof t === 'string' && /row/i.test(t))) continue;
+    const id: unknown = 'id' in entry ? entry.id : undefined;
+    const ftp: unknown = 'ftp' in entry ? entry.ftp : undefined;
+    if (typeof id !== 'number' && typeof id !== 'string') return null;
+    return { id: String(id), ftp: typeof ftp === 'number' && Number.isFinite(ftp) && ftp > 0 ? ftp : null };
+  }
+  return null;
 };
