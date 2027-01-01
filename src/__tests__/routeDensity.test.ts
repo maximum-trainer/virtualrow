@@ -95,5 +95,7 @@ describe.each(COURSES)('density floor on $name (#725 AC-R1)', (course) => {
     const a = sceneOf(route, 'medium')!;
     const b = toEngineRoute({ ...route }, null, 'medium')!;
     expect(a.densityFloor).toEqual(b.densityFloor);
-  });
+    // The second layout is built afresh, as costly as the first tier's above:
+    // 5.7 s under CI contention on Loch Ness (1 Jan 2027).
+  }, 15_000);
 });

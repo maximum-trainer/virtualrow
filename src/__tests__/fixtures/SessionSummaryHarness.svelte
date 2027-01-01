@@ -67,6 +67,13 @@
     subscribeSaveFailures?: typeof onSaveFailure;
     retrySave?: typeof saveCompletedSession;
     reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
+    /** #1762 — stubbed activity-fields write, rowing FTP service and max HR. */
+    activityFields?: Pick<import('../../lib/adapters/intervalsIcuActivityFieldsService').IntervalsIcuActivityFieldsService, 'writeEstimates'>;
+    rowingFtp?: Pick<import('../../lib/adapters/intervalsIcuRowingFtpService').IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
+    maxHr?: number | null;
+    estimatesReady?: () => Promise<void>;
+    /** #1761 — stubbed VO2max. */
+    vo2maxFor?: (session: WorkoutSession) => Promise<import('../../lib/domain/rowVo2max').RowVo2max>;
   }
 
   let {
@@ -95,6 +102,11 @@
     subscribeSaveFailures,
     retrySave,
     reportCrash,
+    activityFields,
+    rowingFtp,
+    maxHr = null,
+    estimatesReady,
+    vo2maxFor,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -137,4 +149,9 @@
   subscribeSaveFailures={subscribeSaveFailures}
   retrySave={retrySave}
   reportCrash={reportCrash}
+  {...activityFields ? { activityFields } : {}}
+  {...rowingFtp ? { rowingFtp } : {}}
+  {maxHr}
+  {...estimatesReady ? { estimatesReady } : {}}
+  {...vo2maxFor ? { vo2maxFor } : {}}
 />
