@@ -1,6 +1,6 @@
 /**
  * #1627 FR1/FR4 (D2) — the athlete's devices, remembered in this browser:
- * the rowing machine type and whether they row with a heart-rate strap. The
+ * the rowing machine kind last detected (#1738) and whether they row with a heart-rate strap. The
  * profile's Devices section and the pre-row pop-up both write it; the session
  * store reads the machine type on load instead of always starting on PM5.
  */

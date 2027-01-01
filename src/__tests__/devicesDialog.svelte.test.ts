@@ -20,6 +20,8 @@ const { pm5, ftms, hr } = vi.hoisted(() => {
       },
       connect: vi.fn(async () => true),
       connectKnown: vi.fn(async () => false),
+      connectDevice: vi.fn(async () => true),
+      getDeviceName: vi.fn((): string | null => null),
       disconnect: vi.fn(async () => {}),
       readDragFactor: vi.fn(async () => null),
       getSamples: () => [],
@@ -32,7 +34,10 @@ vi.mock('../lib/adapters/bluetoothService', () => ({ bluetoothService: pm5 }));
 vi.mock('../lib/adapters/ftmsBluetoothService', () => ({ ftmsBluetoothService: ftms }));
 vi.mock('../lib/adapters/heartRateBluetoothService', () => ({ heartRateBluetoothService: hr }));
 
+import { Effect } from 'effect';
 import DevicesDialog from '../lib/ui/DevicesDialog.svelte';
+import RowerConnect from '../lib/ui/RowerConnect.svelte';
+import { RowerConnectError } from '../lib/adapters/rowerConnector';
 import DeviceStatusChip from '../lib/ui/DeviceStatusChip.svelte';
 import DeviceSetup from '../lib/ui/DeviceSetup.svelte';
 import { SessionStore, type SessionStoreDeps } from '../lib/ui/sessionStore.svelte';
@@ -79,12 +84,12 @@ describe('DevicesDialog', () => {
     stopSession = $effect.root(() => session.init());
   }
 
-  it('Scenario: Rower not connected — shows PM5 and HR only, Start row disabled until the PM5 connects', async () => {
+  it('Scenario: Rower not connected — one "Connect rowing machine" card and HR, Start row disabled until it connects', async () => {
     const prefs = new DevicePreferencesStore();
     prefs.setRowerType('pm5');
     setup('pm5');
     const onStart = vi.fn();
-    const { getByTestId, queryByTestId, container } = render(DevicesDialog, {
+    const { getByTestId, getByRole, queryByTestId, container } = render(DevicesDialog, {
       prefs,
       session,
       mode: 'start',
@@ -92,17 +97,22 @@ describe('DevicesDialog', () => {
       onStart,
     });
     const names = Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent);
-    expect(names).toEqual(['Concept2 PM5', 'Heart Rate Monitor']);
-    // The athlete chose a machine on the profile: no full type strip here,
-    // only the compact PM5 / FTMS toggle in the machine's card.
+    expect(names).toEqual(['Rowing machine', 'Heart Rate Monitor']);
+    // #1738 FR1 — no type strip, no PM5 / FTMS toggle: one button.
     expect(container.querySelector('.device-selector-tabs')).toBeNull();
-    expect(queryByTestId('rower-type-toggle')).not.toBeNull();
+    expect(queryByTestId('rower-type-toggle')).toBeNull();
+    expect(queryByTestId('device-type-pm5')).toBeNull();
+    expect(getByRole('button', { name: 'Connect rowing machine' })).toBeTruthy();
+    expect(getByTestId('rower-connect-hint').textContent).toBe('Works with Concept2 PM5, SmartRow and FTMS rowers.');
     const start = getByTestId('devices-dialog-start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
 
     pm5.emit('connected', { deviceName: 'PM5 430' });
     flushSync();
     await tick();
+    // FR5 — once connected, the detected machine's own panel says what it is.
+    expect(Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent)).toContain('Concept2 PM5');
+    expect(queryByTestId('rower-connect')).toBeNull();
     expect(start.disabled).toBe(false);
     await fireEvent.click(start);
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -131,61 +141,25 @@ describe('DevicesDialog', () => {
     setup('pm5');
     const { container, queryByTestId } = render(DevicesDialog, { prefs, session, mode: 'start', onClose: vi.fn() });
     const names = Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent);
-    expect(names).toEqual(['Concept2 PM5']);
+    expect(names).toEqual(['Rowing machine']);
     expect(queryByTestId('devices-dialog-row-without-hr')).toBeNull();
   });
 
-  it('Scenario: Guest — no stored preference, the pop-up offers PM5 or FTMS and Connect', async () => {
+  it('Scenario: Guest — no stored preference, the pop-up shows the one button straight away (D4)', () => {
     const prefs = new DevicePreferencesStore();
     setup('pm5');
-    const { getByTestId, getByRole } = render(DevicesDialog, { prefs, session, mode: 'start', onClose: vi.fn() });
-    expect(getByTestId('device-type-pm5')).toBeTruthy();
-    await fireEvent.click(getByTestId('device-type-ftms'));
-    expect(session.activeRowerType).toBe('ftms');
-    expect(prefs.prefs).toMatchObject({ rowerType: 'ftms', chosen: true });
-    expect(getByRole('button', { name: 'Connect FTMS Rower' })).toBeTruthy();
-    // The choice stays while the pop-up is open, so a wrong pick can be undone.
-    await fireEvent.click(getByTestId('device-type-pm5'));
-    expect(session.activeRowerType).toBe('pm5');
+    const { getByRole, queryByTestId } = render(DevicesDialog, { prefs, session, mode: 'start', onClose: vi.fn() });
+    expect(queryByTestId('device-type-pm5')).toBeNull();
+    expect(getByRole('button', { name: 'Connect rowing machine' })).toBeTruthy();
   });
 
-  it('a remembered machine can be switched between PM5 and FTMS in the pop-up', async () => {
+  it('a SmartRow resetting its counters keeps its own panel', () => {
     const prefs = new DevicePreferencesStore();
-    prefs.setRowerType('ftms');
-    setup('ftms');
-    const { getByTestId, getByRole, container } = render(DevicesDialog, {
-      prefs,
-      session,
-      mode: 'start',
-      onClose: vi.fn(),
-    });
-    const toggle = getByTestId('rower-type-toggle');
-    // The toggle sits in the machine card's own header row, so the pop-up grows no taller.
-    expect(toggle.closest('.device-header')).not.toBeNull();
-    expect(Array.from(toggle.querySelectorAll('[role="radio"]')).map((b) => b.textContent?.trim())).toEqual([
-      'PM5',
-      'FTMS',
-    ]);
-    expect(getByTestId('device-type-ftms').getAttribute('aria-checked')).toBe('true');
-
-    await fireEvent.click(getByTestId('device-type-pm5'));
-    expect(session.activeRowerType).toBe('pm5');
-    expect(prefs.prefs).toMatchObject({ rowerType: 'pm5', chosen: true });
-    expect(getByRole('button', { name: 'Connect PM5' })).toBeTruthy();
-    expect(Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent)).toContain('Concept2 PM5');
-
-    await fireEvent.click(getByTestId('device-type-ftms'));
-    expect(session.activeRowerType).toBe('ftms');
-    expect(getByRole('button', { name: 'Connect FTMS Rower' })).toBeTruthy();
-  });
-
-  it('the PM5 / FTMS toggle locks while a row is under way', () => {
-    const prefs = new DevicePreferencesStore();
-    prefs.setRowerType('pm5');
-    setup('pm5');
-    session.sessionActive = true;
-    const { getByTestId } = render(DevicesDialog, { prefs, session, mode: 'manage', onClose: vi.fn() });
-    expect((getByTestId('device-type-ftms') as HTMLButtonElement).disabled).toBe(true);
+    prefs.setRowerType('smartrow');
+    setup('smartrow');
+    session.smartRow = { ...session.smartRow, status: 'resetting' };
+    const { queryByTestId } = render(DevicesDialog, { prefs, session, mode: 'manage', onClose: vi.fn() });
+    expect(queryByTestId('rower-connect')).toBeNull();
   });
 
   it('FR5 — asks for the remembered devices again without the picker on opening', () => {
@@ -231,19 +205,16 @@ describe('DevicesDialog', () => {
 describe('DeviceSetup (profile)', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('Scenario: athlete chooses FTMS and a heart-rate monitor, then reloads', async () => {
+  it('Scenario: the profile asks about a heart-rate strap but not the machine type (#1738 D3)', async () => {
     const prefs = new DevicePreferencesStore();
     const session = makeSession('pm5');
-    const { getByTestId } = render(DeviceSetup, { prefs, session, variant: 'profile' });
-    await fireEvent.click(getByTestId('device-type-ftms'));
+    const { getByTestId, queryByTestId, getByRole } = render(DeviceSetup, { prefs, session, variant: 'profile' });
+    expect(queryByTestId('device-type-ftms')).toBeNull();
+    expect(getByRole('button', { name: 'Connect rowing machine' })).toBeTruthy();
     const usesHr = getByTestId('device-uses-hr').querySelector('input') as HTMLInputElement;
     expect(usesHr.checked).toBe(true);
     await fireEvent.click(usesHr);
-    await fireEvent.click(usesHr);
-    expect(session.activeRowerType).toBe('ftms');
-    // A reload: fresh stores read what was saved.
-    expect(new DevicePreferencesStore().prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true });
-    expect(makeSession(new DevicePreferencesStore().prefs.rowerType).activeRowerType).toBe('ftms');
+    expect(new DevicePreferencesStore().prefs.usesHr).toBe(false);
   });
 
   it('hides the heart-rate panel when the athlete rows without a strap', async () => {
@@ -251,8 +222,80 @@ describe('DeviceSetup (profile)', () => {
     const { getByTestId, container } = render(DeviceSetup, { prefs, session: makeSession(), variant: 'profile' });
     await fireEvent.click(getByTestId('device-uses-hr').querySelector('input')!);
     const names = Array.from(container.querySelectorAll('.device-name')).map((n) => n.textContent);
-    expect(names).toEqual(['Concept2 PM5']);
+    expect(names).toEqual(['Rowing machine']);
     expect(prefs.prefs.usesHr).toBe(false);
+  });
+
+  it('FR3/FR6/FR8 — the one button detects an FTMS rower, saves the kind and the session follows it after a reload', async () => {
+    const prefs = new DevicePreferencesStore();
+    const session = makeSession('pm5');
+    const device = {
+      name: 'WaterRower S4',
+      gatt: {
+        connected: false,
+        connect: () =>
+          Promise.resolve({
+            getPrimaryServices: () => Promise.resolve([{ uuid: '00001826-0000-1000-8000-00805f9b34fb' }]),
+          }),
+        disconnect: vi.fn(),
+      },
+    };
+    vi.stubGlobal('navigator', { ...navigator, bluetooth: { requestDevice: vi.fn(async () => device) } });
+    try {
+      const { getByRole } = render(DeviceSetup, { prefs, session, variant: 'popup' });
+      await fireEvent.click(getByRole('button', { name: 'Connect rowing machine' }));
+      await vi.waitFor(() => expect(ftms.connectDevice).toHaveBeenCalledWith(device));
+      expect(pm5.connectDevice).not.toHaveBeenCalled();
+      expect(session.activeRowerType).toBe('ftms');
+      expect(new DevicePreferencesStore().prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true });
+      expect(makeSession(new DevicePreferencesStore().prefs.rowerType).activeRowerType).toBe('ftms');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+// #1738 — the one "Connect rowing machine" card.
+describe('RowerConnect', () => {
+  it('Scenario: connecting reports the detected kind and shows "Connecting..." meanwhile', async () => {
+    const onDetected = vi.fn();
+    let finish: (() => void) | undefined;
+    const connect = vi.fn((detected: (k: RowerType) => void) =>
+      Effect.async<RowerType, RowerConnectError>((resume) => {
+        detected('ftms');
+        finish = () => resume(Effect.succeed('ftms'));
+      }),
+    );
+    const { getByTestId } = render(RowerConnect, { onDetected, connect });
+    const button = getByTestId('connect-rower') as HTMLButtonElement;
+    await fireEvent.click(button);
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(onDetected).toHaveBeenCalledWith('ftms');
+    expect(button.textContent?.trim()).toBe('Connecting...');
+    expect(button.disabled).toBe(true);
+    finish?.();
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+  });
+
+  it('FR7 — an unsupported device shows the message; a closed chooser shows nothing', async () => {
+    const fail = (reason: 'unsupported' | 'cancelled', message: string) => () =>
+      Effect.fail(new RowerConnectError({ reason, message }));
+    const unsupported = render(RowerConnect, { onDetected: vi.fn(), connect: fail('unsupported', "This device isn't a supported rowing machine.") });
+    await fireEvent.click(unsupported.getByTestId('connect-rower'));
+    await vi.waitFor(() =>
+      expect(unsupported.getByTestId('rower-connect-error').textContent).toMatch(/isn't a supported rowing machine/),
+    );
+    unsupported.unmount();
+
+    const cancelled = render(RowerConnect, { onDetected: vi.fn(), connect: fail('cancelled', 'No rowing machine selected.') });
+    await fireEvent.click(cancelled.getByTestId('connect-rower'));
+    await vi.waitFor(() => expect((cancelled.getByTestId('connect-rower') as HTMLButtonElement).disabled).toBe(false));
+    expect(cancelled.queryByTestId('rower-connect-error')).toBeNull();
+  });
+
+  it('is locked while a row is under way', () => {
+    const { getByTestId } = render(RowerConnect, { onDetected: vi.fn(), disabled: true, connect: vi.fn() });
+    expect((getByTestId('connect-rower') as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

@@ -56,7 +56,7 @@ export interface SessionStoreDeps {
   audioService: Pick<typeof audioService, 'getVolume' | 'setVolume' | 'enable' | 'disable'>;
   pm5Simulator: Pick<typeof pm5Simulator, 'updateSettings' | 'start' | 'isRunning'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'start' | 'isRunning'>;
-  /** #1627 FR4 — the machine type remembered on the profile (D2: this browser). */
+  /** #1627 FR4 / #1738 — the machine kind last detected by the one rower button (D2: this browser). */
   loadRowerType: () => RowerType;
 }
 
@@ -153,11 +153,19 @@ export class SessionStore {
   // Guards a double-start from rapid clicks or a re-entrant call.
   #starting = false;
 
-  readonly activeRowerLabel = $derived(({ pm5: 'PM5', ftms: 'FTMS', smartrow: 'SmartRow' })[this.activeRowerType]);
   readonly selectedRowerConnected = $derived(
     this.activeRowerType === 'smartrow'
       ? this.smartRow.status === 'connected'
       : this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected,
+  );
+  /**
+   * The chip's name for the machine. #1738 — the kind is detected when a
+   * machine connects, so until then it is just the rowing machine.
+   */
+  readonly activeRowerLabel = $derived(
+    this.selectedRowerConnected
+      ? ({ pm5: 'PM5', ftms: 'FTMS', smartrow: 'SmartRow' })[this.activeRowerType]
+      : 'Rowing machine',
   );
   /** #1522 (UX-14) FR1 — the rower on the panel is the demo's, not a real machine. */
   rowerSimulated = $state(false);

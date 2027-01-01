@@ -1,8 +1,9 @@
 // #1627 — which devices the athlete rows with, and whether Start can go
 // straight onto the water.
 //
-// The athlete sets their rowing machine type and whether they use a heart-rate
-// strap once, on the profile (FR1). The choice lives in this browser only
+// The athlete says whether they use a heart-rate strap once, on the profile
+// (FR1). #1738 — the rowing machine type is no longer asked for: the one
+// "Connect rowing machine" button detects it and saves it here. The choice lives in this browser only
 // (D2: Bluetooth pairing is per browser anyway). Start skips the devices
 // pop-up only when every device the athlete uses is connected (FR2); heart
 // rate stays optional (#1509), so the pop-up offers "Row without HR".
