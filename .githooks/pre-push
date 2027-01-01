@@ -55,6 +55,10 @@ echo "── small-functions ratchet"
 node scripts/function-length-ratchet.mjs
 
 echo ""
+echo "── module dependency rule (#1764)"
+node scripts/dependency-rule.mjs
+
+echo ""
 echo "── build"
 npm run build
 
