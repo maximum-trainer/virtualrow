@@ -163,6 +163,8 @@
     rowingFtp?: Pick<IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
     /** #1762 — the rower's max heart rate for the easy-effort check. */
     maxHr?: number | null;
+    /** #1761 — resolves once any async estimate input (VO2max's weight) is in, before the upload reads `estimates`. */
+    estimatesReady?: () => Promise<void>;
   }
 
   let {
@@ -198,6 +200,7 @@
     activityFields = intervalsIcuActivityFieldsService,
     rowingFtp,
     maxHr = heartRateProfileStore.get().maxHr,
+    estimatesReady = () => Promise.resolve(),
   }: Props = $props();
 
   /** Where the save has got to. */
@@ -269,6 +272,7 @@
     // Rebuilt from the session on every attempt, so a retry after a network
     // failure can never resend a partial body (AC3.6).
     const bytes = await encode(session);
+    await estimatesReady();
     const outcome = await runEither(
       intervalsIcuActivityService.uploadActivity(session, bytes, authService, estimates),
     );
