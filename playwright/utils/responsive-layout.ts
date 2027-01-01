@@ -23,6 +23,8 @@ export const LAYOUT_SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
   { width: 844, height: 390 },
+  // The emulated iPhone 14 on its side (mobile-parity): the narrowest landscape card.
+  { width: 750, height: 340 },
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
   { width: 2560, height: 1080 },

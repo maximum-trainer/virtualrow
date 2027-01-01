@@ -105,6 +105,6 @@
     "default:presence-live-dev.spec.ts": 5,
     "default:dialog-visibility.spec.ts": 60,
     "default:training-plans.spec.ts": 90,
-    "default:responsive-layout.spec.ts": 240
+    "default:responsive-layout.spec.ts": 270
   }
 }
