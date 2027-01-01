@@ -72,6 +72,8 @@
     rowingFtp?: Pick<import('../../lib/adapters/intervalsIcuRowingFtpService').IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
     maxHr?: number | null;
     estimatesReady?: () => Promise<void>;
+    /** #1761 — stubbed VO2max. */
+    vo2maxFor?: (session: WorkoutSession) => Promise<import('../../lib/domain/rowVo2max').RowVo2max>;
   }
 
   let {
@@ -104,6 +106,7 @@
     rowingFtp,
     maxHr = null,
     estimatesReady,
+    vo2maxFor,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -150,4 +153,5 @@
   {...rowingFtp ? { rowingFtp } : {}}
   {maxHr}
   {...estimatesReady ? { estimatesReady } : {}}
+  {...vo2maxFor ? { vo2maxFor } : {}}
 />

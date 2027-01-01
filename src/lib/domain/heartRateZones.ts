@@ -16,14 +16,36 @@ export interface HeartRateZones {
   readonly source: ZoneSource;
 }
 
+export type BodySex = 'M' | 'F';
+export type TrainingLevel = 'high' | 'low';
+
 export interface HeartRateProfile {
   /** The max heart rate the rower set, or null. */
   readonly maxHr: number | null;
   /** The rowing zones last read from intervals.icu, or null. */
   readonly zones: readonly number[] | null;
+  // #1761 D3 — the body inputs the VO2max estimate needs ride the same sealed,
+  // synced profile (no new storage or D1 column). Optional so older copies parse.
+  /** Body weight the rower set, kg; intervals.icu's latest weight wins when known. */
+  readonly weightKg?: number | null;
+  readonly sex?: BodySex | null;
+  /** Concept2's "highly trained" or not; defaults to low. */
+  readonly trainingLevel?: TrainingLevel;
 }
 
-export const EMPTY_HEART_RATE_PROFILE: HeartRateProfile = { maxHr: null, zones: null };
+export const EMPTY_HEART_RATE_PROFILE: HeartRateProfile = {
+  maxHr: null,
+  zones: null,
+  weightKg: null,
+  sex: null,
+  trainingLevel: 'low',
+};
+
+/** A body weight the field accepts, kg (the rankings form's range). */
+export const WEIGHT_KG_RANGE = { min: 25, max: 250 } as const;
+
+export const isValidWeightKg = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isFinite(n) && n >= WEIGHT_KG_RANGE.min && n <= WEIGHT_KG_RANGE.max;
 
 /** A max heart rate the field accepts. */
 export const MAX_HR_RANGE = { min: 120, max: 230 } as const;
@@ -105,8 +127,14 @@ export const parseHeartRateProfile = (value: unknown): HeartRateProfile => {
   if (typeof value !== 'object' || value === null) return EMPTY_HEART_RATE_PROFILE;
   const maxHr: unknown = 'maxHr' in value ? value.maxHr : null;
   const zones: unknown = 'zones' in value ? value.zones : null;
+  const weightKg: unknown = 'weightKg' in value ? value.weightKg : null;
+  const sex: unknown = 'sex' in value ? value.sex : null;
+  const trainingLevel: unknown = 'trainingLevel' in value ? value.trainingLevel : null;
   return {
     maxHr: isValidMaxHr(maxHr) ? maxHr : null,
     zones: isValidZones(zones) ? [...zones] : null,
+    weightKg: isValidWeightKg(weightKg) ? Math.round(weightKg * 10) / 10 : null,
+    sex: sex === 'M' || sex === 'F' ? sex : null,
+    trainingLevel: trainingLevel === 'high' ? 'high' : 'low',
   };
 };

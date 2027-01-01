@@ -35,7 +35,7 @@ describe('refreshRowingZones (#1610 D1)', () => {
     const store = new HeartRateProfileStore();
     store.set({ maxHr: 190, zones: [120, 140, 155, 170, 200] });
     await refreshRowingZones('i42', { service: answering(null), auth, store });
-    expect(store.get()).toEqual({ maxHr: 190, zones: null });
+    expect(store.get()).toMatchObject({ maxHr: 190, zones: null });
   });
 
   it('keeps the last zones when intervals.icu cannot be reached', async () => {
