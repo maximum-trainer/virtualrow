@@ -54,7 +54,6 @@
   import RouteOfTheWeekPost from './RouteOfTheWeekPost.svelte';
   import FtpSummary from './FtpSummary.svelte';
   import { estimateSessionFtp } from '../domain/ftpEstimate';
-  import { activityFieldMap } from '../domain/activityEstimates';
   import { heartRateProfileStore } from '../adapters/heartRateProfileStore';
   import {
     intervalsIcuActivityFieldsService,
@@ -158,7 +157,7 @@
      */
     reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
     /** #1762 FR5 — writes the estimates' custom fields after the upload. Tests pass a stub. */
-    activityFields?: Pick<IntervalsIcuActivityFieldsService, 'writeFields'>;
+    activityFields?: Pick<IntervalsIcuActivityFieldsService, 'writeEstimates'>;
     /** #1762 FR7 — reads and saves the rowing FTP. Tests pass a stub. */
     rowingFtp?: Pick<IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
     /** #1762 — the rower's max heart rate for the easy-effort check. */
@@ -252,10 +251,9 @@
   const ftpResult = $derived(estimateSessionFtp(session, maxHr));
   const estimates = $derived(summaryEstimates({ ftp: ftpResult }));
 
-  /** #1762 FR5 — one PUT of every estimate's field; a failure never touches the upload. */
+  /** #1762 FR5 — define any missing fields, then one PUT of every value; a failure never touches the upload. */
   function writeEstimateFields(activityId: string): void {
-    const fields = activityFieldMap(estimates);
-    void runEither(activityFields.writeFields(activityId, fields, authService)).then((outcome) => {
+    void runEither(activityFields.writeEstimates(activityId, estimates, authService)).then((outcome) => {
       if (Either.isLeft(outcome)) console.warn('[estimates] intervals.icu fields not written:', outcome.left.message);
     });
   }

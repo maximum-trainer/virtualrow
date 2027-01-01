@@ -50,7 +50,7 @@ const uploaded = () =>
   );
 
 const fields = (outcome: Effect.Effect<ActivityFieldsWritten, ActivityFieldsError> = Effect.succeed('written')) => ({
-  writeFields: vi.fn((..._args: unknown[]) => outcome),
+  writeEstimates: vi.fn((..._args: unknown[]) => outcome),
 });
 
 const rowingFtp = () => ({
@@ -64,10 +64,10 @@ describe('SessionSummary FTP estimate (#1762)', () => {
     const activityFields = fields();
     render(Harness, { session: session(), onDone: vi.fn(), uploadActivity, activityFields, rowingFtp: rowingFtp() });
     expect(screen.getByTestId('session-summary-ftp').textContent).toMatch(/228\s*W/);
-    await waitFor(() => expect(activityFields.writeFields).toHaveBeenCalled());
+    await waitFor(() => expect(activityFields.writeEstimates).toHaveBeenCalled());
     const estimates = uploadActivity.mock.calls[0]![3];
     expect(estimates).toEqual([expect.objectContaining({ field: 'VirtualRowFTP', value: 228 })]);
-    expect(activityFields.writeFields).toHaveBeenCalledWith('i77', { VirtualRowFTP: 228 }, expect.anything());
+    expect(activityFields.writeEstimates).toHaveBeenCalledWith('i77', estimates, expect.anything());
     expect(await screen.findByTestId('session-summary-ftp-prompt')).toBeTruthy();
   });
 
