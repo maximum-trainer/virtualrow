@@ -27,6 +27,8 @@ import {
   type RaceCourse,
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
+import { faceTest } from '../../scenery/cliffs';
+import { isShownHill, onTerrain, standingHeight } from '../../scenery/terrainStanding';
 import { pushAshore } from '../../scenery/pushAshore';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
 import type { Crossing } from '../../utils/bridgeCrossings';
@@ -34,6 +36,9 @@ import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
+import { drawnWaterAt, drawnWaterWith } from '../../scenery/spanLanding';
+import { landRouteGroups, routeSpanLanding } from './routeSpanLanding';
+import { sampledCentreline } from '../../scenery/everyLegClearance';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { TREE_SPECIES_MODELS } from '../../scene/sceneryAssets';
 
@@ -42,6 +47,8 @@ const KIT_TREE_MODEL_IDS: ReadonlySet<string> = new Set(Object.values(TREE_SPECI
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { SILHOUETTE_STRENGTH, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
+import { CLIFF_ROCK_MODELS } from '../../scenery/cliffs';
+import { ROCK_PAINT } from '../../scenery/rockSurface';
 import type { TelemetryHandles } from './telemetry';
 import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
 import type { CourseRamps } from './courseRamps';
@@ -258,8 +265,19 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   let rejectedOnWater = input.rejectedOnWater;
   let rejectedOnRamps = 0;
   const ramps = input.ramps;
+  const terrain = isSceneryRoute(opts.route) ? opts.route.terrain : undefined;
   const onRamps = (x: number, z: number, margin = 0): boolean => ramps?.footprint.contains(x, z, margin) ?? false;
-  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+  // Every bridge with land at both ends, against the water this scene built
+  // on every leg: the course's spans (`drawnWater`) and the route's own
+  // bridge GLBs alike, exactly as `planCourseRamps` lands them.
+  const drawnWater = waterEdgesForProgress
+    ? drawnWaterWith(drawnWaterAt(sampledCentreline(routeCurve), waterEdgesForProgress), rejectOnWater)
+    : undefined;
+  const curvePoints = isSceneryRoute(opts.route) ? opts.route.curvePoints ?? [] : [];
+  const sceneryGlbList = landRouteGroups(
+    isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [],
+    drawnWater && curvePoints.length > 1 ? routeSpanLanding(curvePoints, routeCurve, drawnWater) : null,
+  );
   const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry, input.venueFacing === true);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
@@ -270,6 +288,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       return side === 'left' ? edges.left : edges.right;
     },
     routeId: opts.routeId ?? null,
+    // Every bridge with land at both ends, against the water of every leg.
+    ...(drawnWater ? { drawnWater } : {}),
     // RR-14 — no moored launch on a regatta's start lanes.
     extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
     ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
@@ -304,7 +324,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       inWater: (x, z) => rejectOnWater.contains(x, z),
     });
   };
+  const inFace = terrain?.cliffs?.length ? faceTest(terrain.cliffs) : null;
   for (const place of furniture) {
+    // `terrain-heightmap` — no model of a hill in front of the hill itself.
+    if (terrain && isShownHill(place.id, place.position[0], place.position[2], terrain)) continue;
     // #742 FR3 — bank furniture on another leg's water is not placed.
     // Spans and buoys belong on the water.
     if (place.kind === 'furniture' && rejectOnWater.contains(place.position[0], place.position[2])) {
@@ -321,6 +344,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       rejectedOnRamps += 1;
       continue;
     }
+    // `terrain-cliffs` — nor in a rock face.
+    if (place.kind === 'furniture' && inFace?.(place.position[0], place.position[2], (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1))) continue;
     const footprint = place.kind === 'furniture' && place.id.startsWith('r-') ? SCENERY_FOOTPRINTS[place.id] : undefined;
     if (footprint) {
       const k = place.scale ?? 1;
@@ -328,6 +353,11 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         x: place.position[0], z: place.position[2], rotationY: place.rotationY,
         minX: footprint.minX * k, maxX: footprint.maxX * k, minZ: footprint.minZ * k, maxZ: footprint.maxZ * k,
       });
+    }
+    const onLand = terrain !== undefined && place.placement === 'bank' && onTerrain(terrain, place.position[0], place.position[2]);
+    if (onLand) {
+      const radius = (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1);
+      place.position[1] = standingHeight(terrain, place.position[0], place.position[2], radius);
     }
     const trs = mat4();
     const rot = mat4();
@@ -471,6 +501,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       const sy = inst.scaleY ?? inst.scale;
       const sz = inst.scaleXZ ? inst.scaleXZ[1] : inst.scale;
       rot[0]! *= sx; rot[1]! *= sx; rot[2]! *= sx;
+      // `terrain-cliffs` — a rock face slants along its own x, so its edge meets its neighbour's.
+      if (inst.climb) rot[1]! += inst.climb * sx;
       rot[4]! *= sy; rot[5]! *= sy; rot[6]! *= sy;
       rot[8]! *= sz; rot[9]! *= sz; rot[10]! *= sz;
       mat4Identity(t);
@@ -558,6 +590,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // authored colour. Keyed off the instance's footprint centre so the
     // same building wears the same colour on every ride (NFR3-stable).
     // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
+    // `terrain-cliffs` — the shader's rock surface (`rockSurface.ts`).
+    if (CLIFF_ROCK_MODELS.has(id)) return mats.map((model) => ({ model, paint: [0, 0, 0, ROCK_PAINT] as const }));
     if (id.startsWith('d-osm-')) {
       return mats.map((model) => {
         const code = materialCodes.get(model) ?? 0;

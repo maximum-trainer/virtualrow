@@ -152,6 +152,10 @@ export interface ActivitySample {
   averageDriveForce?: number | undefined;
   workPerStroke?: number | undefined;
   strokeCount?: number | undefined;
+  /** #1714 FR6 — cumulative kcal (FIT record `calories`). */
+  calories?: number | undefined;
+  /** #1714 FR6 — FTMS resistance level (FIT record `resistance`). */
+  resistanceLevel?: number | undefined;
 }
 
 // Workout session data
@@ -239,6 +243,16 @@ export interface WorkoutSession {
    * the summary frame arrived.
    */
   dragFactor?: number;
+  /** #1714 FR5 — one record per stroke, for the FIT file's stroke records and the Logbook. */
+  strokes?: import('../domain/strokeStream').StrokeRecord[];
+  /** #1714 FR4 — the PM5's own split/interval records (0x0037 + 0x0038), in order. */
+  deviceSplits?: import('../domain/deviceRecords').DeviceSplit[];
+  /** #1714 FR4 — the PM5's end-of-workout summary (0x0039 + 0x003A + 0x003C). */
+  deviceSummary?: import('../domain/deviceRecords').DeviceSummary;
+  /** #1714 FR3 — a strap's RR intervals across the row. */
+  rrIntervals?: import('../domain/deviceRecords').RrInterval[];
+  /** #1714 FR10 — the rower and strap that recorded the row. */
+  devices?: import('../domain/deviceRecords').ConnectedDevice[];
   /**
    * #1181 FR4 — what the row's scenery was built from: `bundle` (the
    * course's pre-baked bundle), `osm` / `osm-no-elevation` (asked live) or
@@ -338,6 +352,12 @@ export interface WorkoutStreams {
   workoutProgress?: WorkoutProgress;
   /** #1137 FR5 — the row's per-stroke force curves (PM5 only). */
   forceCurves?: ForceCurveStroke[];
+  /** #1714 — the per-stroke records, PM5 split records and summary, RR intervals and devices. */
+  strokes?: WorkoutSession['strokes'];
+  deviceSplits?: WorkoutSession['deviceSplits'];
+  deviceSummary?: WorkoutSession['deviceSummary'];
+  rrIntervals?: WorkoutSession['rrIntervals'];
+  devices?: WorkoutSession['devices'];
 }
 
 // Individual split data (500m segments typical for rowing)
@@ -423,12 +443,80 @@ export interface PM5Data {
    * read.
    */
   forceCurveAxis?: 'distance' | 'time';
+  // ── #1714 FR1 — the rest of what a PM5 sends ──────────────────────────
+  /** 0x0031: OBJ_WORKOUTTYPE_T (0 just row, 1 just row with splits, … 8 variable interval). */
+  workoutType?: number;
+  /** 0x0031: OBJ_INTERVALTYPE_T of the current interval (2 = rest). */
+  intervalType?: number;
+  /** 0x0031: OBJ_WORKOUTSTATE_T (3 = interval rest, 10/11 workout end). */
+  workoutState?: number;
+  /** 0x0031: 0 inactive, 1 active. */
+  rowingState?: number;
+  /** 0x0031: OBJ_STROKESTATE_T (2 drive, 4 recovery, …). */
+  strokeState?: number;
+  /** 0x0031: metres of the finished intervals before this one. */
+  totalWorkDistance?: number;
+  /** 0x0031: the interval's target (seconds for a time piece, else metres or calories). */
+  workoutDuration?: number;
+  /** 0x0031: 0 time, 0x40 calories, 0x80 distance, 0xC0 watts. */
+  workoutDurationType?: number;
+  /** 0x0031: the drag factor as the PM5 measures it now, stroke by stroke (0 before the first). */
+  strokeDragFactor?: number;
+  /** 0x0032: boat speed, m/s. */
+  speed?: number;
+  /** 0x0032: metres rowed in the current rest. */
+  restDistance?: number;
+  /** 0x0032: rest seconds left (counts down). */
+  restTime?: number;
+  /** 0x0032 / 0x0038 / 0x003C: 0 RowErg, 64 BikeErg, 128 SkiErg… */
+  ergMachineType?: number;
+  /** 0x0033: the PM5's split/interval counter. */
+  intervalCount?: number;
+  /** 0x0033: split/interval average calorie rate, kcal/h. */
+  splitAvgCalories?: number;
+  /** 0x0033: the last split's time, seconds. */
+  lastSplitTime?: number;
+  /** 0x0033: the last split's distance, metres (0 on a distance split). */
+  lastSplitDistance?: number;
+  /** 0x0036: the stroke's calorie rate, kcal/h. */
+  strokeCaloricBurnRate?: number;
+  /** 0x0036: projected time to finish, seconds. */
+  projectedWorkTime?: number;
+  /** 0x0036: projected metres at the end of the piece. */
+  projectedWorkDistance?: number;
+  /** 0x0037 / 0x0038: the latest half split record; WorkoutService merges them. */
+  deviceSplit?: import('../domain/deviceRecords').DeviceSplitPart;
+  /** 0x0039 / 0x003A / 0x003C: the latest end-of-workout fields. */
+  deviceSummary?: import('../domain/deviceRecords').DeviceSummary;
+  // ── #1714 FR2 — the rest of what an FTMS rower sends ──────────────────
+  /** FTMS Average Stroke Rate, spm. */
+  averageStrokeRate?: number;
+  /** FTMS Resistance Level (unitless, the machine's own scale). */
+  resistanceLevel?: number;
+  /** FTMS Energy Per Hour, kcal/h. */
+  energyPerHour?: number;
+  /** FTMS Energy Per Minute, kcal/min. */
+  energyPerMinute?: number;
+  /** FTMS Metabolic Equivalent (MET). */
+  metabolicEquivalent?: number;
+  /** FTMS Remaining Time, seconds. */
+  remainingTime?: number;
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic
 export interface HeartRateSample {
   bpm: number;
   timestamp: Date;
+  /**
+   * Seconds on the row's own clock (the record timeline) when the beat
+   * arrived, so it lines up with the records across pauses and rests. Absent
+   * before the rower's first reading and on rows saved before it existed.
+   */
+  t?: number | undefined;
+  /** #1714 FR3 — RR intervals (ms) the strap sent with this beat, when it sends them. */
+  rrIntervals?: number[] | undefined;
+  /** #1714 FR3 — the strap's cumulative energy expended, kJ, when it sends it. */
+  energyExpended?: number | undefined;
 }
 
 // Bluetooth device connection state

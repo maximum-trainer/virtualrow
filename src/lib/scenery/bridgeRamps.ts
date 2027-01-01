@@ -30,6 +30,7 @@ import { bankReliefAt } from '../renderer/plan/bankRelief';
 import { BRIDGE_SPANS } from './bridgeSpans.generated';
 import { spanAxisWorld, type BridgeSpanProfile } from './bridgeSpan';
 import { regionalTreeIds, type TreeClimate } from './treeClimate';
+import { BUILT_IN_FOOTPRINT_LOOKUP, type FootprintLookup } from './sceneryFootprints';
 
 /**
  * `ramp-turf` — the embankment wedge (`c26`) is authored in the kit's
@@ -193,6 +194,8 @@ export interface RampWorld {
   };
   /** True when the point is on any of the course's water. */
   onWater: (x: number, z: number) => boolean;
+  /** `terrain-heightmap` — the drawn ground's height; omitted, the bank's relief and then flat land. */
+  landAt?: ((x: number, z: number) => number) | undefined;
 }
 
 export const rampGradientFor = (carriage: RampCarriage): number => RAMP_GRADIENT[carriage];
@@ -295,9 +298,12 @@ const planEnd = (input: EndPlanInput): RampPlan => {
     halfWidth: number,
     base: number,
   ): RampPlan => {
+    // Topped under the deck slab: flush with the road, its coping fights the
+    // asphalt for depth and flickers through it.
+    const top = H - deck.slab;
     pieces.push({
-      id: RAMP_ABUTMENT_MODEL, role: 'abutment', position: [ax, H, az], rotationY: axisRot,
-      scaleX: ABUTMENT_DEPTH_METRES / PIECE_LENGTH, scaleY: Math.max(0.01, (H - base) / UNIT_HEIGHT),
+      id: RAMP_ABUTMENT_MODEL, role: 'abutment', position: [ax, top, az], rotationY: axisRot,
+      scaleX: ABUTMENT_DEPTH_METRES / PIECE_LENGTH, scaleY: Math.max(0.01, (top - base) / UNIT_HEIGHT),
       scaleZ: (W * 1.02) / PIECE_LENGTH, shear: 0,
     });
     const from = -ABUTMENT_DEPTH_METRES;
@@ -409,6 +415,31 @@ const planEnd = (input: EndPlanInput): RampPlan => {
 };
 
 /**
+ * How wide the bridge is across its span axis, and where its deck's
+ * centreline runs from the model origin (world metres), from the kit
+ * footprint. Null without one: the ramp keeps its kit width.
+ */
+const deckAcross = (
+  span: RampSpan,
+  profile: BridgeSpanProfile,
+  footprints: FootprintLookup,
+): { width: number; lateral: [number, number] } | null => {
+  const fp = footprints(span.id);
+  if (!fp) return null;
+  const c = Math.cos(span.rotationY);
+  const s = Math.sin(span.rotationY);
+  // rotY maps model +X to (cos, -sin) and model +Z to (sin, cos).
+  const [extent, centre, dir]: [number, number, [number, number]] = profile.axis === 'z'
+    ? [fp.extentX, fp.centreX, [c, -s]]
+    : [fp.extentZ, fp.centreZ, [s, c]];
+  if (!(extent > MIN_DECK_METRES)) return null;
+  return {
+    width: extent * span.scale,
+    lateral: [dir[0] * centre * span.scale, dir[1] * centre * span.scale],
+  };
+};
+
+/**
  * #1323 — the approach ramps for every span, two per span (one per bank),
  * fewer where a span has no profile. `spans` defaults to the kit's
  * generated span profiles.
@@ -417,6 +448,7 @@ export const planBridgeRamps = (
   placed: readonly RampSpan[],
   world: RampWorld,
   spans: Readonly<Record<string, BridgeSpanProfile>> = BRIDGE_SPANS,
+  footprints: FootprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
 ): RampPlan[] => {
   const out: RampPlan[] = [];
   for (const span of placed) {
@@ -431,22 +463,26 @@ export const planBridgeRamps = (
     const px = -tz;
     const pz = tx;
     const carriage = span.carriage ?? carriageForModel(span.id);
-    const width = RAMP_DECK_MODEL[carriage].width * Math.min(1.25, Math.max(1, span.scale));
-    const groundAt = (x: number, z: number): number => {
+    // The ramp meets the bridge across its whole width, on the deck's own
+    // centreline: the model's footprint across the span axis, at its scale.
+    const across = deckAcross(span, profile, footprints);
+    const width = across?.width ?? RAMP_DECK_MODEL[carriage].width * Math.min(1.25, Math.max(1, span.scale));
+    const [lx, lz] = across?.lateral ?? [0, 0];
+    const groundAt = world.landAt ?? ((x: number, z: number): number => {
       const lateral = (x - frame.cx) * px + (z - frame.cz) * pz;
       const halfWidth = lateral > 0 ? frame.rightHalfWidth : frame.leftHalfWidth;
       const shore = Math.abs(lateral) - halfWidth;
       if (shore <= 0 || shore > BANK_STRIP_METRES) return 0;
       return bankReliefAt(frame.relief, shore);
-    };
+    });
     const ends: Array<{ along: number; sign: 1 | -1; deck: number }> = [
       { along: profile.start, sign: -1, deck: d0 },
       { along: profile.start + profile.length, sign: 1, deck: d1 },
     ];
     for (const e of ends) {
       const end: [number, number] = [
-        span.position[0] + ax * e.along * span.scale,
-        span.position[2] + az * e.along * span.scale,
+        span.position[0] + ax * e.along * span.scale + lx,
+        span.position[2] + az * e.along * span.scale + lz,
       ];
       const outward: [number, number] = [ax * e.sign, az * e.sign];
       const lateral = (end[0] - frame.cx) * px + (end[1] - frame.cz) * pz;

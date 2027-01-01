@@ -2,12 +2,13 @@
 
 Split out of `scripts/build_scenery.py` (#1141 FR2); statements are verbatim."""
 import cadquery as cq  # noqa: F401
-import sys, os, math, traceback, tempfile, random  # noqa: F401,E401
+import bisect, sys, os, math, traceback, tempfile, random  # noqa: F401,E401
 from pathlib import Path  # noqa: F401
 import numpy as np  # noqa: F401
 import json as _json  # noqa: F401
 import struct as _struct  # noqa: F401
 
+from .config import HQ
 from .palette import (  # noqa: F401
     ALGAE2,
     BENCH_END,
@@ -261,27 +262,23 @@ def f33():
 
 def f37():
     parts=[]
+    # Each end: a side panel that carries the seat, and a post behind the
+    # backrest that carries its slats.
     ends=None
     for xo in (-800,800):
-        e=cq.Workplane("XY").box(50,500,400).translate((xo,0,200))
-        for yo in (-200,200):
-            leg=cq.Workplane("XY").box(50,50,400).translate((xo,yo,200))
-            e=e.union(leg)
+        e=cq.Workplane("XY").box(50,500,420).translate((xo,0,210))
+        e=e.union(cq.Workplane("XY").box(50,40,860).translate((xo,-242.5,430)))
         ends=e if ends is None else ends.union(e)
-    arms=None
-    for xo in (-800,800):
-        a=cq.Workplane("XY").box(50,500,40).translate((xo,0,840))
-        arms=a if arms is None else arms.union(a)
-    parts.append((ends.union(arms), BENCH_END))
+    parts.append((ends, BENCH_END))
     slats=None
     for i in range(5):
         s=cq.Workplane("XY").box(1600,60,25).translate((0,-200+i*100,430))
         slats=s if slats is None else slats.union(s)
     for i in range(4):
-        s=cq.Workplane("XY").box(1600,25,60).translate((0,-250,520+i*100))
+        s=cq.Workplane("XY").box(1600,25,60).translate((0,-210,520+i*100))
         slats=slats.union(s)
     parts.append((slats, BENCH_SLAT))
-    return "f", "1800 x 600 x 900mm", parts
+    return "f", "1650 x 512 x 860mm", parts
 
 # --- Tier F1 bank edges ---
 def f05():  # steel sheet piling 8x0.5x3
@@ -1086,6 +1083,222 @@ if PLANTS_NATURAL:
     f25 = _f25_natural
     f26 = _f26_natural
     f35 = _f35_natural
+
+
+def _rock_noise(seed):
+    """Smooth value noise over a plane, 0 to 1."""
+    rng = random.Random(seed)
+    grid = [[rng.random() for _ in range(64)] for _ in range(64)]
+    def at(x, y):
+        i, j = math.floor(x), math.floor(y)
+        u, v = x - i, y - j
+        u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+        g = lambda a, b: grid[a % 64][b % 64]
+        return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v
+    return at
+
+
+def _triangles(tris):
+    """Triangles as one shape, the way they face kept."""
+    faces = []
+    for a, b, c in tris:
+        a, b, c = (cq.Vector(*p) for p in (a, b, c))
+        if (b - a).cross(c - a).Length < 100:                       # a sliver
+            continue
+        faces.append(cq.Face.makeFromWires(cq.Wire.makePolygon([a, b, c], close=True)))
+    return cq.Workplane().add(cq.Compound.makeCompound(faces))
+
+
+WEAR_MM = 620.0
+
+
+def _rock_wall(cols, risers, seed=55, thick=(1700, 4200), blocks=5200):
+    # The rock on a stretch of cliff 20 m along and 16 high: beds of limestone
+    # tilted along the face, each a slab standing out or back from the next,
+    # broken across by joints, some blocks fallen away. Front is +Y.
+    # It lies on a wall of the terrain that leans back 0.4 m a metre
+    # (`CLIFF_LEAN` in cliffs.ts), whose foot is 2 m behind its front, and is
+    # let into it at both sides and along its edge: there the hill's own rock
+    # and turf show. Copies stand 14 m apart, so the middle of one covers the
+    # sides of the next. All tilt one way, as beds do.
+    width, depth, height = 20000.0, 10000.0, 16000.0
+    w, foot, lean, dip = width / 2, depth / 2 - 2000.0, 0.4, 0.62
+    rng = random.Random(seed)
+    chips, swell = _rock_noise(seed), _rock_noise(seed + 2)
+    of = lambda *key: random.Random(str((seed,) + key)).random()
+    # Where the beds part, by their height at the middle.
+    parts = [-dip * w - 2000.0]
+    while parts[-1] < height + dip * w:
+        parts.append(parts[-1] + rng.uniform(*thick))
+    joints = []
+    for _ in parts:
+        line = [-w - rng.uniform(0, blocks)]
+        while line[-1] < w + blocks:
+            line.append(line[-1] + blocks * rng.uniform(0.4, 1.6))
+        joints.append(line)
+    ease = lambda t: max(0.0, min(1.0, t)) ** 2 * (3 - 2 * max(0.0, min(1.0, t)))
+
+    def crest(x):
+        """Lower at the sides: where a cliff runs out, the wall falls away under them."""
+        return height - 6500 * ease((abs(x) - 4200) / (w - 4200))
+
+    def out(bed, x, z, t):
+        """How far the rock stands out of the wall, `t` of the way up its bed."""
+        line = joints[bed]
+        # Joints cross the beds, so they lean as well.
+        along = x + 0.5 * z - 4000
+        k = max(0, max((i for i, at in enumerate(line) if at <= along), default=0))
+        u = min(1.0, max(0.0, (along - line[k]) / (line[min(k + 1, len(line) - 1)] - line[k] or 1)))
+        y = 1500 * of("bed", bed) ** 1.3 - 250 + 700 * (swell(x / 6000 + 5, z / 6000) - 0.5)
+        y += 650 * (of("turn", bed, k) - 0.5) * (u - 0.5) + 500 * (of("tilt", bed, k) - 0.35) * (t - 0.5)
+        if of("fallen", bed, k) > 0.76:
+            y -= 900
+        y += 170 * (chips(x / 900, z / 900) - 0.5) + 90 * (chips(x / 350 + 7, z / 350) - 0.5)
+        y = max(-500.0, min(1950.0, y))
+        # Let into the wall at the sides and under the turf of its edge.
+        side, edge = ease((w - abs(x)) / 4600), ease((crest(x) - z) / (2200 + 2600 * swell(x / 2600, 3.3)))
+        return min(-2200 + (y + 2200) * side, -1500 + (y + 1500) * edge)
+
+    # Weather takes the edges first: the rock is what stands out on average
+    # round a point, so slabs end in a round and not in a blade.
+    ring = [(0.0, 0.0, 2.0)] + [(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4), 1.0) for k in range(8)] + [(0.5 * math.cos(k * math.pi / 2 + 0.4), 0.5 * math.sin(k * math.pi / 2 + 0.4), 1.5) for k in range(4)]
+    def worn(x, z):
+        total = weights = 0.0
+        for dx, dz, weight in ring:
+            px, pz = max(-w, min(w, x + dx * WEAR_MM)), max(0.0, z + dz * WEAR_MM)
+            level = pz - dip * px
+            bed = max(0, min(len(parts) - 2, bisect.bisect_right(parts, level) - 1))
+            total += weight * out(bed, px, pz, (level - parts[bed]) / (parts[bed + 1] - parts[bed]))
+            weights += weight
+        return total / weights
+
+    # Its rows lie close together on either side of a bed's edge, where the round is.
+    steps = {1: (0.0, 0.5), 2: (0.0, 0.14, 0.5, 0.86), 4: (0.0, 0.1, 0.24, 0.5, 0.76, 0.9)}[risers]
+    rows = [(bed, t) for bed in range(len(parts) - 1) for t in steps]
+    grid = []
+    for i in range(cols + 1):
+        x = -w + width * i / cols
+        if 0 < i < cols:
+            x += rng.uniform(-0.3, 0.3) * width / cols
+        column = []
+        for bed, t in rows:
+            z = parts[bed] + (parts[bed + 1] - parts[bed]) * t + dip * x + 260 * (chips(x / 2600 + 3, bed * 2.7) - 0.5)
+            z = max(0.0, min(crest(x), z))
+            column.append((x, foot - lean * z + worn(x, z), z))
+        grid.append(column)
+    rock = []
+    for i in range(cols):
+        for r in range(len(rows) - 1):
+            # Seen from the front +X is on the left.
+            a, b, c, e = grid[i + 1][r], grid[i][r], grid[i][r + 1], grid[i + 1][r + 1]
+            rock += [(a, b, c), (a, c, e)] if math.dist(a, c) < math.dist(b, e) else [(a, b, e), (b, c, e)]
+    return [(_triangles(rock), CLIFF)]
+
+
+def _rock_face(far=False, **shape):
+    # One stretch of a mapped cliff, repeated along its line and stretched to its height.
+    detail = (10, 1) if far else (64, 4) if HQ else (30, 2)
+    return _rock_wall(*detail, **shape)
+
+
+def f55():  # tilted beds of rock 20x10x16 (`terrain-cliffs`)
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face()
+
+
+def f55_far():
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face(far=True)
+
+
+def f58():  # the same rock in thin beds, much of it fallen
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face(seed=81, thick=(1200, 2900), blocks=3800)
+
+
+def f58_far():
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face(far=True, seed=81, thick=(1200, 2900), blocks=3800)
+
+
+def f59():  # the same rock, in great slabs
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face(seed=23, thick=(2800, 5600), blocks=7600)
+
+
+def f59_far():
+    return "f", "20000 x 10000 x 16000mm (overlapping)", _rock_face(far=True, seed=23, thick=(2800, 5600), blocks=7600)
+
+
+def _worn(tri, middle, seed, n, girth):
+    """One side of a block in n x n, its corners and edges worn round and its face uneven."""
+    lumps = _rock_noise(seed)
+    def at(u, v):
+        w = n - u - v
+        p = [(tri[0][k] * w + tri[1][k] * u + tri[2][k] * v) / n for k in range(3)]
+        # What stands out farther than the block is wide on average goes first.
+        far = math.dist(p, middle)
+        keep = 1 - 0.62 * max(0.0, far - 0.86 * girth) / far
+        dent = 0.08 * lumps(p[0] / 330 + p[2] / 410, p[1] / 330 - p[2] / 290)
+        return tuple(m + (x - m) * keep * (1.06 - dent) for x, m in zip(p, middle))
+    out = []
+    for u in range(n):
+        for v in range(n - u):
+            out.append((at(u, v), at(u + 1, v), at(u, v + 1)))
+            if u + v < n - 1:
+                out.append((at(u + 1, v), at(u + 1, v + 1), at(u, v + 1)))
+    return out
+
+
+def _broken_rock(blocks, sheet):
+    # What has come off the face: angular blocks on a slope of small stuff,
+    # low in front (+Y) and heaped to 2.5 m behind.
+    from scipy.spatial import ConvexHull
+    rng = random.Random(57)
+    width, depth, rise = 12000.0, 5400.0, 2400.0
+    ground = lambda x, y: rise * (0.5 - y / depth) * max(0.0, 1 - (2 * abs(x) / width) ** 4) - 250
+    scree, rock = [], []
+    lumps = _rock_noise(57)
+    at = lambda i, j: (lambda x, y: (x, y, ground(x, y) + (420 * lumps(x / 900, y / 900) if 0 < i < sheet and 0 < j < 4 else -300)))(
+        width * (i / sheet - 0.5), depth * (0.5 - j / 4))
+    for i in range(sheet):
+        for j in range(4):
+            a, b, c, e = at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)
+            scree += [(a, c, b), (a, e, c)]
+    for k in range(blocks):
+        big = k < blocks * 0.4
+        r = rng.uniform(850, 1500) if big else rng.uniform(330, 800)
+        x = (-0.5 + (k % 7 + rng.random()) / 7) * width * 0.88
+        y = rng.uniform(-depth * 0.4, depth * 0.1) if big else rng.uniform(-depth * 0.2, depth * 0.4)
+        long, deep, tall = rng.uniform(0.8, 1.35), rng.uniform(0.7, 1.1), rng.uniform(0.55, 0.95)
+        turn, tip = rng.uniform(0, math.pi), rng.uniform(-0.4, 0.4)
+        # A box with its corners knocked off, and a break across three sides.
+        points = [(sx * rng.uniform(0.55, 1), sy * rng.uniform(0.55, 1), sz * rng.uniform(0.6, 1)) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+        points += [(rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), 1.08), (1.1, rng.uniform(-0.4, 0.4), rng.uniform(-0.3, 0.3)), (rng.uniform(-0.4, 0.4), 1.1, rng.uniform(-0.3, 0.3))]
+        placed = []
+        for px, py, pz in points:
+            px, py, pz = px * long * r * 0.8, py * deep * r * 0.8, pz * tall * r * 0.8
+            py, pz = py * math.cos(tip) - pz * math.sin(tip), py * math.sin(tip) + pz * math.cos(tip)
+            placed.append((x + px * math.cos(turn) - py * math.sin(turn), y + px * math.sin(turn) + py * math.cos(turn), ground(x, y) + r * rng.uniform(0.28, 0.42) + pz))
+        middle = [sum(p[k] for p in placed) / len(placed) for k in range(3)]
+        girth = sum(math.dist(p, middle) for p in placed) / len(placed)
+        finer = (4 if big else 3) if HQ else 2 if big and blocks > 5 else 1
+        for t in ConvexHull(placed).simplices:
+            a, b, c = (placed[m] for m in t)
+            u, v = [b[m] - a[m] for m in range(3)], [c[m] - a[m] for m in range(3)]
+            out = (u[1] * v[2] - u[2] * v[1]) * (a[0] - middle[0]) + (u[2] * v[0] - u[0] * v[2]) * (a[1] - middle[1]) + (u[0] * v[1] - u[1] * v[0]) * (a[2] - middle[2])
+            rock += _worn((a, b, c) if out > 0 else (a, c, b), middle, k, finer, girth)
+    return [(_triangles(rock), CLIFF), (_triangles(scree), STRATA)]
+
+
+def f57():  # fallen blocks 12x5.4x3.5 (`terrain-cliffs`)
+    # At the foot of a rock face, and where a steep shore meets the water.
+    return "f", "12000 x 5400 x 3500mm (overlapping)", _broken_rock(19, 10)
+
+
+def f57_far():
+    return "f", "12000 x 5400 x 3500mm (overlapping)", _broken_rock(5, 4)
+
+
+def f56():  # masonry foundation 10x10x10 (`terrain-heightmap`)
+    # Stands under a building on a slope, stretched to its footprint and down
+    # to the lowest ground under it. Plain, as it is stretched every way.
+    return "f", "10000 x 10000 x 10000mm (stretched)", [(box(10000, 10000, 10000, (0, 0, 5000)), STRATA)]
 
 
 def f50():  # distant townscape strip 100x20x14 (`ring-townscape`)

@@ -18,6 +18,8 @@ import type { PoolInput } from '../plan/instancePools';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { Rower3DBuildings, Rower3DScenery } from './telemetry';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { GroundPatch } from '../../scenery/groundPatches';
+import type { StreetStyle } from '../../scenery/streetStyles';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import type { WaterDetectionSummary } from './waterDetectionSummary';
 import type { Season } from '../../scenery/vegetationPalette';
@@ -29,6 +31,7 @@ import type { GhostLabel, GhostMarker } from '../plan/ghostStyle';
 import type { ViewportInsets } from '../math/projectionWithInsets';
 import type { RemoteRower } from '../../adapters/presenceService';
 import type { RemoteRowerLabel } from '../plan/remoteRowerLabel';
+import type { Terrain } from '../../scenery/terrain';
 import type { ProbeResult } from '../plan/gpuGovernor';
 import type { LightingConditions } from '../plan/conditionsLighting';
 import type { GlbDecoderPoolOptions } from '../../scenery/glbDecoderPool';
@@ -109,6 +112,8 @@ export interface SceneryRoute {
       /** #890 FR3 — optional vertical scale (overrides `scale` on Y). */
       scaleY?: number;
       leanRad?: number;
+      /** `terrain-cliffs` — how a rock face climbs along its own x, metres a metre. */
+      climb?: number;
       osmTint?: [number, number, number, number];
       materialCode?: number;
       regionPaint?: [number, number];
@@ -163,6 +168,10 @@ export interface SceneryRoute {
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
   /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  /** `house-grounds`, `mapped-ways`, `field-trails` — the terraces, drives, paths and trails on the ground. */
+  groundPatches?: readonly GroundPatch[];
+  /** `regional-streets` — the colours and lines of the region's streets; one look everywhere when omitted. */
+  streetStyle?: StreetStyle;
   /**
    * #1146 FR3 — the OSM footway or cycleway on each bank at a progress
    * (0..1): its distance from the route line and its kind, or null where
@@ -176,6 +185,8 @@ export interface SceneryRoute {
    * progress, from its elevation profile. Omitted → flat.
    */
   reliefForProgress?: (progress: number) => number;
+  /** `terrain-heightmap` — the land beyond the banks (`scenery/terrain.ts`). Omitted → the flat ground plane. */
+  terrain?: Terrain;
 }
 
 export const isSceneryRoute = (route: unknown): route is SceneryRoute =>

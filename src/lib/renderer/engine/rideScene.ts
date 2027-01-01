@@ -140,7 +140,7 @@ import {
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
 import { otherPuppetFigure, puppetFigureFor } from '../../scene/graphicsFeatures';
-import { coursePlacementFeatures, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
+import { coursePlacementFeatures, floatsOnDrawnWater, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
 import { framePasses, kitReflects } from './framePasses';
 import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
@@ -262,6 +262,7 @@ export const createRideScene = async (
   const routeLandSide = isSceneryRoute(opts.route) ? opts.route.landSide : undefined;
   // #745 FR1 — the route's land relief; the bank strips climb to it.
   const routeRelief = isSceneryRoute(opts.route) ? opts.route.reliefForProgress : undefined;
+  const terrain = isSceneryRoute(opts.route) ? opts.route.terrain : undefined;
   // #742 VP-22 FR2 — the water and bank strips close the gap between legs
   // that run beside each other. Fleet lanes and course furniture keep the
   // measured shores (`waterEdgesForProgress`).
@@ -285,8 +286,8 @@ export const createRideScene = async (
   const hasRouteCurve = waterCurveSource !== fallbackCurveSource;
   const routeStrip = buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress });
   const routeWater = routeWaterFootprint(routeStrip);
-  // `boat-waterline` — the player's boat floats on the strip the water draws (`plan/waterSwell.ts`).
-  const floatOn = opts.graphicsFeatures?.['boat-waterline'] === true && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
+  // The player's boat floats on the strip the water draws (`plan/waterSwell.ts`, `floatsOnDrawnWater`).
+  const floatOn = floatsOnDrawnWater(opts.graphicsFeatures) && !useLakePolygonWater ? createStripSurface(routeStrip, { swell: opts.graphicsFeatures?.['water-flat-strip'] !== true }) : null;
   const floatOnWater = floatOn ? (x: number, z: number) => floatOn.at(x, z, frame.time) : undefined;
   // #748 FR2 — the two turning-basin discs are water too: scenery and bank
   // triangles over them give way to the water pass that draws the discs
@@ -473,6 +474,7 @@ export const createRideScene = async (
     ...sceneryLoaderFeatures(opts.graphicsFeatures, currentAppearance.figure),
     look: currentAppearance.look,
     tier: opts.tier,
+    onTerrain: !!terrain,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
@@ -508,6 +510,7 @@ export const createRideScene = async (
     bankFootprint,
     bankLandSide: routeLandSide,
     bankReliefForProgress: routeRelief,
+    bankOuterHeightAt: terrain?.meshHeightAt,
     // #591-fu P1c: tier-gated flora + GLB-scenery shadow casters. Each
     // input stays null below medium so the depth stage adds nothing on
     // basic/low; at medium+ the stage picks up every solid-flora pool
@@ -556,6 +559,8 @@ export const createRideScene = async (
     groundLast: tierCaps.leanPasses || opts.graphicsFeatures?.['ground-late'] === true,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
+    ...(isSceneryRoute(opts.route) ? { groundPatches: opts.route.groundPatches, streetStyle: opts.route.streetStyle, groundPaint: tierCaps.leanPasses ? 'plain' : 'full' } : {}),
+    terrain: terrain?.mesh,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
     ...(isSceneryRoute(opts.route) && opts.route.landCover ? { landCover: opts.route.landCover } : {}),
     // #745 FR2 — a shore round each drawn lake, open where the ribbon runs out.
@@ -718,7 +723,7 @@ export const createRideScene = async (
     wakePassPending,
     oarSplashPassPending,
     puddlePassPending,
-    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass }, opts.graphicsFeatures?.['water-spectrum'] === true, opts.testMode ? { maxShoreFieldSize: TEST_SHORE_FIELD_SIZE } : {}),
+    createWaterMotion(device, opts.tier, puddleState, () => [isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [], sceneryPoolInputs.filter((p) => p.kind === 'foliage').map((p) => p.positions)], { frameUniforms, lightingUniforms, scenery: sceneryMeshPass, terrain: terrain ? bankPassPending.then((bank) => bank.terrain) : undefined }, opts.graphicsFeatures?.['water-spectrum'] === true, opts.testMode ? { maxShoreFieldSize: TEST_SHORE_FIELD_SIZE } : {}),
     // `taa` — the resolve runs ahead of post-FX, in the same pass.
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps, ...postFxFeatures(opts.graphicsFeatures) })
       .then((p) => (taaOn(opts.graphicsFeatures) ? createTaa(device, format, p) : withoutTaa(p))),
@@ -749,7 +754,7 @@ export const createRideScene = async (
   // unchanged.
   const gpuTimer = createGpuFrameTimer(device);
   const graph: FrameGraph = createFrameGraph(passes, gpuTimer);
-  stats.bind({ graph, gpuTimer, boatPass, sceneryMeshPass });
+  stats.bind({ graph, gpuTimer, boatPass, bankPass, sceneryMeshPass });
 
   uniforms.bind({ postFx, sceneryMeshPass, shadowStage });
   applyLighting(conditionsToFrameLighting(opts.conditions));
@@ -785,6 +790,8 @@ export const createRideScene = async (
     waterEdgesForProgress,
     reliefForProgress: routeRelief,
     towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
+    // Walkers keep off every leg's drawn water and the lakes, not only the measured shore.
+    onDrawnWater: hasRouteCurve ? (x, z) => rejectOnWater.contains(x, z) || (drawnLakeWater?.(x, z) ?? false) : undefined,
     rowingClubs: isSceneryRoute(opts.route) ? opts.route.rowingClubs : undefined,
     telemetry,
     coachCrew: puppet ? { load: () => loader.loadCoach(puppet), palette: () => coachPalette(currentAppearance, puppet) } : undefined,

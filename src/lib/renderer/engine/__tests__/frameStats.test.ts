@@ -82,6 +82,19 @@ describe('createFrameStats', () => {
     releaseTelemetry();
   });
 
+  it('counts the land the bank pass drew, frame by frame (`terrain-heightmap`)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });
+    const drawn = { draws: 9, triangles: 5000 };
+    stats.bind({ ...targets(['bank', 'sceneryMesh']), bankPass: { terrain: { drawn, drawTiles: () => undefined, treelineY: 0 } } });
+    stats.record(16, false, 0);
+    expect(telemetry.renderStats.triangles).toBe(5000);
+    drawn.triangles = 700;
+    stats.record(16, false, 0);
+    expect(telemetry.renderStats.triangles).toBe(700);
+    releaseTelemetry();
+  });
+
   it('reports the far-rung trees the mesh pass drew as __ROWER3D_FOLIAGE.farDrawn (#1184 FR1/FR6)', () => {
     const telemetry = createTelemetry(() => undefined);
     const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });

@@ -12,6 +12,7 @@
 
 import { isPerformanceMode, type PerformanceMode } from '../../domain/performanceTier';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
+import { GROUND_HAZE_END_M } from './groundPlane';
 import { silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { WOODLAND_BLOCK_IDS } from '../../scenery/woodlandBlockPlan';
 
@@ -49,6 +50,8 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   if (BACKDROP_STRIP_IDS.has(id)) return BACKDROP_DRAW_METRES;
   if (WOODLAND_BLOCK_IDS.has(id)) return WOODLAND_BLOCK_DRAW_METRES;
   const tier = id[0];
+  // Street furniture and parked cars, the longest pickup too.
+  if (tier === 's') return DETAIL_DRAW_METRES;
   if (tier !== 'e' && tier !== 'f') return 0;
   // Scrub is understory, not a tree: low and dense, so it counts as detail.
   if (/^e\d\d-/.test(id) && !/reed|grass|litter|scrub/.test(id)) return TREE_DRAW_METRES;
@@ -191,12 +194,14 @@ export const BUILDING_FAR_METRES = 20_000;
  * its mesh until it is about 14 px wide on a phone (150 × its radius, in
  * [600, 1500] m: a 1 m window is under 2 px there; scaled by the View
  * distance as the trees are, `viewDistanceScaleFor`), then its far box (`<id>.far.glb`, 10-14 triangles) out to
- * {@link BUILDING_FAR_METRES}, the two crossfaded as a tree's are. Pure.
+ * {@link BUILDING_FAR_METRES}, the two crossfaded as a tree's are. `onTerrain`
+ * ends it where the hill under it has dissolved into the haze. Pure.
  */
 export const buildingFarDistances = (
   radius: number,
   distanceTier?: string,
+  onTerrain = false,
 ): { meshMetres: number; farMetres: number; farStartMetres: number } => {
   const meshMetres = Math.round(Math.min(1500, Math.max(600, 150 * radius)) * viewDistanceScaleFor(distanceTier));
-  return { meshMetres, farMetres: BUILDING_FAR_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
+  return { meshMetres, farMetres: onTerrain ? Math.max(GROUND_HAZE_END_M, meshMetres) : BUILDING_FAR_METRES, farStartMetres: meshMetres * (1 - TREE_CROSSFADE_SHARE) };
 };

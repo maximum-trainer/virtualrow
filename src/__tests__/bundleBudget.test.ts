@@ -119,9 +119,13 @@ const FIT_ENCODER_MODULE = 'src/lib/adapters/fitEncoderService.ts';
  * averages and per-interval laps. Bumped with the delta budget so the gate
  * still measures growth from this baseline. Re-based to 3078 B (dev before
  * #1137's FIT force curves, which add ~640 B here plus the small
- * `fitForceCurves.ts` module the chunk now imports).
+ * `fitForceCurves.ts` module the chunk now imports). Re-based to 5413 B by
+ * #1714 (dev measured 3974 B before it): stroke records, PM5 laps,
+ * device_info, hrv and the native lap/session totals add ~1.4 kB here, plus
+ * the new `fitRowingData.ts` module (~1.3 kB) the chunk imports. All lazy:
+ * the main chunk is unchanged.
  */
-const FIT_ENCODER_BASELINE_BYTES = 3078;
+const FIT_ENCODER_BASELINE_BYTES = 5413;
 
 /** NFR2 — the chunk MUST NOT grow by more than 1 KB gzipped vs. the branch point. */
 const FIT_ENCODER_DELTA_BUDGET_BYTES = 1024;

@@ -23,7 +23,7 @@ struct Frame {
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-// The slice: its view-projection and the bake eye (xyz).
+// The slice: its view-projection, the bake eye (xyz) and the treeline's world y (w).
 struct PanoramaView {
   viewProj: mat4x4<f32>,
   eye: vec4<f32>,
@@ -84,6 +84,36 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let land = toSky * vec3<f32>(0.62, 0.68, 0.78) * (0.85 + 0.3 * halfLambert);
     return vec4<f32>(mix(toSky, land, -inst.fx.w), 1.0);
   }
-  let hazed = mix(toSky, applyFog(col, toFrag), horizonAlpha(length(toFrag.xz)));
+  let hazed = mix(toSky, applyFog(col, toFrag), landAlpha(length(toFrag.xz), frame.fog.z));
   return vec4<f32>(mix(col, hazed, inst.fx.w), 1.0);
+}
+
+struct TerrainOut {
+  @builtin(position) clip: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+  @location(1) worldNormal: vec3<f32>,
+};
+
+// `terrain-heightmap` — the land beyond the bank (`bankTerrain.ts`).
+@vertex
+fn vs_terrain(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>) -> TerrainOut {
+  var out: TerrainOut;
+  out.clip = pano.viewProj * vec4<f32>(position, 1.0);
+  out.worldPos = position;
+  out.worldNormal = normal;
+  return out;
+}
+
+// The bank's grass from far off, without its texture and land cover.
+const TERRAIN_GRASS = vec3<f32>(0.09, 0.19, 0.05);
+
+@fragment
+fn fs_terrain(in: TerrainOut) -> @location(0) vec4<f32> {
+  let n = normalize(in.worldNormal);
+  let halfLambert = clamp(dot(n, normalize(frame.sunDir)) * 0.5 + 0.5, 0.0, 1.0);
+  let ambient = mix(vec3<f32>(0.22, 0.20, 0.18), vec3<f32>(0.42, 0.46, 0.52), clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  let weights = highlandWeights(length(n.xz) / max(n.y, 0.05), in.worldPos.y - pano.eye.w, 0.0);
+  let col = highlandColour(TERRAIN_GRASS, weights, 1.0) * (ambient + halfLambert * halfLambert * 0.75);
+  let toFrag = in.worldPos - pano.eye.xyz;
+  return vec4<f32>(mix(skyColourToward(normalize(toFrag)), applyFog(col, toFrag), landAlpha(length(toFrag.xz), frame.fog.z)), 1.0);
 }

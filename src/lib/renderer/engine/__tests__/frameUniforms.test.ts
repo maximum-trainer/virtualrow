@@ -282,6 +282,19 @@ describe('createFrameUniforms', () => {
     expect(kelvinOn('low')).toBe(0);
   });
 
+  it('lets the land show past the ground haze only on a course whose hills reach further', () => {
+    const reachOf = (reachM?: number): number => {
+      const route = { pools: [], ...(reachM === undefined ? {} : { terrain: { mesh: { reachM } } }) };
+      const telemetry = createTelemetry(() => undefined);
+      const uniforms = createFrameUniforms({ device: makeMockDevice(), telemetry, opts: { tier: 'medium', route } as never, tierCaps: tierCapsFor('medium') });
+      const reach = uniforms.frame.fog[2]!;
+      uniforms.dispose();
+      releaseTelemetry();
+      return reach;
+    };
+    expect([reachOf(), reachOf(1700), reachOf(5000)]).toEqual([0, 0, 5000]);
+  });
+
   it('water-canal-olive: a canal route takes the muted tint only with the flag on', async () => {
     const { CANAL_OLIVE_TINT, WATER_TYPE_LOOKS } = await import('../../plan/waterTypeTint');
     const tintFor = (on: boolean): number[] => {

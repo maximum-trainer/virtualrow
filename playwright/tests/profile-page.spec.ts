@@ -93,7 +93,7 @@ test.describe('profile page', () => {
       sessionStorage.setItem('vr_auth_athlete_id', 'i123');
       sessionStorage.setItem('vr_auth_refresh_token', 'test-refresh');
     });
-    await page.route('**/proxy/api/oauth/token', async (route) => {
+    await page.route('**/proxy/api/oauth/token**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -108,8 +108,11 @@ test.describe('profile page', () => {
     await page.locator('.auth-dropdown-item--profile').click();
 
     await expect(page).toHaveURL(/\/profile\/?$/);
-    await expect(page.locator('[data-testid="linked-account-intervals-icu"]')).toContainText(
-      'Connected as Alice',
-    );
+    // #1707 AC8 — the sign-in stays in the header; Linked accounts lists only
+    // the partners, which a signed-in athlete may now link.
+    await expect(page.locator('.auth-user-trigger')).toContainText('Alice');
+    await expect(page.locator('[data-testid="linked-account-intervals-icu"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="linked-account-strava"]')).toBeVisible();
+    await expect(page.locator('[data-testid="linked-account-concept2"]')).toBeVisible();
   });
 });

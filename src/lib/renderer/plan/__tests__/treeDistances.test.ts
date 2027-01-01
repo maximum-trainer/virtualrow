@@ -110,6 +110,12 @@ describe('buildingFarDistances', () => {
     expect(buildingFarDistances(25).meshMetres).toBe(1500);
   });
 
+  it('ends a building on the terrain with the hill under it, never before its own mesh', () => {
+    expect(buildingFarDistances(7, undefined, true).farMetres).toBe(1700);
+    const long = buildingFarDistances(25, 'ultra', true);
+    expect(long.farMetres).toBeGreaterThanOrEqual(long.meshMetres);
+  });
+
   it('scales the switch with the View distance, as the trees', () => {
     expect(buildingFarDistances(7, 'low').meshMetres).toBe(630);
     expect(buildingFarDistances(7, 'high').meshMetres).toBe(1470);

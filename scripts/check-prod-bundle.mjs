@@ -19,6 +19,8 @@ export const DEBUG_MARKERS = [
   // #1424 (RR-26) FR6: the local presence room and its seam.
   '__TEST_LOCAL_PRESENCE',
   'virtualrow-presence-local',
+  // #1707: the mocked-Worker seam the partner-link specs use.
+  '__VIRTUALROW_TEST_API_BASE_URL',
 ];
 
 /** @param {{ path: string, text: string }[]} files */

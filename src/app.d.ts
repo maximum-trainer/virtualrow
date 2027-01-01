@@ -5,7 +5,10 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** The Routes map's view for this history entry (Back/forward through map zooms). */
+      routeMapView?: import('$lib/utils/mapViewHistory').MapHistoryView;
+    }
     // interface Platform {}
   }
 }

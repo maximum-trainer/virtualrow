@@ -119,8 +119,12 @@ export interface FigureRider {
   pose: FigurePose;
 }
 
-/** Where on the bank a towpath figure stands: signed lateral (placeBoat's + side) and ground height. */
-export type BankPlacement = (s: number, side: BankSide, offsetMeters: number) => { d: number; y: number };
+/**
+ * Where on the bank a towpath figure stands: signed lateral (placeBoat's + side)
+ * and ground height, or null where there is no dry land to stand on (the
+ * drawn water covers the path and the bank beyond it).
+ */
+export type BankPlacement = (s: number, side: BankSide, offsetMeters: number) => { d: number; y: number } | null;
 
 export interface FiguresTelemetry {
   /** Figures on the route (towpaths and venue). */
@@ -257,7 +261,14 @@ export interface FiguresSceneOptions {
 
 export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
   const { curve, totalMetres, towpathAt, placeOnBank } = opts;
-  const lookup: TowpathLookup = towpathAt ?? (() => null);
+  // A path with no dry land to stand on is no path: nobody is planned on it,
+  // and a walker turns back where it goes under the drawn water.
+  const lookup: TowpathLookup = towpathAt
+    ? (s, side) => {
+      const path = towpathAt(s, side);
+      return path && placeOnBank(s, side, path.offsetMeters) ? path : null;
+    }
+    : () => null;
   const cap = Math.min(FIGURE_MAX_DRAWN, isPerformanceMode(opts.tier) ? FIGURE_CAP_BY_TIER[opts.tier] : 0);
   const figures = cap > 0 && towpathAt ? planTowpathFigures(totalMetres, opts.routeKey, lookup) : [];
   const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
@@ -303,7 +314,8 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
           y = f.anchor.y;
         } else {
           const path = lookup(f.s, f.side);
-          const placed = placeOnBank(f.s, f.side, (path?.offsetMeters ?? 0) + f.lane);
+          const placed = path ? placeOnBank(f.s, f.side, path.offsetMeters + f.lane) : null;
+          if (!placed) continue;
           d = placed.d;
           y = placed.y;
         }
@@ -318,7 +330,7 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
           emitFigure(pool, r.root, r.kind, r.pose);
         }
       }
-      telemetry.drawn = drawable.length;
+      telemetry.drawn = telemetry.near.length;
       telemetry.parts = pool.parts;
       return pool.lists;
     },

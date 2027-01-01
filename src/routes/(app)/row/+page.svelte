@@ -385,6 +385,16 @@
     treelineVariants: graphicsFlags()['treeline-variants'] && graphicsFlags()['treeline-cards'],
     townscapeVariants: graphicsFlags()['townscape-variants'],
     shoreFillEdge: graphicsFlags()['shore-fill-edge'],
+    terrainHeightmap: graphicsFlags()['terrain-heightmap'],
+    terrainCliffs: graphicsFlags()['terrain-cliffs'],
+    terrainWays: graphicsFlags()['terrain-ways'],
+    houseGrounds: graphicsFlags()['house-grounds'],
+    mappedWays: graphicsFlags()['mapped-ways'],
+    fieldTrails: graphicsFlags()['field-trails'],
+    wayFurniture: graphicsFlags()['way-furniture'],
+    regionalStreets: graphicsFlags()['regional-streets'],
+    regionalLamps: graphicsFlags()['regional-lamps'],
+    regionalCars: graphicsFlags()['regional-cars'],
   });
   /** The first stage after the page's first paint, each later one in the next task. */
   const layoutStep = () => {

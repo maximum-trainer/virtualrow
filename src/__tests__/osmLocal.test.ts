@@ -12,7 +12,7 @@ import {
   evaluateOverpassQuery,
   parseOverpassQuery,
   queryReach,
-  queryTagKeys,
+  queryTagKeys, queryTagSets,
 } from '../../scripts/osmLocal/overpassLocal';
 import { regionsFromIndex, smallestRegionFor } from '../../scripts/osmLocal/geofabrikRegions';
 import { LocalOsmSource, courseBounds, courseGatePoints, OSM_FILTER_EXPRESSIONS } from '../../scripts/osmLocal/localOsmSource';
@@ -71,6 +71,16 @@ describe('the query subset', () => {
     for (const query of allQueries()) {
       for (const key of queryTagKeys(parseOverpassQuery(query))) expect(kept, `key "${key}"`).toContain(key);
     }
+  });
+
+  // A key alone is not enough: `amenity=place_of_worship` keeps no car park.
+  it('keeps the values the queries ask for, not only their keys', () => {
+    const kept = new Set(OSM_FILTER_EXPRESSIONS.map((e) => e.split('/')[1] ?? ''));
+    const lost = allQueries()
+      .flatMap((query) => queryTagSets(parseOverpassQuery(query)))
+      .filter((tags) => !tags.some((t) => kept.has(t) || kept.has(t.split('=')[0] ?? t)))
+      .map((tags) => tags.join(' & '));
+    expect([...new Set(lost)]).toEqual([]);
   });
 
   it.each([

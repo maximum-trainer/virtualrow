@@ -38,6 +38,17 @@ describe('activity sampler (issue #221, R1)', () => {
     expect(samples.map((s) => s.t)).toEqual([0, 1]);
   });
 
+  it('#1714 FR6: carries the running calories and the FTMS resistance level', () => {
+    const svc = new WorkoutService();
+    svc.startSession('r1', 'Route 1', undefined, 'ftms', true, false, ROUTE);
+    svc.updateSessionWithPM5Data({ distance: 0, elapsedTime: 0, calories: 3 });
+    svc.updateSessionWithPM5Data({ distance: 4, elapsedTime: 1, calories: 5, resistanceLevel: 6 });
+    const samples = svc.getCurrentSession()!.samples;
+    // Calories are session-relative, like distance: the first reading is zero.
+    expect(samples.map((s) => s.calories)).toEqual([0, 2]);
+    expect(samples[1]?.resistanceLevel).toBe(6);
+  });
+
   it('carries what the rower reported (AC1.1)', () => {
     const svc = new WorkoutService();
     svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);

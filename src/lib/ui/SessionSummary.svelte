@@ -28,10 +28,10 @@
   import RaceSummaryBlock from './RaceSummaryBlock.svelte';
   import type { RaceRowRecord } from './raceRowSummary';
   import GhostVerdict from './GhostVerdict.svelte';
-  import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
+  import type { PartnerPushPreference } from '../adapters/partnerLinkStore';
   import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
   import type { C2AuthService } from '../adapters/c2AuthService';
-  import { sharedC2Auth } from './sharedC2';
+  import { sharedC2Auth, sharedC2PushPreference } from './sharedC2';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
   import {
     onSaveFailure as defaultOnSaveFailure,
@@ -40,12 +40,17 @@
   } from '../adapters/localStorageWorkoutStore';
   import { crashReporterService } from '../adapters/crashReporterService';
   import { onDestroy, onMount } from 'svelte';
-  import { stravaPushPreferenceStore, type StravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
   import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../adapters/stravaPushService';
   import { stravaDescription, type SessionMediaClient } from '../adapters/sessionMediaClient';
   import { rowScreenshotFor } from './rowScreenshot';
   import { roundedMean } from '../domain/rowSoFar';
-  import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
+  import {
+    sharedSessionMedia,
+    sharedStravaAuth,
+    sharedStravaPush,
+    sharedStravaPushPreference,
+    syncSharedStravaPushPreference,
+  } from './sharedStrava';
   import RouteOfTheWeekPost from './RouteOfTheWeekPost.svelte';
   import { RouteOfTheWeekService } from '../adapters/routeOfTheWeekService';
   import './SessionSummary.css';
@@ -102,13 +107,13 @@
     /** #1654 — the Worker client; tests pass a stub. */
     routeOfTheWeek?: Pick<RouteOfTheWeekService, 'available' | 'current' | 'post'>;
     /** Injected in tests to stub the Concept2 preference. */
-    c2Preference?: C2PushPreferenceStore;
+    c2Preference?: Pick<PartnerPushPreference, 'isEnabled'>;
     /** Injected in tests to stub the Concept2 auth service. */
     c2Auth?: C2AuthService;
     /** Injected in tests to stub the Concept2 push. */
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
     /** #417 — the yes/no "post my rows to Strava" setting. Tests pass a fresh store. */
-    stravaPreference?: Pick<StravaPushPreferenceStore, 'isEnabled'>;
+    stravaPreference?: Pick<PartnerPushPreference, 'isEnabled'>;
     /** #417 — pull the setting from the athlete's other devices before deciding. */
     syncStravaPreference?: () => Promise<void>;
     /** #417 — the Strava link the upload authenticates with. */
@@ -160,11 +165,11 @@
     routeOfTheWeekCourseId = null,
     graphicsTier = null,
     routeOfTheWeek,
-    c2Preference = c2PushPreferenceStore,
+    c2Preference = sharedC2PushPreference,
     c2Auth = sharedC2Auth(),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
-    stravaPreference = stravaPushPreferenceStore,
-    syncStravaPreference = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
+    stravaPreference = sharedStravaPushPreference,
+    syncStravaPreference = syncSharedStravaPushPreference,
     stravaAuth = sharedStravaAuth(),
     stravaPush = sharedStravaPush(),
     screenshotFor = rowScreenshotFor,
@@ -221,6 +226,11 @@
   const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
+  // The user's request (2026-12-30): a finished signed-in row goes to intervals.icu,
+  // the Concept2 Logbook and Strava on its own, as soon as the summary shows,
+  // with no Save button. Each push runs on its own: one failing never stops
+  // another, and closing the summary (Done, Escape, backdrop) does not cancel
+  // them, since they are plain promises that outlive the component.
   async function handleSave() {
     if (!canUpload || !hasSamples || save.phase === 'saving') return;
     save = { phase: 'saving' };
@@ -243,12 +253,16 @@
       wasAlreadySaved: uploaded.status === 'already-uploaded',
     };
     onSaved?.(uploaded.activityId);
+  }
 
-    // Phase 5 — chain the Logbook push onto a successful save when the
-    // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
-    // Guest and demo rows are already ruled out by `canUpload` above.
-    // A new tab has no link in sessionStorage yet: recover it from D1 first.
-    if (c2Preference.isEnabled() && (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null)) {
+  /**
+   * The Logbook push, when the athlete has opted in and the Concept2 account
+   * is linked (#999 D5(a)). No longer waits on the intervals.icu save. A new
+   * tab has no link in sessionStorage yet: recover it from D1 first.
+   */
+  async function maybePushToC2(): Promise<void> {
+    if (!c2Preference.isEnabled()) return;
+    if (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null) {
       await pushToC2();
     }
   }
@@ -297,11 +311,22 @@
     }
   }
 
+  // The user (2026-12-30): no linked account, no upload. Check the link before
+  // encoding or sending the finish screenshot anywhere.
+  async function maybePushToStrava(): Promise<void> {
+    if (!stravaPreference.isEnabled()) return;
+    const token = await Effect.runPromise(stravaAuth.getFreshAccessToken()).catch(() => null);
+    if (token === null) return;
+    await pushToStrava();
+  }
+
   onMount(() => {
     if (!canUpload || !hasSamples) return;
+    void handleSave();
+    void maybePushToC2();
     void syncStravaPreference()
       .catch(() => undefined)
-      .then(() => (stravaPreference.isEnabled() ? pushToStrava() : undefined));
+      .then(() => maybePushToStrava());
   });
 
   async function handleDownload() {
@@ -479,8 +504,13 @@
       </div>
     {/if}
 
-    {#if save.phase === 'error'}
-      <p class="session-summary-error" role="alert">{save.message}</p>
+    {#if save.phase === 'saving'}
+      <p class="session-summary-saved" data-testid="session-summary-intervals-saving">Saving to intervals.icu…</p>
+    {:else if save.phase === 'error'}
+      <p class="session-summary-error" role="alert">
+        {save.message}
+        <button type="button" class="btn-session-retry" data-testid="session-summary-intervals-retry" onclick={handleSave}>Retry</button>
+      </p>
     {/if}
 
     {#if isSaved && save.phase === 'saved'}
@@ -525,23 +555,7 @@
       </p>
     {/if}
 
-    {#if !isSaved && canUpload}
-      <p class="session-summary-unsaved">
-        This row has not been saved to intervals.icu. Dismissing it now loses it.
-      </p>
-    {/if}
-
     <div class="session-summary-actions">
-      {#if canUpload && !isSaved}
-        <button
-          class="btn btn-session-save"
-          onclick={handleSave}
-          disabled={!hasSamples || save.phase === 'saving'}
-          type="button"
-        >
-          {save.phase === 'saving' ? 'Saving…' : '☁ Save to intervals.icu'}
-        </button>
-      {/if}
       <div class="session-summary-secondary">
         <button class="btn btn-session-download" onclick={handleDownload} type="button">
           ⤓ Download .fit

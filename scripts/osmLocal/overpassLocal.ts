@@ -683,3 +683,18 @@ export const queryTagKeys = (parsed: ParsedOverpassQuery): Set<string> => {
   walk(parsed.statements);
   return keys;
 };
+
+/**
+ * Per statement that filters on tags, each one as `key` or, for an exact
+ * match, `key=value`: an extract must keep one of them whole, or what the
+ * statement asks for is not in it.
+ */
+export const queryTagSets = (parsed: ParsedOverpassQuery): string[][] => {
+  const walk = (statements: readonly Statement[]): string[][] =>
+    statements.flatMap((s) => {
+      if (s.kind === 'union') return walk(s.body);
+      if (s.kind !== 'query' || s.tags.length === 0) return [];
+      return [s.tags.map((t) => (t.op === '=' ? `${t.key}=${t.value ?? ''}` : t.key))];
+    });
+  return walk(parsed.statements);
+};

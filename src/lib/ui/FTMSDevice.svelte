@@ -7,6 +7,7 @@
   store subscribes to `ftmsBluetoothService` for the workout pipeline.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
   import { formatSplit } from '../utils/formatters';
@@ -15,9 +16,11 @@
   interface Props {
     /** #1627 — mounted in the profile and the pop-up, often after connecting elsewhere. */
     initiallyConnected?: boolean;
+    /** Drawn at the end of the header row: the pop-up's PM5 / FTMS toggle. */
+    headerExtra?: Snippet | undefined;
   }
 
-  let { initiallyConnected = false }: Props = $props();
+  let { initiallyConnected = false, headerExtra }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let deviceState = $state<BluetoothDeviceState>({ isConnected: initiallyConnected });
@@ -108,6 +111,7 @@
         {deviceState.isConnected ? '● Connected' : '● Disconnected'}
       </p>
     </div>
+    {@render headerExtra?.()}
   </div>
 
   <!-- #1627 D4 — one live value, to test the machine; the row HUD has the rest. -->

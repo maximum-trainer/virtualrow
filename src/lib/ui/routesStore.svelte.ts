@@ -32,7 +32,10 @@ import { testSeamsEnabled } from '../deployEnv';
 // The bundled demo route, selected when nothing else resolves.
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import { deserializeLandscapeRecord, loadDemoLandscapeRecord, loadDemoRouteEnrichmentInputs } from '../adapters/demoRouteBundle';
+import { Either } from 'effect';
 import { coordinatesKey } from '../adapters/landscapeBundle';
+import { terrainCliffs, terrainElevation } from '../adapters/terrainGrid';
+import { runEither } from '../entry/runEffect';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
 
@@ -115,6 +118,7 @@ export class RoutesStore {
   #rownative: Services['rownativeService'] | undefined;
   #landscape: Services['landscapeService'];
   #bundles: Services['landscapeBundles'];
+  #terrainGrids: Services['terrainGrids'];
 
   /** #750 FR4 — a row is in progress on the selected route. */
   #rowing = false;
@@ -170,6 +174,7 @@ export class RoutesStore {
     this.#rownative = services.rownativeService;
     this.#landscape = services.landscapeService;
     this.#bundles = services.landscapeBundles;
+    this.#terrainGrids = services.terrainGrids;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
     this.#rownative?.onGeometryEvent?.((event) => this.#onGeometryEvent(event));
     if (testSeamsEnabled()) window.__ROUTE_MAP_DATA_PENDING = () => this.mapDataPending();
@@ -360,10 +365,14 @@ export class RoutesStore {
           : load();
     // A reload for a new line (the waterway walk) that gets nothing keeps the
     // landscape that landed, moved to the new line (keepLandedLandscape).
-    void loading.then((landscape) => {
-      const kept = keepLandedLandscape(this.routeLandscapes[route.id], landscape);
+    const grids = this.#terrainGrids;
+    const terrain = grids && courseId ? runEither(grids.load(courseId)).then(Either.getOrNull) : Promise.resolve(null);
+    void Promise.all([loading, terrain]).then(([landscape, file]) => {
+      const landed = keepLandedLandscape(this.routeLandscapes[route.id], landscape);
+      const grid = file && landed.origin ? terrainElevation(file, landed.origin, coordinates) : null;
+      const kept = file && landed.origin && grid ? { ...landed, terrain: grid, cliffs: terrainCliffs(file, landed.origin) ?? undefined } : landed;
       // The service reported the empty answer; report what is kept and drawn.
-      if (kept !== landscape) publishLandscapeTelemetry(kept);
+      if (landed !== landscape) publishLandscapeTelemetry(kept);
       this.routeLandscapes = { ...this.routeLandscapes, [route.id]: kept };
     });
   }

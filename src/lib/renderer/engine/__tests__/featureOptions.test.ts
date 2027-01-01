@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { DEFAULT_GRAPHICS_FEATURES, GRAPHICS_FEATURE_IDS, type GraphicsFeature } from '../../../scene/graphicsFeatures';
-import { coursePlacementFeatures, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from '../featureOptions';
+import { coursePlacementFeatures, floatsOnDrawnWater, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from '../featureOptions';
 
 const only = (...ids: GraphicsFeature[]) => ({ ...DEFAULT_GRAPHICS_FEATURES, ...Object.fromEntries(ids.map((id) => [id, true])) });
 
@@ -49,8 +49,21 @@ describe('hullSitFor', () => {
   it('sinks only the puppet\'s hull, whichever figure rows it', () => {
     expect(hullSitFor(undefined)).toBeUndefined();
     expect(hullSitFor(only())).toBeUndefined();
-    const sit = hullSitFor(only('puppet-rower'));
+    const sit = hullSitFor(only('puppet-rower', 'water-flat-strip'));
     expect(sit).toBeGreaterThan(0);
+  });
+
+  it('keeps the first hull\'s lift on water that rolls with the swell (basic, low, medium)', () => {
+    expect(hullSitFor(only('puppet-rower'))).toBeUndefined();
+  });
+});
+
+describe('floatsOnDrawnWater', () => {
+  it('floats the boat with boat-waterline, and wherever the strip rolls with the swell', () => {
+    expect(floatsOnDrawnWater(only('water-flat-strip'))).toBe(false);
+    expect(floatsOnDrawnWater(only('water-flat-strip', 'boat-waterline'))).toBe(true);
+    expect(floatsOnDrawnWater(only())).toBe(true);
+    expect(floatsOnDrawnWater(undefined)).toBe(true);
   });
 });
 

@@ -167,7 +167,7 @@
   "routes": {
     "label": "Your routes",
     "title": "Add your own route with rownative.icu",
-    "intro": "VirtualRow's courses come from <a href=\"https://rownative.icu\">rownative.icu</a>, a free community library of GPS-measured rowing courses (also used by CrewNerd). If your water is in it, you can row it today. If not, you can add it.",
+    "intro": "VirtualRow's courses come from <a href=\"https://rownative.icu\">rownative.icu</a>, a free community library of GPS-measured rowing courses (also used by CrewNerd). If your water is in it, you can row it today. If not, build your own and row it, or add it to the library for everyone.",
     "paths": [
       {
         "title": "Row a course that already exists",
@@ -176,6 +176,16 @@
           "Search the rownative.icu catalogue inside VirtualRow, browse the world map for routes in an area, or paste a course ID or a <code>https://rownative.icu/…</code> link.",
           "Pick it and row. VirtualRow builds the banks, scenery and buildings around the course for you.",
           "Share it: any course opens straight from a link ending <code>?rownativeCourseId=&lt;id&gt;</code>."
+        ]
+      },
+      {
+        "title": "Row a private course you built yourself",
+        "steps": [
+          "Build your course on rownative.icu's <em>Create</em> page and save it. It stays private: it isn't listed on the map or in search for anyone else.",
+          "Open <em>My courses</em> on rownative.icu and download the course. You get a small <code>.json</code> file.",
+          "In VirtualRow, sign in with intervals.icu, open <em>Routes</em>, and under <em>Add a rownative course</em> choose <em>Built your own course on rownative.icu?</em> and pick that file. The course joins your routes and you can row it straight away.",
+          "VirtualRow then prepares the course's banks, scenery, buildings and terrain in the background. Preparation starts every 30 minutes and takes a few minutes per course, so expect the scenery within 30 to 40 minutes, or up to about an hour for a long course or when the map servers are busy. Rows before then still work: the scenery draws live as you row.",
+          "Once it's ready, the next time you open the course it loads the prepared scenery. It is kept for your account only and comes back on any device you sign in on. Two rowers who import the same course share one preparation. Want it on the public map? Submit it to the library as below."
         ]
       },
       {
@@ -280,12 +290,20 @@
         "backedBy": [
           "src/lib/ui/RaceLobby.svelte#Sign in with intervals.icu to create or join a race",
           "src/lib/domain/raceSession.ts#kit",
-          "workers/api/src/worker.ts#if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });"
+          "workers/api/src/worker.ts#// #1143 — races: signed-in rowers only"
+        ]
+      },
+      {
+        "q": "How do I add my own private course, and how long until it's ready?",
+        "a": "Build it on rownative.icu, download it from <em>My courses</em> as a <code>.json</code> file, then sign in to VirtualRow and pick the file under <em>Routes</em> → <em>Add a rownative course</em>. You can row it at once. Its full scenery is prepared in the background, usually within 30 to 40 minutes and at most about an hour; until then the scenery draws live as you row. <a href=\"#your-routes\">Step by step</a>.",
+        "backedBy": [
+          "src/lib/ui/BuiltCourseImport.svelte#Built your own course on rownative.icu?",
+          ".github/workflows/user-bundles.yml#cron: '*/30 * * * *'"
         ]
       },
       {
         "q": "What happens to my data?",
-        "a": "Your rows go to the services you connect: intervals.icu and, if you link it, Concept2 Logbook. Live rowers share only your position on the course, and only after you opt in. There are no ad trackers."
+        "a": "Your rows go to the services you connect: intervals.icu and, if you link it, Concept2 Logbook. A course you build and import is kept on VirtualRow's server for your account only, so its scenery can be prepared; nobody else can see it. Live rowers share only your position on the course, and only after you opt in. There are no ad trackers."
       }
     ],
     "requirements": {

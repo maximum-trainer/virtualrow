@@ -23,6 +23,14 @@ describe('LandscapeAttribution', () => {
     expect(el.getAttribute('title')).toContain('Copernicus DEM');
   });
 
+  it('names the 30 m dataset while the course draws its own terrain file', () => {
+    const grid = { originX: 0, originZ: 0, stepX: 90, stepZ: -90, spacingM: 90, cols: 1, rows: 1, heights: new Float32Array(1), complete: true };
+    render(LandscapeAttribution, { landscape: { ...landscape('bundle', 'bundle', 'bundle'), terrain: grid } });
+    const title = screen.getByTestId('landscape-attribution').getAttribute('title');
+    expect(title).toContain('GLO-30');
+    expect(title).not.toContain('GLO-90');
+  });
+
   it('credits only OSM when the terrain is unavailable', () => {
     render(LandscapeAttribution, { landscape: landscape('unavailable', 'unavailable', 'network') });
     const el = screen.getByTestId('landscape-attribution');

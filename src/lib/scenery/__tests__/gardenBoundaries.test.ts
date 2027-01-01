@@ -77,6 +77,19 @@ describe('planGardenBoundaries', () => {
     expect(out.length).toBe(single.length);
   });
 
+  it('turns the corners and runs back beside the house when enclosing, with a gate open in front', () => {
+    const [open, closed] = [false, true].map((enclose) => planGardenBoundaries({ homes: [home(500, 45)], course, halfWidthAt, climate: 'oceanic', enclose }));
+    expect(closed!.length).toBeGreaterThan(open!.length);
+    const front = closed!.filter((b) => Math.abs(Math.sin(b.yaw)) < 0.1);
+    const sides = closed!.filter((b) => Math.abs(Math.sin(b.yaw)) > 0.9);
+    expect(sides.some((b) => b.x < 495) && sides.some((b) => b.x > 505)).toBe(true);
+    // Away from the water, never past the front.
+    for (const b of sides) expect(b.z).toBeGreaterThan(front[0]!.z);
+    const covered = front.reduce((sum, b) => sum + b.scaleX * GARDEN_TILE_M, 0);
+    expect(covered).toBeLessThan(12);
+    expect(covered).toBeGreaterThan(6);
+  });
+
   it('never stands a boundary on the water (property)', () => {
     fc.assert(
       fc.property(

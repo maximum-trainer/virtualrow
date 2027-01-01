@@ -1,0 +1,27 @@
+{
+  "note": "Expected read-back for pm5-full-capture.fit (#1714 AC6). Generated with the fixture.",
+  "laps": [
+    {
+      "distance": 500,
+      "elapsedSeconds": 150.3,
+      "intensity": "active"
+    },
+    {
+      "distance": 16,
+      "elapsedSeconds": 60,
+      "intensity": "rest"
+    },
+    {
+      "distance": 500,
+      "elapsedSeconds": 133.3,
+      "intensity": "active"
+    },
+    {
+      "distance": 230,
+      "elapsedSeconds": 68.1,
+      "intensity": "active"
+    }
+  ],
+  "strokeRecords": 207,
+  "hrvMessages": 88
+}

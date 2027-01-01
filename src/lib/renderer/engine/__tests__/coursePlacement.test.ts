@@ -1,6 +1,9 @@
 // #1141 FR1 — the course placement that moved out of `rideScene.ts`:
 // furniture, buoys and route GLB groups turned into instance matrices once
 // per scene, with the bridge ceilings and per-instance styles the passes read.
+import { CLIFF_ROCK_MODELS } from '../../../scenery/cliffs';
+import { ROCK_PAINT } from '../../../scenery/rockSurface';
+import type { SceneryRoute } from '../rideSceneTypes';
 import { SCENERY_FOOTPRINTS } from '../../../scenery/sceneryFootprints.generated';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
@@ -49,6 +52,54 @@ describe('placeCourse', () => {
     expect(seen).not.toBeNull();
     expect(course.sceneryInstanceMats.get('b04-boat-rack-outdoor')?.length).toBe(1);
     releaseTelemetry();
+  });
+
+  it('terrain-heightmap — stands furniture beyond the bank on the terrain, and leaves it on the bank otherwise', () => {
+    // The rack stands 21 m from the middle: on the bank of a wide shore, beyond the bank of a near one.
+    const heightWith = (terrain?: { groundHeightAt: () => number; shoreAt: () => { shoreM: number } }): number => {
+      const course = placeCourse(
+        input({
+          opts: { route: sceneryRoute({ terrain }) as never, routeId: 'test-route' },
+          extraFurniture: () => [{ id: 'b04-boat-rack-outdoor' as never, progress: 0.5, side: 'left', kind: 'furniture' }],
+        }),
+      );
+      releaseTelemetry();
+      return course.sceneryInstanceMats.get('b04-boat-rack-outdoor')![0]![13]!;
+    };
+    const land = (shoreM: number) => ({ groundHeightAt: () => 12, shoreAt: () => ({ shoreM }) });
+    expect(heightWith(land(100))).toBeCloseTo(12);
+    expect(heightWith(land(10))).toBeCloseTo(heightWith());
+  });
+
+  it('terrain-cliffs — places no furniture in a cliff’s face', () => {
+    const racks = (length: number): number => {
+      const cliffs = [-21, 21].map((x) => ({ x, z: 0, yaw: Math.PI / 2, length, depth: 30, base: 0, top: 20 }));
+      const terrain = { groundHeightAt: () => 12, shoreAt: () => ({ shoreM: 100 }), cliffs };
+      const course = placeCourse(
+        input({
+          opts: { route: sceneryRoute({ terrain }) as never, routeId: 'test-route' },
+          extraFurniture: () => [{ id: 'b04-boat-rack-outdoor' as never, progress: 0.5, side: 'left', kind: 'furniture' }],
+        }),
+      );
+      releaseTelemetry();
+      return course.sceneryInstanceMats.get('b04-boat-rack-outdoor')?.length ?? 0;
+    };
+    expect([racks(1), racks(20_000)]).toEqual([1, 0]);
+  });
+
+  it('terrain-heightmap — leaves out the model of a hill where the land shows it, and keeps it on flat land and without the flag', () => {
+    const ridges = (groundM?: number): number => {
+      const terrain = groundM === undefined ? undefined : { groundHeightAt: () => groundM, shoreAt: () => ({ shoreM: 100 }) };
+      const course = placeCourse(
+        input({
+          opts: { route: sceneryRoute({ terrain }) as never, routeId: 'test-route' },
+          extraFurniture: () => [{ id: 'r-13-prygl-wooded-ridge' as never, progress: 0.5, side: 'left', kind: 'furniture' }],
+        }),
+      );
+      releaseTelemetry();
+      return course.sceneryInstanceMats.get('r-13-prygl-wooded-ridge')?.length ?? 0;
+    };
+    expect([ridges(), ridges(1), ridges(40)]).toEqual([1, 1, 0]);
   });
 
   it('RR-14 — a regatta keeps the moored umpire launch off its start lanes; a free row keeps it', () => {
@@ -194,6 +245,33 @@ describe('placeCourse', () => {
     const [styled] = course.sceneryInstancesFor('d-osm-house-small');
     expect(ArrayBuffer.isView(styled)).toBe(false);
     expect((styled as { tint: readonly number[] }).tint[3]).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('slants a rock face along its own x, turned with it (#1663)', () => {
+    const face: NonNullable<SceneryRoute['sceneryGlbs']>[number]['instances'][number] = { position: [10, 0, -50], rotationY: Math.PI / 2, scale: 1, scaleXZ: [2, 1], scaleY: 3, climb: 0.25 };
+    const course = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: [{ id: 'f55-rock-face', instances: [face] }] }), routeId: 'test-route' } }));
+    const m = course.sceneryInstanceMats.get('f55-rock-face')![0]!;
+    // Two metres along for one of the model's, and a quarter of that up.
+    expect(Math.hypot(m[0]!, m[2]!)).toBeCloseTo(2);
+    expect(m[1]).toBeCloseTo(0.5);
+    expect(m[5]).toBeCloseTo(3);
+    releaseTelemetry();
+  });
+
+  it('gives the rock its own surface in the shader (#1663)', () => {
+    const at = { rotationY: 0, scale: 1 };
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({ sceneryGlbs: [...CLIFF_ROCK_MODELS, 'f13-cliff-face'].map((id) => ({ id, instances: [{ ...at, position: [10, 0, -50] }] })) }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    expect(CLIFF_ROCK_MODELS.size).toBe(4);
+    for (const id of CLIFF_ROCK_MODELS) expect(course.sceneryInstancesFor(id)[0]).toMatchObject({ paint: [0, 0, 0, ROCK_PAINT] });
+    expect(course.sceneryInstancesFor('f13-cliff-face')[0]).not.toHaveProperty('paint', [0, 0, 0, ROCK_PAINT]);
     releaseTelemetry();
   });
 

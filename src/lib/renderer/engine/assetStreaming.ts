@@ -17,7 +17,8 @@ import { lod1Wanted } from '../plan/lifeLod';
 import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
-import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput } from '../plan/sceneryLod';
+import { LAMP_GLASS_CODE } from './sceneryMeshBuffers';
+import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput, parkedCarLodInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
 import { kitModelMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
@@ -64,6 +65,7 @@ import {
 } from '../../scenery/glbDecoderPool';
 import GlbDecodeWorker from '../../scenery/glbDecodeWorker?worker';
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
+import { GROUND_HAZE_END_M } from '../plan/groundPlane';
 import { silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import { terraceOf } from '../../scenery/osmTerraces';
@@ -73,6 +75,8 @@ import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { createDecodeReuse } from './decodeReuse';
+import { loadRockPhoto } from './groundDetailLoader';
+import { CLIFF_ROCK_MODELS } from '../../scenery/cliffs';
 import { createKitAlbedoCache, loadKitAlbedo, withLeafPhotoAtlas } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
@@ -161,8 +165,14 @@ export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
  * or it is a kit tree, whose UV lane holds the leaf codes. Without them a
  * card rung draws its cards as solid squares. Pure.
  */
-export const rungKeepsUvs = (id: string, rung: Pick<DecodedScenery, 'albedo'>): boolean =>
-  !!rung.albedo || sceneryFolderFor(id) === 'tier-e';
+export const rungKeepsUvs = (id: string, rung: Partial<Pick<DecodedScenery, 'albedo' | 'uvs'>>): boolean =>
+  !!rung.albedo || sceneryFolderFor(id) === 'tier-e' || (rung.uvs !== undefined && carriesLampGlass(rung.uvs));
+
+/** A flat rung whose decoder marked a lamp's glass (`markLampGlass`): without its UVs the lamp never lights at dusk. */
+const carriesLampGlass = (uvs: Float32Array): boolean => {
+  for (let i = 2; i < uvs.length; i += 3) if (uvs[i] === LAMP_GLASS_CODE) return true;
+  return false;
+};
 
 export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };
 
@@ -202,6 +212,8 @@ export interface SceneryLoaderDeps {
   treelineFarNear?: boolean | undefined;
   /** `scrub-far` — the alder scrub draws and hands over like a kit tree. */
   scrubFar?: boolean | undefined;
+  /** `terrain-heightmap` — the route's land is a mesh ({@link loaderDistanceRules}). */
+  onTerrain?: boolean | undefined;
   /** `life-lod` — fetch the figures' and birds' LOD1s (`lod1Wanted`). */
   lifeLod?: boolean | undefined;
   /** `building-far` — OSM kit buildings draw a box past ~100 × their radius (`buildingFarDistances`). */
@@ -233,6 +245,8 @@ export interface SceneryLoaderDeps {
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
+  /** `terrain-cliffs` — the rock photo's loader (tests stub it). */
+  loadRockPhoto?: (device: GPUDevice) => Promise<GPUTexture | null>;
   /** #1194 FR5 — the material atlas loader (tests stub it). */
   loadAtlas?: (device: GPUDevice) => Promise<BuildingAtlas | null>;
   /** #1194 FR5 — told when the atlas lands (`__ROWER3D_BUILDINGS.materials`). */
@@ -258,14 +272,19 @@ export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
  * how far it shows at all, and the band its far rung covers (null: none).
  * A kit tree takes the tier's band; with `scrubFar` (`scrub-far`) the alder
  * scrub keeps its 250 m mesh and its far rung takes over from where that
- * mesh starts to fade. Pure.
+ * mesh starts to fade. `onTerrain`: a model on a hill ends where the hill has
+ * dissolved, or it would hang in the sky; the silhouettes stay. Pure.
  */
 export const loaderDistanceRules = (
   scrubFar: boolean,
   trees: { meshMetres: number; farMetres: number; farStartMetres: number },
   distanceTier?: string,
+  onTerrain = false,
 ) => {
-  const drawFor = (id: string): number => sceneryDrawDistanceAt(id, distanceTier);
+  const drawFor = (id: string): number => {
+    const metres = sceneryDrawDistanceAt(id, distanceTier);
+    return onTerrain && metres === 0 && silhouetteRowOf(id) === null ? GROUND_HAZE_END_M : metres;
+  };
   const farBand = (id: string): { startMetres: number; drawMetres: number } | null => {
     if (trees.farMetres <= 0) return null;
     if (sceneryDrawDistanceFor(id) === TREE_DRAW_METRES) return { startMetres: trees.farStartMetres, drawMetres: trees.farMetres };
@@ -290,7 +309,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
-  const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier);
+  const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier, deps.onTerrain);
   const drawDistanceFor = rules.drawFor;
   /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
   const ownFarWanted = (id: string, dir: string): boolean =>
@@ -302,7 +321,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       : treelineBaseId(id) === TREELINE_MODEL_ID
         ? treelineFarDistances(deps.treelineFarNear === true)
         : // A terrace row switches where one of its houses would.
-          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier);
+          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier, deps.onTerrain);
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
@@ -583,6 +602,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       ...(deps.lodBySize === true && assetDirFor(silhouetteBaseId(id)) === 'flora/tree-cards'
         ? lodBySizeInput(SCENERY_FOOTPRINTS[silhouetteBaseId(id)]?.radius ?? LOD1_REFERENCE_RADIUS_M)
         : {}),
+      ...parkedCarLodInput(id, deps.tier),
       // #727 FR4 — drawn for the cells beyond 120 m.
       ...(decoded.lod1
         ? {
@@ -611,6 +631,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           }
         : {}),
     });
+    // `terrain-cliffs` — the kit's rock wears the photographed stone.
+    if (CLIFF_ROCK_MODELS.has(id)) {
+      void (deps.loadRockPhoto ?? loadRockPhoto)(device).then((photo) => {
+        if (photo && !kitTexturesReleased) sceneryMeshPass.setAlbedo(id, photo);
+      });
+    }
     // #1194 FR5 — kit buildings and masonry bridges wear the material atlas.
     if (usesBuildingAtlas(id, deps.kitTextured === true)) {
       void buildingAtlas().then((atlas) => {

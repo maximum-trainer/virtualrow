@@ -122,6 +122,15 @@ from .tier_f import (  # noqa: F401
     f52,
     f53,
     f54,
+    f55,
+    f55_far,
+    f56,
+    f57,
+    f57_far,
+    f58,
+    f58_far,
+    f59,
+    f59_far,
 )
 from .tier_d import (  # noqa: F401
     d_ce_01,
@@ -325,6 +334,11 @@ MODELS.update({
     "f52-garden-picket": f52,
     "f53-garden-wall": f53,
     "f54-garden-paling": f54,
+    "f55-rock-face": f55,
+    "f56-foundation": f56,
+    "f57-broken-rock": f57,
+    "f58-rock-face-gullied": f58,
+    "f59-rock-face-ledged": f59,
 })
 
 MODELS.update({
@@ -427,7 +441,14 @@ MODELS.update({
 })
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
-LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+LOD1_MODELS = {
+    "e30-woodland-block-broadleaved": e30_far,
+    "e31-woodland-block-coniferous": e31_far,
+    "f55-rock-face": f55_far,
+    "f57-broken-rock": f57_far,
+    "f58-rock-face-gullied": f58_far,
+    "f59-rock-face-ledged": f59_far,
+}
 
 # #1323 — the approach ramps that join a bridge deck to the land.
 from .tier_c_ramps import (  # noqa: E402
@@ -596,3 +617,62 @@ MODELS.update({
     "f03-bank-reed-margin-papyrus": f03_papyrus,
     "f03-bank-reed-margin-tussock": f03_tussock,
 })
+
+# `way-furniture` — parked cars, a fingerpost and road signs.
+from .tier_s import (  # noqa: E402
+    s01_car_hatch_silver,
+    s02_car_hatch_red,
+    s03_car_estate_grey,
+    s04_car_estate_blue,
+    s05_car_saloon_black,
+    s06_car_saloon_white,
+    s07_van,
+    s08_fingerpost,
+    s09_sign_limit,
+    s10_sign_parking,
+    s11_parasol_cream,
+    s12_parasol_red,
+    s13_parasol_green,
+    s14_terrace_deck,
+    s15_shrub_border,
+    s16_car_suv_grey,
+    s17_car_suv_white,
+    s18_car_pickup_red,
+    s19_car_pickup_silver,
+    s20_car_mini_cream,
+    s21_lamp_mast,
+    s22_lamp_cobra,
+    s23_lamp_acorn,
+    s24_lamp_globes,
+    s25_lamp_mushroom,
+)
+MODELS.update({
+    "s01-car-hatch-silver": s01_car_hatch_silver,
+    "s02-car-hatch-red": s02_car_hatch_red,
+    "s03-car-estate-grey": s03_car_estate_grey,
+    "s04-car-estate-blue": s04_car_estate_blue,
+    "s05-car-saloon-black": s05_car_saloon_black,
+    "s06-car-saloon-white": s06_car_saloon_white,
+    "s07-van-white": s07_van,
+    "s08-fingerpost": s08_fingerpost,
+    "s09-sign-limit": s09_sign_limit,
+    "s10-sign-parking": s10_sign_parking,
+    "s11-parasol-cream": s11_parasol_cream,
+    "s12-parasol-red": s12_parasol_red,
+    "s13-parasol-green": s13_parasol_green,
+    "s14-terrace-deck": s14_terrace_deck,
+    "s15-shrub-border": s15_shrub_border,
+    "s16-car-suv-grey": s16_car_suv_grey,
+    "s17-car-suv-white": s17_car_suv_white,
+    "s18-car-pickup-red": s18_car_pickup_red,
+    "s19-car-pickup-silver": s19_car_pickup_silver,
+    "s20-car-mini-cream": s20_car_mini_cream,
+    "s21-lamp-mast": s21_lamp_mast,
+    "s22-lamp-cobra": s22_lamp_cobra,
+    "s23-lamp-acorn": s23_lamp_acorn,
+    "s24-lamp-globes": s24_lamp_globes,
+    "s25-lamp-mushroom": s25_lamp_mushroom,
+})
+
+# The parked cars from afar: the same recipes under `--lod lod1`.
+LOD1_MODELS.update({name: fn for name, fn in MODELS.items() if name[:1] == "s" and name[3:7] in ("-car", "-van")})

@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`placeFurniture — characterisation > gives the recorded placements on every scenario 1`] = `
+"straight wide route-2000: c49422a61f00a407 n=88
+straight wide demo-6671: 43fcf5af64043231 n=125
+straight wide regatta: 0a2f5dca5db79ffc n=737
+straight wide head: ba3b3b9b4c2bd0e8 n=88
+straight wide synthetic: 044c9259bdc3ab9c n=8
+straight narrow route-2000: 04bbe65c3e301047 n=26
+straight narrow demo-6671: 608831066484b8bb n=61
+straight narrow regatta: 10278ecbcc003ee2 n=675
+straight narrow head: 8d4b8e54c14aad1a n=26
+straight narrow synthetic: 955f5e6bf81d29c6 n=6
+straight varying route-2000: 678e83e274b3f0c3 n=66
+straight varying demo-6671: af5e2451b00b1786 n=103
+straight varying regatta: 6c798c2e8331a479 n=715
+straight varying head: 0a4c291a9fa76c95 n=68
+straight varying synthetic: ebf1f9f21ee48bef n=8
+straight very-wide route-2000: fbcf24180c9c45b3 n=113
+straight very-wide demo-6671: 18ab75b7bf9f0846 n=148
+straight very-wide regatta: 6e77a1f05480ca3d n=762
+straight very-wide head: 97ca225ec4f50961 n=113
+straight very-wide synthetic: 820db5d52ad28d37 n=6
+bent wide route-2000: eb582fe5f5f5f2ee n=88
+bent wide demo-6671: bcbcdf97291d23c0 n=125
+bent wide regatta: 9ecca60ee7821a51 n=737
+bent wide head: ee5cf661f05de49f n=88
+bent wide synthetic: bb036c655ecb6bce n=8
+bent narrow route-2000: 3f309727a85fa92f n=26
+bent narrow demo-6671: ad5d5a5b491e1a62 n=61
+bent narrow regatta: 44f62e8b1fe0dc2f n=675
+bent narrow head: 5daefcd3457a3cf2 n=26
+bent narrow synthetic: a6b0bf03ace1a1cc n=6
+bent varying route-2000: e1015e9f0d65f3ba n=66
+bent varying demo-6671: 81d9df97acde3612 n=103
+bent varying regatta: 738c02e3cc70a686 n=715
+bent varying head: 3256065058ad23d2 n=68
+bent varying synthetic: 3cc860ce37a209ee n=8
+bent very-wide route-2000: 472afc595069d6a8 n=113
+bent very-wide demo-6671: 6ff87083cb7fcd45 n=148
+bent very-wide regatta: 74074e1301607b4d n=762
+bent very-wide head: e173a2e6529dda46 n=113
+bent very-wide synthetic: ec7cf93fbe43921c n=6
+default-shore: 3cde1450488d9c44 n=26
+course-only: f913823aedf55f5f n=24"
+`;

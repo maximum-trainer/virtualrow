@@ -275,8 +275,14 @@ describe('the ground from the map land cover (#764 FR1-FR3, FR9)', () => {
   it('draws no ground seaward of the coastline, and shades the shore beside it as marsh (FR6)', () => {
     const wgsl = read('bank.wgsl');
     expect(wgsl).toContain('let raw = maskTexel(here);');
-    expect(wgsl).toMatch(/if \(\(raw & 15u\) == 11u\) \{ discard; \}/);
+    expect(wgsl).toMatch(/if \(!TERRAIN && \(raw & 15u\) == 11u\) \{ discard; \}/);
     expect(wgsl).toContain('case 5u, 9u, 11u: { w.a.w = 1.0; }');
+  });
+
+  it('leaves no hole in low land where no water is drawn (#1663): a bed fades with the water over it, and is not cut away', () => {
+    const wgsl = read('bank.wgsl');
+    expect(wgsl.match(/discard;/g)).toHaveLength(1);
+    expect(wgsl).toContain('select(landAlpha(camDist, frame.fog.z), horizonAlpha(camDist), bed)');
   });
 });
 
@@ -301,7 +307,7 @@ describe('bank detail (bank-detail)', () => {
     expect(bank).toContain('col = mix(vec3<f32>(dot(col, vec3<f32>(0.2126, 0.7152, 0.0722))), col, BANK_SATURATION);');
     // The clumps fade with the texture past the middle distance, so far
     // ground does not shimmer.
-    expect(bank).toMatch(/let clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
+    expect(bank).toMatch(/clumps = mix\(1\.0, .*, 1\.0 - farTex\);/);
   });
 });
 
@@ -309,7 +315,7 @@ describe('bank fringe (bank-fringe)', () => {
   const bank = read('bank.wgsl');
 
   it('paints the long grass after the season tint and before the bank detail, only on grassy shore outside towns', () => {
-    const fringe = bank.indexOf('if (BANK_FRINGE) {');
+    const fringe = bank.indexOf('if (BANK_FRINGE && !TERRAIN) {');
     expect(fringe).toBeGreaterThan(bank.indexOf('col = seasonalGround(col, u32(grass.season + 0.5));'));
     expect(fringe).toBeLessThan(bank.indexOf('if (BANK_DETAIL) {'));
     expect(bank).toContain('let fringeW = bankFringe(in.worldXZ, shoreDist, farTex) * (1.0 - shoreSum) * (1.0 - built);');
@@ -392,7 +398,7 @@ describe('ground photo (ground-photo)', () => {
 
   const texture = () => ({ createView: vi.fn(() => ({ tag: 'detail' })), destroy: vi.fn() }) as unknown as GPUTexture;
 
-  it('binds a stand-in at 6 and 7 and loads nothing with the flag off', async () => {
+  it('binds a stand-in at 6 to 8 and loads nothing with the flag off', async () => {
     const { device } = makeDevice();
     const load = vi.fn(() => Promise.resolve(texture()));
     await createBankPass({ ...opts(device), loadGroundDetail: load });
@@ -400,7 +406,7 @@ describe('ground photo (ground-photo)', () => {
     const calls = (device.createBindGroup as unknown as { mock: { calls: [{ entries: { binding: number }[] }][] } }).mock.calls;
     const grass = calls.filter(([d]) => d.entries.some((e) => e.binding === 5));
     expect(grass.length).toBe(2);
-    for (const [d] of grass) expect(d.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    for (const [d] of grass) expect(d.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
   it('loads the map with the flag on and rebinds both ground bind groups to it', async () => {

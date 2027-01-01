@@ -44,4 +44,14 @@ describe('bankDepth basin land ring (#1183)', () => {
     expect(Array.from(cast)).toEqual(Array.from(lit.positions));
     expect(pipe.indexCount).toBe(lit.indices.length);
   });
+
+  it('meets the terrain at the outer edge as the lit bank does (terrain-heightmap)', async () => {
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -200)], false);
+    const { device, writes } = makeDevice();
+    const outerHeightAt = (): number => 6;
+    await createBankDepthPipeline(device, { curve, footprint: null, outerHeightAt });
+    const lit = buildBankStrips({ curve, footprint: null, basins: basinsForCurve(curve, {}), outerHeightAt });
+    expect(Array.from(writes.get('bankDepth-pos') as Float32Array)).toEqual(Array.from(lit.positions));
+    expect(Math.max(...Array.from(lit.positions).filter((_, i) => i % 3 === 1))).toBeCloseTo(6);
+  });
 });
