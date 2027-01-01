@@ -29,6 +29,13 @@ const REGISTRY_PATH = join(ROOT, 'public', 'assets', 'scenery', 'route-placement
 /** Furthest an authored kit may sit from the feature it depicts and still be moved. */
 export const MAX_SNAP_M = 3000;
 
+/**
+ * Furthest a snapped bank kit may stand from the nearest course line. Past
+ * it the variations cannot all draw it (the placement tests hold anchors to
+ * the same 2 km), so the feature is taken for a namesake and the kit stays.
+ */
+export const MAX_SNAP_LATERAL_M = 2000;
+
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -170,9 +177,16 @@ const corroborated = (terms, feature, kind) => {
   // feature must carry the pair, so "Harvard Towers" is not a Harvard house.
   const named = terms.tokens.every((t, i) => terms.tokens[i + 1] !== 'house' || !terms.distinctive.includes(t) || squashed.includes(`${t}house`));
   if (!named) return false;
+  // The "house" of such a pair is part of the name, so it confirms only a
+  // feature named for the house itself ("Dunster House"), not one that
+  // borrows it: "Harvard House of Pizza" is not `harvard-house-tower`.
+  const pairHalf = (i) =>
+    terms.tokens[i] === 'house' &&
+    terms.distinctive.includes(terms.tokens[i - 1]) &&
+    normaliseName(feature.name) !== `${terms.tokens[i - 1]} house`;
   // Short words ("on", "the") would match inside any name.
   return terms.tokens.some(
-    (t) => !terms.distinctive.includes(t) && ((t.length >= 4 && squashed.includes(t)) || STRUCTURE_TAGS[t]?.(feature.tags)),
+    (t, i) => !terms.distinctive.includes(t) && !pairHalf(i) && ((t.length >= 4 && squashed.includes(t)) || STRUCTURE_TAGS[t]?.(feature.tags)),
   );
 };
 
@@ -287,6 +301,10 @@ export const snapVenues = async (venues, { featuresFor, chainsFor }) => {
       const lat = Number(m.feature.lat.toFixed(7));
       const lng = Number(m.feature.lng.toFixed(7));
       const toLine = chains.length > 0 ? distanceToChains({ lat, lng }, chains) : anchor.authoredLateralMeters + m.distance;
+      if (anchor.kind !== 'span' && toLine > MAX_SNAP_LATERAL_M) {
+        rows.push({ venueId, modelId: anchor.modelId, skip: `${m.feature.name} is ${Math.round(toLine)} m from the course lines (over ${MAX_SNAP_LATERAL_M} m)` });
+        return anchor;
+      }
       rows.push({ venueId, modelId: anchor.modelId, moved: Math.round(m.distance), osm: m.feature.name });
       return {
         ...anchor,

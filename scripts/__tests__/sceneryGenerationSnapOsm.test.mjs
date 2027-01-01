@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_SNAP_LATERAL_M,
   MAX_SNAP_M,
   distanceToChains,
   featureOf,
@@ -154,6 +155,16 @@ describe('matchAnchor rules', () => {
     expect(matchAnchor(anchor('r-153-harvard-house-tower', 'bank', 42.365, -71.11), features).feature).toBeUndefined();
   });
 
+  it('does not take "Harvard House of Pizza" for a Harvard house tower (the pair\'s "house" is no corroboration)', () => {
+    const features = [node(14, 'Harvard House of Pizza', 42.3832828, -71.1197976, { amenity: 'restaurant' })].map(featureOf);
+    expect(matchAnchor(anchor('r-153-harvard-house-tower', 'bank', 42.3581941, -71.1188194), features).feature).toBeUndefined();
+  });
+
+  it('still takes a Harvard house tower that a tag confirms', () => {
+    const features = [node(15, 'Harvard House', 42.359, -71.119, { man_made: 'tower' })].map(featureOf);
+    expect(matchAnchor(anchor('r-153-harvard-house-tower', 'bank', 42.3581941, -71.1188194), features).feature?.id).toBe(15);
+  });
+
   it('does not reach past the snap radius', () => {
     const far = node(6, 'Newell Boat House', 42.37 + (MAX_SNAP_M + 500) / 111_320, -71.12, { building: 'boathouse' });
     expect(matchAnchor(anchor('r-153-newell-boathouse', 'bank', 42.37, -71.12), [featureOf(far)]).skip).toBe('no OSM match');
@@ -264,6 +275,16 @@ describe('snapVenues', () => {
     });
     const newell = next['v-61'].anchors[0];
     expect(newell.authoredLateralMeters).toBe(Math.max(45, Math.round(distanceToChains(newell, [gateChain(course)]))));
+  });
+
+  it('leaves a bank kit in place when its feature lies past the reach of every course line', async () => {
+    const far = node(16, 'Newell Boat House', 42.37, -71.13 + (MAX_SNAP_LATERAL_M + 300) / (111_320 * Math.cos((42.37 * Math.PI) / 180)), { building: 'boathouse' });
+    const { venues: next, rows } = await snapVenues(venues, {
+      featuresFor: async () => [featureOf(far)],
+      chainsFor: async () => [gateChain(course)],
+    });
+    expect(next['v-61'].anchors[0]).toEqual(venues['v-61'].anchors[0]);
+    expect(rows.find((r) => r.modelId === 'r-153-newell-boathouse').skip).toMatch(/from the course/);
   });
 
   it('leaves a venue in place, and says why, when Overpass does not answer', async () => {
