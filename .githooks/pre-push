@@ -50,6 +50,10 @@ echo "── lint allow-list ratchet (#892 AC2/AC9)"
 node scripts/lint-ratchet.mjs
 
 echo ""
+echo "── small-functions ratchet"
+node scripts/function-length-ratchet.mjs
+
+echo ""
 echo "── build"
 npm run build
 

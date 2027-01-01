@@ -46,8 +46,10 @@ npm run gfx:measure      # Graphics-quality lab (docs/graphics-quality-lab.md): 
                          #   diffs, contact sheet in reports/gfx/<run>/. Local only.
                          #   PW_LOCAL_CHROME=/usr/bin/chromium GFX_HEADLESS=1 on the laptop;
                          #   GFX_VARIANTS="baseline=none;x=none,<flag>". gfx:report re-reports.
-npm run verify           # Lint + type-check + strict-typing ratchet + full unit suite (what pre-push runs)
+npm run verify           # Lint + type-check + strict-typing, lint and small-functions ratchets + full unit suite
 npm run verify:strict    # #892 strict-typing ratchet only (tsconfig.strict.json)
+npm run ratchet:functions # Small-functions ratchet: no new function over 60 lines, listed ones only shrink.
+                         #   `-- --write` lowers/drops entries after a split (never adds one).
 npm run test:contract    # Live check against the rownative mirror (network, opt-in)
 npm run test:contract:upload # Live check that intervals.icu accepts our FIT bytes
                          #   (network, opt-in behind INTERVALS_ICU_CONTRACT_CHECK=1
@@ -100,6 +102,7 @@ playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot def
 ### Key conventions
 
 - **Outside-in TDD**: write the failing test first, then make it pass, then refactor.
+- **Small, composable, testable functions**: aim for under 30 lines, 60 is the limit. A long function becomes a short one naming its steps; rules go in pure functions (domain rules in `src/lib/domain/`), adapters keep only I/O and ordering; tables over `if` chains. `ratchet/function-length.json` lists the functions already over 60 and may only shrink (`npm run ratchet:functions`, in `verify`, pre-push and the unit suite); never add to it. Refactor only under a characterisation test committed first. See [agents.md](agents.md) §3 and the `small-functions` skill.
 - **No personal data in the record**: issues, user stories, commit messages, PR titles, branch names and comments name no real person and carry no email, home-directory path, host name or personal health data. Use roles ("the maintainer", "a rower"); record a decision as "D3 decided (date): option B". See the `no-personal-data` skill.
 - **Ports over classes**: components depend on port types via `useServices()`, never on concrete service classes.
 - **No casts or `await` in new production code (#892)**: ESLint bans `as` (except `as const`) and `await` outside `src/lib/entry/**`; today's offenders are allow-listed in `ratchet/lint-allowlist.json`, which only shrinks (`scripts/lint-ratchet.mjs`). Return an `Effect` and run it through `runEffect`.

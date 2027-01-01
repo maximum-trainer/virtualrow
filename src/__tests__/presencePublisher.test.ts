@@ -338,6 +338,25 @@ describe('#1416 (RR-18) FR2 — the publisher tells the page about its session',
       expect(statuses).toEqual(['connecting', 'signed-out', 'live']);
     });
 
+    it('FR4: a connect that throws is retried, quietly, with the status left as it was', async () => {
+      const t = timers();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const publisher = createPresencePublisher({
+        service: new PresenceService(),
+        auth,
+        optInGate: () => true,
+        runEither: () => Promise.reject(new Error('boom')),
+        ...t,
+      });
+      publisher.tick(update('r1'));
+      await flush();
+      expect(publisher.status).toBe('connecting');
+      expect(publisher.playerId).toBeNull();
+      expect(t.pending).toHaveLength(1);
+      expect(warn).toHaveBeenCalledWith('[PresencePublisher] connect threw:', expect.any(Error));
+      warn.mockRestore();
+    });
+
     it('FR4: a route change while a connect is in flight ends with a session for the new route', async () => {
       const resolvers: Array<() => void> = [];
       const service = new PresenceService();
