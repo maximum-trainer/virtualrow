@@ -469,7 +469,7 @@ body {
   max-width: calc(100% - 2 * var(--space-sm));
 }
 
-/* Start in VR, only on a headset-capable device under the `xr` flag. On
+/* Start in VR, only on a headset-capable device. On
    its own line: an inline button would widen the overlay over the route name. */
 .route-map-start-overlay .btn-start-vr {
   display: flex;

@@ -4,6 +4,7 @@
  * inside the tap, because browsers only allow it from a user gesture.
  */
 import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
+import { resolvePerformanceMode } from '../scene/constants';
 import { xrCapability } from '../renderer/engine/xrCapability';
 import { publishXrState } from '../renderer/engine/xrSession';
 
@@ -11,9 +12,9 @@ export class VrEntryStore {
   /** True once `probe()` found a device that can present an immersive WebGPU session. */
   vrReady = $state(false);
   probed = $state(false);
-  /** The `xr` graphics flag for this page (`?gfx=xr`, the debug panel, the build). */
+  /** The `xr` graphics flag for this page: on by default, off with `?gfx=-xr`, the debug panel or the build. */
   readonly flagOn: boolean =
-    typeof window === 'undefined' ? false : readGraphicsFeatures(window, undefined).flags.xr === true;
+    typeof window === 'undefined' ? false : readGraphicsFeatures(window, resolvePerformanceMode()).flags.xr === true;
 
   constructor(flagOn?: boolean) {
     // A test (or a caller with the flag already resolved) overrides the page default.

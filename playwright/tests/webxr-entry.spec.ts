@@ -48,27 +48,39 @@ test.beforeEach(async ({ page }) => {
   await installWebXrMock(page);
 });
 
-test('the VR buttons need the flag and a headset-capable device', async ({ page }) => {
+test('the VR buttons show on a headset-capable device, with no switch to find', async ({ page }) => {
   await openHome(page, '');
+  await expect(page.getByTestId('start-vr')).toHaveText('Start in VR (alpha)');
+  await expect(page.getByTestId('start-vr-demo')).toHaveText('Try the demo in VR (alpha)');
+
+  // The graphics flag can still turn them off.
+  await openHome(page, '?gfx=-xr');
   await expect(page.locator('.btn-start-workout')).toBeVisible();
   await expect(page.getByTestId('start-vr')).toHaveCount(0);
   await expect(page.getByTestId('start-vr-demo')).toHaveCount(0);
+});
 
-  await openHome(page, '?gfx=xr');
-  await expect(page.getByTestId('start-vr')).toHaveText('Start in VR (alpha)');
-  await expect(page.getByTestId('start-vr-demo')).toHaveText('Try the demo in VR (alpha)');
+test('a device without a headset sees no VR buttons', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign((navigator as unknown as { xr: object }).xr, { isSessionSupported: () => Promise.resolve(false) });
+  });
+  await openHome(page, '');
+  await expect(page.locator('.btn-try-demo')).toBeVisible();
+  await page.waitForTimeout(500); // the probe answers after mount
+  await expect(page.getByTestId('start-vr')).toHaveCount(0);
+  await expect(page.getByTestId('start-vr-demo')).toHaveCount(0);
 });
 
 test('on a desktop the VR button leaves the route name clear', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openHome(page, '?gfx=xr');
+  await openHome(page, '');
   const button = await page.getByTestId('start-vr').boundingBox();
   const name = await page.getByTestId('route-map-info-overlay').boundingBox();
   expect(button!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
 });
 
 test('Start in VR goes through the devices pop-up, and asks for no session before its Start', async ({ page }) => {
-  await openHome(page, '?gfx=xr');
+  await openHome(page, '');
   await page.getByTestId('start-vr').click();
   await expect(page.getByTestId('devices-dialog-start')).toHaveText('▶ Start in VR');
   expect(await sessionCalls(page)).toEqual([]);
@@ -78,13 +90,13 @@ test('Start in VR goes through the devices pop-up, and asks for no session befor
 });
 
 test('the VR demo asks for the session inside the tap; the flat demo never does', async ({ page }) => {
-  await openHome(page, '?gfx=xr');
+  await openHome(page, '');
   await startVrDemo(page);
   expect(await sessionCalls(page)).toEqual([
     ['immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['layers'] }],
   ]);
 
-  await openHome(page, '?gfx=xr');
+  await openHome(page, '');
   await expect(page.getByTestId('start-vr')).toBeVisible();
   await startDemoRide(page, { inApp: true });
   expect(await sessionCalls(page)).toEqual([]);
@@ -93,7 +105,7 @@ test('the VR demo asks for the session inside the tap; the flat demo never does'
 test('the engine draws once per eye and reports presenting', async ({ page }) => {
   test.setTimeout(180_000);
   await pinTier(page, 'basic');
-  await openHome(page, '?review=1&gfx=xr');
+  await openHome(page, '?review=1');
   await startVrDemo(page);
   if ((await waitForRideOutcome(page, 60_000)) === 'fallback') {
     test.skip(true, 'needs WebGPU');

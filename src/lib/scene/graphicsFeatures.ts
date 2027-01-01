@@ -768,7 +768,7 @@ const FEATURE_INFO = {
   xr: {
     everyTier: true,
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary:
       'Row in VR: an immersive session through the WebXR/WebGPU binding, the scene drawn once per eye with a data panel in front of the seat',
   },

@@ -77,7 +77,7 @@
   // with a "start now with simple scenery" escape. A change of route drops
   // a held start.
   const startGate = new StartGate();
-  // "Start in VR" — only a headset-capable device sees it (`xr` flag).
+  // "Start in VR" — only a headset-capable device sees it.
   const vrEntry = new VrEntryStore();
   // Route status: how much of the selected course's scenery is real-world.
   $effect(() => {

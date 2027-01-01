@@ -1220,7 +1220,7 @@ model, none under 90 % of its width. GPU unchanged.
 | Flag | What |
 |---|---|
 | `dynamic-resolution` | Render scale follows GPU time so a phone holds its budget when it heats up. Already in the engine outside the flag: the GPU governor (#1187, `plan/gpuGovernor.ts`) steps render scale 1 → 0.85 → 0.7, then cascades, then the tier |
-| `xr` | "Start in VR (alpha)" and "Try the demo in VR (alpha)" on the Row screen: immersive session through the WebXR/WebGPU binding, one draw per eye, data panel on a quad layer. Off by default; `?gfx=xr` on the dev deploy. |
+| `xr` | "Start in VR (alpha)" and "Try the demo in VR (alpha)" on the Row screen: immersive session through the WebXR/WebGPU binding, one draw per eye, data panel on a quad layer. `ready` at every tier (maintainer decision, 2027-01-01), before a first test on a real headset, because the buttons show only where a WebXR device is detected, say "alpha", and leave the normal Start as it was. `?gfx=-xr` turns it off. |
 
 - A TWA with Bubblewrap and Digital Asset Links on the Pages origin; Play
   Store listing.

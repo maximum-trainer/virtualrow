@@ -57,6 +57,10 @@ describe('VrEntryStore', () => {
     expect(flaggedOff.visible).toBe(false);
   });
 
+  it('has the flag on by default, so a headset is all it takes', () => {
+    expect(new VrEntryStore().flagOn).toBe(true);
+  });
+
   it('probing without WebXR keeps the buttons hidden', async () => {
     const store = new VrEntryStore(true);
     store.probe(undefined);
