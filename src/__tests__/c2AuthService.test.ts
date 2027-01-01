@@ -210,3 +210,114 @@ describe('C2AuthService.hydrateFromStore', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// 01-01 on main: the push sent whatever access token the tab held, days
+// after Concept2 stopped taking it (its tokens last 7 days).
+describe('C2AuthService fresh access tokens', () => {
+  const NOW = 1_000_000_000;
+  const refreshed = () =>
+    vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'new-acc', refresh_token: 'new-ref', expires_in: 604800, token_type: 'Bearer' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
+  const held = (links: PartnerLinkStore, expiresAt: number | null, refreshToken?: string) =>
+    links.save('c2', { user: { id: '999', name: 'rower1' }, accessToken: 'old-acc', expiresAt, ...(refreshToken ? { refreshToken } : {}) });
+
+  it('hands back a held token that is not near expiry, with no token call', async () => {
+    const links = linksWith();
+    held(links, NOW + 3_600_000, 'held-ref');
+    const fetchMock = vi.fn();
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.freshAccessToken()).toBe('old-acc');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a token that has expired, or is about to, with the held refresh token', async () => {
+    const tokens = tokensClientMock();
+    const links = linksWith(tokens);
+    held(links, NOW + 30_000, 'held-ref');
+    const fetchMock = refreshed();
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.freshAccessToken()).toBe('new-acc');
+    const body = new URLSearchParams(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.get('grant_type')).toBe('refresh_token');
+    expect(body.get('refresh_token')).toBe('held-ref');
+    expect(links.get('c2')).toMatchObject({ accessToken: 'new-acc', refreshToken: 'new-ref', expiresAt: NOW + 604_800_000 });
+    expect(tokens.put).toHaveBeenCalledWith('c2', 'new-ref', NOW + 604_800_000);
+  });
+
+  it('falls back to the D1 refresh token when the tab holds none', async () => {
+    const links = linksWith(tokensClientMock('stored-ref'));
+    held(links, NOW - 1);
+    const fetchMock = refreshed();
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.refreshAccessToken()).toBe('new-acc');
+    const body = new URLSearchParams(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.get('refresh_token')).toBe('stored-ref');
+  });
+
+  it('gives null when there is nothing to refresh with, or Concept2 refuses it', async () => {
+    const links = linksWith(tokensClientMock(null));
+    held(links, NOW - 1);
+    const none = new C2AuthService(makeDeps({ fetch: vi.fn(), links, now: () => NOW }));
+    expect(await none.freshAccessToken()).toBeNull();
+
+    const refusing = linksWith();
+    held(refusing, NOW - 1, 'dead-ref');
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'invalid_grant' }, 401));
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links: refusing, now: () => NOW }));
+    expect(await svc.refreshAccessToken()).toBeNull();
+  });
+
+  it('keeps using a held token with no known expiry until Concept2 refuses it', async () => {
+    const links = linksWith();
+    held(links, null, 'held-ref');
+    const fetchMock = vi.fn();
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.freshAccessToken()).toBe('old-acc');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// 01-01 (the owner): every partner token is checked, in the background, once
+// the row has started, so the summary never meets a dead one.
+describe('C2AuthService.revalidate', () => {
+  const NOW = 1_000_000_000;
+  const linked = (links: PartnerLinkStore) =>
+    links.save('c2', { user: { id: '999', name: 'rower1' }, accessToken: 'acc', expiresAt: NOW + 86_400_000, refreshToken: 'ref' });
+
+  it('is true when Concept2 still takes the held token, with no refresh', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.revalidate()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://api.test/proxy/c2/users/me');
+  });
+
+  it('refreshes when Concept2 refuses the held token, even one not yet expired', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: 'Invalid OAuth access token' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'new-acc', refresh_token: 'new-ref', expires_in: 604800 }))
+      .mockResolvedValueOnce(jsonResponse({ data: { id: 999, username: 'rower1' } }));
+    const svc = new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW }));
+    expect(await svc.revalidate()).toBe(true);
+    expect(links.get('c2').accessToken).toBe('new-acc');
+  });
+
+  it('is false when the refresh fails too, and does nothing for an unlinked account', async () => {
+    const links = linksWith();
+    linked(links);
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'invalid' }, 401));
+    expect(await new C2AuthService(makeDeps({ fetch: fetchMock, links, now: () => NOW })).revalidate()).toBe(false);
+
+    sessionStorage.clear();
+    const unlinked = vi.fn();
+    expect(await new C2AuthService(makeDeps({ fetch: unlinked, links: linksWith(), now: () => NOW })).revalidate()).toBe(false);
+    expect(unlinked).not.toHaveBeenCalled();
+  });
+});

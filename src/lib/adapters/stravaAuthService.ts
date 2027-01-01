@@ -216,17 +216,44 @@ export class StravaAuthService {
       if (held && expiresAt !== null && expiresAt - EXPIRY_MARGIN_MS > this.#now()) {
         return Effect.succeed<string | null>(held);
       }
-      return this.#refreshTokenSource().pipe(
-        Effect.flatMap((refreshToken) =>
-          refreshToken
-            ? this.#callTokenEndpoint(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }))
-            : Effect.succeed(null),
+      return this.refreshAccessToken();
+    });
+  }
+
+  /**
+   * Trade the refresh token (this tab's, else the D1 copy) for a new access
+   * token, whatever the held one's expiry. `null` when there is none or
+   * Strava refuses it. The push calls this when an upload answers 401.
+   */
+  refreshAccessToken(): Effect.Effect<string | null> {
+    return this.#refreshTokenSource().pipe(
+      Effect.flatMap((refreshToken) =>
+        refreshToken
+          ? this.#callTokenEndpoint(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }))
+          : Effect.succeed(null),
+      ),
+      Effect.map((tokens) => {
+        if (!tokens?.access_token) return null;
+        this.#accept(tokens);
+        return this.#deps.links.get('strava').accessToken;
+      }),
+    );
+  }
+
+  /**
+   * Check with Strava that the link still works, refreshing when it refuses
+   * the held token. Run in the background once a row starts (01-01, the
+   * owner). False when not linked or no refresh helps.
+   */
+  revalidate(): Effect.Effect<boolean> {
+    return Effect.suspend(() => {
+      if (!this.getUser()) return Effect.succeed(false);
+      return this.getFreshAccessToken().pipe(
+        Effect.flatMap((token) => (token ? this.#fetchAthlete(token) : Effect.succeed(null))),
+        Effect.flatMap((athlete) =>
+          athlete ? Effect.succeed(true) : this.refreshAccessToken().pipe(Effect.map((token) => token !== null)),
         ),
-        Effect.map((tokens) => {
-          if (!tokens?.access_token) return null;
-          this.#accept(tokens);
-          return this.#deps.links.get('strava').accessToken;
-        }),
+        Effect.orElseSucceed(() => false),
       );
     });
   }

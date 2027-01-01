@@ -132,11 +132,42 @@ describe('C2PushService.push', () => {
 
   it('returns error with the Logbook message on a 4xx/5xx', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ message: 'Invalid access token' }), { status: 401, headers: { 'Content-Type': 'application/json' } }),
+      new Response(JSON.stringify({ message: 'Server exploded' }), { status: 500, headers: { 'Content-Type': 'application/json' } }),
     );
     const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
     const result = await svc.push(sampleSession(), 'c2-access');
-    expect(result).toEqual({ status: 'error', message: 'Invalid access token' });
+    expect(result).toEqual({ status: 'error', message: 'Server exploded' });
+  });
+
+  // 01-01 on main: a held token the Logbook no longer takes ("Invalid OAuth
+  // access token") surfaced as a raw error and the row never reached Concept2.
+  const unauthorized = () =>
+    new Response(JSON.stringify({ message: 'Invalid OAuth access token' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+  const created = () =>
+    new Response(JSON.stringify({ data: { id: 5, user_id: 7 } }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+
+  it('on a 401 refreshes the token once and retries the row with the new one', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(unauthorized()).mockResolvedValueOnce(created());
+    const refresh = vi.fn(async () => 'fresh-access');
+    const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: fetchMock });
+    const result = await svc.push(sampleSession(), 'stale-access', refresh);
+    expect(result).toEqual({ status: 'ok', resultId: 5, resultUrl: 'https://log.concept2.com/profile/7/log/5' });
+    expect(refresh).toHaveBeenCalledOnce();
+    const auths = fetchMock.mock.calls.map(([, init]) => new Headers((init as RequestInit).headers).get('Authorization'));
+    expect(auths).toEqual(['Bearer stale-access', 'Bearer fresh-access']);
+  });
+
+  it('asks for a reconnect when the refresh fails, or the retry is still refused', async () => {
+    const noRefresh = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: vi.fn(async () => unauthorized()) });
+    expect(await noRefresh.push(sampleSession(), 'stale', async () => null)).toEqual({ status: 'reconnect' });
+    expect(await noRefresh.push(sampleSession(), 'stale')).toEqual({ status: 'reconnect' });
+
+    const stillRefused = vi.fn(async () => unauthorized());
+    const svc = new C2PushService({ apiBaseUrl: 'https://api.test', fetch: stillRefused });
+    const refresh = vi.fn(async () => 'fresh');
+    expect(await svc.push(sampleSession(), 'stale', refresh)).toEqual({ status: 'reconnect' });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(stillRefused).toHaveBeenCalledTimes(2);
   });
 
   it('refuses when the Worker is not configured', async () => {

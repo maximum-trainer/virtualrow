@@ -1180,6 +1180,68 @@ describe('AuthService', () => {
     });
   });
 
+  // 01-01 (the owner): the intervals.icu token is revalidated in the
+  // background once a row starts, so the save at the summary never meets a
+  // token intervals.icu stopped taking.
+  describe('revalidateAccessToken', () => {
+    async function signInWithCookie(): Promise<void> {
+      sessionStorage.setItem('vr_auth_refresh_token', 'old-refresh');
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ access_token: 'held-access', refresh_token: 'old-refresh', expires_in: 3600, token_type: 'Bearer', athlete_id: 'i123' }),
+      }));
+      sessionStorage.setItem('vr_auth_session_key', 'session-key-for-test');
+      const payload = { user: { id: 'i123', name: 'Tester', email: '' }, athleteId: 'i123', expiresAt: Date.now() + AUTH_COOKIE_TTL_MS };
+      const iv = new Uint8Array(12);
+      crypto.getRandomValues(iv);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('session-key-for-test'));
+      const key = await crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt']);
+      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
+      document.cookie = `${AUTH_COOKIE_NAME}=${encodeURIComponent(`${toBase64Url(iv)}.${toBase64Url(new Uint8Array(ciphertext))}`)}; Path=/`;
+      service = new AuthService();
+      await vi.waitFor(() => expect(service.getAccessToken()).toBe('held-access'));
+    }
+
+    it('is false signed out, with no call', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      expect(await service.revalidateAccessToken()).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('is true when intervals.icu still takes the held token, with no refresh', async () => {
+      await signInWithCookie();
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ id: 'i123' }) });
+      vi.stubGlobal('fetch', fetchMock);
+      expect(await service.revalidateAccessToken()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(String(fetchMock.mock.calls[0]![0])).toBe(`${PROXY_BASE}/api/v1/athlete/i123`);
+      expect(new Headers((fetchMock.mock.calls[0]![1] as RequestInit).headers).get('Authorization')).toBe('Bearer held-access');
+    });
+
+    it('refreshes when intervals.icu refuses the held token', async () => {
+      await signInWithCookie();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 401, json: () => Promise.resolve({}) })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600, token_type: 'Bearer', athlete_id: 'i123' }),
+        });
+      vi.stubGlobal('fetch', fetchMock);
+      expect(await service.revalidateAccessToken()).toBe(true);
+      expect(service.getAccessToken()).toBe('new-access');
+    });
+
+    it('keeps the session on a network failure (only a refused refresh ends it)', async () => {
+      await signInWithCookie();
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      expect(await service.revalidateAccessToken()).toBe(false);
+      expect(service.getUser()?.id).toBe('i123');
+    });
+  });
+
   describe('refreshAccessToken', () => {
     it('returns false when no refresh token is stored', async () => {
       const result = await service.refreshAccessToken();

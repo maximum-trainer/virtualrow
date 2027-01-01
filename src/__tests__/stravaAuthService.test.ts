@@ -198,3 +198,41 @@ describe('StravaAuthService (#417)', () => {
     expect(toStravaUser({})).toBeNull();
   });
 });
+
+// 01-01 (the owner): every partner token is checked in the background once
+// the row has started, so the summary never meets a dead one.
+describe('StravaAuthService.revalidate', () => {
+  function linkedService(fetchImpl: ReturnType<typeof vi.fn>) {
+    const store = links();
+    store.save('strava', { user: { id: '99', name: 'Ada Row' }, accessToken: 'acc', refreshToken: 'ref', expiresAt: NOW + 3_600_000 });
+    const svc = new StravaAuthService({ links: store, apiBaseUrl: API, clientId: '12345', fetch: fetchImpl as unknown as typeof fetch, now: () => NOW });
+    return { svc, store };
+  }
+  const athlete = { id: 99, firstname: 'Ada', lastname: 'Row' };
+
+  it('is true when Strava still takes the held token, with no refresh', async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(json(athlete));
+    const { svc } = linkedService(fetchImpl);
+    expect(await Effect.runPromise(svc.revalidate())).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it('refreshes when Strava refuses a token that has not expired', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ message: 'Authorization Error' }, 401))
+      .mockResolvedValueOnce(json({ access_token: 'acc-2', refresh_token: 'ref', expires_at: NOW / 1000 + 21_600 }));
+    const { svc, store } = linkedService(fetchImpl);
+    expect(await Effect.runPromise(svc.revalidate())).toBe(true);
+    expect(store.get('strava').accessToken).toBe('acc-2');
+  });
+
+  it('is false when the refresh fails too, and does nothing unlinked', async () => {
+    const { svc } = linkedService(vi.fn().mockResolvedValue(json({ message: 'no' }, 401)));
+    expect(await Effect.runPromise(svc.revalidate())).toBe(false);
+    sessionStorage.clear();
+    const idle = vi.fn();
+    expect(await Effect.runPromise(make(idle).revalidate())).toBe(false);
+    expect(idle).not.toHaveBeenCalled();
+  });
+});
