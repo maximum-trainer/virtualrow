@@ -8,6 +8,9 @@ import { PROXY_BASE } from '../lib/adapters/authService';
 
 /** #1761 / #1762 — one PUT of computed fields after upload. fetch is stubbed. */
 
+const VO2 = { field: 'VirtualRowVO2max', label: 'VO2max', value: 52.34, unit: 'ml/kg/min', decimals: 1, method: 'Concept2 formula' };
+const FTP = { field: 'VirtualRowFTP', label: 'FTP', value: 231.6, unit: 'W', decimals: 0, method: '20 min' };
+
 function makeAuth(token: string | null = 'token-1', refreshes = true) {
   let current = token;
   return {
@@ -87,4 +90,39 @@ describe('IntervalsIcuActivityFieldsService.writeFields', () => {
   it('encodes the activity id into the path', () => {
     expect(activityFieldsUrl('i/1')).toBe(`${PROXY_BASE}/api/v1/activity/i%2F1`);
   });
+
+  it('defines a missing field, then writes every value in one PUT (writeEstimates)', async () => {
+    const fetchMock = vi.fn();
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ type: 'ACTIVITY_FIELD', content: { code: 'VirtualRowFTP' } }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new IntervalsIcuActivityFieldsService();
+    const result = await Effect.runPromise(Effect.either(service.writeEstimates('99', [VO2, FTP], makeAuth())));
+    expect(result).toEqual(Either.right('written'));
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init.method, String(url).replace(PROXY_BASE, '')]);
+    expect(calls).toEqual([
+      ['GET', '/api/v1/athlete/0/custom-item'],
+      ['POST', '/api/v1/athlete/0/custom-item'],
+      ['PUT', '/api/v1/activity/99'],
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).content.code).toBe('VirtualRowVO2max');
+    expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ VirtualRowVO2max: 52.3, VirtualRowFTP: 232 });
+
+    // Known fields are not asked for again in the same session.
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    await Effect.runPromise(Effect.either(service.writeEstimates('100', [VO2, FTP], makeAuth())));
+    expect(fetchMock.mock.calls[3]![1].method).toBe('PUT');
+  });
+
+  it('skips writeEstimates with no estimates, and stops before the PUT if defining fails', async () => {
+    const fetchMock = stubFetch(403);
+    const service = new IntervalsIcuActivityFieldsService();
+    expect(await Effect.runPromise(Effect.either(service.writeEstimates('99', [], makeAuth())))).toEqual(Either.right('skipped'));
+    const refused = await Effect.runPromise(Effect.either(service.writeEstimates('99', [VO2], makeAuth())));
+    expect(Either.isLeft(refused) && refused.left._tag).toBe('FieldsRejected');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
+
