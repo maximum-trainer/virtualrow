@@ -17,8 +17,6 @@ export interface XrPumpDeps {
   /** The session the Start tap asked for; null for a flat row. */
   readonly pending: Promise<XRSession | null> | null;
   readonly nav: { readonly gpu?: GPU } | undefined;
-  /** Tests draw by hand: no animation frames are requested. */
-  readonly testMode: boolean;
   scene(): PumpScene | null;
   disposed(): boolean;
   startCanvasLoop(): void;
@@ -90,7 +88,7 @@ const adoptSession = (deps: XrPumpDeps, state: PumpState, device: GPUDevice): vo
   deps.stopCanvasLoop();
   state.xr = next;
   deps.scene()?.setXr(next.scene);
-  if (!deps.testMode && state.rafId === null) requestFrame(deps, state);
+  if (state.rafId === null) requestFrame(deps, state);
 };
 
 const connectSession = (deps: XrPumpDeps, state: PumpState): void => {

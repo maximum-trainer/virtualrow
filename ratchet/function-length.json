@@ -48,7 +48,7 @@
     "src/lib/renderer/engine/assetStreaming.ts::createSceneryLoader/registerSceneryModel": 100,
     "src/lib/renderer/engine/assetStreaming.ts::createSceneryStreaming": 404,
     "src/lib/renderer/engine/assetStreaming.ts::createSceneryStreaming/startLoading": 92,
-    "src/lib/renderer/engine/attach.ts::attach": 273,
+    "src/lib/renderer/engine/attach.ts::attach": 272,
     "src/lib/renderer/engine/camera.ts::cameraTarget": 106,
     "src/lib/renderer/engine/camera.ts::stepCameraRig": 85,
     "src/lib/renderer/engine/cascadedShadows.ts::computeCascades": 110,

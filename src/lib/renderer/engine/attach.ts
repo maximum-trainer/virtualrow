@@ -277,7 +277,6 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   const xr = createXrPump({
     pending: opts.xrSession ?? null,
     nav,
-    testMode: opts.testMode === true,
     scene: () => scene,
     disposed: () => outerDisposed,
     startCanvasLoop: startLoop,

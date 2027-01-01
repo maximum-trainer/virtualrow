@@ -84,6 +84,18 @@ describe('attach with an immersive session (WebXR step 8)', () => {
     renderer.dispose();
   });
 
+  it('draws whenever the session hands it a frame, and asks for the next', async () => {
+    stub = installXrStub();
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, xrSession: Promise.resolve(stub.session) })) as unknown as WithTest;
+    await settled();
+    expect(stub.session.queued).toHaveLength(1);
+    stub.session.queued.shift()!(0, makeFakeFrame([makeFakeView('left', -0.032), makeFakeView('right', 0.032)]));
+    expect(readXrState()).toMatchObject({ frames: 1, eyes: 2 });
+    expect(stub.session.queued).toHaveLength(1);
+    renderer.dispose();
+    expect(stub.session.queued).toHaveLength(0);
+  });
+
   it('returns to the canvas when the session ends from the headset', async () => {
     stub = installXrStub();
     const canvas = makeMockCanvas();

@@ -5,7 +5,6 @@ const pump = (pending: XrPumpDeps['pending']) =>
   createXrPump({
     pending,
     nav: undefined,
-    testMode: true,
     scene: () => null,
     disposed: () => false,
     startCanvasLoop: vi.fn(),

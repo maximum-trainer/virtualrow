@@ -25,7 +25,7 @@ async function installWebXrMock(page: Page): Promise<void> {
 }
 
 type FakeXrWindow = Window & {
-  __fakeXr?: { requestSessionCalls: unknown[][] };
+  __fakeXr?: { requestSessionCalls: unknown[][]; gpuErrors: string[]; eyeContrast(eye: 'left' | 'right'): Promise<number> };
   __ROWER3D_XR_STATE?: { state?: string; eyeWidth?: number; eyeHeight?: number; eyes?: number; hud?: string };
 };
 
@@ -108,4 +108,8 @@ test('the engine draws once per eye and reports presenting', async ({ page }) =>
   await expect
     .poll(() => page.evaluate(() => (window as FakeXrWindow).__ROWER3D_XR_STATE?.eyes), { timeout: 30_000 })
     .toBe(2);
+  for (const eye of ['left', 'right'] as const) {
+    expect(await page.evaluate((e) => (window as FakeXrWindow).__fakeXr?.eyeContrast(e), eye), eye).toBeGreaterThan(60);
+  }
+  expect(await page.evaluate(() => (window as FakeXrWindow).__fakeXr?.gpuErrors)).toEqual([]);
 });
