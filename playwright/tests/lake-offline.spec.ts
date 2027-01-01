@@ -134,7 +134,7 @@ async function connectDevices(page: Page) {
     }, name, { timeout: 20_000 });
 
   await openDevices(page);
-  await page.click('button:has-text("Connect PM5")');
+  await page.click('button:has-text("Connect rowing machine")');
   await deviceConnected('Concept2 PM5');
   await page.click('button:has-text("Connect HR Monitor")');
   await deviceConnected('Heart Rate Monitor');

@@ -38,7 +38,7 @@ test.describe('mobile parity — guest landing', () => {
     const start = page.locator('.btn-start-workout');
     await expect(start).toBeVisible({ timeout: 30_000 });
     // #1627 — the chip says what is missing; Start opens the devices pop-up.
-    await expect(page.getByTestId('device-status-chip')).toContainText(/PM5: Not connected/);
+    await expect(page.getByTestId('device-status-chip')).toContainText(/Rowing machine: Not connected/);
 
     // Reachable: inside the viewport, above the fold. Any clipping under a
     // notch, gesture bar or safe-area inset would push its bottom edge off.
