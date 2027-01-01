@@ -16,12 +16,16 @@ describe('fineSquares', () => {
     expect(s.squaresOf(2 * COLS + 3).length / 3).toBeGreaterThan(10);
   });
 
-  it('takes longer steps in the distance, but not where they would leave the ground', () => {
+  it('takes steps twice as long in the distance: wherever there is bare rock, on turf only where they keep to the ground', () => {
     const gentle: FineCells['offset'] = (i, j) => (inside(i, j) ? 0.2 * Math.sin(i * 1.3) * Math.sin(j * 1.1) : 0);
     const count = (s: ReturnType<typeof squares>): number => [...cells].reduce((n, at) => n + s.squaresOf(at).length / 3, 0);
     expect(count(squares(gentle, { far: () => true }))).toBeLessThan(count(squares(gentle)) / 2);
     const cliff: FineCells['offset'] = (i, j) => (inside(i, j) && i % 2 === 1 ? 3 : 0);
+    expect(count(squares(cliff))).toBeGreaterThan(cells.size * 30);
     expect(count(squares(cliff, { far: () => true }))).toBe(count(squares(cliff)));
+    const distant = squares(cliff, { far: () => true, bare: cells });
+    expect(count(distant)).toBeLessThanOrEqual(cells.size * (PER / 2) ** 2);
+    for (const at of cells) expect(distant.squaresOf(at).filter((_, k) => k % 3 === 2).every((side) => side >= 2)).toBe(true);
   });
 
   it('law: covers each cell once, and two cells agree all along the side they share', () => {
