@@ -71,6 +71,7 @@
     activityFields?: Pick<import('../../lib/adapters/intervalsIcuActivityFieldsService').IntervalsIcuActivityFieldsService, 'writeFields'>;
     rowingFtp?: Pick<import('../../lib/adapters/intervalsIcuRowingFtpService').IntervalsIcuRowingFtpService, 'fetchRowingFtp' | 'saveRowingFtp'>;
     maxHr?: number | null;
+    estimatesReady?: () => Promise<void>;
   }
 
   let {
@@ -102,6 +103,7 @@
     activityFields,
     rowingFtp,
     maxHr = null,
+    estimatesReady,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -147,4 +149,5 @@
   {...activityFields ? { activityFields } : {}}
   {...rowingFtp ? { rowingFtp } : {}}
   {maxHr}
+  {...estimatesReady ? { estimatesReady } : {}}
 />
