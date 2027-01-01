@@ -198,6 +198,7 @@
     | { phase: 'pushing' }
     | { phase: 'pushed'; url: string; wasDuplicate: boolean }
     | { phase: 'error'; message: string }
+    | { phase: 'reconnect' }
   >({ phase: 'off' });
 
   function formatDuration(seconds: number): string {
@@ -269,13 +270,18 @@
 
   async function pushToC2(): Promise<void> {
     c2Status = { phase: 'pushing' };
-    const result = await c2Push.push(session, c2Auth.getAccessToken());
+    // 01-01: a fresh token first (Concept2's last 7 days), and a refresh for
+    // the push to use if the Logbook still answers 401.
+    const token = await c2Auth.freshAccessToken().catch(() => null);
+    const result = await c2Push.push(session, token, () => c2Auth.refreshAccessToken());
     if (result.status === 'ok') {
       c2Status = { phase: 'pushed', url: result.resultUrl, wasDuplicate: false };
     } else if (result.status === 'duplicate') {
       c2Status = { phase: 'pushed', url: result.resultUrl, wasDuplicate: true };
     } else if (result.status === 'not-linked') {
       c2Status = { phase: 'off' };
+    } else if (result.status === 'reconnect') {
+      c2Status = { phase: 'reconnect' };
     } else {
       c2Status = { phase: 'error', message: result.message };
     }
@@ -534,6 +540,10 @@
     {:else if c2Status.phase === 'error'}
       <p class="session-summary-error" role="alert" data-testid="session-summary-c2-error">
         Concept2 Logbook push failed: {c2Status.message}
+      </p>
+    {:else if c2Status.phase === 'reconnect'}
+      <p class="session-summary-error" role="alert" data-testid="session-summary-c2-reconnect">
+        Concept2 no longer accepts this link. Reconnect Concept2 on your profile page, and later rows will upload again.
       </p>
     {/if}
 

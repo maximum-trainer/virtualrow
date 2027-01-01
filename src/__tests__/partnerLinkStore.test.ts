@@ -75,18 +75,6 @@ describe('PartnerLinkStore (#1707)', () => {
     expect(sessionStorage.getItem(partnerSessionKey('c2'))).toBeNull();
   });
 
-  it('mirrors a new refresh token into D1 once, not on every save', () => {
-    const t = tokens();
-    const { store } = make({ tokens: t });
-    store.save('strava', { refreshToken: 'r1', expiresAt: 7 });
-    store.save('strava', { refreshToken: 'r1', accessToken: 'a2' });
-    store.save('strava', { refreshToken: 'r2' });
-    expect(t.put.mock.calls).toEqual([
-      ['strava', 'r1', 7],
-      ['strava', 'r2', 7],
-    ]);
-  });
-
   it('reads the D1 refresh token for a link made on another device', async () => {
     const { store } = make({ tokens: tokens({ c2: 'from-d1' }) });
     expect(await store.storedRefreshToken('c2')).toBe('from-d1');
@@ -132,6 +120,20 @@ describe('PartnerLinkStore (#1707)', () => {
     expect(leftovers).toEqual([]);
     expect(t.delete).not.toHaveBeenCalled();
     expect(heard).toHaveBeenCalled();
+  });
+
+  // 01-01: a link made while the Worker could not store tokens never reached
+  // D1, because only a changed refresh token was sent. Every token response
+  // now goes up, so the next one repairs the mirror.
+  it('mirrors the refresh token to D1 on every token response, even an unchanged one', () => {
+    const t = tokens();
+    const { store } = make({ tokens: t });
+    store.save('c2', { accessToken: 'a1', refreshToken: 'same', expiresAt: 10 });
+    store.save('c2', { accessToken: 'a2', refreshToken: 'same', expiresAt: 20 });
+    expect(t.put).toHaveBeenCalledTimes(2);
+    expect(t.put).toHaveBeenLastCalledWith('c2', 'same', 20);
+    store.save('c2', { user: ADA });
+    expect(t.put).toHaveBeenCalledTimes(2);
   });
 
   it('purges the pre-#1707 unkeyed copies when it starts', () => {
