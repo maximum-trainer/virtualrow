@@ -4,7 +4,9 @@
 
 .debug-panel-toggle {
   position: fixed;
-  bottom: var(--space-lg);
+  /* #1739 D1 — on the row screen, clear of the workout bar and the Pause /
+     End bar above it (the row page sets the lift from what it measures). */
+  bottom: max(var(--space-lg), calc(var(--row-hud-viewport-lift, 0px) + var(--space-sm)));
   right: var(--space-lg);
   z-index: 9999;
 }

@@ -261,3 +261,26 @@ describe('raceTiles (#1513 FR2)', () => {
     expect(hudTileLabel('split', 1200)).toBe(HUD_METRIC_LABEL.split);
   });
 });
+
+// #1739 D1 — the Debug button is fixed to the viewport's bottom-right corner,
+// outside the stage; it lifts by how far the bottom stack reaches up the
+// viewport, so it sits over the workout bar and Pause / End, not on them.
+describe('viewport lift for the bottom stack (#1739)', () => {
+  it('is the stack height plus the space below the stage', async () => {
+    const { viewportLiftForStack } = await import('../lib/ui/rowHudPlan');
+    expect(viewportLiftForStack(120, 0)).toBe(120);
+    expect(viewportLiftForStack(120, 40)).toBe(160);
+    expect(viewportLiftForStack(120, -30)).toBe(90);
+  });
+
+  it('is 0 with no stack, and never negative', async () => {
+    const { viewportLiftForStack } = await import('../lib/ui/rowHudPlan');
+    expect(viewportLiftForStack(0, 200)).toBe(0);
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: -3000, max: 3000 }), (stack, foot) => {
+        const lift = viewportLiftForStack(stack, foot);
+        return lift >= 0 && lift <= stack + Math.max(0, foot) && (stack === 0 ? lift === 0 : true);
+      }),
+    );
+  });
+});
