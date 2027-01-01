@@ -68,7 +68,10 @@ export const courseShore = ({ curve, edgesForProgress, reliefForProgress, landSi
       const dz = bz - az;
       const len2 = dx * dx + dz * dz;
       const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
-      const d = Math.hypot(x - ax - t * dx, z - az - t * dz);
+      // Not `Math.hypot`: a city asks this millions of times.
+      const offX = x - ax - t * dx;
+      const offZ = z - az - t * dz;
+      const d = Math.sqrt(offX * offX + offZ * offZ);
       if (d < best) {
         best = d;
         row = k;

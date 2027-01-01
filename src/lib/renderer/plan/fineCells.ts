@@ -132,7 +132,12 @@ export const fineSquares = (field: Field, fine: FineCells, slopes: (vertex: numb
       }
       for (let q = 0; q < side; q += 1) under.fill(list.length / 3, nth * per * per + (j + q) * per + i, nth * per * per + (j + q) * per + i + side);
       list.push(i, j, side);
-      if (side > 1) bySide.set(side, [...(bySide.get(side) ?? []), [at, i, j]]);
+      if (side > 1) {
+        // Appended, not copied: a city has hundreds of thousands of them.
+        const same = bySide.get(side);
+        if (same) same.push([at, i, j]);
+        else bySide.set(side, [[at, i, j]]);
+      }
     };
     cover(0, 0, per);
     squares.set(at, list);

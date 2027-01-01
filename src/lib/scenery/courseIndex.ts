@@ -99,7 +99,7 @@ export const visitNearSegments = (
     const dx = Math.max(boxes[r * 4]! - x, 0, x - boxes[r * 4 + 2]!);
     const dz = Math.max(boxes[r * 4 + 1]! - z, 0, z - boxes[r * 4 + 3]!);
     // NaN (a box over non-finite points) compares false: such a run is never skipped.
-    const d = Math.hypot(dx, dz);
+    const d = Math.sqrt(dx * dx + dz * dz);
     bounds[r] = Number.isNaN(d) ? -Infinity : d;
     if (bounds[r]! < bounds[nearest]!) nearest = r;
   }
