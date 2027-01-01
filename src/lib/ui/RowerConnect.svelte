@@ -13,7 +13,7 @@
   import type { RowerType } from '../types/index';
   import { runEither } from '../entry/runEffect';
   import { appRowerConnector, type RowerConnectError } from '../adapters/rowerConnector';
-  import { SUPPORTED_ROWERS_HINT } from '../domain/rowerDetection';
+  import { SUPPORTED_ROWERS_HINT, type RowerConnectionPreference } from '../domain/rowerDetection';
   import './BluetoothDevice.css';
 
   interface Props {
@@ -21,11 +21,16 @@
     onDetected: (kind: RowerType) => void;
     /** Locked while a row is under way. */
     disabled?: boolean;
+    /** D2 — the profile's "Connect as". */
+    preference?: RowerConnectionPreference;
     /** Test seam; defaults to the real adapters. */
-    connect?: (onDetected: (kind: RowerType) => void) => Effect.Effect<RowerType, RowerConnectError>;
+    connect?: (
+      onDetected: (kind: RowerType) => void,
+      preference: RowerConnectionPreference,
+    ) => Effect.Effect<RowerType, RowerConnectError>;
   }
 
-  let { onDetected, disabled = false, connect = appRowerConnector }: Props = $props();
+  let { onDetected, disabled = false, preference = 'auto', connect = appRowerConnector }: Props = $props();
 
   let connecting = $state(false);
   let error = $state('');
@@ -33,7 +38,7 @@
   function handleConnect(): void {
     connecting = true;
     error = '';
-    void runEither(connect(onDetected)).then(
+    void runEither(connect(onDetected, preference)).then(
       (result) => {
         connecting = false;
         if (result._tag === 'Left' && result.left.reason !== 'cancelled') error = result.left.message;

@@ -5,6 +5,7 @@
  * store reads the machine type on load instead of always starting on PM5.
  */
 import type { RowerType } from '../types/index';
+import type { RowerConnectionPreference } from '../domain/rowerDetection';
 import {
   parseDevicePreferences,
   serializeDevicePreferences,
@@ -36,6 +37,11 @@ export class DevicePreferencesStore {
 
   setRowerType(rowerType: RowerType): void {
     this.#save({ ...this.prefs, rowerType, chosen: true });
+  }
+
+  /** #1738 D2 — the profile's "Connect as" preference. */
+  setConnectAs(connectAs: RowerConnectionPreference): void {
+    this.#save({ ...this.prefs, connectAs, chosen: true });
   }
 
   setUsesHr(usesHr: boolean): void {

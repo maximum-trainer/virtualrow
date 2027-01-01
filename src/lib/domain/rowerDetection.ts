@@ -30,6 +30,18 @@ export const SMARTROW_SERVICE_UUID = sig('1234');
 export const DEVICE_INFORMATION_SERVICE_UUID = sig('180a');
 export const SMARTROW_NAME_PREFIX = 'SmartRow';
 
+/**
+ * D2 (decided 2027-01-01: a profile preference instead of "none") — the
+ * rower may pick which protocol to connect through. 'auto' follows D1.
+ */
+export type RowerConnectionPreference = 'auto' | RowerType;
+
+export const ROWER_CONNECTION_PREFERENCES: readonly RowerConnectionPreference[] = ['auto', 'pm5', 'ftms', 'smartrow'];
+
+export function isRowerConnectionPreference(value: unknown): value is RowerConnectionPreference {
+  return ROWER_CONNECTION_PREFERENCES.some((p) => p === value);
+}
+
 /** D1 — the order a machine offering several protocols is connected in. */
 export const ROWER_PRECEDENCE: readonly RowerType[] = ['pm5', 'smartrow', 'ftms'];
 
@@ -65,10 +77,20 @@ export function supportedRowerKinds({ serviceUuids, name }: RowerProbe): Readonl
   return kinds;
 }
 
-/** FR3/FR4 — the protocol to connect through, or null for an unsupported device. */
-export function detectRowerKind(probe: RowerProbe): RowerType | null {
+/**
+ * FR3/FR4 — the protocol to connect through, or null for an unsupported
+ * device. A preferred protocol (D2) wins when the device offers it; a device
+ * that does not offer it connects by D1 rather than not at all.
+ */
+export function detectRowerKind(probe: RowerProbe, preference: RowerConnectionPreference = 'auto'): RowerType | null {
   const kinds = supportedRowerKinds(probe);
+  if (preference !== 'auto' && kinds.has(preference)) return preference;
   return ROWER_PRECEDENCE.find((kind) => kinds.has(kind)) ?? null;
+}
+
+/** The profile's words for each preference. */
+export function connectionPreferenceLabel(preference: RowerConnectionPreference): string {
+  return preference === 'auto' ? 'Automatic (recommended)' : preference === 'pm5' ? 'PM5' : preference === 'ftms' ? 'FTMS' : 'SmartRow';
 }
 
 export interface RowerRequestOptions {

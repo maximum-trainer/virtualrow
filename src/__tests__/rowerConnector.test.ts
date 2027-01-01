@@ -84,6 +84,14 @@ describe('connectRower', () => {
     expect(d.connectFtms).not.toHaveBeenCalled();
   });
 
+  it('D2 — a rower who prefers FTMS connects a PM5 that also speaks FTMS through FTMS', async () => {
+    const device = fakeDevice('PM5 430', [FTMS_SERVICE_UUID, PM5_ROWING]);
+    const { d } = deps(device, { preference: 'ftms' });
+    expect(await run(d)).toEqual(Either.right('ftms'));
+    expect(d.connectFtms).toHaveBeenCalledWith(device);
+    expect(d.connectPm5).not.toHaveBeenCalled();
+  });
+
   it('uses the advertised name when the services cannot be read', async () => {
     const { d } = deps(fakeDevice('SmartRow 3', [], { probeFails: true }));
     expect(await run(d)).toEqual(Either.right('smartrow'));

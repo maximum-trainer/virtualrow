@@ -11,6 +11,7 @@
 // Pure, framework-free, strict-ready.
 
 import type { RowerType } from '../types/index';
+import { isRowerConnectionPreference, type RowerConnectionPreference } from './rowerDetection';
 
 export interface DevicePreferences {
   readonly rowerType: RowerType;
@@ -18,12 +19,15 @@ export interface DevicePreferences {
   readonly usesHr: boolean;
   /** False until the athlete (or a guest in the pop-up) has picked a machine. */
   readonly chosen: boolean;
+  /** #1738 D2 — the profile's "Connect as": 'auto' detects, otherwise that protocol when offered. */
+  readonly connectAs: RowerConnectionPreference;
 }
 
 export const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
   rowerType: 'pm5',
   usesHr: true,
   chosen: false,
+  connectAs: 'auto',
 };
 
 export function isRowerType(value: unknown): value is RowerType {
@@ -43,16 +47,18 @@ export function parseDevicePreferences(raw: string | null): DevicePreferences {
   const record: Record<string, unknown> = { ...parsed };
   const rowerType = record['rowerType'];
   const usesHr = record['usesHr'];
+  const connectAs = record['connectAs'];
   if (!isRowerType(rowerType)) return DEFAULT_DEVICE_PREFERENCES;
   return {
     rowerType,
     usesHr: typeof usesHr === 'boolean' ? usesHr : DEFAULT_DEVICE_PREFERENCES.usesHr,
     chosen: true,
+    connectAs: isRowerConnectionPreference(connectAs) ? connectAs : 'auto',
   };
 }
 
 export function serializeDevicePreferences(prefs: DevicePreferences): string {
-  return JSON.stringify({ rowerType: prefs.rowerType, usesHr: prefs.usesHr });
+  return JSON.stringify({ rowerType: prefs.rowerType, usesHr: prefs.usesHr, connectAs: prefs.connectAs });
 }
 
 export interface StartInput {
