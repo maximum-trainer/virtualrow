@@ -161,6 +161,16 @@ export class FTMSBluetoothService {
     );
   }
 
+  /** #1738 — the connected rower's advertised name, for a panel mounted after the connect. */
+  getDeviceName(): string | null {
+    return this.isConnected() ? (this.device?.name ?? null) : null;
+  }
+
+  /** #1738 — an FTMS rower already picked in the one rower chooser: no second picker. */
+  connectDevice(device: BluetoothDevice): Promise<boolean> {
+    return this.connectTo(() => Promise.resolve(device), false);
+  }
+
   /**
    * #1627 FR5 — the rower this browser paired last time, with no picker.
    * False, quietly, when the browser cannot hand it back or it is out of range.
