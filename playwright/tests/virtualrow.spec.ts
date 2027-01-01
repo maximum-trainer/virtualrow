@@ -497,6 +497,17 @@ test.describe('FTMS rower device support', () => {
     await expect(page.locator('.bluetooth-device-container:has(.device-name:has-text("Concept2 PM5")) .device-status')).toContainText('Connected');
   });
 
+  test('#1738 D2 — a rower whose profile says "Connect as FTMS" connects a PM5+FTMS machine over FTMS', async ({ page }) => {
+    await page.evaluate(() => {
+      window.localStorage.setItem('virtualrow:devices', JSON.stringify({ rowerType: 'pm5', usesHr: true, connectAs: 'ftms' }));
+    });
+    await page.reload();
+    await openDevices(page);
+    await page.evaluate(() => { window.__MOCK_ROWER_KIND = 'pm5+ftms'; });
+    await page.getByRole('button', { name: 'Connect rowing machine', exact: true }).click();
+    await expect(page.getByTestId('device-status-chip-rower')).toContainText('FTMS: Connected');
+  });
+
   test('live metrics: the split updates from FTMS simulator within 500ms', async ({ page }) => {
     await connectFtms(page);
 

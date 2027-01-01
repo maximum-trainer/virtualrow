@@ -21,6 +21,11 @@
   import SmartRowDevice from './SmartRowDevice.svelte';
   import HeartRateMonitor from './HeartRateMonitor.svelte';
   import RowerConnect from './RowerConnect.svelte';
+  import {
+    ROWER_CONNECTION_PREFERENCES,
+    connectionPreferenceLabel,
+    isRowerConnectionPreference,
+  } from '../domain/rowerDetection';
 
   interface Props {
     prefs: DevicePreferencesStore;
@@ -48,6 +53,10 @@
     session.selectedRowerConnected || (session.activeRowerType === 'smartrow' && session.smartRow.status === 'resetting'),
   );
 
+  function chooseConnectAs(value: string): void {
+    if (isRowerConnectionPreference(value)) prefs.setConnectAs(value);
+  }
+
   function detected(type: RowerType): void {
     prefs.setRowerType(type);
     session.setActiveRowerType(type);
@@ -63,7 +72,7 @@
       </span>
     </div>
     {#if !rowerLive}
-      <RowerConnect onDetected={detected} disabled={session.sessionActive} />
+      <RowerConnect onDetected={detected} disabled={session.sessionActive} preference={prefs.prefs.connectAs} />
     {:else if session.activeRowerType === 'pm5'}
       <BluetoothDevice {gender} {lastDragFactor} initiallyConnected={pm5Live} />
     {:else if session.activeRowerType === 'smartrow'}
@@ -74,6 +83,24 @@
   </section>
 
   {#if showHrChoice}
+    <!-- #1738 D2 (2027-01-01) — which protocol the one button connects through. -->
+    <label class="device-setup__connect-as">
+      <span>
+        Connect as
+        <span class="device-setup__hint">Automatic picks the best connection your machine offers.</span>
+      </span>
+      <select
+        data-testid="rower-connect-as"
+        value={prefs.prefs.connectAs}
+        disabled={session.sessionActive}
+        onchange={(e) => chooseConnectAs(e.currentTarget.value)}
+      >
+        {#each ROWER_CONNECTION_PREFERENCES as option (option)}
+          <option value={option}>{connectionPreferenceLabel(option)}</option>
+        {/each}
+      </select>
+    </label>
+
     <label class="device-setup__uses-hr" data-testid="device-uses-hr">
       <input
         type="checkbox"
@@ -120,6 +147,24 @@
 
   .device-setup__heading :global(.panel-title) {
     margin: 0;
+  }
+
+  .device-setup__connect-as {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    font-size: 0.9rem;
+  }
+
+  .device-setup__connect-as > span {
+    flex: 1 1 220px;
+  }
+
+  .device-setup__connect-as select {
+    min-height: 44px;
+    flex-shrink: 0;
   }
 
   .device-setup__uses-hr {

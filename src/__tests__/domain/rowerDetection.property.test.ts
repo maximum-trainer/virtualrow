@@ -10,6 +10,9 @@ import {
   SMARTROW_SERVICE_UUID,
   DEVICE_INFORMATION_SERVICE_UUID,
   ROWER_PRECEDENCE,
+  ROWER_CONNECTION_PREFERENCES,
+  connectionPreferenceLabel,
+  isRowerConnectionPreference,
 } from '../../lib/domain/rowerDetection';
 
 const PM5_ROWING = 'ce060030-43e5-11e4-916c-0800200c9a66';
@@ -76,6 +79,39 @@ describe('detectRowerKind', () => {
         expect(detectRowerKind({ serviceUuids: list })).toBe(expected);
       }),
     );
+  });
+});
+
+// #1738 D2 (2027-01-01) — the profile's "Connect as" preference.
+describe('detectRowerKind with a preference', () => {
+  it('Scenario: a PM5 that also speaks FTMS connects as FTMS when the rower prefers FTMS', () => {
+    expect(detectRowerKind({ serviceUuids: [FTMS_SERVICE_UUID, PM5_ROWING] }, 'ftms')).toBe('ftms');
+  });
+
+  it('Scenario: a preference the device cannot meet falls back to automatic', () => {
+    expect(detectRowerKind({ serviceUuids: [FTMS_SERVICE_UUID] }, 'pm5')).toBe('ftms');
+    expect(detectRowerKind({ serviceUuids: [] , name: 'Polar H10' }, 'smartrow')).toBeNull();
+  });
+
+  const supported = fc.constantFrom(...PM5_SERVICE_UUIDS, FTMS_SERVICE_UUID, SMARTROW_SERVICE_UUID);
+  const services = fc.array(supported, { maxLength: 8 });
+  const preference = fc.constantFrom(...ROWER_CONNECTION_PREFERENCES);
+
+  it('law: the preferred kind is chosen exactly when the device offers it; otherwise the answer is automatic', () => {
+    fc.assert(
+      fc.property(services, preference, (list, pref) => {
+        const auto = detectRowerKind({ serviceUuids: list });
+        const chosen = detectRowerKind({ serviceUuids: list }, pref);
+        const offered = pref !== 'auto' && detectRowerKind({ serviceUuids: list.filter((u) => detectRowerKind({ serviceUuids: [u] }) === pref) }) === pref;
+        expect(chosen).toBe(offered ? pref : auto);
+      }),
+    );
+  });
+
+  it('knows its preferences and names them', () => {
+    expect(ROWER_CONNECTION_PREFERENCES.map(connectionPreferenceLabel)).toEqual(['Automatic (recommended)', 'PM5', 'FTMS', 'SmartRow']);
+    expect(isRowerConnectionPreference('ftms')).toBe(true);
+    expect(isRowerConnectionPreference('usb')).toBe(false);
   });
 });
 

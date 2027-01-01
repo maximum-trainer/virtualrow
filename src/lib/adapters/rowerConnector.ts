@@ -13,7 +13,12 @@
  */
 import { Data, Effect } from 'effect';
 import type { RowerType } from '../types/index';
-import { detectRowerKind, rowerKindLabel, rowerRequestOptions } from '../domain/rowerDetection';
+import {
+  detectRowerKind,
+  rowerKindLabel,
+  rowerRequestOptions,
+  type RowerConnectionPreference,
+} from '../domain/rowerDetection';
 import { bluetoothService } from './bluetoothService';
 import { ftmsBluetoothService } from './ftmsBluetoothService';
 import { smartRowBluetoothService } from './smartRowBluetoothService';
@@ -37,6 +42,8 @@ export interface RowerConnectorDeps {
   readonly connectSmartRow: (device: BluetoothDevice) => Effect.Effect<void, { readonly message: string }>;
   /** Called once the kind is known, before the adapter connects, so the session reads the right stream. */
   readonly onDetected?: (kind: RowerType) => void;
+  /** D2 — the profile's "Connect as"; 'auto' when absent. */
+  readonly preference?: RowerConnectionPreference;
 }
 
 export const UNSUPPORTED_ROWER_MESSAGE = "This device isn't a supported rowing machine.";
@@ -96,7 +103,7 @@ export function connectRower(deps: RowerConnectorDeps = defaultDeps): Effect.Eff
     Effect.flatMap((device) =>
       probeServices(device).pipe(
         Effect.flatMap((serviceUuids) => {
-          const kind = detectRowerKind({ serviceUuids, name: device.name });
+          const kind = detectRowerKind({ serviceUuids, name: device.name }, deps.preference);
           if (kind === null) {
             return release(device).pipe(
               Effect.zipRight(Effect.fail(new RowerConnectError({ reason: 'unsupported', message: UNSUPPORTED_ROWER_MESSAGE }))),
@@ -111,6 +118,9 @@ export function connectRower(deps: RowerConnectorDeps = defaultDeps): Effect.Eff
 }
 
 /** The app's connector: the real adapters, with `onDetected` to follow the session. */
-export function appRowerConnector(onDetected: (kind: RowerType) => void): Effect.Effect<RowerType, RowerConnectError> {
-  return connectRower({ ...defaultDeps, onDetected });
+export function appRowerConnector(
+  onDetected: (kind: RowerType) => void,
+  preference: RowerConnectionPreference = 'auto',
+): Effect.Effect<RowerType, RowerConnectError> {
+  return connectRower({ ...defaultDeps, onDetected, preference });
 }

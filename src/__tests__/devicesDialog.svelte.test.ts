@@ -217,6 +217,22 @@ describe('DeviceSetup (profile)', () => {
     expect(new DevicePreferencesStore().prefs.usesHr).toBe(false);
   });
 
+  it('#1738 D2 — the profile offers "Connect as", Automatic by default, and remembers the pick', async () => {
+    const prefs = new DevicePreferencesStore();
+    const { getByTestId } = render(DeviceSetup, { prefs, session: makeSession(), variant: 'profile' });
+    const select = getByTestId('rower-connect-as') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Automatic (recommended)', 'PM5', 'FTMS', 'SmartRow']);
+    expect(select.value).toBe('auto');
+    await fireEvent.change(select, { target: { value: 'ftms' } });
+    expect(new DevicePreferencesStore().prefs.connectAs).toBe('ftms');
+  });
+
+  it('the pop-up does not ask "Connect as"', () => {
+    const prefs = new DevicePreferencesStore();
+    const { queryByTestId } = render(DeviceSetup, { prefs, session: makeSession(), variant: 'popup' });
+    expect(queryByTestId('rower-connect-as')).toBeNull();
+  });
+
   it('hides the heart-rate panel when the athlete rows without a strap', async () => {
     const prefs = new DevicePreferencesStore();
     const { getByTestId, container } = render(DeviceSetup, { prefs, session: makeSession(), variant: 'profile' });
@@ -247,7 +263,7 @@ describe('DeviceSetup (profile)', () => {
       await vi.waitFor(() => expect(ftms.connectDevice).toHaveBeenCalledWith(device));
       expect(pm5.connectDevice).not.toHaveBeenCalled();
       expect(session.activeRowerType).toBe('ftms');
-      expect(new DevicePreferencesStore().prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true });
+      expect(new DevicePreferencesStore().prefs).toEqual({ rowerType: 'ftms', usesHr: true, chosen: true, connectAs: 'auto' });
       expect(makeSession(new DevicePreferencesStore().prefs.rowerType).activeRowerType).toBe('ftms');
     } finally {
       vi.unstubAllGlobals();
@@ -291,6 +307,13 @@ describe('RowerConnect', () => {
     await fireEvent.click(cancelled.getByTestId('connect-rower'));
     await vi.waitFor(() => expect((cancelled.getByTestId('connect-rower') as HTMLButtonElement).disabled).toBe(false));
     expect(cancelled.queryByTestId('rower-connect-error')).toBeNull();
+  });
+
+  it('passes the profile\'s "Connect as" to the connector', async () => {
+    const connect = vi.fn((_d: (k: RowerType) => void, _p: string) => Effect.succeed<RowerType>('ftms'));
+    const { getByTestId } = render(RowerConnect, { onDetected: vi.fn(), preference: 'ftms', connect });
+    await fireEvent.click(getByTestId('connect-rower'));
+    expect(connect.mock.calls[0]![1]).toBe('ftms');
   });
 
   it('is locked while a row is under way', () => {
