@@ -46,18 +46,18 @@ const halfWidth = (tags: Record<string, string> = {}): number => {
   return Number.isFinite(width) && width > 0 ? width / 2 : HALF_WIDTH_M[tags['waterway'] ?? ''] ?? 0;
 };
 
+type OnWater = (p: Vec) => boolean;
+
 /**
- * The legs between consecutive gates with more than {@link LAND_CROSSING_MIN_M}
- * of land under them. Null when `elements` hold no water at all, so a course
- * with no water data is never accused of crossing land.
+ * Whether a local point is on the water in `elements`: inside a mapped water
+ * area, or within half a river's width of a waterway mapped only as a line.
+ * Null when `elements` hold no water at all.
  */
-export function findLandCrossings(gates: readonly CrossingGate[], elements: readonly unknown[]): LandCrossing[] | null {
+function waterTest(elements: readonly unknown[], toLocal: (c: Coordinate) => Vec): OnWater | null {
   const water = (elements as Element[]).filter(
     (e) => isWaterArea(e) || (e?.type !== 'relation' && halfWidth(e?.tags) > 0),
   );
-  if (water.length === 0 || gates.length < 2) return null;
-
-  const { toLocal } = localFrame(gates[0]!.center);
+  if (water.length === 0) return null;
   const rings = parseWaterAreas(water.filter(isWaterArea)).map((ring) => ring.map(toLocal));
   const lines = water
     .filter((e) => !isWaterArea(e))
@@ -65,22 +65,42 @@ export function findLandCrossings(gates: readonly CrossingGate[], elements: read
       half: halfWidth(e.tags),
       points: (e.geometry ?? []).map((g) => toLocal({ lat: g.lat, lng: g.lon })),
     }));
-  const onWater = (p: Vec): boolean =>
+  return (p) =>
     rings.some((ring) => insideRing(p, ring))
     || lines.some(({ half, points }) => points.some((q, i) => i > 0 && distanceToSegment(p, points[i - 1]!, q) <= half));
+}
+
+/** Samples every {@link SAMPLE_M} along one straight step: their spacing, and which are on land. */
+function sampleStep(a: Vec, b: Vec, onWater: OnWater): { step: number; dry: boolean[] } {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const count = Math.max(1, Math.round(length / SAMPLE_M));
+  const dry = Array.from({ length: count }, (_, k) => {
+    const t = (k + 0.5) / count;
+    return !onWater({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  });
+  return { step: length / count, dry };
+}
+
+/** Metres of land under the straight leg from `a` to `b`. */
+function landUnderLeg(a: Vec, b: Vec, onWater: OnWater): number {
+  const { step, dry } = sampleStep(a, b, onWater);
+  return dry.filter(Boolean).length * step;
+}
+
+/**
+ * The legs between consecutive gates with more than {@link LAND_CROSSING_MIN_M}
+ * of land under them. Null when `elements` hold no water at all, so a course
+ * with no water data is never accused of crossing land.
+ */
+export function findLandCrossings(gates: readonly CrossingGate[], elements: readonly unknown[]): LandCrossing[] | null {
+  if (gates.length < 2) return null;
+  const { toLocal } = localFrame(gates[0]!.center);
+  const onWater = waterTest(elements, toLocal);
+  if (!onWater) return null;
 
   const crossings: LandCrossing[] = [];
   for (let i = 0; i < gates.length - 1; i++) {
-    const a = toLocal(gates[i]!.center);
-    const b = toLocal(gates[i + 1]!.center);
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const steps = Math.max(1, Math.round(length / SAMPLE_M));
-    let dry = 0;
-    for (let k = 0; k < steps; k++) {
-      const t = (k + 0.5) / steps;
-      if (!onWater({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })) dry += 1;
-    }
-    const metres = (dry / steps) * length;
+    const metres = landUnderLeg(toLocal(gates[i]!.center), toLocal(gates[i + 1]!.center), onWater);
     if (metres > LAND_CROSSING_MIN_M) {
       crossings.push({
         fromGate: gates[i]!.name,
@@ -92,6 +112,30 @@ export function findLandCrossings(gates: readonly CrossingGate[], elements: read
     }
   }
   return crossings;
+}
+
+/**
+ * #1744 — the longest unbroken stretch of land under a polyline, in metres,
+ * judged as {@link findLandCrossings} judges a leg. A walked line should
+ * never leave the water; one that runs over land for more than
+ * {@link LAND_CROSSING_MIN_M} is not to be rowed. Null when `elements` hold
+ * no water at all.
+ */
+export function longestLandRunMeters(line: readonly Coordinate[], elements: readonly unknown[]): number | null {
+  if (line.length === 0) return null;
+  const { toLocal } = localFrame(line[0]!);
+  const onWater = waterTest(elements, toLocal);
+  if (!onWater) return null;
+  let longest = 0;
+  let run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const { step, dry } = sampleStep(toLocal(line[i - 1]!), toLocal(line[i]!), onWater);
+    for (const isDry of dry) {
+      run = isDry ? run + step : 0;
+      longest = Math.max(longest, run);
+    }
+  }
+  return longest;
 }
 
 /** FR2: the route card's line for one crossing. */

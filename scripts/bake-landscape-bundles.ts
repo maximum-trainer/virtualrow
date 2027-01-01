@@ -65,6 +65,7 @@ import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landsc
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
 import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack';
+import { bundleLineProblem } from './landscapeBundleGuard';
 import {
   LANDSCAPE_BUNDLE_MAX_AGE_DAYS,
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
@@ -492,6 +493,9 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
     landscape: landscape.record ? slimLandscapeRecord(serializeLandscapeRecord(landscape.record)) : null,
   };
   const packed = packBundle(baked, line.coordinates, { budget: landscapeBundleBudgetGzBytes(courseId) });
+  // #1744: never publish a line over land, or one the app would not row.
+  const problem = await bundleLineProblem(courseRaw, packed.head);
+  if (problem) throw new Error(`refused: ${problem}; the published bundle stays`);
   // #1194 FR1 — graded against what the packed bundle kept (a trimmed building is missing).
   const drawnIds = new Set([packed.head, ...packed.chunks].flatMap((doc) => doc.scenery.map((e) => `${e.type}/${e.id ?? '?'}`)));
   const coverage = landmarkCoverage(line.coordinates, scenery, anchorsForCourse(placementsRegistry, courseId), drawnIds);
