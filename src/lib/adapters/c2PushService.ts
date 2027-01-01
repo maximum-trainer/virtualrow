@@ -42,6 +42,8 @@ export interface C2PushPayload extends C2Detail {
 export type C2PushResult =
   | { status: 'ok'; resultId: number; resultUrl: string }
   | { status: 'not-linked' }
+  /** The Logbook refused the token and no refresh helped: the rower must reconnect. */
+  | { status: 'reconnect' }
   | { status: 'duplicate'; resultId: number; resultUrl: string }
   | { status: 'error'; message: string };
 
@@ -129,12 +131,32 @@ export class C2PushService {
     this.#deps = deps;
   }
 
-  async push(session: WorkoutSession, accessToken: string | null): Promise<C2PushResult> {
+  /**
+   * `refresh` trades the refresh token for a new access token. On a 401 the
+   * row is sent once more with it; a second refusal, or no new token, asks
+   * the rower to reconnect (01-01: a stale token surfaced as a raw error).
+   */
+  async push(
+    session: WorkoutSession,
+    accessToken: string | null,
+    refresh?: () => Promise<string | null>,
+  ): Promise<C2PushResult> {
     if (!this.#deps.apiBaseUrl) return { status: 'error', message: 'Worker not configured' };
     if (!accessToken) return { status: 'not-linked' };
+    const first = await this.#send(session, accessToken);
+    if (!(first instanceof Response) || first.status !== 401) return this.#outcome(first);
+    const renewed = refresh ? await refresh().catch(() => null) : null;
+    if (!renewed) return { status: 'reconnect' };
+    const second = await this.#send(session, renewed);
+    if (second instanceof Response && second.status === 401) return { status: 'reconnect' };
+    return this.#outcome(second);
+  }
+
+  /** The row, with the summary-only fallback; the response or the network error's result. */
+  async #send(session: WorkoutSession, accessToken: string): Promise<Response | C2PushResult> {
     const now = this.#deps.now?.() ?? new Date();
     const doFetch = this.#deps.fetch ?? fetch;
-    const url = `${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/users/me/results`;
+    const url = `${(this.#deps.apiBaseUrl ?? '').replace(/\/+$/, '')}/proxy/c2/users/me/results`;
     const post = (payload: C2PushPayload) =>
       doFetch(url, {
         method: 'POST',
@@ -155,6 +177,12 @@ export class C2PushService {
     } catch (err) {
       return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
     }
+    return res;
+  }
+
+  async #outcome(sent: Response | C2PushResult): Promise<C2PushResult> {
+    if (!(sent instanceof Response)) return sent;
+    const res = sent;
     if (res.status === 201 || res.status === 200) {
       const body = (await safeJson(res)) as { data?: LogbookResult } | null;
       const id = body?.data?.id;

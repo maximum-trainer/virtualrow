@@ -196,11 +196,13 @@ export class PartnerLinkStore implements PartnerLinkPort {
     if (!before) return false;
     const link: PartnerLink = { ...before.link, ...patch };
     this.#put(partner, { ...before, link });
-    const rotated = link.refreshToken;
+    // Every token response goes to D1, changed or not (01-01): a link made
+    // while the Worker could not store tokens otherwise never reaches it.
+    const sent = patch.refreshToken;
     const client = this.#deps.tokens;
-    if (client && rotated && rotated !== before.link.refreshToken) {
-      // Soft-fail: this tab still holds it, and the next rotation retries.
-      void client.put(partner, rotated, link.expiresAt).catch(() => null);
+    if (client && sent) {
+      // Soft-fail: this tab still holds it, and the next token response retries.
+      void client.put(partner, sent, link.expiresAt).catch(() => null);
     }
     return true;
   }
