@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   bestMeanPower,
   estimateFtp,
+  estimateSessionFtp,
+  rowingFtpFromSportSettings,
   powerRuns,
   paceFromPower,
   paulsLawHourPower,
@@ -98,5 +100,53 @@ describe('estimateFtp', () => {
     const result = estimateFtp({ samples: steady(1500, 240) });
     if (!('ftpWatts' in result)) throw new Error('expected an estimate');
     expect(result.pacePer500).toBeCloseTo(paceFromPower(228)!, 1);
+  });
+});
+
+describe('estimateSessionFtp', () => {
+  const samples = steady(1500, 240);
+
+  it('needs 2,000 m of work, rest excluded', () => {
+    expect(estimateSessionFtp({ distance: 1999, duration: 1500, samples })).toEqual({ reason: 'too-short-distance' });
+    expect(estimateSessionFtp({ distance: 2000, duration: 1500, samples })).toMatchObject({ method: 'best20' });
+    const withRest = {
+      distance: 2600,
+      duration: 1500,
+      samples,
+      intervalBoundaries: [
+        { time: 1300, distance: 1900, intensity: 'active' as const },
+        { time: 1500, distance: 2600, intensity: 'rest' as const },
+      ],
+    };
+    expect(estimateSessionFtp(withRest)).toEqual({ reason: 'too-short-distance' });
+  });
+
+  it('leaves the rest out of the power windows', () => {
+    const result = estimateSessionFtp({
+      distance: 6000,
+      duration: 1500,
+      samples: [...steady(1250, 200), ...steady(250, 400, 1250)],
+      intervalBoundaries: [
+        { time: 1250, distance: 5000, intensity: 'active' },
+        { time: 1500, distance: 6000, intensity: 'rest' },
+      ],
+    });
+    expect(result).toMatchObject({ ftpWatts: 190, method: 'best20' });
+  });
+});
+
+describe('rowingFtpFromSportSettings', () => {
+  it('reads the Rowing entry', () => {
+    const body = [
+      { id: 1, types: ['Ride'], ftp: 250 },
+      { id: 7, types: ['Rowing'], ftp: 215 },
+    ];
+    expect(rowingFtpFromSportSettings(body)).toEqual({ id: '7', ftp: 215 });
+  });
+
+  it('treats an unset FTP as null and a missing entry as none', () => {
+    expect(rowingFtpFromSportSettings([{ id: 7, types: ['Rowing'], ftp: null }])).toEqual({ id: '7', ftp: null });
+    expect(rowingFtpFromSportSettings([{ id: 1, types: ['Run'], ftp: 300 }])).toBeNull();
+    expect(rowingFtpFromSportSettings({ nope: true })).toBeNull();
   });
 });
