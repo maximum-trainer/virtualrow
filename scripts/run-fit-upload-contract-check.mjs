@@ -30,6 +30,10 @@
 // INTERVALS_ICU_CONTRACT_KEEP_FULL=1 the activity is kept (and its URL
 // printed) for the screenshot docs/fit-upload-verification.md asks for.
 //
+// #1761 / #1762 — a sixth leg defines the VirtualRow VO2max activity field
+// when missing, PUTs a value onto an uploaded activity and reads it back
+// (scripts/activity-fields-contract.mjs).
+//
 // Opt-in: does nothing unless `INTERVALS_ICU_CONTRACT_CHECK=1`. Missing env
 // vars past that point are a hard error, not a silent skip: the operator
 // asked for a live check.
@@ -42,6 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 import { raceRowProblems } from './race-row-contract.mjs';
 import { runPlanContract } from './intervals-plan-contract.mjs';
+import { runActivityFieldsContract } from './activity-fields-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
@@ -255,6 +260,49 @@ async function fullCaptureLeg(athleteId, apiKey) {
   }
 }
 
+/** An authenticated JSON call under /api/v1/activity/{id}. */
+function activityRequest(apiKey) {
+  return async (method, activityId, body) => {
+    const url = `${BASE_URL}/api/v1/activity/${encodeURIComponent(activityId)}`;
+    const response = await fetch(url, {
+      method,
+      headers: {
+        Authorization: basicAuthHeader(apiKey),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) throw new Error(`${method} activity failed: ${response.status} ${response.statusText}`);
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  };
+}
+
+/** #1761 / #1762 — a computed estimate lands in its activity field. */
+async function activityFieldsLeg(athleteId, apiKey) {
+  let activityId = null;
+  try {
+    activityId = await uploadFixture(athleteId, apiKey, `virtualrow-contract-fields-${Date.now()}`);
+    const problems = await runActivityFieldsContract({
+      athlete: athleteRequest(athleteId, apiKey),
+      activity: activityRequest(apiKey),
+      activityId,
+      log: (line) => console.log(line),
+    });
+    if (problems.length > 0) throw new Error(`activity fields:\n- ${problems.join('\n- ')}`);
+    console.log('activity fields ok: the VO2max field value was stored and read back');
+  } finally {
+    if (activityId) {
+      try {
+        await deleteActivity(apiKey, activityId);
+        console.log(`delete ok: activity id ${activityId}`);
+      } catch (err) {
+        console.warn(`cleanup: could not delete activity ${activityId}: ${safeErrorMessage(err)}`);
+      }
+    }
+  }
+}
+
 /** An authenticated JSON call under /api/v1/athlete/{id}, for the workout leg. */
 function athleteRequest(athleteId, apiKey) {
   return async (method, path, body) => {
@@ -313,6 +361,9 @@ async function main() {
 
   // #1714 AC6 — a whole PM5 row: stroke records, PM5 laps, hrv, device_info.
   await fullCaptureLeg(athleteId, apiKey);
+
+  // #1761 / #1762 — computed estimates land in a custom activity field.
+  await activityFieldsLeg(athleteId, apiKey);
 
   // #1139 FR6 — the predefined test workout round trip.
   const workout = JSON.parse(readFileSync(WORKOUT_FIXTURE, 'utf8'));
