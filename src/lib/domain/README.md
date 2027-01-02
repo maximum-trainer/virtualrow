@@ -19,3 +19,7 @@ Effectful code — I/O, BLE, HTTP, FIT upload, persistence — belongs in
 `src/lib/adapters/` (named `src/lib/services/` before #892 Phase 2) and talks
 to the domain through port types in `src/lib/ports/`. See `agents.md` §3
 and §4.
+
+## Published as `@virtualrow/domain` (#1764 Phase 2)
+
+This folder is also an npm package. `workers/api` uses it today through a `file:` link, and the Worker's own repository (`maximum-trainer/virtualrow-api`) installs the published version. `scripts/pack-domain.mjs` stages the folder plus `src/lib/types/index.ts`, and `.github/workflows/publish-domain.yml` publishes it from `main` whenever `package.json` carries a version npm doesn't have yet. **Bump `version` in `package.json` in any PR that changes a module the Worker uses**, so the Worker can pick up the change. It ships as TypeScript source, the way the Worker already reads it, and has no dependencies.
