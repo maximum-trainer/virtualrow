@@ -11,6 +11,8 @@ import { Effect } from 'effect';
 import { createLocalRaceWorld } from '../../lib/adapters/localRaceRoom';
 import type { RaceRoomState } from '../../lib/adapters/raceRoomClient';
 import { newSession, START_LEAD_MS, type CrewEntry } from '../../lib/domain/raceSession';
+import { RACE_ROOM_TRANSCRIPTS } from '../../lib/domain/roomContractTranscripts';
+import { RACE_ROOM_ENTRIES, RACE_ROOM_ID, RACE_ROOM_SCRIPT, RACE_ROOM_START_NOW } from '../../lib/domain/roomContract';
 
 interface RaceRoomLike {
   handleUpgrade(userId: string, raceId: string): Promise<unknown>;
@@ -62,43 +64,19 @@ class FakeState {
   }
 }
 
-let now = 5_000_000;
+let now = RACE_ROOM_START_NOW;
 
 beforeEach(() => {
-  now = 5_000_000;
+  now = RACE_ROOM_START_NOW;
   (globalThis as unknown as { WebSocketPair: unknown }).WebSocketPair = class {
     0 = new FakeSocket();
     1 = new FakeSocket();
   };
 });
 
-/** A script of readings: [ms after Go, crew, monitor metres, pace]. */
-type Script = readonly (readonly [number, string, number, number | null])[];
-
-const SCRIPT: Script = [
-  [-1500, 'bot:1', 0, null],
-  [-1500, 'bot:2', 3, null],
-  [-1200, 'h', 10, null],
-  // #1411 FR5 — first readings inside a standing start (≤ 3 m at 1 s).
-  [1000, 'bot:1', 2.5, 100],
-  [1000, 'bot:2', 5.5, 110],
-  [1100, 'h', 12.5, 120],
-  [2000, 'bot:1', 10, 100],
-  [2050, 'bot:2', 12, 110],
-  [3000, 'bot:1', 900, 100], // rejected: impossible distance
-  [20_000, 'bot:1', 99, 100],
-  [20_400, 'bot:1', 104, 100], // finishes 100 m
-  [21_000, 'bot:2', 90, 110],
-  [23_000, 'bot:2', 104, 110],
-  [24_000, 'h', 120, 120],
-];
-
-const RACE = '00000000-0000-4000-8000-000000000001';
-const ENTRIES: CrewEntry[] = [
-  { id: 'bot:1', name: 'Ada', scullClass: null, category: null },
-  { id: 'bot:2', name: 'Bo', scullClass: null, category: null },
-  { id: 'h', name: 'Host', scullClass: null, category: null },
-];
+const SCRIPT = RACE_ROOM_SCRIPT;
+const RACE = RACE_ROOM_ID;
+const ENTRIES: CrewEntry[] = [...RACE_ROOM_ENTRIES];
 
 const runWorker = async (kind: 'regatta' | 'head'): Promise<Record<string, unknown>[]> => {
   const RaceRoom = await loadRaceRoom();
@@ -157,10 +135,13 @@ describe('#1414 local race simulator ≡ RaceRoom', () => {
   for (const kind of ['regatta', 'head'] as const) {
     it(`gives the same snapshots for the same readings (${kind})`, async () => {
       const worker = await runWorker(kind);
-      now = 5_000_000;
+      now = RACE_ROOM_START_NOW;
       const local = runLocal(kind);
       expect(local.length).toBeGreaterThan(5);
       expect(local).toEqual(worker);
+      // #1764 Phase 2 — both match the shared transcript (see roomContract.ts).
+      expect(local).toEqual(RACE_ROOM_TRANSCRIPTS[kind]);
+      expect(worker).toEqual(RACE_ROOM_TRANSCRIPTS[kind]);
       expect(local.at(-1)!['finished']).toBe(kind === 'regatta');
     });
   }

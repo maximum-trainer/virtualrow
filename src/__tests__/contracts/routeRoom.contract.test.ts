@@ -7,6 +7,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LocalRouteRoom } from '../../lib/adapters/localRouteRoom';
 import { MAX_ROUTE_ROOM_SIZE } from '../../lib/domain/presenceRoom';
+import {
+  ROUTE_ROOM_ID,
+  ROUTE_ROOM_NOW,
+  ROUTE_ROOM_SCRIPT,
+  normaliseRoomFrame,
+  type RouteRoomHeard,
+} from '../../lib/domain/roomContract';
+import { ROUTE_ROOM_TRANSCRIPT } from '../../lib/domain/roomContractTranscripts';
 
 interface RouteRoomLike {
   handleUpgrade(playerId: string, routeId: string): Promise<unknown>;
@@ -58,41 +66,10 @@ class FakeState {
   }
 }
 
-type Step =
-  | { readonly kind: 'join'; readonly who: string }
-  | { readonly kind: 'say'; readonly who: string; readonly data: string }
-  | { readonly kind: 'leave'; readonly who: string };
-
-/** What each rower heard, with player ids replaced by the script's names. */
-type Heard = Record<string, { frames: unknown[]; closed: number | null }>;
-
-const publish = (distanceM: number, speedMps = 4): string =>
-  JSON.stringify({ kind: 'publish', distanceM, speedMps, hueDeg: 200, strokeRate: 24 });
-
-const SCRIPT: readonly Step[] = [
-  { kind: 'join', who: 'ann' },
-  { kind: 'join', who: 'ben' },
-  { kind: 'say', who: 'ann', data: publish(100) },
-  { kind: 'join', who: 'cat' },
-  { kind: 'say', who: 'ben', data: publish(120, 4.5) },
-  { kind: 'say', who: 'cat', data: publish(80) },
-  { kind: 'say', who: 'cat', data: '{oops' },
-  { kind: 'say', who: 'cat', data: '{oops' },
-  { kind: 'say', who: 'cat', data: '[]' },
-  { kind: 'say', who: 'cat', data: JSON.stringify({ kind: 'publish', distanceM: -1, speedMps: 1, hueDeg: 1 }) },
-  { kind: 'say', who: 'cat', data: '{oops' },
-  { kind: 'say', who: 'ann', data: publish(110) },
-  { kind: 'say', who: 'ben', data: JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }) },
-  { kind: 'join', who: 'dan' },
-  { kind: 'say', who: 'dan', data: publish(5, 3) },
-  { kind: 'leave', who: 'ann' },
-];
-
-const NOW = 50_000;
-
-/** Frames with player ids mapped to names, so the two rooms compare. */
-const normalise = (raw: string, names: ReadonlyMap<string, string>): unknown =>
-  JSON.parse(raw, (key, value: unknown) => (key === 'playerId' && typeof value === 'string' ? names.get(value) ?? value : value));
+type Heard = RouteRoomHeard;
+const SCRIPT = ROUTE_ROOM_SCRIPT;
+const NOW = ROUTE_ROOM_NOW;
+const normalise = normaliseRoomFrame;
 
 const runWorker = async (): Promise<Heard> => {
   const RouteRoom = await loadRouteRoom();
@@ -103,7 +80,7 @@ const runWorker = async (): Promise<Heard> => {
   for (const step of SCRIPT) {
     if (step.kind === 'join') {
       const before = state.getWebSockets().length;
-      await room.handleUpgrade(`id-${step.who}`, 'r1');
+      await room.handleUpgrade(`id-${step.who}`, ROUTE_ROOM_ID);
       const ws = state.getWebSockets()[before];
       if (!ws) throw new Error('no socket');
       sockets.set(step.who, ws);
@@ -135,9 +112,9 @@ const runLocal = (): Heard => {
   const names = new Map<string, string>();
   for (const step of SCRIPT) {
     if (step.kind === 'join') {
-      const before = new Set(room.peers('r1').map((p) => p.playerId));
+      const before = new Set(room.peers(ROUTE_ROOM_ID).map((p) => p.playerId));
       const ws = new room.WebSocketCtor('local:///api/presence/ws/r1');
-      const mine = room.peers('r1').find((p) => !before.has(p.playerId));
+      const mine = room.peers(ROUTE_ROOM_ID).find((p) => !before.has(p.playerId));
       if (!mine) throw new Error('no peer');
       names.set(mine.playerId, step.who);
       const entry: Heard[string] = { frames: [], closed: null };
@@ -176,6 +153,10 @@ describe('RouteRoom ↔ local room contract (#1424 FR5)', () => {
     const worker = await runWorker();
     const local = runLocal();
     expect(local).toEqual(worker);
+    // #1764 Phase 2 — and both match the shared transcript the Worker's own
+    // repo checks its rooms against, so the guarantee survives the split.
+    expect(local).toEqual(ROUTE_ROOM_TRANSCRIPT);
+    expect(worker).toEqual(ROUTE_ROOM_TRANSCRIPT);
     // The script exercises what it claims to.
     // Five bad frames close with 4004 (#1422 FR3); one is ignored.
     expect(worker['cat']?.closed).toBe(4004);
