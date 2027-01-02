@@ -148,7 +148,7 @@ export interface EngineRoute {
    * body tint and still-water foam gate). Omitted on routes whose type
    * resolves to `unknown`, so river defaults still stand.
    */
-  waterType?: import('../adapters/routeEnrichmentService').WaterBodyType;
+  waterType?: import('../types/water').WaterBodyType;
   /**
    * Dominant biome profile along the route — the first profile the enrichment
    * mentions, or 'fallback' when there is none. The bank pass uses it to pick
