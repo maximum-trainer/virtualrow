@@ -58,7 +58,7 @@
     "race:local": "node scripts/local-race-worker.mjs",
     "audit:scenery-palette": "node scripts/audit-scenery-palette.mjs",
     "build:scenery-hq": "node scripts/build-scenery-hq-from-mesh.mjs",
-    "site-facts": "vite-node scripts/generate-site-facts.ts",
+    "site-facts": "node scripts/site-facts.mjs",
     "record:biome-fixtures": "vite-node scripts/record-biome-fixtures.ts",
     "record:osm-buildings": "node scripts/record-osm-buildings.mjs"
   },
