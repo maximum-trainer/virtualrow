@@ -18,6 +18,22 @@ describe('presenceMark (#1422 FR1)', () => {
   });
 });
 
+describe('presenceMark — no Live mark on the demo row', () => {
+  it('drops the Live mark on a demo row, with or without others on the route', () => {
+    expect(presenceMark('live', 0, { demo: true })).toBeNull();
+    expect(presenceMark('live', 2, { demo: true })).toBeNull();
+  });
+
+  it('keeps the Live mark on a real row', () => {
+    expect(presenceMark('live', 2, { demo: false })?.text).toBe('Live · 3 on route');
+  });
+
+  it('keeps the other notices on a demo row', () => {
+    expect(presenceMark('reconnecting', 0, { demo: true })?.text).toBe('Reconnecting...');
+    expect(presenceMark('full', 0, { demo: true })?.tone).toBe('blocked');
+  });
+});
+
 describe('presenceMark — #438 AC7 offline indicator', () => {
   it('lets the rower dismiss the offline (reconnecting) mark, and only that one', () => {
     expect(presenceMark('reconnecting', 0)?.dismissible).toBe(true);
