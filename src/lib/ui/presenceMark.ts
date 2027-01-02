@@ -10,12 +10,22 @@ export interface PresenceMark {
   readonly dismissible?: boolean;
 }
 
+export interface PresenceMarkOptions {
+  /** A demo row is simulated, so it carries no Live mark: its demo badge says what it is. */
+  readonly demo?: boolean;
+}
+
 /** `others`: the live rowers this rower can see on the route. */
-export const presenceMark = (status: PresenceStatus, others: number): PresenceMark | null => {
+export const presenceMark = (
+  status: PresenceStatus,
+  others: number,
+  { demo = false }: PresenceMarkOptions = {},
+): PresenceMark | null => {
   switch (status) {
     case 'off':
       return null;
     case 'live':
+      if (demo) return null;
       return { tone: 'live', text: others > 0 ? `Live · ${others + 1} on route` : 'Live' };
     case 'connecting':
       return { tone: 'pending', text: 'Connecting...' };
