@@ -12,6 +12,7 @@
   const MISSING: Record<string, string> = {
     'missing-weight': 'Add your weight and sex in Settings (Heart rate and body) to see your VO2max estimate.',
     'missing-sex': 'Add your sex in Settings (Heart rate and body) to see your VO2max estimate.',
+    'easy-effort': 'No VO2max estimate: your heart rate stayed under 60 % of max, so this row was too easy to judge from.',
   };
 </script>
 

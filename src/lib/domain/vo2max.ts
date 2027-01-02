@@ -34,7 +34,7 @@ export interface Vo2maxEstimate {
   readonly blocks: readonly number[];
 }
 
-export type Vo2maxUnavailable = 'no-full-block' | 'missing-weight' | 'missing-sex';
+export type Vo2maxUnavailable = 'no-full-block' | 'missing-weight' | 'missing-sex' | 'easy-effort';
 
 /** Physiological bounds the result is clamped to. */
 export const VO2MAX_RANGE = { min: 10, max: 95 } as const;
@@ -77,10 +77,21 @@ export function heartRateBlockVo2max(block: WorkBlock, weightKg: number, sex: Se
 const clamp = (v: number): number => Math.min(VO2MAX_RANGE.max, Math.max(VO2MAX_RANGE.min, v));
 const mean = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0) / xs.length;
 
-function heartRateBlocks(blocks: readonly WorkBlock[], kg: number, sex: Sex, maxHr: number | null): number[] | null {
-  if (maxHr === null) return null;
-  const values = blocks.map((b) => heartRateBlockVo2max(b, kg, sex, maxHr));
-  return values.every((v): v is number => v !== null) ? values : null;
+/** The heart-rate values of the blocks that qualify (fix 2027-01-02: a warm-up block no longer sinks the rest). */
+function heartRateBlocks(blocks: readonly WorkBlock[], kg: number, sex: Sex, maxHr: number | null): number[] {
+  if (maxHr === null) return [];
+  return blocks.flatMap((b) => {
+    const v = heartRateBlockVo2max(b, kg, sex, maxHr);
+    return v === null ? [] : [v];
+  });
+}
+
+/** True when a strap shows every block under the heart-rate range: an easy row the Concept2 formula would misread. */
+function looksEasy(blocks: readonly WorkBlock[], maxHr: number | null): boolean {
+  if (maxHr === null) return false;
+  return blocks.every(
+    (b) => b.meanHeartRate !== null && b.heartRateCoverage >= MIN_HR_COVERAGE && b.meanHeartRate / maxHr < HR_SHARE_RANGE.min,
+  );
 }
 
 /** D1 + D5: the row's estimate, or why there isn't one. */
@@ -93,10 +104,18 @@ export function estimateVo2max(
   if (weightKg === null || !(weightKg > 0)) return 'missing-weight';
   if (sex === null) return 'missing-sex';
   const byHr = heartRateBlocks(blocks, weightKg, sex, inputs.maxHr);
-  const method: Vo2maxMethod = byHr ? 'heart-rate' : 'concept2';
-  const values = (byHr ?? blocks.map((b) => concept2Vo2max(b.seconds, weightKg, sex, inputs.trainingLevel))).map(clamp);
-  return { vo2max: mean(values), method, blocks: values };
+  if (byHr.length > 0) return summarise(byHr, 'heart-rate');
+  if (looksEasy(blocks, inputs.maxHr)) return 'easy-effort';
+  return summarise(
+    blocks.map((b) => concept2Vo2max(b.seconds, weightKg, sex, inputs.trainingLevel)),
+    'concept2',
+  );
 }
+
+const summarise = (raw: readonly number[], method: Vo2maxMethod): Vo2maxEstimate => {
+  const values = raw.map(clamp);
+  return { vo2max: mean(values), method, blocks: values };
+};
 
 /** The method as the summary and the description line name it. */
 export const VO2MAX_METHOD_LABEL: Record<Vo2maxMethod, string> = {

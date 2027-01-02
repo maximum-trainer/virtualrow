@@ -6,6 +6,7 @@ import {
   isValidZones,
   parseHeartRateProfile,
   resolveZones,
+  effectiveMaxHr,
   rowingZonesFromSportSettings,
   zoneOf,
   zonesFromMaxHr,
@@ -244,5 +245,18 @@ describe('IntervalsIcuZonesService (#1610 D1)', () => {
   it('reports a server error', async () => {
     const out = await Effect.runPromise(Effect.either(new IntervalsIcuZonesService(() => reply(500, {})).fetchRowingZones(auth(), 'i42')));
     expect(Either.isLeft(out) && out.left._tag).toBe('ZonesRejected');
+  });
+});
+
+describe('effectiveMaxHr (fix 2027-01-02)', () => {
+  it("takes intervals.icu's top zone bound when the profile has no max HR", () => {
+    expect(effectiveMaxHr({ maxHr: null, zones: [110, 127, 145, 165, 171, 176, 184] })).toBe(184);
+  });
+  it("uses the profile's max HR when there are no zones, and null with neither", () => {
+    expect(effectiveMaxHr({ maxHr: 190, zones: null })).toBe(190);
+    expect(effectiveMaxHr({ maxHr: null, zones: null })).toBeNull();
+  });
+  it('ignores a top bound outside the max HR range', () => {
+    expect(effectiveMaxHr({ maxHr: null, zones: [60, 80, 100] })).toBeNull();
   });
 });
