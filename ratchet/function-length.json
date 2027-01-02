@@ -178,8 +178,6 @@
     "src/lib/utils/groundWays.ts::groundWaysAlong": 61,
     "src/lib/utils/pngDecode.ts::decodePng": 68,
     "src/lib/utils/routePinClusters.ts::clusterRoutePins": 79,
-    "src/lib/utils/waterfronts.ts::waterfrontsAlong": 107,
-    "workers/api/src/gameTelemetry.ts::ingestGameSession": 64,
-    "workers/api/src/gameTelemetry.ts::parse": 66
+    "src/lib/utils/waterfronts.ts::waterfrontsAlong": 107
   }
 }

@@ -13,7 +13,7 @@
 import type { TelemetryEvent } from '../utils/sceneTelemetryLog';
 
 export const TELEMETRY_FLUSH_MS = 30_000;
-/** Matches the Worker's caps (workers/api/src/telemetry.ts). */
+/** Matches the Worker's caps (virtualrow-api src/telemetry.ts). */
 export const MAX_EVENTS_PER_BATCH = 300;
 export const MAX_BATCH_BYTES = 60 * 1024;
 /** Unsent events kept while offline before the oldest are dropped. */

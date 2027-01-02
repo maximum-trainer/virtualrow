@@ -143,7 +143,7 @@ export class RankingsService {
   }
 }
 
-/** The same Concept2 categories the Worker stamps (workers/api/src/rankings.ts). */
+/** The same Concept2 categories the Worker stamps (virtualrow-api src/rankings.ts). */
 export const rankingAgeBand = (birthYear: number, atMs: number): RankingAgeBand => {
   const age = new Date(atMs).getUTCFullYear() - birthYear;
   if (age < 19) return 'U19';

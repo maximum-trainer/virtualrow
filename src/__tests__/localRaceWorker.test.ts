@@ -6,10 +6,12 @@ import {
   appUrl,
   apiBase,
   defaultOutDir,
+  isWorkerCheckout,
   migrateArgs,
   parseArgs,
   specEnv,
   workerDepsMissing,
+  workerDir,
   wranglerDevArgs,
 } from '../../scripts/local-race-worker.mjs';
 import { BOTS, botReading, localTestToken, needsReadyAgain, parseBotArgs } from '../../scripts/race-bots.mjs';
@@ -45,12 +47,26 @@ describe('local-race-worker runner', () => {
   });
 });
 
-describe('#1461 workers/api dependencies', () => {
+describe('#1461 Worker dependencies', () => {
   it('installs them when wrangler is missing, and not when it is there', () => {
     const seen: string[] = [];
-    expect(workerDepsMissing('/repo/workers/api', (p) => (seen.push(p.replace(/\\/g, '/')), false))).toBe(true);
-    expect(seen).toEqual(['/repo/workers/api/node_modules/wrangler/package.json']);
-    expect(workerDepsMissing('/repo/workers/api', () => true)).toBe(false);
+    expect(workerDepsMissing('/w', (p) => (seen.push(p.replace(/\\/g, '/')), false))).toBe(true);
+    expect(seen).toEqual(['/w/node_modules/wrangler/package.json']);
+    expect(workerDepsMissing('/w', () => true)).toBe(false);
+  });
+});
+
+describe('#1764 Phase 2 Worker checkout', () => {
+  it('is a sibling clone of virtualrow-api unless VIRTUALROW_API_DIR names one', () => {
+    expect(workerDir({}, '/code/virtualrow').replace(/\\/g, '/')).toMatch(/\/code\/virtualrow-api$/);
+    expect(workerDir({ VIRTUALROW_API_DIR: '/elsewhere/api' }, '/code/virtualrow').replace(/\\/g, '/')).toMatch(/\/elsewhere\/api$/);
+  });
+
+  it('is recognised by its wrangler.toml', () => {
+    const seen: string[] = [];
+    expect(isWorkerCheckout('/w', (p) => (seen.push(p.replace(/\\/g, '/')), true))).toBe(true);
+    expect(seen).toEqual(['/w/wrangler.toml']);
+    expect(isWorkerCheckout('/w', () => false)).toBe(false);
   });
 });
 

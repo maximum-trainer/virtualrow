@@ -38,7 +38,7 @@ Local dev, unit tests and every Playwright build leave `VITE_DEPLOY_ENV` unset.
 
 ## Branch flow
 
-- Feature and fix PRs target **`dev`**. Merging one redeploys the dev site (and, if it touches `workers/api/**` or `db/migrations/**`, the dev Worker and DB).
+- Feature and fix PRs target **`dev`**. Merging one redeploys the dev site. Worker and migration PRs go to [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)'s `dev`, which redeploys the dev Worker and DB.
 - **Promotion:** a PR from `dev` to `main`, rebase-merged. Merging it redeploys production.
 - **Hotfix:** same path as any fix: PR into `dev`, check it on `/virtualrow/dev/`, then promote straight away.
 - **Promotion merge method:** always a **merge commit**. A rebase or squash merge gives `main` new commits that `dev` lacks, and the next promotion then replays or conflicts.
@@ -87,10 +87,9 @@ The Worker URL is also the only switch for live rowers on a free row (#1416): a 
 
 Sign-in redirects to `<origin><base>/auth/callback/`. For sign-in to work on the dev site, `https://maximum-trainer.github.io/virtualrow/dev/auth/callback/` must be an allowed redirect URI on the intervals.icu OAuth client and on the Concept2 Logbook app, next to the production one.
 
-## Worker + D1: `.github/workflows/d1.yml`
+## Worker + D1
 
-- PRs: Worker typecheck, tests and a local migration dry run. No deploy.
-- Pushes here deploy nothing. Since the #1764 Phase 2 cutover both Workers deploy from [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api): push to its `dev` migrates `virtualrow-dev`, deploys `--env dev`, checks `/health/db`; push to its `main` does the same for `virtualrow-prod` and `--env production`. A Worker or migration change must land there too until `workers/api` leaves this repository.
+The Worker, its migrations and `d1.yml` live in [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api) since #1764 Phase 2; nothing here deploys a Worker. Push to its `dev` migrates `virtualrow-dev`, deploys `--env dev` and checks `/health/db`; push to its `main` does the same for `virtualrow-prod` and `--env production`. Its `main` accepts only a `dev` → `main` promotion, like this repository's.
 
 Both Workers already allow `https://maximum-trainer.github.io` in `ALLOWED_ORIGINS`; CORS matches the origin, not the path, so the dev tree needs no CORS change. Secrets are per Worker env (`wrangler secret put <NAME> --env dev|production`).
 

@@ -2,7 +2,7 @@
 // Opponents for a regatta on the local Worker (`npm run race:local`).
 //
 // Each bot is a crew signed in as its own athlete through a local test
-// sign-in (workers/api/src/auth.ts `localTestAthlete`, on only under
+// sign-in (virtualrow-api src/auth.ts `localTestAthlete`, on only under
 // LOCAL_TEST_AUTH=1 and on localhost). A bot joins through the races API,
 // opens the race-room socket, reports ready and, from "Go", sends monitor
 // readings once a second, the way a real crew's app does.

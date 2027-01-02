@@ -20,7 +20,6 @@ describe('moduleOf', () => {
     ['src/lib/renderer/engine/device.ts', 'renderer'],
     ['src/lib/deployEnv.ts', 'lib'],
     ['src/routes/(app)/row/+page.svelte', 'routes'],
-    ['workers/api/src/worker.ts', 'worker'],
     ['scripts/bake-landscape-bundles.ts', 'scripts'],
     ['src/data/x.json', 'data'],
     ['public/assets/rownative/rownative-index.json', 'public'],
@@ -30,7 +29,10 @@ describe('moduleOf', () => {
 });
 
 describe('isScanned', () => {
-  it.each(['src/lib/renderer/plan/x.ts', 'src/lib/ui/Hud.svelte', 'workers/api/src/worker.ts', 'scripts/x.mjs'])(
+  it('no longer scans workers/api, which left for virtualrow-api (#1764 Phase 2)', () => {
+    expect(isScanned('workers/api/src/worker.ts')).toBe(false);
+  });
+  it.each(['src/lib/renderer/plan/x.ts', 'src/lib/ui/Hud.svelte', 'scripts/x.mjs'])(
     'scans %s',
     (file) => expect(isScanned(file)).toBe(true),
   );
@@ -38,7 +40,6 @@ describe('isScanned', () => {
     'src/lib/renderer/__tests__/x.test.ts',
     'src/__tests__/x.test.ts',
     'scripts/__tests__/x.test.mjs',
-    'workers/api/test/x.test.ts',
     'src/lib/domain/x.d.ts',
     'src/lib/vendor/pm5-base.js',
   ])('leaves out %s (tests, declarations, vendored code)', (file) => expect(isScanned(file)).toBe(false));
@@ -67,7 +68,7 @@ describe('resolveSpecifier', () => {
   it('resolves $lib and relative paths to repo paths, and ignores packages', () => {
     expect(resolveSpecifier('src/lib/ui/A.svelte', '$lib/adapters/x')).toBe('src/lib/adapters/x');
     expect(resolveSpecifier('src/lib/renderer/engine/a.ts', '../../adapters/x')).toBe('src/lib/adapters/x');
-    expect(resolveSpecifier('workers/api/src/race/r.ts', '../../../../src/lib/domain/race')).toBe('src/lib/domain/race');
+    expect(resolveSpecifier('scripts/bakes/r.mjs', '../../src/lib/domain/race')).toBe('src/lib/domain/race');
     expect(resolveSpecifier('src/lib/ui/A.svelte', 'effect')).toBeNull();
     expect(resolveSpecifier('src/lib/ui/A.svelte', 'node:fs')).toBeNull();
   });
@@ -88,8 +89,6 @@ describe('forbiddenEdges (the rule)', () => {
     ['scene', 'adapters', true],
     ['utils', 'adapters', true],
     ['site', 'renderer', true],
-    ['worker', 'domain', true],
-    ['worker', 'worker', false],
     ['scripts', 'adapters', true],
     ['scripts', 'scripts', false],
     ['ui', 'adapters', false],
@@ -129,7 +128,7 @@ describe('checkDependencies (the ratchet)', () => {
 describe('dependency rule over the real code (ratchet/dependency-rule.json)', () => {
   it('holds: no forbidden import beyond the listed ones, and no stale entry', async () => {
     const { scanRepo } = await import('../dependencyRule.mjs');
-    const files = execFileSync('git', ['ls-files', 'src', 'workers', 'scripts'], { encoding: 'utf8' }).split('\n');
+    const files = execFileSync('git', ['ls-files', 'src', 'scripts'], { encoding: 'utf8' }).split('\n');
     const ratchet = JSON.parse(readFileSync('ratchet/dependency-rule.json', 'utf8'));
     expect(checkDependencies(scanRepo(files, (f) => readFileSync(f, 'utf8')), ratchet)).toEqual([]);
   }, 60_000);

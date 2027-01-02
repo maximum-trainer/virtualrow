@@ -44,7 +44,7 @@ External APIs & hardware
 - **Web Bluetooth API** — PM5 / FTMS / HR device communication
 - **MapLibre GL** — 2D route map
 - **Chart.js** — metrics charts
-- **Cloudflare Workers + D1** (`workers/api/`) — persistence and sync for signed-in athletes
+- **Cloudflare Workers + D1** ([maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)) — persistence and sync for signed-in athletes
 - **Vitest 3** (jsdom, `fast-check` property tests) — unit tests
 - **Playwright** — E2E tests (WebSocket-driven PM5/HR simulators)
 
@@ -160,7 +160,7 @@ than `Promise<T>` and never throw across a port boundary.
 
 **intervalsIcuActivityService.ts** — multipart FIT upload to intervals.icu via the CORS proxy; the reference Effect adapter
 
-**persistenceService / authService** — Cloudflare D1 (`workers/api/`) and intervals.icu OAuth 2.0 PKCE; see [docs/d1.md](docs/d1.md)
+**persistenceService / authService** — Cloudflare D1 ([maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)) and intervals.icu OAuth 2.0 PKCE; see [docs/d1.md](docs/d1.md)
 
 ## Development Commands
 

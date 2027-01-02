@@ -99,9 +99,10 @@ src/lib/entry/     Effect → UI bridges (runEffect.ts)
 src/lib/utils/     Pure utility functions (parsers, coordinate math, exporters)
 src/lib/vendor/    Vendored pm5-base.js (Concept2 PM5 BLE library)
 src/lib/scene/     Framework-free scene configuration (pure TS: conditions, crew, ghost, scenery config)
-workers/api/       Cloudflare Worker + D1 (persistence and sync; see docs/d1.md)
 playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot definitions
 ```
+
+The Cloudflare Worker + D1 (persistence, sync, races, live rowers) and its migrations live in [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api) since #1764 Phase 2; it installs the domain from npm as `@virtualrow/domain` (see docs/d1.md).
 
 ### Key conventions
 

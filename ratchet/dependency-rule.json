@@ -68,9 +68,6 @@
     ],
     "src/lib/site/webgpuCheck.ts": [
       "renderer"
-    ],
-    "workers/api/src/routeOfTheWeek.ts": [
-      "public"
     ]
   }
 }

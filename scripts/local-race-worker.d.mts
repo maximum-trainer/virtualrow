@@ -19,3 +19,5 @@ export function appBuildEnv(workerPort: number, env?: Record<string, string | un
 export function specEnv(opts: RaceLocalOptions, outDir: string, env?: Record<string, string | undefined>): Record<string, string | undefined>;
 export function defaultOutDir(now?: Date): string;
 export function workerDepsMissing(workerDir: string, exists: (p: string) => boolean): boolean;
+export function workerDir(env?: Record<string, string | undefined>, root?: string): string;
+export function isWorkerCheckout(dir: string, exists: (p: string) => boolean): boolean;
