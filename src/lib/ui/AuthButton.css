@@ -308,3 +308,18 @@
     display: none;
   }
 }
+
+/* A sign-in error (Android report, 2027-01): the wrapper took the error's
+   280px beside the gear and profile buttons, so on a phone or a portrait
+   tablet the header ran off the right edge. The error now drops to its own
+   line in .header-auth, under the buttons, and wraps to the width left. */
+.auth-signin-wrapper {
+  display: contents;
+}
+
+.auth-signin-wrapper > .auth-login-error {
+  flex-basis: 100%;
+  margin-left: auto;
+  align-items: flex-end;
+  text-align: right;
+}

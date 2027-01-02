@@ -84,11 +84,16 @@ body {
   white-space: nowrap;
 }
 
-/* Auth button slot — always right-aligned in the header */
+/* Auth button slot — always right-aligned in the header. It shrinks to the
+   room the title and nav leave, and a sign-in error wraps onto its own line
+   under the buttons (AuthButton.css) instead of running off screen. */
 .header-auth {
   margin-left: auto;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: var(--space-sm);
 }
@@ -1811,7 +1816,6 @@ body:has(.activity-view--immersive) .signed-out-notice--rowing {
   .header-content {
     gap: var(--space-sm);
   }
-
   .device-panel-heading {
     flex-direction: row;
     align-items: center;
