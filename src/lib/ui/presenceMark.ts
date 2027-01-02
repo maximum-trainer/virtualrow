@@ -1,5 +1,6 @@
 // #1422 (RR-24) FR1 — the small presence mark on the row HUD: whether other
-// rowers on the route can see this one. Nothing while the setting is off.
+// rowers on the route can see this one. Nothing while the setting is off, and
+// no Live mark on a real row (only a demo row keeps it).
 import type { PresenceStatus } from '../adapters/presencePublisher';
 import { MAX_ROUTE_ROOM_SIZE } from '../domain/presenceRoom';
 
@@ -11,7 +12,7 @@ export interface PresenceMark {
 }
 
 export interface PresenceMarkOptions {
-  /** A demo row is simulated, so it carries no Live mark: its demo badge says what it is. */
+  /** The Live mark shows on a demo row only; a real row goes without it (owner's pick, 2 Jan 2027). */
   readonly demo?: boolean;
 }
 
@@ -25,7 +26,7 @@ export const presenceMark = (
     case 'off':
       return null;
     case 'live':
-      if (demo) return null;
+      if (!demo) return null;
       return { tone: 'live', text: others > 0 ? `Live · ${others + 1} on route` : 'Live' };
     case 'connecting':
       return { tone: 'pending', text: 'Connecting...' };
