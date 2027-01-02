@@ -65,7 +65,14 @@ npm run build
 echo ""
 echo "── unit tests + coverage gate"
 # Thresholds live in vitest.config.ts; vitest exits non-zero when one is missed.
-npm run coverage
+# Half the cores, at least two: with every core busy, a machine already under
+# load lost a worker ("Timeout calling onTaskUpdate") or ran slow tests past
+# their timeouts, with every test green. VITEST_MAX_WORKERS=<n> overrides.
+cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+workers=${VITEST_MAX_WORKERS:-$((cores / 2))}
+[ "$workers" -lt 2 ] && workers=2
+echo "vitest workers: $workers of $cores cores"
+npm run coverage -- --maxWorkers="$workers"
 
 echo ""
 echo "pre-push: green"
