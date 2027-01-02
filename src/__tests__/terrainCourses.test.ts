@@ -5,7 +5,7 @@
  * cliffs, 72 is flat.
  */
 import { readFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Landscape } from '../lib/adapters/landscapeService';
 import { createFallbackRouteEnrichment, type OsmBuilding, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 import { OsmWaterwayPathProvider } from '../lib/adapters/osmWaterwayPathProvider';
@@ -63,6 +63,10 @@ const course = async (id: string) => {
   });
   return (options: EngineRouteOptions, built = false) => toEngineRoute(route, built ? houses() : null, 'high', landscape, options)!;
 };
+
+// Each test computes for seconds without a pause. On a busy machine they add up
+// to more than the minute after which Vitest gives a silent worker up.
+afterEach(() => new Promise<void>((done) => setImmediate(done)));
 
 describe('course 14, a gorge with cliffs', () => {
   let build: Awaited<ReturnType<typeof course>>;

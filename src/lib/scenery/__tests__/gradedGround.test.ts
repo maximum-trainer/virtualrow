@@ -129,7 +129,8 @@ describe('ground worked level', () => {
 
   it('spends fewer triangles on the light tiers', () => {
     const triangles = (t: Terrain): number => t.mesh.indices.length - steep.mesh.indices.length;
-    const near = { ways: linePatches('asphalt', [[110, -300], [110, -540]], 2.6) };
+    // By the bank strip, where the steps of the higher tiers are short.
+    const near = { ways: linePatches('asphalt', [[97, -300], [97, -540]], 2.6) };
     expect(triangles(graded(steep, near, 'basic'))).toBeGreaterThan(0);
     expect(triangles(graded(steep, near, 'basic'))).toBeLessThan(triangles(graded(steep, near)) / 2);
   });
