@@ -8,8 +8,8 @@ import { Effect } from 'effect';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import { type TerrainGridFile } from '../lib/adapters/terrainGrid';
 import { TerrainGridUnavailable } from '../lib/adapters/terrainGridLoader';
-import { bakeTerrainGrid } from '../../scripts/terrainGridBake';
 import type { WaterRoute } from '../lib/types/index';
+import TERRAIN_142 from './fixtures/terrain/142-grid.json';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
   return {
@@ -628,7 +628,9 @@ describe('RoutesStore landscape', () => {
   };
 
   it('hands a course its own terrain file with the landscape', async () => {
-    const file = await bakeTerrainGrid('142', coords, async (lat) => (lat - coords[0]!.lat) * 1000, { sourceSha: 's' });
+    // Baked once by virtualrow-data's scripts/terrainGridBake.ts for `coords`,
+    // heights rising 1 m per 0.001° north (#1764 Phase 4: the bake left the app).
+    const file = { ...(TERRAIN_142 as TerrainGridFile), bakedAt: new Date().toISOString() };
     const { store, grids } = withTerrain(Effect.succeed(file));
     await vi.waitFor(() => expect(store.routeLandscapes['7']?.terrain?.near?.spacingM).toBe(30));
     expect(grids.load).toHaveBeenCalledWith('142');

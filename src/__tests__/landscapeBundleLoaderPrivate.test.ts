@@ -98,6 +98,6 @@ describe('private bundles for built courses (#1713)', () => {
   it('leaves catalogue courses on Pages, without the bearer', async () => {
     const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response('', { status: 404 }));
     await loaderWith(fetchImpl).loader.load('142');
-    expect(fetchImpl).toHaveBeenCalledWith('/virtualrow/landscape/v1/142.json', { credentials: 'omit' });
+    expect(fetchImpl).toHaveBeenCalledWith('/virtualrow-data/landscape/v1/142.json', { credentials: 'omit' });
   });
 });

@@ -10,13 +10,12 @@
 
 import { spawn } from 'node:child_process';
 
-// `landscape` runs the #762 landscape-source contract instead of the mirror's,
-// and the #1181 bundle contract (which also needs LANDSCAPE_BUNDLE_URL or
-// LANDSCAPE_BUNDLE_DIR, else it skips).
+// `landscape` runs the #762 landscape-source contract instead of the mirror's.
+// The #1181 bundle contract moved to virtualrow-data with the bake (#1764 Phase 4).
 const CHECKS = {
   mirror: { files: ['src/__tests__/rownativeMirrorContract.test.ts'], env: 'ROWNATIVE_CONTRACT_CHECK' },
   landscape: {
-    files: ['src/__tests__/landscapeContract.test.ts', 'src/__tests__/landscapeBundleContract.test.ts'],
+    files: ['src/__tests__/landscapeContract.test.ts'],
     env: 'LANDSCAPE_CONTRACT_CHECK',
   },
 };

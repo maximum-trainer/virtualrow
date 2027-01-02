@@ -8,14 +8,22 @@ are static, so each one is baked once on GitHub Actions and served from
 GitHub Pages. The client reads the bundle first and asks the live services
 only for imported files, courses with no bundle, and bundles it cannot use.
 
+> **Since #1764 Phase 4 the bake lives in
+> [maximum-trainer/virtualrow-data](https://github.com/maximum-trainer/virtualrow-data).**
+> The scripts and workflows this page names (`scripts/bake-landscape-bundles.ts`,
+> `scripts/osmLocal/`, `landscape-bundles.yml`, `user-bundles.yml`, …) are
+> there, at the same paths, and run on a checkout of this repository pinned by
+> its `app.lock.json`. The client side (`src/lib/adapters/landscapeBundle*.ts`,
+> `terrainGrid*.ts`) stays here.
+
 ## Where they are
 
 | | |
 |---|---|
-| Published | `https://maximum-trainer.github.io/virtualrow/landscape/v1/<courseId>.json`, shared by the production (`/app/`) and dev (`/dev/`) trees |
+| Published | `https://maximum-trainer.github.io/virtualrow-data/landscape/v1/<courseId>.json`, shared by the production (`/app/`) and dev (`/dev/`) trees |
 | Index | `…/landscape/v1/index.json`: per course, `bakedAt`, `sourceSha`, size, traced or not. For people and tools; the app never reads it |
-| Stored | the data-only `landscape-bundles` branch (`v1/*.json`). It shares no history with `main` or `dev`: never merge it |
-| Copied into the site | `deploy-pages.yml`, step "Add the landscape bundles", on every deploy (Pages replaces the whole site each time) |
+| Stored | virtualrow-data's data-only `landscape-bundles` branch (`v1/*.json`). It shares no history with `main` or `dev`: never merge it |
+| Served by | virtualrow-data's own Pages site, deployed by the `pages` job of its `landscape-bundles.yml` after each publish |
 | Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts`, OSM from Geofabrik extracts (`scripts/osmLocal/`) |
 | Schema | `src/lib/adapters/landscapeBundle.ts` (`LandscapeBundleV1`) |
 
@@ -181,15 +189,13 @@ merges what the shards baked into the branch, prunes courses that left the
 catalogue, writes `index.json` (with `missing`: every established catalogue
 course that has no bundle, and the bake's reason, #1327 FR1), checks
 test case 5 on course 142 (at least one bridge, at least 100 buildings, a
-closed water polygon, inside the budget), pushes, and re-runs
-`deploy-pages.yml`. A course that fails keeps its previous bundle.
+closed water polygon, inside the budget) and pushes; the `pages` job then
+publishes the branch. A course that fails keeps its previous bundle.
 
 After that, the publish job writes the #1194 landmark coverage report from
 all the published bundles (`scripts/landmark-coverage.mjs`). It goes to the
 bundles branch as `landmark-coverage.md` (served at
-`/virtualrow/landscape/landmark-coverage.md`) and, when it changed, to
-`docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
-`main` at the next promotion (maintainer, 12-12). A top-20 course with a missing
+`/virtualrow-data/landscape/landmark-coverage.md`). A top-20 course with a missing
 landmark (FR4) shows as a run warning and never blocks publishing.
 
 Only `established` courses are baked, as the app lists (#1327 D3). A course
