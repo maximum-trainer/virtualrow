@@ -4,7 +4,11 @@
 //
 //   node scripts/ci-changes.mjs <base-sha> <head-sha>
 //
-// Writes `browser=true|false` to $GITHUB_OUTPUT (or stdout). The browser jobs
+// Writes `browser=true|false` and `oses=<JSON list>` to $GITHUB_OUTPUT (or
+// stdout). `oses` is where the browser jobs run (#1764 D5-a): Linux only on a
+// pull request, Linux + Windows + macOS on a push to dev/main and on a manual
+// run, so the other OSes still catch their bugs, after merge. The event name
+// comes from $GITHUB_EVENT_NAME. The browser jobs
 // are skipped only when every changed file is one that cannot reach the built
 // app. Anything unknown runs them: a missing or all-zero base (first push of
 // a branch, a force push), a failed diff, or an empty diff.
@@ -34,6 +38,14 @@ export function needsBrowserJobs(paths) {
   return paths.some((path) => !isBrowserNeutral(path));
 }
 
+const LINUX = 'ubuntu-24.04';
+const ALL_OSES = [LINUX, 'windows-latest', 'macos-latest'];
+
+/** #1764 D5-a — the OSes the e2e shards and scaffold smoke run on for this event. */
+export function browserOses(eventName) {
+  return eventName === 'pull_request' ? [LINUX] : [...ALL_OSES];
+}
+
 function changedPaths(base, head) {
   if (!base || /^0+$/.test(base)) return [];
   try {
@@ -47,8 +59,9 @@ function changedPaths(base, head) {
 function main([base, head = 'HEAD']) {
   const paths = changedPaths(base, head);
   const browser = needsBrowserJobs(paths);
-  const line = `browser=${browser}\n`;
-  console.log(`${paths.length} changed file(s); browser jobs: ${browser ? 'run' : 'skip'}`);
+  const oses = browserOses(process.env.GITHUB_EVENT_NAME);
+  const line = `browser=${browser}\noses=${JSON.stringify(oses)}\n`;
+  console.log(`${paths.length} changed file(s); browser jobs: ${browser ? `run on ${oses.join(', ')}` : 'skip'}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line);
   else process.stdout.write(line);
 }
