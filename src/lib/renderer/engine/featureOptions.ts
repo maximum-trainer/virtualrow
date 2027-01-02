@@ -102,7 +102,7 @@ export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryL
 
 export type CoursePlacementFeatureOptions = Pick<
   CoursePlacementInput,
-  'treesOffWater' | 'kitTextured' | 'landmarkClear' | 'venueFacing' | 'drawnLake' | 'bankAshore'
+  'treesOffWater' | 'kitTextured' | 'landmarkClear' | 'venueFacing' | 'drawnLake' | 'bankAshore' | 'seenStretches'
 >;
 
 /** What course placement (`coursePlacement.ts`) takes from the flags; `lake-clear` hands it the drawn lake. */
@@ -116,6 +116,7 @@ export const coursePlacementFeatures = (
   venueFacing: on(flags, 'venue-facing'),
   drawnLake: on(flags, 'lake-clear') ? drawnLake : undefined,
   bankAshore: on(flags, 'bank-ashore'),
+  seenStretches: on(flags, 'seen-stretches'),
 });
 
 export type PostFxFeatureOptions = Pick<

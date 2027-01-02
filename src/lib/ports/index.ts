@@ -26,6 +26,7 @@ import type { RownativeService } from '../adapters/rownativeService';
 import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
 import type { LandscapeService } from '../adapters/landscapeService';
 import type { LandscapeBundleLoader } from '../adapters/landscapeBundleLoader';
+import type { CourseBuildingsLoader } from '../adapters/courseBuildingsLoader';
 import type { TerrainGridLoader } from '../adapters/terrainGridLoader';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import type * as FitEncoderModule from '../adapters/fitEncoderService';
@@ -189,6 +190,9 @@ export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'>
 /** `terrain-heightmap` — a catalogue course's 30 m terrain file. */
 export type TerrainGridPort = Pick<TerrainGridLoader, 'load'>;
 
+/** `seen-buildings` — a catalogue course's buildings file. */
+export type CourseBuildingsPort = Pick<CourseBuildingsLoader, 'load'>;
+
 /**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
  */
@@ -328,6 +332,8 @@ export interface Services {
   landscapeBundles?: LandscapeBundlePort;
   /** `terrain-heightmap` — optional: without it the terrain is the landscape's own grid. */
   terrainGrids?: TerrainGridPort;
+  /** `seen-buildings` — optional: without it the buildings are the bundle's. */
+  courseBuildings?: CourseBuildingsPort;
   intervalsIcuActivityService: ActivityUploadPort;
   rowerTargets: RowerTargetPort;
   audioService: AudioPort;

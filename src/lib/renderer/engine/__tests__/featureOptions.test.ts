@@ -80,6 +80,7 @@ describe('coursePlacementFeatures', () => {
       'treesOffWater',
       'bankAshore',
     ]);
+    expect(trueFields(coursePlacementFeatures(only('seen-stretches'), lake))).toEqual(['seenStretches']);
   });
 });
 

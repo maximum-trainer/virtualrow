@@ -106,7 +106,12 @@ describe('slimOverpassElements (#1181 test case 6)', () => {
   it('rounds coordinates to six decimals', () => {
     const [slim] = slimOverpassElements([way]);
     expect(slim?.geometry).toEqual([{ lat: 42.123457, lon: -71.987654 }]);
-    expect(slim?.bounds?.minlat).toBe(42.123457);
+  });
+
+  it('keeps the box of an element only where it has no points of its own to take it from', () => {
+    const [drawn, bare] = slimOverpassElements([way, { ...way, geometry: [] }]);
+    expect(drawn).not.toHaveProperty('bounds');
+    expect(bare?.bounds).toEqual({ minlat: 42.123457, minlon: -71.1, maxlat: 42.2, maxlon: -71 });
   });
 
   it('keeps relation members with their roles and geometry', () => {

@@ -24,6 +24,7 @@
  * anomalous 50 m tower doesn't stretch a size-band kit into a shard.
  */
 
+import type { StretchRun } from './seenStretches';
 import {
   BUILDING_SIZE_BANDS,
   buildingSizeBandFor,
@@ -77,6 +78,8 @@ export interface BuildingSpec {
   roofShape?: string;
   colour?: string;
   material?: string;
+  /** `seen-stretches` — the stretches of the course it is seen from (`seenStretches.ts`); every kit instance of it carries them. */
+  seen?: readonly StretchRun[];
 }
 
 /** Height ratio (instance / authored) `scaleY` is clamped to. */
@@ -320,7 +323,10 @@ export const buildingSpecsToSceneryGlbs = (
   const byId = new Map<string, SceneryInstance[]>();
   for (const spec of specs) {
     const repeat = options.repeatNear ? options.repeatNear(spec.x, spec.z) : true;
-    const { assetId, instances } = buildingSpecToKitInstances(spec, lookup, { ...options, repeat });
+    const kit = buildingSpecToKitInstances(spec, lookup, { ...options, repeat });
+    const { assetId } = kit;
+    const { seen } = spec;
+    const instances = seen ? kit.instances.map((i) => ({ ...i, seen })) : kit.instances;
     const list = byId.get(assetId);
     if (list) list.push(...instances);
     else byId.set(assetId, [...instances]);

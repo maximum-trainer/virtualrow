@@ -110,12 +110,15 @@ describe('the budget reaches the landscape footprints (#1181)', () => {
     expect(parseLandscapeBundle(JSON.parse(serializeBundleFile(fitted.doc)) as unknown, '142').ok).toBe(true);
   });
 
-  it('holds a chunked course\'s head to the budget too', () => {
-    const doc = bundle(slimLandscapeRecord(record(6_000)));
+  // `seen-stretches` looks at 1,500 buildings from three places and two eyes
+  // every 25 m: seconds, more under a loaded pre-commit run.
+  it('holds a chunked course\'s head to the budget too', { timeout: 20_000 }, () => {
+    const doc = bundle(slimLandscapeRecord(record(1_500)));
     const budget = Math.floor(gzBytes(serializeBundleFile(doc)) / 2);
     const packed = packBundle(doc, route, { chunkedOverM: 1_000, chunkM: 1_000, budget });
     expect(gzBytes(serializeBundleFile(packed.head))).toBeLessThanOrEqual(budget);
     expect(packed.trimmed).toBeGreaterThan(0);
+    expect(packed.seen.length).toBeGreaterThan(0);
   });
 
   it('leaves a bundle inside the budget as it is', () => {

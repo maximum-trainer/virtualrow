@@ -329,6 +329,8 @@ earlier note here that called it missing posts.)
 
 | Flag | What |
 |---|---|
+| `seen-buildings` | Every building seen from the course, from `<id>.buildings.json`, and no invented town buildings beside them. Needs a bake that wrote the file. See [landscape-bundles.md](landscape-bundles.md#the-buildings-file-seen-buildings) |
+| `seen-stretches` | A building of that file stands only while the boat is on a 100 m stretch it is seen from, or the stretch next to one: Hamburg draws about 1,900 of its 7,005 at a time. Needs `seen-buildings` and a file with the `stretches` column. See [landscape-bundles.md](landscape-bundles.md#where-each-building-is-seen-from-seen-stretches) |
 | `terrain-heightmap` | The land from the bank to 2 km as a mesh over the elevation grid: 30 m from the course's terrain file, else the live 90 m. See "Real terrain" below |
 | `terrain-cliffs` | The map's `natural=cliff` lines as breaks in that mesh, with rock faces from the kit. Needs `terrain-heightmap` |
 | `terrain-ways` | Ways on a hillside level across, houses in level yards, cut and filled into the slope. Needs `terrain-heightmap` and the ground plan (`house-grounds`, `mapped-ways`) |

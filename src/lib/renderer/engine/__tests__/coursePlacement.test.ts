@@ -39,6 +39,25 @@ const input = (over: Partial<CoursePlacementInput> = {}): CoursePlacementInput =
 const sceneryRoute = (extra: Record<string, unknown>) => ({ pools: [], ...extra });
 
 describe('placeCourse', () => {
+  it('seen-stretches — draws a building only from the stretches it is seen from, with the flag and the route\'s stretches', () => {
+    const house = (x: number, seen?: ReadonlyArray<readonly [number, number]>) => ({ position: [x, 0, -500] as [number, number, number], rotationY: 0, scale: 1, ...(seen ? { seen } : {}) });
+    const sceneryGlbs = [{ id: 'd-osm-house-small', instances: [house(60, [[4, 2]]), house(80, [[15, 1]]), house(100)] }];
+    const route = sceneryRoute({ seenStretches: { stretchM: 100, courseM: 2000 }, sceneryGlbs });
+    const drawnAt = (progress: number, on: boolean): number[] => {
+      const course = placeCourse(input({ opts: { route: route as never, routeId: 'test-route' }, seenStretches: on }));
+      releaseTelemetry();
+      course.seenStretches?.step(progress, false);
+      return course.sceneryInstancesFor('d-osm-house-small').map((i) => ('model' in i ? i.model : i)[12]!);
+    };
+    expect(drawnAt(0.25, true)).toEqual([60, 100]);
+    expect(drawnAt(0.8, true)).toEqual([80, 100]);
+    expect(drawnAt(0.5, true)).toEqual([100]);
+    expect(drawnAt(0.5, false)).toEqual([60, 80, 100]);
+    const withoutStretches = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs }) as never, routeId: 'test-route' }, seenStretches: true }));
+    releaseTelemetry();
+    expect(withoutStretches.seenStretches).toBeNull();
+  });
+
   it('places the extra furniture it is handed, given the composed placements (#1146 FR7)', () => {
     let seen: readonly unknown[] | null = null;
     const course = placeCourse(

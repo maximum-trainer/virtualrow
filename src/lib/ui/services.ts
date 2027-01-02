@@ -20,6 +20,7 @@ import { rownativeService } from '../adapters/rownativeService';
 import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
 import { pickLandscapeService } from '../adapters/landscapeService';
 import { landscapeBundleLoader, landscapeBundlesEnabled } from '../adapters/landscapeBundleLoader';
+import { CourseBuildingsLoader } from '../adapters/courseBuildingsLoader';
 import { TerrainGridLoader } from '../adapters/terrainGridLoader';
 import { readGraphicsFeatures } from '../adapters/graphicsFeatureSource';
 import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
@@ -68,6 +69,9 @@ export const defaultServices: Services = {
   // The tier may still be on its way (Auto): ask when any tier would draw the terrain.
   terrainGrids: new TerrainGridLoader({
     enabled: () => landscapeBundlesEnabled() && typeof window !== 'undefined' && readGraphicsFeatures(window, 'ultra').flags['terrain-heightmap'],
+  }),
+  courseBuildings: new CourseBuildingsLoader({
+    enabled: () => landscapeBundlesEnabled() && typeof window !== 'undefined' && readGraphicsFeatures(window, 'ultra').flags['seen-buildings'],
   }),
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,

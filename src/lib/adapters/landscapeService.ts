@@ -14,6 +14,7 @@
  *   built      one Overpass query: footprints within 600 m, and beyond that
  *              only places and tall landmarks (FR5).
  */
+import { buildingFacts } from '../utils/buildingFacts';
 import type { Coordinate } from '../types/index';
 import { OVERPASS_SERVERS, createOverpassRotation, type OverpassRotation, type OverpassServer } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
@@ -146,6 +147,7 @@ export const reoriginLandscape = (landscape: Landscape, origin: Coordinate): Lan
     // Laid out from its file again (`terrainElevation`), which knows its place exactly.
     terrain: undefined,
     cliffs: undefined,
+    buildings: landscape.buildings?.map((f) => ({ ...f, points: move(f.points) })),
     elevation: elevation.data ? { ...elevation, data: { ...elevation.data, originX: elevation.data.originX + dx, originZ: elevation.data.originZ + dz } } : elevation,
     landCover: landCover.data ? { ...landCover, data: landCover.data.map((f) => ({ ...f, points: move(f.points) })) } : landCover,
     built: built.data
@@ -417,11 +419,13 @@ export const builtFormFromElements = (elements: OverpassElement[], frame: RouteF
     const m = latLngToMeters(c.lat, c.lng, origin.lat, origin.lng);
     return distanceToCourse(frame, m.x, m.y) <= BUILT_FOOTPRINT_REACH_M;
   };
-  const footprints: BuiltFootprint[] = buildingsFromElements(elements)
+  const footprints: BuiltFootprint[] = elements
+    .flatMap((element) => buildingsFromElements([element]).map((b) => ({ ...b, facts: buildingFacts(element.tags) })))
     .filter((b) => b.footprint.some(nearCourse))
     .map((b) => ({
       kind: b.kind ?? 'yes',
       ...(b.heightMeters !== undefined ? { heightM: b.heightMeters } : {}),
+      ...b.facts,
       points: toScene(b.footprint, origin),
     }));
 

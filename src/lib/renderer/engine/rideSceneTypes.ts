@@ -11,6 +11,7 @@
 
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { TreeClimate } from '../../scenery/treeClimate';
+import type { StretchCourse, StretchRun } from '../../scenery/seenStretches';
 import type { RaceCourse } from '../../scenery/courseFurniture';
 import type { TowpathSample } from '../../utils/towpaths';
 import type { RowingClub } from '../../utils/rowingClubs';
@@ -117,8 +118,12 @@ export interface SceneryRoute {
       osmTint?: [number, number, number, number];
       materialCode?: number;
       regionPaint?: [number, number];
+      /** `seen-stretches` — a building's stretches of the course it is seen from; drawn everywhere without. */
+      seen?: readonly StretchRun[];
     }>;
   }>;
+  /** `seen-stretches` — how the stretches of the instances' `seen` lie on the course. */
+  seenStretches?: StretchCourse;
   /**
    * Lake/open-water polygons in scene XZ (#493 Phase 3b). Omitted on
    * river routes and on routes where the polygon-water flag is off.

@@ -5,6 +5,7 @@ import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte'
 import type { Services } from '../lib/ports';
 import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
 import { Effect } from 'effect';
+import { packCourseBuildings } from '../../scripts/courseBuildingsPack';
 import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import { type TerrainGridFile } from '../lib/adapters/terrainGrid';
 import { TerrainGridUnavailable } from '../lib/adapters/terrainGridLoader';
@@ -639,6 +640,19 @@ describe('RoutesStore landscape', () => {
     await vi.waitFor(() => expect(store.routeLandscapes['7']).toBeDefined());
     expect(store.routeLandscapes['7']!.terrain).toBeUndefined();
     expect(store.routeLandscapes['7']!.elevation.source).toBe('bundle');
+  });
+
+  // `seen-buildings` — the course's own buildings file beside the bundle.
+  it.each([['seen from this line', coordinatesKey(coords), 1], ['seen from another line', '2:00000000', undefined]])('hands a course its buildings when they were %s', async (_when, key, count) => {
+    const file = packCourseBuildings([{ kind: 'house', points: [[0, 0], [9, 0], [9, 9]] }], { courseId: '142', coordinatesKey: key, bakedAt: '', sourceSha: 's', origin: coords[0]! });
+    const courseBuildings = { load: vi.fn(() => Effect.succeed(file)) };
+    const landed = { origin: coords[0], key: 'k', elevation: { source: 'unavailable' }, landCover: { source: 'unavailable' }, built: { source: 'unavailable' } };
+    const store = new RoutesStore({ ...withBundle(coordinatesKey(coords)).services, courseBuildings, landscapeService: { load: async () => landed } } as unknown as Services);
+    store.load();
+    store.selectRoute(store.routes[0]!);
+    await vi.waitFor(() => expect(store.routeLandscapes['7']).toBeDefined());
+    expect(courseBuildings.load).toHaveBeenCalledWith('142');
+    expect(store.routeLandscapes['7']!.buildings?.length).toBe(count);
   });
 
   it('loads live when the bundle was baked from another line (#1181)', async () => {

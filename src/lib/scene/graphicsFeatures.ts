@@ -233,6 +233,17 @@ const FEATURE_INFO = {
     status: 'experimental',
     summary: 'The map\'s cliffs break the real terrain, with rock faces from the kit along them; needs `terrain-heightmap`',
   },
+  'seen-buildings': {
+    phase: 3,
+    status: 'experimental',
+    summary: 'Every building a rower can see on the map stands there, from the course\'s own buildings file, and no invented one beside them',
+  },
+  'seen-stretches': {
+    phase: 3,
+    status: 'experimental',
+    minTier: 'high',
+    summary: 'A building of the course\'s buildings file stands only while the boat is on a stretch of the course it is seen from, or the stretch next to one; needs `seen-buildings`',
+  },
   'terrain-ways': {
     phase: 3,
     status: 'experimental',

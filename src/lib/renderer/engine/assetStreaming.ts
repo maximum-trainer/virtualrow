@@ -73,6 +73,7 @@ import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
 import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
+import type { SeenStretchFilter } from './seenStretchFilter';
 import type { FrameUniforms } from './frameGraph';
 import { createDecodeReuse } from './decodeReuse';
 import { loadRockPhoto } from './groundDetailLoader';
@@ -694,6 +695,12 @@ export interface SceneryStreamingDeps {
   frozen?: boolean | undefined;
   /** The route's racing-line points, for the scenery-clearance seam. */
   waterCurveSource: ReadonlyArray<readonly [number, number, number]>;
+  /**
+   * `seen-stretches` — `sceneryInstancesFor` leaves out the buildings the
+   * boat's stretch does not see; each frame the streaming tells it where the
+   * boat is and uploads again the loaded models whose drawn set changed.
+   */
+  seenStretches?: Pick<SeenStretchFilter, 'step'> | null | undefined;
 }
 
 export interface StartLoadHooks {
@@ -703,6 +710,31 @@ export interface StartLoadHooks {
 }
 
 export type SceneryStreaming = ReturnType<typeof createSceneryStreaming>;
+
+/** The route sampled for along-route distances: `count` + 1 points from start to finish. */
+const streamSamplesAlong = (routeCurve: RouteCurve, totalDistanceMeters: number, count: number): CurveDistanceSample[] =>
+  Array.from({ length: count + 1 }, (_, i): CurveDistanceSample => {
+    const p = i / count;
+    const cp = routeCurve.sample(p);
+    return { position: [cp.position[0]!, cp.position[1]!, cp.position[2]!], distanceMeters: p * totalDistanceMeters };
+  });
+
+/**
+ * `seen-stretches` — the frame's step: on entering another stretch, the
+ * loaded models (`isLoaded`) whose drawn buildings changed get their
+ * instances again. A model still loading reads the filtered list when it
+ * registers. Does nothing without the filter.
+ */
+const seenStretchFollower = (
+  { seenStretches, totalDistanceMeters, sceneryMeshPass, sceneryInstancesFor }: SceneryStreamingDeps,
+  isLoaded: (id: string) => boolean,
+) => (boatDistanceMeters: number, loop: boolean): void => {
+  if (!seenStretches) return;
+  const progress = totalDistanceMeters > 0 ? boatDistanceMeters / totalDistanceMeters : 0;
+  for (const id of seenStretches.step(progress, loop)) {
+    if (isLoaded(id)) sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
+  }
+};
 
 export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   const {
@@ -723,15 +755,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   // within the look-ahead window (driven from the frame loop below).
   const SCENERY_STREAM_SAMPLES = 128;
   const SCENERY_MAX_PER_TICK = 3;
-  const streamSamples: CurveDistanceSample[] = [];
-  for (let i = 0; i <= SCENERY_STREAM_SAMPLES; i += 1) {
-    const p = i / SCENERY_STREAM_SAMPLES;
-    const cp = routeCurve.sample(p);
-    streamSamples.push({
-      position: [cp.position[0]!, cp.position[1]!, cp.position[2]!],
-      distanceMeters: p * totalDistanceMeters,
-    });
-  }
+  const streamSamples = streamSamplesAlong(routeCurve, totalDistanceMeters, SCENERY_STREAM_SAMPLES);
   const sceneryPlan = planSceneryStream(
     [...sceneryInstanceMats].map(([id, mats]) => ({
       id,
@@ -972,6 +996,8 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     }, { timeout: 500 });
   };
 
+  const followSeenStretches = seenStretchFollower(deps, (id) => sceneryLoaded.has(id) && !sceneryFailed(id));
+
   /** One frame's streaming: reveal fades, the registration budget, the clearance seam, then the look-ahead fetches. */
   const stepFrame = (boatDistanceMeters: number, loop: boolean): void => {
     telemetry.scenery.frame += 1;
@@ -983,6 +1009,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     if (idleRegistration) scheduleIdleRegistration();
     else registerNextScenery();
     scheduleClearance();
+    followSeenStretches(boatDistanceMeters, loop);
     streamScenery(boatDistanceMeters, loop);
   };
 

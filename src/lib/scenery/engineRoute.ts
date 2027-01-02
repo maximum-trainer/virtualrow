@@ -17,6 +17,7 @@ import type { LandCoverSummary } from './landscapeScenery';
 import type { StreetStyle } from './streetStyles';
 import type { Terrain } from './terrain';
 import type { StandsOn } from './terrainStanding';
+import type { StretchCourse, StretchRun } from './seenStretches';
 import type { TreeClimate } from './treeClimate';
 import type { RowingClub } from '../utils/rowingClubs';
 import type { TowpathSample } from '../utils/towpaths';
@@ -59,6 +60,8 @@ export interface SceneryInstance {
   regionPaint?: [number, number];
   /** `terrain-heightmap` — it stands on a building, not the ground: the building's centre and reach, and metres over its foot. */
   standsOn?: StandsOn;
+  /** `seen-stretches` — a building's: the stretches of the course it is seen from; drawn everywhere without. */
+  seen?: readonly StretchRun[];
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -80,6 +83,8 @@ export interface EngineRoute {
   /** GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
    * course furniture, bridges, landmarks) — one group per model id. */
   sceneryGlbs?: SceneryGlbGroup[];
+  /** `seen-stretches` — how the stretches of the instances' `seen` lie on the course; absent when none has any. */
+  seenStretches?: StretchCourse;
   /** #764 FR1 — the map's land-cover class mask for the ground; omitted without land-cover data (FR9). */
   landCover?: LandCoverMask;
   /** #764 FR10 — what the land cover put in the scene. */

@@ -7,7 +7,8 @@
 import type { ElevationGrid, LandCoverFeature, ScenePoint } from '../types/landscape';
 import { getTerrainReliefForProgress, type TerrainProfile } from '../scene/terrainProfile';
 import type { PerformanceMode } from '../scene/constants';
-import { heightAt, landformSurfaceAt, nearestAlongCourse, type ReliefPlacement } from './horizonRelief';
+import { landformSurfaceAt, nearestAlongCourse, type ReliefPlacement } from './horizonRelief';
+import { heightAt } from '../utils/elevationGrid';
 import type { TreeClimate } from './treeClimate';
 import { WOODLAND_BLOCK_BUDGET, WOODLAND_BLOCK_M, WOODLAND_BLOCK_MAX_FALL_M, planWoodlandBlocks } from './woodlandBlockPlan';
 import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from './woodlandTreePlan';

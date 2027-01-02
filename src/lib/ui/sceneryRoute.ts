@@ -30,6 +30,9 @@
  * `pools`, which is what it already does on the fallback route).
  */
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
+import { ashore, inventedBuildingIds } from '../scenery/inventedBuildings';
+import { routeWaterFootprint } from '../renderer/plan/waterFootprint';
+import { buildWaterStrip } from '../renderer/plan/waterStrip';
 import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
 import { treelineVariantAt } from '../scenery/treelinePlan';
@@ -79,7 +82,7 @@ import { plantWoodland } from '../scenery/woodlandPlanting';
 import { placeOsmBuildings } from '../scenery/osmBuildingPlacement';
 import { WOODLAND_TREE_BUDGET } from '../scenery/woodlandTreePlan';
 import { WOODLAND_BLOCK_BUDGET } from '../scenery/woodlandBlockPlan';
-import { planBuiltForm, skylineModelFor } from '../scenery/builtFormPlan';
+import { planBuiltForm, skylineModelFor, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
 import { SCENE_SCALE } from '../utils/worldScale';
@@ -355,6 +358,8 @@ export interface EngineRouteOptions {
   treelineVariants?: boolean;
   /** `townscape-variants` — the low town across the water in three streets (`scenery/townscapeVariants.ts`). */
   townscapeVariants?: boolean;
+  /** `seen-buildings` — the map's buildings are all there: none of the region's invented ones beside them (`scenery/inventedBuildings.ts`). */
+  seenBuildings?: boolean;
   /** `shore-fill-edge` — the shore fill scatters no waterline piece up the bank (`scenery/densityFloor.ts`). */
   shoreFillEdge?: boolean;
   /** `shore-treeline` — treelines along a lake course's far shores. */
@@ -565,6 +570,17 @@ function spriteCountsOn(
   return { trees, bankObjects };
 }
 
+/** Whether a point lies in the water strip the engine draws along the course. */
+const drawnStripAt = (points: readonly (readonly [number, number, number])[], closed: boolean, edgesForProgress: (progress: number) => WaterEdges): DrawnWaterAt => {
+  const curve = new RouteCurve(points.map(([x, y, z]) => vec3(x, y, z)), closed);
+  const strip = routeWaterFootprint(buildWaterStrip(curve, { edgesForProgress }));
+  return (x, z) => strip.contains(x, z, 0);
+};
+
+/** `seen-buildings` — the landscape brought every building the rower sees, so none has to be invented. */
+const allBuildingsKnown = (landscape: Landscape | null | undefined, options: EngineRouteOptions): boolean =>
+  options.seenBuildings === true && (landscape?.buildings?.length ?? 0) > 0;
+
 /**
  * The maintainer, 11-24: real world data wherever the map has it. With real
  * terrain the #725 ring's invented ridges and the profile's landforms give
@@ -574,6 +590,7 @@ function spriteCountsOn(
 function inventedPlacementIds(
   realTerrain: boolean,
   realBuilt: boolean,
+  allBuildings: boolean,
   resolvedByProfile: ReadonlyMap<SceneryProfile, ResolvedScenery>,
 ): Set<string> {
   const invented = new Set<string>();
@@ -584,6 +601,9 @@ function inventedPlacementIds(
   if (realBuilt) {
     invented.add(RING_SKYLINE_ID);
     invented.add(RING_TOWNSCAPE_ID);
+  }
+  if (allBuildings) {
+    for (const resolved of resolvedByProfile.values()) for (const id of inventedBuildingIds(resolved.buildings)) invented.add(id);
   }
   return invented;
 }
@@ -786,6 +806,8 @@ interface CurveLayoutInput {
   streets: StreetStyle;
   realTerrain: boolean;
   realBuilt: boolean;
+  /** Every building seen from the course is known (`allBuildingsKnown`). */
+  allBuildings: boolean;
   reliefMeters: number | null;
 }
 
@@ -808,7 +830,7 @@ interface CurveLayout {
  * `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the pre-#542 side.
  */
 function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
-  const { route, curvePoints, isClosedLoop, tier, options, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters } = input;
+  const { route, curvePoints, isClosedLoop, tier, options, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, allBuildings, reliefMeters } = input;
   const { resolvedWater, layoutEnrichment, openShoreHalfWidth, landSide, seaSide, waterEdgesForProgress } = input.water;
   const curve = new RouteCurve(
     curvePoints.map(([x, y, z]) => vec3(x, y, z)),
@@ -928,7 +950,7 @@ function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
   );
   const grouped = new Map<SceneryModelId, SceneryInstance[]>();
   // #760 — a bank placement on one leg must not stand in another leg's lane.
-  const invented = inventedPlacementIds(realTerrain, realBuilt, resolvedByProfile);
+  const invented = inventedPlacementIds(realTerrain, realBuilt, allBuildings, resolvedByProfile);
   const bank = onShore(
     [...clearOfEveryLeg(left, everyLeg), ...clearOfEveryLeg(right, everyLeg)].filter((p) => !invented.has(p.id)),
     (p) => [p.position[0], p.position[2]],
@@ -998,6 +1020,16 @@ function addKitInstances(groups: SceneryGlbGroup[], id: string, instances: reado
   const existing = groups.find((g) => g.id === id);
   if (existing) existing.instances.push(...instances);
   else groups.push({ id: id as SceneryModelId, instances: [...instances] });
+}
+
+/** #765 — the built form's skyline rows and landmarks as kit instances. */
+function addBuiltFormKits(groups: SceneryGlbGroup[], built: BuiltFormPlan, landscape: Landscape | null | undefined, options: EngineRouteOptions): void {
+  const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
+  for (const s of built.skylines) {
+    const id = options.townscapeVariants === true ? townscapeVariantId(skylineId, s.x, s.z) : skylineId;
+    addKitInstances(groups, id, [{ position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE }]);
+  }
+  for (const l of built.landmarks) addKitInstances(groups, l.id, [{ position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE }]);
 }
 
 /** #885 FR6 — the layer budgets the plan used, so a browser spec holds each layer to the number rather than a copy of it. */
@@ -1100,7 +1132,7 @@ export function* engineRouteSteps(
   const reliefMeters = horizonReliefMeters(enrichment, elevationGrid);
   const alongCurve =
     curvePoints.length >= 2
-      ? layoutAlongCurve({ route, curvePoints, isClosedLoop, tier, options, water, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters })
+      ? layoutAlongCurve({ route, curvePoints, isClosedLoop, tier, options, water, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, allBuildings: allBuildingsKnown(landscape, options), reliefMeters })
       : null;
   const pools: PoolInput[] = alongCurve?.pools ?? [];
   let buildings: BuildingSpec[] = alongCurve?.buildings ?? [];
@@ -1236,10 +1268,8 @@ export function* engineRouteSteps(
         })
       : null;
   if (built) {
-    buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
-    const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
-    for (const s of built.skylines) addKit(options.townscapeVariants === true ? townscapeVariantId(skylineId, s.x, s.z) : skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
-    for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
+    buildings = allBuildingsKnown(landscape, options) ? ashore(built.buildings, drawnStripAt(curvePoints, isClosedLoop, waterEdgesForProgress)) : [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
+    addBuiltFormKits(sceneryGlbsResult, built, landscape, options);
   }
   // #890 FR3 — the engine draws every building from the generic OSM-building
   // kit (`tier-d-osm/*.glb`) through `sceneryMeshPass`, not from a GPU prism.
@@ -1348,6 +1378,7 @@ export function* engineRouteSteps(
     // #890 FR3 — `buildings` is no longer surfaced on the engine route;
     // every building ships through `sceneryGlbs` as a `d-osm-*` kit entry.
     ...(sceneryGlbsResult.length > 0 ? { sceneryGlbs: sceneryGlbsResult } : {}),
+    ...(landscape?.buildingStretches && drawnBuildings.some((b) => b.seen) ? { seenStretches: landscape.buildingStretches } : {}),
     ...(floorReport.left.trees.length + floorReport.right.trees.length > 0 ? { densityFloor: floorReport } : {}),
     ...(curvePoints.length >= 2 ? { curvePoints } : {}),
     ...(totalDistanceMeters !== undefined ? { totalDistanceMeters } : {}),
