@@ -49,4 +49,22 @@ describe('StartGate (#741 FR5)', () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).not.toHaveBeenCalled();
   });
+
+  it('tells a held start it was dropped, but not one that ran or was replaced', () => {
+    const gate = new StartGate();
+    const dropped = vi.fn();
+    gate.request('workout', true, vi.fn(), dropped);
+    gate.cancel();
+    expect(dropped).toHaveBeenCalledTimes(1);
+    gate.cancel();
+    expect(dropped).toHaveBeenCalledTimes(1);
+
+    gate.request('workout', true, vi.fn(), dropped);
+    gate.startNow();
+    gate.request('workout', false, vi.fn(), dropped);
+    gate.request('workout', true, vi.fn(), dropped);
+    gate.request('demo', true, vi.fn());
+    gate.cancel();
+    expect(dropped).toHaveBeenCalledTimes(1);
+  });
 });

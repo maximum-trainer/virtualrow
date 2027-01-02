@@ -476,6 +476,13 @@ body {
   max-width: calc(100% - 2 * var(--space-sm));
 }
 
+/* Start in VR, only on a headset-capable device. On
+   its own line: an inline button would widen the overlay over the route name. */
+.route-map-start-overlay .btn-start-vr {
+  display: flex;
+  margin-top: var(--space-xs);
+}
+
 /* #1627 FR3 — the device status chip under the button; it opens the devices pop-up. */
 .route-map-start-overlay .device-status-chip {
   margin-top: var(--space-xs);
@@ -523,6 +530,11 @@ body {
     flex: 1 1 100%;
   }
 
+  /* The dock's gap spaces the VR button. */
+  .route-map-start-overlay .btn-start-vr {
+    margin-top: 0;
+  }
+
   /* The dock is the card: its rows drop their own. */
   .route-map-start-overlay .device-status-chip,
   .route-map-start-overlay .start-guest-note {
@@ -545,6 +557,18 @@ body {
 @media (max-height: 560px) and (orientation: landscape) {
   .route-map-start-overlay .btn-start-workout {
     flex: 0 1 14rem;
+  }
+
+  /* With a VR button there are four to a line, so each starts narrower. */
+  .route-map-start-overlay .btn-start-vr,
+  .route-map-start-overlay:has(.btn-start-vr) .btn-start-workout {
+    flex: 0 1 10rem;
+    padding-inline: var(--space-xs);
+  }
+
+  .route-map-start-overlay:has(.btn-start-vr) .device-status-chip,
+  .route-map-start-overlay:has(.btn-start-vr) .start-guest-note {
+    flex-basis: 10rem;
   }
 }
 
@@ -1486,7 +1510,8 @@ body:has(.activity-view--immersive) .signed-out-notice--rowing {
   border-top: 1px solid var(--color-border-divider);
 }
 
-.btn-try-demo {
+.btn-try-demo,
+.btn-start-vr {
   width: 100%;
   min-height: 44px;
   padding: var(--space-md);
@@ -1500,7 +1525,8 @@ body:has(.activity-view--immersive) .signed-out-notice--rowing {
 }
 
 @media (hover: hover) {
-  .btn-try-demo:hover {
+  .btn-try-demo:hover,
+  .btn-start-vr:hover {
     background: var(--color-bg-secondary);
     border-color: var(--color-brand-hover);
   }

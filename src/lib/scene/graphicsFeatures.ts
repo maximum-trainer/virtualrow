@@ -764,6 +764,14 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'The authored kit buildings (boathouses, quays, regional houses) clad in the photographed brick, stone and roof materials the OSM buildings wear',
   },
+  // VR is a way to present the row, not a look: any tier may carry it.
+  xr: {
+    everyTier: true,
+    phase: 6,
+    status: 'ready',
+    summary:
+      'Row in VR: an immersive session through the WebXR/WebGPU binding, the scene drawn once per eye with a data panel in front of the seat',
+  },
 } satisfies Readonly<Record<string, GraphicsFeatureInfo>>;
 
 export type GraphicsFeature = keyof typeof FEATURE_INFO;

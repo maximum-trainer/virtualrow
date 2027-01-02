@@ -59,6 +59,7 @@
   import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
+  import { VrEntryStore, beginStart, endVrSession } from '$lib/ui/vrEntryStore.svelte';
   import { routeSetupSummary } from '$lib/ui/routeSetupSummary';
   import { takeStartOnArrival } from '$lib/ui/startOnArrival';
   import { observeStartDock } from '$lib/ui/startDock';
@@ -77,6 +78,8 @@
   // with a "start now with simple scenery" escape. A change of route drops
   // a held start.
   const startGate = new StartGate();
+  // "Start in VR" — only a headset-capable device sees it.
+  const vrEntry = new VrEntryStore();
   // Route status: how much of the selected course's scenery is real-world.
   $effect(() => {
     void sceneryStatusStore.load();
@@ -131,9 +134,28 @@
       : '',
   );
 
+  // Set by the press: the VR button, or the flat Start.
+  let startInVr = $state(false);
+
+  // The VR session has to be asked for inside the tap, before the gate can
+  // hold the start; a start dropped while held closes it again.
   function startWorkout() {
-    startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
-      session.startWorkout(routes.selectedRoute, isGuestSession),
+    beginStart(startInVr, navigator.xr);
+    startGate.request(
+      'workout',
+      routes.selectedRouteEnrichmentLoading,
+      () => session.startWorkout(routes.selectedRoute, isGuestSession),
+      endVrSession,
+    );
+  }
+
+  function startDemo(inVr: boolean) {
+    beginStart(inVr, navigator.xr);
+    startGate.request(
+      'demo',
+      routes.selectedRouteEnrichmentLoading,
+      () => session.startDemo(routes.selectedRoute, isGuestSession, demoCtaVisible),
+      endVrSession,
     );
   }
 
@@ -142,8 +164,9 @@
   const devicePrefs = sharedDevicePreferences();
   let devicesDialog = $state<'start' | 'manage' | null>(null);
 
-  function requestStart() {
+  function requestStart(inVr = false) {
     if (!routes.selectedRoute) return;
+    startInVr = inVr;
     const decision = startDecision({
       prefs: devicePrefs.prefs,
       rowerConnected: session.selectedRowerConnected,
@@ -161,6 +184,7 @@
   // #1517 (UX-09) FR1 — "▶ Start row" in the setup dialog: press Start here,
   // through the same gates as the button (devices pop-up, map data).
   onMount(() => {
+    vrEntry.probe();
     if (takeStartOnArrival() && routes.selectedRoute) requestStart();
   });
 
@@ -234,10 +258,22 @@
           <button
             class="btn btn-start-workout"
             use:prewarmGpuOnIntent
-            onclick={requestStart}
+            onclick={() => requestStart()}
           >
             {startButton.label}
           </button>
+          <!-- Not in a race: its Start leads to the start line, not onto the water. -->
+          {#if vrEntry.visible && !inRace}
+            <button
+              type="button"
+              class="btn btn-start-vr"
+              data-testid="start-vr"
+              use:prewarmGpuOnIntent
+              onclick={() => requestStart(true)}
+            >
+              Start in VR (alpha)
+            </button>
+          {/if}
           <!-- #1627 FR3 (D3) — the device sidebar's one remnant: both devices at once (#1522 FR3). -->
           <DeviceStatusChip
             rowerLabel={session.activeRowerLabel}
@@ -378,14 +414,22 @@
               <button
                 class="btn btn-try-demo"
                 use:prewarmGpuOnIntent
-                onclick={() =>
-                  startGate.request('demo', routes.selectedRouteEnrichmentLoading, () =>
-                    session.startDemo(routes.selectedRoute, isGuestSession, demoCtaVisible),
-                  )}
+                onclick={() => startDemo(false)}
                 type="button"
               >
                 ▶ Try a demo row — no rowing machine needed
               </button>
+              {#if vrEntry.visible}
+                <button
+                  type="button"
+                  class="btn btn-start-vr"
+                  data-testid="start-vr-demo"
+                  use:prewarmGpuOnIntent
+                  onclick={() => startDemo(true)}
+                >
+                  Try the demo in VR (alpha)
+                </button>
+              {/if}
               <p class="demo-row-note">
                 Rows this route on simulated rower and heart-rate data, so you can see how it
                 feels before connecting anything.
@@ -408,7 +452,7 @@
     prefs={devicePrefs}
     {session}
     mode={devicesDialog}
-    startLabel={inRace ? '▶ Go to the start line' : '▶ Start row'}
+    startLabel={inRace ? '▶ Go to the start line' : startInVr ? '▶ Start in VR' : '▶ Start row'}
     gender={auth.user?.gender}
     lastDragFactor={lastDragFactorFor(auth.user?.id)}
     onClose={() => (devicesDialog = null)}

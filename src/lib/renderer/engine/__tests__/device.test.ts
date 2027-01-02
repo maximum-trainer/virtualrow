@@ -1,18 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   describeAdapter,
   isSoftwareAdapter,
+  preferredOutputFormat,
   prewarmDevice,
   requestDevice,
   resetPrewarmForTests,
   softwareAttachRequested,
 } from '../device';
+import { resetXrCapabilityForTests } from '../xrCapability';
 import { resetWebGPUHealth, readWebGPUHealth } from '../health';
-import {
-  installGPUStub,
-  makeMockAdapter,
-  makeMockGPU,
-} from '../../__tests__/_mockWebGPU';
+import { installGPUStub, makeMockAdapter, makeMockGPU } from '../../__tests__/_mockWebGPU';
+import { installXrBindingStub } from '../../__tests__/_mockWebXR';
 
 describe('device', () => {
   beforeEach(() => {
@@ -246,5 +245,94 @@ describe('prewarmDevice (#729)', () => {
   it('does nothing without WebGPU', () => {
     expect(() => prewarmDevice(undefined)).not.toThrow();
     expect(() => prewarmDevice({})).not.toThrow();
+  });
+});
+
+// WebXR step 2b — an immersive session needs an adapter the browser marked
+// XR-compatible at request time; the binding spec has no later
+// `makeXRCompatible()`. `requestDevice`/`prewarmDevice` ask for one only on
+// a VR-ready nav, and fall back to the plain request otherwise.
+describe('requestXrCapableAdapter', () => {
+  const spyGpu = (
+    requestAdapter: (opts?: GPURequestAdapterOptions) => Promise<GPUAdapter | null>,
+  ): GPU => ({
+    requestAdapter,
+    getPreferredCanvasFormat: () => 'bgra8unorm' as GPUTextureFormat,
+  } as unknown as GPU);
+  const vrNav = (gpu: GPU) => ({
+    gpu,
+    xr: { isSessionSupported: async () => true } as unknown as XRSystem,
+  });
+
+  beforeEach(() => {
+    resetWebGPUHealth();
+    resetPrewarmForTests();
+    // The capability probe memoises in module scope; the shuffled order
+    // would otherwise let one test's answer stand for the next.
+    resetXrCapabilityForTests();
+  });
+
+  afterEach(() => {
+    resetXrCapabilityForTests();
+    installXrBindingStub(false)();
+  });
+
+  it('asks for an xrCompatible adapter on a VR-ready nav', async () => {
+    const restore = installXrBindingStub(true);
+    const requestAdapter = vi.fn(async (): Promise<GPUAdapter | null> => makeMockAdapter());
+    const session = await requestDevice(vrNav(spyGpu(requestAdapter)));
+    expect(requestAdapter).toHaveBeenCalledOnce();
+    expect(requestAdapter).toHaveBeenCalledWith({ powerPreference: 'high-performance', xrCompatible: true });
+    expect(session.state.kind).toBe('ready');
+    session.dispose();
+    restore();
+  });
+
+  it('retries plain when the xrCompatible request answers null', async () => {
+    const restore = installXrBindingStub(true);
+    const requestAdapter = vi.fn(async (): Promise<GPUAdapter | null> => makeMockAdapter());
+    requestAdapter.mockResolvedValueOnce(null);
+    const session = await requestDevice(vrNav(spyGpu(requestAdapter)));
+    expect(requestAdapter).toHaveBeenCalledTimes(2);
+    expect(requestAdapter).toHaveBeenNthCalledWith(1, { powerPreference: 'high-performance', xrCompatible: true });
+    expect(requestAdapter).toHaveBeenNthCalledWith(2, { powerPreference: 'high-performance' });
+    expect(session.state.kind).toBe('ready');
+    session.dispose();
+    restore();
+  });
+
+  it('retries plain when the xrCompatible request rejects', async () => {
+    const restore = installXrBindingStub(true);
+    const requestAdapter = vi.fn(async () => makeMockAdapter());
+    requestAdapter.mockRejectedValueOnce(new Error('xr-adapter-failed'));
+    const session = await requestDevice(vrNav(spyGpu(requestAdapter)));
+    expect(requestAdapter).toHaveBeenCalledTimes(2);
+    expect(requestAdapter).toHaveBeenNthCalledWith(2, { powerPreference: 'high-performance' });
+    expect(session.state.kind).toBe('ready');
+    session.dispose();
+    restore();
+  });
+
+  it('asks once, plain, on a nav without xr', async () => {
+    const requestAdapter = vi.fn(async () => makeMockAdapter());
+    const session = await requestDevice({ gpu: spyGpu(requestAdapter) });
+    expect(requestAdapter).toHaveBeenCalledOnce();
+    expect(requestAdapter).toHaveBeenCalledWith({ powerPreference: 'high-performance' });
+    expect(session.state.kind).toBe('ready');
+    session.dispose();
+  });
+
+  it('prewarms an xrCompatible adapter on a VR-ready nav too', async () => {
+    const restore = installXrBindingStub(true);
+    const requestAdapter = vi.fn(async () => makeMockAdapter());
+    prewarmDevice(vrNav(spyGpu(requestAdapter)));
+    await vi.waitFor(() => expect(requestAdapter).toHaveBeenCalled());
+    expect(requestAdapter).toHaveBeenCalledWith({ powerPreference: 'high-performance', xrCompatible: true });
+    restore();
+  });
+
+  it('reads the preferred output format from the GPU, bgra8unorm without one', () => {
+    expect(preferredOutputFormat({ gpu: spyGpu(async () => makeMockAdapter()) })).toBe('bgra8unorm');
+    expect(preferredOutputFormat(undefined)).toBe('bgra8unorm');
   });
 });

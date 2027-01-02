@@ -30,6 +30,19 @@ export interface ScreenRect {
 }
 
 export const NO_INSETS: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+/**
+ * Coerces an untrusted insets value (a URL param, a test harness) into a
+ * `ViewportInsets`: only finite positive numbers survive; everything else
+ * becomes 0.
+ */
+export const sanitiseInsets = (v: unknown): ViewportInsets => {
+  if (!v || typeof v !== 'object') return NO_INSETS;
+  const n = (k: string): number => {
+    const x: unknown = Reflect.get(v, k);
+    return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0;
+  };
+  return { top: n('top'), right: n('right'), bottom: n('bottom'), left: n('left') };
+};
 
 /** The clear rectangle never shrinks below this share of the canvas. */
 const MIN_CLEAR_SHARE = 0.2;

@@ -242,6 +242,9 @@ export const makeMockDevice = (): MockDevice => {
     queue: {
       writeBuffer: () => undefined,
       writeTexture: () => undefined,
+      // The XR HUD panel uploads its 2D canvas through this (WebGPU spec:
+      // GPUQueue.copyExternalImageToTexture). The engine never reads back.
+      copyExternalImageToTexture: () => undefined,
       submit: () => {
         log.submits += 1;
       },

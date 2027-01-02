@@ -117,6 +117,58 @@ describe('createRenderTargets', () => {
   });
 });
 
+// WebXR step 6 — an immersive scene draws at the eye's pixel size and must
+// leave the flat page's canvas alone.
+describe('createRenderTargets fixedSize', () => {
+  afterEach(() => {
+    releaseTelemetry();
+  });
+
+  const buildFixed = () => {
+    let fixed: { readonly width: number; readonly height: number } | null = { width: 640, height: 640 };
+    const device = makeMockDevice();
+    const canvas = makeMockCanvas(device);
+    const telemetry = createTelemetry(() => undefined);
+    const targets = createRenderTargets({
+      canvas,
+      device,
+      format: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      telemetry,
+      opts: { tier: 'basic' },
+      fixedSize: () => fixed,
+    });
+    return {
+      canvas,
+      targets,
+      toCanvasSize: () => {
+        fixed = null;
+      },
+    };
+  };
+
+  it('sizes the targets from the fixed size and leaves the canvas alone', () => {
+    const { canvas, targets } = buildFixed();
+    expect([targets.width, targets.height]).toEqual([640, 640]);
+    expect([targets.pixelWidth, targets.pixelHeight]).toEqual([640, 640]);
+    expect([canvas.width, canvas.height]).toEqual([320, 240]);
+    targets.resize(1, () => undefined);
+    expect([targets.pixelWidth, targets.pixelHeight]).toEqual([640, 640]);
+    expect([canvas.width, canvas.height]).toEqual([320, 240]);
+    targets.dispose();
+  });
+
+  it('returns to the canvas-derived size when the fixed size ends', () => {
+    const { canvas, targets, toCanvasSize } = buildFixed();
+    toCanvasSize();
+    targets.resize(1, () => undefined);
+    expect([targets.width, targets.height]).toEqual([320, 240]);
+    expect([targets.pixelWidth, targets.pixelHeight]).toEqual([320, 240]);
+    expect([canvas.width, canvas.height]).toEqual([320, 240]);
+    targets.dispose();
+  });
+});
+
 /** The passes one resolve draws at `tier`, or null where the tier has no resolve pass. */
 const resolvePassesAt = async (tier: PerformanceTier): Promise<readonly string[] | null> => {
   const { device, targets } = build(tier);

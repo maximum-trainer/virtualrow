@@ -757,6 +757,20 @@ declare global {
     /** #753 FR5 — how many times the host has rebuilt the scene for a new route. */
     __ROWER3D_REBUILDS?: number;
     /**
+     * The immersive presentation's state; published outside production builds
+     * (`publishXrState`). Structurally mirrors `renderer/engine/xrSession.ts`'s
+     * `XrState` — this module must stay out of the engine's import graph (the
+     * Playwright tsconfig curates `src/lib/types` without it).
+     */
+    __ROWER3D_XR_STATE?: {
+      readonly state: 'entering' | 'presenting' | 'ended' | 'failed';
+      readonly frames: number;
+      readonly eyes: number;
+      readonly eyeWidth: number;
+      readonly eyeHeight: number;
+      readonly hud: 'quad-layer' | 'unavailable';
+    };
+    /**
      * Let a Playwright spec see a row finish (#336). The harness otherwise
      * skips the auto-finish, so a spec that is not about it keeps its row.
      */

@@ -141,9 +141,9 @@ describe('graphicsFeaturesForTier', () => {
   });
 
   // Basic draws no houses, so it lays no ground round them and parks no cars.
-  const BASIC_LOOK = ['field-trails', 'mapped-ways', 'puppet-rower', 'regional-lamps', 'regional-streets', 'way-furniture'];
+  const BASIC_LOOK = ['field-trails', 'mapped-ways', 'puppet-rower', 'regional-lamps', 'regional-streets', 'way-furniture', 'xr'];
 
-  it('gives basic the player\'s rower, the ways and their lamps and benches, and nothing else of the overhaul', () => {
+  it('gives basic the player\'s rower, the ways and their lamps and benches, Start in VR, and nothing else of the overhaul', () => {
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic')).sort()).toEqual(BASIC_LOOK);
   });
 
@@ -173,6 +173,14 @@ describe('graphicsFeaturesForTier', () => {
   it('turns nothing on for an unknown or missing tier', () => {
     expect(graphicsFeaturesForTier(undefined)).toEqual(DEFAULT_GRAPHICS_FEATURES);
     expect(graphicsFeaturesForTier('hyper')).toEqual(DEFAULT_GRAPHICS_FEATURES);
+  });
+});
+
+describe('the xr flag', () => {
+  it('is on at every tier, so detection alone decides who sees VR', () => {
+    for (const tier of ALL_PERFORMANCE_MODES) {
+      expect(graphicsFeaturesForTier(tier).xr, tier).toBe(true);
+    }
   });
 });
 
@@ -241,7 +249,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // tier has both.
     // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
     // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
-    expect(ready.length).toBe(112);
+    // Start in VR (maintainer, 2027-01-01): xr.
+    expect(ready.length).toBe(113);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
     expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);

@@ -163,6 +163,12 @@ export interface RideRendererOptions {
    */
   readonly waterState?: string;
   /**
+   * The immersive session the Start tap asked for. When it resolves to a session and the engine has a
+   * device, the scene presents into it once per eye. `null`, a rejection or the session ending leaves the
+   * row on the canvas. The caller owns the session and ends it.
+   */
+  readonly xrSession?: Promise<XRSession | null>;
+  /**
    * #728 VP-10 FR2 — the engine reports where the race ghost's marker goes
    * (CSS px over the canvas, and the gap in metres) whenever it moves, and
    * null when it hides (ghost within 30 m, off screen, or none).

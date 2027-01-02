@@ -21,6 +21,7 @@
 
 import { warmUpScene } from './warmUp';
 import { requestDevice, softwareAttachRequested, type DeviceSession } from './device';
+import { createXrPump } from './attachXr';
 import { publishFallback, type WebGPUFallbackReason } from './health';
 import type { RideFrame } from './rideFrame';
 import { createRideScene } from './rideScene';
@@ -158,6 +159,12 @@ export type RideAttachOpts = {
   /** #733 VP-15 — CSS px the HUD covers along each canvas edge. */
   viewportInsets?: { top: number; right: number; bottom: number; left: number };
   /**
+   * The immersive session the Start tap asked for. When it resolves to a session and the engine has a
+   * device, the scene presents into it once per eye. `null`, a rejection or the session ending leaves the
+   * row on the canvas. The caller owns the session and ends it.
+   */
+  xrSession?: Promise<XRSession | null>;
+  /**
    * #728 VP-10 FR2 — called with the race ghost's marker (CSS px over the
    * canvas, and the gap) whenever it moves, and null when it hides.
    */
@@ -194,6 +201,32 @@ export type RideAttach = (
 
 const FORCE_LOST_KEY = '__ROWER3D_FORCE_DEVICE_LOST' as const;
 
+// #584 FR2 — expose a page-side helper so a Playwright spec can force a
+// device loss (there is no `WEBGL_lose_context` equivalent for WebGPU and
+// `GPUDevice.destroy()` must be called from inside the page). Gated on
+// `__PLAYWRIGHT_TESTING` (D4-a) so a shipped page can't call it.
+const installForceLostSeam = (device: GPUDevice): void => {
+  const win = (globalThis as unknown as {
+    window?: Record<string, unknown>;
+  }).window;
+  if (!win) return;
+  if (!testSeamsEnabled(win)) return;
+  win[FORCE_LOST_KEY] = () => {
+    try {
+      device.destroy();
+    } catch {
+      // destroy() can throw on an already-destroyed device; ignore.
+    }
+  };
+};
+const removeForceLostSeam = (): void => {
+  const win = (globalThis as unknown as {
+    window?: Record<string, unknown>;
+  }).window;
+  if (!win) return;
+  delete win[FORCE_LOST_KEY];
+};
+
 export const attach: RideAttach = async (canvas, opts = {}) => {
   let currentConditions: unknown = opts.conditions;
   let currentWaterState: unknown = opts.waterState;
@@ -201,7 +234,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   const telemetry = createTelemetry(() => void frameOnce());
   canvas.setAttribute('data-backend', 'webgpu');
 
-  const nav = (globalThis as unknown as { navigator?: { gpu?: GPU } }).navigator;
+  const nav = (globalThis as unknown as { navigator?: { gpu?: GPU; xr?: XRSystem } }).navigator;
 
   // Scene state. On a device loss we dispose the current scene and try to
   // build a fresh one on the same canvas (D1-a). Everything in `scene`
@@ -213,11 +246,13 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   // events in quick succession must still only trigger one retry.
   let reattachInFlight = false;
 
-  const frameOnce = (): void => {
-    scene?.frameOnce();
+  const frameOnce = (xrFrame?: XRFrame): void => {
+    scene?.frameOnce(xrFrame);
   };
 
   const startLoop = (): void => {
+    // While presenting there is no canvas loop; the session's rAF draws.
+    if (xr.presenting()) return;
     if (opts.testMode) return;
     const loop = (): void => {
       if (outerDisposed) return;
@@ -239,31 +274,14 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     rafId = null;
   };
 
-  // #584 FR2 — expose a page-side helper so a Playwright spec can force a
-  // device loss (there is no `WEBGL_lose_context` equivalent for WebGPU and
-  // `GPUDevice.destroy()` must be called from inside the page). Gated on
-  // `__PLAYWRIGHT_TESTING` (D4-a) so a shipped page can't call it.
-  const installForceLostSeam = (device: GPUDevice): void => {
-    const win = (globalThis as unknown as {
-      window?: Record<string, unknown>;
-    }).window;
-    if (!win) return;
-    if (!testSeamsEnabled(win)) return;
-    win[FORCE_LOST_KEY] = () => {
-      try {
-        device.destroy();
-      } catch {
-        // destroy() can throw on an already-destroyed device; ignore.
-      }
-    };
-  };
-  const removeForceLostSeam = (): void => {
-    const win = (globalThis as unknown as {
-      window?: Record<string, unknown>;
-    }).window;
-    if (!win) return;
-    delete win[FORCE_LOST_KEY];
-  };
+  const xr = createXrPump({
+    pending: opts.xrSession ?? null,
+    nav,
+    scene: () => scene,
+    disposed: () => outerDisposed,
+    startCanvasLoop: startLoop,
+    stopCanvasLoop: cancelLoop,
+  });
 
   // Device-loss handler. Called by `requestDevice`'s wiring when the
   // current device's `lost` promise resolves.
@@ -293,6 +311,9 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     telemetry.contextState.reason = 'device-lost';
     publishFallback('device-lost');
     publishBanner(telemetry, BANNER_LOST_RESTORING, 'restoring');
+    // The presentation belonged to the dead device; the retry rebuilds it
+    // through `buildScene`.
+    xr.drop();
     // Stop the outer loop so frameOnce doesn't try to run against a null
     // scene (frameOnce handles null anyway, but keeping the loop alive on
     // a dead device burns rAF ticks for no reason).
@@ -359,12 +380,14 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // the ones the ride started with.
     // Graphics-overhaul flags (docs/graphics-roadmap.md): the tier's defaults
     // under the build / 🐛-panel / `?gfx=` overrides, read once per build.
+    xr.adopt(session.state.device);
     const win = typeof window === 'undefined' ? undefined : window;
     const graphics = readGraphicsFeatures(win, opts.tier);
     publishGraphicsFeatures(win, graphics);
-    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets, graphicsFeatures: graphics.flags } as unknown as Parameters<typeof createRideScene>[3];
+    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets, graphicsFeatures: xr.flagsFor(graphics.flags) } as unknown as Parameters<typeof createRideScene>[3];
     publishPendingPhase(telemetry, 'building-scene');
     const handle = await createRideScene(canvas, session.state.device, telemetry, sceneOpts, session);
+    if (handle) xr.bind(handle);
     // #803 — let the GPU process finish compiling and uploading before the
     // ride shows as ready, so the first strokes do not freeze behind it.
     // The host's loading screen hides the canvas until then too: the warm-up
@@ -391,6 +414,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   telemetry.contextState.backend = 'webgpu';
   clearPendingPhase(telemetry);
   installForceLostSeam(initial.device);
+  xr.connect();
 
   // #737 VP-19 FR6 — a hidden tab stops the loop; coming back restarts it
   // and tells the scene to restart its simulation clocks rather than
@@ -416,7 +440,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   }
 
   const renderer: RideRenderer & {
-    _frameOnce: () => void;
+    _frameOnce: (xrFrame?: XRFrame) => void;
     _telemetry: TelemetryHandles;
     /** Test-only — the current scene's `GPUDevice`, used by the device-lost
      *  specs to call the mock's `__triggerLost`. Live, not snapshotted:
@@ -456,6 +480,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
       outerDisposed = true;
       doc?.removeEventListener('visibilitychange', onVisibilityChange);
       cancelLoop();
+      xr.drop();
       // #1578 — a screenshot grabbed as the row ended is still being read
       // back: let it finish (it never takes long) before the device goes.
       const ending = scene;
