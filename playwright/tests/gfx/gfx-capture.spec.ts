@@ -12,7 +12,7 @@ import {
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
 import { importGfxRoute, serveGfxRoute } from '../../gfx/route';
-import { GFX_DEFAULT_SEASON, gfxSeasonOverride, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
+import { GFX_DEFAULT_SEASON, gfxSeasonOverride, gfxTierOverride, parseVariants, selectShots, surveyShots, type GfxLighting, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
  * Graphics-quality lab capture (docs/graphics-quality-lab.md).
@@ -45,7 +45,9 @@ const surveyLighting = (raw: string | undefined): GfxLighting => {
 const SHOTS = (surveyShots(process.env.GFX_SURVEY, surveyLighting(process.env.GFX_SURVEY_LIGHTING), process.env.GFX_SURVEY_AT) ?? selectShots(process.env.GFX_SHOTS)).filter(
   // GFX_SURVEY_POINTS=85,95 keeps only those survey points (a survey id ends in its point).
   (s) => !process.env.GFX_SURVEY_POINTS || !s.id.startsWith('survey-') || process.env.GFX_SURVEY_POINTS.split(',').some((p) => s.id.endsWith(`-${p.trim()}`)),
-);
+)
+  // GFX_TIER=extra-high: every shot on that tier, whatever its own.
+  .map((s) => ({ ...s, tier: gfxTierOverride() ?? s.tier }));
 const VARIANTS = parseVariants(process.env.GFX_VARIANTS);
 /** GFX_ROUTE=<rownative id>: a recorded course instead of the demo route (`gfx/route.ts`). */
 const ROUTE = process.env.GFX_ROUTE?.trim() || null;

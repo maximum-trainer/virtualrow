@@ -642,6 +642,7 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
 | `boat-float` | The hull lies in the water, heaves, pitches and rocks with the crew sliding in it |
 | `oar-water` | Drops, a faint wash and puddles start where the blades enter, pull and leave |
 | `ao-reach` | Ambient shading only between surfaces close in depth: a head no longer wears a dark outline against the water behind it. No GPU cost |
+| `boat-lod` | A boat draws the model its distance needs (full to 25 m, light to 80 m, far beyond), only where it is in view, and casts its shadow from a model of 14 parts. **Experimental** |
 
 `boat-float`, `oar-water` and `ao-reach` are **ready**, from `high` like the
 rest of the overhaul. `puppet-rower` is on at **every tier** (2026-12-29): what

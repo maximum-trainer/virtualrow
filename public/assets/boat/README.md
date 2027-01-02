@@ -53,6 +53,12 @@ high too. `scripts/build-light-boats.mjs` makes both rungs from the freshly
 built model and trims the full one in place, so a new trim tolerance also needs
 the models built afresh.
 
+The crews have two more, from `scripts/build-distant-boats.mjs` (`boat-lod`):
+`<name>-far.glb` for a boat past eighty metres, and `<name>-shadow.glb`, which
+is never seen and casts every boat's shadow. Both keep nodes of the full model.
+`src/lib/renderer/plan/boatLod.ts` has the distances,
+`src/lib/renderer/engine/crewModels.ts` the files.
+
 ```bash
 python3 scripts/build_puppet.py public/assets/boat   # needs cadquery
 python3 scripts/build_coach.py public/assets/boat
