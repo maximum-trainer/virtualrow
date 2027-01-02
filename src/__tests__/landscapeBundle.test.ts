@@ -133,10 +133,10 @@ describe('slimOverpassElements (#1181 test case 6)', () => {
 });
 
 describe('landscape bundle URLs (#1181)', () => {
-  it('serves the app and dev trees from one folder beside them', () => {
-    expect(landscapeBundleBaseUrl('/virtualrow/app/')).toBe('/virtualrow/landscape/v1/');
-    expect(landscapeBundleBaseUrl('/virtualrow/dev/')).toBe('/virtualrow/landscape/v1/');
-    expect(landscapeBundleUrl('142', '/virtualrow/app/')).toBe('/virtualrow/landscape/v1/142.json');
+  it('serves the app and dev trees from the virtualrow-data site beside them (#1764 Phase 4)', () => {
+    expect(landscapeBundleBaseUrl('/virtualrow/app/')).toBe('/virtualrow-data/landscape/v1/');
+    expect(landscapeBundleBaseUrl('/virtualrow/dev/')).toBe('/virtualrow-data/landscape/v1/');
+    expect(landscapeBundleUrl('142', '/virtualrow/app/')).toBe('/virtualrow-data/landscape/v1/142.json');
   });
 
   it('looks under the root on a root build', () => {

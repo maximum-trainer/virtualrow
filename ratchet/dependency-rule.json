@@ -15,25 +15,8 @@
       "adapters",
       "types"
     ],
-    "scripts/bake-landscape-bundles.ts": [
-      "adapters",
-      "scenery",
-      "types"
-    ],
-    "scripts/bake-terrain-grids.ts": [
-      "adapters",
-      "types"
-    ],
     "scripts/build_rownative_index.mjs": [
       "adapters"
-    ],
-    "scripts/landscapeBundleGuard.ts": [
-      "adapters"
-    ],
-    "scripts/landscapeBundlePack.ts": [
-      "adapters",
-      "types",
-      "utils"
     ],
     "scripts/record-biome-fixtures.ts": [
       "adapters",
@@ -45,11 +28,6 @@
       "types"
     ],
     "scripts/record-osm-fixtures.ts": [
-      "adapters",
-      "types",
-      "utils"
-    ],
-    "scripts/terrainGridBake.ts": [
       "adapters",
       "types",
       "utils"

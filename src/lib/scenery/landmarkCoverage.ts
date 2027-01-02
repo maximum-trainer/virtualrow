@@ -12,10 +12,10 @@
  *                  `building=yes` box);
  *   - `missing`  — nothing in the scene stands for it.
  *
- * Pure: the bake (`scripts/bake-landscape-bundles.ts`) runs it on each
- * course's Overpass answer and route line, and
- * `scripts/landmark-coverage.mjs` turns the reports into
- * `docs/landmark-coverage.md`.
+ * Pure: the bake (`scripts/bake-landscape-bundles.ts` in virtualrow-data,
+ * #1764 Phase 4) runs it on each course's Overpass answer and route line, and
+ * its `scripts/landmark-coverage.mjs` turns the reports into
+ * `landmark-coverage.md` beside the published bundles.
  */
 import type { Coordinate } from '../types/index';
 import type { OverpassElement } from '../types/overpass';

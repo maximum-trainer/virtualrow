@@ -25,7 +25,7 @@ describe('landscape bundle index (scenery status)', () => {
   });
 
   it('lives beside the bundles', () => {
-    expect(landscapeIndexUrl('/virtualrow/app/')).toBe('/virtualrow/landscape/v1/index.json');
+    expect(landscapeIndexUrl('/virtualrow/app/')).toBe('/virtualrow-data/landscape/v1/index.json');
   });
 
   it('fetches and parses the index', async () => {

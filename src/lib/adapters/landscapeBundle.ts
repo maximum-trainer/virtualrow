@@ -3,10 +3,11 @@
 // Every real-world detail of a course (its traced centreline, the OSM water,
 // buildings, bridges and land use, the elevation profile and the #762
 // landscape record) used to come from Overpass and Open-Meteo at row time.
-// The catalogue is static, so `.github/workflows/landscape-bundles.yml` runs
-// the app's own pipeline once per course on a GitHub runner
-// (`scripts/bake-landscape-bundles.ts`) and publishes one JSON file per course
-// to GitHub Pages under `landscape/v<schema>/<courseId>.json`. The client reads
+// The catalogue is static, so maximum-trainer/virtualrow-data's
+// `landscape-bundles.yml` runs the app's own pipeline once per course on a
+// GitHub runner (`scripts/bake-landscape-bundles.ts`, #1764 Phase 4) and
+// publishes one JSON file per course to its Pages site under
+// `/virtualrow-data/landscape/v<schema>/<courseId>.json`. The client reads
 // the bundle first and goes to the network only for imported files, courses
 // with no bundle, and bundles it cannot use.
 //
@@ -83,7 +84,8 @@ export interface LandscapeBundleV1 {
   /**
    * #1194 FR1 — how true the course is, from the bake's own scenery answer
    * (`landmarkCoverage.ts`). The client ignores it;
-   * `scripts/landmark-coverage.mjs` reads it from every published bundle.
+   * virtualrow-data's `scripts/landmark-coverage.mjs` reads it from every
+   * published bundle.
    */
   readonly coverage?: LandscapeBundleCoverage;
 }
@@ -357,16 +359,23 @@ export const parseLandscapeBundle = (
   return { ok: true, bundle: raw as unknown as LandscapeBundleV1 };
 };
 
+/** The repository whose Pages site serves the bundles (#1764 Phase 4). */
+export const LANDSCAPE_BUNDLE_SITE = 'virtualrow-data';
+
 /**
- * Where bundles are served: next to the deploy's tree, not inside it, so the
- * production app (`/virtualrow/app/`) and the dev tree (`/virtualrow/dev/`)
- * read the same files at `/virtualrow/landscape/v1/`. A build at the root
- * (local dev, Playwright) looks under `/landscape/v1/`, where nothing is
- * served unless a spec routes it, so every course goes live as before.
+ * Where bundles are served: by the virtualrow-data Pages site, beside the
+ * deploy's own site, so the production app (`/virtualrow/app/`) and the dev
+ * tree (`/virtualrow/dev/`) read the same files at
+ * `/virtualrow-data/landscape/v1/`. A build at the root (local dev,
+ * Playwright) looks under `/landscape/v1/`, where nothing is served unless a
+ * spec routes it, so every course goes live as before.
  */
 export const landscapeBundleBaseUrl = (baseUrl: string = import.meta.env.BASE_URL ?? '/'): string => {
   const trimmed = baseUrl.replace(/\/+$/, '');
-  const parent = /\/(app|dev)$/.test(trimmed) ? trimmed.replace(/\/(app|dev)$/, '') : trimmed;
+  const deployTree = /\/(app|dev)$/;
+  const parent = deployTree.test(trimmed)
+    ? `${trimmed.replace(deployTree, '').replace(/\/[^/]*$/, '')}/${LANDSCAPE_BUNDLE_SITE}`
+    : trimmed;
   return `${parent}/landscape/v${LANDSCAPE_BUNDLE_SCHEMA_VERSION}/`;
 };
 

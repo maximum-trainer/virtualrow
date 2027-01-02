@@ -8,7 +8,7 @@ import {
 import { LANDSCAPE_BUNDLE_MAX_AGE_MS, coordinatesKey, type LandscapeBundleV1 } from '../lib/adapters/landscapeBundle';
 
 const NOW = Date.parse('2026-12-11T00:00:00Z');
-const URL_142 = '/virtualrow/landscape/v1/142.json';
+const URL_142 = '/virtualrow-data/landscape/v1/142.json';
 
 const bundleJson = (over: Record<string, unknown> = {}) =>
   JSON.stringify({

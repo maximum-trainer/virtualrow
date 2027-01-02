@@ -76,7 +76,7 @@ declare global {
 
 /**
  * Bundles are published beside the deployed app on GitHub Pages
- * (`/virtualrow/landscape/v1/`), so the deployed builds look for them. A local
+ * (`/virtualrow-data/landscape/v1/`, #1764 Phase 4), so the deployed builds look for them. A local
  * or Playwright build has no such folder and would log a 404 for every
  * catalogue course, so it looks only when asked: `VITE_LANDSCAPE_BUNDLES=1`
  * at build time, or `window.__E2E_LANDSCAPE_BUNDLES = true` (not in

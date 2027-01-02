@@ -5,7 +5,7 @@
  *
  * A file of its own, with its own version and budget, so existing bundles
  * stay as they are and a client that finds none keeps the bundle's grid.
- * `scripts/terrainGridBake.ts` writes it. See docs/landscape-bundles.md.
+ * virtualrow-data's `scripts/terrainGridBake.ts` writes it. See docs/landscape-bundles.md.
  */
 import type { Coordinate } from '../types/index';
 import { landscapeBundleBaseUrl } from './landscapeBundle';
