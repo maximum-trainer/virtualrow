@@ -1,5 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -17,6 +18,18 @@ export default defineConfig({
   // also valid JavaScript. The direct run never hit it, so the pre-commit hook
   // was the first thing to notice.
   assetsInclude: ['**/*.glsl', '**/*.wgsl'],
+  // #1764 FR1.1 — the Worker imports the domain by package name
+  // (`@virtualrow/domain/<module>`), linked in workers/api/node_modules. The
+  // app's contract tests import Worker files, and the unit job installs only
+  // the root, so resolve the name straight to the source here.
+  resolve: {
+    alias: [
+      {
+        find: /^@virtualrow\/domain\/(.*)$/,
+        replacement: `${fileURLToPath(new URL('./src/lib/domain/', import.meta.url))}$1`,
+      },
+    ],
+  },
   test: {
     // Setting `exclude` *replaces* vitest's defaults rather than extending
     // them, so the node_modules glob has to be recursive: a nested
