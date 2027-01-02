@@ -1,17 +1,11 @@
-# Cloudflare D1 migrations + healthcheck. See issue #670 FR5.
+# Worker + migration tests. See issue #670 FR5.
 #
-# - On PRs that touch `db/migrations/**` or `workers/api/**`: Worker tests and
-#   a local migration dry run. PRs no longer deploy (#1047 D4), so an unmerged
-#   PR can't change what /virtualrow/dev/ talks to.
-# - On pushes to `dev`: nothing deploys. Since the #1764 Phase 2 dev cutover
-#   the dev Worker (`virtualrow-api-dev`, `virtualrow-dev`) deploys from
-#   maximum-trainer/virtualrow-api.
-# - On pushes to `main`: apply migrations to `virtualrow-prod` (remote),
-#   deploy the production Worker, curl `/health/db` and assert `{"ok":true}`.
-# - Weekly: curl the production `/health/db` and fail the job on a non-200.
-#
-# The `CLOUDFLARE_API_TOKEN` must be scoped to D1:edit on the two DBs and
-# Workers:edit on the two Workers only (NFR1, D5). See docs/d1.md.
+# The Worker deploys from maximum-trainer/virtualrow-api since the #1764
+# Phase 2 cutover (dev first, then production). Its d1.yml migrates the D1
+# databases, deploys both Workers, runs the health, live-rowers and
+# challenges checks, and runs the weekly production healthcheck. This file
+# only tests `workers/api` and `db/migrations` while they still live here; a
+# Worker or migration change must land in virtualrow-api too.
 name: d1
 
 on:
@@ -26,8 +20,6 @@ on:
       - 'db/migrations/**'
       - 'workers/api/**'
       - '.github/workflows/d1.yml'
-  schedule:
-    - cron: '0 6 * * 1'  # Monday 06:00 UTC
   workflow_dispatch:
 
 concurrency:
@@ -39,7 +31,6 @@ permissions:
 
 jobs:
   worker-tests:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -60,197 +51,3 @@ jobs:
       - name: Migration dry run (local D1, #1047)
         working-directory: workers/api
         run: npx wrangler d1 migrations apply virtualrow-dev --local --env dev
-
-  check-secrets:
-    runs-on: ubuntu-24.04
-    outputs:
-      configured: ${{ steps.check.outputs.configured }}
-    steps:
-      - id: check
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "✅ Cloudflare secrets present." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "## ⏭️ d1 workflow skipped"
-              echo ""
-              echo "\`CLOUDFLARE_API_TOKEN\` and/or \`CLOUDFLARE_ACCOUNT_ID\` are not set as repo secrets."
-              echo "Migrations and the Worker deploy are NOT running on this commit."
-              echo "See [\`docs/d1.md\`](../blob/main/docs/d1.md) for setup. #670"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-  migrate-and-deploy:
-    needs: [check-secrets, worker-tests]
-    # Production only: the dev Worker deploys from maximum-trainer/virtualrow-api
-    # since the #1764 Phase 2 dev cutover.
-    if: ${{ needs.check-secrets.outputs.configured == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
-    runs-on: ubuntu-24.04
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'npm'
-          cache-dependency-path: 'workers/api/package-lock.json'
-      - name: Install Worker deps
-        working-directory: workers/api
-        run: npm ci
-      - name: Decide environment
-        id: env
-        run: |
-          # Production for a push or manual run on main; dev for `dev` (#1047).
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "db=virtualrow-prod" >> "$GITHUB_OUTPUT"
-            echo "wrangler_env=production" >> "$GITHUB_OUTPUT"
-          else
-            echo "db=virtualrow-dev" >> "$GITHUB_OUTPUT"
-            echo "wrangler_env=dev" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Apply migrations (${{ steps.env.outputs.db }} --remote)
-        working-directory: workers/api
-        run: npx wrangler d1 migrations apply ${{ steps.env.outputs.db }} --remote --env ${{ steps.env.outputs.wrangler_env }}
-      - name: Deploy Worker (--env ${{ steps.env.outputs.wrangler_env }})
-        id: deploy
-        working-directory: workers/api
-        run: |
-          npx wrangler deploy --env ${{ steps.env.outputs.wrangler_env }}
-      - name: Resolve Worker URL
-        id: url
-        run: |
-          if [ "${{ steps.env.outputs.wrangler_env }}" = "production" ]; then
-            name="virtualrow-api"
-          else
-            name="virtualrow-api-dev"
-          fi
-          subdomain=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);process.stdout.write(j.result.subdomain||"");})')
-          if [ -z "$subdomain" ]; then
-            echo "::error::Could not read Workers subdomain"
-            exit 1
-          fi
-          echo "url=https://${name}.${subdomain}.workers.dev" >> "$GITHUB_OUTPUT"
-      - name: Curl /health/db
-        run: |
-          url="${{ steps.url.outputs.url }}/health/db"
-          echo "GET $url"
-          body=$(curl -sS --fail --retry 3 --retry-delay 5 "$url")
-          echo "Response: $body"
-          echo "$body" | grep -q '"ok":true' || {
-            echo "::error::Healthcheck did not return ok:true"
-            exit 1
-          }
-      - name: Curl /api/presence/counts (#438 AC15)
-        run: |
-          # Live rowers: the public counts must answer 200 with a JSON body.
-          url="${{ steps.url.outputs.url }}/api/presence/counts"
-          echo "GET $url"
-          code=$(curl -sS -o /tmp/counts.json -w "%{http_code}" --retry 3 --retry-delay 5 "$url")
-          echo "HTTP $code: $(head -c 300 /tmp/counts.json)"
-          if [ "$code" != "200" ]; then
-            echo "::error::/api/presence/counts returned HTTP $code"
-            exit 1
-          fi
-          node -e 'JSON.parse(require("fs").readFileSync("/tmp/counts.json","utf8"))' || {
-            echo "::error::/api/presence/counts did not return JSON"
-            exit 1
-          }
-      - name: Challenges answer the site's origin (#1512 UX-04 FR4)
-        run: |
-          # rownative only grants CORS to its own origin, so the site reads
-          # Speed Orders through this Worker. From the site's origin the list
-          # must answer 200, JSON, with a CORS grant.
-          url="${{ steps.url.outputs.url }}/api/challenges?status=active"
-          origin="https://maximum-trainer.github.io"
-          echo "GET $url (Origin: $origin)"
-          code=$(curl -sS -D /tmp/ch.headers -o /tmp/ch.json -w "%{http_code}" --retry 3 --retry-delay 5 \
-            -H "Origin: $origin" "$url")
-          echo "HTTP $code: $(head -c 300 /tmp/ch.json)"
-          # Until rownative lets the Worker past its Cloudflare bot wall
-          # (403 cf-mitigated: challenge, Dec 2026), that one refusal is a
-          # warning, not a failed deploy (maintainer, 18 Dec 2026). Any other
-          # failure still fails.
-          if [ "$code" = "502" ] && grep -q '"mitigated":"challenge"' /tmp/ch.json; then
-            echo "::warning::/api/challenges: rownative's bot wall challenged the Worker (Challenges unavailable until rownative allows it)"
-            exit 0
-          fi
-          if [ "$code" != "200" ]; then
-            echo "::error::/api/challenges returned HTTP $code"
-            exit 1
-          fi
-          grep -qi "^access-control-allow-origin: $origin" /tmp/ch.headers || {
-            echo "::error::/api/challenges gave no CORS grant to $origin"
-            exit 1
-          }
-          node -e 'const b=JSON.parse(require("fs").readFileSync("/tmp/ch.json","utf8")); if(!Array.isArray(b.challenges)) process.exit(1)' || {
-            echo "::error::/api/challenges did not return a challenges array"
-            exit 1
-          }
-      - name: Check the presence key is set (#438 AC15)
-        run: |
-          # A socket upgrade with no token: 401 means PRESENCE_ID_KEY is set
-          # (the Worker got as far as sign-in); 503 presence-disabled means
-          # the Worker secret is missing. Like a missing CLOUDFLARE_API_TOKEN,
-          # that is reported as skipped, not failed.
-          url="${{ steps.url.outputs.url }}/api/presence/ws/health-check"
-          # A full handshake over HTTP/1.1: with Upgrade alone the edge drops
-          # the hop-by-hop header and the Worker answers 426.
-          code=$(curl -sS --http1.1 -o /tmp/ws.json -w "%{http_code}" \
-            -H "Connection: Upgrade" -H "Upgrade: websocket" \
-            -H "Sec-WebSocket-Version: 13" \
-            -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" \
-            "$url")
-          echo "HTTP $code: $(head -c 300 /tmp/ws.json)"
-          if [ "$code" = "401" ]; then
-            echo "✅ Live rowers enabled (PRESENCE_ID_KEY set)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$code" = "503" ] && grep -q 'presence-disabled' /tmp/ws.json; then
-            {
-              echo "## ⏭️ Live rowers skipped"
-              echo ""
-              echo "\`PRESENCE_ID_KEY\` is not set on this Worker, so live rowers are off."
-              echo "Set it with \`npx wrangler secret put PRESENCE_ID_KEY --env ${{ steps.env.outputs.wrangler_env }}\` (docs/d1.md)."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::PRESENCE_ID_KEY not set: live rowers skipped"
-          else
-            echo "::error::Unexpected answer from the presence socket: HTTP $code"
-            exit 1
-          fi
-
-  scheduled-healthcheck:
-    needs: check-secrets
-    if: ${{ needs.check-secrets.outputs.configured == 'true' && github.event_name == 'schedule' }}
-    runs-on: ubuntu-24.04
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - name: Resolve subdomain and curl prod /health/db
-        run: |
-          subdomain=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);process.stdout.write(j.result.subdomain||"");})')
-          if [ -z "$subdomain" ]; then
-            echo "::error::Could not read Workers subdomain"
-            exit 1
-          fi
-          url="https://virtualrow-api.${subdomain}.workers.dev/health/db"
-          echo "GET $url"
-          code=$(curl -sS -o /tmp/body.txt -w "%{http_code}" --retry 3 --retry-delay 5 "$url")
-          cat /tmp/body.txt
-          if [ "$code" != "200" ]; then
-            echo "::error::Scheduled healthcheck returned HTTP $code"
-            exit 1
-          fi
-          grep -q '"ok":true' /tmp/body.txt || {
-            echo "::error::Scheduled healthcheck body did not include ok:true"
-            exit 1
-          }
