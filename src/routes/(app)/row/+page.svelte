@@ -998,7 +998,7 @@
             forceCurve={session.activeRowerType === 'smartrow' ? smartRowCurve : ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
-            presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}
+            presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length, { demo: session.isDemoMode })}
             liveRowers={raceLinked || presenceStatus === 'off' ? [] : liveRowersView.rows}
             liveRowerColours={liveRowersView.colours}
             liveRowerNote={raceLinked || presenceStatus === 'off' ? null : liveRowersView.note}
