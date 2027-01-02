@@ -42,19 +42,34 @@ export const rungModel = <P>(rungs: BoatRungs<P>, rung: BoatRung): readonly P[] 
   return rung !== 'near' && rungs.mid.length > 0 ? rungs.mid : rungs.near;
 };
 
-/** The longest of a matrix's axes: how much it scales a radius at most. */
-const axisScale = (m: ArrayLike<number>, o: number): number => {
-  const axis = (k: number): number => Math.hypot(m[o + k] ?? 0, m[o + k + 1] ?? 0, m[o + k + 2] ?? 0);
-  return Math.max(axis(0), axis(4), axis(8));
+/** The square of a matrix's longest axis: how much it scales a radius at most. */
+const axisScaleSquared = (m: ArrayLike<number>, o: number): number => {
+  let most = 0;
+  for (let k = o; k < o + 12; k += 4) {
+    const x = m[k]!;
+    const y = m[k + 1]!;
+    const z = m[k + 2]!;
+    most = Math.max(most, x * x + y * y + z * z);
+  }
+  return most;
 };
 
-/** Whether the sphere of `radius` round an instance's origin reaches inside all six planes. */
+/**
+ * Whether the sphere of `radius` round an instance's origin reaches inside all
+ * six planes. Runs for every node of every boat in every view: it makes no
+ * arrays and takes no roots (the planes are not unit length, so it compares squares).
+ */
 const inside = (m: ArrayLike<number>, o: number, radius: number, planes: Float32Array): boolean => {
-  const reach = radius * axisScale(m, o);
-  const [x, y, z] = [m[o + 12] ?? 0, m[o + 13] ?? 0, m[o + 14] ?? 0];
+  const reach = radius * radius * axisScaleSquared(m, o);
+  const x = m[o + 12]!;
+  const y = m[o + 13]!;
+  const z = m[o + 14]!;
   for (let p = 0; p < 24; p += 4) {
-    const [a, b, c] = [planes[p] ?? 0, planes[p + 1] ?? 0, planes[p + 2] ?? 0];
-    if (a * x + b * y + c * z + (planes[p + 3] ?? 0) < -reach * Math.hypot(a, b, c)) return false;
+    const a = planes[p]!;
+    const b = planes[p + 1]!;
+    const c = planes[p + 2]!;
+    const d = a * x + b * y + c * z + planes[p + 3]!;
+    if (d < 0 && d * d > reach * (a * a + b * b + c * c)) return false;
   }
   return true;
 };

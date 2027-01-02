@@ -61,6 +61,16 @@ describe('spanInside', () => {
     expect(span([13], 1, 4)).toEqual([0, 1]);
   });
 
+  it('answers the same for planes of any length, as a view matrix gives them', () => {
+    const lengths = fc.array(fc.double({ min: 0.01, max: 50, noNaN: true }), { minLength: 6, maxLength: 6 });
+    fc.assert(fc.property(lengths, fc.double({ min: -20, max: 20, noNaN: true }), (ks, x) => {
+      // Not at the very edge, where rounding may tip it either way.
+      fc.pre(Math.abs(Math.abs(x) - 11) > 1e-3);
+      const planes = BOX.map((v, i) => v * ks[i >> 2]!);
+      expect(spanInside(row([x]), 16, 1, 1, planes, out)).toBe(Math.abs(x) < 11);
+    }));
+  });
+
   it('never leaves out an instance whose middle is inside', () => {
     fc.assert(fc.property(fc.array(fc.double({ min: -40, max: 40, noNaN: true }), { maxLength: 12 }), (xs) => {
       const found = span(xs);
