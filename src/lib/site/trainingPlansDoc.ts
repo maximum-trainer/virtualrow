@@ -11,11 +11,12 @@ import {
   ZONE_RANGE,
 } from '../domain/trainingPlanFormat';
 
-export const TRAINING_PLANS_DIR = 'training-plans';
-/** The plan whose first week the page shows as its example. */
-export const EXAMPLE_PLAN_FILE = '2k-beginner.plan';
-export const PLANS_CHECK_COMMAND = 'npm run plans:check';
-export const REPO_URL = 'https://github.com/maximum-trainer/virtualrow';
+// The plans live in their own repository (#1764), published as a catalogue
+// the Training tab loads at runtime; this page points contributors there.
+export const PLANS_REPO_URL = 'https://github.com/maximum-trainer/virtualrow-training-plans';
+export const CONTRIBUTING_URL = `${PLANS_REPO_URL}/blob/dev/CONTRIBUTING.md`;
+export const TRAINING_PLANS_DIR = 'plans';
+export const PLANS_CHECK_COMMAND = 'npm run check';
 
 export const FORMAT_FACTS = {
   distances: PLAN_DISTANCES.map((d) => ({ value: d, label: DISTANCE_LABELS[d] })),
@@ -26,9 +27,27 @@ export const FORMAT_FACTS = {
   paceLimit: PACE_OFFSET_LIMIT,
 } as const;
 
-/** The header and the first week of a plan file: a short, real example. */
-export const examplePlanExcerpt = (text: string): string => {
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const second = lines.findIndex((l) => /^#\s+Week\s+2\b/i.test(l));
-  return `${lines.slice(0, second === -1 ? lines.length : second).join('\n').trimEnd()}\n\n# Week 2\n…\n`;
-};
+/**
+ * A complete one-week plan in the format, shown as the page's example. The
+ * site page test parses it, so it always matches what the app reads.
+ */
+export const EXAMPLE_PLAN = `id: 2k-starter-week
+name: 2k starter week
+distance: 2k
+level: beginner
+weeks: 1
+sessions-per-week: 2
+description: A sample week: one steady row and one rate pyramid.
+
+# Week 1
+## Session 1: Steady state
+- 10m warmup @18-20spm Z1 pace +25
+- 20m work @18-20spm Z2 pace +18
+- 5m cooldown @18spm Z1
+## Session 2: Intervals
+- 10m warmup @18-20spm Z1 pace +25
+4x
+  - 3m work @24spm Z3 pace +8
+  - 2m rest @18spm Z1
+- 5m cooldown @18spm Z1   // easy paddle
+`;
