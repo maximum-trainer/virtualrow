@@ -9,8 +9,6 @@ describe('presenceMark (#1422 FR1)', () => {
   });
 
   it('reads Live with the count, Reconnecting..., and Route full', () => {
-    expect(presenceMark('live', 0)?.text).toBe('Live');
-    expect(presenceMark('live', 2)?.text).toBe('Live · 3 on route');
     expect(presenceMark('reconnecting', 2)?.text).toBe('Reconnecting...');
     expect(presenceMark('full', 0)?.text).toBe('Route full (20 rowing)');
     expect(presenceMark('replaced', 0)?.text).toBe('Rowing on another device');
@@ -18,11 +16,28 @@ describe('presenceMark (#1422 FR1)', () => {
   });
 });
 
+describe('presenceMark — the Live mark only on a demo row', () => {
+  it('drops the Live mark on a real row, with or without others on the route', () => {
+    expect(presenceMark('live', 0)).toBeNull();
+    expect(presenceMark('live', 2, { demo: false })).toBeNull();
+  });
+
+  it('keeps the Live mark on a demo row', () => {
+    expect(presenceMark('live', 0, { demo: true })?.text).toBe('Live');
+    expect(presenceMark('live', 2, { demo: true })?.text).toBe('Live · 3 on route');
+  });
+
+  it('keeps the other notices on a real row', () => {
+    expect(presenceMark('reconnecting', 0)?.text).toBe('Reconnecting...');
+    expect(presenceMark('full', 0)?.tone).toBe('blocked');
+  });
+});
+
 describe('presenceMark — #438 AC7 offline indicator', () => {
   it('lets the rower dismiss the offline (reconnecting) mark, and only that one', () => {
     expect(presenceMark('reconnecting', 0)?.dismissible).toBe(true);
     for (const s of ['live', 'connecting', 'full', 'replaced', 'signed-out'] as const) {
-      expect(presenceMark(s, 0)?.dismissible ?? false).toBe(false);
+      expect(presenceMark(s, 0, { demo: true })?.dismissible ?? false).toBe(false);
     }
   });
 });
