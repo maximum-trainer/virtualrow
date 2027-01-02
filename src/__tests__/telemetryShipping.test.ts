@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearTelemetry, openTelemetry, recordTelemetry } from '../lib/utils/sceneTelemetryLog';
-import { startTelemetryShipping, stopTelemetryShippingForTests } from '../lib/utils/telemetryShipping';
+import { startTelemetryShipping, stopTelemetryShippingForTests } from '../lib/entry/telemetryShipping';
 import { readApiBaseUrl } from '../lib/adapters/apiBaseUrl';
 import { crashReportsPreferenceStore } from '../lib/adapters/crashReportsPreferenceStore';
 import { TELEMETRY_FLUSH_MS, type TelemetryShipperOptions } from '../lib/adapters/telemetryShipper';

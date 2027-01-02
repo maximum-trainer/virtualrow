@@ -28,8 +28,8 @@
   import '../../index.css';
   import '../../App.css';
   import { startTelemetry } from '$lib/utils/telemetryBoot';
-  import { startTelemetryShipping } from '$lib/utils/telemetryShipping';
-  import { checkBootCrash, reportFromErrorBoundary } from '$lib/utils/crashBoot';
+  import { startTelemetryShipping } from '$lib/entry/telemetryShipping';
+  import { checkBootCrash, reportFromErrorBoundary } from '$lib/entry/crashBoot';
   import { crashReporterService } from '$lib/adapters/crashReporterService';
   import { getScreenWakeLockService } from '$lib/adapters/screenWakeLockService';
   import { setServices } from '$lib/ui/servicesContext';

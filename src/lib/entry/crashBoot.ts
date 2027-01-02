@@ -11,8 +11,8 @@
  * or that stalls the first paint, is worse than silence (NFR2).
  */
 import type { CrashReporterPort } from '../ports';
-import { describeCrashEvidence } from './crashEvidence';
-import { readTelemetry, formatTelemetry } from './sceneTelemetryLog';
+import { describeCrashEvidence } from '../utils/crashEvidence';
+import { readTelemetry, formatTelemetry } from '../utils/sceneTelemetryLog';
 import type { CrashPayload } from '../types/crashPayload';
 import type { PerformanceMode } from '../scene/constants';
 import { crashBannerStore, type CrashBannerStore } from '../adapters/crashBannerStore';
