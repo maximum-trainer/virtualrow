@@ -20,14 +20,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// docs/site and docs/evolution are read by the marketing pages the app build
-// prerenders (src/lib/site/siteData.server.ts), so they are not neutral.
-const BUILD_INPUTS_UNDER_DOCS = ['docs/site/', 'docs/evolution/'];
 const NEUTRAL_DIRS = ['docs/', 'workers/', 'db/', '.claude/'];
 
 /** True when a changed path cannot change what the browser jobs test. */
 export function isBrowserNeutral(path) {
-  if (BUILD_INPUTS_UNDER_DOCS.some((dir) => path.startsWith(dir))) return false;
   if (NEUTRAL_DIRS.some((dir) => path.startsWith(dir))) return true;
   return !path.includes('/') && path.endsWith('.md');
 }

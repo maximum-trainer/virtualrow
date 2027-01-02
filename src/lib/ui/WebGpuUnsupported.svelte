@@ -30,7 +30,7 @@
   <p>
     Open the app in a recent build of Chrome, Chromium, Edge, Safari or
     Firefox with hardware WebGPU enabled, then come back.
-    <a href="https://maximum-trainer.github.io/virtualrow/webgpu.html" target="_blank" rel="noopener">Check your browser and how to fix it</a>.
+    <a href="https://maximum-trainer.github.io/webgpu.html" target="_blank" rel="noopener">Check your browser and how to fix it</a>.
   </p>
   <p class="webgpu-unsupported__actions">
     <a class="webgpu-unsupported__link" href={backHref}>Back to routes</a>

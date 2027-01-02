@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Generates docs/changelog.html — a self-contained static page for the
-// VirtualRow marketing site under `docs/` (served at /virtualrow/changelog.html).
+// Pages site under `docs/` (served at /virtualrow/changelog.html; the website it links
+// back to lives at the host root since #1764 Phase 7).
 //
 // The page lists every change landed on `main` since 2026-11-01 (maintainer's ask:
 // the start of the dev→main promotion process). A dev→main promotion merge
@@ -277,11 +278,11 @@ function renderPage(payload) {
         short SHA identifies the deployed build.
       </p>
       <p class="nav">
-        <a href="/virtualrow/">← VirtualRow</a>
+        <a href="/">← VirtualRow</a>
         &nbsp;·&nbsp;
         <a href="/virtualrow/app/">Open the app</a>
         &nbsp;·&nbsp;
-        <a href="/virtualrow/evolution.html">How VirtualRow grew</a>
+        <a href="/evolution.html">How VirtualRow grew</a>
       </p>
     </header>
     ${releasesHtml}

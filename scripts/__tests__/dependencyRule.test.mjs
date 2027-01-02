@@ -88,7 +88,7 @@ describe('forbiddenEdges (the rule)', () => {
     ['scenery', 'ui', true],
     ['scene', 'adapters', true],
     ['utils', 'adapters', true],
-    ['site', 'renderer', true],
+    ['site', 'renderer', false],
     ['scripts', 'adapters', true],
     ['scripts', 'scripts', false],
     ['ui', 'adapters', false],

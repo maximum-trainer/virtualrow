@@ -124,7 +124,7 @@ playwright/
  visual/                          # Marketing-shot definitions
 
 docs/
- index.html                       # GitHub Pages landing page (no build step)
+ index.html                       # Redirect to the website (maximum-trainer.github.io, #1764)
  architecture.md                  # Application architecture map
  rendering.md                     # WebGPU engine and scene composition
  deploy.md                        # Deployment topology (dev + prod)

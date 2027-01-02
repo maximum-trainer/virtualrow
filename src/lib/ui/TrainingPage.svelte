@@ -53,7 +53,7 @@
   import './TrainingPage.css';
 
   /** The website's "add a training plan" page (FR13). */
-  const HOW_TO_ADD_PLAN = '/virtualrow/training-plans.html';
+  const HOW_TO_ADD_PLAN = '/training-plans.html';
 
   interface Props {
     /** Test seams; the defaults are the real catalogue and intervals.icu services. */
