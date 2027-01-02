@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 53 authored, 825 typed, 829 generic, 672 missing.
+Totals: 53 authored, 834 typed, 839 generic, 656 missing.
 
 Top-20 check (FR4, weekly usage): no missing feature on a top course.
 
@@ -52,12 +52,12 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | 48 | Potomac R - Key to 14th St | 0 | 0 | 2 | 3 |
 | 49 | Potomac R - 14th St to Key | 0 | 2 | 6 | 5 |
 | 50 | Prygl 6k | 0 | 0 | 1 | 0 |
-| 51 | Uherské Hradiště | 0 | 0 | 1 | 14 |
+| 51 | Uherské Hradiště | 0 | 8 | 8 | 0 |
 | 53 | Kalfje - Hoop | 0 | 15 | 8 | 30 |
 | 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
 | 57 | Head of Prague | 1 | 156 | 41 | 8 |
 | 58 | Hodonin 1k | 0 | 1 | 1 | 0 |
-| 61 | HOCR Rev C - HOCR with gates | 3 | 9 | 25 | 2 |
+| 61 | HOCR Rev C - HOCR with gates | 3 | 11 | 26 | 1 |
 | 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | 3 | 11 | 26 | 1 |
 | 67 | Lake Quinsigamond - South Cove to DRC Docks | 1 | 0 | 4 | 0 |
 | 69 | DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint | 1 | 0 | 2 | 0 |
@@ -76,7 +76,7 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | 94 | Fish Creek 1K | 0 | 0 | 1 | 0 |
 | 95 | Lake Nockamixon Stake Race | 0 | 0 | 0 | 0 |
 | 96 | Lake Nockamixon 6K home | 0 | 0 | 0 | 0 |
-| 97 | Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B | 3 | 12 | 25 | 1 |
+| 97 | Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B | 3 | 11 | 26 | 1 |
 | 99 | Lake Quinsigamond - Wormtown Chase | 1 | 1 | 4 | 0 |
 | 102 | Fish Creek B2B Rev D | 0 | 0 | 3 | 0 |
 | 104 | Seekonk North Stake Race Rev A | 0 | 0 | 1 | 0 |
@@ -164,7 +164,7 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | 259 | Oakland Estuary - Head of the Estuary | 0 | 2 | 20 | 25 |
 | 260 | Nottingham Head | 0 | 4 | 31 | 3 |
 | 261 | Isle of Ely Head | 0 | 1 | 1 | 0 |
-| 262 | Rijnland Vliethead 6km | 0 | 0 | 1 | 8 |
+| 262 | Rijnland Vliethead 6km | 0 | 0 | 2 | 7 |
 | 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | 0 | 0 | 2 | 5 |
 | 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | 0 | 1 | 1 | 2 |
 | 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 1 | 1 | 2 |
@@ -859,20 +859,21 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 4187 | bridge | way/1364252759 | generic | c02-bridge-road-concrete |  |
-| 4532 | tower | node/5985953166 | missing |  |  |
-| 5540 | historic | Rodiště Jana Antonína Baťy | missing |  |  |
-| 5540 | historic | Josef Horák | missing |  |  |
-| 5540 | historic | node/13470620532 | missing |  |  |
-| 5540 | historic | node/13470627383 | missing |  |  |
-| 5540 | historic | node/13470627434 | missing |  |  |
-| 5540 | historic | node/13470922298 | missing |  |  |
-| 5540 | historic | node/13470989626 | missing |  |  |
-| 5540 | historic | node/13471011958 | missing |  |  |
-| 5540 | historic | node/13471012443 | missing |  |  |
-| 5540 | historic | Antonín Pachl | missing |  |  |
-| 5540 | worship | way/40621731 | missing |  |  |
-| 5540 | rowing-club | Veslařský klub MORÁVIA | missing |  |  |
-| 5540 | worship | Zvěstování Panny Marie | missing |  |  |
+| 4532 | tower | node/5985953166 | generic | d-osm-residential-small |  |
+| 5540 | historic | Rodiště Jana Antonína Baťy | typed | d-osm-residential-small | 0.3 |
+| 5540 | historic | Josef Horák | generic | d-osm-residential-small |  |
+| 5540 | historic | node/13470620532 | generic | d-osm-residential-small |  |
+| 5540 | historic | node/13470627383 | typed | d-osm-church-small |  |
+| 5540 | historic | node/13470627434 | typed | d-osm-church-small |  |
+| 5540 | historic | node/13470922298 | generic | d-osm-residential-small | 0.3 |
+| 5540 | historic | node/13470989626 | generic | d-osm-residential-small | 0.3 |
+| 5540 | historic | node/13471011958 | typed | d-osm-church-small |  |
+| 5540 | historic | node/13471012443 | generic | d-osm-residential-small | 0.3 |
+| 5540 | historic | Antonín Pachl | typed | d-osm-house-small | 0.3 |
+| 5540 | historic | node/14050687578 | typed | d-osm-church-small |  |
+| 5540 | worship | way/40621731 | generic | d-osm-residential-small | 0.3 |
+| 5540 | rowing-club | Veslařský klub MORÁVIA | typed | d-osm-residential-medium | 0 |
+| 5540 | worship | Zvěstování Panny Marie | typed | d-osm-church-small |  |
 
 ## 53 Kalfje - Hoop
 
@@ -1155,44 +1156,46 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
-| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
 | 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
 | 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
-| 36 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
-| 60 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
-| 209 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
-| 211 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
-| 661 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
-| 749 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
-| 1010 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
-| 1153 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
-| 1217 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
-| 1404 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
-| 1450 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
-| 1486 | historic | Ghost Bike Memorial - Marcia Diehl | missing |  |  |
-| 1501 | bridge | River Street | generic | c02-bridge-road-concrete |  |
-| 1501 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
-| 1845 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
-| 1911 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
-| 2058 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
-| 2117 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
-| 2136 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
-| 2165 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
-| 2304 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
-| 2314 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
-| 2324 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
-| 2653 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
-| 2741 | bridge | North Harvard Street | generic | c02-bridge-road-concrete |  |
-| 2945 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
-| 3121 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
-| 3437 | historic | Longfellow Park | generic | d-osm-residential-small |  |
-| 3447 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
-| 3907 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
-| 3918 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
-| 3949 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
-| 3963 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
-| 4087 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
-| 4710 | historic | Cambridge Cemetery | missing |  |  |
+| 24 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 46 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 219 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 272 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 273 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
+| 545 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
+| 644 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 780 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 1047 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1215 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1286 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1455 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1490 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1518 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 1540 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1545 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 1892 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1943 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2099 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2153 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2168 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2240 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2352 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2367 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2387 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2732 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2817 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 3006 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3220 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3513 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3540 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 4012 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 4016 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 4052 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 4072 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4201 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4850 | historic | Cambridge Cemetery | missing |  |  |
 
 ## 66 Charles River GPS Speed Order - DeWolfe to Soldiers Field
 
@@ -1379,7 +1382,7 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | 46 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
 | 219 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
 | 272 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
-| 279 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 273 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
 | 545 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
 | 644 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
 | 780 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
@@ -2976,7 +2979,7 @@ Top-20 check (FR4, weekly usage): no missing feature on a top course.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | historic | Anker monument | missing |  |  |
-| 0 | historic | De Salamander | missing |  |  |
+| 0 | historic | De Salamander | generic | d-osm-residential-medium | 0 |
 | 12 | tower | node/599632949 | missing |  |  |
 | 12 | tall-building | De Rietsangh | missing |  |  |
 | 826 | tower | node/599545917 | missing |  |  |
