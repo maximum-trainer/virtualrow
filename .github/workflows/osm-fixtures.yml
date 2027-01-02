@@ -38,6 +38,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Unpack the pinned asset set (#1764 Phase 3)
+        run: node scripts/fetch-assets.mjs
 
       - name: Bake the line (rownative import + OSM waterway walk)
         run: npx vite-node scripts/bake-demo-route-geometry.ts

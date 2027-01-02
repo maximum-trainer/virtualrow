@@ -98,6 +98,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Unpack the pinned asset set (#1764 Phase 3)
+        run: node scripts/fetch-assets.mjs
 
       # the maintainer 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
       - name: Install osmium
@@ -179,6 +181,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Unpack the pinned asset set (#1764 Phase 3)
+        run: node scripts/fetch-assets.mjs
 
       # the maintainer 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
       - name: Install osmium
@@ -278,6 +282,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Unpack the pinned asset set (#1764 Phase 3)
+        run: node scripts/fetch-assets.mjs
 
       - uses: actions/download-artifact@v8
         with:

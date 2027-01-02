@@ -154,3 +154,16 @@ desktop.ini
 
 # Geofabrik downloads and osmium extracts of the landscape bake (scripts/osmLocal)
 .osm-cache/
+
+# #1764 Phase 3 — the asset set pinned in assets.lock.json, unpacked by
+# `npm ci` (scripts/fetch-assets.mjs) from maximum-trainer/virtualrow-assets.
+/public/assets/scenery/
+/public/assets/flora/
+/public/assets/boat/
+/public/assets/buildings/
+/public/assets/backdrop/
+/public/assets/.asset-set
+/src/lib/scenery/sceneryFootprints.generated.ts
+/src/lib/scenery/bridgeSpans.generated.ts
+/src/lib/scenery/buildingFarPaths.generated.ts
+/scripts/scenery_kit/
