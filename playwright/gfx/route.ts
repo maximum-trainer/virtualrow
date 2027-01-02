@@ -36,7 +36,7 @@ export const gfxRoutes = (): string[] =>
  * so it is fetched once from the deploy into reports/gfx/.cache (ignored),
  * not committed. GFX_LANDSCAPE=0 rides without it.
  */
-const LANDSCAPE_ORIGIN = 'https://maximum-trainer.github.io/virtualrow/landscape/v1/';
+const LANDSCAPE_ORIGIN = 'https://maximum-trainer.github.io/virtualrow-game/landscape/v1/';
 const LANDSCAPE_CACHE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../reports/gfx/.cache');
 
 /** `name` from the deploy's bundle folder, fetched once into the cache; null when it cannot be had. */
