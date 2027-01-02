@@ -1,5 +1,6 @@
 // #1762 FR2 — FTP estimate from a row's 1 Hz power stream.
 import { describe, expect, it } from 'vitest';
+import { effectiveMaxHr } from '../../lib/domain/heartRateZones';
 import {
   bestMeanPower,
   estimateFtp,
@@ -148,5 +149,12 @@ describe('rowingFtpFromSportSettings', () => {
     expect(rowingFtpFromSportSettings([{ id: 7, types: ['Rowing'], ftp: null }])).toEqual({ id: '7', ftp: null });
     expect(rowingFtpFromSportSettings([{ id: 1, types: ['Run'], ftp: 300 }])).toBeNull();
     expect(rowingFtpFromSportSettings({ nope: true })).toBeNull();
+  });
+});
+
+describe('an easy row with only intervals.icu zones (fix 2027-01-02)', () => {
+  it('is labelled rough, because the zones give the max HR', () => {
+    const maxHr = effectiveMaxHr({ maxHr: null, zones: [110, 127, 145, 165, 171, 176, 184] });
+    expect(estimateFtp({ samples: steady(1300, 80, 0, 120), maxHr })).toMatchObject({ ftpWatts: 76, confidence: 'rough' });
   });
 });

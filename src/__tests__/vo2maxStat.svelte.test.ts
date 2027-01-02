@@ -17,6 +17,12 @@ describe('Vo2maxStat', () => {
     expect(screen.getByTestId('session-summary-vo2max-hint').textContent).toContain('Add your weight');
   });
 
+  it('says an easy row was too easy to judge, with no number (fix 2027-01-02)', () => {
+    render(Vo2maxStat, { vo2max: { kind: 'unavailable', reason: 'easy-effort' } });
+    expect(screen.getByTestId('session-summary-vo2max-hint').textContent).toContain('too easy');
+    expect(screen.queryByTestId('session-summary-vo2max-value')).toBeNull();
+  });
+
   it('shows nothing for a row under 2 km', () => {
     const { container } = render(Vo2maxStat, { vo2max: { kind: 'ineligible' } });
     expect(container.querySelector('[data-testid^="session-summary-vo2max"]')).toBeNull();

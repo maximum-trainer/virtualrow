@@ -93,11 +93,33 @@ describe('estimateVo2max', () => {
     expect(r.vo2max).toBeCloseTo((r.blocks[0]! + r.blocks[1]!) / 2, 9);
   });
 
-  it('uses heart rate only when every block qualifies and max HR is known (D1)', () => {
+  it('uses heart rate on the blocks that qualify when max HR is known (D1, fix 2027-01-02)', () => {
     const hr = { meanPower: 200, meanHeartRate: 150, heartRateCoverage: 1 };
     expect(estimateVo2max([block(480, hr), block(480, hr)], { ...man, maxHr: 190 })).toMatchObject({ method: 'heart-rate' });
-    expect(estimateVo2max([block(480, hr), block(480)], { ...man, maxHr: 190 })).toMatchObject({ method: 'concept2' });
+    const partial = estimateVo2max([block(480, hr), block(480)], { ...man, maxHr: 190 });
+    expect(partial).toMatchObject({ method: 'heart-rate' });
+    if (typeof partial === 'string') throw new Error(partial);
+    expect(partial.blocks).toHaveLength(1);
     expect(estimateVo2max([block(480, hr)], man)).toMatchObject({ method: 'concept2' });
+  });
+
+  it('keeps a warm-up block under 60 % of max HR from sinking the heart-rate method', () => {
+    const warmUp = block(685, { meanPower: 70, meanHeartRate: 107, heartRateCoverage: 1 });
+    const steady = block(665, { meanPower: 76, meanHeartRate: 120, heartRateCoverage: 1 });
+    const r = estimateVo2max([warmUp, steady], { ...man, trainingLevel: 'low', weightKg: 80.9, maxHr: 184 });
+    expect(r).toMatchObject({ method: 'heart-rate' });
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.vo2max).toBeGreaterThan(40);
+  });
+
+  it('gives no number, not the Concept2 floor, when heart rate shows an easy row', () => {
+    const easy = block(700, { meanPower: 70, meanHeartRate: 100, heartRateCoverage: 1 });
+    expect(estimateVo2max([easy, easy], { ...man, maxHr: 184 })).toBe('easy-effort');
+  });
+
+  it('falls back to Concept2 when every block is above the heart-rate range (a flat-out piece)', () => {
+    const flatOut = block(420, { meanPower: 380, meanHeartRate: 182, heartRateCoverage: 1 });
+    expect(estimateVo2max([flatOut], { ...man, maxHr: 185 })).toMatchObject({ method: 'concept2' });
   });
 
   it('says why there is no estimate', () => {

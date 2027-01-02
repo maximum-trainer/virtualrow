@@ -55,6 +55,7 @@
   import FtpSummary from './FtpSummary.svelte';
   import { estimateSessionFtp } from '../domain/ftpEstimate';
   import { heartRateProfileStore } from '../adapters/heartRateProfileStore';
+  import { effectiveMaxHr } from '../domain/heartRateZones';
   import {
     intervalsIcuActivityFieldsService,
     type IntervalsIcuActivityFieldsService,
@@ -203,7 +204,7 @@
     },
     activityFields = intervalsIcuActivityFieldsService,
     rowingFtp,
-    maxHr = heartRateProfileStore.get().maxHr,
+    maxHr = effectiveMaxHr(heartRateProfileStore.get()),
     estimatesReady = () => Promise.resolve(),
     vo2maxFor = (s) => loadRowVo2max(s),
   }: Props = $props();

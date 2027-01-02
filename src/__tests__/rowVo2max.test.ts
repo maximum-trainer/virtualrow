@@ -20,6 +20,10 @@ describe('vo2maxInputs (D3)', () => {
     expect(vo2maxInputs(profile, null).weightKg).toBe(80);
     expect(vo2maxInputs({ maxHr: null, zones: null }, null)).toEqual({ weightKg: null, sex: null, trainingLevel: 'low', maxHr: null });
   });
+
+  it("takes max HR from intervals.icu's zones when the profile has none (fix 2027-01-02)", () => {
+    expect(vo2maxInputs({ maxHr: null, zones: [110, 127, 145, 165, 171, 176, 184] }, null).maxHr).toBe(184);
+  });
 });
 
 describe('rowVo2max', () => {

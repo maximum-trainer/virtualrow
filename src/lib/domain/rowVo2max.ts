@@ -3,7 +3,7 @@
 // D1 method, and the ActivityEstimate that reaches intervals.icu (D2).
 // Pure, framework-free.
 import type { ActivitySample, IntervalBoundary } from '../types/index';
-import type { HeartRateProfile } from './heartRateZones';
+import { effectiveMaxHr, type HeartRateProfile } from './heartRateZones';
 import { isEligibleForEstimates, type ActivityEstimate } from './activityEstimates';
 import { workBlocks } from './workBlocks';
 import {
@@ -35,7 +35,7 @@ export function vo2maxInputs(profile: HeartRateProfile, wellnessWeightKg: number
     weightKg: wellnessWeightKg ?? profile.weightKg ?? null,
     sex: profile.sex ?? null,
     trainingLevel: profile.trainingLevel ?? 'low',
-    maxHr: profile.maxHr,
+    maxHr: effectiveMaxHr(profile),
   };
 }
 

@@ -82,6 +82,16 @@ export const resolveZones = (profile: HeartRateProfile): HeartRateZones | null =
   return null;
 };
 
+/**
+ * #1761 / #1762 (fix 2027-01-02) — the max heart rate the estimates use: the
+ * top of the resolved zones, so intervals.icu's rowing zones count when the
+ * profile has no max HR set (intervals.icu's top bound is its max HR).
+ */
+export const effectiveMaxHr = (profile: HeartRateProfile): number | null => {
+  const top = resolveZones(profile)?.upper.at(-1);
+  return isValidMaxHr(top) ? top : null;
+};
+
 export interface HeartRateZone {
   /** 1-based. */
   readonly zone: number;
