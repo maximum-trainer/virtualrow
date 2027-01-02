@@ -4,7 +4,7 @@ import catalogue from '../../../public/assets/rownative/rownative-index.json';
 import { createHandler, type Env } from '../src/worker';
 import { migratedDb } from './helpers/sqliteD1';
 import { LATE_POST_GRACE_MS, checkEntry, readIndex } from '../src/routeOfTheWeek';
-import { WEEK_MS, eligibleCourseIds } from '../../../src/lib/domain/routeOfTheWeek';
+import { WEEK_MS, eligibleCourseIds } from '@virtualrow/domain/routeOfTheWeek';
 
 const TOKENS: Record<string, { id: string; name: string; email: string }> = {
   ada: { id: '1', name: 'Ada Lovelace', email: 'a@example.test' },

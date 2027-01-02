@@ -4,7 +4,7 @@
 // its entries and the races of each round (ordinary `races` rows, linked to
 // the event, with their lanes drawn), and reads the results back.
 
-import { RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
+import { RACE_DEFAULT_METRES } from '@virtualrow/domain/race';
 import {
   MAX_EVENT_ENTRIES,
   firstRound,
@@ -12,7 +12,7 @@ import {
   type PlannedRound,
   type RoundKind,
   type RoundResult,
-} from '../../../../src/lib/domain/regatta';
+} from '@virtualrow/domain/regatta';
 import { ROUTE_ID, cleanName, readBody, type EntryRow, type RaceRow, type RaceState } from './races';
 
 export type EventRound = 'entries' | RoundKind | 'done';

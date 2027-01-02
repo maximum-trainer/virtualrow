@@ -15,6 +15,10 @@ npm test
 
 No Cloudflare account is required to build the client (`npm run build` in the repo root); the Worker is optional for local client development.
 
+## Shared domain rules (#1764 FR1.1)
+
+The Worker shares the app's pure rules (race, regatta, presence wire format, best efforts, route of the week) through the `@virtualrow/domain` package, a `file:` dependency on `src/lib/domain`. Import them by name, for example `import { goIntervalMs } from '@virtualrow/domain/race'`. Never import them with a relative path into `src/`: `npm run ratchet:deps` at the repo root flags that. `npm ci` here links the package, so the Worker needs no install of the app.
+
 ## Bindings
 
 | Env          | Worker name              | D1 database        |

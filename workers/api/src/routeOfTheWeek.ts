@@ -23,7 +23,7 @@ import {
   weekStartOf,
   type BundleLayers,
   type CatalogueCourse,
-} from '../../../src/lib/domain/routeOfTheWeek';
+} from '@virtualrow/domain/routeOfTheWeek';
 import { checkStream } from './rankings';
 
 /** Where the #1181 landscape bundle index is published (both deploys share it). */

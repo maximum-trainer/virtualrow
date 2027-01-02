@@ -78,29 +78,7 @@
     "src/lib/utils/telemetryShipping.ts": [
       "adapters"
     ],
-    "workers/api/src/presence/routeRoom.ts": [
-      "domain"
-    ],
-    "workers/api/src/presence/wireFormat.ts": [
-      "domain"
-    ],
-    "workers/api/src/race/events.ts": [
-      "domain"
-    ],
-    "workers/api/src/race/raceRoom.ts": [
-      "domain"
-    ],
-    "workers/api/src/race/raceSession.ts": [
-      "domain"
-    ],
-    "workers/api/src/race/races.ts": [
-      "domain"
-    ],
-    "workers/api/src/rankings.ts": [
-      "domain"
-    ],
     "workers/api/src/routeOfTheWeek.ts": [
-      "domain",
       "public"
     ]
   }
