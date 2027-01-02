@@ -3,7 +3,7 @@
  * an entry's time is read from the row.
  *
  * A week runs from Sunday 00:00 UTC to the next Sunday 00:00 UTC, the same
- * week as the #1194 top-routes list (`workers/api/src/topRoutes.ts`). The
+ * week as the #1194 top-routes list (the Worker's `src/topRoutes.ts`, maximum-trainer/virtualrow-api). The
  * next week's course is picked and revealed on the Thursday before (D2-a),
  * so the bake has three days to finish before it goes live.
  *

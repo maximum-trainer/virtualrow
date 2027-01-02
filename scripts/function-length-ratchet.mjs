@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { checkFunctionLengths, measureFunctions, tightened } from './functionLength.mjs';
 
 const RATCHET = new URL('../ratchet/function-length.json', import.meta.url);
-const SCOPE = ['src/lib', 'src/routes', 'workers'];
+const SCOPE = ['src/lib', 'src/routes'];
 
 const isProduction = (file) =>
   file.endsWith('.ts') && !file.endsWith('.d.ts') && !/\.test\.ts$|\.spec\.ts$|__tests__\/|\/vendor\//.test(file);

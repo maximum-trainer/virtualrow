@@ -69,11 +69,11 @@ No external state library:
 
 Session state (completed samples, splits, HR trace) lives in `workoutService` and is encoded to FIT by `fitEncoderService` on upload.
 
-## Server side: `workers/api/`
+## Server side: the Worker
 
-One Cloudflare Worker, two environments (`virtualrow-api`, `virtualrow-api-dev`), each bound to its own D1 database. The Worker is the project's sole server component — there is no origin server, no Node runtime in production.
+The Worker lives in [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api) since #1764 Phase 2. One Cloudflare Worker, two environments (`virtualrow-api`, `virtualrow-api-dev`), each bound to its own D1 database. The Worker is the project's sole server component — there is no origin server, no Node runtime in production.
 
-Endpoints as of today (see `workers/api/src/worker.ts`):
+Endpoints as of today (see virtualrow-api `src/worker.ts`):
 
 | Route | Owner | Purpose |
 |---|---|---|

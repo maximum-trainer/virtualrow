@@ -1,6 +1,6 @@
 // #438 Phase 3b — wire format for the presence WebSocket (FR3). Shared by the
 // Worker's RouteRoom and the browser's local room since #1424 (RR-26): the
-// Worker re-exports it from workers/api/src/presence/wireFormat.ts.
+// Worker (maximum-trainer/virtualrow-api) re-exports it from src/presence/wireFormat.ts.
 //
 // Three message kinds: a client `publish` (its own distance/speed/hue),
 // a server `roster` (the room's current peers, excluding the sender),

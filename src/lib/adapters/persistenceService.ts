@@ -2,7 +2,7 @@
  * Server-side persistence service — shape, not yet implementation.
  *
  * #670 FR7. Adapters (localStorage today, Cloudflare D1 via the Worker in
- * `workers/api/` tomorrow) will implement this contract per store. Each
+ * maximum-trainer/virtualrow-api) will implement this contract per store. Each
  * existing localStorage store (#37 workouts, #477 appearance, #650
  * customisation, …) ports over by swapping its concrete adapter without a
  * wider refactor, because the call-sites depend on `PersistencePort` in

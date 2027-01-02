@@ -7,7 +7,7 @@ import { checkFunctionLengths, measureFunctions } from '../functionLength.mjs';
 
 describe('small-functions ratchet (ratchet/function-length.json)', () => {
   it('holds for every production TypeScript file', () => {
-    const files = execFileSync('git', ['ls-files', 'src/lib', 'src/routes', 'workers'], { encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'src/lib', 'src/routes'], { encoding: 'utf8' })
       .split('\n')
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !/\.test\.ts$|\.spec\.ts$|__tests__\/|\/vendor\//.test(f));
     const measured = files.flatMap((f) => measureFunctions(readFileSync(f, 'utf8'), f));

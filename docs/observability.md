@@ -13,7 +13,7 @@ How a thing going wrong in a browser becomes a GitHub issue on the backlog. Two 
 | **Scene/WebGPU health** | `renderer/engine/health.ts` | `window.__VIRTUALROW_WEBGPU_HEALTH` + `div.rower3d-gpu-backend[data-backend]` | Read by UI banners and specs |
 | **BLE connect telemetry** | `adapters/bleConnectTelemetry.ts` | Flows into the telemetry event stream | Same shipper |
 
-All three outbound sinks go through scrubbing: `workers/api/src/telemetry.ts` applies the `SCRUBBERS` table (emails, bearer tokens, JWTs, OAuth code/state, long hex) and drops keys matching `token|secret|password|authorization|cookie|email|api[-_]?key`. The browser side **also** scrubs before send — `utils/crashRedactor.ts` whitelists every field in a crash payload ([#473](https://github.com/maximum-trainer/virtualrow/issues/473) FR4/FR6).
+All three outbound sinks go through scrubbing: the Worker's `src/telemetry.ts` (virtualrow-api) applies the `SCRUBBERS` table (emails, bearer tokens, JWTs, OAuth code/state, long hex) and drops keys matching `token|secret|password|authorization|cookie|email|api[-_]?key`. The browser side **also** scrubs before send — `utils/crashRedactor.ts` whitelists every field in a crash payload ([#473](https://github.com/maximum-trainer/virtualrow/issues/473) FR4/FR6).
 
 ### Caps and retention
 

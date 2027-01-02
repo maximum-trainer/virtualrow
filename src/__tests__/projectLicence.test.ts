@@ -19,7 +19,7 @@ describe('project licence', () => {
     expect(text).toContain('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND');
   });
 
-  it.each(['package.json', 'workers/api/package.json'])('declares %s as MIT', (file) => {
+  it.each(['package.json', 'src/lib/domain/package.json'])('declares %s as MIT', (file) => {
     const pkg: unknown = JSON.parse(read(file));
     expect(pkg).toMatchObject({ license: SPDX });
   });

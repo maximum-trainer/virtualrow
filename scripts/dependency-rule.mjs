@@ -8,7 +8,7 @@ import { checkDependencies, scanRepo, tightened } from './dependencyRule.mjs';
 
 const RATCHET = new URL('../ratchet/dependency-rule.json', import.meta.url);
 
-const files = execFileSync('git', ['ls-files', 'src', 'workers', 'scripts'], { encoding: 'utf8' }).split('\n');
+const files = execFileSync('git', ['ls-files', 'src', 'scripts'], { encoding: 'utf8' }).split('\n');
 const found = scanRepo(files, (file) => readFileSync(file, 'utf8'));
 
 if (process.argv.includes('--write')) {

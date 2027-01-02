@@ -348,7 +348,7 @@ public bundle. VirtualRow bakes it privately instead:
 Two rowers who import the same course (same gates and path) share one bake.
 Telemetry: `built-course:import`, `built-course:signin-check` and
 `built-course:bundle` carry outcomes, counts, ages and timings, never a course
-id or name (D6-a). Setup and the Worker API are in [d1.md](d1.md#built-courses-1713).
+id or name (D6-a). Setup and the Worker API are in [virtualrow-api `docs/d1.md`](https://github.com/maximum-trainer/virtualrow-api/blob/main/docs/d1.md#built-courses-1713).
 
 ## Checking a bundle
 

@@ -44,7 +44,7 @@ import type { PresenceCountsService } from '../adapters/presenceCountsService';
 /**
  * Server-side persistence port (#670 FR7).
  *
- * Future adapters — Cloudflare D1 via the Worker in `workers/api/`, or any
+ * Future adapters — Cloudflare D1 via the Worker (maximum-trainer/virtualrow-api), or any
  * replacement — implement `PersistenceService`; call-sites depend on this
  * `Pick` so adapters swap without a wider refactor. Today's localStorage
  * stores (#37 workouts, #477 appearance, #650 customisation) each adapt

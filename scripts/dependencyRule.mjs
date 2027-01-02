@@ -5,7 +5,6 @@
 //   renderer, scenery,       never import adapters, ui, entry, routes or site
 //   scene, utils             (renderer and scenery are one engine module)
 //   site                     never imports the engine, adapters, ui or routes
-//   workers/api              imports nothing outside itself
 //   scripts                  import nothing from src/ (bakes get shared code
 //                            from packages, not from the app)
 //
@@ -28,7 +27,6 @@ const RULES = {
   scene: { forbid: ENGINE_FORBIDS },
   utils: { forbid: ENGINE_FORBIDS },
   site: { forbid: ['renderer', 'scenery', 'adapters', 'ui', 'entry', 'routes'] },
-  worker: { allow: ['worker'] },
   scripts: { allow: ['scripts'] },
 };
 
@@ -37,16 +35,15 @@ export function moduleOf(file) {
   const parts = file.split('/');
   if (parts[0] === 'src' && parts[1] === 'lib') return parts.length > 3 ? parts[2] : 'lib';
   if (parts[0] === 'src') return parts.length > 2 ? parts[1] : 'src';
-  if (parts[0] === 'workers' && parts[1] === 'api') return 'worker';
   return parts[0];
 }
 
 const SOURCE = /\.(ts|js|mjs|cjs|svelte)$/;
-const NOT_PRODUCTION = /__tests__\/|\.test\.|\.spec\.|\.d\.ts$|\/vendor\/|^workers\/api\/test\//;
+const NOT_PRODUCTION = /__tests__\/|\.test\.|\.spec\.|\.d\.ts$|\/vendor\//;
 
 /** True for production source the rule applies to. */
 export function isScanned(file) {
-  const inScope = file.startsWith('src/') || file.startsWith('workers/api/') || file.startsWith('scripts/');
+  const inScope = file.startsWith('src/') || file.startsWith('scripts/');
   return inScope && SOURCE.test(file) && !NOT_PRODUCTION.test(file);
 }
 
