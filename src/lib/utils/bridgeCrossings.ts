@@ -9,7 +9,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { distanceBetweenLatLng } from './geoUtils';
 import { approachesFor, carriageFromTags, type BridgeApproach, type RampCarriage } from './bridgeApproaches';
 

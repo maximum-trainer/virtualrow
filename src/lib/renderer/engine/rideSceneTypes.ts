@@ -17,7 +17,7 @@ import type { RowingClub } from '../../utils/rowingClubs';
 import type { PoolInput } from '../plan/instancePools';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { Rower3DBuildings, Rower3DScenery } from './telemetry';
-import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../../types/index';
 import type { GroundPatch } from '../../scenery/groundPatches';
 import type { StreetStyle } from '../../scenery/streetStyles';
 import type { ShoreBiome } from '../../scenery/biomeMap';
@@ -29,7 +29,7 @@ import type { CrewPalette } from '../plan/crewPalette';
 import type { RideFrame } from './rideFrame';
 import type { GhostLabel, GhostMarker } from '../plan/ghostStyle';
 import type { ViewportInsets } from '../math/projectionWithInsets';
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { RemoteRower } from '../../types/presence';
 import type { RemoteRowerLabel } from '../plan/remoteRowerLabel';
 import type { Terrain } from '../../scenery/terrain';
 import type { ProbeResult } from '../plan/gpuGovernor';
@@ -80,7 +80,7 @@ export interface SceneryRoute {
    * shore foam (lake / reservoir / open water). `undefined` draws today's
    * river defaults.
    */
-  waterType?: import('../../adapters/routeEnrichmentService').WaterBodyType;
+  waterType?: import('../../types/water').WaterBodyType;
   /**
    * Points of the route curve in world space (#570 D6). Absent on the
    * smoke pages — the engine falls back to a short straight-line curve so

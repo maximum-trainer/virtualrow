@@ -17,7 +17,7 @@
  * longest bare runs turned to reed until it has. Deterministic per side.
  * Pure.
  */
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 import { seededRandom } from './seededRandom';
 
 export type MarginKind = 'reed' | 'lean' | 'bare' | 'wall';

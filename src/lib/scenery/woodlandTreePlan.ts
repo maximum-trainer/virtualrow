@@ -15,7 +15,7 @@
  * but one route plants the same trees at the same sizes across sessions.
  */
 import { regionalTreeIds, type TreeClimate } from './treeClimate';
-import type { LandCoverFeature, LeafType, ScenePoint } from '../adapters/landscapeService';
+import type { LandCoverFeature, LeafType, ScenePoint } from '../types/landscape';
 import { seededByRoute, hashRouteId } from './seededRandom';
 import { scaleEntryFor, speciesScaleForModel } from './treeSpeciesScale';
 import type { PerformanceMode } from './sceneryPlacement';

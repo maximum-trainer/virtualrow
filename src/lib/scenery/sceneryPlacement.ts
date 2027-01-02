@@ -20,12 +20,9 @@ import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import type { ResolvedScenery, SceneryModelId } from '../scene/sceneryAssets';
 import { getSegmentSceneryProfile } from '../scene/segmentScenery';
-import {
-  buildTerrainProfile,
-  getTerrainReliefForProgress,
-  type RouteEnrichmentData,
-  type SceneryProfile,
-} from '../adapters/routeEnrichmentService';
+import { buildTerrainProfile, getTerrainReliefForProgress } from '../scene/terrainProfile';
+import { type RouteEnrichmentData } from '../scene/routeEnrichment';
+import { type SceneryProfile } from '../types/index';
 import { seededRandom } from './seededRandom';
 import { BANK_STAND_M, standSpecies } from './woodlandTreePlan';
 import { BERM_ID, BERM_TOE_M, BERM_WATER_REACH_M, bermHeightAt, GRASS_MARGIN_ID, marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';

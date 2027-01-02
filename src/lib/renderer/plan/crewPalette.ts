@@ -38,8 +38,8 @@ import {
   type SleevesId,
   OAR_BLADE_PALETTE,
 } from '../../scene/rowerAppearance';
-import type { RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
-import type { PresenceAppearance, PresenceBoat } from '../../adapters/presenceService';
+import type { RowerAppearancePreference } from '../../scene/rowerAppearance';
+import type { PresenceAppearance, PresenceBoat } from '../../types/presence';
 import {
   BLADE_PATTERNS,
   bladePatternCode,

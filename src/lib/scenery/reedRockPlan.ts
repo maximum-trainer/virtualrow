@@ -26,11 +26,9 @@ import type { RouteCurve } from '../renderer/math/curve';
 import type { FoliageTree } from './foliagePlan';
 import { SCENERY_PROFILES } from '../scene/sceneryConfig';
 import { getSegmentSceneryProfile } from '../scene/segmentScenery';
-import {
-  getWaterEdgesSceneUnitsForProgress,
-  type RouteEnrichmentData,
-  type SceneryProfile,
-} from '../adapters/routeEnrichmentService';
+import { getWaterEdgesSceneUnitsForProgress } from '../scene/waterEdges';
+import { type RouteEnrichmentData } from '../scene/routeEnrichment';
+import { type SceneryProfile } from '../types/index';
 import { seededRandom } from './seededRandom';
 import { SCENERY_WATER_MARGIN_METRES } from './foliagePlan';
 import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';

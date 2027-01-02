@@ -12,6 +12,8 @@ import { landscapeBundleBaseUrl } from './landscapeBundle';
 import { latticeSceneXZ } from './landscapeArea';
 import type { ElevationGrid, LandCoverFeature, ScenePoint } from './landscapeService';
 import { latLngToMeters } from '../utils/geoUtils';
+import { OUTER_REACH_M } from '../scene/landscapeReach';
+export { OUTER_REACH_M };
 
 export const TERRAIN_GRID_SCHEMA_VERSION = 1;
 /** The most one course's terrain file may take on the wire, gzipped. */
@@ -19,8 +21,6 @@ export const TERRAIN_GRID_BUDGET_GZ_BYTES = 100 * 1024;
 export const TERRAIN_DATASET = 'GLO-30';
 /** Land that rises this far over the water within the landscape's reach makes a high-relief course: it is drawn out to {@link OUTER_REACH_M}. */
 export const HIGH_RELIEF_M = 250;
-/** How far a high-relief course's land reaches: the camera's far plane. */
-export const OUTER_REACH_M = 5000;
 /** Heights are stored in steps of this, metres. */
 export const TERRAIN_HEIGHT_STEP_M = 0.25;
 

@@ -11,16 +11,8 @@
  * size (FR2) are the engine's, over every building it is handed.
  */
 import type { BuildingProfile, BuildingSpec } from './buildingKit';
-import type {
-  BuiltForm,
-  BuiltFootprint,
-  ElevationGrid,
-  LandCoverFeature,
-  LandmarkKind,
-  PlaceKind,
-  ScenePoint,
-} from '../adapters/landscapeService';
-import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
+import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, LandmarkKind, PlaceKind, ScenePoint } from '../types/landscape';
+import { LANDSCAPE_REACH_M } from '../scene/landscapeReach';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
 import { heightAt, landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
 import { nearestOnCourse, signedArea, stripsOnFacingEdges } from './treelinePlan';

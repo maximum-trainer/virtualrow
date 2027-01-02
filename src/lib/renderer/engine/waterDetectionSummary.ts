@@ -12,12 +12,8 @@
  * line markers.
  */
 
-import {
-  enrichmentSourceOf,
-  type EnrichmentSource,
-  type RouteEnrichmentData,
-  type WaterBodyType,
-} from '../../adapters/routeEnrichmentService';
+import { enrichmentSourceOf, type EnrichmentSource, type RouteEnrichmentData } from '../../scene/routeEnrichment';
+import { type WaterBodyType } from '../../types/water';
 import type { WaterTypeSource } from '../../scenery/waterType';
 
 export type WaterWidthSource = 'measured' | 'tag' | 'default' | 'none';

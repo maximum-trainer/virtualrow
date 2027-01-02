@@ -33,6 +33,8 @@
     "src/lib/domain/deviceRecords.ts",
     "src/lib/domain/units.ts",
     "src/lib/domain/rowReading.ts",
-    "src/lib/domain/strokeStream.ts"
+    "src/lib/domain/strokeStream.ts",
+    "src/lib/domain/presenceWire.ts",
+    "src/lib/domain/presenceName.ts"
   ]
 }

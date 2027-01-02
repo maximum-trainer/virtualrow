@@ -7,7 +7,7 @@
  * again on the blades, a quiet one below it, and the trim that ties the boat in.
  * It leaves what is worn, the hair and a person's skin alone.
  */
-import type { RowerAppearancePreference } from '../adapters/rowerAppearanceService';
+import type { RowerAppearancePreference } from './rowerAppearance';
 
 export type KitColours = Pick<
   RowerAppearancePreference,
