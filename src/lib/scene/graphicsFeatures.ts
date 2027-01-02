@@ -719,6 +719,11 @@ const FEATURE_INFO = {
     everyTier: true,
     summary: 'A person or a carved puppet in rowing kit rows a cedar-decked shell: full slide, 98 degrees of oar, hands on the handles, blades that square, bury, lift and feather',
   },
+  'boat-lod': {
+    phase: 4,
+    status: 'experimental',
+    summary: 'Each boat draws the lightest model that looks the same from where the camera is, only where it is in view, and casts its shadow from one made for it (with puppet-rower)',
+  },
   'boat-float': {
     phase: 4,
     status: 'ready',

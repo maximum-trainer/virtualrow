@@ -497,6 +497,63 @@ describe('createSceneryMeshPass', () => {
       expect(setPipeline.mock.calls[0]![0]).not.toBe(setPipeline.mock.calls[1]![0]);
     });
 
+    describe('boat-lod', () => {
+      const at = (x: number) => {
+        const m = mat4Identity(mat4());
+        m[12] = x;
+        return m;
+      };
+      // An identity view-projection sees |x|, |y| <= 1, 0 <= z <= 1.
+      const view = mat4Identity(mat4());
+      const calls = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => [c[1], c[4] ?? 0]);
+      const passWith = async (over: Partial<SceneryMeshInput>) => {
+        const { device } = makeDevice();
+        const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+        p.register({ ...makeInput({ id: 'hull', maxInstances: 6 }), dynamic: true, ...over });
+        p.setView(view, [0, 0, 0]);
+        return p;
+      };
+      const cast = (p: Awaited<ReturnType<typeof passWith>>) => {
+        const runs: number[][] = [];
+        p.forEachShadowCasterIn(view, (_m, r, n) => { for (let i = 0; i < n; i += 1) runs.push([r[i * 2 + 1]!, r[i * 2]!]); }, 'dynamic');
+        return runs;
+      };
+
+      it('draws and casts only the span of a moving mesh that is in view', async () => {
+        const p = await passWith({ cullInstances: true });
+        p.setInstances('hull', [at(50), at(0), at(0.5), at(-60)]);
+        expect(calls(encode(p).drawIndexed)).toEqual([[2, 1]]);
+        expect(cast(p)).toEqual([[2, 1]]);
+        p.setInstances('hull', [at(50), at(-60)]);
+        expect(encode(p).drawIndexed).not.toHaveBeenCalled();
+        expect(cast(p)).toEqual([]);
+      });
+
+      it('leaves a translucent boat out of view undrawn too', async () => {
+        const p = await passWith({ cullInstances: true });
+        p.setInstances('hull', [at(0), { model: at(0.2), alpha: 0.5 }, { model: at(70), alpha: 0.5 }]);
+        expect(calls(encode(p).drawIndexed)).toEqual([[1, 0], [1, 1]]);
+        p.setInstances('hull', [{ model: at(70), alpha: 0.5 }]);
+        expect(encode(p).drawIndexed).not.toHaveBeenCalled();
+      });
+
+      it('draws every instance of a moving mesh that did not ask for it', async () => {
+        const p = await passWith({});
+        p.setInstances('hull', [at(50), at(0)]);
+        expect(calls(encode(p).drawIndexed)).toEqual([[2, 0]]);
+      });
+
+      it('casts a shadow-only mesh and never draws it', async () => {
+        const p = await passWith({ shadowOnly: true });
+        p.setInstances('hull', [at(0)]);
+        expect(encode(p).drawIndexed).not.toHaveBeenCalled();
+        expect(cast(p)).toEqual([[1, 0]]);
+        const seen: string[] = [];
+        p.forEachActiveMesh((m) => seen.push(m.id));
+        expect(seen).toEqual([]);
+      });
+    });
+
     it('defers the translucent draws to their own pass, after the water (water-reflections)', async () => {
       const { device } = makeDevice();
       const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });

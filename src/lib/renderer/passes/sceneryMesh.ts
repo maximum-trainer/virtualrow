@@ -29,6 +29,7 @@ import {
   SKY_COLOUR_WGSL,
 } from '../engine/shaderSnippets';
 import { defaultLightingUniformBuffer } from '../engine/uniforms';
+import { spanInside } from '../plan/boatLod';
 import { buildCellLayout, frustumPlanes, maxScale, meshRadius, visibleRuns, type CellLayout } from '../plan/instanceCells';
 import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from './sceneryReveal';
 import { SCENERY_SWAY_WGSL, SWAY_KIND_CODE, swayKindFor, type SwayKind } from '../plan/sceneryWind';
@@ -154,6 +155,14 @@ export interface SceneryMeshInput {
    * every other caster is static and drawn once into the static shadow cache.
    */
   dynamic?: boolean;
+  /**
+   * `boat-lod` — test each instance of a moving mesh against the view and each
+   * cascade, and draw only the span that reaches in. For a model whose
+   * instances lie far apart along the course.
+   */
+  cullInstances?: boolean;
+  /** `boat-lod` — a model that only casts: in every cascade, never in the picture. */
+  shadowOnly?: boolean;
   /**
    * #726 FR3 — frame time (seconds, `frame.time`) the model became
    * available. Its instances fade in over `SCENERY_REVEAL_SECONDS` from
@@ -389,6 +398,8 @@ interface RegisteredMesh {
   castsShadow: boolean;
   /** #1187 FR3 — moves every frame; never in the static shadow cache. */
   dynamic: boolean;
+  cullInstances: boolean;
+  shadowOnly: boolean;
   /** #727 — null for a mesh drawn whole every frame. */
   cull: MeshCull | null;
   /** #727 FR4 — the LOD1 geometry, or null. */
@@ -947,33 +958,13 @@ export const createSceneryMeshPass = async ({
       input.ao,
     );
     const { positionBuffer, normalBuffer, colorBuffer, indexBuffer } = lod0;
+    const rungGeometry = (name: string, g: NonNullable<SceneryMeshInput['lod1']>): MeshGeometry =>
+      createGeometry(`sceneryMesh:${input.id}-${name}`, g.positions, g.normals, g.indices, input.baseColor, g.colors, g.uvs, g.ao);
     // #846 FR5 — a textured model keeps its LOD0 (and texture) at range.
-    const lod1 = input.lod1 && input.cullCellMetres && !input.textured
-      ? createGeometry(
-          `sceneryMesh:${input.id}-lod1`,
-          input.lod1.positions,
-          input.lod1.normals,
-          input.lod1.indices,
-          input.baseColor,
-          input.lod1.colors,
-          input.lod1.uvs,
-          input.lod1.ao,
-        )
-      : null;
+    const lod1 = input.lod1 && input.cullCellMetres && !input.textured ? rungGeometry('lod1', input.lod1) : null;
     // #973 FR5 — the HQ near-rung is built only when rideScene provided one
     // (gated on tier high / extra-high and manifest availability).
-    const lod0_hq = input.lod0_hq && input.cullCellMetres
-      ? createGeometry(
-          `sceneryMesh:${input.id}-lod0_hq`,
-          input.lod0_hq.positions,
-          input.lod0_hq.normals,
-          input.lod0_hq.indices,
-          input.baseColor,
-          input.lod0_hq.colors,
-          input.lod0_hq.uvs,
-          input.lod0_hq.ao,
-        )
-      : null;
+    const lod0_hq = input.lod0_hq && input.cullCellMetres ? rungGeometry('lod0_hq', input.lod0_hq) : null;
     const group = input.instanceGroup ? groups.get(input.instanceGroup.name) ?? null : null;
     const slotIndex = input.instanceGroup?.index ?? 0;
     if (input.instanceGroup && (!group || slotIndex < 0 || slotIndex >= group.slots)) {
@@ -1067,6 +1058,8 @@ export const createSceneryMeshPass = async ({
       translucentBindGroup,
       castsShadow: input.castsShadow ?? true,
       dynamic: input.dynamic === true,
+      cullInstances: input.cullInstances === true,
+      shadowOnly: input.shadowOnly === true,
       lod1Metres: input.lod1Metres ?? SCENERY_LOD1_METRES,
       casterRadius: meshRadius(input.positions),
       casterBox: null,
@@ -1257,6 +1250,9 @@ export const createSceneryMeshPass = async ({
       wholeRun[1] = mesh.instanceCount;
       runResult.runs = wholeRun;
       runResult.count = 1;
+      if (mesh.cullInstances && planes) {
+        runResult.count = spanInside(mesh.staging, FLOATS_PER_INSTANCE, mesh.instanceCount, mesh.casterRadius, planes, wholeRun) ? 1 : 0;
+      }
       return runResult;
     }
     // #1184 FR1 — the far rung's own band, from where the mesh starts to fade.
@@ -1484,11 +1480,14 @@ export const createSceneryMeshPass = async ({
 
   /** Draw each run of instances whose translucent flag equals `want`. */
   const drawRuns = (pass: GPURenderPassEncoder, mesh: RegisteredMesh, want: 0 | 1): void => {
-    let i = 0;
-    while (i < mesh.instanceCount) {
+    const span = mesh.cullInstances && viewSet ? runsIn(mesh, viewPlanes) : null;
+    if (span?.count === 0) return;
+    let i = span?.runs[0] ?? 0;
+    const end = span ? i + (span.runs[1] ?? 0) : mesh.instanceCount;
+    while (i < end) {
       if (mesh.translucent[i] !== want) { i += 1; continue; }
       const first = i;
-      while (i < mesh.instanceCount && mesh.translucent[i] === want) i += 1;
+      while (i < end && mesh.translucent[i] === want) i += 1;
       draw(pass, mesh, i - first, first);
     }
   };
@@ -1596,7 +1595,7 @@ export const createSceneryMeshPass = async ({
     get meshCount() { return registry.size; },
     forEachActiveMesh(cb) {
       for (const mesh of registry.values()) {
-        if (mesh.instanceCount === 0) continue;
+        if (mesh.instanceCount === 0 || mesh.shadowOnly) continue;
         // A fresh record: these callers may keep it past the callback.
         cb({ ...snapshotOf(mesh) });
       }
@@ -1652,7 +1651,7 @@ export const createSceneryMeshPass = async ({
         setFrame(pass, pipeline);
       }
       for (const mesh of registry.values()) {
-        if (mesh.instanceCount === 0) continue;
+        if (mesh.instanceCount === 0 || mesh.shadowOnly) continue;
         if (mesh.translucentCount > 0) translucentMeshes += 1;
         if (mesh.translucentCount === mesh.instanceCount) continue;
         if (prepassed(mesh)) continue;

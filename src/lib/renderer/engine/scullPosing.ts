@@ -55,6 +55,7 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { REMOTE_FLEET_CAPACITY, remoteLabelAlpha, strokePhaseAt, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { boatDistance, boatRungAt, rungModel } from '../plan/boatLod';
 import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/remoteHullTints';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
@@ -80,6 +81,7 @@ import {
 import { routeCurvatureAt } from './boatRoll';
 import { hiddenInCockpit, type CameraRigState } from './camera';
 import { crewDriverFor, type ScullPoseArgs } from './crewDriver';
+import { createShadowCasters, type Crews } from './crewModels';
 import { hullSitFor } from './featureOptions';
 import { boatFloatMotion } from '../plan/boatFloat';
 import {
@@ -274,6 +276,31 @@ export const poseBones = (bones: Mat4[], phase: number, amp: number, drawCrew: b
   }
 };
 
+/** The hull's reach from its middle, for the near-cone test, metres. */
+const HULL_RADIUS_M = 4;
+
+/** #1135 RV-16 FR2 — `fade`, or less for a hull inside the camera's near cone. Pure. */
+export const nearCameraFade = (camera: Pick<CameraRigState['applied'], 'position' | 'lookAt'>, world: ArrayLike<number>, fade: number): number => {
+  const [cam, lookAt] = [camera.position, camera.lookAt];
+  const fwdX = lookAt[0]! - cam[0]!;
+  const fwdY = lookAt[1]! - cam[1]!;
+  const fwdZ = lookAt[2]! - cam[2]!;
+  const mag = Math.hypot(fwdX, fwdY, fwdZ);
+  if (mag <= 1e-6) return fade;
+  const dx = world[0]! - cam[0]!;
+  const dy = world[1]! - cam[1]!;
+  const dz = world[2]! - cam[2]!;
+  const forward = (dx * fwdX + dy * fwdY + dz * fwdZ) / mag;
+  if (forward <= -HULL_RADIUS_M || forward >= CAMERA_NEAR_CONE_METERS + HULL_RADIUS_M) return fade;
+  const k = forward / mag;
+  const radial = Math.hypot(dx - fwdX * k, dy - fwdY * k, dz - fwdZ * k);
+  const coneR = Math.max(0, forward) * Math.tan(CAMERA_NEAR_CONE_HALF_ANGLE_RAD);
+  return radial < coneR + HULL_RADIUS_M ? Math.min(fade, CAMERA_NEAR_FADE_ALPHA) : fade;
+};
+
+/** How a ghost is drawn (`plan/ghostStyle.ts`). */
+type GhostStyle = Pick<ScullInstance, 'tint' | 'alpha' | 'rim' | 'flat' | 'haze'>;
+
 /** The player's stroke this frame, read by everything posed after the boat is placed. */
 export interface PlayerStrokeStep {
   isPlaying: boolean;
@@ -322,8 +349,8 @@ export interface ScullPosingDeps {
   basinTurn: BasinTurnSize;
   fleetWater: ReturnType<typeof fleetWaterHalfWidth>;
   boatPlacement: PlacementState;
-  boatScullPrimitives: BoatScullPrimitive[];
-  boatScullAltPrimitives: BoatScullPrimitive[];
+  /** The boats' loaded models, the player's crew and the other one. */
+  crews: Crews;
   boatScullMeshIds: readonly string[];
   playerCrew: 'male' | 'female';
   /** `boat-waterline` — the drawn water, for the boats that float on it (`boat-float`). */
@@ -355,8 +382,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     basinTurn,
     fleetWater,
     boatPlacement,
-    boatScullPrimitives,
-    boatScullAltPrimitives,
+    crews,
     boatScullMeshIds,
     playerCrew,
     cameraRig,
@@ -368,6 +394,29 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   // `puppet-rower` — which figure rows, and `boat-float` — how its boat lies in the water.
   const puppet = puppetFigureFor(opts.graphicsFeatures) !== null;
   const driver = crewDriverFor(puppet);
+  const boatScullPrimitives = crews.own.near;
+  const boatScullAltPrimitives = crews.alt.near;
+  const everyModel = [crews.own, crews.alt].flatMap((c) => [c.near, c.mid, c.far, c.shadow]);
+  const casters = { own: createShadowCasters(crews.own.shadow), alt: createShadowCasters(crews.alt.shadow) };
+  /** `boat-lod` — a boat's model from where the camera stood a frame ago, its shadow cast as it is posed. */
+  const modelFor = (whose: keyof Crews, pose: ScullPoseArgs, at: ArrayLike<number>): readonly BoatScullPrimitive[] => {
+    casters[whose].cast(pose);
+    return rungModel(crews[whose], boatRungAt(boatDistance(cameraRig.applied.position, at), cameraRig.applied.fov));
+  };
+  /** A race ghost: the player's crew in `style`, blended over the water. */
+  const drawGhost = (pose: ScullPoseArgs, at: ArrayLike<number>, style: GhostStyle, recordOf: (prim: BoatScullPrimitive) => ScullInstance): void => {
+    for (const prim of modelFor('own', pose, at)) {
+      if (!isCrewNodeVisible(prim.nodeName, deps.appearance())) continue;
+      const ghost = recordOf(prim);
+      scullPrimitiveTransform(ghost.model, prim, pose);
+      ghost.tint = style.tint;
+      ghost.alpha = style.alpha;
+      ghost.rim = style.rim;
+      ghost.flat = style.flat;
+      ghost.haze = style.haze;
+      prim.instances.push(asSceneryInstance(ghost));
+    }
+  };
   const floats = opts.graphicsFeatures?.['boat-float'] === true;
   const bladeWater = opts.graphicsFeatures?.['oar-water'] === true;
   const afloat = { sitMetres: hullSitFor(opts.graphicsFeatures), surface: deps.floatOnWater } as const;
@@ -957,9 +1006,12 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       // eye is inside the player's head.
       const playerBladePaint = deps.appearance().bladePaint;
       const cockpitView = rideFrame?.view === 'cockpit';
+      for (const model of everyModel) for (const prim of model) prim.instances.length = 0;
+      casters.own.begin();
+      casters.alt.begin();
+      casters.own.cast(playerPose);
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
-        instances.length = 0;
         if (prim.visible) {
           const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
           if (cockpitView && hiddenInCockpit(prim.nodeName)) {
@@ -973,38 +1025,17 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           } else {
             instances.push(playerModel);
           }
-          if (ghostTrs) {
-            const ghost = prim.ghost;
-            scullPrimitiveTransform(ghost.model, prim, ghostPoseArgs);
-            ghost.tint = ghostStyle.tint;
-            ghost.alpha = ghostStyle.alpha;
-            ghost.rim = ghostStyle.rim;
-            ghost.flat = ghostStyle.flat;
-            ghost.haze = ghostStyle.haze;
-            instances.push(asSceneryInstance(ghost));
-          }
-          if (drawExtras) {
-            for (let i = 0; i < extraGhostsActive; i += 1) {
-              // #1191 FR7 — no hull for a lane that misses the water.
-              if (extraGhostStateScratch[i]!.markerOnly) continue;
-              // #1191 FR2 — each slot strokes on its own clock (posed above).
-              const extra = prim.extraGhosts[i]!;
-              scullPrimitiveTransform(extra.model, prim, scullPoseScratch.extraGhosts[i]!);
-              // #1135 RV-16 FR1 — each extra slot gets its own hue so a
-              // pack of ghosts fans out in distinct colours. Slot 0's
-              // style is left on GHOST_SCULL_STYLE (maintainer's #728 lock).
-              const perSlot = ghostMask ? ghostStyle : ghostStyleForSlot(i + 1);
-              extra.tint = perSlot.tint;
-              extra.alpha = perSlot.alpha;
-              extra.rim = perSlot.rim;
-              extra.flat = perSlot.flat;
-              extra.haze = perSlot.haze;
-              instances.push(asSceneryInstance(extra));
-            }
-          }
         }
       }
-      for (const prim of boatScullAltPrimitives) prim.instances.length = 0;
+      if (ghostTrs) drawGhost(ghostPoseArgs, ghostPlacement.world, ghostStyle, (prim) => prim.ghost);
+      for (let i = 0; drawExtras && i < extraGhostsActive; i += 1) {
+        // #1191 FR7 — no hull for a lane that misses the water.
+        if (extraGhostStateScratch[i]!.markerOnly) continue;
+        // #1135 RV-16 FR1 — each extra slot gets its own hue so a
+        // pack of ghosts fans out in distinct colours. Slot 0's
+        // style is left on GHOST_SCULL_STYLE (maintainer's #728 lock).
+        drawGhost(scullPoseScratch.extraGhosts[i]!, extraGhostPlacements[i]!.world, ghostMask ? ghostStyle : ghostStyleForSlot(i + 1), (prim) => prim.extraGhosts[i]!);
+      }
     }
     boatPass.boat.write(device, {
       model: boatPlacement.modelMatrix,
@@ -1098,36 +1129,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       // fades to CAMERA_NEAR_FADE_ALPHA so it stops blowing out the
       // foreground. The camera rig holds last frame's state (the new
       // one is written below this loop); a one-frame lag is invisible.
-      {
-        const cam = cameraRig.applied.position;
-        const lookAt = cameraRig.applied.lookAt;
-        const fwdX = lookAt[0]! - cam[0]!;
-        const fwdY = lookAt[1]! - cam[1]!;
-        const fwdZ = lookAt[2]! - cam[2]!;
-        const mag = Math.hypot(fwdX, fwdY, fwdZ);
-        if (mag > 1e-6) {
-          const world = fleetPlacements[slot]!.world;
-          const dx = world[0]! - cam[0]!;
-          const dy = world[1]! - cam[1]!;
-          const dz = world[2]! - cam[2]!;
-          const fx = fwdX / mag;
-          const fy = fwdY / mag;
-          const fz = fwdZ / mag;
-          const forward = dx * fx + dy * fy + dz * fz;
-          const hullRadius = 4;
-          if (forward > -hullRadius && forward < CAMERA_NEAR_CONE_METERS + hullRadius) {
-            const radial = Math.hypot(
-              dx - fx * forward,
-              dy - fy * forward,
-              dz - fz * forward,
-            );
-            const coneR = Math.max(0, forward) * Math.tan(CAMERA_NEAR_CONE_HALF_ANGLE_RAD);
-            if (radial < coneR + hullRadius) {
-              fade = Math.min(fade, CAMERA_NEAR_FADE_ALPHA);
-            }
-          }
-        }
-      }
+      fade = nearCameraFade(cameraRig.applied, fleetPlacements[slot]!.world, fade);
       const tint = fleetTints[slot]!;
       tint.set(fleetHullTintFor(member.seed, fleetExcludeIndex));
       // #577 FR3 — golden-ratio steps by the member's index, so no two
@@ -1162,7 +1164,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         // #713 — the member rows the scull of its own crew (D2a): the
         // player's when it matches, else the other one, if that loaded.
         const ownCrew = member.crew === playerCrew || boatScullAltPrimitives.length === 0;
-        const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const memberCrew = ownCrew ? playerCrew : member.crew;
         const place = fleetPlacements[slot]!;
         const trs = otherTrs(fleetScullTrs[slot]!, place);
@@ -1191,7 +1192,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           dtSeconds: 0,
           blades: bladeWater ? spoonTips(memberPose, trs, frameScratch.otherTips) : undefined,
         });
-        for (const prim of prims) {
+        for (const prim of modelFor(ownCrew ? 'own' : 'alt', memberPose, place.world)) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, memberPose);
@@ -1398,7 +1399,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const crew: 'male' | 'female' =
           slot.appearance?.crew ?? ((slot.appearanceKey & 1) === 0 ? 'female' : 'male');
         const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
-        const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
         const kit = remoteKits[i]!;
         const world = remoteFleetWorlds[i]!;
@@ -1421,7 +1421,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         tintScratch[0] = hull[0];
         tintScratch[1] = hull[1];
         tintScratch[2] = hull[2];
-        for (const prim of prims) {
+        for (const prim of modelFor(ownCrew ? 'own' : 'alt', pose, world)) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, pose);
@@ -1434,8 +1434,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       }
     }
     if (scullLoaded) {
-      for (const prim of boatScullPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
-      for (const prim of boatScullAltPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
+      for (const model of everyModel) for (const prim of model) sceneryMeshPass.setInstances(prim.id, prim.instances);
       sceneryMeshPass.flushInstanceGroups();
     }
   };
