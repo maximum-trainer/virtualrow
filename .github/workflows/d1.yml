@@ -3,10 +3,11 @@
 # - On PRs that touch `db/migrations/**` or `workers/api/**`: Worker tests and
 #   a local migration dry run. PRs no longer deploy (#1047 D4), so an unmerged
 #   PR can't change what /virtualrow/dev/ talks to.
-# - On pushes to `dev`: apply migrations to `virtualrow-dev` (remote), deploy
-#   the Worker to the `dev` env, curl `/health/db` and assert `{"ok":true}`.
-# - On pushes to `main`: the same against `virtualrow-prod` + the production
-#   Worker.
+# - On pushes to `dev`: nothing deploys. Since the #1764 Phase 2 dev cutover
+#   the dev Worker (`virtualrow-api-dev`, `virtualrow-dev`) deploys from
+#   maximum-trainer/virtualrow-api.
+# - On pushes to `main`: apply migrations to `virtualrow-prod` (remote),
+#   deploy the production Worker, curl `/health/db` and assert `{"ok":true}`.
 # - Weekly: curl the production `/health/db` and fail the job on a non-200.
 #
 # The `CLOUDFLARE_API_TOKEN` must be scoped to D1:edit on the two DBs and
@@ -86,7 +87,9 @@ jobs:
 
   migrate-and-deploy:
     needs: [check-secrets, worker-tests]
-    if: ${{ needs.check-secrets.outputs.configured == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    # Production only: the dev Worker deploys from maximum-trainer/virtualrow-api
+    # since the #1764 Phase 2 dev cutover.
+    if: ${{ needs.check-secrets.outputs.configured == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
