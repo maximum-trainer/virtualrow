@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { needsBrowserJobs, isBrowserNeutral } from '../ci-changes.mjs';
+import { browserOses, needsBrowserJobs, isBrowserNeutral } from '../ci-changes.mjs';
 
 // #1764 FR0.5: the browser jobs (e2e shards, mobile parity, scaffold smoke)
 // skip a push whose every changed file cannot reach the built app. The unit
@@ -61,5 +61,19 @@ describe('needsBrowserJobs (#1764 FR0.5)', () => {
         expect(needsBrowserJobs(paths)).toBe(paths.some((p) => !isBrowserNeutral(p)));
       }),
     );
+  });
+});
+
+describe('browserOses (#1764 D5-a)', () => {
+  it('runs a pull request on Linux only', () => {
+    expect(browserOses('pull_request')).toEqual(['ubuntu-24.04']);
+  });
+
+  it.each(['push', 'workflow_dispatch', undefined])('runs %s on Linux, Windows and macOS', (event) => {
+    expect(browserOses(event)).toEqual(['ubuntu-24.04', 'windows-latest', 'macos-latest']);
+  });
+
+  it('always includes Linux, whatever the event', () => {
+    fc.assert(fc.property(fc.option(fc.string(), { nil: undefined }), (event) => browserOses(event).includes('ubuntu-24.04')), { seed: 1764 });
   });
 });
