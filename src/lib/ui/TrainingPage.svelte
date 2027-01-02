@@ -28,7 +28,7 @@
     type PlanCallError,
     type PlanPushIncomplete,
   } from '../adapters/intervalsIcuPlanService';
-  import { TRAINING_PLANS } from '../data/trainingPlans';
+  import { trainingPlanCatalogueService, type CatalogueLoadError } from '../adapters/trainingPlanCatalogueService';
   import { sessionSeconds, type TrainingPlan } from '../domain/trainingPlanFormat';
   import {
     activePlanFrom,
@@ -57,7 +57,7 @@
 
   interface Props {
     /** Test seams; the defaults are the real catalogue and intervals.icu services. */
-    plans?: readonly TrainingPlan[];
+    loadPlans?: () => Effect.Effect<readonly TrainingPlan[], CatalogueLoadError>;
     fetchPlanEvents?: (athleteId: string, oldest: Date, newest: Date) => Effect.Effect<PlanCalendarEvent[], PlanCallError>;
     pushEvents?: (athleteId: string, events: readonly PlannedEventBody[], onProgress: (pushed: number, total: number) => void) => Effect.Effect<number, PlanPushIncomplete>;
     deleteEvents?: (athleteId: string, externalIds: readonly string[]) => Effect.Effect<number, PlanCallError>;
@@ -69,7 +69,7 @@
   }
 
   let {
-    plans = TRAINING_PLANS,
+    loadPlans = () => trainingPlanCatalogueService.load(),
     fetchPlanEvents = (id, oldest, newest) => intervalsIcuPlanService.fetchPlanEvents(authService, id, oldest, newest),
     pushEvents = (id, events, onProgress) => intervalsIcuPlanService.push(authService, id, events, onProgress),
     deleteEvents = (id, ids) => intervalsIcuPlanService.deleteEvents(authService, id, ids),
@@ -88,6 +88,10 @@
   /** How far back and ahead the calendar is searched for a plan's sessions. */
   const LOOK_BACK_DAYS = 180;
   const LOOK_AHEAD_DAYS = 400;
+
+  /** The plan catalogue, loaded from the training-plans repository's site. */
+  let plans = $state<readonly TrainingPlan[]>([]);
+  let plansStatus = $state<'loading' | 'ready' | 'error'>('loading');
 
   let status = $state<'loading' | 'ready' | 'error'>('loading');
   let loadError = $state<string | null>(null);
@@ -185,7 +189,18 @@
     return null;
   }
 
+  function loadCatalogue(): void {
+    plansStatus = 'loading';
+    void runEither(loadPlans()).then((out) => {
+      if (Either.isRight(out)) {
+        plans = out.right;
+        plansStatus = 'ready';
+      } else plansStatus = 'error';
+    });
+  }
+
   onMount(() => {
+    loadCatalogue();
     const uid = userId;
     if (!uid) {
       status = 'ready';
@@ -227,6 +242,13 @@
       onCancel={cancel}
     />
     <TrainingWeekCalendar {weeks} intervalsHref={INTERVALS_CALENDAR_URL} loading={calendarLoading} error={calendarError} />
+  {:else if plansStatus === 'loading'}
+    <p class="training-note" data-testid="plans-loading">Loading training plans…</p>
+  {:else if plansStatus === 'error'}
+    <div class="training-section" role="alert" data-testid="plans-error">
+      <p>The training plans could not be loaded. Check your connection and try again.</p>
+      <button type="button" class="training-secondary" onclick={loadCatalogue}>Try again</button>
+    </div>
   {:else}
     <TrainingPlanPicker
       {plans}

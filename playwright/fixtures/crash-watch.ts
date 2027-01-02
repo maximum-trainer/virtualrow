@@ -4,6 +4,7 @@ import { formatTelemetry } from '../../src/lib/utils/sceneTelemetryLog';
 import type { TelemetryEvent } from '../../src/lib/utils/sceneTelemetryLog';
 import { simPortsForWorker } from '../utils/simPorts';
 import { releaseSimServer, useSimServer } from '../utils/sim-server';
+import { servePlanCatalogue } from '../helpers/trainingPlansCatalogue';
 
 /**
  * Fail a spec whose renderer died, whether or not the spec was looking.
@@ -126,6 +127,12 @@ type CrashWatchFixtures = {
    * are counted in `window.__E2E_ENRICHMENT_REFUSED` either way.
    */
   enrichmentOffline: void;
+
+  /**
+   * Answer the training-plan catalogue (#1764) from the parser fixtures, so
+   * no spec reaches the virtualrow-training-plans Pages site.
+   */
+  trainingPlansCatalogue: void;
 };
 
 export const test = base.extend<CrashWatchFixtures, CrashWatchWorkerFixtures>({
@@ -160,6 +167,14 @@ export const test = base.extend<CrashWatchFixtures, CrashWatchWorkerFixtures>({
   enrichmentOffline: [
     async ({ page }, use) => {
       await page.addInitScript(blockEnrichmentHosts);
+      await use();
+    },
+    { auto: true },
+  ],
+
+  trainingPlansCatalogue: [
+    async ({ page }, use) => {
+      await servePlanCatalogue(page);
       await use();
     },
     { auto: true },

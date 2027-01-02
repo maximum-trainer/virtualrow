@@ -1,5 +1,5 @@
 /**
- * Pins `parsePlan` over every shipped `.plan` file and a seeded corpus of
+ * Pins `parsePlan` over every fixture `.plan` file and a seeded corpus of
  * broken variants of one of them: each line deleted in turn, and each line
  * replaced by one of a set of malformed lines. A good parse is pinned by a
  * digest of the plan; a bad one by its full list of problems, in order.
@@ -12,7 +12,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parsePlan } from '../lib/domain/trainingPlanFormat';
 
-const PLAN_DIR = join(__dirname, '..', '..', 'training-plans');
+// A snapshot of the plans from maximum-trainer/virtualrow-training-plans, kept
+// here as parser fixtures (the live catalogue is loaded at runtime).
+const PLAN_DIR = join(__dirname, 'fixtures', 'training-plans');
 
 /** mulberry32: a small seeded generator, so the corpus is the same on every run. */
 function seeded(seed: number): () => number {
