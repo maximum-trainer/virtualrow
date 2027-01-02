@@ -85,9 +85,52 @@ export interface LandCoverFeature {
 
 export type LeafType = 'broadleaved' | 'needleleaved' | 'mixed';
 
-export interface BuiltFootprint {
+/**
+ * What the map says of a building besides its outline, kind and height: the
+ * facts a kit pick, a tint or a shop front can go by. Every one is optional,
+ * most are rare (of 7,625 Hamburg houses 29 % have a roof shape, 45 % roof
+ * levels, 2 % a wall material or a year), and an older client ignores them.
+ * Pure data (`utils/buildingFacts.ts` reads them from the tags).
+ */
+export interface BuildingFacts {
+  /** `roof:shape`, `building:colour`, `building:material` as tagged. */
+  roofShape?: string;
+  colour?: string;
+  material?: string;
+  roofColour?: string;
+  roofMaterial?: string;
+  /** Storeys under the roof, on top of those its height counts. */
+  roofLevels?: number;
+  /** The year it was built, or about. */
+  year?: number;
+  /** A listed building. */
+  heritage?: true;
+  /** What is in it: the shop, café, hotel or office tagged on the building itself. */
+  use?: string;
+  name?: string;
+}
+
+/** `seen-stretches` — a run of stretches of a course (`scenery/seenStretches.ts`): the first, and how many. */
+export type StretchRun = readonly [first: number, count: number];
+
+/** How the stretches lie on a course: their length and the course's, metres. */
+export interface StretchCourse {
+  readonly stretchM: number;
+  readonly courseM: number;
+}
+
+export interface BuiltFootprint extends BuildingFacts {
   kind: string;
   heightM?: number;
+  /** The bake guessed `heightM` from the houses around (`scripts/bundleBuildings.ts`). */
+  heightGuessed?: true;
+  /** From the bake: the largest it is seen from the course, square degrees. */
+  seenDeg2?: number;
+  /** From the bake, within 150 m of the rowed water: metres to its edge, and the compass bearing of it. */
+  shoreM?: number;
+  shoreBearing?: number;
+  /** `seen-stretches` — from the bake: the stretches of the course it is seen from (`scenery/seenStretches.ts`). */
+  seenStretches?: readonly StretchRun[];
   points: ScenePoint[];
 }
 
@@ -139,4 +182,8 @@ export interface Landscape {
   terrain?: ElevationGrid | undefined;
   /** `terrain-cliffs` — that file's cliffs, used instead of the land cover's. */
   cliffs?: LandCoverFeature[] | undefined;
+  /** `seen-buildings` — the course's own buildings file (`courseBuildings.ts`), drawn in place of the built form's footprints. */
+  buildings?: BuiltFootprint[] | undefined;
+  /** `seen-stretches` — how the stretches of `buildings`' `seenStretches` lie on the course; absent in a file without them. */
+  buildingStretches?: StretchCourse | undefined;
 }

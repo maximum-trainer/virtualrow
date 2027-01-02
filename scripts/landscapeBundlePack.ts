@@ -19,6 +19,8 @@ import {
 } from '../src/lib/adapters/landscapeBundle';
 import type { OverpassElement } from '../src/lib/adapters/routeEnrichmentService';
 import type { SerializedLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
+import type { BuiltFootprint, ElevationGrid, ScenePoint } from '../src/lib/adapters/landscapeService';
+import { SIGHT_MIN_DEG2, courseLengthM, estimateHeights, footprintSightStretches, readAtShore, shoreFinder, sightAsDistanceM, thinOutline, thinRawBuilding, twoFigures } from './bundleBuildings';
 import { latLngToMeters } from '../src/lib/utils/geoUtils';
 import type { Coordinate } from '../src/lib/types/index';
 
@@ -80,13 +82,22 @@ const trimCounts = (dropped: ReadonlySet<object>): { buildings: number; scenery:
   return { buildings, scenery: dropped.size - buildings };
 };
 
+export interface BudgetRank {
+  /** How far off a footprint counts as, metres: by what is seen of it. Its distance from the route without this. */
+  readonly footprintM?: (footprint: BuiltFootprint) => number | undefined;
+  /** A scenery element the scene does not need: gone before anything else. */
+  readonly spare?: (element: OverpassElement) => boolean;
+}
+/** Farther than anything a bundle holds. */
+const SPARE_M = 1e6;
+
 export const withinBudget = <T extends Fittable>(
   doc: T,
   route: readonly Coordinate[],
   budget: number = LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
+  rank: BudgetRank = {},
 ): { doc: T; trimmed: number } => {
-  let text = serializeBundleFile(doc);
-  if (gzBytes(text) <= budget) return { doc, trimmed: 0 };
+  if (gzBytes(serializeBundleFile(doc)) <= budget) return { doc, trimmed: 0 };
   const thinned = route.filter((_, i) => i % 4 === 0);
   const origin = route[0];
   const sceneRoute = origin
@@ -108,17 +119,14 @@ export const withinBudget = <T extends Fittable>(
   const built = doc.landscape?.built;
   const joinsBridge = bridgeJoiner(doc.scenery);
   const candidates: Array<object> = [
-    ...doc.scenery.filter((e) => droppable(e, joinsBridge)).map((e) => ({ item: e as object, d: distance(e) })),
-    ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: footprintDistance(f) })),
+    ...doc.scenery.filter((e) => droppable(e, joinsBridge)).map((e) => ({ item: e as object, d: distance(e) + (rank.spare?.(e) ? SPARE_M : 0) })),
+    ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: rank.footprintM?.(f) ?? footprintDistance(f) })),
   ]
     .sort((a, b) => b.d - a.d)
     .map(({ item }) => item);
-  const dropped = new Set<object>();
-  let current = doc;
-  while (gzBytes(text) > budget && dropped.size < candidates.length) {
-    const step = Math.max(1, Math.ceil((candidates.length - dropped.size) / 10));
-    for (const item of candidates.slice(dropped.size, dropped.size + step)) dropped.add(item);
-    current = {
+  const without = (count: number): { doc: T; dropped: Set<object> } => {
+    const dropped = new Set(candidates.slice(0, count));
+    const trimmed: T = {
       ...doc,
       scenery: doc.scenery.filter((e) => !dropped.has(e)),
       ...(doc.landscape && built
@@ -126,8 +134,17 @@ export const withinBudget = <T extends Fittable>(
         : {}),
       trimmed: trimCounts(dropped),
     };
-    text = serializeBundleFile(current);
+    return { doc: trimmed, dropped };
+  };
+  // The fewest to leave out, by halves: the size falls with each one.
+  let few = 0;
+  let many = candidates.length;
+  while (many - few > 1) {
+    const half = (few + many) >> 1;
+    if (gzBytes(serializeBundleFile(without(half).doc)) > budget) few = half;
+    else many = half;
   }
+  const { doc: current, dropped } = without(many);
   return { doc: current, trimmed: trimCounts(dropped).buildings };
 };
 
@@ -241,22 +258,66 @@ export interface PackedBundle {
   chunks: LandscapeBundleChunk[];
   /** Buildings left out to fit the budget, over every file. */
   trimmed: number;
+  /** Buildings left out because nothing of them shows from the course. */
+  unseen: number;
+  /** Every building that shows, before the budget, with the stretches it is seen from (`seen-stretches`). */
+  seen: BuiltFootprint[];
+  /** The course's length in the scene's metres, as the stretches count it. */
+  courseM: number;
   /** The course's length along its line, metres. */
   lengthM: number;
 }
 
+/** The course in the landscape record's scene metres, from the route's first point. */
+const sceneLine = (route: readonly Coordinate[]): ScenePoint[] => {
+  const origin = route[0];
+  if (!origin) return [];
+  return route.map((p) => {
+    const m = latLngToMeters(p.lat, p.lng, origin.lat, origin.lng);
+    return [m.x, -m.y];
+  });
+};
+
+/** The record's buildings as a rower sees them: heights filled in, the hidden ones gone, and the budget's order for the rest. */
+const seenBuildings = (
+  baked: LandscapeBundleV1,
+  route: readonly Coordinate[],
+  grid: ElevationGrid | null,
+): { doc: LandscapeBundleV1; seen: BuiltFootprint[]; courseM: number; unseen: number; rank: BudgetRank } => {
+  const built = baked.landscape?.built;
+  if (!baked.landscape || !built || route.length < 2) return { doc: baked, seen: [], courseM: 0, unseen: 0, rank: {} };
+  const footprints = estimateHeights(built.footprints);
+  const course = sceneLine(route);
+  const { sight, stretches } = footprintSightStretches(footprints, course, grid);
+  const shoreOf = shoreFinder(baked.water, course, route[0]!);
+  const kept = footprints.flatMap((f, i) => (sight[i]! >= SIGHT_MIN_DEG2 ? [{ ...f, points: thinOutline(f.points), seenDeg2: twoFigures(sight[i]!), ...shoreOf(f.points) }] : []));
+  const seen = footprints.flatMap((_, i) => (sight[i]! >= SIGHT_MIN_DEG2 ? [stretches[i]!] : [])).map((seenStretches, k) => ({ ...kept[k]!, seenStretches }));
+  const ashore = readAtShore(shoreOf, route[0]!);
+  return {
+    // The bundle's own footprints stay as they were: the stretches are the buildings file's.
+    doc: { ...baked, scenery: baked.scenery.map(thinRawBuilding), landscape: { ...baked.landscape, built: { ...built, footprints: kept } } },
+    seen,
+    courseM: Math.round(courseLengthM(course)),
+    unseen: footprints.length - seen.length,
+    rank: {
+      footprintM: (f) => (f.seenDeg2 === undefined ? undefined : sightAsDistanceM(f.seenDeg2)),
+      spare: (e) => e.tags?.['building'] !== undefined && e.type !== 'node' && !ashore(e),
+    },
+  };
+};
+
 export const packBundle = (
   bakedIn: LandscapeBundleV1,
   route: readonly Coordinate[],
-  options: { budget?: number; chunkedOverM?: number; chunkM?: number } = {},
+  options: { budget?: number; chunkedOverM?: number; chunkM?: number; grid?: ElevationGrid | null } = {},
 ): PackedBundle => {
   const budget = options.budget ?? LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES;
-  const baked: LandscapeBundleV1 = { ...bakedIn, water: slimFarWater(bakedIn.water, route) };
+  const { doc: baked, seen, courseM, unseen, rank } = seenBuildings({ ...bakedIn, water: slimFarWater(bakedIn.water, route) }, route, options.grid ?? null);
   const along = distancesAlong(route);
   const lengthM = along[along.length - 1] ?? 0;
   if (lengthM <= (options.chunkedOverM ?? LANDSCAPE_BUNDLE_CHUNKED_OVER_M)) {
-    const { doc, trimmed } = withinBudget(baked, route, budget);
-    return { head: doc, chunks: [], trimmed, lengthM };
+    const { doc, trimmed } = withinBudget(baked, route, budget, rank);
+    return { head: doc, chunks: [], trimmed, seen, courseM, unseen, lengthM };
   }
   let trimmed = 0;
   const chunks = chunkScenery(baked.scenery, route, options.chunkM ?? LANDSCAPE_BUNDLE_CHUNK_M).map((part) => {
@@ -269,7 +330,7 @@ export const packBundle = (
       toM: Math.round(part.toM),
       scenery: part.scenery,
     };
-    const fitted = withinBudget(chunk, route, budget);
+    const fitted = withinBudget(chunk, route, budget, rank);
     trimmed += fitted.trimmed;
     return fitted.doc;
   });
@@ -277,6 +338,7 @@ export const packBundle = (
     { ...baked, scenery: [], chunks: chunks.map(({ index, fromM, toM }) => ({ index, fromM, toM })) },
     route,
     budget,
+    rank,
   );
-  return { head: fittedHead.doc, chunks, trimmed: trimmed + fittedHead.trimmed, lengthM };
+  return { head: fittedHead.doc, chunks, trimmed: trimmed + fittedHead.trimmed, seen, courseM, unseen, lengthM };
 };

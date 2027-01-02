@@ -850,7 +850,7 @@ export const createRideScene = async (
     frame,
     viewSize: () => ({ width, height }),
     testMode: !!opts.testMode, frozen: readSceneFreeze() !== null,
-    waterCurveSource,
+    waterCurveSource, seenStretches: course.seenStretches,
   });
   const profileForProgressAtBoat = isSceneryRoute(opts.route) ? opts.route.profileForProgress : undefined;
   // #728 FR3: the lanes are fitted to the river once per scene.

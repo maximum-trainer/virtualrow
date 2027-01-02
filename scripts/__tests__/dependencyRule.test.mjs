@@ -91,11 +91,27 @@ describe('forbiddenEdges (the rule)', () => {
     ['site', 'renderer', true],
     ['scripts', 'adapters', true],
     ['scripts', 'scripts', false],
+    ['scripts', 'utils', false],
+    ['scripts', 'domain', false],
+    ['scripts', 'types', false],
+    ['scripts', 'scenery', true],
+    ['scripts', 'renderer', true],
     ['ui', 'adapters', false],
     ['adapters', 'domain', false],
     ['routes', 'ui', false],
   ])('%s → %s forbidden: %s', (from, to, forbidden) => {
     expect(forbiddenEdges(from, [to])).toEqual(forbidden ? [to] : []);
+  });
+});
+
+describe('scanRepo', () => {
+  it('lets a bake import the pure shared code (utils, domain, types) and nothing else of src/', async () => {
+    const { scanRepo } = await import('../dependencyRule.mjs');
+    const sources = {
+      'scripts/good.ts': "import { heightAt } from '../src/lib/utils/elevationGrid';\nimport type { Landscape } from '../src/lib/types/landscape';\nimport { x } from '../src/lib/domain/x';",
+      'scripts/bad.ts': "import { footprintHeightM } from '../src/lib/scenery/builtFormPlan';",
+    };
+    expect(scanRepo(Object.keys(sources), (f) => sources[f])).toEqual({ 'scripts/bad.ts': ['scenery'] });
   });
 });
 

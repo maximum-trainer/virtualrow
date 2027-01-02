@@ -4,7 +4,7 @@
     "that imports a module the rule forbids for it, as of the day the rule landed (2027-01-01).",
     "The list may only shrink: a new file or a new forbidden module fails the unit suite and",
     "node scripts/dependency-rule.mjs. After moving an import out, run that script with --write to drop",
-    "the entry. Never add one: move the shared code to domain/types/scene (or a package) instead."
+    "the entry. Never add one: move the shared code to domain/types/utils (or a package) instead."
   ],
   "allowlist": {
     "scripts/bake-demo-route-enrichment.ts": [
@@ -12,17 +12,14 @@
       "data"
     ],
     "scripts/bake-demo-route-geometry.ts": [
-      "adapters",
-      "types"
+      "adapters"
     ],
     "scripts/bake-landscape-bundles.ts": [
       "adapters",
-      "scenery",
-      "types"
+      "scenery"
     ],
     "scripts/bake-terrain-grids.ts": [
-      "adapters",
-      "types"
+      "adapters"
     ],
     "scripts/build_rownative_index.mjs": [
       "adapters"
@@ -31,28 +28,20 @@
       "adapters"
     ],
     "scripts/landscapeBundlePack.ts": [
-      "adapters",
-      "types",
-      "utils"
+      "adapters"
     ],
     "scripts/record-biome-fixtures.ts": [
       "adapters",
-      "scenery",
-      "utils"
+      "scenery"
     ],
     "scripts/record-landscape-fixtures.ts": [
-      "adapters",
-      "types"
+      "adapters"
     ],
     "scripts/record-osm-fixtures.ts": [
-      "adapters",
-      "types",
-      "utils"
+      "adapters"
     ],
     "scripts/terrainGridBake.ts": [
-      "adapters",
-      "types",
-      "utils"
+      "adapters"
     ],
     "src/lib/renderer/engine/attach.ts": [
       "adapters"

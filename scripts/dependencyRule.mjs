@@ -5,8 +5,10 @@
 //   renderer, scenery,       never import adapters, ui, entry, routes or site
 //   scene, utils             (renderer and scenery are one engine module)
 //   site                     never imports the engine, adapters, ui or routes
-//   scripts                  import nothing from src/ (bakes get shared code
-//                            from packages, not from the app)
+//   scripts                  import from src/ only the pure shared code:
+//                            domain, types and utils (bakes get nothing
+//                            from the engine, adapters or UI; what only a
+//                            bake needs lives in scripts/)
 //
 // Imports that break it today are listed in ratchet/dependency-rule.json,
 // which may only shrink (node scripts/dependency-rule.mjs --write drops
@@ -27,7 +29,7 @@ const RULES = {
   scene: { forbid: ENGINE_FORBIDS },
   utils: { forbid: ENGINE_FORBIDS },
   site: { forbid: ['renderer', 'scenery', 'adapters', 'ui', 'entry', 'routes'] },
-  scripts: { allow: ['scripts'] },
+  scripts: { allow: ['scripts', 'domain', 'types', 'utils'] },
 };
 
 /** The module a repo path belongs to. */

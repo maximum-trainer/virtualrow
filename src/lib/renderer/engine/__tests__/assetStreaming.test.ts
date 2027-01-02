@@ -33,7 +33,7 @@ const at = (x: number, z: number) => {
   return m;
 };
 
-const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set(), frozen = false) => {
+const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set(), frozen = false, seenStretches?: SceneryStreamingDeps['seenStretches']) => {
   const telemetry = createTelemetry(() => undefined);
   const registerSceneryModel = vi.fn();
   const setInstances = vi.fn();
@@ -57,6 +57,7 @@ const streaming = (models: Record<string, [number, number][]>, failing: Readonly
     testMode: false,
     ...(frozen ? { frozen: true } : {}),
     waterCurveSource: [[0, 0, 0], [0, 0, -3000]],
+    ...(seenStretches ? { seenStretches } : {}),
   };
   return { telemetry, registerSceneryModel, setInstances, loadSceneryModel, s: createSceneryStreaming(deps) };
 };
@@ -113,6 +114,17 @@ describe('createSceneryStreaming', () => {
     expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
     releaseTelemetry();
   });
+  it('seen-stretches — tells the filter where the boat is, and uploads again only the loaded models it names', async () => {
+    const step = vi.fn((_progress: number, _loop: boolean): readonly string[] => ['a06-finish-tower', 'b01-boathouse-new-england']);
+    const t = streaming({ 'a06-finish-tower': [[5, -50]], 'b01-boathouse-new-england': [[20, -2900]] }, new Set(), false, { step });
+    await t.s.startLoading(null, hooks);
+    t.setInstances.mockClear();
+    t.s.stepFrame(1500, true);
+    expect(step).toHaveBeenCalledWith(0.5, true);
+    expect(t.setInstances.mock.calls.map(([id]) => id)).toEqual(['a06-finish-tower']);
+    releaseTelemetry();
+  });
+
   // A frozen scene's clock stands still: a fade started at that time never
   // got past 0, and a model streamed in after the first frame stayed
   // invisible in every frozen frame, its shadow drawn (the lab's course 61

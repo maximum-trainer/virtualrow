@@ -3,7 +3,6 @@ import {
   RELIEF_BUDGET,
   RELIEF_MODELS,
   RELIEF_WATER_CLEAR_M,
-  heightAt,
   horizonProfile,
   planHorizonRelief,
   reliefClearanceMargin,
@@ -34,15 +33,6 @@ const grid = (f: (x: number, z: number) => number, spacing = 50): ElevationGrid 
 const COURSE: ScenePoint[] = [[0, 2000], [0, -2000]];
 /** A 200 m ridge running north-south along x = 1000. */
 const ridge = (x: number) => 200 * Math.exp(-(((x - 1000) / 150) ** 2));
-
-describe('heightAt (#763 FR1)', () => {
-  it('interpolates between grid points and is NaN off the grid', () => {
-    const g = grid((x) => x / 10);
-    expect(heightAt(g, 25, 0)).toBeCloseTo(2.5, 5);
-    expect(heightAt(g, -1234, 777)).toBeCloseTo(-123.4, 3);
-    expect(heightAt(g, 5000, 0)).toBeNaN();
-  });
-});
 
 describe('horizonProfile (#763 FR1)', () => {
   it('gives 72 bearings and finds the ridge east at its elevation angle', () => {

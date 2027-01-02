@@ -235,7 +235,8 @@ export const slimOverpassElements = (elements: readonly OverpassElement[]): Over
     if (element.id !== undefined) slim.id = element.id;
     if (element.lat !== undefined) slim.lat = round(element.lat);
     if (element.lon !== undefined) slim.lon = round(element.lon);
-    if (element.bounds) {
+    // A way's box is its own points' box: only what comes without points keeps one.
+    if (element.bounds && !element.geometry?.length) {
       slim.bounds = {
         minlat: round(element.bounds.minlat),
         minlon: round(element.bounds.minlon),

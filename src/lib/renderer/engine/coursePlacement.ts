@@ -54,6 +54,8 @@ import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
 import type { CourseRamps } from './courseRamps';
 import { authoredSpansOf, coveredBySpan, isGenericSpan } from '../../scenery/spanCover';
 import { clearBuildingsUnderLandmarks, type LandmarkFootprint } from '../../scenery/landmarkClear';
+import type { StretchCourse, StretchRun } from '../../scenery/seenStretches';
+import { createSeenStretchFilter, type SeenStretchFilter } from './seenStretchFilter';
 
 /** The kit's course models: every scene registers them, whether a route places one or not. */
 export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
@@ -143,13 +145,20 @@ export interface CoursePlacementInput {
    * instead of being dropped.
    */
   bankAshore?: boolean;
+  /**
+   * `seen-stretches` — a building with the stretches it is seen from is drawn
+   * only while the boat is on one of them or next to one (`seenStretchFilter.ts`).
+   */
+  seenStretches?: boolean;
 }
 
 export interface CoursePlacement {
   /** Every placed model's instance matrices, course furniture and route GLBs merged. */
   sceneryInstanceMats: Map<string, Mat4[]>;
-  /** A model's instances as the kit-mesh pass draws them (tints, silhouette haze). */
+  /** A model's instances as the kit-mesh pass draws them (tints, silhouette haze), less the buildings not seen from the boat's stretch. */
   sceneryInstancesFor: (id: string) => SceneryInstance[];
+  /** `seen-stretches` — what the boat's stretch sees, for the streaming to follow; null when off or nothing has stretches. */
+  seenStretches: SeenStretchFilter | null;
   /** The lowest bridge deck over a point, for the camera (#724). */
   ceilingAt: (x: number, z: number) => number;
   rejectedOnWater: number;
@@ -251,6 +260,45 @@ export const composeCourseExtras = (
   return { composed, composedFurniture, crossings: routeCrossings };
 };
 
+/** What a d-osm building's instances carry for the mesh pass, by matrix (#942, #1194 FR3/FR5, `regional-buildings`). */
+interface OsmBuildingPaints {
+  materialCodes: ReadonlyMap<Mat4, number>;
+  regionPaints: ReadonlyMap<Mat4, readonly [number, number]>;
+  osmColourTints: ReadonlyMap<Mat4, readonly [number, number, number, number]>;
+}
+
+/**
+ * #942 — d-osm kit buildings carry a per-instance multiplicative tint so
+ * neighbouring instances of one kit entry don't all share a GLB's authored
+ * colour, keyed off the footprint centre (NFR3-stable); a tagged
+ * `building:colour` wins. Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
+ */
+const osmBuildingInstances = (mats: readonly Mat4[], { materialCodes, regionPaints, osmColourTints }: OsmBuildingPaints): SceneryInstance[] =>
+  mats.map((model) => {
+    const code = materialCodes.get(model) ?? 0;
+    const region = regionPaints.get(model);
+    const paint = code || region ? { paint: [0, region?.[0] ?? 0, region?.[1] ?? 0, code] as const } : {};
+    const tagged = osmColourTints.get(model);
+    if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const, ...paint };
+    const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
+    return { model, tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const, ...paint };
+  });
+
+/**
+ * `seen-stretches` — the instances as drawn, less the buildings the boat's
+ * stretch does not see, and the filter the streaming follows; the styled
+ * instances unfiltered without a course of stretches or any building with them.
+ */
+const seenStretchView = (
+  course: StretchCourse | undefined,
+  seenRuns: ReadonlyMap<Mat4, readonly StretchRun[]>,
+  mats: ReadonlyMap<string, readonly Mat4[]>,
+  styled: (id: string) => SceneryInstance[],
+): Pick<CoursePlacement, 'sceneryInstancesFor' | 'seenStretches'> => {
+  const seenStretches = course && seenRuns.size > 0 ? createSeenStretchFilter(course, seenRuns, mats) : null;
+  return { seenStretches, sceneryInstancesFor: seenStretches ? (id) => seenStretches.filter(id, styled(id)) : styled };
+};
+
 export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const {
     opts,
@@ -306,6 +354,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const materialCodes = new Map<Mat4, number>();
   // `regional-buildings` — each house's packed roof and wall colours (paint.y, paint.z).
   const regionPaints = new Map<Mat4, readonly [number, number]>();
+  // `seen-stretches` — each building instance's stretches of the course, by its matrix.
+  const seenRuns = new Map<Mat4, readonly StretchRun[]>();
   const ASSET_SCALE = 0.001;
   // `landmark-clear` — the venue models (tier R) placed on the bank, by footprint.
   const landmarks: LandmarkFootprint[] = [];
@@ -514,6 +564,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
       if (inst.materialCode) materialCodes.set(trs, inst.materialCode);
       if (inst.regionPaint) regionPaints.set(trs, inst.regionPaint);
+      if (inst.seen) seenRuns.set(trs, inst.seen);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -570,7 +621,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
    * #725 FR9 — a distant silhouette is drawn in the sky's colour, darker by
    * its row's strength, instead of hazed away (`haze` < 0 in the mesh pass).
    */
-  const sceneryInstancesFor = (id: string): SceneryInstance[] => {
+  const styledInstancesFor = (id: string): SceneryInstance[] => {
     const mats = sceneryInstanceMats.get(id) ?? [];
     // #1194 FR5 — a masonry or concrete kit bridge wears its atlas tile;
     // `kit-textured` clads the authored buildings the same way.
@@ -585,33 +636,16 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     if (look) return mats.map((model) => ({ model, ...clad }));
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
-    // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
-    // neighbouring instances of one kit entry don't all share a GLB's
-    // authored colour. Keyed off the instance's footprint centre so the
-    // same building wears the same colour on every ride (NFR3-stable).
-    // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
     // `terrain-cliffs` — the shader's rock surface (`rockSurface.ts`).
     if (CLIFF_ROCK_MODELS.has(id)) return mats.map((model) => ({ model, paint: [0, 0, 0, ROCK_PAINT] as const }));
-    if (id.startsWith('d-osm-')) {
-      return mats.map((model) => {
-        const code = materialCodes.get(model) ?? 0;
-        const region = regionPaints.get(model);
-        const paint = code || region ? { paint: [0, region?.[0] ?? 0, region?.[1] ?? 0, code] as const } : {};
-        const tagged = osmColourTints.get(model);
-        if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const, ...paint };
-        const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
-        return {
-          model,
-          tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const,
-          ...paint,
-        };
-      });
-    }
+    if (id.startsWith('d-osm-')) return osmBuildingInstances(mats, { materialCodes, regionPaints, osmColourTints });
     return mats;
   };
   const sceneryInstanceMats = mergeSceneryInstances([
     courseFurnitureInstanceMats,
     input.landmarkClear === true ? clearBuildingsUnderLandmarks(routeGlbInstanceMats, landmarks).kept : routeGlbInstanceMats,
   ]);
-  return { sceneryInstanceMats, sceneryInstancesFor, ceilingAt, rejectedOnWater };
+  const stretchCourse = input.seenStretches === true && isSceneryRoute(opts.route) ? opts.route.seenStretches : undefined;
+  const seen = seenStretchView(stretchCourse, seenRuns, sceneryInstanceMats, styledInstancesFor);
+  return { sceneryInstanceMats, ...seen, ceilingAt, rejectedOnWater };
 };

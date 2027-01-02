@@ -16,6 +16,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { afterFirstPaint } from '$lib/ui/afterFirstPaint';
+  import { landscapeWithBuildings } from '$lib/adapters/courseBuildings';
   import { landscapeForParkland } from '$lib/scenery/parkland';
   import { routeForFlatHorizon } from '$lib/scenery/flatHorizon';
   import { readGraphicsFeatures } from '$lib/adapters/graphicsFeatureSource';
@@ -351,7 +352,7 @@
   // map's parks and cemeteries (landscapeForParkland).
   const sceneLandscape = $derived(
     landscapeForParkland(
-      sceneLandscapeRaw,
+      landscapeWithBuildings(sceneLandscapeRaw, readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags['seen-buildings'], resolvedTier),
       readGraphicsFeatures(typeof window === 'undefined' ? undefined : window, resolvedTier).flags.parkland,
     ),
   );
@@ -414,6 +415,7 @@
     // Served only from the card treeline's folder.
     treelineVariants: graphicsFlags()['treeline-variants'] && graphicsFlags()['treeline-cards'],
     townscapeVariants: graphicsFlags()['townscape-variants'],
+    seenBuildings: graphicsFlags()['seen-buildings'],
     shoreFillEdge: graphicsFlags()['shore-fill-edge'],
     terrainHeightmap: graphicsFlags()['terrain-heightmap'],
     terrainCliffs: graphicsFlags()['terrain-cliffs'],

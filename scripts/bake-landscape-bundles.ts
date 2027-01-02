@@ -16,12 +16,19 @@
 //     --fresh-days 90         how recent a refresh leaves a course out
 //     --force                 re-bake every course regardless, in catalogue order
 //     --report FILE           write the per-course report as JSON
+//     --budget-kb 2000        pack into this much instead of the course's budget,
+//                             to see in the graphics lab what the budget costs
 //     --osm-source SOURCE     geofabrik (default): answer the Overpass queries
 //                             from Geofabrik extracts cut with osmium, and ask
 //                             a live Overpass server only for what that cannot
 //                             answer. overpass: live servers only, as before.
 //     --osm-cache DIR         where the Geofabrik downloads and extracts go
 //                             (default .osm-cache)
+//     --terrain DIR           where the courses' 30 m terrain files
+//                             (<id>.terrain.json) are read from for the
+//                             buildings' sight sweep (default: --existing,
+//                             then --out); without one for the line, the
+//                             bundle's own elevation grid stands in
 //     --course-files DIR      #1713 FR4: bake the course files in DIR instead of
 //                             mirror ids, each `built-<courseKey>.json` as
 //                             scripts/user-bundles.mjs writes them; the file
@@ -65,6 +72,8 @@ import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landsc
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
 import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack';
+import { courseBuildingsWithin } from './courseBuildingsPack';
+import { drawnBuildingIds, sightGround } from './bundleBuildings';
 import { bundleLineProblem } from './landscapeBundleGuard';
 import {
   LANDSCAPE_BUNDLE_MAX_AGE_DAYS,
@@ -84,6 +93,8 @@ import {
   type OverpassElement,
 } from '../src/lib/adapters/routeEnrichmentService';
 import type { Coordinate } from '../src/lib/types/index';
+import type { ElevationGrid } from '../src/lib/adapters/landscapeService';
+import { parseTerrainGrid, terrainElevation } from '../src/lib/adapters/terrainGrid';
 import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
 import { LocalOsmError, LocalOsmSource, courseBounds, courseGatePoints } from './osmLocal/localOsmSource';
@@ -110,10 +121,12 @@ const elevationFallbackDir = option('elevation-fallback') ?? existingDir;
 const freshDays = Number(option('fresh-days') ?? String(REFRESH_FRESH_DAYS));
 const force = flag('force');
 const reportPath = option('report');
+const budgetKb = option('budget-kb');
 const osmSource = option('osm-source') ?? 'geofabrik';
 if (osmSource !== 'geofabrik' && osmSource !== 'overpass') throw new Error(`bad --osm-source ${osmSource}`);
 const osmCacheDir = option('osm-cache') ?? join(ROOT, '.osm-cache');
 const courseFilesDir = option('course-files');
+const terrainDirs = [option('terrain') ?? existingDir, outDir].filter((dir): dir is string => dir !== undefined);
 
 /** #1713 FR4 — the built-course files to bake, by courseId (the file name). */
 const courseFiles = (): Map<string, string> => {
@@ -327,6 +340,9 @@ interface CourseReport {
   /** Courses over 20 km: how many 5 km chunks, and the largest one gzipped. */
   chunks?: number;
   chunkGzBytes?: number;
+  /** Buildings the scene draws, and those left out because nothing of them shows from the course. */
+  footprints?: number;
+  unseenBuildings?: number;
   waterway?: boolean;
   landscape?: { elevation: string; landCover: number; built: number } | null;
   elevation?: boolean;
@@ -356,6 +372,19 @@ function readPublished(dir: string | undefined, courseId: string): LandscapeBund
     return null;
   }
 }
+
+/** `seen-buildings` — the course's terrain file in the scene of `line`; null without one, or with one baked for another line. */
+const terrainGridFor = (courseId: string, line: readonly Coordinate[]): ElevationGrid | null => {
+  const path = terrainDirs.map((dir) => join(dir, `${courseId}.terrain.json`)).find((candidate) => existsSync(candidate));
+  const origin = line[0];
+  if (!path || !origin) return null;
+  try {
+    const file = parseTerrainGrid(JSON.parse(readFileSync(path, 'utf8')), courseId);
+    return file ? terrainElevation(file, origin, line) : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Import the course the way the app does, and keep what the waterway walk was asked and answered. */
 const importLine = async (courseId: string, courseRaw: string) => {
@@ -412,7 +441,7 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
     // An empty layer is usually an Overpass refusal, not the map: try once more,
     // keeping what the first try got (the cache resumes it).
     // #1233 — a built form counts once the record keeps it (both queries answered).
-    if ((summary.landCover > 0 && summary.built > 0 && record?.built !== undefined) || attempt === 2) return { record: record ?? null, summary };
+    if ((summary.landCover > 0 && summary.built > 0 && record?.built !== undefined) || attempt === 2) return { record: record ?? null, summary, grid: landscape.elevation.data };
     if (record) {
       if (!(summary.landCover > 0)) delete record.landCover;
       if (!(summary.built > 0)) delete record.built;
@@ -420,7 +449,7 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
     }
     await pause(30_000);
   }
-  return { record: null, summary: null };
+  return { record: null, summary: null, grid: null };
 };
 
 const shaOf = (courseRaw: string): string => createHash('sha256').update(courseRaw).digest('hex').slice(0, 16);
@@ -492,12 +521,20 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
     elevation,
     landscape: landscape.record ? slimLandscapeRecord(serializeLandscapeRecord(landscape.record)) : null,
   };
-  const packed = packBundle(baked, line.coordinates, { budget: landscapeBundleBudgetGzBytes(courseId) });
+  // The coverage report goes into the file after the packing: its room is kept.
+  const wholeCoverage = landmarkCoverage(line.coordinates, scenery, anchorsForCourse(placementsRegistry, courseId));
+  const budget = (budgetKb ? Number(budgetKb) * 1024 : landscapeBundleBudgetGzBytes(courseId)) - gzBytes(JSON.stringify(wholeCoverage));
+  // The buildings' raised scene stands on the 30 m terrain where there is one: the bundle's grid can be all empty.
+  const grid = sightGround(terrainGridFor(courseId, line.coordinates), landscape.grid);
+  const packed = packBundle(baked, line.coordinates, { budget, grid });
   // #1744: never publish a line over land, or one the app would not row.
   const problem = await bundleLineProblem(courseRaw, packed.head);
   if (problem) throw new Error(`refused: ${problem}; the published bundle stays`);
   // #1194 FR1 — graded against what the packed bundle kept (a trimmed building is missing).
   const drawnIds = new Set([packed.head, ...packed.chunks].flatMap((doc) => doc.scenery.map((e) => `${e.type}/${e.id ?? '?'}`)));
+  // A building is drawn from its footprint too, where its raw copy was the one left out.
+  const footprints = packed.head.landscape?.built?.footprints ?? [];
+  if (line.coordinates[0]) for (const id of drawnBuildingIds(scenery, footprints, line.coordinates[0])) drawnIds.add(id);
   const coverage = landmarkCoverage(line.coordinates, scenery, anchorsForCourse(placementsRegistry, courseId), drawnIds);
   console.log(`    coverage: ${Object.entries(coverage.counts).map(([q, n]) => `${n} ${q}`).join(', ')}`);
   const bundle: LandscapeBundleV1 = { ...packed.head, coverage };
@@ -505,6 +542,14 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
   const text = serializeBundleFile(bundle);
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, `${courseId}.json`), text);
+  // `seen-buildings`: every building seen from the course, in a file of their own.
+  if (line.coordinates[0] && packed.seen.length > 0) {
+    const { coordinatesKey: key, bakedAt } = baked;
+    const seen = courseBuildingsWithin(packed.seen, { courseId, coordinatesKey: key, bakedAt, sourceSha, origin: line.coordinates[0], courseM: packed.courseM });
+    const own = serializeBundleFile(seen.file);
+    writeFileSync(join(outDir, `${courseId}.buildings.json`), own);
+    console.log(`    ${seen.file.kind.length} buildings seen, ${Math.round(gzBytes(own) / 1024)} kB gzipped${seen.trimmed > 0 ? `, ${seen.trimmed} more over the budget` : ''}`);
+  }
   // A course over 20 km: its scenery in 5 km chunks beside the bundle.
   for (const chunk of packed.chunks) {
     writeFileSync(join(outDir, `${courseId}.c${chunk.index}.json`), serializeBundleFile(chunk));
@@ -524,6 +569,8 @@ const bakeCourse = async (courseId: string, prefetched?: string): Promise<Course
     ),
     ...(packed.chunks.length > 0 ? { chunks: packed.chunks.length, chunkGzBytes: Math.max(...packed.chunks.map((c) => gzBytes(serializeBundleFile(c)))) } : {}),
     trimmedBuildings: trimmed,
+    footprints: footprints.length,
+    unseenBuildings: packed.unseen,
     waterway: line.waterway !== null,
     landscape: landscape.summary,
     elevation: elevation.length === line.coordinates.length,

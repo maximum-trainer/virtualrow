@@ -117,6 +117,11 @@ export async function serveGfxRoute(page: Page, id: string): Promise<void> {
         : (await publishedLandscapeFile(`${id}.terrain.json`)) ?? (fs.existsSync(recorded) ? fs.readFileSync(recorded, 'utf8') : null);
       return terrain === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: terrain });
     });
+    // The buildings seen from the course (`seen-buildings`).
+    await page.route(`**/landscape/v1/${id}.buildings.json`, async (route) => {
+      const buildings = await publishedLandscapeFile(`${id}.buildings.json`);
+      return buildings === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: buildings });
+    });
     // A course longer than the chunking length keeps its scenery in chunks
     // (<id>.c<n>.json): without them the lab rode it bare.
     await page.route(new RegExp(`/landscape/v1/${id}\\.c\\d+\\.json$`), async (route) => {

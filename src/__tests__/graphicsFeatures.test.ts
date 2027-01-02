@@ -182,6 +182,12 @@ describe('the flag declaration', () => {
     expect(new Set(GRAPHICS_FEATURE_IDS).size).toBe(GRAPHICS_FEATURE_IDS.length);
   });
 
+  it('keeps seen-stretches an experiment from high up, beside the seen-buildings it needs', () => {
+    expect(GRAPHICS_FEATURES['seen-stretches']).toMatchObject({ status: 'experimental', minTier: 'high' });
+    expect(GRAPHICS_FEATURES['seen-stretches'].summary).toContain('seen-buildings');
+    expect(GRAPHICS_FEATURE_IDS.indexOf('seen-stretches')).toBe(GRAPHICS_FEATURE_IDS.indexOf('seen-buildings') + 1);
+  });
+
   it('knows a declared name and nothing inherited', () => {
     expect(isGraphicsFeature('taa')).toBe(true);
     expect(isGraphicsFeature('toString')).toBe(false);

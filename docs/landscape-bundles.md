@@ -34,13 +34,36 @@ One JSON file per course, the rownative course id as its name.
 | `water`, `scenery` | the raw answers to `buildOverpassWaterQuery` and `buildOverpassSceneryQuery`, slimmed: tag keys nothing in `src/` reads are dropped (`BUNDLE_DROPPED_TAG_PREFIXES`) and coordinates are rounded to 6 decimals (~11 cm). `landscapeBundleFidelity.test.ts` proves the slimmed answers build the same scene |
 | `elevation` | Open-Meteo, one value per route coordinate (empty when Open-Meteo failed) |
 | `landscape` | the #762 landscape record (terrain lattice, land cover, built form) as `serializeLandscapeRecord` writes it, or `null` |
-| `trimmed` | `{ buildings }` when the bake left buildings out to fit the budget, farthest from the route first |
+| `trimmed` | `{ buildings }` when the bake left buildings out to fit the budget, the least visible first (below). Buildings nobody can see are not counted here |
 | `chunks` | only on courses over 20 km: `[{ index, fromM, toM }]`, the 5 km stretches whose scenery lives in their own files. The head's `scenery` is then empty |
 
 Budget: 400 kB gzipped per course (test case 6), except where
 `LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES` in `src/lib/adapters/landscapeBundle.ts`
 names a course. Charles 142, central Boston, bakes at about 760 kB with its
 skyline and has 800 kB (maintainer, 12-12).
+
+### Which buildings a bundle holds
+
+The bake works out what a rower sees, so the client does not have to
+(`scripts/bundleBuildings.ts`):
+
+1. **Heights.** A footprint without a mapped height takes the median of the
+   five nearest of its kind and about its size within 200 m. Over 1,301 Hamburg
+   houses whose height is mapped, that was within a storey for 92 % (1.1 m off
+   on average); one fixed height a kind was for 63 % (3.0 m).
+2. **Sight.** From a point every 25 m along the course, 9 m up (the highest
+   ride camera), each bearing's buildings are walked from near to far against
+   the horizon of those in front. Level ground and the landscape's heights are
+   both tried, and the larger view counts. Trees hide nothing. A footprint that
+   never shows more than about 10 x 10 pixels of a 4K frame is left out.
+3. **Budget.** Over it, raw `scenery` buildings more than about 100 m from the
+   water and the course go first: the scene draws the landscape's footprints,
+   and only the shore (`waterfronts.ts`) still reads raw ones. Then the rest in
+   one order: land by its distance, footprints by how far off an ordinary house
+   would look as small.
+
+The coverage report counts a building as drawn when either copy is in the bundle.
+An element with points of its own carries no `bounds`.
 
 ### Courses over 20 km (maintainer, 12-11: "Chunk by 5 km and stream")
 
@@ -100,6 +123,64 @@ It reads only the blocks it needs of the public GeoTIFFs
 most 3 s for it, and keeps the landscape's own 90 m grid when there is none, when it
 is damaged, or when it does not cover the course's line. Imported routes always
 use the 90 m grid.
+
+### The buildings file (`seen-buildings`)
+
+`<id>.buildings.json` holds every building seen from the course, with what the
+map says of it (kind, height, roof shape, levels, colour and material, walls,
+year, protection, use, name) and what the bake worked out (guessed height,
+largest view in square degrees, distance and bearing of the shore). Columns of
+small numbers instead of one object each (`src/lib/adapters/courseBuildings.ts`):
+
+| Course | In the bundle | In the buildings file |
+| --- | --- | --- |
+| 124 Hamburg | 1,281 footprints | 7,005 in 157 kB gzipped |
+| 22 London | part of 400 kB | 10,673 in 170 kB gzipped |
+
+Its budget is 200 kB gzipped; over it the least visible go first. It has its own
+`schemaVersion`, and the bundle does not change: an older client never asks for
+it, and a client without it draws the bundle's footprints. It counts only for
+the line it was seen from (`coordinatesKey`). With it the scene sets none of the
+region's invented town buildings. Each tier has a smallest view
+(`SEEN_MIN_DEG2`): ultra draws them all.
+
+What is seen is measured twice: with every building on level land, as the
+plain scene draws it, and with each standing on the ground under it; a building
+counts as seen in either. The raised scene's ground is the course's terrain
+file (`<id>.terrain.json` above, the grid `terrain-heightmap` draws), read from
+`--terrain DIR` (default: `--existing`, then `--out`), when there is one for
+the line. Without it the bundle's own 90 m elevation grid stands in; that can
+be all empty (courses 124 and 14), and then only the level scene counts
+(`sightGround` in `scripts/bundleBuildings.ts`). The publish job bakes the
+terrain files after the bundles, so a new course gets the terrain's ground from
+its next bake. The file's format is the same either way.
+
+#### Where each building is seen from (`seen-stretches`)
+
+The optional `stretches` column says from which stretches of the course each
+building is seen. A stretch is 100 m of course distance from the start
+(`stretchM`); `courseM` is the course's length as the bake measured it, so the
+boat's progress times `courseM` is its course distance. The bake looks every
+25 m along the line, from eyes 9 m and 15 m up (the highest ride camera and the
+game's high camera), each on the line and 30 m to either side, over the level
+land and the raised one; a stretch counts when any of those looks sees
+`SIGHT_MIN_DEG2` of the building. Per building `runs` is how many runs of
+stretches it has, then each run has a `first` (its first stretch, counted from
+the end of the building's run before, from 0 for its first) and a `length`:
+
+```json
+"stretches": { "stretchM": 100, "courseM": 6153, "runs": [2, 0, 1], "first": [3, 4, 40], "length": [2, 1, 6] }
+```
+
+reads as the first building seen from stretches 3-4 and 9, the second with
+nothing said (drawn everywhere), the third from 40-45. Hamburg's 7,005
+buildings take 19 kB more gzipped (158 to 177 kB), and about 1,900 of them are
+drawn from a stretch on average instead of all 7,005. The column is optional within
+schema 1: an older client ignores it, and a file without it draws every
+building everywhere. With the flag on, the scene draws a building only while
+the boat is in one of its stretches or the stretch next to one (on a looped
+course the last stretch is next to the first), so it comes in at least a
+stretch before the first place it can be seen from.
 
 ### When the client uses a bundle
 

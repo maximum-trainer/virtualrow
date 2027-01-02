@@ -41,6 +41,12 @@ describe('footprintToSpec (#765 FR1)', () => {
     expect(footprintToSpec(shed(100, 0, 0.5))).toBeNull();
     expect(footprintToSpec({ kind: 'house', points: [[0, 0], [1, 1]] })).toBeNull();
   });
+
+  it('keeps the stretches a building is seen from on its spec (seen-stretches), and none without', () => {
+    const seenStretches = [[3, 2], [9, 1]] as const;
+    expect(footprintToSpec({ ...shed(100, 0, 5, 20), seenStretches })!.spec.seen).toEqual(seenStretches);
+    expect(footprintToSpec(shed(100, 0, 5, 20))!.spec).not.toHaveProperty('seen');
+  });
 });
 
 describe('planBuiltForm (#765)', () => {

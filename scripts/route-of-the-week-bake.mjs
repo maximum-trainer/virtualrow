@@ -36,7 +36,7 @@ export function keepComplete(outDir, existingDir) {
   if (!existsSync(outDir) || !existsSync(existingDir)) return [];
   const dropped = [];
   for (const name of readdirSync(outDir)) {
-    if (!name.endsWith('.json') || name === 'index.json' || isChunk(name) || name.endsWith('.terrain.json')) continue;
+    if (!name.endsWith('.json') || name === 'index.json' || isChunk(name) || name.endsWith('.terrain.json') || name.endsWith('.buildings.json')) continue;
     const publishedPath = join(existingDir, name);
     if (!existsSync(publishedPath)) continue;
     let fresh;

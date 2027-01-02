@@ -14,7 +14,8 @@ import type { BuildingProfile, BuildingSpec } from './buildingKit';
 import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, LandmarkKind, PlaceKind, ScenePoint } from '../types/landscape';
 import { LANDSCAPE_REACH_M } from '../scene/landscapeReach';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
-import { heightAt, landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
+import { landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
+import { heightAt } from '../utils/elevationGrid';
 import { nearestOnCourse, signedArea, stripsOnFacingEdges } from './treelinePlan';
 
 /** FR1 — the near band: every real footprint. */
@@ -101,8 +102,8 @@ export const LANDMARK_KIT_MODELS: Partial<Record<LandmarkKind, { id: string; top
   mast: { id: 'g14-radio-mast', top: 84, defaultHeight: 80 },
 };
 
-/** FR1 — a building's height when OSM gives neither `height` nor levels. */
-const DEFAULT_HEIGHT_M: Record<string, number> = {
+/** FR1 — a building's height when OSM gives neither `height` nor levels. The bake keeps a copy (`scripts/footprintHeight.ts`). */
+export const DEFAULT_HEIGHT_M: Readonly<Record<string, number>> = {
   house: 6,
   detached: 6,
   semidetached_house: 6,
@@ -121,6 +122,8 @@ const DEFAULT_HEIGHT_M: Record<string, number> = {
   shed: 3,
 };
 const FALLBACK_HEIGHT_M = 6;
+/** The height a footprint is drawn with: the map's, or its kind's. */
+export const footprintHeightM = (fp: BuiltFootprint): number => fp.heightM ?? DEFAULT_HEIGHT_M[fp.kind] ?? FALLBACK_HEIGHT_M;
 
 export interface SkylineInstance {
   x: number;
@@ -213,8 +216,9 @@ export const footprintToSpec = (fp: BuiltFootprint): { spec: BuildingSpec; areaM
       z: (minZ + maxZ) / 2,
       halfWidth: (maxX - minX) / 2,
       halfDepth: (maxZ - minZ) / 2,
-      height: fp.heightM ?? DEFAULT_HEIGHT_M[fp.kind] ?? FALLBACK_HEIGHT_M,
+      height: footprintHeightM(fp),
       profile: profileFor(fp.kind),
+      ...(fp.seenStretches ? { seen: fp.seenStretches } : {}),
     },
     areaM2,
   };
