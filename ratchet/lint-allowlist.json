@@ -72,6 +72,7 @@
     "src/lib/domain/rowReading.ts",
     "src/lib/domain/units.ts",
     "src/lib/domain/waterState.ts",
+    "src/lib/entry/crashBoot.ts",
     "src/lib/renderer/engine/assetStreaming.ts",
     "src/lib/renderer/engine/attach.ts",
     "src/lib/renderer/engine/boatRoll.ts",
@@ -179,7 +180,6 @@
     "src/lib/ui/useConditions.svelte.ts",
     "src/lib/ui/useRowerAppearance.svelte.ts",
     "src/lib/utils/courseCorners.ts",
-    "src/lib/utils/crashBoot.ts",
     "src/lib/utils/crashRedactor.ts",
     "src/lib/utils/glbBounds.ts",
     "src/lib/utils/gpuUtils.ts",
@@ -278,7 +278,6 @@
     "src/lib/ui/rideSession.svelte.ts",
     "src/lib/ui/routesStore.svelte.ts",
     "src/lib/ui/useRowerAppearance.svelte.ts",
-    "src/lib/utils/crashBoot.ts",
     "src/lib/utils/pkce.ts"
   ]
 }
