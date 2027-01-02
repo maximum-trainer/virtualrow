@@ -2,14 +2,14 @@
 // Signed-in rowers only (maintainer 12-12): every handler takes the caller's
 // internal user id, resolved by the Worker from the intervals.icu bearer.
 
-import { MAX_HEAD_ENTRIES, MAX_LANES, RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
+import { MAX_HEAD_ENTRIES, MAX_LANES, RACE_DEFAULT_METRES } from '@virtualrow/domain/race';
 
 export { MAX_HEAD_ENTRIES };
 import {
   HANDICAP_TABLE_VERSION,
   isMastersCategory,
   isScullClass,
-} from '../../../../src/lib/domain/mastersHandicap';
+} from '@virtualrow/domain/mastersHandicap';
 import { parseAppearance, type PresenceAppearance } from '../presence/wireFormat';
 
 /** As stored: a time trial is a 'head' row with trial = 1 (#1433). */

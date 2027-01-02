@@ -75,6 +75,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       browser: ${{ steps.diff.outputs.browser }}
+      oses: ${{ steps.diff.outputs.oses }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,6 +87,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci-changes.mjs "$BASE" "$HEAD"
 
   # #1764 FR0.2: what `preflight` did in one serial job (lint, build, unit
@@ -190,6 +192,10 @@ jobs:
     # process-environment bugs that only show up on Windows. It keeps its
     # own build on each OS (#1764), so the build itself is still exercised
     # on Windows and macOS.
+    #
+    # #1764 D5-a (decided 2027-01-02): a pull request runs it on Linux only;
+    # pushes to dev/main (and manual runs) keep all three OSes. The list comes
+    # from `changes` (scripts/ci-changes.mjs browserOses).
     name: Scaffold smoke (SvelteKit boots at base path, ${{ matrix.os }})
     needs: changes
     if: ${{ needs.changes.outputs.browser == 'true' }}
@@ -197,7 +203,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.oses) }}
     env:
       CI: true
     steps:
@@ -241,6 +247,9 @@ jobs:
     #
     # #1764 FR0.3: the app is built once by `build` and served here with
     # E2E_PREBUILT=1, instead of every cell building it again.
+    #
+    # #1764 D5-a (decided 2027-01-02): Linux only on a pull request, all three
+    # OSes on a push to dev/main, so Windows/macOS bugs are caught after merge.
     name: e2e shards ${{ matrix.shard }}/2 (${{ matrix.os }}, SwiftShader)
     needs: [changes, build]
     if: ${{ needs.changes.outputs.browser == 'true' }}
@@ -248,7 +257,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.oses) }}
         shard: [1, 2]
     env:
       CI: true

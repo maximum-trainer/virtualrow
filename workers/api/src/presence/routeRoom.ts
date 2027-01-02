@@ -25,7 +25,7 @@ import {
   type RoomOutput,
   type RoomFrame,
   type RoomPeer,
-} from '../../../../src/lib/domain/presenceRoom';
+} from '@virtualrow/domain/presenceRoom';
 
 export { MAX_ROUTE_ROOM_SIZE };
 

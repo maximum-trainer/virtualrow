@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RaceRoom, parseClientMessage } from '../src/race/raceRoom';
 import { HOST_AWAY_MS, START_LEAD_MS } from '../src/race/raceSession';
-import { GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '../../../src/lib/domain/race';
+import { GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '@virtualrow/domain/race';
 import { migratedDb } from './helpers/sqliteD1';
 import type { DatabaseSync } from 'node:sqlite';
 
