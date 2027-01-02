@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "writtenAt": "2027-01-01T07:16:36.853Z",
+ "writtenAt": "2027-01-02T04:31:35.467Z",
  "catalogue": 162,
  "courses": {
   "1": {
@@ -394,16 +394,17 @@
    "terrain": true
   },
   "51": {
-   "bakedAt": "2026-12-15T07:22:49.741Z",
+   "bakedAt": "2027-01-02T04:28:11.087Z",
    "sourceSha": "ab46e6a4ee693915",
-   "bytes": 2668483,
-   "gzBytes": 515170,
+   "bytes": 1662447,
+   "gzBytes": 282950,
    "waterway": false,
    "landscape": true,
    "elevation": true,
    "terrain": true,
    "trimmed": {
-    "buildings": 805
+    "buildings": 0,
+    "scenery": 219
    }
   },
   "53": {
@@ -455,16 +456,17 @@
    "terrain": true
   },
   "61": {
-   "bakedAt": "2026-12-14T16:24:05.326Z",
+   "bakedAt": "2027-01-02T04:26:11.937Z",
    "sourceSha": "7ef82cf6ecbd15dd",
-   "bytes": 2402554,
-   "gzBytes": 404797,
-   "waterway": false,
+   "bytes": 2254362,
+   "gzBytes": 402836,
+   "waterway": true,
    "landscape": true,
    "elevation": true,
    "terrain": true,
    "trimmed": {
-    "buildings": 2581
+    "buildings": 1250,
+    "scenery": 808
    }
   },
   "66": {
@@ -652,16 +654,17 @@
    "terrain": true
   },
   "97": {
-   "bakedAt": "2026-12-15T09:04:55.850Z",
+   "bakedAt": "2027-01-02T04:30:30.162Z",
    "sourceSha": "f6fbbea0ba81ce96",
-   "bytes": 2340789,
-   "gzBytes": 410174,
+   "bytes": 2120259,
+   "gzBytes": 392423,
    "waterway": true,
    "landscape": true,
    "elevation": true,
-   "terrain": false,
+   "terrain": true,
    "trimmed": {
-    "buildings": 2379
+    "buildings": 1584,
+    "scenery": 864
    }
   },
   "99": {
@@ -672,7 +675,7 @@
    "waterway": false,
    "landscape": true,
    "elevation": true,
-   "terrain": false
+   "terrain": true
   },
   "102": {
    "bakedAt": "2026-12-14T17:16:36.184Z",
@@ -1594,16 +1597,17 @@
    "terrain": true
   },
   "262": {
-   "bakedAt": "2026-12-15T03:31:13.614Z",
+   "bakedAt": "2027-01-02T04:27:12.324Z",
    "sourceSha": "e8696586089c39cd",
-   "bytes": 6226164,
-   "gzBytes": 1094842,
+   "bytes": 2252518,
+   "gzBytes": 409328,
    "waterway": true,
    "landscape": true,
    "elevation": true,
    "terrain": true,
    "trimmed": {
-    "buildings": 14320
+    "buildings": 13579,
+    "scenery": 6852
    }
   },
   "263": {
