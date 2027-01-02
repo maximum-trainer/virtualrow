@@ -71,12 +71,12 @@ const turfed = (sx: number, sz: number, land: number): readonly [number, number]
   return own > most ? [(sx * most) / own, (sz * most) / own] : [sx, sz];
 };
 
-export const fineSquares = (field: Field, fine: FineCells, slopes: (vertex: number) => readonly [number, number]): FineSquares => {
-  const { cell, cols, heights, tolerance } = field;
-  const { cells, per, offset, bare, far } = fine;
+/** The height and shading slope at every step of each fine cell, by the cell's place in `nthOf`. */
+const sampleCells = (field: Field, fine: FineCells, slopes: (vertex: number) => readonly [number, number], nthOf: ReadonlyMap<number, number>): { y: Float32Array; slopeX: Float32Array; slopeZ: Float32Array } => {
+  const { cell, cols, heights } = field;
+  const { cells, per, offset, bare } = fine;
   const across = per + 1;
   const size = across * across;
-  const nthOf = new Map([...cells].map((at, nth): [number, number] => [at, nth]));
   const y = new Float32Array(cells.size * size);
   const slopeX = new Float32Array(y.length);
   const slopeZ = new Float32Array(y.length);
@@ -99,6 +99,16 @@ export const fineSquares = (field: Field, fine: FineCells, slopes: (vertex: numb
       slopeZ[v] = sz;
     }
   }
+  return { y, slopeX, slopeZ };
+};
+
+export const fineSquares = (field: Field, fine: FineCells, slopes: (vertex: number) => readonly [number, number]): FineSquares => {
+  const { cols, tolerance } = field;
+  const { cells, per, bare, far } = fine;
+  const across = per + 1;
+  const size = across * across;
+  const nthOf = new Map([...cells].map((at, nth): [number, number] => [at, nth]));
+  const { y, slopeX, slopeZ } = sampleCells(field, fine, slopes, nthOf);
 
   /** Whether the ground in a square is as good as flat, and evenly lit. */
   const plain = (base: number, i: number, j: number, side: number, stray: number, light: number): boolean => {

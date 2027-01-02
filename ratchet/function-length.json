@@ -126,7 +126,7 @@
     "src/lib/renderer/plan/basinFootprint.ts::buildBasinDisc": 74,
     "src/lib/renderer/plan/boatMesh.ts::buildBoatMesh": 125,
     "src/lib/renderer/plan/conditionsLighting.ts::build": 67,
-    "src/lib/renderer/plan/fineCells.ts::fineSquares": 100,
+    "src/lib/renderer/plan/fineCells.ts::fineSquares": 84,
     "src/lib/renderer/plan/gpuGovernor.ts::createGpuGovernor": 275,
     "src/lib/renderer/plan/gpuGovernor.ts::createGpuGovernor/sample": 91,
     "src/lib/renderer/plan/groundPatchGrid.ts::packGroundPatches": 67,
