@@ -138,7 +138,7 @@ import {
   isLightingConditions,
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
-import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
+import { createSceneryLoader, createSceneryStreaming } from './assetStreaming';
 import { otherPuppetFigure, puppetFigureFor } from '../../scene/graphicsFeatures';
 import { coursePlacementFeatures, floatsOnDrawnWater, hullSitFor, postFxFeatures, sceneryLoaderFeatures } from './featureOptions';
 import { framePasses, kitReflects } from './framePasses';
@@ -479,15 +479,16 @@ export const createRideScene = async (
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
   });
-  const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
+  const { loadCrew, boatScullMeshIds, crews } = loader;
+  const boatScullPrimitives = crews.own.near;
   // `puppet-rower` — the build chosen in the picker says who rows; a man and a woman have each other for company.
   const puppet = puppetFigureFor(opts.graphicsFeatures, currentAppearance.figure);
   const builtFor = rowerSceneKey(currentAppearance);
   const playerCrew: 'male' | 'female' = (puppet === 'male' || puppet === 'female' ? puppet : opts.crew) === 'female' ? 'female' : 'male';
-  await measureAttachAsync('crew', () => loadScull(playerCrew, BOAT_SCULL_PREFIX, boatScullPrimitives, true));
+  await measureAttachAsync('crew', () => loadCrew(playerCrew, 'own'));
   // #713 D2a — the fleet rows both crews; the player's is already loaded.
   if (tierCaps.fleetCount > 0 && boatScullPrimitives.length > 0 && (!puppet || otherPuppetFigure(puppet))) {
-    await loadScull(playerCrew === 'male' ? 'female' : 'male', BOAT_SCULL_ALT_PREFIX, boatScullAltPrimitives, false);
+    await loadCrew(playerCrew === 'male' ? 'female' : 'male', 'alt');
   }
   opts.onLoadPhase?.('crew', boatScullPrimitives.length > 0 ? 'done' : 'failed');
 
@@ -872,8 +873,7 @@ export const createRideScene = async (
     basinTurn,
     fleetWater,
     boatPlacement,
-    boatScullPrimitives,
-    boatScullAltPrimitives,
+    crews,
     boatScullMeshIds,
     playerCrew,
     floatOnWater,

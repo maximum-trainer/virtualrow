@@ -55,6 +55,13 @@ const median = (xs: number[]): number => {
   return s[Math.floor(s.length / 2)]!;
 };
 
+/**
+ * One redraw of a cached cascade's scenery, which a stop may fall on (71k at
+ * 250 m). The boats' full models used to hide it: they cast 281k at the median
+ * stop, and 309k at the worst; with `boat-lod` it is 31k and 100k.
+ */
+const SCENERY_REDRAW_TRIANGLES = 75_000;
+
 describe('flat scenery cost along Charles (#727)', () => {
   it('shadow triangles stay near the median and resident meshes do not grow with distance', async () => {
     const demoRoute: WaterRoute = {
@@ -139,7 +146,7 @@ describe('flat scenery cost along Charles (#727)', () => {
     }
     expect(median(shadows)).toBeGreaterThan(0);
     expect(Math.max(...shadows), `shadow triangles every 250 m: ${shadows.join(', ')}`).toBeLessThanOrEqual(
-      1.5 * median(shadows),
+      1.5 * median(shadows) + SCENERY_REDRAW_TRIANGLES,
     );
     // #725 FR7 — denser stations still fit the tier's triangle budget.
     expect(Math.max(...drawn), `triangles every 250 m: ${drawn.join(', ')}`).toBeLessThanOrEqual(

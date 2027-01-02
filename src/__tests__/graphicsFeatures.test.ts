@@ -147,10 +147,15 @@ describe('graphicsFeaturesForTier', () => {
     expect(enabledGraphicsFeatures(graphicsFeaturesForTier('basic')).sort()).toEqual(BASIC_LOOK);
   });
 
-  it('gives low and medium the houses\' grounds and the parked cars too, and nothing else of the overhaul', () => {
-    for (const tier of ['low', 'medium'] as const) {
-      expect(enabledGraphicsFeatures(graphicsFeaturesForTier(tier)).sort()).toEqual([...BASIC_LOOK, 'house-grounds', 'regional-cars'].sort());
-    }
+  const LOW_LOOK = [...BASIC_LOOK, 'house-grounds', 'regional-cars'];
+
+  it('gives low the houses\' grounds and the parked cars too, and nothing else of the overhaul', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('low')).sort()).toEqual([...LOW_LOOK].sort());
+  });
+
+  // Low casts no boat shadows and rows the light crew already: it would only pay more draws.
+  it('gives medium the boats\' lighter models on top of low\'s', () => {
+    expect(enabledGraphicsFeatures(graphicsFeaturesForTier('medium')).sort()).toEqual([...LOW_LOOK, 'boat-lod'].sort());
   });
 
   it('turns every ready feature on at high, extra-high and ultra', () => {
@@ -241,7 +246,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // tier has both.
     // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
     // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
-    expect(ready.length).toBe(112);
+    // boat-lod from medium (owner's decision, 2027-01-02).
+    expect(ready.length).toBe(113);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
     expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);

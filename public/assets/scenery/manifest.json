@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12006032,
+  "totalBytes": 12461480,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -10308,6 +10308,40 @@
         "triangles": 141924
       }
     },
+    "scull-puppet-female-far": {
+      "path": "assets/boat/scull-puppet-female-far.glb",
+      "bytes": 97704,
+      "triangles": 3214,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "scull-puppet-female-shadow": {
+      "path": "assets/boat/scull-puppet-female-shadow.glb",
+      "bytes": 53252,
+      "triangles": 2888,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
     "scull-puppet-female": {
       "path": "assets/boat/scull-puppet-female.glb",
       "bytes": 285804,
@@ -10330,6 +10364,40 @@
         "triangles": 13714
       }
     },
+    "scull-puppet-male-far": {
+      "path": "assets/boat/scull-puppet-male-far.glb",
+      "bytes": 100288,
+      "triangles": 3422,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "scull-puppet-male-shadow": {
+      "path": "assets/boat/scull-puppet-male-shadow.glb",
+      "bytes": 53480,
+      "triangles": 3048,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
     "scull-puppet-male": {
       "path": "assets/boat/scull-puppet-male.glb",
       "bytes": 290736,
@@ -10350,6 +10418,40 @@
         "path": "assets/boat/scull-puppet-male.lod1.glb",
         "bytes": 198340,
         "triangles": 14202
+      }
+    },
+    "scull-puppet-neutral-far": {
+      "path": "assets/boat/scull-puppet-neutral-far.glb",
+      "bytes": 97872,
+      "triangles": 3280,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "scull-puppet-neutral-shadow": {
+      "path": "assets/boat/scull-puppet-neutral-shadow.glb",
+      "bytes": 52852,
+      "triangles": 2902,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0028,
+        "maxX": 0.0028,
+        "minZ": -0.0041,
+        "maxZ": 0.0041,
+        "extentX": 0.0055,
+        "extentZ": 0.0082,
+        "radius": 0.0041,
+        "centreX": 0,
+        "centreZ": 0
       }
     },
     "scull-puppet-neutral": {

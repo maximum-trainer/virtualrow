@@ -14,6 +14,7 @@ import {
   MAX_EXTRA_GHOSTS,
   createScullPoseScratch,
   fleetPrimitiveTint,
+  nearCameraFade,
   poseBones,
   scullInstance,
   writeTint,
@@ -53,6 +54,22 @@ describe('fleetPrimitiveTint', () => {
 
   it('leaves an unpainted primitive (oar) to its authored colours', () => {
     expect(fleetPrimitiveTint({ nodeName: 'Oar_L' }, hull, DEFAULT_CREW_PALETTE, undefined)).toBeUndefined();
+  });
+});
+
+describe('nearCameraFade (#1135)', () => {
+  const camera = { position: new Float32Array([0, 2, 0]), lookAt: new Float32Array([0, 2, -10]) };
+
+  it('fades a hull right in front of the lens, and no other', () => {
+    expect(nearCameraFade(camera, [0, 2, -3], 1)).toBeLessThan(1);
+    expect(nearCameraFade(camera, [0, 2, -3], 0.05)).toBe(0.05);
+    expect(nearCameraFade(camera, [0, 2, 20], 1)).toBe(1);
+    expect(nearCameraFade(camera, [0, 2, -200], 1)).toBe(1);
+    expect(nearCameraFade(camera, [30, 2, -3], 1)).toBe(1);
+  });
+
+  it('leaves the fade alone when the camera looks nowhere', () => {
+    expect(nearCameraFade({ position: camera.position, lookAt: camera.position }, [0, 2, -3], 0.7)).toBe(0.7);
   });
 });
 
@@ -109,7 +126,7 @@ describe('ghost pose scratch wiring (slot 0 vs slots 1..N)', () => {
   const source = readFileSync(path.join(__dirname, '..', 'scullPosing.ts'), 'utf8');
   it('extra ghosts are posed in scratch of their own, one each, not slot 0’s', () => {
     expect(source).toContain('const ghostPoseArgs = scullPoseScratch.ghost;');
-    expect(source).toContain('scullPrimitiveTransform(extra.model, prim, scullPoseScratch.extraGhosts[i]!);');
+    expect(source).toContain('drawGhost(scullPoseScratch.extraGhosts[i]!, extraGhostPlacements[i]!.world,');
   });
 });
 

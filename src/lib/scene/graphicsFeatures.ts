@@ -65,7 +65,8 @@ export interface GraphicsFeatureInfo {
  * laptops they are for keep their frame budget (maintainer, 26 Dec 2026). A
  * feature may start higher (`minTier`), never lower, unless it is the
  * player's own choice of look (`everyTier`) or a named exception
- * (`belowHighFrom`: the streets and paths, and from low the parked cars).
+ * (`belowHighFrom`: the streets and paths, from low the parked cars, and from
+ * medium the boats' lighter models, which only save).
  */
 export const OVERHAUL_MIN_TIER: PerformanceMode = 'high';
 
@@ -718,6 +719,14 @@ const FEATURE_INFO = {
     status: 'ready',
     everyTier: true,
     summary: 'A person or a carved puppet in rowing kit rows a cedar-decked shell: full slide, 98 degrees of oar, hands on the handles, blades that square, bury, lift and feather',
+  },
+  'boat-lod': {
+    // Prague, worst frame: 1,481k to 1,123k triangles on high, 400k to 280k on a medium phone.
+    // Not on low: no boat shadows to save there, and 27 more draws.
+    belowHighFrom: 'medium',
+    phase: 4,
+    status: 'ready',
+    summary: 'Each boat draws the lightest model that looks the same from where the camera is, only where it is in view, and casts its shadow from one made for it (with puppet-rower)',
   },
   'boat-float': {
     phase: 4,

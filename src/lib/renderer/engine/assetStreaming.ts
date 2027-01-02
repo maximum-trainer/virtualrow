@@ -96,6 +96,7 @@ import {
   type StreamLook,
   type CurveDistanceSample,
 } from './sceneryStreamPlan';
+import { createCrews, crewModelFile, crewModelsFor, type CrewModel } from './crewModels';
 import { MAX_EXTRA_GHOSTS, scullInstance, type BoatScullPrimitive } from './scullPosing';
 import { sceneryVisibleFromPose, type StartPose } from './startVisibility';
 import type { Rower3DSceneryReveal, TelemetryHandles } from './telemetry';
@@ -238,6 +239,8 @@ export interface SceneryLoaderDeps {
   kitTextured?: boolean | undefined;
   /** `puppet-rower` — the player's figure (`puppetFigureFor`); the others' too, but for a man's and a woman's mixed field. */
   figure?: FigureId | null | undefined;
+  /** `boat-lod` — load the crews' lighter models and the one that casts their shadow (`crewModels.ts`). */
+  boatLod?: boolean | undefined;
   /** The tier: below high the puppet crews and the coach come from their light models. */
   tier?: string | undefined;
   /** Whether they are carved puppets or people: what their bodies are made of. */
@@ -305,6 +308,55 @@ export const coachGlbFor = (figure: FigureId, tier?: string): string => `coach-l
 export const crewGlbFor = (figure: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
   figure ? `scull-puppet-${otherPuppetFigure(figure) ? crew : figure}${boatRung(tier)}` : `scull-${crew}.glb`;
 
+type ScullNodePart = Awaited<ReturnType<GlbDecoderPool['decodeModel']>>['primitives'][number];
+
+/**
+ * #1187 — one mesh per articulated node, not one per GLB primitive.
+ * glTF splits the scull into a primitive per material (251 of them),
+ * and each was its own draw in the lit pass, in every shadow cascade,
+ * and again for the ghost and the fleet: ~670 lit draws and ~460 shadow
+ * draws a cascade at medium. A node's primitives share its transform,
+ * its picker slot and its visibility, and the colour is per vertex
+ * anyway, so they merge into one mesh with nothing lost (56 nodes).
+ */
+const partsByNode = (primitives: readonly ScullNodePart[]): ScullNodePart[][] => {
+  const byNode = new Map<string, ScullNodePart[]>();
+  for (const part of primitives) {
+    const key = `${part.nodeName ?? ''}|${part.groupName ?? ''}`;
+    const list = byNode.get(key);
+    if (list) list.push(part);
+    else byNode.set(key, [part]);
+  }
+  return [...byNode.values()];
+};
+
+const matrixOf = (source: ArrayLike<number> | undefined): Mat4 => {
+  const m = mat4Identity(mat4());
+  if (source) m.set(source);
+  return m;
+};
+
+/** What posing needs of one node of a loaded scull, and the records it draws with. */
+const scullPrimitive = (id: string, prim: ScullNodePart, look: Pick<BoatScullPrimitive, 'slot' | 'surface' | 'authoredColors' | 'visible'>): BoatScullPrimitive => {
+  const nodeName = prim.nodeName ?? prim.groupName;
+  return {
+    id,
+    nodeWorld: matrixOf(prim.nodeWorldMatrix),
+    // Absent rather than `undefined` where the node has none (#892).
+    ...(prim.groupName !== undefined ? { group: prim.groupName } : {}),
+    ...(prim.pivotWorldMatrix ? { pivotWorld: matrixOf(prim.pivotWorldMatrix) } : {}),
+    ...(nodeName !== undefined ? { nodeName } : {}),
+    ...look,
+    playerPainted: { model: mat4(), paint: undefined },
+    instances: [],
+    player: mat4(),
+    ghost: scullInstance(),
+    extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
+    fleet: [],
+    remoteFleet: [],
+  };
+};
+
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
@@ -325,8 +377,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
-  const boatScullPrimitives: BoatScullPrimitive[] = [];
-  const boatScullAltPrimitives: BoatScullPrimitive[] = [];
+  const crews = createCrews();
   // The fetch + GLB decode + primitive merge all run off-thread in a Worker
   // pool so the main thread only pays for the final GPU buffer upload. On a
   // tier-E tree the decode step was taking long enough to drop a frame each
@@ -347,40 +398,25 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     prefix: string,
     out: BoatScullPrimitive[],
     paint: boolean,
+    which: CrewModel = 'near',
   ): Promise<void> => {
   try {
-    const crewGlb = crewGlbFor(deps.figure, crewName, deps.tier);
+    const crewGlb = crewModelFile(crewGlbFor(deps.figure, crewName, deps.tier), which);
+    if (crewGlb === null) return;
+    const lod = deps.boatLod === true && !!deps.figure;
     // #729 FR4 — fetched and decoded in the decoder pool's worker, like the
     // scenery kit, so the main thread only registers the buffers.
     {
       const model = await decoderPool.decodeModel(assetUrl(`/assets/boat/${crewGlb}`), {
         preserveNodeTransforms: true,
       });
-      // #1187 — one mesh per articulated node, not one per GLB primitive.
-      // glTF splits the scull into a primitive per material (251 of them),
-      // and each was its own draw in the lit pass, in every shadow cascade,
-      // and again for the ghost and the fleet: ~670 lit draws and ~460 shadow
-      // draws a cascade at medium. A node's primitives share its transform,
-      // its picker slot and its visibility, and the colour is per vertex
-      // anyway, so they merge into one mesh with nothing lost (56 nodes).
-      const byNode = new Map<string, number[]>();
-      for (let i = 0; i < model.primitives.length; i += 1) {
-        const prim = model.primitives[i]!;
-        const key = `${prim.nodeName ?? ''}|${prim.groupName ?? ''}`;
-        const list = byNode.get(key);
-        if (list) list.push(i);
-        else byNode.set(key, [i]);
-      }
+      const nodes = partsByNode(model.primitives);
       // #736 — every node of this scull shares one instance buffer, so
       // a frame uploads the whole boat (player, ghost, fleet) in one write.
-      sceneryMeshPass.reserveInstanceGroup(prefix, byNode.size, SCULL_INSTANCES);
-      let nodeIndex = 0;
-      for (const members of byNode.values()) {
-        const parts = members.map((m) => model.primitives[m]).filter((p) => p !== undefined);
+      sceneryMeshPass.reserveInstanceGroup(prefix, nodes.length, SCULL_INSTANCES);
+      for (const [i, parts] of nodes.entries()) {
         const prim = parts[0];
         if (!prim) continue;
-        const i = nodeIndex;
-        nodeIndex += 1;
         const id = `${prefix}:${i}`;
         // Each node is one picker slot (or none). Prefer the leaf node name
         // (e.g. `Torso_Spine_part`) and fall back to the articulated group
@@ -424,42 +460,21 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           instanceGroup: { name: prefix, index: i },
           // #1187 FR3 — moves every frame: shadowed outside the static cache.
           dynamic: true,
+          castsShadow: !lod || which === 'shadow',
+          cullInstances: lod,
+          shadowOnly: which === 'shadow',
           ...(surfaceUvs ? { uvs: surfaceUvs } : {}),
         });
         if (paint) boatScullMeshIds.push(id);
-        const nodeWorld = mat4();
-        if (prim.nodeWorldMatrix) {
-          for (let k = 0; k < 16; k += 1) nodeWorld[k] = prim.nodeWorldMatrix[k]!;
-        } else {
-          mat4Identity(nodeWorld);
-        }
-        let pivotWorld: Mat4 | undefined;
-        if (prim.pivotWorldMatrix) {
-          pivotWorld = mat4();
-          for (let k = 0; k < 16; k += 1) pivotWorld[k] = prim.pivotWorldMatrix[k]!;
-        }
-        out.push({
-          id,
-          nodeWorld,
-          // Absent rather than `undefined` where the node has none (#892).
-          ...(prim.groupName !== undefined ? { group: prim.groupName } : {}),
-          ...(pivotWorld !== undefined ? { pivotWorld } : {}),
-          slot,
-          ...(slotKey !== undefined ? { nodeName: slotKey } : {}),
-          ...(surface ? { surface } : {}),
-          playerPainted: { model: mat4(), paint: undefined },
-          authoredColors,
-          visible: isCrewNodeVisible(slotKey, deps.appearance()),
-          instances: [],
-          player: mat4(),
-          ghost: scullInstance(),
-          extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
-          fleet: [],
-          remoteFleet: [],
-        });
+        out.push(scullPrimitive(id, prim, { slot, authoredColors, visible: isCrewNodeVisible(slotKey, deps.appearance()), ...(surface ? { surface } : {}) }));
       }
     }
   } catch { /* scull GLB load failed — the old baked boat remains as fallback */ }
+  };
+  /** A crew's boat in every model this row draws it from: the player's own, or the mixed field's other crew. */
+  const loadCrew = async (crewName: 'male' | 'female', whose: 'own' | 'alt'): Promise<void> => {
+    const prefix = whose === 'own' ? BOAT_SCULL_PREFIX : BOAT_SCULL_ALT_PREFIX;
+    await Promise.all(crewModelsFor(deps.boatLod === true).map((m) => loadScull(crewName, m === 'near' ? prefix : `${prefix}-${m}`, crews[whose][m], whose === 'own' && m === 'near', m)));
   };
   /**
    * Fetch and decode one scenery GLB off-thread. Registration (the GPU
@@ -659,9 +674,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     /** #1194 FR5 — what the kit buildings are clad in: KTX2, PNG, or flat until the atlas lands. */
     buildingMaterials: (): BuildingAtlas['kind'] | 'placeholder' => atlasKind,
     boatScullMeshIds,
-    boatScullPrimitives,
-    boatScullAltPrimitives,
-    loadScull,
+    crews,
+    loadCrew,
     /** `puppet-rower` — the coach's launch, coach aboard, for the player's build. */
     loadCoach: (figure: FigureId) =>
       decoderPool.decodeModel(assetUrl(`/assets/boat/${coachGlbFor(figure, deps.tier)}`), { preserveNodeTransforms: true }),

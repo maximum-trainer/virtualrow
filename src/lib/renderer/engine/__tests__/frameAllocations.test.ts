@@ -32,6 +32,7 @@ import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 
 type Harness = {
   _frameOnce: () => void;
@@ -63,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
   installGPUStub(undefined);
   releaseTelemetry();
+  localStorage.clear();
 });
 
 let distance = 40;
@@ -81,7 +83,11 @@ const rowing = () => {
   };
 };
 
-const attachRowing = async (tier?: string): Promise<Harness> => {
+const published = () => (window as unknown as Record<string, { enabled: string[] }>)['__VIRTUALROW_GFX_FEATURES']!;
+
+const attachRowing = async (tier?: string, features?: string): Promise<Harness> => {
+  // `attach` resolves the flags itself: the stored pin is how a test sets one.
+  localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, features ?? '');
   const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
   return renderer;
@@ -122,11 +128,17 @@ describe('frame loop allocations (#736)', () => {
   // The scene's clock is held to 60 fps: on the wall clock a loaded machine
   // rows the boat far enough in 180 frames to bring a fleet scull into view,
   // whose instance is made once, lazily, inside the measured frames.
-  it('a steady-state frame at medium builds no matrices either', async () => {
+  it.each([
+    ['medium', '-boat-lod'],
+    // Boats change model with distance, and cast from a model of their own.
+    ['medium', 'boat-lod'],
+    ['high', 'boat-lod'],
+  ])('a steady-state frame at %s builds no matrices either (%s)', async (tier, features) => {
     let clock = 0;
     const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
     try {
-      const renderer = await attachRowing('medium');
+      const renderer = await attachRowing(tier, features);
+      expect(published().enabled.includes('boat-lod')).toBe(features === 'boat-lod');
       const frame = () => {
         clock += 1000 / 60;
         renderer._frameOnce();

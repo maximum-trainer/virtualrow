@@ -45,6 +45,7 @@ export type SceneryLoaderFeatureOptions = Pick<
   | 'buildingFar'
   | 'kitTextured'
   | 'figure'
+  | 'boatLod'
 >;
 
 /**
@@ -98,6 +99,7 @@ export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryL
   buildingFar: on(flags, 'building-far'),
   kitTextured: on(flags, 'kit-textured'),
   figure: puppetFigureFor(flags, figure),
+  boatLod: on(flags, 'boat-lod'),
 });
 
 export type CoursePlacementFeatureOptions = Pick<
