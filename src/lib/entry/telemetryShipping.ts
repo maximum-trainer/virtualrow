@@ -6,7 +6,7 @@ import {
   TELEMETRY_FLUSH_MS,
   type TelemetryShipperOptions,
 } from '../adapters/telemetryShipper';
-import { readTelemetry, subscribeTelemetry } from './sceneTelemetryLog';
+import { readTelemetry, subscribeTelemetry } from '../utils/sceneTelemetryLog';
 
 let stop: (() => void) | null = null;
 

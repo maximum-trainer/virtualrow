@@ -11,7 +11,7 @@
  * content, or route id/name. `intervalsIcuAthleteId` is the one exception
  * (D2 = b), opaque numeric only.
  */
-import type { PerformanceMode } from '../scene/constants';
+import type { PerformanceMode } from '../domain/performanceTier';
 
 export const CRASH_PAYLOAD_SCHEMA_VERSION = 1 as const;
 

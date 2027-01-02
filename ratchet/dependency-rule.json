@@ -69,15 +69,6 @@
     "src/lib/site/webgpuCheck.ts": [
       "renderer"
     ],
-    "src/lib/types/crashPayload.ts": [
-      "scene"
-    ],
-    "src/lib/utils/crashBoot.ts": [
-      "adapters"
-    ],
-    "src/lib/utils/telemetryShipping.ts": [
-      "adapters"
-    ],
     "workers/api/src/routeOfTheWeek.ts": [
       "public"
     ]
