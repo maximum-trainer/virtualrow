@@ -642,10 +642,11 @@ graduate `water-flat-strip` once art direction accepts losing the tilt.
 | `boat-float` | The hull lies in the water, heaves, pitches and rocks with the crew sliding in it |
 | `oar-water` | Drops, a faint wash and puddles start where the blades enter, pull and leave |
 | `ao-reach` | Ambient shading only between surfaces close in depth: a head no longer wears a dark outline against the water behind it. No GPU cost |
-| `boat-lod` | A boat draws the model its distance needs (full to 25 m, light to 80 m, far beyond), only where it is in view, and casts its shadow from a model of 14 parts. **Experimental** |
+| `boat-lod` | A boat draws the model its distance needs (full to 25 m, light to 80 m, far beyond), only where it is in view, and casts its shadow from a model of 14 parts |
 
 `boat-float`, `oar-water` and `ao-reach` are **ready**, from `high` like the
-rest of the overhaul. `puppet-rower` is on at **every tier** (2026-12-29): what
+rest of the overhaul. `boat-lod` is **ready** from `medium` (2027-01-02, below).
+`puppet-rower` is on at **every tier** (2026-12-29): what
 a rower picks has to show whatever the device. It is the one exception to the
 overhaul's floor (`everyTier`), and it may cost the low tiers no more than the
 first crews did. Below high the crew, the boat, the coach and the launch come
@@ -718,6 +719,23 @@ that match the rower's hat carry to the launch as well. The hull says "COACH". T
 launch, the coach and the megaphone arm are a mesh each, fetched when a workout
 first brings the launch out. Without `puppet-rower` the kit's launch and coach
 stay.
+
+**`boat-lod` (2027-01-02).** Every boat used to draw the player's model wherever
+it was, and again into every shadow cascade. Prague (course 14, terrain flags
+on), chase view at 25 % of the course, Radeon VII:
+
+| Tier | Triangles | Draws | GPU |
+|---|---|---|---|
+| extra-high | 2,103k to 1,472k | 887 to 714 | 2.84 to 2.67 ms |
+| high | 1,481k to 1,123k | 656 to 471 | 2.23 to 2.13 ms |
+| medium, phone portrait | 400k to 280k | 564 to 297 | 1.91 to 1.89 ms |
+| low, phone portrait (flag forced on) | 187k to 168k | 172 to 199 | 1.12 to 1.12 ms |
+
+Low stays as it was: it casts no boat shadows and rows the light crew already,
+so it would only pay more draws. Over a 90 s row on medium and high the frame
+pacing is the same with and without. It costs the CPU about
+0.1 ms a frame (0.07 to 0.2 ms measured on high): more models to pose and hand
+over. Not measured: a full race room.
 
 ### Phase 5: Textured kit, ongoing
 

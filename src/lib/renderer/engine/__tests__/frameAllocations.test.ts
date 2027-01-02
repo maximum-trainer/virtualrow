@@ -32,7 +32,7 @@ import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
-import { applyGraphicsFeatureSpec, DEFAULT_GRAPHICS_FEATURES } from '../../../scene/graphicsFeatures';
+import { GRAPHICS_FEATURES_STORAGE_KEY } from '../../../scene/graphicsFeatures';
 
 type Harness = {
   _frameOnce: () => void;
@@ -64,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
   installGPUStub(undefined);
   releaseTelemetry();
+  localStorage.clear();
 });
 
 let distance = 40;
@@ -82,9 +83,12 @@ const rowing = () => {
   };
 };
 
+const published = () => (window as unknown as Record<string, { enabled: string[] }>)['__VIRTUALROW_GFX_FEATURES']!;
+
 const attachRowing = async (tier?: string, features?: string): Promise<Harness> => {
-  const graphicsFeatures = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, features ?? '').flags;
-  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}), ...(features ? { graphicsFeatures } : {}) })) as unknown as Harness;
+  // `attach` resolves the flags itself: the stored pin is how a test sets one.
+  localStorage.setItem(GRAPHICS_FEATURES_STORAGE_KEY, features ?? '');
+  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
   return renderer;
 };
@@ -125,14 +129,16 @@ describe('frame loop allocations (#736)', () => {
   // rows the boat far enough in 180 frames to bring a fleet scull into view,
   // whose instance is made once, lazily, inside the measured frames.
   it.each([
-    ['medium', undefined],
-    // Boats change model as the camera passes them, and cast from a model of their own.
-    ['high', 'puppet-rower,boat-lod'],
+    ['medium', '-boat-lod'],
+    // Boats change model with distance, and cast from a model of their own.
+    ['medium', 'boat-lod'],
+    ['high', 'boat-lod'],
   ])('a steady-state frame at %s builds no matrices either (%s)', async (tier, features) => {
     let clock = 0;
     const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
     try {
       const renderer = await attachRowing(tier, features);
+      expect(published().enabled.includes('boat-lod')).toBe(features === 'boat-lod');
       const frame = () => {
         clock += 1000 / 60;
         renderer._frameOnce();
