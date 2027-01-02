@@ -1,0 +1,71 @@
+# #1764 Phase 2 — publish @virtualrow/domain to npm.
+#
+# The domain (src/lib/domain + src/lib/types/index.ts) is the one package the
+# Worker in maximum-trainer/virtualrow-api shares with the app. It is
+# published from `main`, so a domain change reaches the Worker only after the
+# dev -> main promotion, like everything else in production.
+#
+# A push to main publishes when src/lib/domain/package.json carries a version
+# npm does not have yet; bump that version in the PR that changes the domain.
+# workflow_dispatch does the same by hand. Without the NPM_TOKEN secret the
+# job writes a "skipped" summary and stays green (the d1.yml pattern).
+name: publish-domain
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/domain/**'
+      - 'src/lib/types/index.ts'
+      - 'scripts/pack-domain.mjs'
+      - '.github/workflows/publish-domain.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+concurrency:
+  group: publish-domain
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Decide
+        id: decide
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version=$(node -p "require('./src/lib/domain/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## ⏭️ @virtualrow/domain not published"
+              echo ""
+              echo "\`NPM_TOKEN\` is not set as a repo secret (#1764 Phase 2)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif npm view "@virtualrow/domain@$version" version >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "✅ @virtualrow/domain@$version is already on npm; nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stage
+        if: steps.decide.outputs.publish == 'true'
+        run: node scripts/pack-domain.mjs "$RUNNER_TEMP/domain" "${{ steps.decide.outputs.version }}"
+      - name: Publish
+        if: steps.decide.outputs.publish == 'true'
+        working-directory: ${{ runner.temp }}/domain
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish --access public --provenance
+          echo "📦 published @virtualrow/domain@${{ steps.decide.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
