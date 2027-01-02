@@ -12,8 +12,6 @@
 import { TIER_LABELS, isPerformanceMode, tierBelow, type PerformanceMode } from '../domain/performanceTier';
 import { estimateStartTier } from '../domain/gpuStartTier';
 import { ESTIMATE_PIXEL_RATIO } from '../domain/gpuStartTier';
-import { tierCapsFor } from '../renderer/engine/tierCaps';
-import { shadowConfigFor } from '../renderer/engine/shadowConfig';
 
 export type DeviceForm = 'phone' | 'tablet' | 'laptop';
 export type DevicePlatform = 'ios' | 'ipados' | 'android' | 'windows' | 'macos' | 'chromeos';
@@ -94,27 +92,4 @@ export const deviceRows = (devices: readonly DeviceEntry[]): readonly DeviceRow[
     .sort((a, b) => order[a.form] - order[b.form] || a.year - b.year || a.name.localeCompare(b.name));
 };
 
-const ANTIALIAS: Readonly<Record<string, string>> = {
-  fxaa: 'FXAA edge smoothing',
-  msaa: '4x MSAA edge smoothing',
-  'msaa+fxaa': '4x MSAA plus FXAA edge smoothing',
-};
-
-/** What a tier draws, in plain words, from the engine's own tier tables. */
-export const tierFeatures = (tier: PerformanceMode): readonly string[] => {
-  const caps = tierCapsFor(tier);
-  const shadows = shadowConfigFor(tier);
-  const out: string[] = [];
-  out.push(caps.drawShadows ? `Sun shadows (${shadows.cascades} cascades, ${shadows.atlasSize} px)` : 'No sun shadows');
-  out.push(caps.drawBuildings ? 'Buildings along the bank' : 'No buildings');
-  if (caps.drawClouds) out.push('Clouds');
-  if (caps.drawWakeParticles) out.push('Wake and oar splashes');
-  if (caps.drawWaterSsr) out.push('Reflections of the scene in the water');
-  if (caps.drawSsao) out.push('Ambient occlusion (soft contact shading)');
-  if (caps.drawSceneryHq) out.push('High-detail models near the boat');
-  if (caps.farTreeMetres > 0) out.push(`Trees drawn out to ${(caps.farTreeMetres / 1000).toLocaleString('en-GB')} km`);
-  if (caps.fleetCount > 0) out.push(`${caps.fleetCount} other boats on the water`);
-  out.push(ANTIALIAS[caps.antialias] ?? caps.antialias);
-  out.push(`Up to ${caps.maxPixelRatio}x screen sharpness`);
-  return out;
-};
+export { tierFeatures } from '../renderer/engine/tierFeatures';

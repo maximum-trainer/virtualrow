@@ -1,7 +1,7 @@
 {
   "name": "@virtualrow/domain",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "description": "virtualrow's pure, framework-free domain rules, shared by the app and the Worker (#1764 FR1.1). Imported by name, e.g. @virtualrow/domain/race.",
