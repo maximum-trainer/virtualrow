@@ -112,9 +112,10 @@ modules (`engine/rideScene.ts`, `passes/`, `plan/`). It is framework-free:
 no three.js, no React Three Fiber, no imperative Svelte in the per-frame
 hot path.
 
-- Boat, crew and scenery draw from GLBs committed under
-  `public/assets/boat/` and `public/assets/scenery/tier-*/` (the llm-cad
-  kit, built by `scripts/build_scenery.py` and `scripts/build_crew.py`)
+- Boat, crew and scenery draw from GLBs under `public/assets/boat/` and
+  `public/assets/scenery/tier-*/` (the llm-cad kit, built in
+  [virtualrow-assets](https://github.com/maximum-trainer/virtualrow-assets);
+  `npm ci` unpacks the set `assets.lock.json` pins, #1764 Phase 3)
   through `sceneryMeshPass`. Runtime triangle synthesis is forbidden
   except for a documented list of geographic strips — see the
   ENGINE SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).

@@ -1,0 +1,6 @@
+{
+  "$comment": "The asset set this app draws (#1764 Phase 3): an immutable release of maximum-trainer/virtualrow-assets. npm ci unpacks it (scripts/fetch-assets.mjs). Bump version and sha256 together to take a new set.",
+  "repo": "maximum-trainer/virtualrow-assets",
+  "version": 1,
+  "sha256": "1001ca52212631f7c8a87ab6c3e1604d33ec5fe4063acae2f2332c0c394517a1"
+}

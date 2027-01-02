@@ -85,6 +85,8 @@ Modules take their dependencies as one object at creation and plain arguments pe
 
 #### Prefer real-world 3D models in source control over procedural geometry (#623, #627, #957)
 
+The models, their recipes and the asset build live in [maximum-trainer/virtualrow-assets](https://github.com/maximum-trainer/virtualrow-assets) since #1764 Phase 3; this app pins one release in `assets.lock.json` and `npm ci` unpacks it to the paths below. The script paths in this section are that repository's.
+
 The default for any new scene object is an **authored 3D model committed to the repository** — a GLB under `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb`, built from a reproducible CadQuery recipe under `scripts/` (see `scripts/build_scenery.py`, #449: the command line over the `scripts/scenery_kit/` package, one module per kit tier, #1141 FR2) or an llm-cad export, and drawn by `sceneryMeshPass`. Reach for a real model before writing WGSL or TypeScript that assembles triangles at runtime: a committed GLB is versioned, shadowed, LOD-managed, meshopt-compressed and visually reviewable in isolation, while procedural geometry is none of those things and has repeatedly been the source of visual regressions.
 
 Concretely:
