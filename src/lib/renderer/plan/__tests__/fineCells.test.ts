@@ -28,6 +28,15 @@ describe('fineSquares', () => {
     for (const at of cells) expect(distant.squaresOf(at).filter((_, k) => k % 3 === 2).every((side) => side >= 2)).toBe(true);
   });
 
+  it('takes no longer a cell on a city’s worth of them', () => {
+    const wide = 180;
+    const city = { ...field, cols: wide, rows: wide, heights: new Float32Array(wide * wide).fill(5), tolerance: new Float32Array(wide * wide).fill(0.25) };
+    const all = new Set(Array.from({ length: wide * wide }, (_, at) => at).filter((at) => at % wide < wide - 1 && at < wide * (wide - 1)));
+    const stepped: FineCells['offset'] = (i) => (Math.floor(i / 2) % 2);
+    const s = fineSquares(city, { cells: all, per: PER, offset: stepped, far: () => true, bare: all }, () => [0, 0]);
+    expect([...all].every((at) => s.squaresOf(at).length > 0)).toBe(true);
+  }, 5_000);
+
   it('law: covers each cell once, and two cells agree all along the side they share', () => {
     fc.assert(fc.property(fc.integer({ min: 1, max: 1000 }), fc.integer({ min: 9, max: 31 }), (seed, edge) => {
       const s = squares((i, j) => (inside(i, j) && i + ((seed % 5) - 2) * 0.3 * j > edge ? (seed % 30) / 10 : 0));

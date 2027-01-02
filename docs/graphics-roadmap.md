@@ -342,6 +342,23 @@ texture still fails the lint, in `scenery/tier-f/` and in `backdrop/`.)
 
 #### Real terrain (`terrain-heightmap`, `terrain-cliffs`, 2026-12-29, #1663)
 
+**Graduated from high (2027-01-02)**, all three flags. Low and medium stay
+flat for now. Measured on the default features, the three flags against none
+(GPU p50; high from the chase and side views, medium and low from the phone
+views):
+
+| Course | high | medium | low |
+|---|---|---|---|
+| 14, Prague, hills and cliffs | +11 to +15 % | +30 % | +21 % |
+| 237, hilly | +10 to +15 % | +24 % | +24 % |
+| 13, cliffs | +10 to +13 % | +22 % | +19 % |
+| 124, Hamburg, flat | +8 to +15 % | +30 % | +26 % |
+
+The triangles hardly change, and on flat Hamburg the land costs what it costs
+on the hills: the time goes into shading the land's pixels, not its mesh.
+That is 0.25 to 0.45 ms on high; on medium and low 0.2 to 0.4 ms is a fifth
+to a third of the frame, so they wait for cheaper land shading.
+
 - **One ground.** `scenery/terrain.ts` plans the field and the mesh and gives
   `groundHeightAt(x, z)`, which buildings, trees and props stand on. On the
   strip the bank's own height holds; the strip's outer edge takes the mesh's.

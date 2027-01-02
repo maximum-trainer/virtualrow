@@ -344,8 +344,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       rejectedOnRamps += 1;
       continue;
     }
-    // `terrain-cliffs` — nor in a rock face.
-    if (place.kind === 'furniture' && inFace?.(place.position[0], place.position[2], (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1))) continue;
+    // `terrain-cliffs` — nor in a rock face, but for a landmark that brings its own rock.
+    if (place.kind === 'furniture' && !place.id.endsWith('-on-rock') && inFace?.(place.position[0], place.position[2], (SCENERY_FOOTPRINTS[place.id]?.radius ?? 0) * (place.scale ?? 1))) continue;
     const footprint = place.kind === 'furniture' && place.id.startsWith('r-') ? SCENERY_FOOTPRINTS[place.id] : undefined;
     if (footprint) {
       const k = place.scale ?? 1;

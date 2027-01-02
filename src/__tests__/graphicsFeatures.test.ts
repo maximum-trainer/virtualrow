@@ -241,7 +241,8 @@ describe('graduated defaults (group 1 of the proposal)', () => {
     // tier has both.
     // rower and boat group (2026-12-27): puppet-rower, boat-float, oar-water, ao-reach.
     // streets and parked cars (2026-12-30): house-grounds, mapped-ways, field-trails, way-furniture, regional-streets, regional-lamps, regional-cars.
-    expect(ready.length).toBe(112);
+    // real terrain (2027-01-02): terrain-heightmap, terrain-cliffs, terrain-ways, from high.
+    expect(ready.length).toBe(115);
     // The player's own choice of look shows on every tier (owner's decision, 2026-12-29).
     expect(graphicsFeaturesForTier('basic')['puppet-rower']).toBe(true);
     for (const id of ready) expect(graphicsFeaturesForTier('high')[id]).toBe(true);
@@ -312,5 +313,13 @@ describe('browser access', () => {
     publishGraphicsFeatures(prod, applied, false);
     expect(prod).toEqual({});
   });
-});
 
+  it('draws the real terrain from high, not below it (measured 2027-01-02)', () => {
+    for (const id of ['terrain-heightmap', 'terrain-cliffs', 'terrain-ways'] as const) {
+      expect(graphicsFeaturesForTier('high')[id]).toBe(true);
+      expect(graphicsFeaturesForTier('ultra')[id]).toBe(true);
+      expect(graphicsFeaturesForTier('medium')[id]).toBe(false);
+      expect(graphicsFeaturesForTier('low')[id]).toBe(false);
+    }
+  });
+});
