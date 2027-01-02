@@ -13,6 +13,7 @@
 import type { BuildingProfile, BuildingSpec } from './buildingKit';
 import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, LandmarkKind, PlaceKind, ScenePoint } from '../types/landscape';
 import { LANDSCAPE_REACH_M } from '../scene/landscapeReach';
+import { fitFootprint, trimOverlaps } from './footprintFit';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
 import { heightAt, landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
 import { nearestOnCourse, signedArea, stripsOnFacingEdges } from './treelinePlan';
@@ -165,6 +166,10 @@ export interface BuiltFormInput {
   maxLandmarks: number;
   /** `landmark-kit` — chimneys and masts from their own kit models ({@link LANDMARK_KIT_MODELS}). */
   landmarkKit?: boolean;
+  /** `footprint-fit` — each outline's own turned box, overlaps trimmed (`footprintFit.ts`). */
+  footprintFit?: boolean;
+  /** `bundle-tag-kinds` — each footprint keeps its OSM `building=*` tag for the kit pick. */
+  tagKinds?: boolean;
 }
 
 const profileFor = (kind: string): BuildingProfile =>
@@ -192,7 +197,43 @@ const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean 
 };
 
 /** FR1 — a footprint as the engine's prism, with its plan area; null when too small. */
-export const footprintToSpec = (fp: BuiltFootprint): { spec: BuildingSpec; areaM2: number } | null => {
+/**
+ * `bundle-tag-kinds` — the footprint's own OSM `building=*` tag on the spec, so
+ * the kit picks an apartment block, a house or a church as it does for an
+ * Overpass building; a bare `yes` keeps the profile's pick. The roof shape,
+ * colour and material ride along where the footprint has them.
+ */
+/**
+ * The footprint a tag's own kit models stand on without stretching past
+ * twice their size, in metres: [longest side, shortest side]. A 55 x 63 m
+ * `church` drew Boston's chapel model as a windowless brick hall, a 58 x 70 m
+ * `apartments` block one slab stretched four times deep; past these the tag
+ * is dropped and the footprint takes the residential pick, whose large
+ * blocks stand as a ring of buildings (`large-perimeter`).
+ */
+const TAG_FITS: Readonly<Record<string, readonly [number, number]>> = {
+  church: [40, 24], chapel: [40, 24], cathedral: [40, 24],
+  apartments: [Infinity, 30],
+  house: [30, 24], detached: [30, 24], semidetached_house: [30, 24], bungalow: [30, 24],
+};
+
+/** Whether a footprint of sides `a`, `b` m fits the models of its tag `kind`. */
+export const tagFits = (kind: string, a: number, b: number): boolean => {
+  const fit = TAG_FITS[kind];
+  return fit === undefined || (Math.max(a, b) <= fit[0] && Math.min(a, b) <= fit[1]);
+};
+
+const tagKindOf = (fp: BuiltFootprint, tagKinds: boolean, a = 0, b = 0): { tagKind?: string; roofShape?: string; colour?: string; material?: string } =>
+  tagKinds
+    ? {
+        ...(fp.kind !== 'yes' && fp.kind !== '' && tagFits(fp.kind, a, b) ? { tagKind: fp.kind } : {}),
+        ...(fp.roofShape ? { roofShape: fp.roofShape } : {}),
+        ...(fp.colour ? { colour: fp.colour } : {}),
+        ...(fp.material ? { material: fp.material } : {}),
+      }
+    : {};
+
+export const footprintToSpec = (fp: BuiltFootprint, fit = false, tagKinds = false): { spec: BuildingSpec; areaM2: number } | null => {
   const open = openRing(fp.points);
   if (open.length < 3) return null;
   let minX = Infinity;
@@ -207,6 +248,22 @@ export const footprintToSpec = (fp: BuiltFootprint): { spec: BuildingSpec; areaM
   }
   const areaM2 = Math.abs(signedArea(open));
   if (areaM2 < MIN_FOOTPRINT_M2) return null;
+  if (fit) {
+    const box = fitFootprint(open);
+    return {
+      spec: {
+        x: box.x,
+        z: box.z,
+        halfWidth: box.halfWidth,
+        halfDepth: box.halfDepth,
+        yaw: box.yaw,
+        height: fp.heightM ?? DEFAULT_HEIGHT_M[fp.kind] ?? FALLBACK_HEIGHT_M,
+        profile: profileFor(fp.kind),
+        ...tagKindOf(fp, tagKinds, 2 * box.halfWidth, 2 * box.halfDepth),
+      },
+      areaM2,
+    };
+  }
   return {
     spec: {
       x: (minX + maxX) / 2,
@@ -215,6 +272,7 @@ export const footprintToSpec = (fp: BuiltFootprint): { spec: BuildingSpec; areaM
       halfDepth: (maxZ - minZ) / 2,
       height: fp.heightM ?? DEFAULT_HEIGHT_M[fp.kind] ?? FALLBACK_HEIGHT_M,
       profile: profileFor(fp.kind),
+      ...tagKindOf(fp, tagKinds, maxX - minX, maxZ - minZ),
     },
     areaM2,
   };
@@ -243,7 +301,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
   let near = 0;
   let mid = 0;
   for (const fp of built.footprints) {
-    const made = footprintToSpec(fp);
+    const made = footprintToSpec(fp, input.footprintFit === true, input.tagKinds === true);
     if (!made) continue;
     const { spec, areaM2 } = made;
     const d = nearestOnCourse(course, spec.x, spec.z).distance;
@@ -326,7 +384,7 @@ export const planBuiltForm = (input: BuiltFormInput): BuiltFormPlan | null => {
     .map((l) => ({ ...l, y: standOn(l.x, l.z) }));
 
   return {
-    buildings,
+    buildings: input.footprintFit === true ? trimOverlaps(buildings) : buildings,
     skylines,
     landmarks,
     summary: { near, mid, skylineInstances: skylines.length, landmarks: landmarks.length },

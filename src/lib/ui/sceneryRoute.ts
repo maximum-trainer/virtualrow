@@ -29,6 +29,8 @@
  * the scenery instancing (the engine mounts an empty scenery pass for an empty
  * `pools`, which is what it already does on the fallback route).
  */
+import { fitFootprint, trimOverlaps } from '../scenery/footprintFit';
+import { clearTreesFromBuildings } from '../scenery/treesClearBuildings';
 import { climateOverride, groundDrynessFor, regionalTreeIds, treeClimateFor, type TreeClimate } from '../scenery/treeClimate';
 import { regionalReedAt } from '../scenery/regionalReeds';
 import { marginVariantId } from '../scenery/marginVariants';
@@ -36,6 +38,8 @@ import { treelineVariantAt } from '../scenery/treelinePlan';
 import { townscapeVariantId } from '../scenery/townscapeVariants';
 import { bankFootingAt } from '../scenery/bankFooting';
 import { routeGroundSteps } from '../scenery/layRouteGround';
+import { footingRegionFor } from '../scenery/ground/houseFooting';
+import type { GroundProp } from '../scenery/ground/types';
 import { keptClear } from '../scenery/routeGround';
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { drawnWaterAt, landSpan, type DrawnWaterAt } from '../scenery/spanLanding';
@@ -58,7 +62,7 @@ import {
 import { DEFAULT_WATER_WIDTH_METERS } from '../scenery/waterHalfWidth';
 import { latLngToMeters } from '../utils/geoUtils';
 import { runSteps, type Steps } from '../utils/steps';
-import type { ElevationGrid, Landscape } from '../adapters/landscapeService';
+import type { ElevationGrid, Landscape, ScenePoint } from '../adapters/landscapeService';
 import { LAND_COVER_MAX_TEXELS } from '../scenery/landCoverMask';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery } from '../scenery/landscapeScenery';
 import {
@@ -70,6 +74,7 @@ import {
   type ReliefPlan,
 } from '../scenery/horizonRelief';
 import { courseTerrainSteps } from '../scenery/courseTerrain';
+import { apronsLyingLevel } from '../scenery/apronsOnTerrain';
 import { FOUNDATION_MODEL, foundationsOn } from '../scenery/foundations';
 import { BROKEN_ROCK_MODEL, brokenRockInstances, cliffFaceInstances, cliffLines, offCliffs } from '../scenery/cliffs';
 import { cliffScrub } from '../scenery/cliffScrub';
@@ -77,9 +82,10 @@ import { offShownHills, poolsOnTerrain, standOnTerrain } from '../scenery/terrai
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { plantWoodland } from '../scenery/woodlandPlanting';
 import { placeOsmBuildings } from '../scenery/osmBuildingPlacement';
+import { isNorthGermanPlain, resolveBuildingRegion } from '../scenery/regionalBuildings';
 import { WOODLAND_TREE_BUDGET } from '../scenery/woodlandTreePlan';
 import { WOODLAND_BLOCK_BUDGET } from '../scenery/woodlandBlockPlan';
-import { planBuiltForm, skylineModelFor } from '../scenery/builtFormPlan';
+import { footprintToSpec, planBuiltForm, skylineModelFor, type BuiltFormInput, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
 import { SCENE_SCALE } from '../utils/worldScale';
@@ -124,7 +130,7 @@ import {
   TREE_SPECIES_MODELS,
 } from '../scene/sceneryAssets';
 import { resolveRegion } from '../scene/sceneryRegion';
-import { streetStyleFor, type StreetStyle } from '../scenery/streetStyles';
+import { STREET_STYLES, streetRegionFor, type StreetStyle } from '../scenery/streetStyles';
 import { TOWN_LAMP_ID } from '../scenery/townFurniture';
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../adapters/routeEnrichmentService';
@@ -192,22 +198,24 @@ const DEFAULT_OSM_BUILDING_HEIGHT_M = 6;
 /** Minimum footprint area in m² to be worth drawing as a prism. */
 const MIN_OSM_BUILDING_FOOTPRINT_M2 = 4;
 
-const osmBuildingToSpec = (
-  osm: OsmBuilding,
+/**
+ * An OSM outline projected to scene XZ (scene +Z = south, so north is −Z),
+ * with its axis-aligned centre; null when fewer than three vertices are
+ * finite. Both the oriented size + yaw and the AABB-based keep-clear maths
+ * read from this one list (#890 FR3). Pure.
+ */
+export const projectOsmFootprint = (
+  footprint: readonly { lat: number; lng: number }[],
   origin: { lat: number; lng: number },
-): BuildingSpec | null => {
-  if (!osm.footprint || osm.footprint.length < 3) return null;
-  // Project every vertex to scene XZ first so both the oriented size + yaw
-  // and the AABB-based keep-clear maths read from the same list (#890 FR3).
+): { points: Array<[number, number]>; centreX: number; centreZ: number } | null => {
   const points: Array<[number, number]> = [];
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const p of osm.footprint) {
+  for (const p of footprint) {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
     const { x, y } = latLngToMeters(p.lat, p.lng, origin.lat, origin.lng);
-    // Scene +Z = south, so project y (north) onto −Z.
     const sceneZ = -y;
     points.push([x, sceneZ]);
     if (x < minX) minX = x;
@@ -216,12 +224,21 @@ const osmBuildingToSpec = (
     if (sceneZ > maxZ) maxZ = sceneZ;
   }
   if (!Number.isFinite(minX) || points.length < 3) return null;
-  const centreX = (minX + maxX) / 2;
-  const centreZ = (minZ + maxZ) / 2;
-  // Oriented half-size: rotate the polygon by -yaw and read the extent on
-  // each axis. For a rectangular footprint this recovers the authored
-  // half-width and half-depth rather than the AABB's, so the kit's rectangle
-  // is stretched to the real one even on a tilted street grid.
+  return { points, centreX: (minX + maxX) / 2, centreZ: (minZ + maxZ) / 2 };
+};
+
+/**
+ * Oriented half-size about the AABB centre: rotate the polygon by -yaw
+ * (its long axis) and read the extent on each axis. For a rectangular
+ * footprint this recovers the authored half-width and half-depth rather
+ * than the AABB's, so the kit's rectangle is stretched to the real one even
+ * on a tilted street grid. Pure.
+ */
+export const mirroredFootprintBox = (
+  points: readonly (readonly [number, number])[],
+  centreX: number,
+  centreZ: number,
+): { x: number; z: number; yaw: number; halfWidth: number; halfDepth: number } => {
   const yaw = longAxisYaw(points);
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
@@ -235,13 +252,28 @@ const osmBuildingToSpec = (
     if (Math.abs(u) > halfWidth) halfWidth = Math.abs(u);
     if (Math.abs(v) > halfDepth) halfDepth = Math.abs(v);
   }
+  return { x: centreX, z: centreZ, yaw, halfWidth, halfDepth };
+};
+
+export const osmBuildingToSpec = (
+  osm: OsmBuilding,
+  origin: { lat: number; lng: number },
+  fit = false,
+): BuildingSpec | null => {
+  if (!osm.footprint || osm.footprint.length < 3) return null;
+  const projected = projectOsmFootprint(osm.footprint, origin);
+  if (!projected) return null;
+  const { points, centreX, centreZ } = projected;
+  // `footprint-fit` — the outline's own box, not one mirrored about the AABB's centre.
+  const box = fit ? fitFootprint(points) : mirroredFootprintBox(points, centreX, centreZ);
+  const { halfWidth, halfDepth } = box;
   if (halfWidth * halfDepth * 4 < MIN_OSM_BUILDING_FOOTPRINT_M2) return null;
   return {
-    x: centreX,
-    z: centreZ,
+    x: box.x,
+    z: box.z,
     halfWidth,
     halfDepth,
-    yaw,
+    yaw: box.yaw,
     height: osm.heightMeters ?? DEFAULT_OSM_BUILDING_HEIGHT_M,
     // #1194 FR3 — a tagged height is drawn true; roof shape, colour and
     // material steer the kit pick and its tint.
@@ -315,6 +347,8 @@ export const routeWaterEdgesMetres = (
 export interface EngineRouteOptions {
   /** `relief-wooded` — see `HorizonReliefInput.woodedWhereUnmapped`. */
   reliefWooded?: boolean;
+  /** `relief-clears-buildings` — see `HorizonReliefInput.buildings`. */
+  reliefClearsBuildings?: boolean;
   /** `osm-terraces` — a long OSM footprint takes a row of the kit building. */
   osmTerraces?: boolean;
   /**
@@ -341,6 +375,156 @@ export interface EngineRouteOptions {
   terracesNear?: boolean;
   /** `regional-roofs` — the commonest OSM-kit homes under their region's roof forms (`scenery/regionalRoofs.ts`). */
   regionalRoofs?: boolean;
+  /** `oriel-fronts` — a share of the three-storey blocks with bay windows up the front (`scenery/orielFronts.ts`). */
+  orielFronts?: boolean;
+  /** `house-crossgables` — some three-storey blocks with a street-facing cross-gable (`scenery/houseCrossgables.ts`). */
+  houseCrossgables?: boolean;
+  /** `masonry-commercial` — half the commercial blocks in masonry (`scenery/masonryCommercial.ts`). */
+  masonryCommercial?: boolean;
+  /** `block-setbacks` — a third of the flat large blocks with a set-back top storey (`scenery/blockSetbacks.ts`). */
+  blockSetbacks?: boolean;
+  /** `block-balconies` — some plain flat large blocks with balcony stacks (`scenery/blockBalconies.ts`). */
+  blockBalconies?: boolean;
+  /** `block-ribbons` — some plain flat large blocks as ribbon-window slabs (`scenery/blockRibbons.ts`). */
+  blockRibbons?: boolean;
+  /** `house-balconies` — some plain three-storey blocks with balconies on the front (`scenery/houseBalconies.ts`). */
+  houseBalconies?: boolean;
+  /** `shop-variants` — the small shop with a cornice front or an awning (`scenery/shopVariants.ts`). */
+  shopVariants?: boolean;
+  /** `commercial-lofts` — half the glass-band commercial blocks as brick lofts (`scenery/commercialLofts.ts`). */
+  commercialLofts?: boolean;
+  /** `house-porches` — some small homes with a gabled entrance portico (`scenery/housePorches.ts`). */
+  housePorches?: boolean;
+  /** `house-shops` — some plain three-storey blocks with a shop on the ground floor (`scenery/houseShops.ts`). */
+  houseShops?: boolean;
+  /** `house-shutters` — shutters beside some small homes' front windows (`scenery/houseShutters.ts`). */
+  houseShutters?: boolean;
+  /** `industrial-variants` — sawtooth workshops and brick warehouses (`scenery/industrialVariants.ts`). */
+  industrialVariants?: boolean;
+  /** `half-timber` — oak-framed upper storeys in central and north-west Europe (`scenery/halfTimber.ts`). */
+  halfTimber?: boolean;
+  /** `triple-deckers` — stacked front porches in New England (`scenery/tripleDeckers.ts`). */
+  tripleDeckers?: boolean;
+  /** `corner-turrets` — a corner turret on some pitched seven-storey blocks (`scenery/cornerTurrets.ts`). */
+  cornerTurrets?: boolean;
+  /** `iron-balconies` — wrought-iron balconies on some pitched seven-storey blocks (`scenery/ironBalconies.ts`). */
+  ironBalconies?: boolean;
+  /** `balcon-filant` — one balcony across the front of some balconied three-storey blocks (`scenery/balconFilant.ts`). */
+  balconFilant?: boolean;
+  /** `dormer-balconies` — balconies under the dormers of some three-storey blocks (`scenery/dormerBalconies.ts`). */
+  dormerBalconies?: boolean;
+  /** `low-bow-fronts` — two bows up the front of some two-storey houses (`scenery/lowBowFronts.ts`). */
+  lowBowFronts?: boolean;
+  /** `narrow-fronts` — a narrow plot's three-storey block as the narrow town house (`scenery/narrowFronts.ts`). */
+  narrowFronts?: boolean;
+  /** `large-perimeter` — a large block up to four a side round the edge of a big footprint (`scenery/largePerimeter.ts`). */
+  largePerimeter?: boolean;
+  /** `small-perimeter` — the smaller repeated buildings up to seven by five round a big footprint's edge. */
+  smallPerimeter?: boolean;
+  /** `one-storey-shops` — a low small shop as the one-storey shop (`scenery/oneStoreyShops.ts`). */
+  oneStoreyShops?: boolean;
+  /** `block-facades` — pilasters, loggias or an arcade on some flat large blocks (`scenery/blockFacades.ts`). */
+  blockFacades?: boolean;
+  /** `house-arcades` — a ground-floor arcade on some three-storey blocks (`scenery/houseArcades.ts`). */
+  houseArcades?: boolean;
+  /** `low-verandas` — a veranda on some two-storey houses in North America and Australia (`scenery/lowVerandas.ts`). */
+  lowVerandas?: boolean;
+  /** `masonry-fronts` — piers or an arched frieze on some masonry commercial blocks (`scenery/masonryCommercial.ts`). */
+  masonryFronts?: boolean;
+  /** `mansard-towers` — a pavilion through the roof on some two-storey mansard houses (`scenery/mansardTowers.ts`). */
+  mansardTowers?: boolean;
+  /** `loft-fronts` — a water tank or a painted sign on some brick lofts (`scenery/commercialLofts.ts`). */
+  loftFronts?: boolean;
+  /** `wide-aprons` — town paving 4.5 m beyond the walls (`scenery/townAprons.ts`). */
+  wideAprons?: boolean;
+  /** `house-turrets` — a corner turret on some gabled and mansard three-storey blocks (`scenery/houseTurrets.ts`). */
+  houseTurrets?: boolean;
+  /** `stepped-gables` — a stepped gable on some gable-fronted town houses (`scenery/steppedGables.ts`). */
+  steppedGables?: boolean;
+  /** `terrace-tiling` — a stretched built row stands two or three times (`scenery/terraceTiling.ts`). */
+  terraceTiling?: boolean;
+  /** `lone-aprons` — a town apron only where another building stands near (`scenery/townAprons.ts`). */
+  loneAprons?: boolean;
+  /** `apartment-variants` — the apartment slab and walk-up in other fronts and roofs (`scenery/apartmentVariants.ts`). */
+  apartmentVariants?: boolean;
+  /** `bundle-tag-kinds` — a landscape bundle's buildings keep their OSM tag for the kit pick (`scenery/builtFormPlan.ts`). */
+  bundleTagKinds?: boolean;
+  /** `tiled-roofs` — each copy of a tiled row wears its own region's roof (`scenery/buildingKit.ts`). */
+  tiledRoofs?: boolean;
+  /** `row-dormers` — some of the small home's gabled rows set dormers on the front slope (`scenery/rowDormers.ts`). */
+  rowDormers?: boolean;
+  /** `repeat-far` — repeated kit blocks keep their copies to 500 m from the course (`scenery/buildingKit.ts`). */
+  repeatFar?: boolean;
+  /** `terrace-turn-fit` — a turned row's copies counted against the model's own proportions (`scenery/osmTerraces.ts`). */
+  terraceTurnFit?: boolean;
+  /** `mansard-gables` — some mansard blocks carry their street front up into a gable (`scenery/mansardGables.ts`). */
+  mansardGables?: boolean;
+  /** `perimeter-reach` — the smaller repeated buildings up to ten by eight round a footprint's edge (`scenery/largePerimeter.ts`). */
+  perimeterReach?: boolean;
+  /** `outbuildings` — a lot too small for a house as a garage or a shed (`scenery/outbuildings.ts`). */
+  outbuildings?: boolean;
+  /** `industrial-mills` — half the large works as brick mills (`scenery/industrialMills.ts`). */
+  industrialMills?: boolean;
+  /** `cornice-fronts` — some mansard houses as Italianate cornice fronts (`scenery/corniceFronts.ts`). */
+  corniceFronts?: boolean;
+  /** `tiling-reach` — a built row tiled up to eight times a side (`scenery/terraceTiling.ts`). */
+  tilingReach?: boolean;
+  /** `eave-heights` — a pitched home's height below its model's read as its eaves (`scenery/eaveHeights.ts`). */
+  eaveHeights?: boolean;
+  /** `outbuilding-rows` — a long boathouse, garage or shed as a row of the model (`scenery/outbuildingRows.ts`). */
+  outbuildingRows?: boolean;
+  /** `narrow-rows` — a row of the three-storey mansard house as narrow row houses (`scenery/narrowRows.ts`). */
+  narrowRows?: boolean;
+  /** `pastel-fronts` — central Europe's walls in its pastel renders (`scenery/regionalBuildings.ts`). */
+  pastelFronts?: boolean;
+  /** `north-german-fronts` — white render and red clinker on the north German plain (`scenery/regionalBuildings.ts`). */
+  northGermanFronts?: boolean;
+  /** `regional-architecture` — buildings read their own regions, not the tree climates (`scenery/regionalBuildings.ts`). */
+  regionalArchitecture?: boolean;
+  /** `shop-walls` — a small shop wears the region's walls (`scenery/regionalBuildings.ts`). */
+  shopWalls?: boolean;
+  /** `row-unique` — no copy of a row draws the same variant as the copy before it (`scenery/buildingKit.ts`). */
+  rowUnique?: boolean;
+  /** `more-dormers` — most of the small home's gabled rows take dormers (`scenery/rowDormers.ts`). */
+  moreDormers?: boolean;
+  /** `turret-corners` — a corner turret only on a block's corners and a row's ends (`scenery/buildingKit.ts`). */
+  turretCorners?: boolean;
+  /** `block-risalit` — some pitched seven-storey blocks bring their middle forward under a pediment (`scenery/blockRisalits.ts`). */
+  blockRisalit?: boolean;
+  /** `fronts-to-water` — a building near the course turns its street front to the water (`scenery/buildingKit.ts`). */
+  frontsToWater?: boolean;
+  /** `pitched-blocks` — more of central Europe's seven-storey blocks pitched (`scenery/regionalRoofs.ts`). */
+  pitchedBlocks?: boolean;
+  /** `porch-shutters` — shutters beside the front windows of some small homes with a porch (`scenery/porchShutters.ts`). */
+  porchShutters?: boolean;
+  /** `shop-fronts` — a twin shopfront or a stepped false front for some small shops (`scenery/shopFronts.ts`). */
+  shopFronts?: boolean;
+  /** `block-shops` — shops on the ground floor of some flat seven-storey blocks (`scenery/blockShops.ts`). */
+  blockShops?: boolean;
+  /** `roof-gardens` — planters and a pergola on some set-back blocks' terraces (`scenery/roofGardens.ts`). */
+  roofGardens?: boolean;
+  /** `rusticated-bases` — a rusticated ground floor on some plain three-storey houses (`scenery/rusticBases.ts`). */
+  rusticBases?: boolean;
+  /** `fire-escapes` — cast-iron fire escapes on New England's flat blocks (`scenery/fireEscapes.ts`). */
+  fireEscapes?: boolean;
+  /** `courtyard-galleries` — the pavlač along the back of central Europe's town houses (`scenery/courtyardGalleries.ts`). */
+  courtyardGalleries?: boolean;
+  /** `block-oriels` — some pitched seven-storey blocks with bay windows up the front (`scenery/blockOriels.ts`). */
+  blockOriels?: boolean;
+  /** `house-dormers` — some plain hip or gable three-storey houses with dormers (`scenery/houseDormers.ts`). */
+  houseDormers?: boolean;
+  /** `storey-fit` — a low single home draws the two-storey house (`scenery/storeyFit.ts`). */
+  storeyFit?: boolean;
+  /** `row-variety` — each copy of a repeated row its own height, colours and variant (`scenery/buildingKit.ts`). */
+  rowVariety?: boolean;
+  /** `roof-clutter` — plant rooms, stair heads and condensers on flat roofs (`scenery/roofClutter.ts`). */
+  roofClutter?: boolean;
+  /** `town-aprons` — town buildings on a paved apron (`scenery/townAprons.ts`). */
+  townAprons?: boolean;
+  /** `footprint-fit` — an OSM outline's box fitted to it, not mirrored about its AABB centre (`scenery/footprintFit.ts`). */
+  footprintFit?: boolean;
+  /** `trees-clear-buildings` — no kit tree's trunk inside a building (`scenery/treesClearBuildings.ts`). */
+  treesClearBuildings?: boolean;
   /** `regional-reeds` — the waterline fringe by climate: cane, cattail, papyrus, tussock (`scenery/regionalReeds.ts`). */
   regionalReeds?: boolean;
   /** `garden-boundaries` — a hedge, fence or wall between each riverside home and the water (`scenery/gardenBoundaries.ts`). */
@@ -351,6 +535,12 @@ export interface EngineRouteOptions {
   marginVariants?: boolean;
   /** `woodland-stands` — woods in stands of a species, park trees in groups (`scenery/woodlandTreePlan.ts`). */
   woodlandStands?: boolean;
+  /** `mapped-houses` — with the map's buildings, none of the layout's invented ones. */
+  mappedHouses?: boolean;
+  /** `bank-mix` — the bank's regional buildings with landmarks spaced apart (`scenery/bankBuildingMix.ts`). */
+  bankMix?: boolean;
+  /** `bank-clusters` — bank buildings in frontages of three (`scenery/bankBuildingMix.ts`). */
+  bankClusters?: boolean;
   /** `treeline-variants` — the treeline strips one of three by position (`scenery/treelinePlan.ts`); needs `treeline-cards`, which serves them. */
   treelineVariants?: boolean;
   /** `townscape-variants` — the low town across the water in three streets (`scenery/townscapeVariants.ts`). */
@@ -383,6 +573,8 @@ export interface EngineRouteOptions {
   regionalLamps?: boolean;
   /** `regional-cars` — the cars people park there. */
   regionalCars?: boolean;
+  /** `house-footing` — a gravel or paved strip along each home's walls, and varied planting at them (`scenery/ground/houseFooting.ts`). */
+  houseFooting?: boolean;
 }
 
 /** The route's water as the layout sees it: its type, width, shores and which side is land. */
@@ -807,6 +999,26 @@ interface CurveLayout {
  * `src/lib/scenery/*` samples the curve through `RouteCurve` and shares
  * `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the pre-#542 side.
  */
+/**
+ * The route's OSM buildings as specs (#549 slice 4): each footprint a box
+ * anchored at the first route coordinate, so lat/lng → scene metres uses
+ * one origin. `footprint-fit` fits each box to its outline and trims them so
+ * no building stands inside its neighbour. Pure.
+ */
+export const osmBuildingSpecs = (
+  osmBuildings: readonly OsmBuilding[] | undefined,
+  origin: { lat: number; lng: number } | undefined,
+  fit: boolean,
+): BuildingSpec[] => {
+  if (!origin || !osmBuildings?.length) return [];
+  const specs: BuildingSpec[] = [];
+  for (const osm of osmBuildings) {
+    const spec = osmBuildingToSpec(osm, origin, fit);
+    if (spec) specs.push(spec);
+  }
+  return fit ? trimOverlaps(specs) : specs;
+};
+
 function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
   const { route, curvePoints, isClosedLoop, tier, options, totalDistanceMeters, climate, routeClimate, streets, realTerrain, realBuilt, reliefMeters } = input;
   const { resolvedWater, layoutEnrichment, openShoreHalfWidth, landSide, seaSide, waterEdgesForProgress } = input.water;
@@ -856,18 +1068,10 @@ function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
   const landscape = seaSide
     ? { leftElements: seaSide === 'left' ? [] : laidOut.leftElements, rightElements: seaSide === 'right' ? [] : laidOut.rightElements }
     : laidOut;
-  const buildings = onShore(layoutToBuildingSpecs(landscape, SCENERY_PROFILES), (b) => [b.x, b.z], (b) => Math.hypot(b.halfWidth, b.halfDepth));
+  const laidBuildings = onShore(layoutToBuildingSpecs(landscape, SCENERY_PROFILES), (b) => [b.x, b.z], (b) => Math.hypot(b.halfWidth, b.halfDepth));
   // Real OSM buildings on top of the procedural facades (#549 slice 4).
-  // Convert each footprint to an axis-aligned prism anchored at the
-  // first route coordinate so lat/lng → scene metres uses one origin.
-  const origin = route.coordinates?.[0];
-  const enrichmentBuildingsFrom = buildings.length;
-  if (origin && layoutEnrichment?.buildings?.length) {
-    for (const osm of layoutEnrichment.buildings) {
-      const spec = osmBuildingToSpec(osm, origin);
-      if (spec) buildings.push(spec);
-    }
-  }
+  const enrichmentBuildingsFrom = laidBuildings.length;
+  const buildings = [...laidBuildings, ...osmBuildingSpecs(layoutEnrichment?.buildings, route.coordinates?.[0], options.footprintFit === true)];
 
   // GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
   // bridges, landmarks, finish-area furniture). The `/row` adapter is where
@@ -903,6 +1107,8 @@ function layoutAlongCurve(input: CurveLayoutInput): CurveLayout {
           townFurniture: options.townFurniture === true,
           townscapeRing: options.townscapeRing === true,
           woodlandStands: options.woodlandStands === true,
+          bankMix: options.bankMix === true,
+          bankClusters: options.bankClusters === true,
         });
   const left = bankPlacements('left');
   const right = bankPlacements('right');
@@ -1064,6 +1270,57 @@ function treelineStrips(
 }
 
 /**
+ * `relief-clears-buildings` — what is built near the course: the layout's
+ * buildings so far and the bundle's footprints, which the near band draws. Pure.
+ */
+export const reliefBuildingPoints = (buildings: readonly BuildingSpec[], landscape: Landscape | null | undefined): ScenePoint[] => {
+  const points: ScenePoint[] = buildings.map((b): ScenePoint => [b.x, b.z]);
+  for (const fp of landscape?.built.source !== 'unavailable' ? (landscape?.built.data?.footprints ?? []) : []) {
+    const made = footprintToSpec(fp);
+    if (made) points.push([made.spec.x, made.spec.z]);
+  }
+  return points;
+};
+
+/**
+ * A laid ground prop as a kit instance in metres: on the bank's footing plus
+ * its lift, at its size under its stretch, and standing on its house's
+ * terrace where it has one. Pure.
+ */
+export const groundPropInstance = (prop: GroundProp, footing: (x: number, z: number) => number): SceneryInstance => ({
+  position: [prop.x, footing(prop.x, prop.z) + (prop.lift ?? 0), prop.z],
+  rotationY: prop.yaw,
+  scale: prop.size ?? 1,
+  ...(prop.stretch ? { scaleXZ: [prop.stretch[0] * (prop.size ?? 1), prop.stretch[1] * (prop.size ?? 1)] } : {}),
+  ...(prop.house ? { standsOn: { x: prop.house[0], z: prop.house[1], radius: prop.house[2], overM: prop.lift ?? 0 } } : {}),
+});
+
+/**
+ * #765 — the map's buildings by distance band, town skylines and landmarks;
+ * null without built-form data (FR9).
+ */
+const planRouteBuiltForm = (
+  landscape: Landscape | null | undefined,
+  at: Required<Pick<BuiltFormInput, 'course' | 'mask' | 'water' | 'grid' | 'relief'>> & { caps: ReturnType<typeof tierCapsFor>; options: EngineRouteOptions },
+): BuiltFormPlan | null =>
+  landscape?.built.source !== 'unavailable' && landscape?.built.data
+    ? planBuiltForm({
+        built: landscape.built.data,
+        course: at.course,
+        landCover: landscape.landCover.source !== 'unavailable' ? landscape.landCover.data : null,
+        mask: at.mask,
+        water: at.water,
+        grid: at.grid,
+        relief: at.relief,
+        maxSkylines: at.caps.maxSkylineInstances,
+        maxLandmarks: at.caps.maxLandmarks,
+        landmarkKit: at.options.landmarkKit === true,
+        footprintFit: at.options.footprintFit === true,
+        tagKinds: at.options.bundleTagKinds === true,
+      })
+    : null;
+
+/**
  * `layout-steps` — the layout as a generator that yields between its big
  * stages (the bank and its placements; the map's land and hills; the woods;
  * the built form), so a caller can run each in a task of its own
@@ -1085,7 +1342,9 @@ export function* engineRouteSteps(
   const routeClimate = climateOverride() ?? treeClimateFor(route.coordinates ?? null);
   const climate = options.regionalTrees === true ? routeClimate : undefined;
   const groundDryness = groundDrynessFor(routeClimate);
-  const streets = streetStyleFor(routeClimate, resolveRegion(route.coordinates ?? null));
+  const sceneryRegion = resolveRegion(route.coordinates ?? null);
+  const streetRegion = streetRegionFor(routeClimate, sceneryRegion);
+  const streets = STREET_STYLES[streetRegion];
   const totalDistanceMeters = route.distance > 0 ? route.distance * 1000 : undefined;
   const isClosedLoop = detectClosedLoop(route);
 
@@ -1180,6 +1439,7 @@ export function* engineRouteSteps(
           water: lakeOutlines,
           ...reliefClearance,
           woodedWhereUnmapped: options.reliefWooded === true,
+          ...(options.reliefClearsBuildings === true ? { buildings: reliefBuildingPoints(buildings, landscape) } : {}),
         })
       : null;
   // The real-map plans (treelines, woods, landforms, skylines, landmarks,
@@ -1220,23 +1480,13 @@ export function* engineRouteSteps(
   // (none of it without built-form data, FR9).
   yield;
   const caps = tierCapsFor(tier);
-  const built =
-    landscape?.built.source !== 'unavailable' && landscape?.built.data && curvePoints.length >= 2
-      ? planBuiltForm({
-          built: landscape.built.data,
-          course: courseXZ,
-          landCover: landscape.landCover.source !== 'unavailable' ? landscape.landCover.data : null,
-          mask: fromLandscape?.landCover ?? null,
-          water: lakeOutlines,
-          grid: elevationGrid,
-          relief: relief?.placements ?? [],
-          maxSkylines: caps.maxSkylineInstances,
-          maxLandmarks: caps.maxLandmarks,
-          landmarkKit: options.landmarkKit === true,
-        })
-      : null;
+  const built = curvePoints.length >= 2
+    ? planRouteBuiltForm(landscape, { course: courseXZ, mask: fromLandscape?.landCover ?? null, water: lakeOutlines, grid: elevationGrid, relief: relief?.placements ?? [], caps, options })
+    : null;
   if (built) {
-    buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
+    // `mapped-houses` — the layout's invented facades stand in for a map without
+    // buildings; beside the real ones they put a house at the water's edge.
+    buildings = [...(options.mappedHouses === true ? [] : buildings.slice(0, enrichmentBuildingsFrom)), ...built.buildings];
     const skylineId = skylineModelFor(landscape?.built.data ?? null, options.skylineHeights === true);
     for (const s of built.skylines) addKit(options.townscapeVariants === true ? townscapeVariantId(skylineId, s.x, s.z) : skylineId, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
     for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
@@ -1258,6 +1508,8 @@ export function* engineRouteSteps(
       course,
       caps,
       climate: routeClimate,
+      northGermanPlain: isNorthGermanPlain(route.coordinates ?? null),
+      buildingRegion: resolveBuildingRegion(route.coordinates ?? null, routeClimate),
       options,
       footing: course
         ? bankFootingAt({ course, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) })
@@ -1269,6 +1521,8 @@ export function* engineRouteSteps(
     for (const b of placed.gardens) {
       addKit(b.id, kitInstanceInModelUnits({ position: [b.x, b.y, b.z], rotationY: b.yaw, scale: 1, scaleXZ: [b.scaleX, 1] }));
     }
+    // `trees-clear-buildings` — no tree growing through a roof.
+    if (options.treesClearBuildings === true) sceneryGlbsResult = clearTreesFromBuildings(sceneryGlbsResult, buildings).groups;
   }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
   // the dome of a planned kit landform stands on it, so bank-edge trees
@@ -1291,6 +1545,7 @@ export function* engineRouteSteps(
     ways: layoutEnrichment?.groundWays ?? [],
     waterfronts: layoutEnrichment?.waterfronts,
     streets,
+    footingRegion: footingRegionFor(streetRegion, sceneryRegion),
     crossingsM: (crossings ?? []).map((c) => c.progress * courseLengthM),
     groups: sceneryGlbsResult,
     assetScale: ASSET_SCALE,
@@ -1300,21 +1555,13 @@ export function* engineRouteSteps(
   if (ground) {
     sceneryGlbsResult = ground.groups;
     const footing = bankFootingAt({ course: courseXZ, lengthM: courseLengthM, halfWidthAt: waterHalfWidthAt, reliefAt: (p) => getTerrainReliefForProgress(routeTerrain, p) });
-    for (const { id, prop } of ground.props) {
-      addKit(id, kitInstanceInModelUnits({
-        position: [prop.x, footing(prop.x, prop.z) + (prop.lift ?? 0), prop.z],
-        rotationY: prop.yaw,
-        scale: 1,
-        ...(prop.stretch ? { scaleXZ: [prop.stretch[0], prop.stretch[1]] } : {}),
-        ...(prop.house ? { standsOn: { x: prop.house[0], z: prop.house[1], radius: prop.house[2], overM: prop.lift ?? 0 } } : {}),
-      }));
-    }
+    for (const { id, prop } of ground.props) addKit(id, kitInstanceInModelUnits(groundPropInstance(prop, footing)));
   }
   // Last, so roads' furniture, terraces and roofs come onto the land with the rest.
   if (terrain) {
     yield;
     const kept = keptClear(ground?.patches ?? []);
-    sceneryGlbsResult = offCliffs(standOnTerrain(offShownHills(sceneryGlbsResult, terrain), terrain, ASSET_SCALE), terrain.cliffs, reachOf);
+    sceneryGlbsResult = apronsLyingLevel(offCliffs(standOnTerrain(offShownHills(sceneryGlbsResult, terrain), terrain, ASSET_SCALE), terrain.cliffs, reachOf), terrain, ASSET_SCALE);
     yield;
     for (const f of foundationsOn(sceneryGlbsResult, terrain, ASSET_SCALE)) addKit(FOUNDATION_MODEL, kitInstanceInModelUnits(f));
     yield;

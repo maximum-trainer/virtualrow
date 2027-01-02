@@ -10,6 +10,7 @@
  * `telemetry.route.spans`), which it writes exactly as the scene did.
  */
 
+import { bankTintable } from '../../scenery/bankBuildingMix';
 import { kitModelMaterial, packKitMaterial } from '../../scenery/buildingMaterials';
 import { vec3 } from '../math/vec3';
 import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
@@ -33,6 +34,7 @@ import { pushAshore } from '../../scenery/pushAshore';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
 import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
+import type { SceneryInstance as RouteSceneryInstance } from '../../scenery/engineRoute';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
@@ -126,6 +128,8 @@ export interface CoursePlacementInput {
   treesOffWater?: boolean;
   /** `kit-textured` — the authored kit buildings wear the material atlas (`KIT_MODEL_MATERIAL`). */
   kitTextured?: boolean;
+  /** `bank-mix` — the regional bank buildings take a per-building wall tint (`bankBuildingMix.ts`). */
+  bankMix?: boolean;
   /** `landmark-clear` — no OSM kit building is drawn on a venue model's footprint (`landmarkClear.ts`). */
   landmarkClear?: boolean;
   /** `venue-facing` — the venue models (tier R) on the bank turned to face the river (`composeCourseExtras`). */
@@ -251,6 +255,67 @@ export const composeCourseExtras = (
   return { composed, composedFurniture, crossings: routeCrossings };
 };
 
+/** Kit models are authored in millimetres; the scene is in metres. */
+const ASSET_SCALE = 0.001;
+
+/**
+ * #1323 FR6 — where a route instance is tested against the drawn lake, the
+ * ramps and the race lanes, and how wide: its own centre and footprint, so a
+ * building whose centre stands just off a ramp doesn't poke through its
+ * slope. A roof piece or apron is tested as its building (`anchorAt`), so the
+ * two are kept or dropped together. Pure.
+ */
+export const clearanceAnchorOf = (id: string, inst: RouteSceneryInstance): readonly [number, number, number] =>
+  inst.anchorAt ?? [
+    inst.position[0],
+    inst.position[2],
+    ((SCENERY_FOOTPRINTS[id]?.radius ?? 0) * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale)) / ASSET_SCALE,
+  ];
+
+/** A route instance's world transform: yaw, lean, per-axis stretch and climb, then its position. Pure. */
+export const routeInstanceTransform = (inst: RouteSceneryInstance): Mat4 => {
+  const trs = mat4();
+  const rot = mat4();
+  const t = mat4();
+  mat4FromRotationY(rot, inst.rotationY);
+  if (inst.leanRad) {
+    // #1184 FR3 — a waterline tree leans out over the water: tilt about
+    // its own X axis (its +Z already faces the water) after the yaw.
+    const lean = mat4();
+    const yaw = mat4();
+    mat4FromRotationX(lean, inst.leanRad);
+    mat4Multiply(rot, mat4FromRotationY(yaw, inst.rotationY), lean);
+  }
+  // #890 FR3 — a kit building scales its XZ to the real footprint
+  // (`scaleXZ`) and its height within the band's authored range
+  // (`scaleY`), both applied on top of the rotation so a tilted
+  // footprint stretches along its own axes. When either is absent the
+  // uniform `scale` wins, matching every other scenery group.
+  const sx = inst.scaleXZ ? inst.scaleXZ[0] : inst.scale;
+  const sy = inst.scaleY ?? inst.scale;
+  const sz = inst.scaleXZ ? inst.scaleXZ[1] : inst.scale;
+  rot[0]! *= sx; rot[1]! *= sx; rot[2]! *= sx;
+  // `terrain-cliffs` — a rock face slants along its own x, so its edge meets its neighbour's.
+  if (inst.climb) rot[1]! += inst.climb * sx;
+  rot[4]! *= sy; rot[5]! *= sy; rot[6]! *= sy;
+  rot[8]! *= sz; rot[9]! *= sz; rot[10]! *= sz;
+  mat4Identity(t);
+  t[12] = inst.position[0];
+  t[13] = inst.position[1];
+  t[14] = inst.position[2];
+  mat4Multiply(trs, t, rot);
+  return trs;
+};
+
+/**
+ * `bank-mix` — a regional town building's wall tint, keyed off where it
+ * stands, as the OSM kit's houses do (#942). Pure.
+ */
+const bankTintOf = (model: Float32Array) => {
+  const t = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
+  return { tint: [t.rgb[0], t.rgb[1], t.rgb[2], -t.strength] as const };
+};
+
 export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const {
     opts,
@@ -306,7 +371,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   const materialCodes = new Map<Mat4, number>();
   // `regional-buildings` — each house's packed roof and wall colours (paint.y, paint.z).
   const regionPaints = new Map<Mat4, readonly [number, number]>();
-  const ASSET_SCALE = 0.001;
+  // A roof piece's or apron's building centre, for `landmark-clear`.
+  const anchorCentres = new Map<Mat4, readonly [number, number]>();
   // `landmark-clear` — the venue models (tier R) placed on the bank, by footprint.
   const landmarks: LandmarkFootprint[] = [];
   const ashoreSample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
@@ -464,56 +530,26 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         rejectedOnWater += 1;
         continue;
       }
-      // #1323 FR6 — by the instance's own footprint, so a building whose
-      // centre stands just off a ramp doesn't poke through its slope.
-      const rampMargin = (SCENERY_FOOTPRINTS[group.id]?.radius ?? 0)
-        * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
-      if (!onWaterByDesign && input.drawnLake && inDrawnLake(input.drawnLake, group.id, inst.position[0], inst.position[2], rampMargin)) {
+      // #1323 FR6 — by its own footprint, or a roof piece's or apron's building.
+      const [cx, cz, rampMargin] = clearanceAnchorOf(group.id, inst);
+      if (!onWaterByDesign && input.drawnLake && inDrawnLake(input.drawnLake, group.id, cx, cz, rampMargin)) {
         rejectedOnWater += 1;
         continue;
       }
-      if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
+      if (!onWaterByDesign && onRamps(cx, cz, rampMargin)) {
         rejectedOnRamps += 1;
         continue;
       }
-      if (!onWaterByDesign && onRaceLanes?.(inst.position[0], inst.position[2], rampMargin)) {
+      if (!onWaterByDesign && onRaceLanes?.(cx, cz, rampMargin)) {
         rejectedOnWater += 1;
         continue;
       }
-      const trs = mat4();
-      const rot = mat4();
-      const t = mat4();
-      mat4FromRotationY(rot, inst.rotationY);
-      if (inst.leanRad) {
-        // #1184 FR3 — a waterline tree leans out over the water: tilt about
-        // its own X axis (its +Z already faces the water) after the yaw.
-        const lean = mat4();
-        const yaw = mat4();
-        mat4FromRotationX(lean, inst.leanRad);
-        mat4Multiply(rot, mat4FromRotationY(yaw, inst.rotationY), lean);
-      }
-      // #890 FR3 — a kit building scales its XZ to the real footprint
-      // (`scaleXZ`) and its height within the band's authored range
-      // (`scaleY`), both applied on top of the rotation so a tilted
-      // footprint stretches along its own axes. When either is absent the
-      // uniform `scale` wins, matching every other scenery group.
-      const sx = inst.scaleXZ ? inst.scaleXZ[0] : inst.scale;
-      const sy = inst.scaleY ?? inst.scale;
-      const sz = inst.scaleXZ ? inst.scaleXZ[1] : inst.scale;
-      rot[0]! *= sx; rot[1]! *= sx; rot[2]! *= sx;
-      // `terrain-cliffs` — a rock face slants along its own x, so its edge meets its neighbour's.
-      if (inst.climb) rot[1]! += inst.climb * sx;
-      rot[4]! *= sy; rot[5]! *= sy; rot[6]! *= sy;
-      rot[8]! *= sz; rot[9]! *= sz; rot[10]! *= sz;
-      mat4Identity(t);
-      t[12] = inst.position[0];
-      t[13] = inst.position[1];
-      t[14] = inst.position[2];
-      mat4Multiply(trs, t, rot);
+      const trs = routeInstanceTransform(inst);
       mats.push(trs);
       if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
       if (inst.materialCode) materialCodes.set(trs, inst.materialCode);
       if (inst.regionPaint) regionPaints.set(trs, inst.regionPaint);
+      if (inst.anchorAt) anchorCentres.set(trs, [inst.anchorAt[0], inst.anchorAt[1]]);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -576,13 +612,17 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // `kit-textured` clads the authored buildings the same way.
     const look = kitModelMaterial(id, input.kitTextured === true);
     const clad = look ? { paint: [0, 0, 0, packKitMaterial(look)] as const } : {};
+    // `bank-mix` — a regional town building wears a wall tint of its own,
+    // keyed off where it stands, as the OSM kit's houses do (#942).
+    const bankTint = input.bankMix === true && bankTintable(id);
     if (furnitureTints.size > 0 && mats.some((m) => furnitureTints.has(m))) {
       return mats.map((model) => {
         const tint = furnitureTints.get(model);
         return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const, ...clad } : look ? { model, ...clad } : model;
       });
     }
-    if (look) return mats.map((model) => ({ model, ...clad }));
+    if (look) return mats.map((model) => ({ model, ...clad, ...(bankTint ? bankTintOf(model) : {}) }));
+    if (bankTint) return mats.map((model) => ({ model, ...bankTintOf(model) }));
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
     // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
@@ -611,7 +651,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   };
   const sceneryInstanceMats = mergeSceneryInstances([
     courseFurnitureInstanceMats,
-    input.landmarkClear === true ? clearBuildingsUnderLandmarks(routeGlbInstanceMats, landmarks).kept : routeGlbInstanceMats,
+    input.landmarkClear === true ? clearBuildingsUnderLandmarks(routeGlbInstanceMats, landmarks, (m) => anchorCentres.get(m) ?? [m[12]!, m[14]!]).kept : routeGlbInstanceMats,
   ]);
   return { sceneryInstanceMats, sceneryInstancesFor, ceilingAt, rejectedOnWater };
 };

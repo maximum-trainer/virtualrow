@@ -759,7 +759,8 @@ describe('shadow receive (#734 FR4)', () => {
   });
 
   it('masks only the sun term with the shadow, never the ambient', () => {
-    expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
+    // `eave-shade` scales the sun term alone, as the shadow map does.
+    expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n) * eaveSun;');
     // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
     // ambient + sun composition is unchanged.
     // `sky-ibl` routes the shadow through `sunVis` (sunLit, eased by the
@@ -775,26 +776,161 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     const { sceneryFeatureWgsl } = await import('../sceneryMesh');
     const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
     expect(sceneryFeatureWgsl(undefined)).toBe(
-      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
+      'const SKY_IBL: bool = false;\nconst SCENERY_PBR: bool = false;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst WINDOW_DETAIL: bool = false;\nconst SASH_RAILS: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst WALL_VARIETY: bool = false;\nconst INDUSTRIAL_CLADDING: bool = false;\nconst WORKS_COLOURS: bool = false;\nconst TERRACE_UNITS: bool = false;\nconst GROUND_SHOPS: bool = false;\nconst MASONRY_PALETTE: bool = false;\nconst GLASS_OCCLUSION: bool = false;\nconst GLASS_STREET = vec3<f32>(0.11, 0.12, 0.11);\nconst GLASS_ROOM_DAYLIGHT: f32 = 0.2;\nconst FLAT_ROOFS: bool = false;\nconst FLAT_ROOF_MIN_NY: f32 = 0.995;\nconst WINDOW_CURTAINS: bool = false;\nconst BRICK_TONES: bool = false;\nconst STREET_DOORS: bool = false;\nconst CURTAIN_WALL: bool = false;\nconst SURROUND_FIT: bool = false;\nconst SHOP_FIT: bool = false;\nconst SHOP_FIT_MIN: f32 = 0.85;\nconst SHOP_FIT_MAX: f32 = 1.2;\nconst SHOP_FIT_LIGHT: f32 = 0.32;\nconst SHOP_GLASS: bool = false;\nconst SHOP_ROOM_LIGHT: f32 = 0.45;\nconst SHOP_ROOM_DAYLIGHT: f32 = 0.25;\nconst SHOP_ROOM_GLOW: f32 = 1.6;\nconst SHOP_REFLECT_MIN: f32 = 0.12;\nconst WALL_BOUNCE: bool = false;\nconst WALL_BOUNCE_K: f32 = 0.24;\nconst ROOF_PALETTE: bool = false;\nconst STONE_TRIM: bool = false;\nconst STONE_TRIM_MIN: f32 = 0.66;\nconst ROOF_GARDENS: bool = false;\nconst PLANT_G_OVER_R: f32 = 1.5;\nconst PLANT_G_OVER_B: f32 = 2;\nconst STOREY_BANDS: bool = false;\nconst EAVE_CORNICES: bool = false;\nconst EAVE_SHADE: bool = false;\nconst ROOF_EAVES: bool = false;\nconst WINDOW_REVEALS: bool = false;\nconst TIMBER_TRIM: bool = false;\nconst TIMBER_CODE: u32 = 11u;\nconst TIMBER_PAINT = vec3<f32>(0.82, 0.8, 0.74);\nconst TIMBER_CREAM = vec3<f32>(0.78, 0.72, 0.58);\nconst WINDOW_SURROUNDS: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst CARD_SHADE: bool = false;\nconst CARD_SHADE_GAIN: f32 = 1.26;\nconst CARD_EDGE: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     const on = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sky-ibl,scenery-pbr').flags;
     expect(sceneryFeatureWgsl(on)).toBe(
-      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
+      'const SKY_IBL: bool = true;\nconst SCENERY_PBR: bool = true;\nconst CARD_A2C: bool = false;\nconst KIT_GRASS: bool = false;\nconst TEMPORAL_DITHER: bool = false;\nconst GLASS_VARIETY: bool = false;\nconst WINDOW_DETAIL: bool = false;\nconst SASH_RAILS: bool = false;\nconst KIT_WEATHERING: bool = false;\nconst WALL_VARIETY: bool = false;\nconst INDUSTRIAL_CLADDING: bool = false;\nconst WORKS_COLOURS: bool = false;\nconst TERRACE_UNITS: bool = false;\nconst GROUND_SHOPS: bool = false;\nconst MASONRY_PALETTE: bool = false;\nconst GLASS_OCCLUSION: bool = false;\nconst GLASS_STREET = vec3<f32>(0.11, 0.12, 0.11);\nconst GLASS_ROOM_DAYLIGHT: f32 = 0.2;\nconst FLAT_ROOFS: bool = false;\nconst FLAT_ROOF_MIN_NY: f32 = 0.995;\nconst WINDOW_CURTAINS: bool = false;\nconst BRICK_TONES: bool = false;\nconst STREET_DOORS: bool = false;\nconst CURTAIN_WALL: bool = false;\nconst SURROUND_FIT: bool = false;\nconst SHOP_FIT: bool = false;\nconst SHOP_FIT_MIN: f32 = 0.85;\nconst SHOP_FIT_MAX: f32 = 1.2;\nconst SHOP_FIT_LIGHT: f32 = 0.32;\nconst SHOP_GLASS: bool = false;\nconst SHOP_ROOM_LIGHT: f32 = 0.45;\nconst SHOP_ROOM_DAYLIGHT: f32 = 0.25;\nconst SHOP_ROOM_GLOW: f32 = 1.6;\nconst SHOP_REFLECT_MIN: f32 = 0.12;\nconst WALL_BOUNCE: bool = false;\nconst WALL_BOUNCE_K: f32 = 0.24;\nconst ROOF_PALETTE: bool = false;\nconst STONE_TRIM: bool = false;\nconst STONE_TRIM_MIN: f32 = 0.66;\nconst ROOF_GARDENS: bool = false;\nconst PLANT_G_OVER_R: f32 = 1.5;\nconst PLANT_G_OVER_B: f32 = 2;\nconst STOREY_BANDS: bool = false;\nconst EAVE_CORNICES: bool = false;\nconst EAVE_SHADE: bool = false;\nconst ROOF_EAVES: bool = false;\nconst WINDOW_REVEALS: bool = false;\nconst TIMBER_TRIM: bool = false;\nconst TIMBER_CODE: u32 = 11u;\nconst TIMBER_PAINT = vec3<f32>(0.82, 0.8, 0.74);\nconst TIMBER_CREAM = vec3<f32>(0.78, 0.72, 0.58);\nconst WINDOW_SURROUNDS: bool = false;\nconst GROUND_CLIMATE: bool = false;\nconst CANOPY_DEPTH: bool = false;\nconst CARD_SHADE: bool = false;\nconst CARD_SHADE_GAIN: f32 = 1.26;\nconst CARD_EDGE: bool = false;\nconst KIT_GROUND_SEASON: bool = false;\nconst WINTER_BARE: bool = false;\nconst ROCK_SURFACE: bool = false;\n',
     );
     // `glass-variety`: a pane's look keyed on its decoder id and the building's seed, not a world cell.
     const glass = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,glass-variety').flags;
     expect(sceneryFeatureWgsl(glass)).toContain('const GLASS_VARIETY: bool = true;');
     const glassBranch = sceneryMeshWgsl.slice(sceneryMeshWgsl.indexOf('if (SCENERY_PBR && isWindow) {'), sceneryMeshWgsl.indexOf('if (isWindow) {'));
     expect(glassBranch).toContain('if (GLASS_VARIETY) {');
-    expect(glassBranch).toContain('let ph = fract(sin(in.uv.x * 91.7 + in.treeSeed * 37.3) * 43758.5453);');
+    expect(glassBranch).toContain('let ph = fract(sin(paneId * 91.7 + bSeed * 37.3) * 43758.5453);');
     expect(glassBranch).not.toContain('worldPos');
+    // The pane's id is the integer part of uv.y (`markWindowPanes`).
+    expect(sceneryMeshWgsl).toContain('let paneId = (floor(in.uv.y) + 0.5) / PANE_ID_BUCKETS;');
+    // `window-detail` — frames, bars and the room, sized from the pane's derivatives.
+    const detailed = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'scenery-pbr,window-detail').flags;
+    expect(sceneryFeatureWgsl(detailed)).toContain('const WINDOW_DETAIL: bool = true;');
+    expect(glassBranch).toContain('if (WINDOW_DETAIL && wdRoom.w > 0.0) {');
+    // Framed and roomed where the derivatives are taken, so only a vec4 and a scalar stay live (registers).
+    const early = sceneryMeshWgsl.slice(0, sceneryMeshWgsl.indexOf('if (SCENERY_PBR && isWindow) {'));
+    expect(early).toContain('frameK = windowFrame(fx, fy, fW, fH, fp, windowStyleOf(bSeed), W, H);');
+    expect(early).toContain('let room = windowRoom(x, y, dRoom, W, H, roomH);');
+    expect(glassBranch).toContain('if (WINDOW_DETAIL && frameK > 0.0) {');
     // The dusk rooms light by the pane too under the flag, so no window is half lit.
-    expect(sceneryMeshWgsl).toMatch(/let h = select\(\s*fract\(sin\(dot\(cell,[^;]*fract\(sin\(in\.uv\.x \* 53\.1 \+ in\.treeSeed \* 19\.7\)[^;]*GLASS_VARIETY,\s*\);/);
+    expect(sceneryMeshWgsl).toMatch(/let h = select\(\s*fract\(sin\(dot\(cell,[^;]*fract\(sin\(paneId \* 53\.1 \+ bSeed \* 19\.7\)[^;]*GLASS_VARIETY,\s*\);/);
     // `kit-weathering` — metre-scale wear on the atlas walls, the formwork
     // joints on a deck (no roof code), not on a roof seen from above.
     const worn = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'kit-weathering').flags;
     expect(sceneryFeatureWgsl(worn)).toContain('const KIT_WEATHERING: bool = true;');
     expect(sceneryMeshWgsl).toContain('if (KIT_WEATHERING && !up) {');
+    // `wall-variety` — buildings only (a roof code or a d-osm palette tint), never a bridge deck.
+    const varied = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wall-variety').flags;
+    expect(sceneryFeatureWgsl(varied)).toContain('const WALL_VARIETY: bool = true;');
+    expect(sceneryMeshWgsl).toContain('if (WALL_VARIETY && (roofCode > 0u || instances[in.instance].tint.a < 0.0)) {');
+    // `industrial-cladding` — only on a works (the class bit above the atlas codes), only on walls.
+    const works = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'industrial-cladding').flags;
+    expect(sceneryFeatureWgsl(works)).toContain('const INDUSTRIAL_CLADDING: bool = true;');
+    // A bit, not a threshold: `terrace-units` packs above it.
+    expect(sceneryMeshWgsl).toContain('let industrial = (codeAll / KIT_INDUSTRIAL_BIT) % 2u == 1u;');
+    expect(sceneryMeshWgsl).not.toContain('>= KIT_INDUSTRIAL_BIT');
+    // `terrace-units` — the house's seed drives the wall, window and frame looks; the roof keeps the row's.
+    const rows = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'terrace-units').flags;
+    expect(sceneryFeatureWgsl(rows)).toContain('const TERRACE_UNITS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('bSeed = buildingSeed(u32(instances[in.instance].paint.w + 0.5), in.worldPos, instances[in.instance].model, in.treeSeed);');
+    expect(sceneryMeshWgsl).toContain('windowStyleOf(bSeed)');
+    // `window-surrounds` — only with window-detail (it needs the pane's size), never on a works.
+    const stone = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'window-surrounds').flags;
+    expect(sceneryFeatureWgsl(stone)).toContain('const WINDOW_SURROUNDS: bool = false;');
+    const stoneOn = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'window-surrounds,window-detail').flags;
+    expect(sceneryFeatureWgsl(stoneOn)).toContain('const WINDOW_SURROUNDS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('if (WINDOW_SURROUNDS && !curtain && (u32(instances[in.instance].paint.w + 0.5) / KIT_INDUSTRIAL_BIT) % 2u == 0u) {');
+    expect(sceneryMeshWgsl).toContain('lit = mix(lit, surroundStone(bSeed) * shade, surroundK);');
+    // `eave-cornices` — walls the decoder marked, never a works or a roof.
+    const cornices = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'eave-cornices').flags;
+    expect(sceneryFeatureWgsl(cornices)).toContain('const EAVE_CORNICES: bool = true;');
+    expect(sceneryMeshWgsl).toContain('if ((EAVE_CORNICES || STOREY_BANDS || EAVE_SHADE) && !up && !industrial && abs(in.uv.x - WALL_EAVE_MARK) < 0.5 && (roofCode > 0u || instances[in.instance].tint.a < 0.0)) {');
+    expect(sceneryMeshWgsl).toContain('let mD = in.uv.y * length(instances[in.instance].model[1].xyz);');
+    expect(sceneryMeshWgsl).toContain('let ec = eaveCornice(mD, mFp, bSeed);');
+    // A marked wall is told by a value no GLB texcoord takes.
+    expect(sceneryMeshWgsl).not.toContain('in.uv.x > 0.5 && (roofCode');
+    // A shop storey takes over the kit's ground-floor glass.
+    expect(sceneryMeshWgsl).toContain('albedo = surroundStone(bSeed) * icAffine.w + icAffine.rgb;');
+    expect(sceneryMeshWgsl).toContain('in.color.r * WINDOW_B_OVER_R && !shopGlass;');
+    // `flat-roofs` — a flat roof's covering by building.
+    const fr = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'flat-roofs').flags;
+    expect(sceneryFeatureWgsl(fr)).toContain('const FLAT_ROOFS: bool = true;');
+    expect(sceneryFeatureWgsl({ ...fr, 'window-curtains': true })).toContain('const WINDOW_CURTAINS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('albedo = flatRoofDeck(in.worldPos.x, in.worldPos.z, bSeed, max(length(dWx), length(dWy)));');
+    // `surround-fit` — window stone a smaller share of a small pane.
+    const sfit = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'surround-fit').flags;
+    expect(sceneryFeatureWgsl(sfit)).toContain('const SURROUND_FIT: bool = true;');
+    // `shop-fit` — the shop storey by the model's height, goods behind the glass.
+    const fit = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'shop-fit').flags;
+    expect(sceneryFeatureWgsl(fit)).toContain('const SHOP_FIT: bool = true;');
+    expect(sceneryMeshWgsl).toContain('clamp(length(instances[in.instance].model[1].xyz), SHOP_FIT_MIN, SHOP_FIT_MAX), SHOP_FIT && shopsI)');
+    expect(sceneryMeshWgsl).toContain('roomLight = SHOP_FIT_LIGHT;');
+    // `glass-occlusion` — level reflections fade to the street colour.
+    const occ = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'glass-occlusion').flags;
+    expect(sceneryFeatureWgsl(occ)).toContain('const GLASS_OCCLUSION: bool = true;');
+    expect(sceneryMeshWgsl).toContain('env = mix(GLASS_STREET * lighting.ambient.rgb, env, smoothstep(0.02, 0.45, r.y));');
+    // `shop-glass` — shopfront glass reflects over a lit interior, where the mask says.
+    const shop = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'shop-glass').flags;
+    expect(sceneryFeatureWgsl(shop)).toContain('const SHOP_GLASS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('shopG = gsGlass(uI, yI, fpI, bSeed);');
+    expect(sceneryMeshWgsl).toContain('if (SHOP_GLASS && shopG.x > 0.0) {');
+    // `wall-bounce` — bounce light on a kit wall in shade, never a leaf.
+    const bounce = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'wall-bounce').flags;
+    expect(sceneryFeatureWgsl(bounce)).toContain('const WALL_BOUNCE: bool = true;');
+    expect(sceneryFeatureWgsl(DEFAULT_GRAPHICS_FEATURES)).toContain('const WALL_BOUNCE: bool = false;');
+    expect(sceneryMeshWgsl).toContain('if (WALL_BOUNCE && paint.x < 0.5 && paint.w > 0.5 && in.uv.z < 0.5 && !leaf) {');
+    // `masonry-palette` — the wall's own colour, before the grain, not a works.
+    const masonry = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'masonry-palette').flags;
+    expect(sceneryFeatureWgsl(masonry)).toContain('const MASONRY_PALETTE: bool = true;');
+    expect(sceneryMeshWgsl).toContain('out.recolour = masonryRecolour(base, seed) / max(base, vec3<f32>(1e-3));');
+    // The vertex colour stays authored, so the fragment's stone-trim and glazing tests never see a dark
+    // brick's wall divided past 1 (which they read as stone and left cyan, Hamburg 2026-12-31).
+    expect(sceneryMeshWgsl).not.toMatch(/out\.color = vec4<f32>\(c \* (masonry|roof)Recolour/);
+    expect(sceneryMeshWgsl).toContain('var albedo = in.color.rgb * in.recolour *');
+    expect(sceneryMeshWgsl).toContain('if (MASONRY_PALETTE && abs(ny) < 0.25) {');
+    // `stone-trim` — the kit's stone trim (its one colour this light) keeps its
+    // stone under the regional colours and the masonry palette.
+    const trim = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'stone-trim').flags;
+    expect(sceneryFeatureWgsl(trim)).toContain('const STONE_TRIM: bool = true;');
+    expect(sceneryFeatureWgsl(DEFAULT_GRAPHICS_FEATURES)).toContain('const STONE_TRIM: bool = false;');
+    expect(sceneryMeshWgsl).toContain('let trimV = STONE_TRIM && min(c.r, min(c.g, c.b)) > STONE_TRIM_MIN;');
+    expect(sceneryMeshWgsl).toContain('if (!glazingV && !industrialV && !trimV && !plantV) {');
+    expect(sceneryMeshWgsl).toContain('let trimR = STONE_TRIM && min(in.color.r, min(in.color.g, in.color.b)) > STONE_TRIM_MIN;');
+        // `roof-gardens` — the terrace shrubs' leaf green (the kit's one colour
+    // with green this far ahead) keeps its colour under the masonry palette,
+    // the regional colours and the flat roofs' deck.
+    const gardens = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'roof-gardens').flags;
+    expect(sceneryFeatureWgsl(gardens)).toContain('const ROOF_GARDENS: bool = true;');
+    expect(sceneryFeatureWgsl(DEFAULT_GRAPHICS_FEATURES)).toContain('const ROOF_GARDENS: bool = false;');
+    expect(sceneryMeshWgsl).toContain('let plantV = ROOF_GARDENS && c.g > c.r * PLANT_G_OVER_R && c.g > c.b * PLANT_G_OVER_B;');
+    expect(sceneryMeshWgsl).toContain('if (!glazingV && !industrialV && !trimV && !plantV) {');
+    expect(sceneryMeshWgsl).toContain('let plantR = ROOF_GARDENS && in.color.g > in.color.r * PLANT_G_OVER_R && in.color.g > in.color.b * PLANT_G_OVER_B;');
+    expect(sceneryMeshWgsl).toContain('if (!glazingR && !trimR && !plantR && lane > 0.5) {');
+    expect(sceneryMeshWgsl).toContain('if (!glazingF && !plantF && (codeF / KIT_INDUSTRIAL_BIT) % 2u == 0u) {');
+    // Which kit colours that is, linear: the leaf passes, the church spire's
+    // copper and the balconies' grey do not.
+    const lin = (v: number): number => (v / 255) ** 2.2;
+    const plant = ([r, g, b]: readonly [number, number, number]): boolean => lin(g) > lin(r) * 1.5 && lin(g) > lin(b) * 2;
+    expect(plant([79, 107, 55])).toBe(true);
+    expect(plant([75, 90, 83])).toBe(false);
+    expect(plant([167, 172, 170])).toBe(false);
+    expect(plant([199, 179, 151])).toBe(false);
+    // `roof-palette` — roofs and a mansard's steep slopes, each on its lane.
+    const roofs = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'roof-palette').flags;
+    expect(sceneryFeatureWgsl(roofs)).toContain('const ROOF_PALETTE: bool = true;');
+    expect(sceneryMeshWgsl).toContain('out.recolour = roofRecolour(base, seed, roofC.r > roofC.b * 1.3) / max(base, vec3<f32>(1e-3));');
+    // Absolute colours on a wall survive the regional multiplier applied later.
+    expect(sceneryMeshWgsl).toContain('albedo = albedo * icAffine.w + icAffine.rgb / regionalWallMul(paint.z);');
+    // `sash-rails` — a plain pane takes a sash's meeting rail.
+    const rails = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'sash-rails').flags;
+    expect(sceneryFeatureWgsl(rails)).toContain('const SASH_RAILS: bool = true;');
+    // `timber-trim` — a clapboard wall's cornice and bands are painted boards, not stone.
+    const timber = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'timber-trim').flags;
+    expect(sceneryFeatureWgsl(timber)).toContain('const TIMBER_TRIM: bool = true;');
+    expect(sceneryMeshWgsl).toContain('let mPaint = select(TIMBER_PAINT, TIMBER_CREAM, fract(bSeed * 7.31) < 0.3);');
+    expect(sceneryMeshWgsl).toContain('let mStone = select(surroundStone(bSeed), mPaint, TIMBER_TRIM && code % 32u == TIMBER_CODE) / regionalWallMul(paint.z);');
+    // `storey-bands` — on marked walls, in metres through the instance matrix.
+    const bands = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'storey-bands').flags;
+    expect(sceneryFeatureWgsl(bands)).toContain('const STOREY_BANDS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('var sb = storeyBands(sbY, mD, mFp, bSeed);');
+    // `ground-shops` — shares the early affine slot with a works' cladding.
+    const shops = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'ground-shops').flags;
+    expect(sceneryFeatureWgsl(shops)).toContain('const GROUND_SHOPS: bool = true;');
+    expect(sceneryMeshWgsl).toContain('let shopsI = GROUND_SHOPS && (codeI / KIT_SHOPS_BIT) % 2u == 1u;');
+    expect(sceneryMeshWgsl).toContain('} else if (yI < 3.8 + fpI) {\n        icAffine = groundShops(uI, yI, fpI, bSeed);');
+    expect(sceneryMeshWgsl).toContain('select(bSeed, in.treeSeed, up), up)');
+    expect(sceneryMeshWgsl).toContain('if ((INDUSTRIAL_CLADDING || GROUND_SHOPS || CURTAIN_WALL) && !up) {');
+    expect(sceneryMeshWgsl).toContain('albedo = albedo * icAffine.w + icAffine.rgb / regionalWallMul(paint.z);');
+    expect(sceneryMeshWgsl).toContain('let wvY = select(in.worldPos.y - instances[in.instance].model[3].y, in.worldPos.z, up);');
+    expect(sceneryMeshWgsl).toContain('albedo = albedo * wallVariety(wvY, wvU, max(length(dWx), length(dWy)), select(bSeed, in.treeSeed, up), up);');
     expect(sceneryMeshWgsl).toContain('kitWeathering(select(in.worldPos.x, in.worldPos.z, sideX), in.worldPos.y, max(length(dWx), length(dWy)), roofCode == 0u)');
     // `terrain-cliffs`: the kit's rock, told by its paint lane, wears the rock surface before the grass and season rules.
     const rocky = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'terrain-cliffs').flags;
@@ -842,10 +978,13 @@ describe('graphics-overhaul lighting flags (docs/graphics-roadmap.md)', () => {
     expect(sceneryMeshWgsl).toContain('var pane = GLASS_TINT * shade;');
     expect(sceneryMeshWgsl).toContain('var reflectK = clamp(GLASS_REFLECT_MIN + fresnel, 0.0, 0.95);');
     // `glass-variety` changes the pane and its reflection only behind its own constant.
-    expect(sceneryMeshWgsl).toMatch(/var reflectK = clamp\(GLASS_REFLECT_MIN \+ fresnel, 0\.0, 0\.95\);\s*if \(GLASS_VARIETY\) \{[\s\S]*?\}\s*\}\s*lit = mix\(pane, env, reflectK\);/);
+    expect(sceneryMeshWgsl).toMatch(/if \(GLASS_VARIETY\) \{[\s\S]*?if \(ph < GLASS_BLINDS && !WINDOW_DETAIL\) \{\s*pane = GLASS_BLIND_TINT \* shade;/);
+    // `window-detail` changes the pane only behind its own constant; off, frameK and the glow tint are neutral.
+    expect(sceneryMeshWgsl).toContain('var frameK = 0.0;');
+    expect(sceneryMeshWgsl).toContain('var glowTint = vec3<f32>(1.0);');
     // The dusk glow lights rooms, not whole buildings; off, every pane glows.
     expect(sceneryMeshWgsl).toContain('room = select(0.0, 0.6 + h * 1.6, h < ROOMS_LIT);');
-    expect(sceneryMeshWgsl).toContain('lit = lit + warm * dusk * 0.55 * room;');
+    expect(sceneryMeshWgsl).toContain('lit = lit + warm * glowTint * dusk * 0.55 * room * (1.0 - max(max(frameK, surroundK), select(revealK, 1.0, paneSide)));');
     expect(sceneryMeshWgsl).toContain('if (SCENERY_PBR && !leaf) {');
     // Off, the sun tint is white and the ambient is the fixed midday one.
     expect(sceneryMeshWgsl).toContain('var sunTint = vec3<f32>(1.0);');
@@ -1532,12 +1671,12 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     expect(sceneryMeshWgsl).toContain('let kitGround = meshParams.motion.w < 0.5 && !leaf && paint.x < 0.5 && paint.w < 0.5;');
     // Every place that asks for grass asks for ground first.
     const asks = sceneryMeshWgsl.split('\n').filter((l) => l.includes('isKitGrass(albedo)'));
-    expect(asks).toHaveLength(3);
+    expect(asks).toHaveLength(4);
     for (const line of asks) expect(line).toContain('kitGround && ');
   });
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
-    expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
+    expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(crownBase, in.treeSeed), season, in.treeSeed, evergreen)');
     expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
     expect(sceneryMeshWgsl).toContain('rimLight(abs(rimNDotV))');
   });
@@ -1571,7 +1710,8 @@ describe('kit window detection', () => {
 
   it('is the predicate the shader uses', () => {
     expect(sceneryMeshWgsl).toContain(
-      'let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R;',
+      // (`ground-shops` turns a shop storey's kit glass into its shopfront.)
+      'let isWindow = in.color.b > WINDOW_MIN_B && in.color.b > in.color.g * WINDOW_B_OVER_G && in.color.b > in.color.r * WINDOW_B_OVER_R && !shopGlass;',
     );
     expect(sceneryMeshWgsl).toContain('const WINDOW_MIN_B = 0.3;');
     expect(sceneryMeshWgsl).toContain('const WINDOW_B_OVER_G = 4.5;');
@@ -1608,7 +1748,7 @@ describe('kit grass (bank-detail on kit ground)', () => {
 describe('gelcoat hull (scenery-pbr)', () => {
   it('gives a gloss vertex (uv.z < 0) a sharp highlight and a Fresnel reflection, behind SCENERY_PBR', () => {
     expect(sceneryMeshWgsl).toContain('let gloss = in.uv.z < -0.5 && in.uv.z > -2.5;');
-    expect(sceneryMeshWgsl).toMatch(/let rough = select\(.*0\.08, isWindow\), GLOSS_ROUGHNESS, gloss\);/);
+    expect(sceneryMeshWgsl).toMatch(/let rough = select\(.*0\.08, isWindow && !paneSide && max\(max\(frameK, surroundK\), revealK\) < 0\.5\), GLOSS_ROUGHNESS, gloss\);/);
     const at = sceneryMeshWgsl.indexOf('if (SCENERY_PBR && gloss)');
     expect(at).toBeGreaterThan(0);
     expect(sceneryMeshWgsl.slice(at, at + 600)).toContain('skyColourToward(r)');
@@ -1627,5 +1767,62 @@ describe('canopy-depth', () => {
     const wgsl = readFileSync(join(__dirname, '..', 'sceneryMesh.wgsl'), 'utf8');
     expect(wgsl).toContain('let aoBaked = select(aoRaw, aoRaw * aoRaw, CANOPY_DEPTH && leaf);');
     expect(wgsl).toContain('let aoMul = mix(1.0, aoBaked, clamp(vegetation.z, 0.0, 1.0));');
+  });
+});
+
+describe('card-shade', () => {
+  it('clamps the crown colour, then lays the card over it, so the painted light and dark survive', () => {
+    const from = sceneryMeshWgsl.indexOf('let crownBase = select(albedo, in.color.rgb, CARD_SHADE && card);');
+    const clamp = sceneryMeshWgsl.indexOf('seasonalCrown(jitterCrown(crownBase, in.treeSeed)');
+    const card = sceneryMeshWgsl.indexOf('if (CARD_SHADE && card) { albedo = albedo * texel * CARD_SHADE_GAIN; }');
+    expect(from).toBeGreaterThan(0);
+    expect(clamp).toBeGreaterThan(from);
+    expect(card).toBeGreaterThan(clamp);
+  });
+});
+
+describe('card-edge', () => {
+  it('cuts an edge-on card alike in the depth pre-pass and the lit pass, and only under the flag', () => {
+    const calls = sceneryMeshWgsl.match(/cardEdgeOn\(/g) ?? [];
+    expect(calls).toHaveLength(3); // the function, the shared cut, the lit pass
+    expect(sceneryMeshWgsl).toContain('if (!CARD_EDGE) { return false; }');
+    // Reeds and grass (evergreen cards) stand upright: they keep every blade.
+    expect(sceneryMeshWgsl.match(/!evergreen && cardEdgeOn\(/g)).toHaveLength(2);
+  });
+
+  it('starts well past a card facing the eye', () => {
+    // A card turned by an angle: its texels stretch by 1 / cos, so the ratio is cos + 1 / cos.
+    const stretch = (degrees: number) => Math.cos((degrees * Math.PI) / 180) + 1 / Math.cos((degrees * Math.PI) / 180);
+    const from = Number(/CARD_EDGE_FROM: f32 = ([\d.]+)/.exec(sceneryMeshWgsl)![1]);
+    const to = Number(/CARD_EDGE_TO: f32 = ([\d.]+)/.exec(sceneryMeshWgsl)![1]);
+    expect(stretch(75)).toBeLessThan(from);
+    expect(stretch(87)).toBeGreaterThan(to);
+  });
+});
+
+describe('eave-shade in the scenery shader', () => {
+  it('takes the eave\'s shadow from the sun on a marked wall, behind its constant', () => {
+    expect(sceneryMeshWgsl).toContain('var eaveSun = 1.0;');
+    expect(sceneryMeshWgsl).toContain('if (EAVE_SHADE) {');
+    expect(sceneryMeshWgsl).toContain('eaveSun = 1.0 - eaveSunShadow(mD, mFp, eaveOverhang(bSeed, roofCode > 0u), esSun.y, dot(esSun.xz, esN));');
+  });
+});
+
+describe('roof-eaves in the scenery shader', () => {
+  it('darkens a marked slope along its eave line, behind its constant', () => {
+    expect(sceneryMeshWgsl).toContain('if (ROOF_EAVES && paint.x < 0.5 && in.uv.z < 0.5 && abs(in.uv.x - ROOF_EAVE_MARK) < 0.5) {');
+    expect(sceneryMeshWgsl).toContain('albedo = albedo * roofEave(reH, max(length(dWx), length(dWy)));');
+  });
+});
+
+describe('window-reveals in the scenery shader', () => {
+  it('paints the reveal round the glass in the building\'s stone, the frame inside it, behind its constant', () => {
+    expect(sceneryMeshWgsl).toContain('let rv = revealBand(fx, fy, fW, fH, fp, dot(normalize(frame.sunDir), tu / W));');
+    expect(sceneryMeshWgsl).toContain('lit = mix(lit, surroundStone(bSeed) * shade * revealSide, revealK);');
+  });
+
+  it('draws the side of a pane\'s proud glass block as the reveal, not as a dark bar of glass', () => {
+    expect(sceneryMeshWgsl).toContain('paneSide = WINDOW_REVEALS && !curtain && min(W, H) <= 0.25 && max(W, H) < 30.0;');
+    expect(sceneryMeshWgsl).toContain('lit = surroundStone(bSeed) * shade * REVEAL_PANE_SIDE;');
   });
 });

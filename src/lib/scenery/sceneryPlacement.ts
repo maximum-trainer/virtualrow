@@ -14,6 +14,7 @@
  * rotation for a fixed route + seed.
  */
 
+import { CLUSTER_SIZE, bankMixState, clusterStep, pickBankBuilding } from './bankBuildingMix';
 import type { PerformanceMode } from '../domain/performanceTier';
 import { bankReliefRamp } from '../renderer/plan/bankRelief';
 import type { RouteCurve } from '../renderer/math/curve';
@@ -233,6 +234,10 @@ export interface PlacementInput {
   townFurniture?: boolean;
   /** `woodland-stands` — the bank's trees in stands of a species ({@link standSpecies}), not one of each in turn. */
   woodlandStands?: boolean;
+  /** `bank-mix` — landmarks spaced apart, no bank building beside its twin (`bankBuildingMix.ts`). */
+  bankMix?: boolean;
+  /** `bank-clusters` — bank buildings in frontages of three, a third as often (`bankBuildingMix.ts`). */
+  bankClusters?: boolean;
   /** `ring-townscape` — the ring's low town behind residential and village shores ({@link ringSkylineIdFor}). */
   townscapeRing?: boolean;
   kitTrees?: boolean;
@@ -325,11 +330,14 @@ function placeOnBank(
   spot: BankSpot,
   seed: number,
   resolved: ResolvedScenery,
+  bank: BankMix | null = null,
 ): Placement | null {
   const { t } = spot;
   const id = cat === 'trees' && input.woodlandStands === true
     ? (standSpecies(resolved.trees, spot.x, spot.z, seededRandom(seed + 7), seededRandom(seed), BANK_STAND_M) ?? null)
-    : pick(resolved[cat] as SceneryModelId[], seed);
+    : cat === 'buildings' && bank
+      ? pickBankBuilding(resolved.buildings, seed, t * bank.routeM, bank.state)
+      : pick(resolved[cat] as SceneryModelId[], seed);
   if (!id) return null;
   const halfWidth = waterHalfWidthAt(input.enrichment, t, sideOfOffset(sign));
   const radius = footprintRadiusFor(id, footprintLookup);
@@ -355,6 +363,40 @@ function placeOnBank(
     : seededRandom(seed + 2) * Math.PI * 2;
   const scale = ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : fringe ? 1 : 0.8 + seededRandom(seed + 3) * 0.5);
   return { id, position: [x, y, z], rotationY, scale, progress: t, footing: footingOf(cat), category: cat };
+}
+
+/** `bank-mix` — the route's running state for its bank buildings, and its length (m). */
+interface BankMix {
+  readonly state: ReturnType<typeof bankMixState>;
+  readonly routeM: number;
+}
+
+/**
+ * `bank-clusters` — a neighbour each side of bank building `p` along the bank,
+ * the same way round and as far from the water: a short frontage, not a lone
+ * house.
+ */
+function clusterNeighbours(
+  footprintLookup: FootprintLookup | null,
+  p: Placement,
+  spot: BankSpot,
+  seed: number,
+  resolved: ResolvedScenery,
+  bank: BankMix | null,
+): Placement[] {
+  const alongX = spot.perpZ;
+  const alongZ = -spot.perpX;
+  const radius = footprintRadiusFor(p.id, footprintLookup);
+  const out: Placement[] = [];
+  for (const side of [-1, 1]) {
+    const s2 = seed + (side < 0 ? 11 : 17);
+    const id2 = bank ? pickBankBuilding(resolved.buildings, s2, spot.t * bank.routeM, bank.state) : pick(resolved.buildings, s2);
+    if (!id2) continue;
+    const r2 = footprintRadiusFor(id2, footprintLookup);
+    const along = side * clusterStep(radius * (p.scale / ASSET_SCALE), r2 * (p.scale / ASSET_SCALE), seededRandom(s2 + 1));
+    out.push({ ...p, id: id2, position: [p.position[0] + alongX * along, p.position[1], p.position[2] + alongZ * along] });
+  }
+  return out;
 }
 
 /**
@@ -450,6 +492,114 @@ function fallbackBandPlacements(input: PlacementInput, footprintLookup: Footprin
   return out;
 }
 
+/** The running state of a route's walk down its stations: what it has placed and the seed it has drawn to. */
+interface StationWalk {
+  readonly input: PlacementInput;
+  readonly footprintLookup: FootprintLookup | null;
+  readonly fallback: ResolvedScenery | undefined;
+  readonly kitTrees: boolean;
+  /** The bank asked for (−1 left, +1 right). */
+  readonly wantSign: number;
+  readonly stepMetres: number;
+  readonly landformEvery: number;
+  readonly counter: ReturnType<typeof createDueCounter>;
+  readonly bank: BankMix | null;
+  readonly out: Placement[];
+  seed: number;
+}
+
+/** A station on the curve: its bank spot and the curve's tangent (x, z) there. */
+interface Station {
+  readonly spot: BankSpot;
+  readonly tx: number;
+  readonly tz: number;
+}
+
+/** The station at `t` down the curve, on the bank strip's land (`sample` is scratch). */
+function stationAt(curve: RouteCurve, terrain: ReturnType<typeof buildTerrainProfile>, t: number, sample: { position: Float32Array; tangent: Float32Array; angle: number }): Station {
+  curve.sample(Math.min(0.999, t), sample);
+  // Left-hand perpendicular (tangent × up) = (−tz, 0, tx).
+  const tx = sample.tangent[0]!;
+  const tz = sample.tangent[2]!;
+  const perpLen = Math.hypot(-tz, tx) || 1;
+  const spot: BankSpot = {
+    t,
+    x: sample.position[0]!,
+    z: sample.position[2]!,
+    perpX: -tz / perpLen,
+    perpZ: tx / perpLen,
+    y: getTerrainReliefForProgress(terrain, t),
+    baseRot: Math.atan2(tx, tz),
+  };
+  return { spot, tx, tz };
+}
+
+/** One piece of `cat` on the bank of `sign` at `spot`, with its cluster neighbours; nothing off the asked-for bank. */
+function putOnBank(walk: StationWalk, placing: boolean, sign: number, resolved: ResolvedScenery, cat: Category, spot: BankSpot, putSeed: number): void {
+  if (!placing || (cat === 'trees' && !walk.kitTrees)) return;
+  const { input, footprintLookup, bank, out } = walk;
+  const p = placeOnBank(input, footprintLookup, cat, sign, spot, putSeed, resolved, bank);
+  if (!p) return;
+  out.push(p);
+  if (cat === 'buildings' && input.bankClusters === true) out.push(...clusterNeighbours(footprintLookup, p, spot, putSeed, resolved, bank));
+}
+
+/** The bank's categories at one station, as many as each is due; several of one spread along the bank rather than stacking on the station's line. */
+function placeBankCategories(walk: StationWalk, i: number, { spot, tx, tz }: Station, sign: number, placing: boolean, resolved: ResolvedScenery, recipe: ReturnType<typeof placementRecipeFor>): void {
+  const { due, dueEvery } = walk.counter;
+  const put = (cat: Category, at: BankSpot, putSeed: number) => putOnBank(walk, placing, sign, resolved, cat, at, putSeed);
+  const putN = (cat: Category, n: number) => {
+    for (let k = 0; k < n; k++) {
+      walk.seed += 5;
+      const along = (seededRandom(walk.seed + 4) - 0.5) * walk.stepMetres;
+      put(cat, { ...spot, x: spot.x + tx * along, z: spot.z + tz * along }, walk.seed);
+    }
+  };
+  putN('trees', due(sign, 'trees', recipe.treesPer100m));
+  putN('scatter', due(sign, 'scatter', recipe.scatterPer100m));
+  putN('bankEdge', due(sign, 'bankEdge', recipe.bankEdgePer100m));
+  putN('surface', due(sign, 'surface', recipe.surfacePer100m));
+  putN('furniture', dueEvery(sign, 'furniture', recipe.furnitureEveryMetres));
+  putN('buildings', dueEvery(sign, 'buildings', recipe.buildingsEveryMetres * (walk.input.bankClusters === true ? CLUSTER_SIZE : 1)));
+  if (i % walk.landformEvery === 0 && sign < 0) { walk.seed += 5; put('landform', spot, walk.seed); }
+}
+
+/** #725 FR4 — the far ring at one station on the asked-for bank: ridges, a second row, and a skyline where the bank is built. */
+function placeFarRing(walk: StationWalk, { spot, tx, tz }: Station, sign: number, profile: SceneryProfile, recipe: ReturnType<typeof placementRecipeFor>): void {
+  const { dueEvery } = walk.counter;
+  const { t } = spot;
+  const halfWidth = waterHalfWidthAt(walk.input.enrichment, t, sideOfOffset(sign));
+  const ring = (id: SceneryModelId, n: number, near: number) => {
+    for (let k = 0; k < n; k++) {
+      walk.seed += 5;
+      const along = (seededRandom(walk.seed + 4) - 0.5) * walk.stepMetres;
+      const offset = sign * (Math.max(near, halfWidth + RING_BANK_CLEAR_METRES) + seededRandom(walk.seed + 1) * RING_DEPTH_METRES);
+      const at = { x: spot.x + tx * along + spot.perpX * offset, y: spot.y, z: spot.z + tz * along + spot.perpZ * offset };
+      walk.out.push(ringPiece(id, walk.seed, at, sign, spot.baseRot, t));
+    }
+  };
+  ring(RING_RIDGE_ID, dueEvery(sign, 'ring', RING_RIDGE_EVERY_METRES), RING_NEAR_METRES + RING_DEPTH_METRES * 0.5);
+  // A second row behind, past a meander belt that thins the first.
+  ring(RING_RIDGE_ID, dueEvery(sign, 'ring-far', RING_FAR_ROW_EVERY_METRES), RING_FAR_ROW_METRES);
+  if (recipe.buildingsEveryMetres <= 600) ring(ringSkylineIdFor(profile, walk.input.townscapeRing === true), dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
+}
+
+/**
+ * One bank at one station. Only the asked-for bank is placed; the other
+ * still draws its seeds and running counts, so either side's layout is the
+ * same whichever is asked for.
+ */
+function placeStationSide(walk: StationWalk, i: number, station: Station, sign: number): void {
+  const { input } = walk;
+  const profile = getSegmentSceneryProfile(input.enrichment, station.spot.t, sideOfOffset(sign));
+  const resolved = input.resolvedByProfile.get(profile) ?? walk.fallback;
+  if (!resolved) return;
+  const recipe = placementRecipeFor(profile);
+  const placing = sign === walk.wantSign;
+  placeBankCategories(walk, i, station, sign, placing, resolved, recipe);
+  if (placing) placeFarRing(walk, station, sign, profile, recipe);
+}
+
 export const computePlacements = (input: PlacementInput): Placement[] => {
   const { curve, enrichment, resolvedByProfile, side, kitTrees = true, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP } = input;
   const firstResolved = resolvedByProfile.values().next().value as ResolvedScenery | undefined;
@@ -460,10 +610,8 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     return [...thinned.stations, ...thinned.leaning];
   }
 
-  const out: Placement[] = [];
   // #1184 FR5 — the same land the bank strip draws (procedural with no elevations).
   const terrain = buildTerrainProfile(enrichment?.elevations, curve.lengthMeters);
-  const wantSign = side === 'left' ? -1 : 1;
   const spacing = input.stationSpacingMetres ?? STATION_SPACING_METRES.medium;
   const lengthMetres = curve.lengthMeters;
   // #725 FR1 — stations by distance, not by count.
@@ -471,74 +619,26 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
   const minSteps = Math.ceil((MIN_STATIONS_AT_MEDIUM * STATION_SPACING_METRES.medium) / spacing);
   const stepCount = Math.max(minSteps, Math.round(lengthMetres / spacing));
   const stepMetres = lengthMetres / stepCount;
-  const landformEvery = Math.max(1, Math.round(CATEGORY_EVERY_METRES.landform / Math.max(1, stepMetres)));
-  const { due, dueEvery } = createDueCounter(STATION_SPACING_METRES.medium / spacing, stepMetres);
+  const walk: StationWalk = {
+    input,
+    footprintLookup,
+    fallback,
+    kitTrees,
+    wantSign: side === 'left' ? -1 : 1,
+    stepMetres,
+    landformEvery: Math.max(1, Math.round(CATEGORY_EVERY_METRES.landform / Math.max(1, stepMetres))),
+    counter: createDueCounter(STATION_SPACING_METRES.medium / spacing, stepMetres),
+    bank: input.bankMix === true ? { state: bankMixState(), routeM: lengthMetres } : null,
+    out: [],
+    seed: 100,
+  };
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
-  let seed = 100;
   for (let i = 0; i <= stepCount; i++) {
-    const t = i / stepCount;
-    curve.sample(Math.min(0.999, t), sample);
-    // Left-hand perpendicular (tangent × up) = (−tz, 0, tx).
-    const tx = sample.tangent[0]!;
-    const tz = sample.tangent[2]!;
-    const perpLen = Math.hypot(-tz, tx) || 1;
-    const station: BankSpot = {
-      t,
-      x: sample.position[0]!,
-      z: sample.position[2]!,
-      perpX: -tz / perpLen,
-      perpZ: tx / perpLen,
-      y: getTerrainReliefForProgress(terrain, t),
-      baseRot: Math.atan2(tx, tz),
-    };
-    // Only this side's bank is placed; the other side still draws its seeds and
-    // running counts, so either side's layout is the same whichever is asked for.
-    for (const sign of [-1, 1]) {
-      const profile = getSegmentSceneryProfile(enrichment, t, sideOfOffset(sign));
-      const resolved = resolvedByProfile.get(profile) ?? fallback;
-      if (!resolved) continue;
-      const recipe = placementRecipeFor(profile);
-      const placing = sign === wantSign;
-      const put = (cat: Category, spot: BankSpot, putSeed: number) => {
-        if (!placing || (cat === 'trees' && !kitTrees)) return;
-        const p = placeOnBank(input, footprintLookup, cat, sign, spot, putSeed, resolved);
-        if (p) out.push(p);
-      };
-      // Several of one category at a station spread along the bank
-      // rather than stacking on the station's line.
-      const putN = (cat: Category, n: number) => {
-        for (let k = 0; k < n; k++) {
-          seed += 5;
-          const along = (seededRandom(seed + 4) - 0.5) * stepMetres;
-          put(cat, { ...station, x: station.x + tx * along, z: station.z + tz * along }, seed);
-        }
-      };
-      putN('trees', due(sign, 'trees', recipe.treesPer100m));
-      putN('scatter', due(sign, 'scatter', recipe.scatterPer100m));
-      putN('bankEdge', due(sign, 'bankEdge', recipe.bankEdgePer100m));
-      putN('surface', due(sign, 'surface', recipe.surfacePer100m));
-      putN('furniture', dueEvery(sign, 'furniture', recipe.furnitureEveryMetres));
-      putN('buildings', dueEvery(sign, 'buildings', recipe.buildingsEveryMetres));
-      if (i % landformEvery === 0 && sign < 0) { seed += 5; put('landform', station, seed); }
-      // #725 FR4 — the far ring, on both banks.
-      if (!placing) continue;
-      const halfWidth = waterHalfWidthAt(enrichment, t, sideOfOffset(sign));
-      const ring = (id: SceneryModelId, n: number, near: number) => {
-        for (let k = 0; k < n; k++) {
-          seed += 5;
-          const along = (seededRandom(seed + 4) - 0.5) * stepMetres;
-          const offset = sign * (Math.max(near, halfWidth + RING_BANK_CLEAR_METRES) + seededRandom(seed + 1) * RING_DEPTH_METRES);
-          const at = { x: station.x + tx * along + station.perpX * offset, y: station.y, z: station.z + tz * along + station.perpZ * offset };
-          out.push(ringPiece(id, seed, at, sign, station.baseRot, t));
-        }
-      };
-      ring(RING_RIDGE_ID, dueEvery(sign, 'ring', RING_RIDGE_EVERY_METRES), RING_NEAR_METRES + RING_DEPTH_METRES * 0.5);
-      // A second row behind, past a meander belt that thins the first.
-      ring(RING_RIDGE_ID, dueEvery(sign, 'ring-far', RING_FAR_ROW_EVERY_METRES), RING_FAR_ROW_METRES);
-      if (recipe.buildingsEveryMetres <= 600) ring(ringSkylineIdFor(profile, input.townscapeRing === true), dueEvery(sign, 'ring-skyline', RING_SKYLINE_EVERY_METRES), RING_NEAR_METRES - 40);
-    }
+    const station = stationAt(curve, terrain, i / stepCount, sample);
+    for (const sign of [-1, 1]) placeStationSide(walk, i, station, sign);
   }
-  out.push(...pastEndRidges(curve, enrichment, side, seed).ridges);
+  const out = walk.out;
+  out.push(...pastEndRidges(curve, enrichment, side, walk.seed).ridges);
   // #1184 FR3 — the waterline margin, kept out of the ceiling's thinning
   // so the reed fringe stays continuous.
   const margin: Placement[] = [...marginPlacements(input, terrain, fallback)];

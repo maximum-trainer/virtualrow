@@ -5,6 +5,7 @@ import type { WaterfrontKind, WaterfrontLand } from '../../utils/waterfronts';
 import type { Box, GroundPatch } from '../groundPatches';
 import type { LevelGround } from '../gradedGround';
 import type { StreetStyle } from '../streetStyles';
+import type { HouseFooting } from './houseFooting';
 
 /** What a building is used for, as far as its ground cares. */
 export type HouseUse = 'home' | 'block' | 'works' | 'other';
@@ -15,7 +16,9 @@ export interface GroundHouse extends Box {
 
 /** Something standing on the plan: a model, where, and which way it faces. */
 export interface GroundProp {
-  readonly what: 'car' | 'bench' | 'lamp' | 'bin' | 'fingerpost' | 'sign-limit' | 'sign-parking' | 'pole' | 'terrace' | 'parasol' | 'shrubs';
+  readonly what: 'car' | 'bench' | 'lamp' | 'bin' | 'fingerpost' | 'sign-limit' | 'sign-parking' | 'pole' | 'terrace' | 'parasol' | 'shrubs'
+    // `house-footing` — a clipped hedge, a shrub, a perennial clump and a clipped column at a home's walls.
+    | 'hedge' | 'mound' | 'clump' | 'column';
   readonly x: number;
   readonly z: number;
   /** About +Y; the model's +X maps to (cos yaw, 0, -sin yaw). */
@@ -24,6 +27,8 @@ export interface GroundProp {
   readonly street?: true;
   /** 0..1, to pick a variant or a colour. */
   readonly pick: number;
+  /** Uniform scale, under the stretch; 1 when omitted. */
+  readonly size?: number;
   /** Stretch along the model's own X and Z; 1 when omitted. */
   readonly stretch?: readonly [number, number];
   /** Metres it stands over the ground; 0 when omitted. */
@@ -59,6 +64,8 @@ export interface GroundPlanInput {
   readonly bankAt: (along: number, side: Side) => { readonly kind: WaterfrontKind; readonly land: WaterfrontLand };
   /** `regional-streets` — what the region lays and paints; every way its kind's own look without it. */
   readonly streets?: StreetStyle | undefined;
+  /** `house-footing` — the strip a home stands in and what grows at its walls; the ring, bed and shrub border without. */
+  readonly footing?: HouseFooting | undefined;
   /** `terrain-heightmap` — the drawn ground's height; flat without. What the map does not have is laid only where people would build it. */
   readonly groundAt?: GroundHeight | undefined;
   /** `terrain-ways` — whether the ground at (x, z) will be worked level: there a terrace fits a steeper hill. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import {
   BUILT_NEAR_M,
   LANDMARK_KIT_MODELS,
@@ -9,6 +10,7 @@ import {
   skylineModelFor,
   footprintToSpec,
   planBuiltForm,
+  tagFits,
 } from '../lib/scenery/builtFormPlan';
 import { buildLandCoverMask } from '../lib/scenery/landCoverMask';
 import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
@@ -33,6 +35,34 @@ const plan = (built: BuiltForm, over: Partial<Parameters<typeof planBuiltForm>[0
 const bearingFrom = (x: number, z: number, at: ScenePoint) => ((Math.atan2(x - at[0], -(z - at[1])) * 180) / Math.PI + 360) % 360;
 
 describe('footprintToSpec (#765 FR1)', () => {
+  it('keeps a tag whose models fit the footprint, and drops one past twice their size', () => {
+    fc.assert(
+      fc.property(fc.constantFrom('church', 'apartments', 'house', 'retail'), fc.double({ min: 1, max: 200, noNaN: true }), fc.double({ min: 1, max: 200, noNaN: true }), (kind, a, b) => {
+        expect(tagFits(kind, a, b)).toBe(tagFits(kind, b, a));
+        if (tagFits(kind, a, b)) expect(tagFits(kind, a * 0.9, b * 0.9)).toBe(true);
+      }),
+    );
+    expect(tagFits('retail', 500, 500)).toBe(true);
+  });
+
+  it('keeps the footprint\'s OSM tag for the kit with `bundle-tag-kinds`, and not a bare yes', () => {
+    const fp = (kind: string): BuiltFootprint => ({ kind, heightM: 20, points: square(100, 0, 10) });
+    expect(footprintToSpec(fp('apartments'))!.spec.tagKind).toBeUndefined();
+    expect(footprintToSpec(fp('apartments'), false, true)!.spec.tagKind).toBe('apartments');
+    expect(footprintToSpec(fp('church'), true, true)!.spec.tagKind).toBe('church');
+    // A hall-sized church or a block four slabs deep takes the residential pick.
+    const big = (kind: string, w: number, d: number): BuiltFootprint => ({ kind, heightM: 20, points: [[0, 0], [w, 0], [w, d], [0, d]] });
+    expect(footprintToSpec(big('church', 55, 63), false, true)!.spec.tagKind).toBeUndefined();
+    expect(footprintToSpec(big('apartments', 58, 70), true, true)!.spec.tagKind).toBeUndefined();
+    expect(footprintToSpec(big('apartments', 90, 16), false, true)!.spec.tagKind).toBe('apartments');
+    expect(footprintToSpec(fp('yes'), false, true)!.spec.tagKind).toBeUndefined();
+    const looked: BuiltFootprint = { kind: 'yes', heightM: 8, roofShape: 'gabled', colour: '#aa3322', material: 'brick', points: square(0, 0, 6) };
+    expect(footprintToSpec(looked, false, true)!.spec).toMatchObject({ roofShape: 'gabled', colour: '#aa3322', material: 'brick' });
+    expect(footprintToSpec(looked)!.spec.roofShape).toBeUndefined();
+    const plan = planBuiltForm({ built: { footprints: [fp('house')], places: [], landmarks: [] } as unknown as BuiltForm, course: COURSE, maxSkylines: 0, maxLandmarks: 0, tagKinds: true });
+    expect(plan!.buildings[0]!.tagKind).toBe('house');
+  });
+
   it('takes the tagged height, else a default by kind, and skips slivers', () => {
     expect(footprintToSpec(shed(100, 0, 5, 20))!.spec).toMatchObject({ x: 100, z: 0, halfWidth: 5, halfDepth: 5, height: 20 });
     expect(footprintToSpec(shed(100, 0, 5, undefined, 'apartments'))!.spec.height).toBe(15);

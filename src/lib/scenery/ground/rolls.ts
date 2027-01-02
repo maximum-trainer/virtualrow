@@ -12,5 +12,7 @@ export const ROLL = {
   carPark: 51,
   trailLeft: 61, trailRight: 67,
   bayTaken: 71, bayNoseIn: 72, bayAskew: 73, bayColour: 74,
+  footingWidth: 111, plantStyle: 112, plantSize: 113, plantLength: 114, plantSlide: 115, plantCount: 116, plantKind: 117, plantGap: 118,
+  plantTurned: 119, column: 120, columnCorner: 121, columnSize: 122,
   propPick: 81, fingerpost: 82, fingerpostYaw: 83, walkPhase: 84, bench: 85, bin: 86, limitSign: 87, limitSignFacing: 88,
 } as const;

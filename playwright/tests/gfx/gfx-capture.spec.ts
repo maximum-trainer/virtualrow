@@ -86,19 +86,29 @@ const FOCUS = process.env.GFX_FOCUS?.trim() || null;
  * GFX_AIM=150,30,2 (with GFX_FOCUS): the camera stands 150 m from the focus
  * model's nearest instance, on the boat's side, 2 m above the water, and
  * looks at it 30 m up (`cameraAim.ts`). For a landmark hundreds of metres
- * inland, which the rig's views leave at the frame's edge.
+ * inland, which the rig's views leave at the frame's edge. A fourth value
+ * (GFX_AIM=30,5,3,90) walks the eye that many degrees round the model, to
+ * face a front that looks along the bank.
+ *
+ * GFX_FRONT=1 (with GFX_AIM): stand before the model's own street front (its
+ * focus spot's `front`) in place of the boat's side; the turn then walks
+ * round from the front. For a building whose front faces away from the water.
+ * The distance then counts from the front wall (`frontM`), not the centre.
  */
+const FRONT = process.env.GFX_FRONT === '1';
 const AIM = (() => {
   const raw = process.env.GFX_AIM?.trim();
   if (!raw) return null;
-  const [distanceM = 150, lookY = 20, eyeY = 2] = raw.split(',').map(Number);
-  return { distanceM, lookY, eyeY };
+  const [distanceM = 150, lookY = 20, eyeY = 2, turnDeg = 0] = raw.split(',').map(Number);
+  return { distanceM, lookY, eyeY, turnDeg };
 })();
 interface FocusSpot {
   progress: number;
   lateralM: number;
   x?: number;
   z?: number;
+  front?: [number, number];
+  frontM?: number;
 }
 /** One spot per route and model: the probe load is as slow as a shot. */
 const focusSpots = new Map<string, FocusSpot>();
@@ -229,14 +239,17 @@ for (const variant of VARIANTS) {
         focusSpot = focusSpots.get(key) ?? null;
         if (focusSpot === null) {
           const probe = await page.context().newPage();
+          let nearby: string[] = [];
           if ((await openRide(probe, shot)) === 'ready') {
-            focusSpot = await probe.evaluate((id) => {
+            [focusSpot, nearby] = await probe.evaluate((id) => {
               const scenery = (window as unknown as { __ROWER3D_SCENERY?: { focus?: Record<string, FocusSpot> } }).__ROWER3D_SCENERY;
-              return scenery?.focus?.[id] ?? null;
+              // The models that share the asked one's first three name parts, to tell a typo from an absent model.
+              const stem = id.split('-').slice(0, 3).join('-');
+              return [scenery?.focus?.[id] ?? null, Object.keys(scenery?.focus ?? {}).filter((k) => k.startsWith(stem)).slice(0, 12)] as const;
             }, FOCUS);
           }
           await probe.close();
-          if (focusSpot === null) throw new Error(`GFX_FOCUS: no instance of ${FOCUS} on this route`);
+          if (focusSpot === null) throw new Error(`GFX_FOCUS: no instance of ${FOCUS} on this route (alike: ${nearby.join(', ') || 'none'})`);
           focusSpots.set(key, focusSpot);
         }
       }
@@ -252,7 +265,15 @@ for (const variant of VARIANTS) {
       const canvas = page.locator('.rower3d-canvas-container canvas').first();
       await expect(canvas).toBeVisible({ timeout: 20_000 });
       if (AIM !== null && focusSpot?.x !== undefined && focusSpot.z !== undefined) {
-        const aim = { at: [focusSpot.x, AIM.lookY, focusSpot.z], distanceM: AIM.distanceM, eyeY: AIM.eyeY };
+        const aim = {
+          at: [focusSpot.x, AIM.lookY, focusSpot.z],
+          // With GFX_FRONT the distance counts from the front wall, not the
+          // footprint's centre: a deep block's wall stands further out.
+          distanceM: AIM.distanceM + (FRONT && focusSpot.front ? (focusSpot.frontM ?? 0) : 0),
+          eyeY: AIM.eyeY,
+          turnDeg: AIM.turnDeg,
+          ...(FRONT && focusSpot.front ? { from: focusSpot.front } : {}),
+        };
         await page.evaluate((a) => {
           (window as unknown as { __ROWER3D_CAMERA_AIM?: unknown }).__ROWER3D_CAMERA_AIM = a;
         }, aim);

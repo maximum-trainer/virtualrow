@@ -1,0 +1,12 @@
+#:schema ../workers/api/node_modules/wrangler/config-schema.json
+# FORK TEST SERVER ONLY — never merge into maximum-trainer/virtualrow.
+# The app as static assets on a Worker (Cloudflare's successor to Pages).
+# deploy.sh fills .site/ with the build; see fork-test/README.md.
+name = "virtualrow-test"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = ".site"
+# A missing path gets the nearest 404.html: the app shell, for SPA deep links.
+not_found_handling = "404-page"

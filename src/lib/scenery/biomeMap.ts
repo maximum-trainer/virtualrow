@@ -15,11 +15,11 @@
  */
 import type { SceneryProfile } from '../types/index';
 
-export type ShoreBiome = 'grass' | 'reed' | 'gravel' | 'sand' | 'rock';
-export const SHORE_BIOMES: readonly ShoreBiome[] = ['grass', 'reed', 'gravel', 'sand', 'rock'];
+export type ShoreBiome = 'grass' | 'reed' | 'gravel' | 'sand' | 'rock' | 'mud';
+export const SHORE_BIOMES: readonly ShoreBiome[] = ['grass', 'reed', 'gravel', 'sand', 'rock', 'mud'];
 /** One character a biome in a packed shoreline string (`shoreBiomes.ts`). */
-export const SHORE_CODE: Record<ShoreBiome, string> = { grass: 'g', reed: 'r', gravel: 'v', sand: 's', rock: 'k' };
-export const SHORE_FROM_CODE: Record<string, ShoreBiome> = { g: 'grass', r: 'reed', v: 'gravel', s: 'sand', k: 'rock' };
+export const SHORE_CODE: Record<ShoreBiome, string> = { grass: 'g', reed: 'r', gravel: 'v', sand: 's', rock: 'k', mud: 'm' };
+export const SHORE_FROM_CODE: Record<string, ShoreBiome> = { g: 'grass', r: 'reed', v: 'gravel', s: 'sand', k: 'rock', m: 'mud' };
 
 /** The keys the table reads, most specific first: `wetland=reedbed` beats `natural=wetland`. */
 export const BIOME_KEYS = ['wetland', 'natural', 'landuse', 'leisure'] as const;
@@ -38,7 +38,7 @@ export const BIOME_MAP: Readonly<Record<string, BiomeRow>> = {
   'wetland=swamp': { profile: 'wetland', shore: 'reed' },
   'wetland=saltmarsh': { profile: 'wetland', shore: 'reed' },
   'wetland=wet_meadow': { profile: 'wetland', shore: 'grass' },
-  'wetland=tidalflat': { profile: 'wetland', shore: 'sand' },
+  'wetland=tidalflat': { profile: 'wetland', shore: 'mud' },
   'wetland=*': { profile: 'wetland', shore: 'reed' },
   // natural=*
   'natural=wood': { profile: 'woodland', shore: 'grass' },
@@ -46,6 +46,7 @@ export const BIOME_MAP: Readonly<Record<string, BiomeRow>> = {
   'natural=heath': { profile: 'scrub', shore: 'grass' },
   'natural=grassland': { profile: 'scrub', shore: 'grass' },
   'natural=wetland': { profile: 'wetland', shore: 'reed' },
+  'natural=mud': { profile: 'fallback', shore: 'mud' },
   'natural=beach': { profile: 'beach', shore: 'sand' },
   'natural=sand': { profile: 'beach', shore: 'sand' },
   'natural=dune': { profile: 'fallback', shore: 'sand' },

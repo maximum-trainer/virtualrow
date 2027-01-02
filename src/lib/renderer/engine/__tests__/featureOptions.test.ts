@@ -18,6 +18,8 @@ describe('sceneryLoaderFeatures', () => {
 
   it.each([
     ['foliage-cards', 'foliageCards'],
+    ['mixed-reeds', 'mixedReeds'],
+    ['species-tone', 'speciesTone'],
     ['card-core-shade', 'coreShade'],
     ['kit-facades', 'facades'],
     ['kit-pylon', 'pylon'],
@@ -76,9 +78,10 @@ describe('coursePlacementFeatures', () => {
   });
 
   it('maps its switches', () => {
-    expect(trueFields(coursePlacementFeatures(only('trees-off-water', 'bank-ashore'), lake))).toEqual([
+    expect(trueFields(coursePlacementFeatures(only('trees-off-water', 'bank-ashore', 'bank-mix'), lake))).toEqual([
       'treesOffWater',
       'bankAshore',
+      'bankMix',
     ]);
   });
 });

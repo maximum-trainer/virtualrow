@@ -117,6 +117,8 @@ export interface SceneryRoute {
       osmTint?: [number, number, number, number];
       materialCode?: number;
       regionPaint?: [number, number];
+      /** A roof piece's or apron's building: its centre x/z and footprint radius (m), so it is cleared with it. */
+      anchorAt?: [number, number, number];
     }>;
   }>;
   /**

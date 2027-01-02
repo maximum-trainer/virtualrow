@@ -623,13 +623,27 @@ export const FAR_MIN_SILHOUETTE_IOU = 0.85;
  * least `minIoU`. A tower on a podium, a church's steeple or a chimney stack
  * makes a far box with a pyramid for a roof, and fails. Pure.
  */
-export const farFitsSilhouette = (triangles, far, minIoU = FAR_MIN_SILHOUETTE_IOU) => {
-  const farTriangles = [];
+export const farFitsSilhouette = (triangles, far, minIoU = FAR_MIN_SILHOUETTE_IOU) => silhouetteScorer(triangles)(far) >= minIoU;
+
+/** A far rung's triangles (`{ p }`), walls and roof. */
+const farTriangleList = (far) => {
+  const out = [];
   for (const g of [far.walls, far.roof]) {
     for (let t = 0; t < g.indices.length; t += 3) {
-      farTriangles.push({ p: [0, 1, 2].map((k) => g.positions.slice(g.indices[t + k] * 3, g.indices[t + k] * 3 + 3)) });
+      out.push({ p: [0, 1, 2].map((k) => g.positions.slice(g.indices[t + k] * 3, g.indices[t + k] * 3 + 3)) });
     }
   }
+  return out;
+};
+
+/**
+ * How well far rungs match `triangles`' silhouettes: a function of a far rung
+ * (`{ walls, roof }`) giving the lower of the front (x, y) and side (z, y)
+ * overlaps, each rasterised on a 32-cell grid over the building's bounds
+ * (`.both`: the greedy cuts' measure, below).
+ * The building's own silhouettes are rasterised once. Pure.
+ */
+export const silhouetteScorer = (triangles) => {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const t of triangles) for (const p of t.p) for (let i = 0; i < 3; i++) {
@@ -655,17 +669,31 @@ export const farFitsSilhouette = (triangles, far, minIoU = FAR_MIN_SILHOUETTE_IO
     }
     return cells;
   };
-  return [0, 2].every((u) => {
-    const a = raster(triangles, u);
-    const b = raster(farTriangles, u);
-    let both = 0;
-    let either = 0;
-    for (let i = 0; i < a.length; i++) {
-      both += a[i] & b[i];
-      either += a[i] | b[i];
-    }
-    return either === 0 || both / either >= minIoU;
-  });
+  const own = [raster(triangles, 0), raster(triangles, 2)];
+  const views = (far) => {
+    const farTriangles = farTriangleList(far);
+    return [0, 2].map((u, k) => {
+        const a = own[k];
+        const b = raster(farTriangles, u);
+        let both = 0;
+        let either = 0;
+        for (let i = 0; i < a.length; i++) {
+          both += a[i] & b[i];
+          either += a[i] | b[i];
+        }
+        return either === 0 ? 1 : both / either;
+      });
+  };
+  const score = (far) => Math.min(...views(far));
+  /**
+   * The lower view plus a tenth of both summed: what the greedy cuts raise, so
+   * a cut that mends one view at a time (a tower amid a podium) still counts.
+   */
+  score.both = (far) => {
+    const v = views(far);
+    return Math.min(...v) + 0.1 * (v[0] + v[1]);
+  };
+  return score;
 };
 
 /** Parts' walls and roofs as one far rung, for `farFitsSilhouette`. */
@@ -684,15 +712,128 @@ const mergeParts = (parts) => {
   return { walls: merge('walls'), roof: merge('roof') };
 };
 
+/** Triangles of a far rung part (`buildingFarGeometry`). */
+const partTriangles = (geo) => (geo.walls.indices.length + geo.roof.indices.length) / 3;
+
 /**
- * A building's far rung as one or two parts (`buildingFarGeometry` each), or
- * null when neither fits its silhouette. Whole first; then cut in two across
- * the middle of x, then of z, each half with its own walls and ridge, which
- * draws two terrace rows built back to back. Pure.
+ * `triangles` clipped to one side of the plane `p[axis] = cut` (side 0 below,
+ * 1 above), each piece fanned back into triangles with its colour; a face
+ * lying in the plane goes to neither side. Pure.
  */
-export const fitBuildingFar = (triangles) => {
+export const clipTriangles = (triangles, axis, cut, side) => {
+  const d = (p) => (side === 0 ? cut - p[axis] : p[axis] - cut);
+  const inside = (p) => d(p) >= -1e-6;
+  const out = [];
+  for (const t of triangles) {
+    // A face on the plane (a tower's wall against the nave) belongs to neither side.
+    if (!t.p.some((p) => d(p) > 1e-6)) continue;
+    const ins = t.p.map(inside);
+    if (ins.every(Boolean)) {
+      out.push(t);
+      continue;
+    }
+    if (!ins.some(Boolean)) continue;
+    const poly = [];
+    for (let i = 0; i < 3; i++) {
+      const a = t.p[i];
+      const b = t.p[(i + 1) % 3];
+      if (ins[i]) poly.push(a);
+      if (ins[i] !== ins[(i + 1) % 3]) {
+        const k = (cut - a[axis]) / (b[axis] - a[axis]);
+        const q = a.map((v, j) => v + (b[j] - v) * k);
+        q[axis] = cut;
+        poly.push(q);
+      }
+    }
+    for (let k = 1; k + 1 < poly.length; k++) out.push({ p: [poly[0], poly[k], poly[k + 1]], colour: t.colour });
+  }
+  return out;
+};
+
+/**
+ * Cut positions worth trying across `triangles` on `axis`: in each of 48 bins
+ * inside the ends, the coordinate most vertices share there (a wall's face,
+ * a tower's side), so a cut lands on an edge, not beside it. Pure.
+ */
+const CUT_STEPS = 48;
+const cutCandidates = (triangles, axis) => {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const t of triangles) for (const p of t.p) {
+    lo = Math.min(lo, p[axis]);
+    hi = Math.max(hi, p[axis]);
+  }
+  const span = hi - lo;
+  if (!(span > 0)) return [];
+  const step = span / CUT_STEPS;
+  const bins = new Map();
+  for (const t of triangles) for (const p of t.p) {
+    const k = Math.round((p[axis] - lo) / step);
+    if (k < 2 || k > CUT_STEPS - 2) continue;
+    const at = Math.round(p[axis] * 1000) / 1000;
+    const counts = bins.get(k) ?? new Map();
+    counts.set(at, (counts.get(at) ?? 0) + 1);
+    bins.set(k, counts);
+  }
+  return [...bins.keys()].sort((a, b) => a - b).map((k) => {
+    let best = 0;
+    let bestN = -1;
+    for (const [at, n] of bins.get(k)) if (n > bestN) [best, bestN] = [at, n];
+    return best;
+  });
+};
+
+/** The far rung's triangle budget: a church's tower takes a box of its own. */
+export const FAR_MAX_TRIANGLES = 40;
+export const FAR_CHURCH_MAX_TRIANGLES = 60;
+/** A church boxes on until its tower stands clear of the nave, not merely fits. */
+export const FAR_CHURCH_MIN_SILHOUETTE_IOU = 0.95;
+
+/** A tower is what stands above this share of a church's height (its steeple, its belfry). */
+export const TOWER_SHARE = 0.75;
+
+/**
+ * A church's tower: the footprint (`[x0, z0]` to `[x1, z1]`) of the triangles
+ * that rise above `TOWER_SHARE` of its height, whole triangles so a steeple
+ * counts to its foot and a tower wall to its width. Null when it fills the
+ * building. Pure.
+ */
+export const towerFootprint = (triangles) => {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const t of triangles) for (const p of t.p) for (let i = 0; i < 3; i++) {
+    min[i] = Math.min(min[i], p[i]);
+    max[i] = Math.max(max[i], p[i]);
+  }
+  const h = min[1] + TOWER_SHARE * (max[1] - min[1]);
+  const lo = [Infinity, Infinity];
+  const hi = [-Infinity, -Infinity];
+  for (const t of triangles) {
+    if (Math.max(t.p[0][1], t.p[1][1], t.p[2][1]) < h) continue;
+    for (const p of t.p) for (const [k, i] of [[0, 0], [1, 2]]) {
+      lo[k] = Math.min(lo[k], p[i]);
+      hi[k] = Math.max(hi[k], p[i]);
+    }
+  }
+  const fills = [0, 2].every((i, k) => hi[k] - lo[k] >= 0.9 * (max[i] - min[i]));
+  return fills || !Number.isFinite(lo[0]) ? null : { lo, hi };
+};
+
+/**
+ * A building's far rung as parts (`buildingFarGeometry` each), at most
+ * `maxTriangles` in all. Whole first; then cut in two across the middle of x,
+ * then of z, each half with its own walls and ridge, which draws two terrace
+ * rows built back to back. A building neither fits (a porch, a turret, an L,
+ * a church's tower) is cut into boxes where its silhouettes change: each step
+ * clips one part in two at the cut that best raises the silhouette overlaps,
+ * until it reaches `minIoU` or the budget is spent; the best
+ * found stands. Null only for no triangles. Pure.
+ */
+export const fitBuildingFar = (triangles, maxTriangles = FAR_MAX_TRIANGLES, minIoU = FAR_MIN_SILHOUETTE_IOU, tower = false) => {
+  if (triangles.length === 0) return null;
+  const score = silhouetteScorer(triangles);
   const whole = buildingFarGeometry(triangles);
-  if (farFitsSilhouette(triangles, whole)) return [whole];
+  if (score(whole) >= minIoU) return [whole];
   for (const axis of [0, 2]) {
     let lo = Infinity;
     let hi = -Infinity;
@@ -705,9 +846,52 @@ export const fitBuildingFar = (triangles) => {
     for (const t of triangles) halves[(t.p[0][axis] + t.p[1][axis] + t.p[2][axis]) / 3 < cut ? 0 : 1].push(t);
     if (halves.some((h) => h.length === 0)) continue;
     const parts = halves.map((h) => buildingFarGeometry(h));
-    if (farFitsSilhouette(triangles, mergeParts(parts))) return parts;
+    if (score(mergeParts(parts)) >= minIoU) return parts;
   }
-  return null;
+  // Greedy boxes: each part is its clipped triangles and their far geometry.
+  let parts = [{ tris: triangles, geo: whole }];
+  const total = (ps) => ps.reduce((n, q) => n + partTriangles(q.geo), 0);
+  // A church's tower first, a box of its own: the triangles standing on its
+  // footprint, the rest (nave, aisles) another. The two may overlap, as a
+  // tower rises out of the nave's roof.
+  const foot = tower ? towerFootprint(triangles) : null;
+  if (foot) {
+    const halves = [[], []];
+    for (const t of triangles) {
+      const c = [0, 2].map((i) => (t.p[0][i] + t.p[1][i] + t.p[2][i]) / 3);
+      halves[c.every((v, k) => v >= foot.lo[k] && v <= foot.hi[k]) ? 1 : 0].push(t);
+    }
+    if (halves.every((h) => h.length > 0)) {
+      const split = halves.map((tris) => ({ tris, geo: buildingFarGeometry(tris) }));
+      if (total(split) <= maxTriangles) parts = split;
+    }
+  }
+  const merged = (ps) => mergeParts(ps.map((q) => q.geo));
+  let best = score(merged(parts));
+  let bestBoth = score.both(merged(parts));
+  while (best < minIoU) {
+    let next = null;
+    for (let i = 0; i < parts.length; i++) {
+      const rest = parts.filter((_, j) => j !== i);
+      const restTris = total(rest);
+      for (const axis of [0, 2]) {
+        for (const cut of cutCandidates(parts[i].tris, axis)) {
+          const halves = [0, 1].map((side) => clipTriangles(parts[i].tris, axis, cut, side));
+          if (halves.some((h) => h.length === 0)) continue;
+          const split = halves.map((tris) => ({ tris, geo: buildingFarGeometry(tris) }));
+          if (restTris + total(split) > maxTriangles) continue;
+          const candidate = [...rest.slice(0, i), ...split, ...rest.slice(i)];
+          const both = score.both(merged(candidate));
+          if (both > (next?.both ?? bestBoth) + 1e-4) next = { both, parts: candidate };
+        }
+      }
+    }
+    if (!next) break;
+    parts = next.parts;
+    bestBoth = next.both;
+    best = score(merged(parts));
+  }
+  return parts.map((q) => q.geo);
 };
 
 /** Every triangle of a document, in world space, with its material colour. */
@@ -757,13 +941,15 @@ export const nearestSwatch = (colour, swatches) => {
 
 /**
  * A building's far-rung document (`fitBuildingFar`), each part's walls and
- * roof a material snapped onto `swatches` (the kit biome's palette); null when
- * no far rung fits the building.
+ * roof a material snapped onto `swatches` (the kit biome's palette); a church
+ * (`church`) keeps its tower a box of its own. Null for no triangles.
  */
-export const buildBuildingFarDocument = (source, swatches = []) => {
+export const buildBuildingFarDocument = (source, swatches = [], church = false) => {
   const triangles = readTriangles(source);
   if (triangles.length === 0) return null;
-  const parts = fitBuildingFar(triangles);
+  const parts = church
+    ? fitBuildingFar(triangles, FAR_CHURCH_MAX_TRIANGLES, FAR_CHURCH_MIN_SILHOUETTE_IOU, true)
+    : fitBuildingFar(triangles);
   if (!parts) return null;
   if (swatches.length > 0) {
     for (const geo of parts) {
@@ -831,10 +1017,10 @@ const main = async () => {
         if (!/^d-osm-.*\.glb$/.test(name) || /\.(lod1|lod0_hq|far)\.glb$/.test(name)) continue;
         const source = await io.read(path.join(full, name));
         await source.transform(dequantize());
-        const far = buildBuildingFarDocument(source, osmSwatches);
+        const far = buildBuildingFarDocument(source, osmSwatches, /church/.test(name));
         const farPath = path.join(full, name.replace(/\.glb$/, FAR_SUFFIX));
         if (!far) {
-          // Its silhouette is not a box with a roof: the mesh draws at every distance.
+          // No triangles to box: the mesh draws at every distance.
           if (!dryRun && fs.existsSync(farPath)) fs.rmSync(farPath);
           skipped.push(name.replace(/\.glb$/, ''));
           continue;

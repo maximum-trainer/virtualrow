@@ -57,6 +57,8 @@ export interface SceneryInstance {
   materialCode?: number;
   /** `regional-buildings` — packed [roof, wall] colour multipliers (`regionalBuildings.ts`). */
   regionPaint?: [number, number];
+  /** A roof piece's or apron's building: centre x/z and footprint radius (m), so clearance treats them as one. */
+  anchorAt?: [number, number, number];
   /** `terrain-heightmap` — it stands on a building, not the ground: the building's centre and reach, and metres over its foot. */
   standsOn?: StandsOn;
 }

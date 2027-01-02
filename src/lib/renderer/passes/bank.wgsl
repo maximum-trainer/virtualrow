@@ -258,6 +258,7 @@ fn climateDry(c: vec3<f32>, dryness: f32) -> vec3<f32> {
   return mix(c, straw, dryness);
 }
 const BANK_SATURATION = 0.7;
+const BANK_TILE_FLATTEN = 0.65;
 
 fn valueNoise(p: vec2<f32>) -> f32 {
   let i = floor(p);
@@ -435,6 +436,23 @@ fn toLine(x: f32, period: f32) -> f32 {
   return (fract(x / period + 0.5) - 0.5) * period;
 }
 
+// `meadow-flowers` — a flowering meadow: drifts a few metres across, each
+// mostly one colour, of heads drawn one by one near the boat, then as
+// clusters, then as the drift's tint, by the metres a pixel covers. `a` is
+// how much of the grass they hide.
+fn meadowFlowers(xz: vec2<f32>, px: f32) -> vec4<f32> {
+  let drift = smoothstep(0.5, 0.72, valueNoise(xz / 7.3) + 0.35 * (valueNoise(xz / 2.1 + vec2<f32>(5.2, 1.7)) - 0.5));
+  if (drift < 0.01) { return vec4<f32>(0.0); }
+  let kind = valueNoise(xz / 12.7 + vec2<f32>(31.4, 8.6));
+  var c = vec3<f32>(0.62, 0.62, 0.52);
+  if (kind > 0.6) { c = vec3<f32>(0.34, 0.17, 0.40); } else if (kind > 0.42) { c = vec3<f32>(0.66, 0.46, 0.05); }
+  let cell = floor(xz / 0.24);
+  let jitter = vec2<f32>(hash12(cell + vec2<f32>(7.0, 3.0)), hash12(cell + vec2<f32>(2.0, 9.0))) * 0.5 + 0.25;
+  let head = (1.0 - smoothstep(0.2, 0.3, length(fract(xz / 0.24) - jitter))) * step(hash12(cell), 0.55);
+  let cluster = step(hash12(floor(xz / 0.8) + vec2<f32>(11.0, 4.0)), 0.4) * 0.45;
+  let cover = mix(mix(head, cluster, smoothstep(0.03, 0.1, px)), 0.18, smoothstep(0.2, 0.8, px));
+  return vec4<f32>(c, cover * drift);
+}
 // `terrain-heightmap` — true in the terrain mesh's own pipeline: what only a
 // strip has (its shore, its cut-away sea) is compiled out of it. Hills fill
 // far more of the frame than the strips, and without the `discard` the GPU
@@ -489,8 +507,12 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // The atlas has no mip chain. Past the middle distance a 12 m tile is
   // sub-pixel and shimmers, so ease to its mean colour instead.
   let farTex = smoothstep(90.0, 320.0, camDist);
-  let grassCol = mix(grassTex, grass.grassMean, farTex);
-  var albedo = mix(earthTex, grassCol, shoreMix);
+  // `bank-detail` draws its own clumps, which never repeat: the tile's dark
+  // tufts under them read as camouflage, so most of its contrast goes.
+  let grassCol = mix(grassTex, grass.grassMean, select(farTex, max(farTex, BANK_TILE_FLATTEN), BANK_DETAIL));
+  // `shore-wet` — the soil at the water's edge is damp and dark, not dry sand.
+  let soil = select(earthTex, earthTex * mix(WET_SOIL, vec3<f32>(1.0), smoothstep(0.4, WET_SAND_M, shoreDist)), SHORE_WET);
+  var albedo = mix(soil, grassCol, shoreMix);
   // #725 FR5: the biome's own ground takes over from riverside grass across
   // the bank strip and covers the whole ground plane.
   // #764 FR2: where the map knows the land, its class decides the ground;
@@ -500,6 +522,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   var built = 0.0;
   var realHedge = 0.0;
   var inventedHedges = 1.0;
+  var tidal = 0.0;
   var mapped = 0.0;
   if (grass.maskOn > 0.5) {
     let lc = landCoverAt(in.worldXZ);
@@ -512,9 +535,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let here = vec2<i32>(floor((in.worldXZ - grass.maskOrigin) / grass.maskTexel));
     let raw = maskTexel(here);
     // #764 FR6: seaward of the coastline there is no ground; the sea shows.
-    // The terrain mesh dips under the sea by itself: cut away, it left holes
+    // Where the water drawn is narrower than the sea mapped, that left a hole
+    // with the sky in it: `shore-wet` draws the tidal flat between them. The
+    // terrain mesh dips under the sea by itself: cut away, it left holes
     // along a shore the water does not quite reach.
-    if (!TERRAIN && (raw & 15u) == 11u) { discard; }
+    if (!TERRAIN && (raw & 15u) == 11u) {
+      if (!SHORE_WET || shoreDist > TIDAL_FLAT_M * (0.7 + 0.6 * valueNoise(in.worldXZ / 13.0))) { discard; }
+      tidal = 1.0;
+    }
     inventedHedges = select(1.0, 0.0, (raw & 128u) != 0u);
   }
   var ground = biomeGround(biome, wood, built, inventedHedges, in.worldXZ, camDist);
@@ -530,7 +558,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #725 FR10 — the shoreline material along the water's edge: sand, reed,
   // gravel or rock (grass keeps the riverside earth-to-grass above), each
   // with its own texture of noise, fading out a few metres up the bank.
-  let shoreW = in.shore * shoreBandWeight(shoreDist);
+  // Mud rides in sand's slot, below zero (plan/bankShore.ts).
+  let muddy = in.shore.x < 0.0;
+  let shoreW = vec4<f32>(abs(in.shore.x), in.shore.yzw) * shoreBandWeight(shoreDist);
   let shoreSum = min(1.0, shoreW.x + shoreW.y + shoreW.z + shoreW.w);
   if (!TERRAIN && shoreSum > 0.001) {
     let near = 1.0 - farTex;
@@ -538,7 +568,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     let ripple = mix(0.5, hash12(floor(in.worldXZ * vec2<f32>(0.6, 1.8))), near);
     let stalks = mix(0.5, hash12(floor(in.worldXZ * vec2<f32>(9.0, 2.0))), near);
     let blotch = mix(0.5, hash12(floor(in.worldXZ * 0.7)), near);
-    let sand = SHORE_SAND * (0.88 + 0.12 * ripple + 0.08 * grain);
+    var sand = SHORE_SAND * (0.88 + 0.12 * ripple + 0.08 * grain);
+    if (SHORE_WET) {
+      // Wet to a wandering line up the beach; a mudflat gleams with puddles.
+      let line = WET_SAND_M * (0.6 + 0.8 * valueNoise(in.worldXZ / 5.3));
+      sand = select(sand * mix(WET_SAND_SHADE, 0.8, smoothstep(line * 0.5, line, shoreDist)),
+        SHORE_MUD * (0.75 + 0.5 * valueNoise(in.worldXZ / vec2<f32>(1.7, 4.1)) + 0.12 * grain), muddy);
+    }
     let reed = SHORE_REED * (0.7 + 0.6 * stalks);
     let gravel = SHORE_GRAVEL * (0.65 + 0.7 * grain);
     let rock = SHORE_ROCK * (0.7 + 0.5 * blotch + 0.15 * grain);
@@ -631,6 +667,23 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     // On the terrain a way runs over the hills, but not up a rock face.
     let laid = 1.0 - smoothstep(1.0, 1.5, select(0.0, length(in.normal.xz) / max(in.normal.y, 0.01), TERRAIN));
     col = mix(col, paintGroundPatches(col, in.worldXZ, xzDx, xzDy).rgb, laid);
+  }
+
+  // `grass-hue` — no greener than a plant is (scenery/grassHue.ts).
+  if (GRASS_HUE) { col = naturalGreen(col); }
+  if (SHORE_WET) { col = mix(col, SHORE_MUD * (0.75 + 0.5 * valueNoise(in.worldXZ / vec2<f32>(1.7, 4.1))), tidal); }
+
+  // Metres a pixel covers across the shore, taken here because derivatives
+  // need uniform control flow.
+  let groundPx = fwidth(shoreDist);
+  if (MEADOW_FLOWERS && grass.season < 1.5) {
+    let meadow = max(0.0, 1.0 - biome.x - biome.y - biome.z - biome.w - wood - built) * groundW * (1.0 - shoreSum);
+    if (meadow > 0.01) {
+      // Seed heads first: a hay meadow is as much buff as green.
+      col = mix(col, col * vec3<f32>(1.4, 1.16, 0.8), 0.7 * meadow * valueNoise(in.worldXZ / 3.4));
+      let flowers = meadowFlowers(in.worldXZ, groundPx);
+      col = mix(col, flowers.rgb, flowers.a * meadow);
+    }
   }
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring

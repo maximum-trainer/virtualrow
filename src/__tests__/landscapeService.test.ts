@@ -777,7 +777,7 @@ describe('built form (FR5)', () => {
       ],
     });
     const elements: OverpassElement[] = [
-      square(51.503, -0.09, { building: 'house', 'building:levels': '3' }, 10),
+      square(51.503, -0.09, { building: 'house', 'building:levels': '3', 'roof:shape': 'gabled', 'building:colour': 'red', 'building:material': 'brick' }, 10),
       square(51.52, -0.09, { building: 'house' }, 11),
       { type: 'node', id: 12, lat: 51.51, lon: -0.08, tags: { place: 'town', name: 'Weir', population: '12,000' } },
       { type: 'node', id: 13, lat: 51.51, lon: -0.08, tags: { place: 'suburb' } },
@@ -788,7 +788,7 @@ describe('built form (FR5)', () => {
     ];
     const built = builtFormFromElements(elements, FRAME);
     expect(built.footprints).toHaveLength(1);
-    expect(built.footprints[0]).toMatchObject({ kind: 'house', heightM: 9 });
+    expect(built.footprints[0]).toMatchObject({ kind: 'house', heightM: 9, roofShape: 'gabled', colour: 'red', material: 'brick' });
     for (const f of built.footprints) {
       expect(Math.min(...f.points.map(([x, z]) => distanceToCourse(FRAME, x, -z)))).toBeLessThanOrEqual(600);
     }

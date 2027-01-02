@@ -20,7 +20,9 @@ const on = (flags: Flags, id: GraphicsFeature): boolean => flags?.[id] === true;
 export type SceneryLoaderFeatureOptions = Pick<
   SceneryLoaderDeps,
   | 'foliageCards'
+  | 'mixedReeds'
   | 'barkNatural'
+  | 'speciesTone'
   | 'rampTurf'
   | 'cardGround'
   | 'coreShade'
@@ -73,7 +75,9 @@ export const floatsOnDrawnWater = (flags: Flags): boolean => on(flags, 'boat-wat
 /** What the scenery GLB loader (`assetStreaming.ts`) takes from the flags. */
 export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryLoaderFeatureOptions => ({
   foliageCards: on(flags, 'foliage-cards'),
+  mixedReeds: on(flags, 'mixed-reeds'),
   barkNatural: on(flags, 'bark-natural'),
+  speciesTone: on(flags, 'species-tone'),
   rampTurf: on(flags, 'ramp-turf'),
   cardGround: on(flags, 'card-ground'),
   coreShade: on(flags, 'card-core-shade'),
@@ -102,7 +106,7 @@ export const sceneryLoaderFeatures = (flags: Flags, figure?: FigureId): SceneryL
 
 export type CoursePlacementFeatureOptions = Pick<
   CoursePlacementInput,
-  'treesOffWater' | 'kitTextured' | 'landmarkClear' | 'venueFacing' | 'drawnLake' | 'bankAshore'
+  'treesOffWater' | 'kitTextured' | 'landmarkClear' | 'venueFacing' | 'drawnLake' | 'bankAshore' | 'bankMix'
 >;
 
 /** What course placement (`coursePlacement.ts`) takes from the flags; `lake-clear` hands it the drawn lake. */
@@ -116,6 +120,7 @@ export const coursePlacementFeatures = (
   venueFacing: on(flags, 'venue-facing'),
   drawnLake: on(flags, 'lake-clear') ? drawnLake : undefined,
   bankAshore: on(flags, 'bank-ashore'),
+  bankMix: on(flags, 'bank-mix'),
 });
 
 export type PostFxFeatureOptions = Pick<

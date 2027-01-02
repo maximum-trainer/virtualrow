@@ -135,6 +135,7 @@ export const SHORE_FILL_IDS: Readonly<Record<ShoreBiome, readonly SceneryModelId
   reed: ['f20-reed-stand', 'f03-bank-reed-margin'] as SceneryModelId[],
   rock: ['f21-boulder-cluster', 'f07-bank-boulder-shore'] as SceneryModelId[],
   sand: ['f06-bank-sand-shelf', 'f23-driftwood-log'] as SceneryModelId[],
+  mud: ['f23-driftwood-log', 'f24-deadfall-branch-pile'] as SceneryModelId[],
   gravel: ['f02-bank-shingle-shelf', 'f21-boulder-cluster'] as SceneryModelId[],
 };
 

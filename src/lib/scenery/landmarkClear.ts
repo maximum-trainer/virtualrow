@@ -47,6 +47,8 @@ const OSM_BUILDING_PREFIX = 'd-osm-';
 export const clearBuildingsUnderLandmarks = <M extends ArrayLike<number>>(
   groups: ReadonlyMap<string, readonly M[]>,
   landmarks: readonly LandmarkFootprint[],
+  /** Where an instance is judged: its own centre, or a roof piece's building's. */
+  centreOf: (m: M) => readonly [number, number] = (m) => [m[12]!, m[14]!],
 ): { kept: Map<string, M[]>; removed: number } => {
   const kept = new Map<string, M[]>();
   let removed = 0;
@@ -55,7 +57,10 @@ export const clearBuildingsUnderLandmarks = <M extends ArrayLike<number>>(
       kept.set(id, [...mats]);
       continue;
     }
-    const left = mats.filter((m) => !landmarks.some((l) => insideFootprint(l, m[12]!, m[14]!)));
+    const left = mats.filter((m) => {
+      const [x, z] = centreOf(m);
+      return !landmarks.some((l) => insideFootprint(l, x, z));
+    });
     removed += mats.length - left.length;
     kept.set(id, left);
   }

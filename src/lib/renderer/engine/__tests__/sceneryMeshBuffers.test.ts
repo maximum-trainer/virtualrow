@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  markWallEaves, WALL_EAVE_MARK, markRoofEaves, ROOF_EAVE_MARK,
   markWindowPanes,
+  paneIdOf,
+  paneVOf,
   mergeSceneryPrimitives,
   scaleMeshColors,
   VEGETATION_ALBEDO_GAIN,
@@ -339,7 +342,7 @@ describe('markWindowPanes', () => {
   it('gives every vertex of one pane the same id, and two panes different ones', () => {
     const merged = mergeSceneryPrimitives([quad(0, GLASS), quad(3, GLASS)]);
     markWindowPanes(merged);
-    const id = (v: number) => merged.uvs[v * 3]!;
+    const id = (v: number) => paneIdOf(merged.uvs[v * 3 + 1]!);
     expect(new Set([id(0), id(1), id(2), id(3)]).size).toBe(1);
     expect(new Set([id(4), id(5), id(6), id(7)]).size).toBe(1);
     expect(id(0)).not.toBe(id(4));
@@ -348,6 +351,49 @@ describe('markWindowPanes', () => {
       expect(id(v)).toBeLessThan(1);
       expect(merged.uvs[v * 3 + 2]).toBe(0);
     }
+  });
+
+  // `window-detail`: the shader draws frames, glazing bars and the room
+  // behind a pane from where in the pane a fragment is. Each pane's corners
+  // carry (u, v) across its own face: u along the wall, v up it.
+  it('spans each pane 0..1 along the wall (u) and up it (v)', () => {
+    const merged = mergeSceneryPrimitives([quad(3, GLASS)]);
+    markWindowPanes(merged);
+    const uv = (v: number) => [merged.uvs[v * 3]!, paneVOf(merged.uvs[v * 3 + 1]!)];
+    const corners = [0, 1, 2, 3].map(uv);
+    for (const [u, v] of corners) {
+      expect(Math.min(Math.abs(u!), Math.abs(u! - 1))).toBeLessThan(1e-6);
+      expect(Math.min(Math.abs(v!), Math.abs(v! - 1))).toBeLessThan(1e-5);
+    }
+    // Bottom corners (y 0) at v 0, top (y 1) at v 1; the two x ends differ in u.
+    expect(corners[0]![1]).toBeCloseTo(0, 5);
+    expect(corners[2]![1]).toBeCloseTo(1, 5);
+    expect(corners[0]![0]).not.toBeCloseTo(corners[1]![0]!, 3);
+  });
+
+  it('keeps the id in the integer part of v, so v interpolates across the pane without touching it', () => {
+    const merged = mergeSceneryPrimitives([quad(3, GLASS)]);
+    markWindowPanes(merged);
+    const ys = [0, 1, 2, 3].map((v) => merged.uvs[v * 3 + 1]!);
+    expect(new Set(ys.map(Math.floor)).size).toBe(1);
+    for (const y of ys) {
+      const f = y - Math.floor(y);
+      expect(f).toBeGreaterThan(0);
+      expect(f).toBeLessThan(1);
+    }
+  });
+
+  it('gives a flat pane (a skylight) no span, so the shader draws it plain', () => {
+    const flat = prim({
+      positions: new Float32Array([0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 2, 1, 0, 3, 2]),
+      baseColor: GLASS,
+    });
+    const merged = mergeSceneryPrimitives([flat]);
+    markWindowPanes(merged);
+    const us = [0, 1, 2, 3].map((v) => merged.uvs[v * 3]!);
+    expect(new Set(us).size).toBe(1);
   });
 
   it('leaves walls, and textured vertices, as they were', () => {
@@ -364,7 +410,7 @@ describe('markWindowPanes', () => {
     const b = mergeSceneryPrimitives([quad(0, [0.5, 0.2, 0.1, 1]), quad(3, GLASS)]);
     markWindowPanes(a);
     markWindowPanes(b);
-    expect(a.uvs[0]).toBe(b.uvs[12]);
+    expect(paneIdOf(a.uvs[1]!)).toBe(paneIdOf(b.uvs[13]!));
   });
 });
 
@@ -380,5 +426,309 @@ describe('markLampGlass', () => {
     markLampGlass(colors, uvs);
     expect(LAMP_GLASS_CODE).toBe(-1);
     expect([uvs[2], uvs[5], uvs[8]]).toEqual([-1, 0, 1]);
+  });
+});
+
+describe('species-tone', () => {
+  const luma = (c: ArrayLike<number>) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  // The kit's own leaf colours.
+  const spruce = [0.149, 0.29, 0.188];
+  const oak = [0.278, 0.42, 0.161];
+  const birch = [0.71, 0.769, 0.29];
+
+  it('orders the crowns as the kit does, inside the jitter range, and makes them one without the flag', async () => {
+    const { vegetationLook, LEAF_ROLE_LEAF } = await import('../sceneryMeshBuffers');
+    const crown = (leaf: readonly number[], tone: boolean) =>
+      vegetationLook(new Float32Array([...leaf, 1]), new Float32Array(3), false, new Uint8Array([LEAF_ROLE_LEAF]), false, undefined, tone).colors;
+    const [s, o, b] = [spruce, oak, birch].map((c) => luma(crown(c, true)));
+    expect(s!).toBeLessThan(o!);
+    expect(o!).toBeLessThan(b!);
+    expect(s!).toBeGreaterThanOrEqual(0.14);
+    expect(b!).toBeLessThanOrEqual(0.26);
+    for (const c of [spruce, oak, birch]) expect(luma(crown(c, false))).toBeCloseTo(0.2, 5);
+  });
+});
+
+// `eave-cornices`: the shader draws a cornice under a wall's eave, so the
+// decoder marks each wall vertex with how far below its face's eave it is.
+describe('markWallEaves', () => {
+  const GLASS: [number, number, number, number] = [0.014, 0.065, 0.392, 1];
+  const WALL: [number, number, number, number] = [0.6, 0.5, 0.4, 1];
+  const ROOF: [number, number, number, number] = [0.5, 0.2, 0.15, 1];
+  // A 6 m long side wall, 5 m to its eave, facing +z.
+  const side = prim({
+    positions: new Float32Array([0, 0, 0, 6, 0, 0, 6, 5, 0, 0, 5, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: WALL,
+  });
+  // A gable end facing +x: 4 m wide, eaves at 5 m, ridge at 7 m.
+  const gable = prim({
+    positions: new Float32Array([6, 0, 0, 6, 0, -4, 6, 5, -4, 6, 7, -2, 6, 5, 0]),
+    normals: new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 4, 4, 2, 3]),
+    baseColor: WALL,
+  });
+  const roof = prim({
+    positions: new Float32Array([0, 5, 0, 6, 5, 0, 6, 7, -2, 0, 7, -2]),
+    normals: new Float32Array([0, 0.7, 0.7, 0, 0.7, 0.7, 0, 0.7, 0.7, 0, 0.7, 0.7]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: ROOF,
+  });
+  const pane = prim({
+    positions: new Float32Array([1, 1, 0.01, 2, 1, 0.01, 2, 2, 0.01, 1, 2, 0.01]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: GLASS,
+  });
+
+  it('marks a side wall with its depth below the eave, and a gable below its eaves, not its ridge', () => {
+    const merged = mergeSceneryPrimitives([side, gable, roof, pane]);
+    markWindowPanes(merged);
+    markWallEaves(merged);
+    const uv = (v: number) => [merged.uvs[v * 3]!, merged.uvs[v * 3 + 1]!];
+    // Side wall: vertices 0-3 (y 0, 0, 5, 5).
+    expect(uv(0)).toEqual([WALL_EAVE_MARK, 5]);
+    expect(uv(2)).toEqual([WALL_EAVE_MARK, 0]);
+    // Gable: vertices 4-8; its corners at the eaves read 0, the apex -2.
+    expect(uv(6)).toEqual([WALL_EAVE_MARK, 0]);
+    expect(uv(7)).toEqual([WALL_EAVE_MARK, -2]);
+    expect(uv(4)).toEqual([WALL_EAVE_MARK, 5]);
+    // The roof (9-12) is not marked; the glass keeps its pane marks.
+    expect(uv(9)).toEqual([0, 0]);
+    expect(merged.uvs[13 * 3 + 1]!).toBeGreaterThan(0.5);
+  });
+
+  // An office facade built from strips between its window rows: every strip
+  // is its own face, but the facade has one eave, at its top.
+  it('gives every strip of one facade the facade\'s eave, not the strip\'s own top', () => {
+    const strip = (y0: number, y1: number) =>
+      prim({
+        positions: new Float32Array([0, y0, 0, 6, y0, 0, 6, y1, 0, 0, y1, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+        baseColor: WALL,
+      });
+    const merged = mergeSceneryPrimitives([strip(0, 1), strip(2, 3), strip(4, 5), pane]);
+    markWallEaves(merged);
+    // The lowest strip's top (y 1) is 4 below the facade's eave (y 5).
+    expect(merged.uvs[2 * 3 + 1]).toBeCloseTo(4, 6);
+    expect(merged.uvs[6 * 3 + 1]).toBeCloseTo(2, 6);
+    expect(merged.uvs[10 * 3 + 1]).toBeCloseTo(0, 6);
+  });
+
+  // A plain wall can keep its GLB texcoords; the mark must not look like one.
+  it('marks with a value no texture coordinate takes', () => {
+    expect(WALL_EAVE_MARK).toBeLessThan(-2);
+  });
+
+  // A mansard: the wall runs up to 10 m behind the roof, whose steep slope
+  // starts at its curb, 7.5 m up and a little out from the wall. The cornice
+  // belongs at the curb, where the wall is seen to end.
+  it('puts a mansard wall\'s eave at the roof\'s curb, not the hidden wall top', () => {
+    const tall = prim({
+      positions: new Float32Array([0, 0, 0, 6, 0, 0, 6, 10, 0, 0, 10, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const slope = prim({
+      positions: new Float32Array([0, 7.5, 0.2, 6, 7.5, 0.2, 6, 10, -1, 0, 10, -1]),
+      normals: new Float32Array([0, 0.45, 0.9, 0, 0.45, 0.9, 0, 0.45, 0.9, 0, 0.45, 0.9]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: ROOF,
+    });
+    const merged = mergeSceneryPrimitives([tall, slope, pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3 + 1]).toBeCloseTo(7.5, 6);
+    expect(merged.uvs[2 * 3 + 1]).toBeCloseTo(-2.5, 6);
+  });
+
+  // A window hood high on the wall: its flat underside touches the wall in
+  // its upper third, but it is no roof, and the eave stays at the top.
+  it('takes no window hood\'s flat underside for a mansard\'s curb', () => {
+    const hood = prim({
+      positions: new Float32Array([1, 4, 0, 2, 4, 0, 2, 4, 0.2, 1, 4, 0.2]),
+      normals: new Float32Array([0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]),
+      indices: new Uint16Array([0, 2, 1, 0, 3, 2]),
+      baseColor: WALL,
+    });
+    const merged = mergeSceneryPrimitives([side, hood, pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3 + 1]).toBeCloseTo(5, 6);
+  });
+
+  // A porch roof against the wall halfway up is not the eave.
+  it('keeps the eave at the top when a low roof leans on the wall', () => {
+    const porch = prim({
+      positions: new Float32Array([1, 3, 1.5, 5, 3, 1.5, 5, 3.6, 0, 1, 3.6, 0]),
+      normals: new Float32Array([0, 0.9, 0.4, 0, 0.9, 0.4, 0, 0.9, 0.4, 0, 0.9, 0.4]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: ROOF,
+    });
+    const merged = mergeSceneryPrimitives([side, porch, pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3 + 1]).toBeCloseTo(5, 6);
+  });
+
+  // A shutter, a porch post or a door is a small board standing proud of the
+  // wall: string courses and a cornice belong on the wall, not across it.
+  it('leaves a small board in front of the wall (a shutter, a post) unmarked', () => {
+    const shutter = prim({
+      positions: new Float32Array([1, 1.4, 0.05, 1.42, 1.4, 0.05, 1.42, 2.65, 0.05, 1, 2.65, 0.05]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    // A bay's side: as narrow, but storeys tall, it is wall.
+    const baySide = prim({
+      positions: new Float32Array([4, 0, 0.9, 4.9, 0, 0.9, 4.9, 5, 0.9, 4, 5, 0.9]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const merged = mergeSceneryPrimitives([side, shutter, baySide, pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3]).toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[4 * 3]).not.toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[8 * 3]).toBe(WALL_EAVE_MARK);
+  });
+
+  // The kit's GLBs are in millimetres: the board is told apart there too.
+  it('leaves a shutter unmarked on a model in millimetres', () => {
+    const mm = (q: ReturnType<typeof prim>) => prim({ ...q, positions: q.positions.map((c) => c * 1000) });
+    const shutter = prim({
+      positions: new Float32Array([1000, 1400, 70, 1420, 1400, 70, 1420, 2650, 70, 1000, 2650, 70]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const merged = mergeSceneryPrimitives([mm(side), shutter, mm(pane)]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3]).toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[4 * 3]).not.toBe(WALL_EAVE_MARK);
+  });
+
+  // A wall built as a wide ground floor and a narrower upper part in the
+  // same plane: the plane's ends are the ground floor's, but its eave is
+  // the upper part's top.
+  it('takes a facade\'s eave from its highest piece, not from whatever stands at its ends', () => {
+    const ground = prim({
+      positions: new Float32Array([0, 0, 0, 8, 0, 0, 8, 3, 0, 0, 3, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const upper = prim({
+      positions: new Float32Array([1, 3, 0, 7, 3, 0, 7, 9, 0, 1, 9, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const merged = mergeSceneryPrimitives([ground, upper, pane]);
+    markWallEaves(merged);
+    // The ground floor's top (y 3) is 6 below the eave (y 9).
+    expect(merged.uvs[2 * 3 + 1]).toBeCloseTo(6, 6);
+    expect(merged.uvs[6 * 3 + 1]).toBeCloseTo(0, 6);
+  });
+
+  // A string course, a sign band or a canopy's fascia: wide, but a hand's
+  // height. It is no wall, so it takes no eave of its own (its top is not the
+  // building's eave) and keeps its colour.
+  it('leaves a low band across the facade unmarked, however wide', () => {
+    const band = prim({
+      positions: new Float32Array([0, 2.4, 0.05, 6, 2.4, 0.05, 6, 2.6, 0.05, 0, 2.6, 0.05]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      baseColor: WALL,
+    });
+    const merged = mergeSceneryPrimitives([side, band, pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3]).toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[4 * 3]).not.toBe(WALL_EAVE_MARK);
+  });
+
+  // Shutters, frames and a door all stand the same few centimetres proud:
+  // one plane spanning the facade, but each board is its own small piece.
+  it('tells a board by its own piece, not by the plane it shares with others across the facade', () => {
+    const board = (x: number) =>
+      prim({
+        positions: new Float32Array([x, 1.4, 0.07, x + 0.42, 1.4, 0.07, x + 0.42, 2.65, 0.07, x, 2.65, 0.07]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+        baseColor: WALL,
+      });
+    const merged = mergeSceneryPrimitives([side, board(0.2), board(5.3), pane]);
+    markWallEaves(merged);
+    expect(merged.uvs[0 * 3]).toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[4 * 3]).not.toBe(WALL_EAVE_MARK);
+    expect(merged.uvs[8 * 3]).not.toBe(WALL_EAVE_MARK);
+  });
+
+  it('marks nothing on a model with no glass (a bridge, a bench)', () => {
+    const merged = mergeSceneryPrimitives([side, roof]);
+    markWallEaves(merged);
+    expect(Array.from(merged.uvs.filter((_, i) => i % 3 !== 2)).every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe('markRoofEaves (roof-eaves)', () => {
+  const GLASS: [number, number, number, number] = [0.014, 0.065, 0.392, 1];
+  const WALL: [number, number, number, number] = [0.6, 0.5, 0.4, 1];
+  const ROOF: [number, number, number, number] = [0.5, 0.2, 0.15, 1];
+  const side = prim({
+    positions: new Float32Array([0, 0, 0, 6, 0, 0, 6, 5, 0, 0, 5, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: WALL,
+  });
+  // Two slopes of a gable roof, eaves at 5 m, ridge at 7 m.
+  const front = prim({
+    positions: new Float32Array([0, 5, 0, 6, 5, 0, 6, 7, -2, 0, 7, -2]),
+    normals: new Float32Array([0, 0.7, 0.7, 0, 0.7, 0.7, 0, 0.7, 0.7, 0, 0.7, 0.7]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: ROOF,
+  });
+  const back = prim({
+    positions: new Float32Array([0, 7, -2, 6, 7, -2, 6, 5, -4, 0, 5, -4]),
+    normals: new Float32Array([0, 0.7, -0.7, 0, 0.7, -0.7, 0, 0.7, -0.7, 0, 0.7, -0.7]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: ROOF,
+  });
+  // A flat deck: no slope, no eave line.
+  const deck = prim({
+    positions: new Float32Array([10, 4, 0, 12, 4, 0, 12, 4, -2, 10, 4, -2]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: ROOF,
+  });
+  const pane = prim({
+    positions: new Float32Array([1, 1, 0.01, 2, 1, 0.01, 2, 2, 0.01, 1, 2, 0.01]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    baseColor: GLASS,
+  });
+
+  it('marks each roof slope with its height above its own eave line, and nothing else', () => {
+    const merged = mergeSceneryPrimitives([side, front, back, deck, pane]);
+    markWindowPanes(merged);
+    markWallEaves(merged);
+    markRoofEaves(merged);
+    const uv = (v: number) => [merged.uvs[v * 3]!, merged.uvs[v * 3 + 1]!];
+    // front 4-7: eave vertices 0, ridge 2; back 8-11: ridge 2, eave 0.
+    expect(uv(4)).toEqual([ROOF_EAVE_MARK, 0]);
+    expect(uv(6)).toEqual([ROOF_EAVE_MARK, 2]);
+    expect(uv(8)).toEqual([ROOF_EAVE_MARK, 2]);
+    expect(uv(10)).toEqual([ROOF_EAVE_MARK, 0]);
+    // The wall keeps its wall mark, the deck and the glass are not roof slopes.
+    expect(uv(0)[0]).toBe(WALL_EAVE_MARK);
+    expect(uv(12)[0]).not.toBe(ROOF_EAVE_MARK);
+    expect(uv(16)[0]).not.toBe(ROOF_EAVE_MARK);
+  });
+
+  it('leaves a model without glass (no building) alone', () => {
+    const merged = mergeSceneryPrimitives([front, back]);
+    markRoofEaves(merged);
+    expect(merged.uvs[0]).toBe(0);
   });
 });

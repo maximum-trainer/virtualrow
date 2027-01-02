@@ -20,6 +20,9 @@ describe('isGardenHome', () => {
     expect(isGardenHome('d-osm-house-small')).toBe(true);
     expect(isGardenHome('d-osm-residential-small-veranda')).toBe(true);
     expect(isGardenHome('d-osm-house-small-gambrel')).toBe(true);
+    // `regional-architecture` — the flat homes keep a yard too.
+    expect(isGardenHome('d-osm-house-small-flat')).toBe(true);
+    expect(isGardenHome('d-osm-residential-small-flat')).toBe(true);
     expect(isGardenHome('d-osm-residential-medium')).toBe(false);
     expect(isGardenHome('d-osm-house-small-x4')).toBe(false);
     expect(isGardenHome('d-osm-shed-small')).toBe(false);

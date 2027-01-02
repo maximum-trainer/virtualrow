@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { BUILDING_FAR_PATHS } from '../lib/scenery/buildingFarPaths.generated';
 import { CROWN_LUMINANCE, crownColour } from '../lib/scenery/vegetationPalette';
 // @ts-expect-error — a build script, plain ESM with no types.
-import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, buildingFarGeometry, farFitsSilhouette, fitBuildingFar, nearestSwatch, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, stripRidge, STRIP_RIDGE_STATIONS, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
+import { CONE_RATIO, CROWN_LUMINANCE as BAKE_CROWN_LUMINANCE, STRIP_FAR_BIN_MM, FAR_CHURCH_MAX_TRIANGLES, FAR_CHURCH_MIN_SILHOUETTE_IOU, FAR_MAX_TRIANGLES, buildingFarGeometry, clipTriangles, farFitsSilhouette, fitBuildingFar, silhouetteScorer, towerFootprint, nearestSwatch, cone, farGeometry, fitCrown, icosahedron, meanColour, stripCrowns, stripRidge, STRIP_RIDGE_STATIONS, wantsFarRung } from '../../scripts/build-scenery-far.mjs';
 
 /**
  * #1184 FR1 — every kit tree has a far rung beside it: a crown of at most 24
@@ -315,7 +315,7 @@ describe('buildingFarGeometry', () => {
     expect(new Set(ridges.map((z: number) => Math.round(z)))).toEqual(new Set([-4, 4]));
   });
 
-  it('fits a plain house whole, and gives up on a tower on a podium', () => {
+  it('fits a plain house whole, and a tower on a podium as boxes, the tower standing clear', () => {
     expect(fitBuildingFar(house(5, 8))).toHaveLength(1);
     const tower = [
       ...house(4, 4),
@@ -324,7 +324,63 @@ describe('buildingFarGeometry', () => {
       ...quad([-1, 4, -1], [-1, 4, 1], [-1, 30, 1], [-1, 30, -1], WALL),
       ...quad([1, 4, -1], [1, 4, 1], [1, 30, 1], [1, 30, -1], WALL),
     ];
-    expect(fitBuildingFar(tower)).toBeNull();
+    const parts = fitBuildingFar(tower);
+    expect(parts.length).toBeGreaterThan(1);
+    const merged = { walls: { positions: [] as number[], indices: [] as number[] }, roof: { positions: [] as number[], indices: [] as number[] } };
+    let n = 0;
+    for (const g of parts as { walls: { positions: number[]; indices: number[] }; roof: { positions: number[]; indices: number[] } }[]) {
+      for (const k of ['walls', 'roof'] as const) {
+        const base = merged[k].positions.length / 3;
+        merged[k].positions.push(...g[k].positions);
+        merged[k].indices.push(...g[k].indices.map((i) => i + base));
+        n += g[k].indices.length / 3;
+      }
+    }
+    expect(n).toBeLessThanOrEqual(FAR_MAX_TRIANGLES);
+    // Closer than one box, though the budget leaves the tower a slab across the podium.
+    expect(silhouetteScorer(tower)(merged)).toBeGreaterThan(silhouetteScorer(tower)(buildingFarGeometry(tower)) + 0.1);
+    // The podium's roof stays low: no box but the tower's reaches past 4 m.
+    const top = (g: { walls: { positions: number[] }; roof: { positions: number[] } }): number => Math.max(...[...g.walls.positions, ...g.roof.positions].filter((_, i) => i % 3 === 1));
+    const tall = (parts as { walls: { positions: number[] }; roof: { positions: number[] } }[]).filter((g) => top(g) > 4.5);
+    expect(tall).toHaveLength(1);
+    expect(extent(tall[0]!.walls, 0)).toEqual([-1, 1]);
+  });
+
+  it('boxes a church\'s tower on its own, overlapping the nave', () => {
+    // A 12 × 8 nave (ridge 8) with a 3 × 3 tower to 20 and a spire to 26 at its west end.
+    const t = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number): Tri[] => [
+      ...quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], WALL),
+      ...quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], WALL),
+      ...quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], WALL),
+      ...quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], WALL),
+    ];
+    const spire: Tri[] = [[-7.5, -1.5, -4.5, -1.5], [-4.5, -1.5, -4.5, 1.5], [-4.5, 1.5, -7.5, 1.5], [-7.5, 1.5, -7.5, -1.5]].map(([ax, az, bx, bz]) => ({
+      p: [[ax!, 20, az!], [bx!, 20, bz!], [-6, 26, 0]],
+      colour: ROOF,
+    }));
+    const church = [...house(5, 8), ...t(-7.5, -4.5, -1.5, 1.5, 0, 20), ...spire];
+    expect(towerFootprint(church)).toEqual({ lo: [-7.5, -1.5], hi: [-4.5, 1.5] });
+    expect(towerFootprint(house(5, 8))).toBeNull();
+    const parts = fitBuildingFar(church, FAR_CHURCH_MAX_TRIANGLES, FAR_CHURCH_MIN_SILHOUETTE_IOU, true) as { walls: { positions: number[] }; roof: { positions: number[] } }[];
+    const top = (g: { walls: { positions: number[] }; roof: { positions: number[] } }): number => Math.max(...[...g.walls.positions, ...g.roof.positions].filter((_, i) => i % 3 === 1));
+    const towers = parts.filter((g) => top(g) > 19);
+    expect(towers.length).toBeGreaterThanOrEqual(1);
+    for (const g of towers) expect(extent(g.walls, 2)).toEqual([-1.5, 1.5]);
+    expect(Math.max(...parts.map(top))).toBeCloseTo(26, 6);
+  });
+
+  it('clips triangles to one side of a plane, a face on the plane to neither', () => {
+    const tri = { p: [[0, 0, 0], [4, 0, 0], [0, 4, 0]], colour: WALL };
+    const below = clipTriangles([tri], 0, 2, 0) as Tri[];
+    const above = clipTriangles([tri], 0, 2, 1) as Tri[];
+    const area = (ts: Tri[]): number =>
+      ts.reduce((a, t) => a + Math.abs((t.p[1]![0]! - t.p[0]![0]!) * (t.p[2]![1]! - t.p[0]![1]!) - (t.p[2]![0]! - t.p[0]![0]!) * (t.p[1]![1]! - t.p[0]![1]!)) / 2, 0);
+    expect(area(below)).toBeCloseTo(6, 6);
+    expect(area(above)).toBeCloseTo(2, 6);
+    expect(below.every((t) => t.p.every((p) => p[0]! <= 2 + 1e-9))).toBe(true);
+    const onPlane = { p: [[2, 0, 0], [2, 1, 0], [2, 0, 1]], colour: WALL };
+    expect(clipTriangles([onPlane], 0, 2, 0)).toEqual([]);
+    expect(clipTriangles([onPlane], 0, 2, 1)).toEqual([]);
   });
 
   it('faces every triangle outwards', () => {

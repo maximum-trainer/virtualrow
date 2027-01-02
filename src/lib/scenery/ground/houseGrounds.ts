@@ -4,14 +4,15 @@
  * nearest way, and a lane behind the homes no mapped way reaches.
  */
 import type { Steps } from '../../utils/steps';
-import { linePatches, surfaced, type PatchKind, type Point } from '../groundPatches';
+import { boxDistance, linePatches, patchBox, surfaced, type PatchKind, type Point } from '../groundPatches';
 import { WORK_MAX_M } from '../gradedGround';
 import { lotBeside, LOT_CHANCE, LOT_MIN_AREA_M2, LOT_SLOPE_MAX } from './carParks';
 import { closest, extentAlong, rayHit, rounded, wallPoint, wallsOf, yawAlong } from './geometry';
 import { SHRUB_REACH_M, shrubsOf, standingGround, terraceBox, terraceFits, terraceOf } from './houseTerraces';
 import { ROLL } from './rolls';
 import { BANK_CLEAR_M, DRIVE_MAX_M, type GroundSite } from './site';
-import type { GroundHouse, Side } from './types';
+import { planting } from './houseFooting';
+import type { GroundHouse, GroundProp, Side } from './types';
 
 /** Buildings further than this from the shore are out of the rower's sight of their ground, metres. */
 export const GROUNDS_REACH_M = 130;
@@ -178,13 +179,13 @@ export function* layHouseGrounds(site: GroundSite): Steps<void> {
   const stranded: Plot[] = [];
   for (const plot of plots) {
     const { h, inland, room } = plot;
-    const laid = standingGround(h, inland, room, roll).map((p) => (p.kind === 'paving' && input.streets ? { ...p, surface: input.streets.terrace } : p));
+    const laid = standingGround(h, inland, room, roll, input.footing).map((p) => (p.kind === 'paving' && input.streets ? { ...p, surface: input.streets.terrace } : p));
     patches.push(...laid);
     for (const p of laid) inYard.set(p, h);
     const deck = terraceBox(h, inland, room, roll);
     if (deck) decks.set(h, deck);
     const isWorked = input.levelledAt?.(h.x, h.z) === true && (!deck || input.levelledAt(deck.x, deck.z));
-    if (terraceFits(h, deck, input.groundAt, isWorked ? WORK_MAX_M : 0)) props.push(...terraceOf(h, inland, room, roll));
+    if (terraceFits(h, deck, input.groundAt, isWorked ? WORK_MAX_M : 0)) props.push(...terraceOf(h, inland, room, roll, input.footing));
     const lot = carParkOf(site, plot);
     if (lot) addLot(lot);
     const way = reachWay(site, h);
@@ -206,8 +207,17 @@ export function* layHouseGrounds(site: GroundSite): Steps<void> {
     for (const group of laneGroups(stranded.filter((p) => p.side === side))) layLane(site, doors, group);
   }
   // Last, when every drive is laid.
+  const standsFree = (h: GroundHouse) => (p: GroundProp): boolean => !houseIndex.hit(p.x, p.z, 0.3, h) && !segments.hit(p.x, p.z, 1.6) && !lotIndex.hit(p.x, p.z, 0.8);
   for (const { h, inland, room } of plots) {
     if (room > SHRUB_REACH_M) continue;
-    props.push(...shrubsOf(h, inland, room, doors.get(h) ?? [], roll).filter((p) => !houseIndex.hit(p.x, p.z, 0.3, h) && !segments.hit(p.x, p.z, 1.6) && !lotIndex.hit(p.x, p.z, 0.8)));
+    if (!input.footing) {
+      props.push(...shrubsOf(h, inland, room, doors.get(h) ?? [], roll).filter(standsFree(h)));
+      continue;
+    }
+    // `house-footing` — a bed is laid only under the plants that still stand.
+    const planted = planting(h, inland, room, doors.get(h) ?? [], roll, input.footing, terraceBox(h, inland, room, roll));
+    const kept = planted.props.filter(standsFree(h));
+    props.push(...kept);
+    patches.push(...planted.beds.filter((b) => kept.some((p) => boxDistance(patchBox(b), p.x, p.z) < 0.6)));
   }
 }

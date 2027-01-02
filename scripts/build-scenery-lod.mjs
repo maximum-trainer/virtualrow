@@ -8,7 +8,8 @@
  * the kit's source of truth is `scripts/build_scenery.py`, and LOD0 is what
  * the rower sees up close, so LOD1 only has to look like LOD0 from afar.
  *
- *   node scripts/build-scenery-lod.mjs [--dry-run]
+ *   node scripts/build-scenery-lod.mjs [--dry-run] [--only=<id prefix>]
+ *     [--root=<folder under public/assets>] [--authored=<dir>] [--authored-only]
  *
  * Simplification is tried at a rising error until the triangle share is met
  * with the bounding box held within 2%; a model that cannot get there keeps
@@ -98,6 +99,14 @@ async function main() {
   const dryRun = process.argv.includes('--dry-run');
   // `--only=<id prefix>`: rebuild just those models' LOD1s, leaving the rest of the kit's files untouched.
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  // `osm-lod1` — the building sets outside the kit (`--root=buildings/facades`,
+  // `--root=buildings/terraces`) take their authored LOD1s from their own
+  // build (`--authored=<dir>`); `--authored-only` leaves every model without
+  // one untouched, so a set's other rungs are never simplified or removed.
+  const rootArg = process.argv.find((a) => a.startsWith('--root='))?.slice('--root='.length);
+  const authoredDir = process.argv.find((a) => a.startsWith('--authored='))?.slice('--authored='.length) ?? AUTHORED_LOD1;
+  const authoredOnly = process.argv.includes('--authored-only');
+  const root = rootArg ? path.join(ROOT, 'public', 'assets', rootArg) : SCENERY;
   await MeshoptDecoder.ready;
   await MeshoptEncoder.ready;
   await MeshoptSimplifier.ready;
@@ -107,11 +116,12 @@ async function main() {
 
   const kept = [];
   const declined = [];
-  for (const file of modelsUnder(SCENERY)) {
+  for (const file of modelsUnder(root)) {
     const id = path.basename(file, '.glb');
     if (only && !id.startsWith(only)) continue;
     const lodFile = file.replace(/\.glb$/, LOD_SUFFIX);
-    const authored = path.join(AUTHORED_LOD1, `${id}.glb`);
+    const authored = path.join(authoredDir, `${id}.glb`);
+    if (authoredOnly && !fs.existsSync(authored)) continue;
     if (fs.existsSync(authored)) {
       const document = await io.read(authored);
       // Authored outside the kit, so it has not been through the occlusion bake.
@@ -177,7 +187,7 @@ async function main() {
   console.log(`\n${kept.length} LOD1 models written.${declined.length ? ` No LOD1 for: ${declined.join(', ')}` : ''}`);
 
   // #916 FR1 — LOD1s go through NodeIO too, which re-inlines the bark bytes.
-  if (!dryRun && !only) {
+  if (!dryRun && !only && !rootArg && !authoredOnly) {
     console.log('\nExternalising tier-E bark textures:');
     externaliseTierEBark();
   }

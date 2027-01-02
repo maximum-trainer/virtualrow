@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BANK_PLANT_IDS, BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, farRungSuffix, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
+import { BANK_PLANT_IDS, BRIDGE_DETAIL_IDS, LAUNCH_HULL_IDS, MOORED_HULL_IDS, PYLON_IDS, RIDGE_IDS, TREELINE_IDS, farRungSuffix, isTreeCardDir, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 import { existsSync } from 'node:fs';
 
 describe('sceneryFolderFor', () => {
@@ -206,6 +206,10 @@ describe('sceneryLookFor', () => {
     const { sceneryLookFor } = await import('../sceneryFolder');
     expect(sceneryLookFor('tier-e', false)).toBe('vegetation');
     expect(sceneryLookFor('tier-e', true)).toBe('vegetation-bark');
+    expect(sceneryLookFor('tier-e', true, 'e04-english-oak', false, false, false, true)).toBe('vegetation-bark-tone');
+    expect(sceneryLookFor('tier-e', false, 'e04-english-oak', false, false, false, true)).toBe('vegetation-tone');
+    // A reed clump keeps the tone of the belt it stands in.
+    expect(sceneryLookFor('tier-e', false, 'e11-reed-bed-clump', false, false, false, true)).toBe('vegetation');
   });
 
   it('leaves tier-F and the rest as before, flag or not', async () => {
@@ -454,5 +458,17 @@ describe('ownFarSuffix (treeline-ridge)', () => {
     for (const dir of ['backdrop/treeline-cards']) {
       expect(existsSync(`public/assets/${dir}/f45-treeline-strip.far-ridge.glb`), dir).toBe(true);
     }
+  });
+});
+
+describe('mixed-reeds', () => {
+  it('serves the whole-plant reeds only under the flag', () => {
+    const reed = (on: boolean) => sceneryAssetDirFor('f20-reed-stand', true, new Set(['f20-reed-stand']), false, false, false, false, false, false, false, false, false, on);
+    expect(reed(true)).toBe('flora/mixed-reeds');
+    expect(reed(false)).toBe('flora/tree-cards');
+  });
+  it('keeps the card far rung in either folder', () => {
+    expect(farRungSuffix('flora/mixed-reeds', true)).toBe('.far-cards');
+    expect(isTreeCardDir('tier-e')).toBe(false);
   });
 });

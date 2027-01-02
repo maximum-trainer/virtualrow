@@ -9,6 +9,7 @@ import json as _json  # noqa: F401
 import struct as _struct  # noqa: F401
 
 from .palette import (  # noqa: F401
+    OSM_COM_GLAZE,
     BARN_RF,
     BARN_ST,
     BLOCK_MOD,
@@ -313,16 +314,44 @@ def d_nl_06():  # reed bank edge 8x3x1.5
     return "d","8000 x 3000 x 1500mm (D-NL, tiles)",p
 
 # --- D-CE ---
-def d_ce_01():  # baroque onion church 28x16x30
+def d_ce_01():  # baroque onion church 28x16x37
     p=[]
     p.append((box(28000,16000,16000,(0,0,8000)), CE_REN))
     p.append((gable(28000,16000,16000,20000,0,0,0), VILLA_RF))
-    p.append((box(7000,7000,22000,(-9000,0,11000)), CE_REN))    # tower
-    p.append((cyl(3600,3000,(-9000,0,22000)), CE_DOME))         # onion base
-    p.append((ellipsoid(4200,4200,4500,(-9000,0,25500)), CE_DOME))  # bulbous onion
-    p.append((cone(1200,80,2500,(-9000,0,29000)), CE_DOME))     # lantern spike
-    p.append((cyl(1200,1600,(-9000,0,29500)), CE_TRIM))         # lantern
-    return "d","28000 x 16000 x 30000mm (D-CE)",p
+    # The tower stands in the nave and clears its 20 m ridge by a belfry storey:
+    # a bare 22 m shaft showed 2 m of blank wall under a dome wider than itself.
+    tx, th = -9000, 27000
+    p.append((box(7000,7000,th,(tx,0,th/2)), CE_REN))             # tower
+    for z in (20600, th-450):                                     # cornice bands
+        p.append((box(7500,7500,500,(tx,0,z)), CE_TRIM))
+    for sx in (-1, 1):                                            # corner pilasters
+        for sy in (-1, 1):
+            p.append((box(700,700,th-500,(tx+sx*3250,sy*3250,(th-500)/2)), CE_TRIM))
+    # Each face: a clock under the belfry and an arched louvred opening in it.
+    for f in range(4):
+        ax = f < 2
+        sg = 1 if f % 2 == 0 else -1
+        def on_face(off, w, h, z, depth):   # a slab proud of face f
+            cx = tx + (0 if ax else sg*(3500+off))
+            cy = sg*(3500+off) if ax else 0
+            return box(w if ax else depth, depth if ax else w, h, (cx, cy, z))
+        p.append((on_face(20, 2000, 2700, 24200, 40), LOUVRE))     # belfry opening
+        def disc(rad, depth, z, off):   # a thin cylinder lying on face f
+            cx = tx + (0 if ax else sg*(3500+off)); cy = sg*(3500+off) if ax else 0
+            nrm = cq.Vector(0, sg, 0) if ax else cq.Vector(sg, 0, 0)
+            return cq.Solid.makeCylinder(rad, depth, cq.Vector(cx, cy, z) - nrm*(depth/2), nrm)
+        p.append((disc(1000, 40, 25550, 20), LOUVRE))             # its round head
+        p.append((disc(1300, 30, 21900, 15), CE_TRIM))            # clock surround
+        p.append((disc(1050, 30, 21900, 45), CLOCK))              # clock face
+    # Drum, bulb narrower than the shaft, neck, lantern and spike.
+    p.append((cyl(2900,1500,(tx,0,th)), CE_REN))                  # drum
+    p.append((cyl(3100,300,(tx,0,th+1500)), CE_TRIM))             # drum cornice
+    p.append((ellipsoid(3300,3300,3000,(tx,0,th+4000)), CE_DOME))  # bulbous onion
+    p.append((cyl(800,800,(tx,0,th+6700)), CE_DOME))              # neck
+    p.append((cyl(900,1000,(tx,0,th+7400)), CE_TRIM))             # lantern
+    p.append((ellipsoid(1000,1000,500,(tx,0,th+8500)), CE_DOME))  # lantern cap
+    p.append((cone(220,20,1500,(tx,0,th+8800)), CE_DOME))         # spike
+    return "d","28000 x 16000 x 37300mm (D-CE)",p
 
 def d_ce_02():  # panelak slab 60x14x26
     p=[]
@@ -333,6 +362,25 @@ def d_ce_02():  # panelak slab 60x14x26
         p.append((box(60000,600,900,(0,7000,z+800)), PBALC))    # balcony band
     for xo in range(-27000,27001,6000):
         p.append((box(200,14200,26000,(xo,0,13000)), PJOINT))   # vertical joints
+    # Two windows in every 6 m panel on every floor of both long faces, one in
+    # each 3 m end panel; the gable ends stay blank, as on the real slabs. The
+    # LOD0 window pass's 3.25 m storeys missed the 3.1 m joints and left only
+    # the top floor glazed. Flat panes in the window sentinel blue (the
+    # shader draws frames on them), 20 mm proud.
+    def pane(xc, ys, zc, ww, wh):
+        y = ys * (7000 + 20)
+        pts = [(xc - ww / 2, y, zc - wh / 2), (xc + ww / 2, y, zc - wh / 2), (xc + ww / 2, y, zc + wh / 2), (xc - ww / 2, y, zc + wh / 2)]
+        if ys > 0:
+            pts.reverse()
+        return cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*q) for q in pts], close=True))
+    for sx in (-1, 1):   # the blank gable ends: a cladding skin the window pass leaves alone
+        p.append((box(100,14000,26000,(sx*30050,0,13000)), PANEL))
+    centres = [-28500] + [c + s for c in range(-24000, 24001, 6000) for s in (-1500, 1500)] + [28500]
+    for i in range(8):
+        zc = 1600 + i * 3100 + 1500
+        for ys in (1, -1):
+            for xc in centres:
+                p.append((pane(xc, ys, zc, 1600, 1500), OSM_COM_GLAZE))
     return "d","60000 x 14000 x 26000mm (D-CE)",p
 
 def d_ce_03():  # riverside villa 16x14x14
@@ -412,10 +460,30 @@ def d_us_07():  # mid-rise commercial office 28x18x40
     p=[]
     # Main shaft: light panel cladding, tall and narrow.
     p.append((box(28000,18000,38000,(0,0,19000)), BLOCK_MOD))
-    # Dark glazing bands per storey (10 storeys @ ~3.6m).
+    # A glass pane in every 3 m bay between the mullions on every one of the
+    # ten storeys, all four faces, in the window sentinel blue: the shader
+    # frames, glazes and furnishes each one. The dark GLAZE_MOD bands it
+    # had read as plain wall (no glass, no windows), and the LOD0 window
+    # pass glazed only the storey above them.
+    def pane(ax, sgn, u, zc, ww, wh):
+        if ax == "y":
+            y = sgn * (9000 + 20)
+            pts = [(u - ww / 2, y, zc - wh / 2), (u + ww / 2, y, zc - wh / 2), (u + ww / 2, y, zc + wh / 2), (u - ww / 2, y, zc + wh / 2)]
+            if sgn > 0:
+                pts.reverse()
+        else:
+            x = sgn * (14000 + 20)
+            pts = [(x, u - ww / 2, zc - wh / 2), (x, u + ww / 2, zc - wh / 2), (x, u + ww / 2, zc + wh / 2), (x, u - ww / 2, zc + wh / 2)]
+            if sgn < 0:
+                pts.reverse()
+        return cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*q) for q in pts], close=True))
     for i in range(10):
         z = 2200 + i*3600
-        p.append((box(28200,18200,1800,(0,0,z)), GLAZE_MOD))
+        for sgn in (-1, 1):
+            for u in range(-10500, 10501, 3000):
+                p.append((pane("y", sgn, u, z, 2700, 2200), OSM_COM_GLAZE))
+            for u in range(-6000, 6001, 3000):
+                p.append((pane("x", sgn, u, z, 2700, 2200), OSM_COM_GLAZE))
     # Vertical mullion strips front and back.
     for xo in range(-12000, 12001, 3000):
         p.append((box(200,18300,38000,(xo,0,19000)), FRAME_STL))
@@ -451,22 +519,26 @@ def d_it_04():  # orchard tree row 16x3x5 (rural, Italian stone-fruit style)
     return "d","16000 x 3000 x 5000mm (D-IT, orchard row)",p
 
 def d_it_03():  # arcaded embankment 30x8x8
-    p=[]
-    p.append((box(30000,8000,4000,(0,0,2000)), EMB_ST))         # lower mass
-    for i in range(6):
-        x=-12500+i*5000
-        arch=(cq.Workplane("XZ").moveTo(x-1600,0).lineTo(x-1600,2200)
-              .threePointArc((x,3200),(x+1600,2200)).lineTo(x+1600,0).close()
-              .extrude(-3000).translate((0,4000+1500,0)))
-        # cut arcade into lower walk
+    # The arcade is cut into the lower walk's water face (+Y, the steps' side).
+    # A workplane on XZ extrudes towards -Y: from y = 4100 by 3100 the arches
+    # stand 3 m deep in the wall. Extruded from -4100 they missed the wall and
+    # the Murazzi stood as a blank stone box (2027-01-01).
     walk=cq.Workplane("XY").box(30000,8000,4000).translate((0,0,2000))
     for i in range(6):
         x=-12500+i*5000
         arch=(cq.Workplane("XZ").moveTo(x-1400,300).lineTo(x-1400,2200)
               .threePointArc((x,3000),(x+1400,2200)).lineTo(x+1400,300).close()
-              .extrude(8200).translate((0,-4100,0)))
+              .extrude(3100).translate((0,4100,0)))
         walk=walk.cut(arch)
     p=[(walk, EMB_ST)]
+    # Each niche's back wall dark, as the Murazzi's doors and shaded vaults
+    # read from the river: lit like the wall, the cut arches barely showed.
+    for i in range(6):
+        x=-12500+i*5000
+        back=(cq.Workplane("XZ").moveTo(x-1400,300).lineTo(x-1400,2200)
+              .threePointArc((x,3000),(x+1400,2200)).lineTo(x+1400,300).close()
+              .extrude(80).translate((0,1080,0)))
+        p.append((back, BARN_RF))
     p.append((box(30000,8000,3000,(0,0,5500)), EMB_ST))         # upper promenade
     p.append((box(30000,400,900,(0,3800,7500)), EMB_BAL))       # balustrade
     for xo in range(-13000,13001,3000):                          # stairs to water

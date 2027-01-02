@@ -13,7 +13,7 @@
 
 import { LAMP_IDS } from './streetStyles';
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { markLampGlass, markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { markLampGlass, markRoofEaves, markWallEaves, markWindowPanes, mergeSceneryPrimitives, tierFLook, vegetationLook, type MergedSceneryMesh } from '../renderer/engine/sceneryMeshBuffers';
 import { regrassColours } from './bridgeRamps';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 import { BARK_TEXTURE_MEAN, barkFamilyFor } from './barkMaterials';
@@ -25,9 +25,11 @@ const barkMeanFor = (kitId: string): readonly [number, number, number] | undefin
 };
 
 /** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
+/** `-tone` is the `species-tone` flag's crowns, on either trunk. */
+export type VegetationLook = 'vegetation' | 'vegetation-bark' | 'vegetation-tone' | 'vegetation-bark-tone';
 /** `vegetation-bark` is `vegetation` with the `bark-natural` flag's trunks. */
 /** `turf` is the `ramp-turf` flag's bridge embankment, regrassed. */
-export type SceneryLook = 'none' | 'vegetation' | 'vegetation-bark' | TierFLook | 'turf';
+export type SceneryLook = 'none' | VegetationLook | TierFLook | 'turf';
 /** The tier-F look, with `card-ground` and `card-core-shade` as they are set. */
 export type TierFLook = 'tier-f' | 'tier-f-ground' | 'tier-f-core' | 'tier-f-ground-core';
 const TIER_F_LOOKS: readonly string[] = ['tier-f', 'tier-f-ground', 'tier-f-core', 'tier-f-ground-core'];
@@ -112,6 +114,23 @@ export const modelTransferables = (model: GlbModel): ArrayBuffer[] => {
  */
 export const kitBaseId = (id: string): string => id.replace(/\.(lod1|lod0_hq|far)$/, '');
 
+/**
+ * The colours and texcoords a look gives a merged model.
+ * #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader,
+ * trunks lifted by the old gain (replacing the blanket 3.5x on leaves).
+ * #1132 — tier-f distant landscape: leaves take the same crownColour as
+ * tier-e, stone/scree gets a milder TIER_F_ROCK_GAIN so the hills stop
+ * reading as a blotchy, ACES-crushed halftone against the sky.
+ */
+const tonedLook = (merged: MergedSceneryMesh, look: SceneryLook, id: string): { colors: Float32Array; uvs: Float32Array } =>
+  look === 'vegetation' || look === 'vegetation-bark' || look === 'vegetation-tone' || look === 'vegetation-bark-tone'
+    ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look.startsWith('vegetation-bark'), barkMeanFor(kitBaseId(id)), look.endsWith('-tone'))
+    : look === 'turf'
+      ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
+      : TIER_F_LOOKS.includes(look)
+      ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), look.includes('-ground'), look.endsWith('-core'))
+      : { colors: merged.colors, uvs: merged.uvs };
+
 export const decodeSceneryGlb = async (
   bytes: Uint8Array,
   look: SceneryLook,
@@ -131,22 +150,16 @@ export const decodeSceneryGlb = async (
 }> => {
   const model = await loadGlb(bytes);
   const merged = mergeSceneryPrimitives(model.primitives);
-  // #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader,
-  // trunks lifted by the old gain (replacing the blanket 3.5x on leaves).
-  // #1132 — tier-f distant landscape: leaves take the same crownColour as
-  // tier-e, stone/scree gets a milder TIER_F_ROCK_GAIN so the hills stop
-  // reading as a blotchy, ACES-crushed halftone against the sky.
-  const toned =
-    look === 'vegetation' || look === 'vegetation-bark'
-      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles, look === 'vegetation-bark', barkMeanFor(kitBaseId(id)))
-      : look === 'turf'
-        ? { colors: regrassColours(merged.colors), uvs: merged.uvs }
-        : TIER_F_LOOKS.includes(look)
-        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), look.includes('-ground'), look.endsWith('-core'))
-        : { colors: merged.colors, uvs: merged.uvs };
+  const toned = tonedLook(merged, look, id);
   // `glass-variety` — a building's panes each get an id the shader can hash
   // (read only under the flag; vegetation and landscape have no glass).
-  if (look === 'none') markWindowPanes(merged);
+  if (look === 'none') {
+    markWindowPanes(merged);
+    // `eave-cornices` — a building's walls marked with their depth below the eave.
+    markWallEaves(merged);
+    // `roof-eaves` — its pitched slopes marked with their height above the eave.
+    markRoofEaves(merged);
+  }
   // `town-furniture` — the lamps' glass lights at dusk.
   if (LAMP_IDS.has(kitBaseId(id))) markLampGlass(merged.colors, toned.uvs);
   const colors = toned.colors;

@@ -63,3 +63,26 @@ describe('routeGroundSteps on the terrain', () => {
     expect(laid(cliff)).toBe(0);
   });
 });
+
+describe('routeGroundSteps with house-footing', () => {
+  const buildings = [
+    { x: 40, z: -300, halfWidth: 5, halfDepth: 4, height: 6, profile: 'residential' as const, seed: 1 },
+    { x: 42, z: -500, halfWidth: 6, halfDepth: 4.5, height: 6, profile: 'residential' as const, seed: 2 },
+  ];
+  const houseGround = (over: Partial<RouteGroundInput>) => lay({ ways: [], buildings, ...over });
+
+  it('lays the ring and the bed round a home without it', () => {
+    const kinds = new Set(houseGround({})?.patches.map((p) => p.kind));
+    expect(kinds.has('bed')).toBe(true);
+    expect(houseGround({})?.props.some(({ id }) => id === 's15-shrub-border')).toBe(true);
+  });
+
+  it('lays a strip along each wall in the region’s paving, or gravel, with it', () => {
+    const paved = houseGround({ options: { houseGrounds: true, houseFooting: true }, footingRegion: 'mediterranean' });
+    const strips = paved?.patches.filter((p) => p.kind === 'path' && p.surface === 'slabs') ?? [];
+    expect(strips.length).toBe(8);
+    for (const s of strips) expect(s.half).toBeLessThanOrEqual(0.45 + 1e-9);
+    const gravel = houseGround({ options: { houseGrounds: true, houseFooting: true }, footingRegion: 'central-europe' });
+    expect(gravel?.patches.filter((p) => p.kind === 'gravel' && p.half <= 0.45).length).toBeGreaterThanOrEqual(8);
+  });
+});

@@ -12,9 +12,26 @@ import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { GraphicsFeatureFlags } from '../../scene/graphicsFeatures';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
-import { KIT_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
+import { KIT_MATERIAL_WGSL, MATERIAL_ATLAS_TILE } from '../../scenery/buildingMaterials';
 import { REGIONAL_MULTIPLIER_WGSL } from '../../scenery/regionalBuildings';
 import { KIT_WEATHERING_WGSL } from '../../scenery/kitWeathering';
+import { EAVE_SHADE_WGSL } from '../../scenery/eaveShade';
+import { ROOF_EAVES_WGSL } from '../../scenery/roofEaves';
+import { WINDOW_REVEALS_WGSL } from '../../scenery/windowReveals';
+import { INDUSTRIAL_CLADDING_WGSL } from '../../scenery/industrialCladding';
+import { WORKS_COLOURS_WGSL } from '../../scenery/worksColours';
+import { TERRACE_UNITS_WGSL } from '../../scenery/terraceUnits';
+import { WINDOW_SURROUNDS_WGSL } from '../../scenery/windowSurrounds';
+import { EAVE_CORNICE_WGSL } from '../../scenery/eaveCornice';
+import { GROUND_SHOPS_WGSL } from '../../scenery/groundShops';
+import { FLAT_ROOFS_WGSL, FLAT_ROOF_MIN_NY } from '../../scenery/flatRoofs';
+import { WINDOW_CURTAINS_WGSL } from '../../scenery/windowCurtains';
+import { STREET_DOORS_WGSL } from '../../scenery/streetDoors';
+import { CURTAIN_WALL_WGSL } from '../../scenery/curtainWall';
+import { STOREY_BANDS_WGSL } from '../../scenery/storeyBands';
+import { MASONRY_PALETTE_WGSL } from '../../scenery/masonryPalette';
+import { WALL_VARIETY_WGSL } from '../../scenery/wallVariety';
+import { WINDOW_DETAIL_WGSL } from '../../scenery/windowDetail';
 import { ROCK_SURFACE_WGSL } from '../../scenery/rockSurface';
 import { SEASONAL_GROUND_WGSL, VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
@@ -28,6 +45,7 @@ import {
   SHADOW_UNIFORMS_WGSL,
   SKY_COLOUR_WGSL,
 } from '../engine/shaderSnippets';
+import { grassHueWgsl } from '../../scenery/grassHue';
 import { defaultLightingUniformBuffer } from '../engine/uniforms';
 import { buildCellLayout, frustumPlanes, maxScale, meshRadius, visibleRuns, type CellLayout } from '../plan/instanceCells';
 import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from './sceneryReveal';
@@ -38,6 +56,7 @@ import { cardAlphaToCoverage, createSceneryMeshPipelines } from './sceneryMeshPi
 
 export { cardsDepthPrepass } from './sceneryMeshPipelines';
 import { sceneMultisample } from '../engine/msaa';
+import { ROOF_EAVE_MARK, WALL_EAVE_MARK } from '../engine/sceneryMeshBuffers';
 
 /**
  * #1146 FR1 — bytes of a mesh's uniform at group 1 binding 2: the #726
@@ -602,18 +621,87 @@ export interface CreateSceneryMeshPassOptions {
 }
 
 /** The WGSL constants the graphics-overhaul flags compile to in `sceneryMesh.wgsl`. */
+/**
+ * `card-shade` — the leaf photos average 0.60 in linear light, and the clamp
+ * drew them at a mean of 0.150 of the crown's 0.2: this gain keeps that mean
+ * with the shading back in.
+ */
+export const CARD_SHADE_GAIN = 1.26;
+
 export const sceneryFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, sampleCount = 1): string =>
+  surfaceFeatureWgsl(graphics, sampleCount) + facadeFeatureWgsl(graphics) + roofAndShopFeatureWgsl(graphics) + groundFeatureWgsl(graphics);
+
+/** The sky, PBR, card and dither constants. */
+const surfaceFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined, sampleCount: number): string =>
   `const SKY_IBL: bool = ${graphics?.['sky-ibl'] === true};\n` +
   `const SCENERY_PBR: bool = ${graphics?.['scenery-pbr'] === true};\n` +
   `const CARD_A2C: bool = ${cardAlphaToCoverage(graphics, sampleCount)};\n` +
   `const KIT_GRASS: bool = ${graphics?.['bank-detail'] === true};\n` +
   // `taa` — the fade dither moves with the jitter (`ditherNoise`).
-  `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n` +
+  `const TEMPORAL_DITHER: bool = ${graphics?.taa === true};\n`;
+
+/** The glass, window and wall constants. */
+const facadeFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const GLASS_VARIETY: bool = ${graphics?.['glass-variety'] === true};\n` +
+  // `window-detail` — frames, glazing bars and the room behind each pane.
+  `const WINDOW_DETAIL: bool = ${graphics?.['window-detail'] === true};\n` +
+  // `sash-rails` — a plain pane takes a one-over-one sash's meeting rail.
+  `const SASH_RAILS: bool = ${graphics?.['sash-rails'] === true};\n` +
   `const KIT_WEATHERING: bool = ${graphics?.['kit-weathering'] === true};\n` +
+  // `wall-variety` — each building its own shade, plinth, courses and grime.
+  `const WALL_VARIETY: bool = ${graphics?.['wall-variety'] === true};\n` +
+  // `industrial-cladding` — bays, ribbed panels, clerestory and doors on a works' walls.
+  `const INDUSTRIAL_CLADDING: bool = ${graphics?.['industrial-cladding'] === true};\n` +
+  // `works-colours` — a works' walls in a coil-coated sheet colour of its own (needs industrial-cladding).
+  `const WORKS_COLOURS: bool = ${graphics?.['works-colours'] === true};\n` +
+  // `terrace-units` — each house of a terrace its own seed.
+  `const TERRACE_UNITS: bool = ${graphics?.['terrace-units'] === true};\n` +
+  // `window-surrounds` — stone sills, lintels, architraves round historic windows.
+  // `eave-cornices` — a cornice, its shadow and a frieze under a building's eaves.
+  // `ground-shops` — a shop storey (pilasters, shopfronts, doors, fascias) on town buildings.
+  `const GROUND_SHOPS: bool = ${graphics?.['ground-shops'] === true};\n` +
+  // `storey-bands` — string courses on the floor lines and a plinth.
+  // `masonry-palette` — another colour of the wall's material for a share of buildings.
+  `const MASONRY_PALETTE: bool = ${graphics?.['masonry-palette'] === true};\n` +
+  // `glass-occlusion` — level reflections see the street, not open sky.
+  `const GLASS_OCCLUSION: bool = ${graphics?.['glass-occlusion'] === true};\nconst GLASS_STREET = vec3<f32>(0.11, 0.12, 0.11);\nconst GLASS_ROOM_DAYLIGHT: f32 = 0.2;\n`;
+
+/** The roof, shop, trim and eave constants. */
+const roofAndShopFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
+  // `shop-glass` — shopfronts reflect the sky over a lit interior.
+  `const FLAT_ROOFS: bool = ${graphics?.['flat-roofs'] === true};\nconst FLAT_ROOF_MIN_NY: f32 = ${FLAT_ROOF_MIN_NY};\nconst WINDOW_CURTAINS: bool = ${graphics?.['window-curtains'] === true};\nconst BRICK_TONES: bool = ${graphics?.['brick-tones'] === true};\nconst STREET_DOORS: bool = ${graphics?.['street-doors'] === true};\nconst CURTAIN_WALL: bool = ${graphics?.['curtain-wall'] === true};\n` +
+  `const SURROUND_FIT: bool = ${graphics?.['surround-fit'] === true};\n` +
+  `const SHOP_FIT: bool = ${graphics?.['shop-fit'] === true};\nconst SHOP_FIT_MIN: f32 = 0.85;\nconst SHOP_FIT_MAX: f32 = 1.2;\nconst SHOP_FIT_LIGHT: f32 = 0.32;\n` +
+  `const SHOP_GLASS: bool = ${graphics?.['shop-glass'] === true};\nconst SHOP_ROOM_LIGHT: f32 = 0.45;\nconst SHOP_ROOM_DAYLIGHT: f32 = 0.25;\nconst SHOP_ROOM_GLOW: f32 = 1.6;\nconst SHOP_REFLECT_MIN: f32 = 0.12;\n` +
+  // `wall-bounce` — street and facade bounce light on a kit wall in shade.
+  `const WALL_BOUNCE: bool = ${graphics?.['wall-bounce'] === true};\nconst WALL_BOUNCE_K: f32 = 0.24;\n` +
+  // `roof-palette` — another tile or slate for a share of roofs.
+  `const ROOF_PALETTE: bool = ${graphics?.['roof-palette'] === true};\n` +
+  // `stone-trim` — the kit's stone trim keeps its stone under the regional colours and the masonry palette.
+  `const STONE_TRIM: bool = ${graphics?.['stone-trim'] === true};\nconst STONE_TRIM_MIN: f32 = 0.66;\n` +
+  `const ROOF_GARDENS: bool = ${graphics?.['roof-gardens'] === true};\nconst PLANT_G_OVER_R: f32 = 1.5;\nconst PLANT_G_OVER_B: f32 = 2;\n` +
+  `const STOREY_BANDS: bool = ${graphics?.['storey-bands'] === true};\n` +
+  `const EAVE_CORNICES: bool = ${graphics?.['eave-cornices'] === true};\n` +
+  // `eave-shade` — the eave's shadow on its own wall.
+  `const EAVE_SHADE: bool = ${graphics?.['eave-shade'] === true};\n` +
+  // `roof-eaves` — a pitched slope's gutter and edge course.
+  `const ROOF_EAVES: bool = ${graphics?.['roof-eaves'] === true};\n` +
+  // `window-reveals` — the wall turned in round the glass (with window-detail).
+  `const WINDOW_REVEALS: bool = ${graphics?.['window-reveals'] === true};\n` +
+  // `timber-trim` — a clapboard wall's cornice and bands in white or cream paint.
+  `const TIMBER_TRIM: bool = ${graphics?.['timber-trim'] === true};\nconst TIMBER_CODE: u32 = ${1 + MATERIAL_ATLAS_TILE.timber}u;\nconst TIMBER_PAINT = vec3<f32>(0.82, 0.8, 0.74);\nconst TIMBER_CREAM = vec3<f32>(0.78, 0.72, 0.58);\n` +
+  `const WINDOW_SURROUNDS: bool = ${graphics?.['window-surrounds'] === true && graphics['window-detail'] === true};\n`;
+
+/** The ground, canopy, card and rock constants. */
+const groundFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
   // `canopy-depth` — leaves square their baked AO: the crown's shell stays lit, its inside goes into shade.
   `const CANOPY_DEPTH: bool = ${graphics?.['canopy-depth'] === true};\n` +
+  // `card-shade` — a leaf card keeps the light and dark painted in it.
+  `const CARD_SHADE: bool = ${graphics?.['card-shade'] === true};\n` +
+  `const CARD_SHADE_GAIN: f32 = ${CARD_SHADE_GAIN.toFixed(2)};\n` +
+  // `card-edge` — a leaf card seen edge-on fades instead of smearing.
+  `const CARD_EDGE: bool = ${graphics?.['card-edge'] === true};\n` +
   // `kit-ground-season` — the kit grass takes the bank's seasonal ground tint.
   `const KIT_GROUND_SEASON: bool = ${graphics?.['kit-ground-season'] === true};\n` +
   // `winter-bare` — fewer winter leaf cells near the camera, darkened to twigs.
@@ -677,7 +765,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + ROCK_SURFACE_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
+    code: sceneryFeatureWgsl(graphics, sceneMultisample(device).count ?? 1) + sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SEASONAL_GROUND_WGSL + ROCK_SURFACE_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + KIT_MATERIAL_WGSL + REGIONAL_MULTIPLIER_WGSL + KIT_WEATHERING_WGSL + WALL_VARIETY_WGSL + INDUSTRIAL_CLADDING_WGSL + WORKS_COLOURS_WGSL + grassHueWgsl(graphics?.['grass-hue'] === true) + TERRACE_UNITS_WGSL + WINDOW_SURROUNDS_WGSL + `const WALL_EAVE_MARK: f32 = ${WALL_EAVE_MARK.toFixed(1)};\n` + `const ROOF_EAVE_MARK: f32 = ${ROOF_EAVE_MARK.toFixed(1)};\n` + ROOF_EAVES_WGSL + EAVE_CORNICE_WGSL + EAVE_SHADE_WGSL + GROUND_SHOPS_WGSL + STREET_DOORS_WGSL + CURTAIN_WALL_WGSL + FLAT_ROOFS_WGSL + WINDOW_CURTAINS_WGSL + STOREY_BANDS_WGSL + MASONRY_PALETTE_WGSL + WINDOW_DETAIL_WGSL + WINDOW_REVEALS_WGSL + KIT_GRASS_WGSL + sceneryMeshWgsl,
   });
   const { pipeline, cutoutPipeline, cardsLitPipeline, translucentPipeline } = await createSceneryMeshPipelines(
     device,

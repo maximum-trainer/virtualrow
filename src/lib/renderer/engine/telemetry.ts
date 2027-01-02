@@ -334,7 +334,7 @@ export interface Rower3DScenery {
    * of its instances, and how far off the line that instance stands. The
    * gfx lab's `GFX_FOCUS=<id>` parks the boat there to frame the model.
    */
-  focus?: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }>;
+  focus?: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number; front?: [number, number]; frontM?: number }>;
   /** #764 FR10 — what the map's land cover put in the scene; null without it. */
   landCover?: {
     classesPresent: number[];

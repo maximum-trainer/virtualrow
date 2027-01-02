@@ -179,8 +179,9 @@ const FEATURE_INFO = {
     summary: 'Centimetre ripples (noise slope) on the water near the camera, so the water under a phone camera is ruffled instead of an out-of-focus smear',
   },
   'bark-natural': {
+    minTier: 'extra-high',
     phase: 5,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Tree trunks decoded from their authored sRGB colour and held near their crown, not lifted into glowing orange poles',
   },
   'ramp-turf': {
@@ -192,6 +193,12 @@ const FEATURE_INFO = {
     phase: 1,
     status: 'ready',
     summary: 'The canvas at the screen\'s own pixels, the scene drawn at the tier\'s budget and upscaled with a sharp bicubic instead of the browser\'s bilinear stretch, so a phone frame is not soft',
+  },
+  'relief-clears-buildings': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'A hill landform no longer stands over mapped buildings near the course: it steps back along its bearing or is left out, where a meadow dome had buried a riverside terrace up to its roof',
   },
   'relief-wooded': {
     phase: 3,
@@ -244,8 +251,9 @@ const FEATURE_INFO = {
     summary: 'The land beyond the bank follows the map\'s elevation, and trees, buildings and props stand on it, instead of a flat plane with kit hills on the horizon',
   },
   'wood-drawn-ground': {
+    minTier: 'extra-high',
     phase: 2,
-    status: 'experimental',
+    status: 'ready',
     summary: 'Park and wood trees stand on the ground the scene draws, not floating at a map height nothing draws past the bank',
   },
   'sprite-trees-off': {
@@ -289,8 +297,12 @@ const FEATURE_INFO = {
     summary: 'Each wave train\'s crests die away after a few wavelengths, so a long reach of water is not drawn as parallel bands of sky',
   },
   'building-far': {
+    // Graduated 2 Jan 2027 with a far rung for every OSM building and row: Hamburg / Prague / Boston,
+    // ultra chase shots and phone medium/low, GPU -1.8 % / -0.1 % / -0.5 % (repeated alone), triangles -0.4 to -7.6 %.
+    minTier: 'low',
+    belowHighFrom: 'low',
     phase: 6,
-    status: 'experimental',
+    status: 'ready',
     summary: 'A town\'s far buildings, past about 100 times their radius (400 m to 1.5 km), draw as their walls and roof in 10-14 triangles instead of the whole model',
   },
   'wake-world-noise': {
@@ -327,6 +339,66 @@ const FEATURE_INFO = {
     phase: 3,
     status: 'ready',
     summary: 'Auto-exposure meters the banks and water round the horizon, not the frame\'s lower part, so a portrait phone does not meter the water under the boat and blow out the sky',
+  },
+  waterfront: {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'The bank\'s edge follows the map: a stone promenade or quay in town, sheet piling and concrete at a harbour, boards along gardens, grass and reeds elsewhere',
+  },
+  'bank-planting': {
+    minTier: 'extra-high',
+    phase: 2,
+    status: 'ready',
+    summary: 'The bank grows what the map says is there: drifts of tall grass in a meadow, fern and bramble under a wood, reeds at a wetland; rails on a promenade, bollards on a quay',
+  },
+  'meadow-flowers': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Drifts of white, yellow and violet flowers and buff seed heads painted over meadow ground, in spring and summer',
+  },
+  'shore-wet': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A tidal flat is brown mud and a beach is dark and wet at the water, not a white strip along the bank',
+  },
+  'card-edge': {
+    minTier: 'extra-high',
+    phase: 2,
+    status: 'ready',
+    summary: 'A leaf card seen nearly edge-on fades out instead of smearing its leaves into one long blade',
+  },
+  'species-tone': {
+    minTier: 'extra-high',
+    phase: 2,
+    status: 'ready',
+    summary: 'A birch is paler than an oak and a spruce darker: each species keeps its own brightness instead of one for all',
+  },
+  'card-shade': {
+    minTier: 'extra-high',
+    phase: 2,
+    status: 'ready',
+    summary: 'Leaves, reeds and grass keep the light and dark painted in their cards instead of one flat brightness',
+  },
+  'mixed-reeds': {
+    minTier: 'extra-high',
+    phase: 2,
+    status: 'ready',
+    summary: 'Reeds with stems and buff plumes, and uncut grass in green, olive and straw with seed heads, not blocks of one green',
+  },
+  'grass-hue': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Grass and leaves no greener than a plant is: the red and blue a real one reflects, at the same brightness, instead of neon',
+  },
+  'bank-paths': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'The map\'s riverside footways and cycleways are drawn on the bank where they run',
   },
   'bank-berm': {
     phase: 2,
@@ -677,6 +749,12 @@ const FEATURE_INFO = {
     status: 'ready',
     summary: 'The venue landmarks on the bank face the river: seawalls show their stone, boathouses their bays and docks, instead of their backs',
   },
+  'mapped-houses': {
+    minTier: 'basic',
+    phase: 2,
+    status: 'ready',
+    summary: 'Where the map has the buildings, only its buildings stand on the bank: no invented houses at the water beside them',
+  },
   'landmark-clear': {
     phase: 3,
     status: 'ready',
@@ -691,6 +769,656 @@ const FEATURE_INFO = {
     phase: 2,
     status: 'experimental',
     summary: 'The fern clump is a crown of arching fronds, the bramble a tangle with arching canes, the hedgerow has a lumpy top and the boulders are faceted stones (at a twentieth of the triangles) and the lily pads thin slit leaves with open flowers, instead of an X of slabs, a sunk ellipsoid, a smooth box, rounded crates and thick discs',
+  },
+  'roof-palette': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the roofs take another colour of their own material: deep red, brown, orange or weathered tile; blue-grey, anthracite, green-grey or pale slate',
+  },
+  'masonry-palette': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the buildings take another colour of their own wall material (brown, orange, buff brick or brownstone; cream, ochre, pink, grey or green render), keeping the grain',
+  },
+  'storey-bands': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Six in ten masonry buildings mark their floors with stone string courses (every floor, or only over the ground floor) and stand on a plinth',
+  },
+  'ground-shops': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'About half the commercial, apartment and larger town buildings keep shops on the ground floor: pilasters, shopfront glass over a stall riser, doors, and a fascia sign in each shop\'s own colour with a line of lettering',
+  },
+  'bank-clusters': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "Where the map has no buildings, the bank's regional buildings stand in frontages of three, side by side, a third as often: a hamlet or a street end, not a lone house in a field",
+  },
+  'curtain-wall': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "A glass tower's face is cut into its curtain-wall grid (a mullion every 1.6 m, a spandrel at each floor), each light with its own room, blind or reflection, instead of one slab of dark glass",
+  },
+  'street-doors': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Town buildings without shops get front doors on the street: a step, a coloured leaf under a fanlight, a small canopy, one every 14 to 24 m',
+  },
+  'brick-tones': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: "The brick walls masonry-palette leaves in the kit's red each take one of five reds (deep, orange, purple-brown, weathered, dark), so a row of red blocks is not one red",
+  },
+  'footprint-fit': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: "An OSM building's box fits its outline on a tilted street grid, instead of being mirrored past it into the house next door",
+  },
+  'trees-clear-buildings': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'No kit tree grows through a building: a trunk inside a block\'s footprint (or within a metre of its wall) is dropped',
+  },
+  'window-curtains': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Each pane dressed its own way (bare, side curtains, nets, a blind, drawn), the cloth cutting the reflection so a long block\'s panes read apart from afar',
+  },
+  'town-aprons': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Town buildings (shops, blocks, apartments) stand on a paved apron with a kerb, not straight on the lawn',
+  },
+  'flat-roofs': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "A flat roof's covering by building: dark bitumen with patches, pale gravel, a light membrane in strips, or a patchy sedum roof",
+  },
+  'roof-clutter': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Most flat city blocks carry a plant room, a stair head with a water tank, or condensers under an antenna mast on the roof, placed and turned per building',
+  },
+  'bank-mix': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: "The bank's regional buildings as a town holds them: a church, dome or castle at most once per 6 km of a bank, and no model beside its twin",
+  },
+  'surround-fit': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Window stone takes at most a fifth of a pane, with a small keystone and none on narrow panes, and the white stone toned to sit with plaster: small windows read as windows, not faces',
+  },
+  'shop-fit': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "The shop storey sized by the building's own storeys, so a squat house keeps its first-floor windows clear; fascia lettering drawn as letters, not blocks; goods on shelves behind the glass",
+  },
+  'row-variety': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A long footprint drawn as a row of kit buildings gives each its own height, colours and variant, a street of separate houses rather than one repeated',
+  },
+  'glass-occlusion': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Windows looking out level reflect the street and facades opposite, not open sky, and the rooms behind are dimmer, so glass reads darker than the wall as it does by day',
+  },
+  'shop-glass': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Shopfront glass reflects the sky over a lit interior, one tone per shop, where it was a flat near-black void',
+  },
+  'house-crossgables': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third of the three-storey gable and mansard houses without bay windows carry a street-facing cross-gable over their middle bays, with a first-floor balcony',
+  },
+  'storey-fit': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A two-storey town house lower than about 11 m draws as two storeys, not as the three-storey house squashed to 2 m floors',
+  },
+  'house-dormers': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Four in ten plain three-storey houses with a hip or gable roof carry two dormers on the street side of the roof',
+  },
+  'block-oriels': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Four in ten seven-storey blocks with a pitched roof carry two bay windows up their street front, from over the ground floor to the eave',
+  },
+  'iron-balconies': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some pitched seven-storey blocks carry wrought-iron balconies up their street front: a long one across the middle of the second storey, single ones above, stone slabs on corbels behind iron railings',
+  },
+  'sash-rails': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A building\'s plain windows read as one-over-one sashes: a meeting rail across each at half height',
+  },
+  'block-shops': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some flat seven-storey blocks, plain or with balconies, open shops each side of their entrance',
+  },
+  'shop-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some small shops take a twin shopfront with a door between, or a stepped false front with a name panel',
+  },
+  'timber-trim': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A clapboard wall\'s cornice and string courses are painted boards, white or cream, not stone',
+  },
+  'porch-shutters': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some small homes with an entrance portico also hang a pair of shutters beside each front window',
+  },
+  'stepped-gables': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In northern and central Europe some gable-fronted town houses and gabled three-storey blocks raise their gable walls in steps past the roof under light copings, a sawtooth skyline from the water',
+  },
+  'house-turrets': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some gabled and mansard three-storey blocks raise an eight-sided corner turret past the eave under a pointed helm, breaking the even roofline of a street',
+  },
+  'wide-aprons': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Town paving reaches 4.5 m beyond the walls instead of 2 m, so the aprons of neighbouring blocks meet as pavement and yard instead of lawn between every two',
+  },
+  'loft-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third each of the brick lofts carry a timber water tank on a steel stand on the roof, or a painted wall sign with a blade sign at the corner',
+  },
+  'mansard-towers': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A fifth of the two-storey mansard houses raise a Second Empire pavilion through the roof, under a taller mansard cap of its own with a dormer',
+  },
+  'masonry-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third each of the masonry commercial blocks take brick piers through the upper floors or a corbelled frieze under a heavy cornice',
+  },
+  'low-verandas': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In North America and Australia a quarter of the two-storey houses carry a veranda across the front (deck, posts, railing, steps and roof) before their other variants',
+  },
+  'house-arcades': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some three-storey blocks stand behind a ground-floor arcade (five piers under a lintel, a roofed and paved walk), the podloubí of a Bohemian square, before the bay windows, cross-gables and shops',
+  },
+  'block-facades': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some flat seven-storey blocks take one of three more fronts, pilasters under a heavy cornice, loggias, or a ground-floor arcade, before the balconies, setbacks and shops',
+  },
+  'one-storey-shops': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A one-storey shop draws the one-storey shop, a full shopfront under its fascia, sign and parapet, plain or under an awning, instead of the two-storey shop squashed to a 1.6 m shopfront',
+  },
+  'medium-buildings': {
+    // Measured at medium on the phone view, Prague and Boston: GPU p50 -1 % / +1 %, the same building count, 64-70 models instead of 7-8, 6-8 % more draws.
+    // Graduated 1 Jan 2027: GPU on Prague, Boston and Hamburg at medium ±1 % (alone on the GPU), pacing unchanged.
+    minTier: 'medium',
+    belowHighFrom: 'medium',
+    phase: 3,
+    status: 'ready',
+    summary: 'The building variety without the instance-heavy flags: regional forms, roofs, bays, dormers, shops and colours, no row tiling, perimeter blocks or roof clutter (MEDIUM_BUILDING_FLAGS)',
+  },
+  'low-buildings': {
+    // Colours and placement only: no detail model, no extra instance, about the same model count as today.
+    // Graduated 1 Jan 2027: alone on the GPU at low, Prague / Boston / Hamburg 0.98 / 0.85 / 0.78 ms with and without it.
+    // The per-vertex palettes (masonry, roof, brick tones, stone trim) cost 0.01-0.02 ms there and stay out.
+    minTier: 'low',
+    belowHighFrom: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'The regional colours, the institutions and the placement fixes of the building work, without any detail model, extra instance or per-vertex palette: regional walls and roofs, campus masonry, footprint and height fits, fronts to the water (LOW_BUILDING_FLAGS)',
+  },
+  'pitched-blocks': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In central Europe 85 % of the untagged seven-storey blocks stand under a mansard or hip, not 60 %: Prague\'s embankment is pitched',
+  },
+  'fronts-to-water': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A building within 200 m of the course turns its street front, with its doors, bays, balconies and shops, to the water, not its back in one case in two',
+  },
+  'block-risalit': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the pitched seven-storey blocks still plain bring their three middle window columns forward between quoins, under a cornice and a pediment rising into the roof',
+  },
+  'turret-corners': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A corner turret crowns only the corner houses of a block and the ends of a row, not the houses between them (needs row-variety)',
+  },
+  'more-dormers': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Most of the small home\'s gabled rows carry a dormer on each house, not three in ten (needs row-dormers)',
+  },
+  'row-unique': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'No copy of a repeated row draws the same building variant as the copy beside it, so twin houses stop standing in pairs (needs row-variety)',
+  },
+  'shop-walls': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A small shop wears the region\'s brick, render or stone walls, each of a row its own, not every one the kit\'s grey (needs regional-buildings)',
+  },
+  'north-german-fronts': {
+    minTier: 'extra-high',
+    // Hamburg at high: GPU p50 1.476 ms either way, the same triangles and draws (a colour only).
+    phase: 3,
+    status: 'ready',
+    summary: 'On the north German plain (Bremen, Hamburg, Lübeck, Rostock) the homes wear white render and red clinker under red or anthracite tile, not Prague\'s pastels (needs regional-buildings)',
+  },
+  'regional-architecture': {
+    minTier: 'high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Buildings read their own regions, not the tree climates: north Italy builds Mediterranean, the Maghreb and the Levant arid, the Low Countries, Scotland and New Zealand wear their own walls and roofs, the Baltic brick runs to Denmark and Gdańsk (needs regional-buildings)',
+  },
+  'pastel-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Central Europe\'s town walls run through Schönbrunn yellow, ochre, apricot, old rose, pale green and blue render, not mostly cream and white (needs regional-buildings)',
+  },
+  'narrow-rows': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In north-eastern North America a row of the 14 m mansard house stands as 7 m row houses under mansards, half with a bowfront, not double-wide barracks',
+  },
+  'eave-heights': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A home given a height below its model\'s (OSM levels × 3 m, its walls) stands its walls that high with the roof on top, not shrunk whole into a doll\'s house',
+  },
+  'outbuilding-rows': {
+    minTier: 'high',
+    phase: 3,
+    status: 'experimental',
+    summary: 'A long boathouse, garage or shed stands as a row of its model, bay by bay, not one model stretched three times its length into a barrack',
+  },
+  'tiling-reach': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A terrace on a footprint more than three times its size stands up to eight copies a side round the edge, not three drawn squat and wide-windowed (needs terrace-tiling)',
+  },
+  'works-colours': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'ready',
+    summary: 'A steel-clad works paints its walls one of ten coil-coated sheet colours (greys, white, blues, greens, oxide red, anthracite) instead of the kit\'s one taupe (needs industrial-cladding)',
+  },
+  'cornice-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some three-storey mansard houses draw an Italianate front instead: a fourth, shorter storey under a flat roof and a deep bracketed cornice, so a street of them breaks its one roofline',
+  },
+  'industrial-mills': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the large works draw a five-storey brick mill with a stair tower and a chimney, not the one steel-clad hall in a row by the water',
+  },
+  'outbuildings': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "A home's lot under 36 m², or one tagged a garage or a shed, draws a garage or a shed, not the small home squeezed to half its width",
+  },
+  'perimeter-reach': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Shops, houses and sheds stand up to ten by eight round the edge of a very large footprint, not seven by five stretched twice as deep as tall',
+  },
+  'mansard-gables': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: "Some of the seven-storey mansard blocks carry the middle of their street front up into a shouldered gable framed by pilasters, Prague's štít",
+  },
+  'terrace-turn-fit': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: "A row turned down a footprint's depth counts its copies against the model's own width, not as if it were square: no more seven narrow shops down a 35 m side",
+  },
+  'repeat-far': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A long block 250-500 m from the course stands as several kit buildings, as nearer ones do, not one stretched two to four times wide',
+  },
+  'row-dormers': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: "Some of the small home's gabled rows set a dormer on each house's front slope, a broken roofline where every row had the same bare roof",
+  },
+  'tiled-roofs': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: "Each copy of a tiled row (terrace-tiling) wears its own region's roof form, not one form repeated down the block",
+  },
+  'bundle-tag-kinds': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: "A landscape bundle's buildings keep their OSM building tag, so apartment blocks, houses and churches draw from their own kit models, not all from the residential ones",
+  },
+  'apartment-variants': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A quarter each of the large apartment slabs wear ribbon windows or stacked balconies, a quarter each of the two-storey walk-ups a pitched roof or an open access deck',
+  },
+  'lone-aprons': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A town building keeps its paved apron only where another building stands within 12 m of it: a lone house in an open field no longer stands on a paved square in the lawn',
+  },
+  'terrace-tiling': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A built row of houses stretched past half again its size stands two or three times along that axis, not one row with doors and windows four times their width',
+  },
+  'large-perimeter': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A large block on a city-block footprint stands up to four a side round its edge, a perimeter block round an open courtyard, instead of two by two stretched to four times its width',
+  },
+  'small-perimeter': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A shop, three-storey block or shed on a big footprint stands up to seven by five, round the edge once past four by three, instead of four by three stretched to twice its width',
+  },
+  'narrow-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A narrow town plot takes a narrow three-storey town house, its gable or its eaves to the street, instead of the wide block squeezed to its width with slot windows',
+  },
+  'low-bow-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some two-storey houses carry two glazed bows up their street front to the eave, the bow fronts of Boston\'s row houses under their mansards',
+  },
+  'dormer-balconies': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some three-storey blocks with dormers also carry balconies on the front below them, stone slabs on brackets behind iron railings',
+  },
+  'balcon-filant': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some three-storey blocks with balconies run one across the whole front of the second storey instead, a narrow stone slab under a wrought-iron railing with a door in every bay, and two short ones over the middle above',
+  },
+  'roof-gardens': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some flat blocks with a set-back top storey plant their terrace: shrubs in planters along the rail, green over it from the street, and a timber pergola over half the front terrace',
+  },
+  'stone-trim': {
+    minTier: 'basic',
+    phase: 3,
+    status: 'ready',
+    summary: 'The stone trim of the kit houses (cornices, string courses, bays, surrounds) stays stone on a regionally coloured wall instead of taking the wall\'s pink, ochre or brick',
+  },
+  'courtyard-galleries': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some pitched town houses and blocks in central Europe carry an open gallery (pavlač) along their back wall on every upper floor, on iron brackets behind an iron railing',
+  },
+  'fire-escapes': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some flat seven-storey blocks in New England carry a cast-iron fire escape up their back wall, landings and stairs from the second floor',
+  },
+  'rusticated-bases': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some plain three-storey mansard and gabled houses in central Europe stand on a rusticated ground floor under a cornice, with pediments over the first-floor windows',
+  },
+  'corner-turrets': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Some plain pitched seven-storey blocks crown their front corner with an octagonal turret under a spire, glazed on every floor',
+  },
+  'triple-deckers': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In New England half the plain two- and three-storey blocks become deckers, with a stack of white wooden porches up the front',
+  },
+  'half-timber': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'In central and north-west Europe half the plain gabled three-storey blocks frame their upper storeys in dark oak over cream infill',
+  },
+  'industrial-variants': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the small industrial sheds become sawtooth-roofed workshops and half the medium halls brick riverside warehouses with stacked loading doors',
+  },
+  'house-shutters': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'About a quarter of the small homes (those without a porch) hang a pair of shutters beside each front window, in the door\'s paint',
+  },
+  'house-shops': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'About a third of the plain three-storey blocks keep a shop on the ground floor: shop windows each side of the door between pilasters, a stall riser and a sign band',
+  },
+  'house-porches': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Two in five small homes (gable, hip, gambrel, steep) take a gabled entrance portico on two posts over a deck and a step',
+  },
+  'commercial-lofts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the four-storey glass-band commercial blocks become brick lofts: piers between five bays, wide three-light windows, a shopfront band and a stepped cornice',
+  },
+  'shop-variants': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'The small shop is no longer one building: a third take a main-street cornice front (corbels, pilasters, window hoods), a third a canvas awning over the shopfront',
+  },
+  'house-balconies': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third of the plain three-storey houses carry balconies on brackets with iron railings in front of their middle bays on the upper floors',
+  },
+  'block-ribbons': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third of the flat seven-storey blocks left plain become 1960s slabs: ribbon windows between concrete spandrels, solid ends, roof plant',
+  },
+  'wall-bounce': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A kit building wall turned from the sun takes the bounce light of the sunlit street and facades, so shaded brick no longer reads black',
+  },
+  'block-balconies': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Four in ten of the plain flat seven-storey blocks carry two stacks of balconies up each long side, slab and solid front, a door behind each',
+  },
+  'block-setbacks': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'A third of the flat seven-storey blocks step their top storey back behind a terrace rail, so a skyline of them is not one roofline repeated',
+  },
+  'masonry-commercial': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the four-storey commercial blocks are masonry with punched windows, a glazed ground floor, a cornice and parapet, instead of glass bands and steel mullions',
+  },
+  'oriel-fronts': {
+    minTier: 'low',
+    phase: 3,
+    status: 'ready',
+    summary: 'Four in ten of the gabled and mansard three-storey blocks stand with two bay windows up the street front (bow fronts, oriels)',
+  },
+  'window-reveals': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A window sits back in its wall: round the glass a lit sill, a shaded head and the jamb the sun falls on lit, instead of a dark pane flush with the wall like a sticker (with window-detail)',
+  },
+  'roof-eaves': {
+    minTier: 'high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A pitched roof shows its gutter and edge course along its eave, dark against the wall and the sky, instead of a paper-thin sheet in one colour',
+  },
+  'house-footing': {
+    minTier: 'high',
+    phase: 3,
+    status: 'experimental',
+    summary: 'A home stands in a 0.5-0.9 m strip of gravel (or the region\'s paving) along every wall, with a clipped hedge, a few plants of different kinds and sizes, or nothing at each wall the river sees, instead of a ring hidden behind the same row of shrubs at every house (with house-grounds)',
+  },
+  'eave-shade': {
+    minTier: 'high',
+    phase: 3,
+    status: 'ready',
+    summary: "An eave casts its shadow on its own wall, deeper the higher the sun, and the wall under the soffit sees less sky, instead of walls lit evenly to the roof like old computer graphics",
+  },
+  'eave-cornices': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the masonry buildings finish their walls in a stone cornice under the eaves or parapet, with its shadow line and, on some, a frieze below',
+  },
+  'window-surrounds': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Half the masonry buildings set their windows in stone: a sill and lintel, an architrave all round, or a keystone, in sandstone, white, grey or red sandstone (needs window-detail)',
+  },
+  'terrace-units': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'ready',
+    summary: 'Each house of a terrace row has its own shade, window style and frame paint, where the whole row drawn from one model looked like one house repeated',
+  },
+  'industrial-cladding': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'A mapped works is no longer a blank box: its walls show a column at every bay, ribbed sheet panels of slightly different tones, a concrete base, a band of clerestory windows and roller doors',
+  },
+  'wall-variety': {
+    minTier: 'medium',
+    phase: 3,
+    status: 'ready',
+    summary: 'Neighbouring kit buildings are no longer one flat colour each: every building takes its own shade of its colour, about half stand on a darker plinth, some carry string courses at the floors, walls darken toward the ground, and roofs weather in lichen patches',
+  },
+  'window-detail': {
+    minTier: 'extra-high',
+    phase: 3,
+    status: 'ready',
+    summary: 'Kit windows have frames and glazing bars in a style per building (casement, transom, sash, ribbon mullions) and a room behind the glass that shifts with the view, curtains and blinds in some (with scenery-pbr)',
   },
   'glass-variety': {
     phase: 1,
@@ -797,6 +1525,130 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   return flags;
 };
 
+/**
+ * What `medium-buildings` turns on: the building flags that vary the models
+ * without multiplying their instances, and the wall and roof colours. The row
+ * tiling, perimeter blocks, roof clutter, aprons and window shading stay off.
+ */
+export const MEDIUM_BUILDING_FLAGS: readonly GraphicsFeature[] = [
+  'bank-mix',
+  'block-risalit',
+  'bundle-tag-kinds',
+  'footprint-fit',
+  'fronts-to-water',
+  'pastel-fronts',
+  'pitched-blocks',
+  'regional-buildings',
+  'regional-roofs',
+  'shop-walls',
+  'turret-corners',
+  'apartment-variants',
+  'balcon-filant',
+  'block-balconies',
+  'block-facades',
+  'block-oriels',
+  'block-ribbons',
+  'block-setbacks',
+  'block-shops',
+  'building-variety',
+  'commercial-lofts',
+  'corner-turrets',
+  'cornice-fronts',
+  'dormer-balconies',
+  'eave-heights',
+  'half-timber',
+  'house-arcades',
+  'house-balconies',
+  'house-crossgables',
+  'house-dormers',
+  'house-porches',
+  'house-shops',
+  'house-shutters',
+  'house-turrets',
+  'industrial-mills',
+  'industrial-variants',
+  'iron-balconies',
+  'loft-fronts',
+  'low-bow-fronts',
+  'low-verandas',
+  'mansard-gables',
+  'mansard-towers',
+  'masonry-commercial',
+  'masonry-fronts',
+  'narrow-fronts',
+  'one-storey-shops',
+  'oriel-fronts',
+  'porch-shutters',
+  'rusticated-bases',
+  'shop-fronts',
+  'shop-variants',
+  'stepped-gables',
+  'storey-fit',
+  'triple-deckers',
+  'bank-footing',
+  'mapped-houses',
+  'trees-clear-buildings',
+  'relief-clears-buildings',
+  'brick-tones',
+  'masonry-palette',
+  'roof-palette',
+  'wall-variety',
+  'works-colours',
+  'stone-trim',
+  'regional-architecture',
+  'lone-aprons',
+];
+
+/**
+ * What `low-buildings` turns on: the colours and the placement fixes of the
+ * medium set, nothing that swaps in a detail model or adds an instance.
+ */
+export const LOW_BUILDING_FLAGS: readonly GraphicsFeature[] = [
+  // The bundle's OSM tags: without them no building reads as an institution or a church.
+  'bundle-tag-kinds',
+  'regional-buildings',
+  'regional-architecture',
+  'pastel-fronts',
+  'footprint-fit',
+  'fronts-to-water',
+  'mapped-houses',
+  'trees-clear-buildings',
+  'relief-clears-buildings',
+  'eave-heights',
+];
+
+/**
+ * The row variety `high` draws beside the medium set: the terraces' own
+ * houses and dormers, no tiling or perimeter blocks. With it `high` kept to
+ * its GPU time before the building work (Prague and Boston, 1 Jan 2027);
+ * every other building flag starts at `extra-high`.
+ */
+export const HIGH_ROW_FLAGS: readonly GraphicsFeature[] = [
+  'row-variety',
+  'row-unique',
+  'row-dormers',
+  'narrow-rows',
+  'more-dormers',
+  'terrace-turn-fit',
+  'terrace-units',
+];
+
+/** `medium-buildings` turns its set on wherever it is switched on. */
+const withMediumBuildings = (flags: GraphicsFeatureFlags): GraphicsFeatureFlags => {
+  if (!flags['medium-buildings']) return flags;
+  const on: Record<string, boolean> = { ...flags };
+  for (const id of MEDIUM_BUILDING_FLAGS) on[id] = true;
+  return withEveryFeature(on);
+};
+
+/** `low-buildings` likewise, with its smaller set. */
+const withLowBuildings = (flags: GraphicsFeatureFlags): GraphicsFeatureFlags => {
+  if (!flags['low-buildings']) return flags;
+  const on: Record<string, boolean> = { ...flags };
+  for (const id of LOW_BUILDING_FLAGS) on[id] = true;
+  return withEveryFeature(on);
+};
+
 /** Every flag off: today's look. */
 export const DEFAULT_GRAPHICS_FEATURES: GraphicsFeatureFlags = allFlags(false);
 
@@ -821,7 +1673,11 @@ export const applyGraphicsFeatureSpec = (
     }
     const off = token.startsWith('-');
     const name = off ? token.slice(1) : token.startsWith('+') ? token.slice(1) : token;
-    if (isGraphicsFeature(name)) flags = { ...flags, [name]: !off };
+    if (isGraphicsFeature(name)) {
+      flags = name === 'medium-buildings' && !off ? withMediumBuildings({ ...flags, [name]: true })
+        : name === 'low-buildings' && !off ? withLowBuildings({ ...flags, [name]: true })
+        : { ...flags, [name]: !off };
+    }
     else unknown.push(token);
   }
   return { flags, unknown };
@@ -833,7 +1689,9 @@ export const applyGraphicsFeatureSpec = (
  * even when the build turns some flags on.
  */
 export const formatGraphicsFeatureSpec = (flags: GraphicsFeatureFlags): string =>
-  GRAPHICS_FEATURE_IDS.map((id) => (flags[id] ? id : `-${id}`)).join(',');
+  // The building sets first: each turns its set on, and the tokens after it say which stay so.
+  ['medium-buildings' as const, 'low-buildings' as const, ...GRAPHICS_FEATURE_IDS.filter((id) => id !== 'medium-buildings' && id !== 'low-buildings')]
+    .map((id) => (flags[id] ? id : `-${id}`)).join(',');
 
 /** The build that rows, or null for the first crews. */
 export const puppetFigureFor = (flags: GraphicsFeatureFlags | undefined, figure: FigureId = 'neutral'): FigureId | null =>
@@ -858,7 +1716,7 @@ export const graphicsFeaturesForTier = (tier: string | undefined): GraphicsFeatu
     const info = GRAPHICS_FEATURES[id];
     flags[id] = rank >= 0 && info.status === 'ready' && tierRank(featureFloor(info)) <= rank;
   }
-  return withEveryFeature(flags);
+  return withMediumBuildings(withLowBuildings(withEveryFeature(flags)));
 };
 
 export interface GraphicsFeatureSources {

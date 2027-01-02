@@ -88,6 +88,10 @@ export type LeafType = 'broadleaved' | 'needleleaved' | 'mixed';
 export interface BuiltFootprint {
   kind: string;
   heightM?: number;
+  /** `bundle-tag-kinds` — the OSM roof shape, colour and material, for the kit pick and its tint. */
+  roofShape?: string;
+  colour?: string;
+  material?: string;
   points: ScenePoint[];
 }
 
