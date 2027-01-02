@@ -4,7 +4,7 @@
 // The Worker recomputes the best effort from the stream with the same pure
 // code the app uses for PBs (#1144 `bestEfforts.ts`), so a submitted time the
 // stream doesn't back is refused and nothing is stored.
-import { STANDARD_PIECES, bestEffortsOf, type PieceId, type StreamPoint } from '../../../src/lib/domain/bestEfforts';
+import { STANDARD_PIECES, bestEffortsOf, type PieceId, type StreamPoint } from '@virtualrow/domain/bestEfforts';
 
 export type Sex = 'M' | 'F';
 export type WeightClass = 'lightweight' | 'heavyweight';
