@@ -16,7 +16,7 @@ export interface FineCells {
   readonly offset: (i: number, j: number) => number;
   /** Those of them that are bare rock where they are steep, not turf on a dug bank. */
   readonly bare?: ReadonlySet<number>;
-  /** Those of them far enough off for squares of two steps, but where that is too far from the ground. */
+  /** Those of them far enough off for squares of two steps, but on turf not where that is too far from the ground. */
   readonly far?: ((cell: number) => boolean) | undefined;
 }
 
@@ -45,8 +45,8 @@ const STRAY_M = [0.06, 0.4] as const;
 /** The slopes inside a square may be this far off those between its corners, metres a metre, for each metre it may stray, and at least the second. */
 const LIGHT_PER_M = 1.2;
 const LIGHT_MIN = 0.15;
-/** How far a square of two steps may stray in the distance, metres. */
-const FAR_STRAY_M = 0.35;
+/** How far a square of two steps may stray in the distance, metres; on bare rock, which the kit's own covers, any way. */
+const FAR_STRAY_M = 0.6;
 /** Bare rock has breaks of its own to hide them: how far a square may stray there, and its slopes. */
 const ROCK_STRAY_M = 0.2;
 const ROCK_LIGHT = 0.6;
@@ -123,7 +123,7 @@ export const fineSquares = (field: Field, fine: FineCells, slopes: (vertex: numb
     const isFar = far?.(at) === true;
     const list: number[] = [];
     const cover = (i: number, j: number, side: number): void => {
-      const kept = side === 1 || plain(nth * size, i, j, side, stray, light) || (isFar && side === 2 && plain(nth * size, i, j, side, FAR_STRAY_M, Infinity));
+      const kept = side === 1 || plain(nth * size, i, j, side, stray, light) || (isFar && side === 2 && (isBare || plain(nth * size, i, j, side, FAR_STRAY_M, Infinity)));
       if (!kept) {
         // Halves while it can; the odd steps of an uneven count one by one.
         const half = side % 2 === 0 ? side / 2 : 1;

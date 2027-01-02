@@ -15,6 +15,12 @@ describe('fineStepsOf', () => {
     for (const tier of ['basic', 'low', 'medium'] as const) expect(FINE_NEAR_M[tier]).toBe(Infinity);
   });
 
+  it('ends its short steps close to the bank where triangles are scarce', () => {
+    // On course 14 this took the worst view's land from 83k to 57k triangles on extra-high.
+    expect(FINE_NEAR_M.high).toBeLessThanOrEqual(20);
+    expect(FINE_NEAR_M['extra-high']).toBeLessThanOrEqual(30);
+  });
+
   it('is no finer on a lower tier', () => {
     expect(FINE_STEP_M.low).toBeGreaterThanOrEqual(FINE_STEP_M.medium);
     expect(FINE_STEP_M.medium).toBeGreaterThanOrEqual(FINE_STEP_M.high);
