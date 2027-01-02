@@ -300,7 +300,7 @@ Three gates run the same checks at widening scope. Each one is the previous one 
 | Gate | Runs | Roughly |
 |---|---|---|
 | `pre-commit` (`.githooks/pre-commit`) | TDD guard → ESLint on staged files → `tsc --noEmit` → `vitest related` for the staged files | seconds |
-| `pre-push` (`.githooks/pre-push`) | `npm run lint` → strict, lint-allowlist and small-functions ratchets → `npm run build` → `npm run coverage` (full suite + thresholds) | ~5 minutes |
+| `pre-push` (`.githooks/pre-push`) | `npm run lint` → strict, lint-allowlist and small-functions ratchets → `npm run build` → `npm run coverage` (full suite + thresholds, on half the cores; `VITEST_MAX_WORKERS=<n>` overrides) | ~5 minutes |
 | CI (`.github/workflows/next-branch-ci.yml`, "CI (Svelte + WebGPU)") | preflight, scaffold smoke, Playwright E2E shards (Linux SwiftShader + Windows + macOS), plus the self-hosted GPU-runner engine smokes and the labelled visual-baseline job | minutes |
 
 **Installation is automatic.** `npm install` runs `prepare` → `scripts/install-hooks.mjs`, which sets `core.hooksPath` to `.githooks`. Wire an existing clone up by hand with `npm run hooks:install`. The hooks are version-controlled, so a change to the gate arrives with a `git pull` rather than a wiki page nobody reads.
