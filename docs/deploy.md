@@ -90,7 +90,7 @@ Sign-in redirects to `<origin><base>/auth/callback/`. For sign-in to work on the
 ## Worker + D1: `.github/workflows/d1.yml`
 
 - PRs: Worker typecheck, tests and a local migration dry run. No deploy.
-- Push to `dev`: migrate `virtualrow-dev`, deploy `--env dev`, check `/health/db`.
+- Push to `dev`: no deploy here. Since the #1764 Phase 2 dev cutover the dev Worker deploys from [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api) (push to its `dev`: migrate `virtualrow-dev`, deploy `--env dev`, check `/health/db`). A Worker or migration change must land there too until `workers/api` leaves this repository.
 - Push to `main`: migrate `virtualrow-prod`, deploy `--env production`, check `/health/db`.
 
 Both Workers already allow `https://maximum-trainer.github.io` in `ALLOWED_ORIGINS`; CORS matches the origin, not the path, so the dev tree needs no CORS change. Secrets are per Worker env (`wrangler secret put <NAME> --env dev|production`).
