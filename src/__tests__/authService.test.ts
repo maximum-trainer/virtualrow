@@ -265,6 +265,42 @@ describe('AuthService', () => {
       expect(result).toBeNull();
     });
 
+    describe('callback in another tab (Android app links)', () => {
+      const okFetch = () => vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(mockTokenResponse) })
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(mockUser) }));
+
+      beforeEach(() => localStorage.clear());
+
+      it('finishes sign-in when the callback tab has none of the starting tab\'s sessionStorage', async () => {
+        await service.startLogin();
+        const state = new URL(window.location.href).searchParams.get('state') ?? '';
+        sessionStorage.clear();
+        okFetch();
+        const result = await service.handleCallback('auth-code', state);
+        expect(result?.id).toBe('i123');
+        const body = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+        expect(body.get('code_verifier')).toBeTruthy();
+      });
+
+      it('leaves no sign-in handoff behind once used', async () => {
+        await service.startLogin();
+        const state = new URL(window.location.href).searchParams.get('state') ?? '';
+        sessionStorage.clear();
+        okFetch();
+        await service.handleCallback('auth-code', state);
+        expect(Object.keys(localStorage).filter((k) => k.startsWith('vr_auth_pending:'))).toEqual([]);
+      });
+
+      it('still refuses a state that no tab started', async () => {
+        await service.startLogin();
+        sessionStorage.clear();
+        const result = await service.handleCallback('auth-code', 'forged-state');
+        expect(result).toBeNull();
+        expect(service.getLastErrorClass()).toBe('csrf');
+      });
+    });
+
     it('returns null when code verifier is missing', async () => {
       sessionStorage.removeItem('vr_auth_code_verifier');
       const result = await service.handleCallback('code-123', 'valid-state');

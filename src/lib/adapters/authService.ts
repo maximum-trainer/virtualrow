@@ -16,6 +16,7 @@
  *   VITE_INTERVALS_CLIENT_ID — OAuth client ID registered with intervals.icu
  */
 
+import { savePendingLogin, takePendingLogin } from './pendingLogin';
 import type { AuthUser, OAuthTokens } from '../types/index';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../utils/pkce';
 import type { AuthFailureDetail, CrashKind } from '../types/crashPayload';
@@ -252,6 +253,8 @@ export class AuthService {
 
     sessionStorage.setItem(SK_CODE_VERIFIER, verifier);
     sessionStorage.setItem(SK_STATE, state);
+    // The callback may open in another tab (Android app links): hand off there too.
+    savePendingLogin(localStorage, state, verifier, Date.now());
 
     const scopes = [
       'ACTIVITY:WRITE',
@@ -300,6 +303,13 @@ export class AuthService {
   }
 
   private async _doHandleCallback(code: string, state: string): Promise<AuthUser | null> {
+    const handoffVerifier = takePendingLogin(localStorage, state, Date.now());
+    if (handoffVerifier !== null && sessionStorage.getItem(SK_STATE) === null) {
+      // Started in another tab of this browser (Android opened the authorize
+      // link in the intervals.icu app, and the callback in a new tab).
+      sessionStorage.setItem(SK_STATE, state);
+      sessionStorage.setItem(SK_CODE_VERIFIER, handoffVerifier);
+    }
     const storedState = sessionStorage.getItem(SK_STATE);
     if (!storedState || storedState !== state) {
       console.error('[AuthService] State mismatch — possible CSRF attack');

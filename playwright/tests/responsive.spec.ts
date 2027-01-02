@@ -136,6 +136,23 @@ test.describe('responsive layout', () => {
     ).toBeLessThanOrEqual(overflow.innerWidth + 1);
   });
 
+  test('a sign-in error stays on screen in the header', async ({ page }) => {
+    // A callback whose state no tab started: the header shows the "session
+    // expired" error. On a phone the error and the sign-in button used to run
+    // off the right edge beside the gear and profile buttons.
+    await page.goto('./?code=stale-code&state=stale-state');
+    const error = page.locator('.auth-login-error');
+    await expect(error).toBeVisible();
+    const offRight = await page.evaluate(() =>
+      ['.header-auth', '.auth-button--signin', '.auth-login-error'].flatMap((sel) => {
+        const el = document.querySelector(sel);
+        const right = el ? el.getBoundingClientRect().right : 0;
+        return right > window.innerWidth + 1 ? [`${sel} ends at ${Math.round(right)}px`] : [];
+      }),
+    );
+    expect(offRight, `past the ${page.viewportSize()?.width}px screen`).toEqual([]);
+  });
+
   test('the routes view controls are reachable', async ({ page }) => {
     await page.goto('./');
 
