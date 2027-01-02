@@ -441,56 +441,22 @@ npm run build
 
 ---
 
-## GitHub Pages Landing Page
+## GitHub Pages
 
-The project website is published to GitHub Pages from the `docs/` directory on every push to `main` via `.github/workflows/deploy-pages.yml`.
-That job builds the app into `docs/app/` from the same checkout and uploads `docs/` as one
-artifact, so the page, its screenshots and the app always come from one commit.
+This repository publishes the app to GitHub Pages from `docs/` on every push to `main` (and `dev`)
+via `.github/workflows/deploy-pages.yml`: `docs/app/` (production), `docs/dev/` (dev), the
+change log and the landscape bundles, all from one checkout. See [docs/deploy.md](docs/deploy.md).
 
-### Enabling GitHub Pages (one-time repo setup)
+### The website lives in its own repository (#1764 Phase 7)
 
-1. Go to **Settings → Pages** in the GitHub repository
-2. Under **Source**, select **GitHub Actions**
-3. Push any change to `main` to trigger the first deployment
-
-The landing page will be live at:
-```
-https://<org>.github.io/virtualrow/
-```
-
-### Updating the landing page
-
-The site is built with the app (#1258 D1-b, #1257). Do not edit HTML under
-`docs/` for these pages: the deploy writes it.
-
-| Published page | Prerendered route | Copy |
-|---|---|---|
-| `/virtualrow/` (`index.html`) | `src/routes/(site)/site/` | `docs/site/content.json` |
-| `/virtualrow/developers.html` | `src/routes/(site)/site/developers/` | `docs/site/content.json` (`developers`) |
-| `/virtualrow/evolution.html` | `src/routes/(site)/site/evolution/` | `docs/evolution/milestones.json` + `docs/evolution/*.png` |
-| `/virtualrow/changelog.html` | (not a route) `scripts/build-changelog.mjs` | `git log` |
-
-The routes live in the `(site)` route group, which prerenders them with
-`ssr = true, csr = false`: plain static HTML, no SvelteKit client. The app's
-own routes are in the `(app)` group (client-rendered SPA). `npm run build`
-writes the pages to `build/site.html` and `build/site/*.html`; the deploy's
-"Publish the marketing site" step (`scripts/publish-site.mjs`) copies them to
-the Pages root after the marketing-shot overlay, makes the WebP derivatives in
-`docs/site/img/`, and fails if a picture's size no longer matches its page.
-Locally, `npm run dev` serves them at `/virtualrow/app/site` (links point at
-the published root, `/virtualrow/…`).
-
-Facts the code owns are filled in at build time, never typed into the copy
-(`src/lib/site/siteContent.ts`): `{courseCount}` / `{courseCountries}` from
-`public/assets/rownative/rownative-index.json`, `{tierCount}` / `{tierList}`
-from `KNOWN_TIERS`, `{demoRouteName}` / `{demoRouteKm}` from
-`src/data/demoRouteCoordinates.ts`. `src/__tests__/marketingSite.svelte.test.ts`
-renders each page from its real load and holds it to #1258/#1257.
-
-**New era on the evolution page (#1257 D3-a):** at a dev→main promotion that
-ships a headline feature, add an entry to `docs/evolution/milestones.json` and
-its screenshot as `docs/evolution/YYYY-MM-<what>.png` (≤ 300 KB, with alt
-text).
+The marketing site (landing page, developers, evolution, training plans, devices, WebGPU pages)
+moved to [maximum-trainer/maximum-trainer.github.io](https://github.com/maximum-trainer/maximum-trainer.github.io)
+and is served at https://maximum-trainer.github.io/. Edit its copy (`docs/site/content.json`,
+`docs/evolution/milestones.json`) there. The engine facts it quotes come from
+`@virtualrow/domain`'s `siteFacts.generated.ts`: after changing a tier, its features, the
+software-adapter hints or the demo route, run `npm run site-facts` here and publish a new domain
+version. The deploy here writes a redirect page at each old `/virtualrow/<page>.html`
+(`scripts/site-redirects.mjs`).
 
 ### Published marketing screenshots (#648)
 
@@ -520,7 +486,7 @@ artifact.
 Adding a new shot or changing an existing one is a two-step edit:
 
 1. Add or edit the entry in `playwright/visual/marketing-shots.ts`.
-2. Add or update the shot in `docs/site/content.json` (`gallery.shots`, or
+2. Add or update the shot in the website repository's `docs/site/content.json` (`gallery.shots`, or
    `hero.image`). A `-canvas.png` name shows the
    canvas-only crop the regen writes beside each shot.
 

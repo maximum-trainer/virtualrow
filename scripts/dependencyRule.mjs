@@ -2,9 +2,8 @@
 // may import which, so the seams a later repo split needs stay open:
 //
 //   domain, types            import only each other (pure, framework-free)
-//   renderer, scenery,       never import adapters, ui, entry, routes or site
+//   renderer, scenery,       never import adapters, ui, entry or routes
 //   scene, utils             (renderer and scenery are one engine module)
-//   site                     never imports the engine, adapters, ui or routes
 //   scripts                  import nothing from src/ (bakes get shared code
 //                            from packages, not from the app)
 //
@@ -16,7 +15,7 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const WRITE_HINT = '(node scripts/dependency-rule.mjs --write)';
-const ENGINE_FORBIDS = ['adapters', 'ui', 'entry', 'routes', 'site'];
+const ENGINE_FORBIDS = ['adapters', 'ui', 'entry', 'routes'];
 
 /** Per restricted module: `allow` (only these) or `forbid` (never these). */
 const RULES = {
@@ -26,7 +25,6 @@ const RULES = {
   scenery: { forbid: ENGINE_FORBIDS },
   scene: { forbid: ENGINE_FORBIDS },
   utils: { forbid: ENGINE_FORBIDS },
-  site: { forbid: ['renderer', 'scenery', 'adapters', 'ui', 'entry', 'routes'] },
   scripts: { allow: ['scripts'] },
 };
 

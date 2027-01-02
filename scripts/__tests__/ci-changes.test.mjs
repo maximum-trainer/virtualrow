@@ -15,15 +15,14 @@ describe('isBrowserNeutral (#1764 FR0.5)', () => {
     'workers/api/src/worker.ts',
     'db/migrations/0024_x.sql',
     '.claude/skills/x/SKILL.md',
+    // The website left for its own repository (#1764 Phase 7).
+    'docs/site/content.json',
+    'docs/evolution/milestones.json',
   ])('%s cannot reach the built app', (path) => {
     expect(isBrowserNeutral(path)).toBe(true);
   });
 
   it.each([
-    // The marketing pages are built into the app from these two files.
-    'docs/site/content.json',
-    'docs/evolution/milestones.json',
-    'docs/site/img/hero.webp',
     'src/lib/ui/Hud.svelte',
     'public/assets/scenery/manifest.json',
     'playwright/tests/row.spec.ts',
@@ -54,7 +53,7 @@ describe('needsBrowserJobs (#1764 FR0.5)', () => {
   it('is true exactly when some changed file is not browser-neutral (property)', () => {
     const path = fc.constantFrom(
       'docs/a.md', 'workers/api/src/a.ts', 'db/migrations/1.sql', 'README.md',
-      'src/a.ts', 'docs/site/content.json', 'package.json', '.github/workflows/a.yml',
+      'src/a.ts', 'public/x.json', 'package.json', '.github/workflows/a.yml',
     );
     fc.assert(
       fc.property(fc.array(path, { minLength: 1, maxLength: 8 }), (paths) => {

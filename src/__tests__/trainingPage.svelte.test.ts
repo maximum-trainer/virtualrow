@@ -91,7 +91,7 @@ describe('TrainingPage — no active plan (picker)', () => {
     expect(within(screen.getByTestId('plan-cards')).getAllByRole('button').map((b) => b.dataset['testid'])).toEqual(['plan-card-2k-beginner', 'plan-card-2k-advanced']);
     await fireEvent.click(screen.getByTestId('plan-level-intermediate'));
     expect(screen.getByTestId('plan-empty').textContent).toMatch(/No 2 km plan for intermediate rowers yet/);
-    expect(screen.getByTestId('plan-empty').querySelector('a')?.getAttribute('href')).toBe('/virtualrow/training-plans.html');
+    expect(screen.getByTestId('plan-empty').querySelector('a')?.getAttribute('href')).toBe('/training-plans.html');
     await fireEvent.click(screen.getByTestId('plan-level-all'));
     await fireEvent.click(screen.getByTestId('plan-distance-all'));
     expect(within(screen.getByTestId('plan-cards')).getAllByRole('button')).toHaveLength(3);

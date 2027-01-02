@@ -352,13 +352,11 @@ jobs:
           echo "docs/ after overlay:"
           ls -lh docs/*.png
 
-      # #1258 D1-b — publish the marketing site. `npm run build` prerendered
-      # it from src/routes/(site)/ (copy in docs/site/content.json and
-      # docs/evolution/milestones.json); this copies the pages to the Pages
-      # root, makes the WebP derivatives of the shots just overlaid, and
-      # fails the deploy if a picture's size no longer matches its page.
-      - name: Publish the marketing site (#1258)
-        run: node scripts/publish-site.mjs
+      # #1764 Phase 7 — the website moved to maximum-trainer/maximum-trainer.github.io
+      # (https://maximum-trainer.github.io/). Each old page under /virtualrow/
+      # becomes a redirect to its new address.
+      - name: Redirect the old website pages (#1764 Phase 7)
+        run: node scripts/site-redirects.mjs
 
       # #648 AC5 — structural sanity on the published hero + gallery. Runs
       # against the actual files that will be published (whether fresh or
@@ -366,8 +364,7 @@ jobs:
       - name: Hero screenshot structural sanity (#648 AC5)
         run: |
           npx vitest run \
-            src/__tests__/heroScreenshot.test.ts \
-            src/__tests__/docsHeroDimensions.test.ts
+            src/__tests__/heroScreenshot.test.ts
 
       - name: Report regen outcome
         if: always()

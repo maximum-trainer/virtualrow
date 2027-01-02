@@ -59,15 +59,6 @@
     ],
     "src/lib/scene/constants.ts": [
       "adapters"
-    ],
-    "src/lib/site/deviceGuide.ts": [
-      "renderer"
-    ],
-    "src/lib/site/siteContent.ts": [
-      "renderer"
-    ],
-    "src/lib/site/webgpuCheck.ts": [
-      "renderer"
     ]
   }
 }

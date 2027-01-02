@@ -67,7 +67,7 @@ jobs:
 
   # #1764 FR0.5: which of the heavier jobs this change needs. The browser
   # jobs (smoke, e2e shards, mobile) skip when every changed file is one that
-  # cannot reach the built app (docs other than docs/site and docs/evolution,
+  # cannot reach the built app (docs/,
   # top-level *.md, workers/, db/, .claude/); see scripts/ci-changes.mjs. The
   # unit suite always runs: unit tests read docs/ and the Worker's code.
   changes:

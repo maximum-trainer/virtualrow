@@ -162,8 +162,6 @@
     "src/lib/scenery/sceneryStructures.ts",
     "src/lib/scenery/treelinePlan.ts",
     "src/lib/scenery/vegetationPalette.ts",
-    "src/lib/site/siteContent.ts",
-    "src/lib/site/siteData.server.ts",
     "src/lib/ui/cameraView.svelte.ts",
     "src/lib/ui/ghostSlotsStore.ts",
     "src/lib/ui/graphicsContext.ts",

@@ -68,7 +68,6 @@ describe('#1363 repository hygiene', () => {
         'src/lib/renderer/engine/rideScene.ts',
         'assets-src/scenery/tier-e/e01-london-plane.step',
         'assets-src/scenery/lod1/r-142.glb',
-        'docs/evolution/2025-11-rower.png',
         'scripts/scenery_kit/core.py',
         '.claude/skills/skill-exchange/SKILL.md',
       ]),
@@ -100,13 +99,5 @@ describe('#1363 repository hygiene', () => {
       return stale.filter((s) => text.includes(s)).map((s) => `${w}: ${s}`);
     });
     expect(hits).toEqual([]);
-  });
-
-  it('the website history page keeps every image its milestones name', () => {
-    const milestones = readFileSync(resolve(ROOT, 'docs/evolution/milestones.json'), 'utf8');
-    const images = [...milestones.matchAll(/"([^"]+\.png)"/g)].map((m) => m[1]);
-    expect(images.length).toBeGreaterThan(0);
-    const trackedSet = new Set(tracked);
-    for (const image of images) expect(trackedSet.has(`docs/evolution/${image}`)).toBe(true);
   });
 });
