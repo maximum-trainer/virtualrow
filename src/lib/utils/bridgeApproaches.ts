@@ -11,7 +11,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { localProjection, type Metres } from './shoreDetection';
 
 /** What the deck carries, which sets the ramp's width, surface and gradient. */

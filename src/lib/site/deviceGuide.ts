@@ -11,7 +11,7 @@
  */
 import { TIER_LABELS, isPerformanceMode, tierBelow, type PerformanceMode } from '../domain/performanceTier';
 import { estimateStartTier } from '../domain/gpuStartTier';
-import { ESTIMATE_PIXEL_RATIO } from '../adapters/gpuProfile';
+import { ESTIMATE_PIXEL_RATIO } from '../domain/gpuStartTier';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import { shadowConfigFor } from '../renderer/engine/shadowConfig';
 

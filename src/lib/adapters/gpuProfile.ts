@@ -9,6 +9,8 @@
  */
 import { Effect } from 'effect';
 import type { GpuProfile } from '../domain/gpuStartTier';
+import { ESTIMATE_PIXEL_RATIO } from '../domain/gpuStartTier';
+export { ESTIMATE_PIXEL_RATIO };
 
 /** The adapter fields read here, as the browser may or may not give them. */
 interface AdapterLike {
@@ -28,14 +30,6 @@ export interface GpuProfileHost {
 
 /** Long enough for any adapter request; short enough that a stalled one does not hold the loading screen. */
 export const GPU_PROFILE_TIMEOUT_MS = 1_500;
-
-/**
- * The pixel ratio the estimate counts pixels at: `medium`'s cap
- * (`tierCaps.maxPixelRatio`), where an unrecognised device starts. Counting
- * at the top tiers' 2x would mark down every high-density tablet and Mac for
- * pixels its starting tier never draws.
- */
-export const ESTIMATE_PIXEL_RATIO = 1.5;
 
 /** The page's own host. */
 export const pageGpuProfileHost = (win: Window): GpuProfileHost => ({

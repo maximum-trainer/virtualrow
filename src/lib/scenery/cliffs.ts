@@ -3,7 +3,7 @@
  * terrain's height field along each line, and rock faces from the kit
  * standing on it. OSM draws a cliff with its low ground on the right.
  */
-import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../types/landscape';
 import { silhouetteRowOf } from './distantSilhouettes';
 
 /** The kit's rock faces, any of which joins any other; metres as authored: their front is -Z. */

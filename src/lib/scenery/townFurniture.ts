@@ -10,7 +10,7 @@
  * (`sceneryPlacement.ts`) stands each item in the furniture band behind the
  * bank's edge, `insetMetres` back from the band's inner edge.
  */
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 import { seededRandom } from './seededRandom';
 
 export const TOWN_LAMP_ID = 'f38-lamp-post';

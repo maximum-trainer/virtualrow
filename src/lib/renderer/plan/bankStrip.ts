@@ -18,7 +18,7 @@ import { routeWaterFootprint, type WaterFootprint } from './waterFootprint';
 import type { BasinFootprint, TerminusBasins } from './basinFootprint';
 import { bankReliefAt } from './bankRelief';
 import { BANK_BIOME_WEIGHTS, BIOME_BLEND_METRES, writeBiomeWeights } from './bankBiome';
-import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../../types/index';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import { SHORE_WEIGHTS, writeShoreWeights } from './bankShore';
 

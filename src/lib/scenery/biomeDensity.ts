@@ -16,7 +16,7 @@
  */
 
 import { SCENERY_PROFILES } from '../scene/sceneryConfig';
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 import { seededRandom } from './seededRandom';
 
 /** Per-profile phase seed; identical to pre-#542 `DENSITY_SEEDS`. */

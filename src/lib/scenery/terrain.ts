@@ -2,7 +2,7 @@
  * `terrain-heightmap` — the land round a course, and the one height every
  * tree, building and prop on it stands at.
  */
-import type { ElevationGrid } from '../adapters/landscapeService';
+import type { ElevationGrid } from '../types/landscape';
 import type { PerformanceMode } from '../domain/performanceTier';
 import type { FineCells } from '../renderer/plan/fineCells';
 import { buildTerrainMesh, type TerrainMesh } from '../renderer/plan/terrainMesh';

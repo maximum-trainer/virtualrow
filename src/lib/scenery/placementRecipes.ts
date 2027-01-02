@@ -10,7 +10,7 @@
  * ({@link tierDensityFactor}).
  */
 import { SCENERY_PROFILES } from '../scene/sceneryConfig';
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 
 export interface PlacementRecipe {
   /** Kit trees per 100 m of one bank. */

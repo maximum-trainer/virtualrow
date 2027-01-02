@@ -17,10 +17,8 @@
 // ============================================================================
 
 import { assetUrl } from '../utils/assetUrl';
-import type {
-  SceneryProfile,
-  WaterBodyType,
-} from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
+import type { WaterBodyType } from '../types/water';
 import type { SceneryRegion } from './sceneryRegion';
 import { testSeamsEnabled } from '../deployEnv';
 

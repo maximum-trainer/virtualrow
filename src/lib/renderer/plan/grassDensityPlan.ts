@@ -12,11 +12,8 @@
  */
 
 import { SCENERY_PROFILES } from '../../scene/sceneryConfig';
-import type {
-  RouteEnrichmentData,
-  RouteSegmentEnrichment,
-  SceneryProfile,
-} from '../../adapters/routeEnrichmentService';
+import type { RouteEnrichmentData, RouteSegmentEnrichment } from '../../scene/routeEnrichment';
+import type { SceneryProfile } from '../../types/index';
 
 export const DEFAULT_GRASS_PROFILE: SceneryProfile = 'fallback';
 

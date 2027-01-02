@@ -13,7 +13,7 @@
  * stream / unknown. The shader skips the shore foam on still water (FR3).
  */
 
-import type { WaterBodyType } from '../../adapters/routeEnrichmentService';
+import type { WaterBodyType } from '../../types/water';
 import { WATER_BODY_COLOUR } from './waterWaves';
 
 export type Vec3 = readonly [number, number, number];

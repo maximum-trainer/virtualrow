@@ -25,7 +25,7 @@
  * kit is resident; the authored `m-*` meshes are the only backdrop past the
  * mid row.
  */
-import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../types/index';
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import { floorHash } from './densityFloor';

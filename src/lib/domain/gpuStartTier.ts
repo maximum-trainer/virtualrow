@@ -18,6 +18,14 @@
 import { tierRank } from './performanceTier';
 import { PROBE_TIERS, type ProbeTier } from './tierProbeSearch';
 
+/**
+ * The pixel ratio the estimate counts pixels at: `medium`'s cap
+ * (`tierCaps.maxPixelRatio`), where an unrecognised device starts. Counting
+ * at the top tiers' 2x would mark down every high-density tablet and Mac for
+ * pixels its starting tier never draws.
+ */
+export const ESTIMATE_PIXEL_RATIO = 1.5;
+
 /** What the browser says about the GPU and the screen it draws to. */
 export interface GpuProfile {
   readonly vendor: string;

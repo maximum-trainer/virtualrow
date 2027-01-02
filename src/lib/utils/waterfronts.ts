@@ -16,7 +16,7 @@
  * it, and what its land is; the ways themselves come from `groundWays.ts`.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../adapters/routeEnrichmentService';
+import type { OverpassElement } from '../types/overpass';
 import { pointInPolygon, polygonsFromElement, type Polygon } from './osmWaterMask';
 import { localProjection, pointAlong, routeLength, type DetectedSample, type Metres } from './shoreDetection';
 import { shoreDistanceAt } from './shoreBiomes';

@@ -29,7 +29,7 @@ import type { WaterEdges } from '../plan/waterStrip';
 import { paintBiomeDensityR8 } from '../../scenery/biomeDensity';
 import { BANK_ATLAS_SIZE, paintBankAtlas } from '../../scenery/bankAtlas';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
-import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
+import type { SceneryProfile } from '../../types/index';
 import { ROCK_SURFACE_WGSL } from '../../scenery/rockSurface';
 import bankWgsl from './bank.wgsl?raw';
 import { SEASONAL_GROUND_WGSL } from '../../scenery/vegetationPalette';
