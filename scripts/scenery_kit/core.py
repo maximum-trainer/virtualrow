@@ -1193,6 +1193,43 @@ def _is_box(obj, bb):
     except Exception:
         return False
 
+def _bare_wall_windows(parts, boxes, put):
+    """Windows on the walls a recipe left bare: storeys of about 3.1 m, bays
+    of about 2.6 m, on every box face tall and wide enough that no other part
+    covers. `put(ww, wh, wx, wy, zc, normal, sign, count)` draws one."""
+    count = 0
+    for idx, ((o, colour), bb) in enumerate(zip(parts, boxes)):
+        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
+        if colour.upper() in _GLASS or dz < 2600 or min(dx, dy) < 3500 or not _is_box(o, bb):
+            continue
+        storeys = max(1, round(dz / 3100)); sh = dz / storeys
+        wh = min(1600.0, 0.5 * sh)
+        for normal, sign in (("y", 1), ("y", -1), ("x", 1), ("x", -1)):
+            span = dx if normal == "y" else dy
+            bays = int(span // 2600)
+            if bays < 1:
+                continue
+            pitch = span / bays; ww = min(1300.0, 0.45 * pitch)
+            face = (bb[4] if sign > 0 else bb[1]) if normal == "y" else (bb[3] if sign > 0 else bb[0])
+            lo = bb[0] if normal == "y" else bb[1]
+            for st in range(storeys):
+                zc = bb[2] + st * sh + 0.3 * sh + wh / 2
+                for k in range(bays):
+                    u = lo + (k + 0.5) * pitch
+                    if normal == "y":
+                        probe = (u - ww / 2, face - 20 if sign > 0 else face - 260, zc - wh / 2,
+                                 u + ww / 2, face + 260 if sign > 0 else face + 20, zc + wh / 2)
+                        wx, wy = u, face
+                    else:
+                        probe = (face - 20 if sign > 0 else face - 260, u - ww / 2, zc - wh / 2,
+                                 face + 260 if sign > 0 else face + 20, u + ww / 2, zc + wh / 2)
+                        wx, wy = face, u
+                    if any(j != idx and _hits(probe, other, 200) for j, other in enumerate(boxes)):
+                        continue
+                    put(ww, wh, wx, wy, zc, normal, sign, count)
+                    count += 1
+    return count
+
 def _hq_fenestrate(name, parts):
     steel = any(k in name for k in _STEEL_FRAMED)
     frame = STEEL if steel else "#F2ECDC"
@@ -1224,37 +1261,8 @@ def _hq_fenestrate(name, parts):
             x.add(frame, b(w, 40, 0, -dz / 2 + i * dz / max(1, round(dz / 1500))))
 
     # windows on walls the recipe left bare
-    count = 0
-    for idx, ((o, colour), bb) in enumerate(zip(parts, boxes)):
-        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
-        if colour.upper() in _GLASS or dz < 2600 or min(dx, dy) < 3500 or not _is_box(o, bb):
-            continue
-        storeys = max(1, round(dz / 3100)); sh = dz / storeys
-        wh = min(1600.0, 0.5 * sh)
-        for normal, sign in (("y", 1), ("y", -1), ("x", 1), ("x", -1)):
-            span = dx if normal == "y" else dy
-            bays = int(span // 2600)
-            if bays < 1:
-                continue
-            pitch = span / bays; ww = min(1300.0, 0.45 * pitch)
-            face = (bb[4] if sign > 0 else bb[1]) if normal == "y" else (bb[3] if sign > 0 else bb[0])
-            lo = bb[0] if normal == "y" else bb[1]
-            for st in range(storeys):
-                zc = bb[2] + st * sh + 0.3 * sh + wh / 2
-                for k in range(bays):
-                    u = lo + (k + 0.5) * pitch
-                    if normal == "y":
-                        probe = (u - ww / 2, face - 20 if sign > 0 else face - 260, zc - wh / 2,
-                                 u + ww / 2, face + 260 if sign > 0 else face + 20, zc + wh / 2)
-                        wx, wy = u, face
-                    else:
-                        probe = (face - 20 if sign > 0 else face - 260, u - ww / 2, zc - wh / 2,
-                                 face + 260 if sign > 0 else face + 20, u + ww / 2, zc + wh / 2)
-                        wx, wy = face, u
-                    if any(j != idx and _hits(probe, other, 200) for j, other in enumerate(boxes)):
-                        continue
-                    _window(x, glass, frame, ww, wh, wx, wy, zc, normal=normal, bars=count < 400, sign=sign)
-                    count += 1
+    _bare_wall_windows(parts, boxes, lambda ww, wh, wx, wy, zc, normal, sign, count: _window(
+        x, glass, frame, ww, wh, wx, wy, zc, normal=normal, bars=count < 400, sign=sign))
     return parts + x.parts()
 
 def _bb_box(wd, depth, ht, cx, cy, cz, along, up, along_x):
@@ -1475,7 +1483,41 @@ def _lod0_tree(name, parts, hq=False):
         out.append((cq.Compound.makeCompound(shapes), colour))
     return out
 
+def _lod0_fenestrate(name, parts):
+    """Glass on a hand-authored building's bare walls at LOD0.
+
+    The tier-D heroes drew their windows only in the HQ rung, so the LOD0
+    the renderer draws everywhere else was a windowless box (Hamburg's
+    riverside villa). This lays the same bays as `_hq_fenestrate` but only
+    the panes, in the window sentinel blue: the shader draws frames, bars,
+    sills and surrounds on it (`window-detail`, `window-surrounds`), so a
+    window costs one box.
+    """
+    boxes = [_bb(o) for o, _ in parts]
+    x = _Extra()
+    def put(ww, wh, wx, wy, zc, normal, sign, count):
+        if count >= 600:
+            return
+        # One flat pane 20 mm proud of the wall, wound to face out: two
+        # triangles, where a box would spend twelve on faces never seen.
+        out = sign * 20
+        if normal == "y":
+            pts = [(wx - ww / 2, wy + out, zc - wh / 2), (wx + ww / 2, wy + out, zc - wh / 2),
+                   (wx + ww / 2, wy + out, zc + wh / 2), (wx - ww / 2, wy + out, zc + wh / 2)]
+            facing = -1
+        else:
+            pts = [(wx + out, wy - ww / 2, zc - wh / 2), (wx + out, wy + ww / 2, zc - wh / 2),
+                   (wx + out, wy + ww / 2, zc + wh / 2), (wx + out, wy - ww / 2, zc + wh / 2)]
+            facing = 1
+        if facing != sign:
+            pts.reverse()
+        x.add(OSM_COM_GLAZE, cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*q) for q in pts], close=True)))
+    _bare_wall_windows(parts, boxes, put)
+    return parts + x.parts()
+
 def _lod0_auto(name, tier, parts):
     if tier == "e" and KIT_TREE_BARK.get(name) and "bare-winter" not in name and "woodland-block" not in name:
         return _lod0_tree(name, parts)
+    if tier == "d" and name not in _NO_WINDOWS:
+        return _lod0_fenestrate(name, parts)
     return parts

@@ -26,9 +26,10 @@ import { Document, NodeIO, getBounds } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
+import { shapeWood, barkMesh, cardMesh, growTree } from './tree-cards/treeGen.mjs';
 import { GRASS_TUFT_URI, paintGrassTuft } from './tree-cards/grassTuft.mjs';
 import { PAPYRUS_URI, paintPapyrus } from './tree-cards/papyrus.mjs';
+import { MEADOW_GRASS_URI, REED_STAND_URI, paintMeadowGrass, paintReedStand } from './tree-cards/standCards.mjs';
 import { quadMesh, reedClump } from './tree-cards/reedGen.mjs';
 import { BARK_TILES, LEAF_TILES, paintLeafAtlas, tileCoverage } from './tree-cards/leafAtlas.mjs';
 
@@ -80,6 +81,46 @@ export const SPECIES = {
   'e29-olive': { limbs: 4, spread: 0.7, tropism: 0.1, trunkShare: 0.3, trunkRadius: 0.3, depth: 3, tiles: small },
 };
 
+/** How deep a broadleaf's crown falls in between its limbs (`lobeCards`); a species missing here is smooth. */
+export const LOBES = {
+  'e01-london-plane': 0.42,
+  'e04-english-oak': 0.45,
+  'e05-red-maple': 0.32,
+  'e16-european-beech': 0.34,
+  'e17-horse-chestnut': 0.3,
+  'e18-lime-linden': 0.32,
+  'e20-field-maple': 0.32,
+  'e24-american-sycamore': 0.42,
+  'e27-live-oak': 0.4,
+  'e29-olive': 0.4,
+  'e35-japanese-zelkova': 0.35,
+};
+
+/**
+ * Each species' share of leaves on its lower crown, down to its foot: without
+ * it 70-90 % of a broadleaf's leaf area sat in the top two fifths, a tuft on
+ * bare limbs. A species missing here carries its leaves on top by nature
+ * (stone pine, thorn, rain tree, Scots pine, red gum, a pollard), is a column,
+ * or is a clump whose stems already dress it lower down (birch, alder).
+ */
+export const FULL_CROWNS = {
+  'e01-london-plane': 0.4,
+  'e02-weeping-willow': 0.3,
+  'e04-english-oak': 0.42,
+  'e05-red-maple': 0.45,
+  'e07-eastern-white-pine': 0.35,
+  'e16-european-beech': 0.48,
+  'e17-horse-chestnut': 0.48,
+  'e18-lime-linden': 0.48,
+  'e20-field-maple': 0.45,
+  'e24-american-sycamore': 0.4,
+  'e27-live-oak': 0.4,
+  'e29-olive': 0.35,
+  'e33-douglas-fir': 0.5,
+  'e35-japanese-zelkova': 0.3,
+  'e37-norway-spruce': 0.5,
+};
+
 const BARK_DIR = path.join(ROOT, 'public', 'assets', 'flora', 'bark');
 /** The kit's bark family per species (as `src/lib/scenery/barkMaterials.ts`). */
 const barkFamily = (id) =>
@@ -87,9 +128,9 @@ const barkFamily = (id) =>
 
 /** Card budget and bark detail per rung. */
 export const RUNGS = {
-  '': { cards: 1100, minRadius: 0.03 },
+  '': { cards: 1100, minRadius: 0.03, shapedWood: true },
   '.lod1': { cards: 340, minRadius: 0.09 },
-  '.lod0_hq': { cards: 2600, minRadius: 0.015 },
+  '.lod0_hq': { cards: 2600, minRadius: 0.015, shapedWood: true },
 };
 
 /**
@@ -157,7 +198,7 @@ const readCadTree = async (id) => {
 const mm = (a) => a.map((v) => v * 1000);
 
 /** One rung's GLB bytes. */
-const buildRung = async (id, cad, habit, rung) => {
+export const buildRung = async (id, cad, habit, rung) => {
   // Cards scale with the crown: a 17 m oak gets the rung's budget, a 4 m
   // pollard a share of it (never below 30 %).
   const crownVolume = cad.crownRadius ** 2 * cad.height;
@@ -181,7 +222,7 @@ const buildRung = async (id, cad, habit, rung) => {
     mesh.addPrimitive(prim);
   };
   if (cad.bark) {
-    const bark = barkMesh(tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, maxSides: rung.maxSides ?? Infinity, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
+    const bark = barkMesh(rung.shapedWood ? { ...tree, segments: shapeWood(tree.segments) } : tree, { minRadius: rung.minRadius, trunkMinRadius: rung.trunkMinRadius ?? 0, maxSides: rung.maxSides ?? Infinity, tile: BARK_TILES[barkFamily(id)], envelope: tree.envelope });
     const mat = doc.createMaterial(cad.bark.name).setBaseColorFactor(cad.bark.colour).setMetallicFactor(0).setRoughnessFactor(0.9);
     mat.setExtras({ leaf: false, atlas: true });
     addPrimitive(bark, mat);
@@ -300,6 +341,28 @@ export const REEDS = {
     rungs: { '': 5, '.lod0_hq': 8 },
   },
 };
+/**
+ * `mixed-reeds` — the same strips and clumps from whole-plant cards
+ * (`standCards.mjs`). A card holds a stand, not a few blades, so fewer do;
+ * their colours are in the texture, so one material does.
+ */
+const STAND = { plumes: false, fullTexture: true, widthShare: 0.7, margin: 0.06, even: true, mound: 0.45 };
+const MEADOW = { plumes: false, fullTexture: true, widthShare: 0.95, margin: 0.06, even: true };
+const GRASS_STRIP = { x: [-2.0, 2.0], z: [-0.5, 0.45] };
+export const MIXED_REEDS = {
+  'e11-reed-bed-clump': { blade: '#7E9058', texture: REED_STAND_URI, heightShare: 0.72, shape: { ...STAND, radius: 0.95, minShare: 0.5, widthShare: 0.95 }, rungs: { '': 7, '.lod0_hq': 11 } },
+  'f03-bank-reed-margin': {
+    blade: '#7E9058', texture: REED_STAND_URI, keepBelowMm: 160,
+    shape: { ...STAND, extent: { x: [-4.0, 4.0], z: [-1.8, 2.2] }, minShare: 0.38, widthShare: 0.95 }, rungs: { '': 30, '.lod0_hq': 44 },
+  },
+  'f20-reed-stand': { blade: '#7E9058', texture: REED_STAND_URI, heightShare: 0.74, shape: { ...STAND, radius: 0.85, minShare: 0.5, widthShare: 0.95 }, rungs: { '': 7, '.lod0_hq': 11 } },
+  'f48-grass-margin': { blade: '#869455', texture: MEADOW_GRASS_URI, shape: { ...MEADOW, extent: GRASS_STRIP, minShare: 0.4 }, rungs: { '': 22, '.lod0_hq': 32 } },
+  'f48-grass-margin-b': { blade: '#869455', texture: MEADOW_GRASS_URI, shape: { ...MEADOW, extent: GRASS_STRIP, minShare: 0.3 }, rungs: { '': 20, '.lod0_hq': 30 } },
+  'f48-grass-margin-c': { blade: '#869455', texture: MEADOW_GRASS_URI, shape: { ...MEADOW, extent: GRASS_STRIP, minShare: 0.5 }, rungs: { '': 18, '.lod0_hq': 28 } },
+  'f18-grass-tuft-clump': { blade: '#869455', texture: MEADOW_GRASS_URI, shape: { ...MEADOW, radius: 0.18, minShare: 0.6 }, rungs: { '': 4, '.lod0_hq': 6 } },
+};
+const MIXED_OUT = path.join(ROOT, 'public', 'assets', 'flora', 'mixed-reeds');
+
 const TIER_OF = (id) => path.join(ROOT, 'public', 'assets', 'scenery', `tier-${id[0]}`);
 
 /** A CAD model's height (m), and the primitives lying wholly below `belowMm` (the f03 mat), as plain geometry. */
@@ -349,7 +412,7 @@ const srgbToLinear = (hex) =>
   });
 
 const buildReedRung = async (id, cad, reed, count) => {
-  const { blades, plumes } = reedClump({ ...reed.shape, height: cad.height, count }, seedOf(id) + count);
+  const { blades, plumes } = reedClump({ ...reed.shape, height: cad.height * (reed.heightShare ?? 1), count }, seedOf(id) + count);
   const doc = new Document();
   const buffer = doc.createBuffer();
   const mesh = doc.createMesh(id);
@@ -390,6 +453,8 @@ const buildReedRung = async (id, cad, reed, count) => {
         .setIndices(accessor('SCALAR', geom.indices))
         .setMaterial(mat),
     );
+    // Dark at the foot, light at the tips (`mound`), as the trees' `crownAo`.
+    if (geom.ao) mesh.listPrimitives().at(-1).setAttribute('_AO', accessor('SCALAR', geom.ao).setNormalized(true));
   }
   doc.createScene().addChild(doc.createNode(id).setMesh(mesh));
   await doc.transform(weld(), quantize({ pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder }));
@@ -400,6 +465,35 @@ const buildReedRung = async (id, cad, reed, count) => {
   json.textures = [{ sampler: 0, source: 0 }];
   for (const m of json.materials) if (m.extras?.card) m.pbrMetallicRoughness.baseColorTexture = { index: 0 };
   return { bytes: withJson(glb, json), cards: blades.length + plumes.length };
+};
+
+/** `mixed-reeds` — the two plant textures, the {@link MIXED_REEDS} models and their id list. */
+const buildMixedReeds = async (prefixes) => {
+  fs.mkdirSync(MIXED_OUT, { recursive: true });
+  for (const [uri, image] of [[REED_STAND_URI, paintReedStand()], [MEADOW_GRASS_URI, paintMeadowGrass()]]) {
+    await sharp(Buffer.from(image.data), { raw: { width: image.width, height: image.height, channels: 4 } })
+      .png({ compressionLevel: 9, palette: false })
+      .toFile(path.join(MIXED_OUT, uri));
+  }
+  for (const [id, reed] of Object.entries(MIXED_REEDS)) {
+    if (prefixes.length > 0 && !prefixes.some((p) => id.startsWith(p))) continue;
+    const cad = await readCadGround(id, reed.keepBelowMm);
+    for (const [suffix, count] of Object.entries(reed.rungs)) {
+      if (suffix && !fs.existsSync(path.join(TIER_OF(id), `${id}${suffix}.glb`))) continue;
+      const out = await buildReedRung(id, cad, reed, count);
+      fs.writeFileSync(path.join(MIXED_OUT, `${id}${suffix}.glb`), out.bytes);
+    }
+  }
+  fs.writeFileSync(
+    path.join(ROOT, 'src', 'lib', 'scenery', 'mixedReedIds.ts'),
+    `// Generated by scripts/build-tree-cards.mjs — do not edit.
+/** \`mixed-reeds\` — the reeds and grasses on whole-plant cards under \`public/assets/flora/mixed-reeds/\`. */
+export const MIXED_REED_IDS: ReadonlySet<string> = new Set<string>([
+${Object.keys(MIXED_REEDS).map((id) => `  '${id}',`).sort().join('\n')}
+]);
+`,
+  );
+  console.log(`${Object.keys(MIXED_REEDS).length} mixed reeds → ${path.relative(ROOT, MIXED_OUT)}`);
 };
 
 const main = async () => {
@@ -447,8 +541,10 @@ const main = async () => {
     console.log(`atlas  ${path.relative(ROOT, PHOTO_ATLAS)}  coverage per leaf tile ${photoCoverage}`);
   }
 
+  await buildMixedReeds(prefixes);
   const built = [];
-  for (const [base, habit] of Object.entries(SPECIES)) {
+  for (const [base, plain] of Object.entries(SPECIES)) {
+    const habit = { ...plain, skirt: FULL_CROWNS[base] ?? 0, lobes: LOBES[base] ?? 0 };
     for (const id of [base, `${base}-autumn`]) {
       if (!fs.existsSync(path.join(TIER_E, `${id}.glb`))) continue;
       if (prefixes.length > 0 && !prefixes.some((p) => id.startsWith(p))) {

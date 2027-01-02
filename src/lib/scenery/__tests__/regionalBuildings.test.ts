@@ -66,6 +66,25 @@ describe('regionalLookFor', () => {
     }
   });
 
+  it('paints no wall darker than real masonry: ACES\'s toe crushed a 0.11-luminance brick to black in shade', () => {
+    const lum = (hex: string) => {
+      const n = Number.parseInt(hex.slice(1), 16);
+      const c = [16, 8, 0].map((s) => ((n >> s) & 255) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    };
+    for (const climate of TREE_CLIMATES) {
+      for (const wall of buildingStyleFor(climate)?.walls ?? []) expect(lum(wall.colour), `${climate} ${wall.colour}`).toBeGreaterThanOrEqual(0.12);
+    }
+  });
+
+  it('never builds a seven-storey block in timber: a tall one takes the apartments\' finishes', () => {
+    const tall = Array.from({ length: 400 }, (_, id) => regionalLookFor({ style: buildingStyleFor('na-east'), profile: 'residential', id, pitched: false, tall: true }));
+    expect(tall.some((l) => l.facade === 'timber')).toBe(false);
+    expect(tall.every((l) => l.facade === 'brick')).toBe(true);
+    const low = Array.from({ length: 400 }, (_, id) => regionalLookFor({ style: buildingStyleFor('na-east'), profile: 'residential', id, pitched: true }));
+    expect(low.some((l) => l.facade === 'timber')).toBe(true);
+  });
+
   it('builds the Thames in brick and the Mediterranean in render, by the weights', () => {
     const share = (ls: ReturnType<typeof looks>, f: string) => ls.filter((l) => l.facade === f).length / ls.length;
     expect(share(looks('oceanic'), 'brick')).toBeCloseTo(9 / 13, 1);

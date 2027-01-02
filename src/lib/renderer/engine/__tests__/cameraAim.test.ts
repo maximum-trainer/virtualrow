@@ -19,7 +19,9 @@ describe('readCameraAim', () => {
     expect(readCameraAim(host(undefined))).toBeNull();
     expect(readCameraAim(host({ at: [0, 0], distanceM: 1, eyeY: 1 }))).toBeNull();
     expect(readCameraAim(host({ at: [0, Number.NaN, 0], distanceM: 1, eyeY: 1 }))).toBeNull();
-    expect(readCameraAim(host({ at: [0, 0, 0], distanceM: -5, eyeY: 1 }))).toBeNull();
+    expect(readCameraAim(host({ at: [0, 0, 0], distanceM: 0, eyeY: 1 }))).toBeNull();
+    // A negative distance: the far side of the model (its street front).
+    expect(readCameraAim(host({ at: [0, 0, 0], distanceM: -5, eyeY: 1 }))).toEqual({ at: [0, 0, 0], distanceM: -5, eyeY: 1 });
     expect(readCameraAim(undefined)).toBeNull();
   });
 });
@@ -53,6 +55,30 @@ describe('aimCamera', () => {
         },
       ),
     );
+    // A negative distance stands as far on the other side.
+    const r = rig();
+    aimCamera(r, vec3(1000, 0, 0), undefined, host({ at: [0, 10, 0], distanceM: -60, eyeY: 3 }));
+    expect([r.position[0], r.position[2]]).toEqual([-60, 0]);
+  });
+
+  it('turns the eye round the model by `turnDeg`, keeping its distance, to face a front away from the water', () => {
+    // The boat due +x of the model: no turn stands the eye at +x, a quarter turn at +z, a half at -x.
+    const at = (turnDeg?: number) => {
+      const r = rig();
+      aimCamera(r, vec3(100, 0, 0), undefined, host({ at: [0, 5, 0], distanceM: 20, eyeY: 3, ...(turnDeg === undefined ? {} : { turnDeg }) }));
+      return [...r.position].map((v) => Math.round(v * 1000) / 1000 + 0);
+    };
+    expect(at()).toEqual([20, 3, 0]);
+    expect(at(90)).toEqual([0, 3, 20]);
+    expect(at(180)).toEqual([-20, 3, 0]);
+    expect(readCameraAim(host({ at: [0, 0, 0], distanceM: 5, eyeY: 1, turnDeg: Number.NaN }))).toBeNull();
+  });
+
+  it('stands the eye on the side `from` names in place of the boat\'s, to face a model\'s front', () => {
+    const r = rig();
+    aimCamera(r, vec3(100, 0, 0), undefined, host({ at: [0, 5, 0], distanceM: 20, eyeY: 3, from: [0, -1] }));
+    expect([...r.position].map((v) => Math.round(v * 1000) / 1000 + 0)).toEqual([0, 3, -20]);
+    expect(readCameraAim(host({ at: [0, 0, 0], distanceM: 5, eyeY: 1, from: [Number.NaN, 0] }))).toBeNull();
   });
 });
 

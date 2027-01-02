@@ -156,8 +156,17 @@ export const isLeafColour = ([r, g, b]: Rgb): boolean => g > r * 1.05 && g > b *
 export const CROWN_LUMINANCE = 0.2;
 
 /** FR5 — the crown colour: the species' authored hue at {@link CROWN_LUMINANCE}. */
-export const crownColour = (authored: Rgb): [number, number, number] => {
-  const k = CROWN_LUMINANCE / Math.max(lum(authored), 1e-4);
+/**
+ * `species-tone` — the brightness a species' crown is brought to: every crown
+ * at {@link CROWN_LUMINANCE} made an oak, a birch and a spruce one green. The
+ * kit's own colours say which is darker; the spread is eased and kept inside
+ * the per-tree jitter's range, so a tree still differs from its neighbour.
+ */
+export const speciesLuminance = (authored: Rgb): number =>
+  Math.min(0.245, Math.max(0.145, CROWN_LUMINANCE * (Math.max(lum(authored), 1e-4) / 0.45) ** 0.6));
+
+export const crownColour = (authored: Rgb, luminance = CROWN_LUMINANCE): [number, number, number] => {
+  const k = luminance / Math.max(lum(authored), 1e-4);
   return [authored[0] * k, authored[1] * k, authored[2] * k];
 };
 

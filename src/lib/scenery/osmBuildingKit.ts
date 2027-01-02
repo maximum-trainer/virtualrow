@@ -116,6 +116,36 @@ export const osmBuildingKitKey = (
 };
 
 /**
+ * `regional-architecture` — the campus, civic and public buildings the
+ * residential fold (`osmBuildingProfileFor`) took for homes: on Boston's
+ * Charles one footprint in eleven is a university, dormitory or school, and
+ * under 18 m each drew a pastel clapboard home with a porch or a two-decker's
+ * stacked porches. A boathouse went the same way. Read from OSM
+ * `building=*` (the only tag a footprint carries).
+ */
+export const INSTITUTION_TAGS: ReadonlySet<string> = new Set([
+  'university', 'college', 'dormitory', 'school', 'kindergarten', 'hospital',
+  'civic', 'public', 'government', 'townhall', 'library', 'museum', 'boathouse',
+]);
+
+/** What an institution tag draws: a boathouse, another institution, or null for every other tag. */
+export const institutionKind = (tag: string | undefined): 'institution' | 'boathouse' | null => {
+  const raw = tag?.toLowerCase().trim() ?? '';
+  if (!INSTITUTION_TAGS.has(raw)) return null;
+  return raw === 'boathouse' ? 'boathouse' : 'institution';
+};
+
+/**
+ * `regional-architecture` — an institution's kit entry: the commercial block
+ * of its band (the four-storey one below 18 m, the eight-storey one above),
+ * whose masonry siblings stand for a college range, a school or a hospital.
+ */
+export const institutionKitKey = (heightM: number): OsmBuildingKitKey => {
+  const sizeBand: BuildingSizeBand = buildingSizeBandFor(heightM) === 'large' ? 'large' : 'medium';
+  return { profile: 'commercial', sizeBand, assetId: assetIdFor('commercial', sizeBand) };
+};
+
+/**
  * Every kit id the follow-up GLB-authoring PR will create. Enumerated here
  * (rather than computed at use-time) so a missing entry is a build-time
  * failure the kit-catalogue test can read.

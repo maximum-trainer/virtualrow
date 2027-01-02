@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   RELIEF_BUDGET,
   RELIEF_MODELS,
+  RELIEF_BUILDING_CLEAR_M,
   RELIEF_WATER_CLEAR_M,
+  landformSurfaceAt,
   heightAt,
   horizonProfile,
   planHorizonRelief,
@@ -235,6 +237,20 @@ describe('planHorizonRelief (#763)', () => {
   const valley = grid((x) => Math.min(600, Math.max(0, (Math.abs(x) - 300) * 0.4)));
   const minToCourse = (p: Parameters<typeof reliefFootprint>[0]) =>
     Math.min(...reliefFootprint(p).map(([x, z]) => (z >= -2000 && z <= 2000 ? Math.abs(x) : Math.hypot(x, Math.abs(z) - 2000))));
+
+  // `relief-clears-buildings`: on Prague (rownative 14) a meadow dome stood
+  // over a riverside terrace, only its roof ridge showing (reports/gfx/tu3).
+  // Hills are checked against the water, never against what is built there.
+  it('keeps a landform off the buildings, with relief-clears-buildings', () => {
+    const houses: ScenePoint[] = [];
+    for (let z = -1500; z <= 1500; z += 50) houses.push([1000, z], [1040, z + 20]);
+    const covered = (placements: Parameters<typeof landformSurfaceAt>[0]) =>
+      houses.filter(([x, z]) => landformSurfaceAt(placements, x, z) > RELIEF_BUILDING_CLEAR_M).length;
+    const before = planHorizonRelief({ grid: grid(ridge), course: COURSE, tier: 'medium' })!;
+    expect(covered(before.placements)).toBeGreaterThan(0);
+    const after = planHorizonRelief({ grid: grid(ridge), course: COURSE, tier: 'medium', buildings: houses })!;
+    expect(covered(after.placements)).toBe(0);
+  });
 
   it('keeps every landform on the land side when the course has one (#886 FR1, D1 a)', () => {
     const both = planHorizonRelief({ grid: valley, course: COURSE, tier: 'medium' })!;

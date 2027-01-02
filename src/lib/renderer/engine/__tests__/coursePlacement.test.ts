@@ -390,6 +390,22 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('lake-clear: a roof plant goes with its building (anchorAt), though it stands dry itself', () => {
+    const drawnLake = (x: number) => x < -1000;
+    const r = SCENERY_FOOTPRINTS['d-osm-commercial-medium']!.radius;
+    // The building's front reaches the lake; its plant sits on the dry back of the roof.
+    const at: [number, number, number] = [-1000 + r / 2, -50, r];
+    // The engine's own instance type (rideSceneTypes) carries the anchor.
+    const glbs: NonNullable<SceneryRoute['sceneryGlbs']> = [
+      { id: 'd-osm-commercial-medium', instances: [{ position: [at[0], 0, at[1]], rotationY: 0, scale: 0.001 }] },
+      { id: 'd-osm-roof-plant-a', instances: [{ position: [at[0] + r * 0.8, 12, at[1]], rotationY: 0, scale: 0.001, anchorAt: at }] },
+    ];
+    const cleared = placeCourse(input({ drawnLake, opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' } }));
+    expect(cleared.sceneryInstanceMats.get('d-osm-commercial-medium') ?? []).toHaveLength(0);
+    expect(cleared.sceneryInstanceMats.get('d-osm-roof-plant-a') ?? []).toHaveLength(0);
+    releaseTelemetry();
+  });
+
   it('bank-ashore: moves a bank item standing in the drawn water out onto land; off, it is dropped', () => {
     // The measured shore says 30 m; the water drawn reaches 80 m either side.
     const drawn = { contains: (x: number) => Math.abs(x) < 80 };
@@ -428,6 +444,25 @@ describe('placeCourse', () => {
     const [c] = clad.sceneryInstancesFor('d-gb-01-terrace-brick') as unknown as { paint: readonly number[] }[];
     expect(Math.floor(c!.paint[3]! / 32)).toBeGreaterThan(0);
     releaseTelemetry();
+  });
+
+  it('tints each regional town building its own way with bank-mix, never a church', () => {
+    const at = (x: number) => ({ position: [x, 0, -50] as [number, number, number], rotationY: 0, scale: 1 });
+    const glbs = [
+      { id: 'd-gb-07-small-shop', instances: [at(10), at(60), at(110), at(160)] },
+      { id: 'd-gb-02-church-square-tower', instances: [at(210)] },
+    ];
+    const tints = (bankMix: boolean, id: string) => {
+      const course = placeCourse(input({ opts: { route: sceneryRoute({ sceneryGlbs: glbs }), routeId: 'test-route' }, kitTextured: true, bankMix }));
+      const list = (course.sceneryInstancesFor(id) as unknown as { tint?: readonly number[] }[]).map((i) => i.tint);
+      releaseTelemetry();
+      return list;
+    };
+    expect(tints(false, 'd-gb-07-small-shop').every((t) => t === undefined)).toBe(true);
+    const shops = tints(true, 'd-gb-07-small-shop');
+    expect(shops.every((t) => t !== undefined && t[3]! < 0)).toBe(true);
+    expect(new Set(shops.map((t) => t!.slice(0, 3).join())).size).toBeGreaterThan(1);
+    expect(tints(true, 'd-gb-02-church-square-tower').every((t) => t === undefined)).toBe(true);
   });
 
   it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
@@ -578,3 +613,4 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 });
+

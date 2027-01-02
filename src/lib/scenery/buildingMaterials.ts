@@ -228,6 +228,7 @@ export const KIT_MODEL_MATERIAL: Readonly<Record<string, KitMaterialLook>> = {
   'd-us-03-collegiate-dome': { facade: 'brick', roof: 'slate' },
   'd-us-04-collegiate-tower': { facade: 'brick', roof: 'slate' },
   'd-us-07-mid-rise-office': { facade: 'glass-office', roof: 'flat-membrane' },
+  'g01-skyscraper-tower': { facade: 'glass-office', roof: null },
   'g06-dam-gravity-concrete': { facade: 'concrete', roof: null },
   'g07-lighthouse-harbour': { facade: 'render', roof: null },
   'g09-power-station-stack': { facade: 'brick', roof: null },
@@ -248,8 +249,25 @@ export const kitModelMaterial = (id: string, kitTextured: boolean): KitMaterialL
 export const packKitMaterial = (look: KitMaterialLook): number =>
   1 + MATERIAL_ATLAS_TILE[look.facade] + 32 * (look.roof ? 1 + MATERIAL_ATLAS_TILE[look.roof] : 0);
 
+/**
+ * `industrial-cladding` — added to an industrial building's material code, so
+ * the shader draws a works' bays, ribbed cladding, clerestory and roller
+ * doors on its walls only. Above every atlas code (at most 16 + 32 × 17).
+ */
+export const KIT_INDUSTRIAL_BIT = 1024;
+
+/**
+ * `ground-shops` — on the material code of a building that may keep shops on
+ * its ground floor (commercial, apartments, larger residential); the shader
+ * opens them in about half. Above the atlas codes, the industrial bit and
+ * `terrace-units`' packing (at most 2^22 - 1), exact in an f32.
+ */
+export const KIT_SHOPS_BIT = 4194304;
+
 /** The shader's unpacking of {@link packKitMaterial}, and the atlas lookup. */
 export const KIT_MATERIAL_WGSL = /* wgsl */ `
+const KIT_INDUSTRIAL_BIT: u32 = ${KIT_INDUSTRIAL_BIT}u;
+const KIT_SHOPS_BIT: u32 = ${KIT_SHOPS_BIT}u;
 const KIT_MATERIAL_TILE_M: f32 = ${BUILDING_MATERIAL_TILE_M.toFixed(3)};
 const KIT_MATERIAL_GRID: f32 = ${MATERIAL_ATLAS_GRID.toFixed(1)};
 // Detail averages BUILDING_DETAIL_MEAN: dividing by it keeps the kit colour's brightness.

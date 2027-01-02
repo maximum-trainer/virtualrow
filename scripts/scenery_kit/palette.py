@@ -369,6 +369,9 @@ OSM_CH_WALL = "#C8BFA8"; OSM_CH_ROOF = "#3E4A52"; OSM_CH_SPIRE = "#4A5A52"
 
 OSM_CH_CROSS = "#D8CFA8"
 
+# `roof-gardens`: the terrace shrubs, the one leaf in the generic blocks.
+OSM_PLANT = "#4E6B34"
+
 _GLASS = {GLAZE.upper(), GLAZE_MOD.upper(), OSM_COM_GLAZE.upper()}
 
 WOOD_TRUNK_BROAD = "#5A4A3A"; WOOD_TRUNK_CONIFER = "#4A423A"

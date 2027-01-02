@@ -77,6 +77,12 @@ export const DEFAULT_SHAPE = {
   cards: 1100,
   /** Leading shoot continues the trunk through the crown (birch, poplar). */
   excurrent: false,
+  /**
+   * The share of the leaf cards hung round the crown's lower
+   * three fifths ({@link growSkirt}). 0 leaves the crown the limbs' own, all
+   * near the top: right for a stone pine, a lollipop for an oak.
+   */
+  skirt: 0,
   /** The leaf-atlas tiles this species' cards use (`LEAF_TILES`). */
   tiles: [0, 1, 2, 3],
 };
@@ -154,7 +160,9 @@ export const growSkeleton = (shape, seed) => {
   let prevR = s.trunkRadius;
   for (let i = 1; i <= 3; i += 1) {
     const t = i / 3;
-    const p = add(scale(trunkTop, t), [(r() - 0.5) * 0.15, 0, (r() - 0.5) * 0.15]);
+    const kink = [(r() - 0.5) * 0.15, 0, (r() - 0.5) * 0.15];
+    // The last piece ends where the limbs start.
+    const p = i === 3 ? trunkTop : add(scale(trunkTop, t), kink);
     const rad = s.trunkRadius + (trunkTopRadius - s.trunkRadius) * t;
     segments.push({ a: prev, b: p, ra: prevR, rb: rad, generation: 0 });
     prev = p;
@@ -180,6 +188,11 @@ export const growSkeleton = (shape, seed) => {
     }
     // Leaves also cluster along the outer generations, not only at the tips.
     if (generation >= s.depth - 1) tips.push({ p: add(from, scale(d, length * 0.5)), dir: d, generation });
+    // A branch longer than the crown is wide is a leader: leaves all the way
+    // up, or a poplar's top two stand out of it as bare poles.
+    if (generation > 1 && length > s.crownRadius) {
+      for (const share of [0.25, 0.75, 0.88, 1]) tips.push({ p: add(from, scale(d, length * share)), dir: d, generation });
+    }
     const roll = r() * Math.PI * 2;
     const side = perpendicular(d);
     for (let k = 0; k < s.fork; k += 1) {
@@ -202,6 +215,8 @@ export const growSkeleton = (shape, seed) => {
     const startY = trunkTop[1] + (s.excurrent ? (i / s.limbs) * crownHeight * 0.55 : r() * crownHeight * 0.08);
     // Up the leader (excurrent), or round the trunk top: never off the stem.
     const start = [trunkTop[0], startY, trunkTop[2]];
+    // A limb above the trunk's top stands on a piece of stem, not on air.
+    if (!s.excurrent && startY > trunkTop[1]) segments.push({ a: trunkTop, b: start, ra: trunkTopRadius, rb: trunkTopRadius * 0.8, generation: 0 });
     const taper = s.excurrent ? 1 - 0.6 * ((startY - trunkTop[1]) / Math.max(crownHeight, 1e-3)) : 1;
     grow(start, dir, limbLength * taper * (0.8 + r() * 0.4), trunkTopRadius * (s.excurrent ? 0.4 : 0.62), 1);
   }
@@ -212,11 +227,51 @@ export const growSkeleton = (shape, seed) => {
   return { segments, tips, envelope: env };
 };
 
+/** The skirt's twigs, and how much of the crown's height they dress. */
+const SKIRT_TWIGS = 64;
+const SKIRT_TOP = 0.62;
+
+/**
+ * The low branches the limbs' upward growth never makes:
+ * twigs out to the lower part of the envelope's skin, spread evenly over its
+ * area, each off the nearest limb no higher than a metre above it, so none
+ * hangs in the air. `{ segments, tips }`; deterministic by `seed`.
+ */
+export const growSkirt = (skeleton, seed) => {
+  const r = rng(seed ^ 0x5bd1e995);
+  const { centre, radii } = skeleton.envelope;
+  const bottom = centre[1] - radii[1];
+  const nodes = skeleton.segments.filter((s) => s.generation <= 3).flatMap((s) => [s.a, s.b].map((p) => ({ p, radius: s.rb })))
+    .filter((n) => n.p[1] >= bottom - 0.5);
+  if (nodes.length === 0) return { segments: [], tips: [] };
+  const segments = [];
+  const tips = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < SKIRT_TWIGS; i += 1) {
+    // Even in height is even in area on a sphere; the lowest twelfth stays open.
+    const f = 0.08 + ((i + r() * 0.8) / SKIRT_TWIGS) * (SKIRT_TOP - 0.08);
+    const up = f * 2 - 1;
+    const round = Math.sqrt(1 - up * up) * (0.72 + r() * 0.22);
+    const at = i * golden + r() * 0.5;
+    const end = [centre[0] + Math.cos(at) * round * radii[0], centre[1] + up * radii[1], centre[2] + Math.sin(at) * round * radii[2]];
+    let from = nodes[0];
+    let best = Infinity;
+    for (const n of nodes) {
+      const d = len(sub(n.p, end)) + Math.max(0, n.p[1] - end[1] - 1) * 0.5;
+      if (d < best) { best = d; from = n; }
+    }
+    const dir = norm(sub(end, from.p));
+    segments.push({ a: from.p, b: end, ra: Math.min(from.radius, 0.05), rb: 0.012, generation: 3 });
+    tips.push({ p: end, dir, generation: 4 }, { p: add(from.p, scale(sub(end, from.p), 0.6)), dir, generation: 4 });
+  }
+  return { segments, tips };
+};
+
 /**
  * Leaf-cluster cards around the tips: `{ centre, size, normal, right, up, tile, flip }`.
  * `normal` is the crown normal at the card (out of the envelope centre).
  */
-export const placeCards = (skeleton, shape, seed, budget = (shape.cards ?? DEFAULT_SHAPE.cards)) => {
+export const placeCards = (skeleton, shape, seed, budget = (shape.cards ?? DEFAULT_SHAPE.cards), sizeBudget = budget) => {
   const s = { ...DEFAULT_SHAPE, ...shape };
   const r = rng(seed ^ 0x9e3779b9);
   const env = skeleton.envelope;
@@ -224,7 +279,7 @@ export const placeCards = (skeleton, shape, seed, budget = (shape.cards ?? DEFAU
   if (tips.length === 0 || budget <= 0) return [];
   // Card size grows as the budget falls, so a light rung keeps its volume.
   const crownVolume = (4 / 3) * Math.PI * env.radii[0] * env.radii[1] * env.radii[2];
-  const natural = Math.cbrt(crownVolume / budget) * s.cardEdge;
+  const natural = Math.cbrt(crownVolume / sizeBudget) * s.cardEdge;
   // `far-cards` — a light rung's cards may not outgrow a narrow crown: a
   // poplar's column read as a round tree (`maxCardOfRadius`, optional). Where
   // the cap bites, more cards (up to 4× the budget) keep the crown filled.
@@ -233,33 +288,82 @@ export const placeCards = (skeleton, shape, seed, budget = (shape.cards ?? DEFAU
   if (size < natural) budget = Math.min(budget * 4, Math.ceil(crownVolume / (size / s.cardEdge) ** 3));
   const perTip = Math.max(1, Math.round(budget / tips.length));
   const cards = [];
-  for (const tip of tips) {
-    for (let k = 0; k < perTip && cards.length < budget * 1.05; k += 1) {
-      const jitter = [(r() - 0.5) * size, (r() - 0.5) * size * 0.8, (r() - 0.5) * size];
-      const centre = add(tip.p, jitter);
-      const rel = sub(centre, env.centre);
-      const normal = norm([rel[0] / env.radii[0], (rel[1] / env.radii[1]) * 0.8 + 0.25, rel[2] / env.radii[2]]);
-      // The quad faces a random way around its twig, tipped towards the light.
-      const facing = norm(add(rotate(perpendicular(tip.dir), tip.dir, r() * Math.PI * 2), [0, 0.6, 0]));
-      const right = norm(cross(facing, Math.abs(facing[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]));
-      const up = norm(cross(right, facing));
-      const spin = r() * Math.PI * 2;
-      cards.push({
-        centre,
-        size: size * (0.75 + r() * 0.5),
-        normal,
-        right: rotate(right, facing, spin),
-        up: rotate(up, facing, spin),
-        tile: s.tiles[Math.floor(r() * s.tiles.length)],
-        flip: r() < 0.5,
-      });
-    }
+  // Spread over every twig: taken in order, the budget ran out before the
+  // last limb, and a poplar's or a birch's leader stood out of its crown bare.
+  const count = Math.min(Math.ceil(budget * 1.05), perTip * tips.length);
+  for (let i = 0; i < count; i += 1) {
+    const tip = tips[Math.floor((i * tips.length) / count)];
+    const jitter = [(r() - 0.5) * size, (r() - 0.5) * size * 0.8, (r() - 0.5) * size];
+    const centre = add(tip.p, jitter);
+    const rel = sub(centre, env.centre);
+    const normal = norm([rel[0] / env.radii[0], (rel[1] / env.radii[1]) * 0.8 + 0.25, rel[2] / env.radii[2]]);
+    // The quad faces a random way around its twig, tipped towards the light.
+    const facing = norm(add(rotate(perpendicular(tip.dir), tip.dir, r() * Math.PI * 2), [0, 0.6, 0]));
+    const right = norm(cross(facing, Math.abs(facing[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]));
+    const up = norm(cross(right, facing));
+    const spin = r() * Math.PI * 2;
+    cards.push({
+      centre,
+      size: size * (0.75 + r() * 0.5),
+      normal,
+      right: rotate(right, facing, spin),
+      up: rotate(up, facing, spin),
+      tile: s.tiles[Math.floor(r() * s.tiles.length)],
+      flip: r() < 0.5,
+    });
   }
   return cards;
 };
 
+/** At most `n` of the tips, taken evenly along the list, so a light rung dresses the whole crown and not its first limbs. */
+const spreadTips = (tips, n) =>
+  tips.length <= n || n <= 0 ? tips : Array.from({ length: n }, (_, i) => tips[Math.floor(((i + 0.5) * tips.length) / n)]);
+
 /** A unit circle's `sides` points, for tube rings. */
 const ring = (sides) => Array.from({ length: sides }, (_, i) => (i / sides) * Math.PI * 2);
+
+/** How far a limb bows off its straight line, as a share of its length. */
+const LIMB_BOW = 0.09;
+/** A trunk's foot is this much wider than the trunk, over the flare's height in trunk radii. */
+const ROOT_FLARE = 1.55;
+const FLARE_RADII = 2.6;
+
+/**
+ * The skeleton's wood as it is seen up close: a limb leaves the trunk low and
+ * turns up toward the light in four pieces, where a straight pole stood; the
+ * trunk widens into the ground over a short flare. Every piece starts where
+ * the last one ended, and a limb still ends where its children start.
+ */
+export const shapeWood = (segments) =>
+  segments.flatMap((g) => {
+    const d = sub(g.b, g.a);
+    const length = len(d);
+    if (g.generation === 0 && g.a[1] === 0) {
+      const up = Math.min(0.5, (g.ra * FLARE_RADII) / Math.max(length, 1e-6));
+      const at = (t) => add(g.a, scale(d, t));
+      const radius = (t) => g.ra + (g.rb - g.ra) * t;
+      return [
+        { ...g, b: at(up * 0.35), ra: g.ra * ROOT_FLARE, rb: radius(up * 0.35) * 1.16 },
+        { ...g, a: at(up * 0.35), b: at(up), ra: radius(up * 0.35) * 1.16, rb: radius(up) },
+        { ...g, a: at(up), ra: radius(up) },
+      ];
+    }
+    const level = length > 0 ? Math.hypot(d[0], d[2]) / length : 0;
+    if (g.generation < 1 || g.generation > 2 || length < 1.2 || level < 0.15) return [g];
+    // Below the straight line: out first, then up. A steep limb bows less.
+    const pieces = 4;
+    const point = (t) => {
+      const p = add(g.a, scale(d, t));
+      return [p[0], p[1] - Math.sin(Math.PI * t) * LIMB_BOW * length * level, p[2]];
+    };
+    return Array.from({ length: pieces }, (_, i) => ({
+      ...g,
+      a: i === 0 ? g.a : point(i / pieces),
+      b: i === pieces - 1 ? g.b : point((i + 1) / pieces),
+      ra: g.ra + (g.rb - g.ra) * (i / pieces),
+      rb: g.ra + (g.rb - g.ra) * ((i + 1) / pieces),
+    }));
+  });
 
 /**
  * Bark tubes for the skeleton's segments, thinnest skipped (`minRadius`), the
@@ -391,11 +495,97 @@ const shift = (skeleton, offset) => ({
  * on the shape and seed, so every rung of a tree has the same branches.
  * Returns `{ segments, cards }`.
  */
+/**
+ * Lobes: a broadleaf's crown bulges over each big limb and falls in between
+ * them, where the twigs' even spread filled one smooth ball. A point in a
+ * hollow is pulled toward the crown's middle by up to `lobes` of its way, by a
+ * smooth seeded noise of its direction, never out, so the footprint holds;
+ * about half the crown keeps its full reach. Branches and leaves take the same
+ * pull, so no twig is left standing bare. It fades to nothing at the crown's
+ * foot, which leaves the trunk alone.
+ */
+export const lobePull = (envelope, lobes, seed) => {
+  if (!(lobes > 0)) return (p) => p;
+  const r = rng(seed ^ 0x6d2b79f5);
+  const waves = Array.from({ length: 5 }, () => {
+    const a = r() * Math.PI * 2;
+    const y = r() * 2 - 1;
+    const k = 3 + r() * 3;
+    const h = Math.sqrt(1 - y * y);
+    return { d: [Math.cos(a) * h * k, y * k, Math.sin(a) * h * k], p: r() * Math.PI * 2 };
+  });
+  const foot = envelope.centre[1] - envelope.radii[1];
+  return (p) => {
+    const rel = sub(p, envelope.centre);
+    const scaled = rel.map((v, i) => v / envelope.radii[i]);
+    if (len(scaled) < 1e-6) return p;
+    const dir = norm(scaled);
+    const n = waves.reduce((t, w) => t + Math.sin(dir[0] * w.d[0] + dir[1] * w.d[1] + dir[2] * w.d[2] + w.p), 0) / waves.length;
+    const rise = Math.min(1, Math.max(0, (p[1] - foot) / (envelope.radii[1] * 0.6)));
+    const hollow = Math.min(1, Math.max(0, -n * 2)) * rise * rise * (3 - 2 * rise);
+    return hollow === 0 ? p : add(envelope.centre, rel.map((v) => v * (1 - lobes * hollow)));
+  };
+};
+
+/** How near its next cluster a leaf cluster must be, in its own sizes. */
+const LOOSE_CARD = 0.62;
+
+/**
+ * No leaf cluster on its own in the sky: a light rung has few, large cards,
+ * and one on a lone twig hung over the crown with daylight all round it. A
+ * card without two neighbours within {@link LOOSE_CARD} of its size moves
+ * toward the crown's middle until it has them (one is not enough: the leaves
+ * painted on two cards can miss each other). Deterministic.
+ */
+export const gatherLooseCards = (cards, envelope) => {
+  const out = cards.map((c) => ({ ...c }));
+  const secondNearest = (i) => {
+    let first = Infinity;
+    let second = Infinity;
+    for (let k = 0; k < out.length; k += 1) {
+      if (k === i) continue;
+      const d = len(sub(out[k].centre, out[i].centre));
+      if (d < first) [first, second] = [d, first];
+      else if (d < second) second = d;
+    }
+    return second;
+  };
+  for (let i = 0; i < out.length; i += 1) {
+    for (let step = 0; step < 12 && secondNearest(i) > out[i].size * LOOSE_CARD; step += 1) {
+      out[i].centre = add(out[i].centre, scale(sub(envelope.centre, out[i].centre), 0.08));
+    }
+  }
+  return out;
+};
+
+/** {@link growCrown} with its lobes (`lobes`, 0 for a smooth crown). */
 export const growTree = (shape, seed, budget) => {
+  const tree = growCrown(shape, seed, budget);
+  const pull = lobePull(tree.envelope, shape.lobes ?? 0, seed);
+  return {
+    ...tree,
+    segments: tree.segments.map((g) => ({ ...g, a: pull(g.a), b: pull(g.b) })),
+    cards: gatherLooseCards(tree.cards.map((c) => ({ ...c, centre: pull(c.centre) })), tree.envelope),
+  };
+};
+
+const growCrown = (shape, seed, budget) => {
   const s = { ...DEFAULT_SHAPE, ...shape };
   const stems = Math.max(1, s.stems ?? 1);
   if (stems === 1) {
     const skeleton = growSkeleton(s, seed);
+    if (s.skirt > 0) {
+      const skirt = growSkirt(skeleton, seed);
+      const total = budget ?? s.cards;
+      // Cards keep the size the whole budget gives them, so the skirt matches the top.
+      const share = (tips, n, salt) => placeCards({ ...skeleton, tips: spreadTips(tips, n) }, s, seed ^ salt, n, total);
+      const low = Math.round(total * s.skirt);
+      return {
+        segments: [...skeleton.segments, ...skirt.segments],
+        cards: [...share(skeleton.tips, total - low, 0), ...share(skirt.tips, low, 0x2545f491)],
+        envelope: skeleton.envelope,
+      };
+    }
     return { segments: skeleton.segments, cards: placeCards(skeleton, s, seed, budget), envelope: skeleton.envelope };
   }
   const r = rng(seed ^ 0x51ed27);

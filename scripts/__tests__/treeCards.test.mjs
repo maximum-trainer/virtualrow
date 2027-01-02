@@ -15,18 +15,25 @@ import {
   crownEnvelope,
   envelopeDepth,
   growSkeleton,
+  growSkirt,
+  lobePull,
+  gatherLooseCards,
+  shapeWood,
   growTree,
   placeCards,
   rng,
 } from '../tree-cards/treeGen.mjs';
 import { ATLAS_COLUMNS, ATLAS_ROWS, BARK_TILES, LEAF_TILES, REED_PLUME_SHARE, REED_TILE, paintLeafAtlas, tileCoverage } from '../tree-cards/leafAtlas.mjs';
 import { quadMesh, reedClump } from '../tree-cards/reedGen.mjs';
-import { FAR_CARDS_RUNG, REEDS, RUNGS, SPECIES, isColumnar } from '../build-tree-cards.mjs';
+import { MIXED_REED_IDS } from '../../src/lib/scenery/mixedReedIds';
+import { paintMeadowGrass, paintReedStand } from '../tree-cards/standCards.mjs';
+import { FAR_CARDS_RUNG, FULL_CROWNS, MIXED_REEDS, REEDS, RUNGS, SPECIES, isColumnar } from '../build-tree-cards.mjs';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EVERGREEN_KIT_IDS } from '../../src/lib/scenery/vegetationPalette';
 
+const len3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const oak = { height: 18, crownRadius: 8, trunkShare: 0.25, limbs: 6, spread: 0.8 };
 
 describe('treeGen', () => {
@@ -502,5 +509,195 @@ describe('crown AO', () => {
       }
       expect(barkMesh(skeleton).ao).toBeUndefined();
     });
+  });
+});
+
+describe('full crowns', () => {
+  const lime = { height: 18, crownRadius: 7, trunkShare: 0.2, limbs: 6, spread: 0.6, tropism: 0.18 };
+  const lowShare = (tree) => {
+    const foot = tree.envelope.centre[1] - tree.envelope.radii[1];
+    const cut = foot + 2 * tree.envelope.radii[1] * 0.4;
+    const area = (cards) => cards.reduce((n, c) => n + c.size ** 2, 0);
+    return area(tree.cards.filter((c) => c.centre[1] < cut)) / area(tree.cards);
+  };
+
+  it('leafs the lower two fifths of the crown on every rung, for about the same cards', () => {
+    for (const budget of [56, 340, 1100, 2600]) {
+      const plain = growTree(lime, 7, budget);
+      const full = growTree({ ...lime, skirt: 0.48 }, 7, budget);
+      expect(lowShare(plain)).toBeLessThan(0.1);
+      expect(lowShare(full)).toBeGreaterThan(0.18);
+      expect(full.cards.length).toBeLessThanOrEqual(budget * 1.1 + 1);
+    }
+  });
+
+  it('hangs every skirt twig on a branch and keeps it in the crown', () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), (seed) => {
+      const skeleton = growSkeleton(lime, seed);
+      const ends = skeleton.segments.flatMap((s) => [s.a, s.b]);
+      for (const twig of growSkirt(skeleton, seed).segments) {
+        expect(ends).toContain(twig.a);
+        expect(envelopeDepth(skeleton.envelope, twig.b)).toBeLessThanOrEqual(1);
+      }
+    }), { numRuns: 20 });
+  });
+
+  it('every limb gets its leaves, the last one too, however small the budget', () => {
+    const poplar = { height: 24, crownRadius: 3, limbs: 14, spread: 0.3, tropism: 0.5, trunkShare: 0.08, excurrent: true, depth: 3 };
+    for (const budget of [120, 300, 700]) {
+      const tree = growTree(poplar, 3, budget);
+      const top = Math.max(...tree.segments.map((g) => g.b[1]));
+      const highest = Math.max(...tree.cards.map((c) => c.centre[1] + c.size / 2));
+      expect(highest).toBeGreaterThan(top - 1);
+      expect(tree.cards.length).toBeLessThanOrEqual(Math.ceil(budget * 1.05));
+    }
+  });
+
+  it('every branch starts on another, down to the ground', () => {
+    for (const lobes of [0, 0.4]) {
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const { segments } = growTree({ ...lime, skirt: 0.48, lobes }, seed, 1100);
+        for (const g of segments) {
+          if (g.a.every((v) => v === 0)) continue;
+          expect(segments.some((o) => o !== g && (len3(o.b, g.a) < 1e-6 || len3(o.a, g.a) < 1e-6) && (o.b !== g.b))).toBe(true);
+        }
+        const limbs = segments.filter((g) => g.generation === 1);
+        for (const l of limbs) expect(segments.some((o) => o.generation === 0 && len3(o.b, l.a) < 1e-6)).toBe(true);
+      }
+    }
+  });
+
+  it('lobes pull cards in, never out, unevenly, and repeat for a seed', () => {
+    const smooth = growTree({ ...lime, skirt: 0.48 }, 7, 1100);
+    const lobed = growTree({ ...lime, skirt: 0.48, lobes: 0.4 }, 7, 1100);
+    expect(growTree({ ...lime, skirt: 0.48, lobes: 0.4 }, 7, 1100)).toEqual(lobed);
+    expect(lobed.cards.length).toBe(smooth.cards.length);
+    const pull = lobePull(smooth.envelope, 0.4, 7);
+    const shares = smooth.cards.map((c) => envelopeDepth(smooth.envelope, pull(c.centre)) / envelopeDepth(smooth.envelope, c.centre));
+    for (const share of shares) {
+      expect(share).toBeLessThanOrEqual(1 + 1e-9);
+      expect(share).toBeGreaterThanOrEqual(0.6 - 1e-9);
+    }
+    expect(Math.max(...shares) - Math.min(...shares)).toBeGreaterThan(0.15);
+    // The wood goes with the leaves; the trunk's foot stays where it stands.
+    expect(lobed.segments).not.toEqual(smooth.segments);
+    expect(lobed.segments[0]).toEqual(smooth.segments[0]);
+  });
+
+  it('leaves the umbrella trees as they are', () => {
+    for (const id of ['e08-scots-pine', 'e28-mediterranean-stone-pine', 'e32-rain-tree', 'e36-umbrella-thorn']) expect(FULL_CROWNS).not.toHaveProperty(id);
+  });
+});
+
+describe('mixed reeds (standCards)', () => {
+  const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const covered = (img) => Array.from({ length: img.width * img.height }, (_, i) => img.data.slice(i * 4, i * 4 + 4)).filter((p) => p[3] >= 128);
+
+  it.each([['reed stand', paintReedStand], ['meadow grass', paintMeadowGrass]])('%s: deterministic, clear at both sides, about as bright as the leaves, more than one hue', (_name, paint) => {
+    const img = paint(128);
+    expect(paint(128).data).toEqual(img.data);
+    for (let y = 0; y < 64; y += 1) {
+      expect(img.data[(y * 128) * 4 + 3]).toBe(0);
+      expect(img.data[(y * 128 + 127) * 4 + 3]).toBe(0);
+    }
+    const px = covered(img);
+    const mean = px.reduce((n, p) => n + 0.2126 * linear(p[0] / 255) + 0.7152 * linear(p[1] / 255) + 0.0722 * linear(p[2] / 255), 0) / px.length;
+    expect(mean).toBeGreaterThan(0.42);
+    expect(mean).toBeLessThan(0.75);
+    const redder = px.filter((p) => p[0] > p[1]).length / px.length;
+    expect(redder).toBeGreaterThan(0.2);
+    expect(redder).toBeLessThan(0.8);
+  });
+
+  it('keeps the tips and the UVs off the texture edge, where the repeat brings in the dark foot', () => {
+    for (const paint of [paintReedStand, paintMeadowGrass]) {
+      const img = paint(128);
+      for (let i = 0; i < 128 * 7; i += 1) expect(img.data[i * 4 + 3]).toBe(0);
+    }
+    for (const reed of Object.values(MIXED_REEDS)) {
+      const { blades } = reedClump({ ...reed.shape, height: 1, count: 6 }, 1);
+      for (const b of blades) {
+        expect(b.vTop).toBeGreaterThan(0.04);
+        expect(b.vBottom).toBeLessThan(0.96);
+      }
+    }
+  });
+
+  it('has every model and its texture built', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../../public/assets/flora/mixed-reeds');
+    expect(Object.keys(MIXED_REEDS).sort()).toEqual([...MIXED_REED_IDS].sort());
+    for (const [id, reed] of Object.entries(MIXED_REEDS)) {
+      expect(existsSync(join(dir, `${id}.glb`))).toBe(true);
+      expect(existsSync(join(dir, reed.texture))).toBe(true);
+    }
+  });
+});
+
+describe('a mounded reed stand', () => {
+  const extent = { x: [-4, 4], z: [-1.8, 2.2] };
+  const stand = (mound) => reedClump({ height: 2.4, extent, count: 60, minShare: 0.9, plumes: false, fullTexture: true, even: true, mound }, 9).blades;
+  const mean = (list) => list.reduce((t, b) => t + b.top, 0) / list.length;
+
+  it('stands lower at its edges than in its middle, and never taller than a flat one', () => {
+    const blades = stand(0.45);
+    const edge = blades.filter((b) => Math.min(b.base[2] + 1.8, 2.2 - b.base[2]) < 0.6);
+    const middle = blades.filter((b) => Math.abs(b.base[2] - 0.2) < 0.7);
+    expect(mean(edge)).toBeLessThan(mean(middle) * 0.85);
+    stand(0).forEach((flat, i) => expect(blades[i].top).toBeLessThanOrEqual(flat.top + 1e-9));
+  });
+
+  it('is dark at the foot and light at the tips; a flat stand carries no shade', () => {
+    const { ao, positions } = quadMesh(stand(0.45), { u0: 0, tw: 1 });
+    for (let v = 0; v < ao.length; v += 1) {
+      if (positions[v * 3 + 1] < 1e-6) expect(ao[v]).toBeLessThan(140);
+      else expect(ao[v]).toBeGreaterThan(200);
+    }
+    expect(quadMesh(stand(0), { u0: 0, tw: 1 }).ao).toBeUndefined();
+  });
+});
+
+describe('shaped wood', () => {
+  const tree = growTree({ height: 18, crownRadius: 7, trunkShare: 0.25, limbs: 6, spread: 0.7 }, 5, 400);
+  const wood = shapeWood(tree.segments);
+
+  it('bends limbs without breaking the tree: every joint is still a joint', () => {
+    expect(wood.length).toBeGreaterThan(tree.segments.length);
+    const joints = new Set(wood.map((g) => g.b.join()));
+    for (const g of tree.segments) expect(joints.has(g.b.join())).toBe(true);
+    for (const g of wood) {
+      if (g.a.every((v) => v === 0)) continue;
+      expect(wood.some((o) => o !== g && (len3(o.b, g.a) < 1e-6 || len3(o.a, g.a) < 1e-6))).toBe(true);
+    }
+  });
+
+  it('widens the trunk only at the ground', () => {
+    const foot = wood.find((g) => g.a.every((v) => v === 0));
+    expect(foot.ra).toBeGreaterThan(tree.segments[0].ra * 1.4);
+    const above = wood.filter((g) => g.generation === 0 && g.a[1] > 2);
+    for (const g of above) expect(g.ra).toBeLessThanOrEqual(tree.segments[0].ra);
+    for (const g of wood) expect(g.b[1]).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('loose leaf clusters', () => {
+  const envelope = { centre: [0, 10, 0], radii: [6, 6, 6] };
+  const card = (x, y) => ({ centre: [x, y, 0], size: 2 });
+
+  it('brings a cluster hanging alone back to the crown and leaves the rest where they are', () => {
+    const crown = [card(0, 12), card(0.8, 12.4), card(-0.8, 12.4), card(0, 13)];
+    const out = gatherLooseCards([...crown, card(0, 19)], envelope);
+    expect(out.slice(0, 4)).toEqual(crown);
+    expect(out[4].centre[1]).toBeLessThan(14.5);
+    expect(out[4].centre[1]).toBeGreaterThan(13);
+  });
+
+  it('a light rung of a real habit has none left hanging', () => {
+    for (let seed = 1; seed <= 8; seed += 1) {
+      const { cards } = growTree({ height: 14, crownRadius: 6, limbs: 5, spread: 0.7, trunkShare: 0.2, lobes: 0.3 }, seed, 110);
+      for (const c of cards) {
+        const [, second] = cards.filter((o) => o !== c).map((o) => len3(o.centre, c.centre)).sort((a, b) => a - b);
+        expect(second).toBeLessThan(c.size);
+      }
+    }
   });
 });

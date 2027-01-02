@@ -69,3 +69,20 @@ describe('landmark-clear: an OSM stand-in under a venue model is not drawn', () 
     );
   });
 });
+
+describe('landmark-clear with a roof piece', () => {
+  it("judges a roof piece by its building's centre, so the two go together", () => {
+    const building = at(3, -4);
+    const plant = at(25, -4); // off the landmark itself, on its building's roof
+    const anchors = new Map<number[], readonly [number, number]>([[plant, [3, -4]]]);
+    const groups = new Map([
+      ['d-osm-commercial-medium', [building]],
+      ['d-osm-roof-plant-a', [plant]],
+    ]);
+    const { kept } = clearBuildingsUnderLandmarks(groups, [box()], (m) => anchors.get(m) ?? [m[12]!, m[14]!]);
+    expect(kept.get('d-osm-commercial-medium')).toEqual([]);
+    expect(kept.get('d-osm-roof-plant-a')).toEqual([]);
+    // Judged by its own centre it would have stayed.
+    expect(clearBuildingsUnderLandmarks(groups, [box()]).kept.get('d-osm-roof-plant-a')).toEqual([plant]);
+  });
+});

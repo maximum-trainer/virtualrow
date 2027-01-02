@@ -16,8 +16,9 @@ import { offCliffs } from './cliffs';
 import { workedAt } from './gradedGround';
 import { gradedTerrainSteps, type Terrain } from './terrain';
 import type { PerformanceMode } from '../domain/performanceTier';
-import { gardenEdges, housesOfModels, housesOfSpecs, laidLevel, withoutHousesAt, isGardenBoundary, isGroundPlant, isTallVerge, isTerrace, keptClear, mownVerge, PLANT_WAY_CLEAR_M, propModel } from './routeGround';
-import type { StreetStyle } from './streetStyles';
+import { gardenEdges, housesOfModels, housesOfSpecs, insideKitBuildings, laidLevel, withoutHousesAt, isGardenBoundary, isGroundPlant, isTallVerge, isTerrace, keptClear, mownVerge, PLANT_WAY_CLEAR_M, PROP_IN_WALL_M, propModel } from './routeGround';
+import type { StreetRegion, StreetStyle } from './streetStyles';
+import { footingFor } from './ground/houseFooting';
 
 export interface RouteGroundOptions {
   readonly houseGrounds?: boolean | undefined;
@@ -27,6 +28,8 @@ export interface RouteGroundOptions {
   readonly regionalStreets?: boolean | undefined;
   readonly regionalLamps?: boolean | undefined;
   readonly regionalCars?: boolean | undefined;
+  /** `house-footing` — a strip along each home's walls and varied planting at them. */
+  readonly houseFooting?: boolean | undefined;
 }
 
 export interface RouteGroundInput extends Pick<GroundPlanInput, 'course' | 'lengthM' | 'halfWidthAt' | 'landSide'> {
@@ -36,6 +39,8 @@ export interface RouteGroundInput extends Pick<GroundPlanInput, 'course' | 'leng
   readonly ways: readonly GroundWay[];
   readonly waterfronts: WaterfrontStrip | undefined;
   readonly streets: StreetStyle;
+  /** `house-footing` — the region whose strip a home stands in: gravel, or its paving (`footingRegionFor`). */
+  readonly footingRegion?: StreetRegion | undefined;
   /** Where bridges cross, metres along. */
   readonly crossingsM: readonly number[];
   /** The kit pieces the layout has placed so far. */
@@ -97,6 +102,7 @@ export function* routeGroundSteps(input: RouteGroundInput): Steps<RouteGround | 
     ],
     ways: laidWays,
     streets: options.regionalStreets === true ? streets : undefined,
+    footing: options.houseFooting === true ? footingFor(input.footingRegion ?? 'other') : undefined,
     crossings: input.crossingsM,
     groundAt: land?.terrain.groundHeightAt,
     levelledAt: land?.level ? workedAt(land.terrain.field, land.level) : undefined,
@@ -107,12 +113,17 @@ export function* routeGroundSteps(input: RouteGroundInput): Steps<RouteGround | 
   const { props } = plan;
   const terrain = land?.level ? yield* gradedTerrainSteps(land.terrain, { ...plan.level, edges: gardenEdges(groups, input.assetScale) }, land.level) : land?.terrain ?? null;
   const patches = terrain && land?.level ? laidLevel(plan, terrain.groundHeightAt) : plan.patches;
+  const inKit = props.length > 0 ? insideKitBuildings(groups) : () => false;
   const look = { lamps: options.regionalLamps === true ? streets : undefined, cars: options.regionalCars === true ? streets.cars : undefined };
   return {
     patches,
     terrain,
     // The terraces belong to the houses' grounds, the rest is `way-furniture`.
-    props: props.filter((p) => (isTerrace(p) ? grounds : furniture)).map((prop) => ({ id: propModel(prop, look), prop })),
+    // A kit building's own front (a mill's loading bay, a risalit, a bay) can reach past the map's
+    // outline the ground was laid round: nothing stands in its wall.
+    props: props
+      .filter((p) => (isTerrace(p) ? grounds : furniture) && !inKit(p.x, p.z, PROP_IN_WALL_M))
+      .map((prop) => ({ id: propModel(prop, look), prop })),
     groups: patches.length > 0 ? clearedOf(groups, patches, furniture ? props : []) : groups,
   };
 }

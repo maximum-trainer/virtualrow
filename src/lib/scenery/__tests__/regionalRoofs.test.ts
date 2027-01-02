@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGIONAL_ROOF_WEIGHTS, ROOF_FORMS, ROOF_VARIANT_BASES, roofFormFor, roofVariantId, roofedTerraceId } from '../regionalRoofs';
+import { LARGE_BLOCK, LARGE_BLOCK_PITCHED, REGIONAL_ROOF_WEIGHTS, ROOF_FORMS, ROOF_VARIANT_BASES, isFlatHome, largeBlockForm, roofFormFor, roofVariantId, roofedTerraceId } from '../regionalRoofs';
 import { existsSync } from 'node:fs';
 import { TREE_CLIMATES } from '../treeClimate';
 
@@ -13,7 +13,9 @@ const share = (climate: Parameters<typeof roofFormFor>[0], form: string) =>
 describe('roofFormFor', () => {
   it('follows each climate\'s weights', () => {
     expect(share('mediterranean', 'low')).toBeCloseTo(6 / 8, 1);
-    expect(share('continental', 'steep')).toBeCloseTo(4 / 9, 1);
+    // Central Europe: gables and hips first, the mansard (steep) a third at most.
+    expect(share('continental', 'steep')).toBeCloseTo(3 / 10, 1);
+    expect(share('continental', 'gable')).toBeCloseTo(4 / 10, 1);
     expect(share('australia', 'hip')).toBeCloseTo(5 / 11, 1);
     expect(share('mediterranean', 'gambrel')).toBe(0);
     expect(share('australia', 'veranda')).toBeCloseTo(4 / 11, 1);
@@ -54,6 +56,32 @@ describe('roofVariantId', () => {
     expect(roofVariantId('d-osm-residential-medium', 'gambrel')).toBe('d-osm-residential-medium-mansard');
     expect(roofVariantId('d-osm-residential-medium', 'gable')).toBe('d-osm-residential-medium-gable');
     expect(roofVariantId('d-osm-residential-medium', 'hip')).toBe('d-osm-residential-medium');
+  });
+});
+
+describe('largeBlockForm', () => {
+  const forms = (climate: Parameters<typeof roofFormFor>[0], height = 24, inRow = false) =>
+    Array.from({ length: 4000 }, (_, id) => largeBlockForm(climate, roofFormFor(climate, id), id, undefined, height, inRow));
+
+  it('pitches about its share of the seven-storey blocks in north and central Europe, and keeps the rest flat', () => {
+    for (const climate of ['oceanic', 'continental', 'boreal'] as const) {
+      const pitched = forms(climate).filter((f) => f !== null).length / 4000;
+      expect(pitched).toBeCloseTo(LARGE_BLOCK_PITCHED.share, 1);
+    }
+    expect(new Set(forms('continental').map((f) => (f ? roofVariantId(LARGE_BLOCK, f) : LARGE_BLOCK)))).toEqual(
+      new Set([LARGE_BLOCK, `${LARGE_BLOCK}-hip`, `${LARGE_BLOCK}-mansard`]),
+    );
+  });
+
+  it('keeps every block flat elsewhere, above the height a pitched roof is drawn on, and where OSM tags it flat', () => {
+    for (const climate of ['na-east', 'mediterranean', 'arid', 'east-asia'] as const) expect(forms(climate).every((f) => f === null)).toBe(true);
+    expect(forms('continental', LARGE_BLOCK_PITCHED.maxHeightM + 1).every((f) => f === null)).toBe(true);
+    fc.assert(fc.property(fc.nat(), (id) => largeBlockForm('continental', 'steep', id, 'flat', 24, false) === null));
+  });
+
+  it('takes a tagged pitched roof anywhere, and a row of blocks a mansard, never a sawtooth of hips', () => {
+    fc.assert(fc.property(fc.nat(), (id) => largeBlockForm('na-east', 'hip', id, 'hipped', 24, false) !== null));
+    expect(forms('oceanic', 24, true).every((f) => f === null || roofVariantId(LARGE_BLOCK, f) === `${LARGE_BLOCK}-mansard`)).toBe(true);
   });
 });
 
@@ -100,3 +128,30 @@ describe('roofFormFor with a cap on forms', () => {
     for (let id = 0; id < 100; id += 1) expect(roofFormFor('na-south', id, undefined, 99)).toBe(roofFormFor('na-south', id));
   });
 });
+
+describe('flat homes (regional-architecture)', () => {
+  it('names the small homes\' flat variants and the three-storey block\'s flat roof', () => {
+    expect(ROOF_FORMS).toContain('flat');
+    expect(roofVariantId('d-osm-house-small', 'flat')).toBe('d-osm-house-small-flat');
+    expect(roofVariantId('d-osm-residential-small', 'flat')).toBe('d-osm-residential-small-flat');
+    expect(roofVariantId('d-osm-residential-medium', 'flat')).toBe('d-osm-residential-medium-flat');
+    expect(roofVariantId(LARGE_BLOCK, 'flat')).toBe(LARGE_BLOCK);
+  });
+
+  it('puts a row of flat homes under the low hip (the terrace set has no flat row)', () => {
+    expect(roofedTerraceId('d-osm-house-small', 3, 1, 'flat')).toBe('d-osm-house-small-x3-low');
+    expect(roofedTerraceId('d-osm-residential-small', 2, 2, 'flat')).toBe('d-osm-residential-small-x2-d2-low');
+    expect(roofedTerraceId('d-osm-residential-small', 1, 1, 'flat')).toBe('d-osm-residential-small-flat');
+  });
+
+  it('tells a flat home by its id', () => {
+    expect(isFlatHome('d-osm-house-small-flat')).toBe(true);
+    expect(isFlatHome('d-osm-residential-small-flat')).toBe(true);
+    for (const id of ['d-osm-residential-medium-flat', 'd-osm-house-small-low', 'd-osm-house-small', 'd-osm-residential-small-x2-low']) expect(isFlatHome(id)).toBe(false);
+  });
+
+  it('keeps every climate\'s default pick: no default weights name the flat roof', () => {
+    for (const climate of TREE_CLIMATES) expect(REGIONAL_ROOF_WEIGHTS[climate].flat).toBeUndefined();
+  });
+});
+

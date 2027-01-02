@@ -3,15 +3,22 @@ import { boxDistance, boxPatch, linePatches, type Box, type GroundPatch, type Po
 import { grown, wallPoint, wallsOf, yawAlong } from './geometry';
 import { ROLL } from './rolls';
 import { standingHeight } from '../terrainStanding';
+import { footingStrips, plantRun, type HouseFooting } from './houseFooting';
 import type { GroundHeight, GroundHouse, GroundProp, Roll } from './types';
 
-/** What a building stands on. `room` is the metres between its wall and the bank. */
-export const standingGround = (h: GroundHouse, inland: Point, room: number, roll: Roll): GroundPatch[] => {
+/**
+ * What a building stands on. `room` is the metres between its wall and the
+ * bank. With `footing` (`house-footing`) a home stands in a narrow strip
+ * along each wall instead of a ring in a bed all round it.
+ */
+export const standingGround = (h: GroundHouse, inland: Point, room: number, roll: Roll, footing?: HouseFooting): GroundPatch[] => {
   const give = (want: number): number => Math.max(0.4, Math.min(want, room));
   if (h.use === 'works') return [boxPatch('asphalt', grown(h, give(5)))];
   if (h.use === 'block') return [boxPatch('paving', grown(h, give(3.4)))];
   if (h.use === 'other') return [boxPatch('gravel', grown(h, give(2)))];
-  const out: GroundPatch[] = [boxPatch('bed', grown(h, give(2.4))), boxPatch(roll(h.x, h.z, ROLL.homeRing) < 0.6 ? 'paving' : 'gravel', grown(h, Math.min(1.3, give(2.4))))];
+  const out: GroundPatch[] = footing
+    ? footingStrips(h, footing, room, roll)
+    : [boxPatch('bed', grown(h, give(2.4))), boxPatch(roll(h.x, h.z, ROLL.homeRing) < 0.6 ? 'paving' : 'gravel', grown(h, Math.min(1.3, give(2.4))))];
   const box = terraceBox(h, inland, room, roll);
   if (box) {
     out.push(boxPatch(roll(h.x, h.z, ROLL.terraceGround) < 0.75 ? 'paving' : 'gravel', grown(box, 0.35)));
@@ -101,8 +108,37 @@ export const terraceFits = (h: GroundHouse, box: Box | null, groundAt: GroundHei
   });
 };
 
+/**
+ * `house-footing` — a terrace's edge to the river planted as a wall is: bare,
+ * a clipped hedge or a few plants, none where its steps go down.
+ */
+const terraceBorder = (h: GroundHouse, box: Box, lift: number, roll: Roll): GroundProp[] => {
+  const c = Math.cos(box.yaw);
+  const s = Math.sin(box.yaw);
+  const du = (box.x - h.x) * c + (box.z - h.z) * s;
+  const dv = -(box.x - h.x) * s + (box.z - h.z) * c;
+  const front = Math.abs(dv) > h.halfAcross;
+  const [run, deep] = front ? [box.halfAlong, box.halfAcross] : [box.halfAcross, box.halfAlong];
+  const sign = Math.sign(front ? dv : du) || 1;
+  // Outwards from the house, and along the edge.
+  const n: Point = front ? [-s * sign, c * sign] : [c * sign, s * sign];
+  const t: Point = [-n[1], n[0]];
+  const back = deep - TERRACE_BORDER_M;
+  const steps = (roll(h.x, h.z, ROLL.terraceSteps) * 2 - 1) * Math.max(0, run - 1);
+  const stepsAt: Point = [box.x + n[0] * deep + t[0] * steps, box.z + n[1] * deep + t[1] * steps];
+  return plantRun(
+    { x: box.x + n[0] * back, z: box.z + n[1] * back, t, n, half: run },
+    (x, z, reach) => Math.hypot(x - stepsAt[0], z - stepsAt[1]) > reach + 0.9,
+    roll,
+    { bare: 0.35, hedge: 0.3 },
+    lift,
+  ).props;
+};
+/** The plants on a terrace's edge stand within this of it, metres. */
+const TERRACE_BORDER_M = 1.2;
+
 /** The raised deck of a home's terrace, and the parasol some have on it. */
-export const terraceOf = (h: GroundHouse, inland: Point, room: number, roll: Roll): GroundProp[] => {
+export const terraceOf = (h: GroundHouse, inland: Point, room: number, roll: Roll, footing?: HouseFooting): GroundProp[] => {
   const box = terraceBox(h, inland, room, roll);
   if (!box) return [];
   const out: GroundProp[] = [];
@@ -110,7 +146,7 @@ export const terraceOf = (h: GroundHouse, inland: Point, room: number, roll: Rol
   const level = (props: readonly GroundProp[]): GroundProp[] =>
     raised ? props.map((p) => ({ ...p, house: [h.x, h.z, Math.hypot(h.halfAlong, h.halfAcross)] })) : [...props];
   if (raised) out.push({ what: 'terrace', x: box.x, z: box.z, yaw: -box.yaw, pick: 0, stretch: [box.halfAlong / 2, box.halfAcross / 1.5] });
-  out.push(...terraceEdge(h, box, raised ? TERRACE_DECK_M : 0, roll));
+  out.push(...(footing ? terraceBorder(h, box, raised ? TERRACE_DECK_M : 0, roll) : terraceEdge(h, box, raised ? TERRACE_DECK_M : 0, roll)));
   if (h.use === 'block') {
     // Tables under parasols of one colour, the length of it.
     const long = box.halfAlong >= box.halfAcross;

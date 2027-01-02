@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { PerformanceMode } from '../../../scene/constants';
 import {
+  hasLod1Rung,
   pickSceneryLod,
   lod1MetresBySize,
   lodBySizeInput,
@@ -16,6 +17,7 @@ import {
   parkedCarLodInput,
   SCENERY_LOD0_HQ_METRES,
   SCENERY_LOD1_METRES,
+  TERRACE_ASSET_DIR,
   type SceneryLodRung,
 } from '../sceneryLod';
 
@@ -165,5 +167,20 @@ describe('parkedCarLodInput', () => {
 
   it('leaves everything that is no car alone', () => {
     for (const id of ['s08-fingerpost', 's21-lamp-mast', 'e01-oak', 'd-osm-house-small']) expect(parkedCarLodInput(id, 'medium')).toEqual({});
+  });
+});
+
+describe('hasLod1Rung (`osm-lod1`)', () => {
+  it('a row in its folder fetches its LOD1 though its kit building lists none', () => {
+    expect(hasLod1Rung(false, TERRACE_ASSET_DIR, true)).toBe(true);
+    expect(hasLod1Rung(true, TERRACE_ASSET_DIR, true)).toBe(true);
+  });
+
+  it('any other model fetches one only where its manifest entry lists one', () => {
+    fc.assert(
+      fc.property(fc.boolean(), fc.constantFrom('scenery/tier-d-osm', 'buildings/facades', 'scenery/tier-e'), fc.boolean(), (listed, dir, row) => {
+        expect(hasLod1Rung(listed, dir, row)).toBe(listed);
+      }),
+    );
   });
 });

@@ -15,6 +15,15 @@ const LANDFORM_IDS: ReadonlySet<string> = new Set(Object.keys(RELIEF_MODELS));
  * acts on a route that is a `SceneryRoute` (has a `pools` array); the adapter
  * gives it that plus the curve + real length so the boat follows the route.
  */
+/** A built-up river, whose layout invents houses. */
+const RESIDENTIAL = {
+  source: 'network', waterBodyType: 'river', waterWidthMeters: 80, elevations: [], elevationSource: 'unavailable', buildings: [],
+  segmentProfiles: Array.from({ length: 11 }, () => ({
+    scenery: 'residential', leftScenery: 'residential', rightScenery: 'residential',
+    treeDensity: 0.4, vegetationDensity: 0.4, buildingDensity: 0.9, objectScale: 1, waterWidthMeters: 80,
+  })),
+} as never;
+
 const makeRoute = (over: Partial<WaterRoute> = {}): WaterRoute =>
   ({
     id: 'r1',
@@ -742,6 +751,21 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     }
   });
 
+  // mapped-houses — the layout's invented facades stood at the water's edge
+  // beside the map's own houses, which keep well back from it.
+  it('mapped-houses: with the map\'s buildings none is invented; without them the layout still fills in', () => {
+    const land = (source: 'network' | 'unavailable') =>
+      ({ ...(landscape(8) as object), built: { source, ms: 0, count: 0, data: source === 'network' ? { footprints: [], places: [], landmarks: [] } : null } }) as never;
+    const houses = (source: 'network' | 'unavailable', mappedHouses: boolean) =>
+      (toEngineRoute(makeRoute(), RESIDENTIAL, 'medium', land(source), { mappedHouses })?.sceneryGlbs ?? [])
+        .filter((g) => g.id.startsWith('d-osm-'))
+        .reduce((n, g) => n + g.instances.length, 0);
+    expect(houses('network', false)).toBeGreaterThan(0);
+    expect(houses('network', true)).toBe(0);
+    expect(houses('unavailable', true)).toBe(houses('unavailable', false));
+    expect(houses('unavailable', true)).toBeGreaterThan(0);
+  });
+
   // wood-drawn-ground — no ground is drawn at the DEM's height past the
   // 60 m bank: a park tree on an 8 m plateau with no kit hill over it
   // floated in the sky above course 1's far shore. On the flag it stands
@@ -1026,3 +1050,4 @@ describe('toEngineRoute (bank-berm)', () => {
     expect(rest(toEngineRoute(long(), wide, 'medium', null, { bankBerm: true }))).toBe(rest(toEngineRoute(long(), wide, 'medium')));
   });
 });
+

@@ -3,6 +3,7 @@
  * by its id: the kit tiers by their letter, and a model the monthly llm-cad
  * run generated (`r-<course>-<name>`, #449 FR5) under its course id.
  */
+import { MIXED_REED_IDS } from '../../scenery/mixedReedIds';
 import type { SceneryLook } from '../../scenery/glbDecodeWorker';
 import { terraceOf } from '../../scenery/osmTerraces';
 import { TREELINE_VARIANT_IDS } from '../../scenery/treelinePlan';
@@ -106,8 +107,11 @@ export const PYLON_IDS: ReadonlySet<string> = new Set(['f40-pylon-lattice']);
 export const ownFarSuffix = (id: string, dir: string, ridge: boolean): '.far' | '.far-ridge' =>
   ridge && (TREELINE_IDS.has(id) || TREELINE_CARD_VARIANT_IDS.has(id)) && dir.startsWith('backdrop/') ? '.far-ridge' : '.far';
 
+/** The folders of leaf-card trees, whose rungs step by crown size. */
+export const isTreeCardDir = (dir: string): boolean => dir === 'flora/tree-cards' || dir === 'flora/mixed-reeds';
+
 export const farRungSuffix = (dir: string, farCards: boolean): '.far' | '.far-cards' =>
-  farCards && dir === 'flora/tree-cards' ? '.far-cards' : '.far';
+  farCards && isTreeCardDir(dir) ? '.far-cards' : '.far';
 
 export const sceneryAssetDirFor = (
   id: string,
@@ -122,7 +126,10 @@ export const sceneryAssetDirFor = (
   pylon = false,
   mooredHulls = false,
   bankPlants = false,
+  mixedReeds = false,
 ): string => {
+  // `mixed-reeds`: reeds and grass on whole-plant cards.
+  if (foliageCards && mixedReeds && MIXED_REED_IDS.has(id)) return 'flora/mixed-reeds';
   if (foliageCards && cardIds.has(id)) return 'flora/tree-cards';
   // `osm-terraces`: a row of a kit building; its id is only asked for with the flag on.
   if (terraceOf(id)) return 'buildings/terraces';
@@ -161,13 +168,15 @@ export const sceneryLookFor = (
   cardGround = false,
   /** `card-core-shade` — a card strip's core darker than its cards. */
   coreShade = false,
+  /** `species-tone` — a tree's crown as dark or light as its species; the reeds keep the belt's tone. */
+  speciesTone = false,
 ): SceneryLook =>
   rampTurf && id === RAMP_EMBANKMENT_ID
     ? 'turf'
     : folder === 'tier-e'
-      ? barkNatural
-        ? 'vegetation-bark'
-        : 'vegetation'
+      ? speciesTone && !MIXED_REED_IDS.has(id)
+        ? barkNatural ? 'vegetation-bark-tone' : 'vegetation-tone'
+        : barkNatural ? 'vegetation-bark' : 'vegetation'
       : folder === 'tier-f'
         ? cardGround
           ? coreShade ? 'tier-f-ground-core' : 'tier-f-ground'

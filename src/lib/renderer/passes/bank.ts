@@ -41,6 +41,7 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import { SHORE_WEIGHTS, bankShoreWgsl } from '../plan/bankShore';
+import { grassHueWgsl } from '../../scenery/grassHue';
 
 export interface ShadowResources {
   uniforms: GPUBuffer;
@@ -65,6 +66,7 @@ export const bankFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): str
   `const BANK_FRINGE: bool = ${graphics?.['bank-fringe'] === true};\n` +
   `const GROUND_PHOTO: bool = ${graphics?.['ground-photo'] === true};\n` +
   `const GROUND_CLIMATE: bool = ${graphics?.['ground-climate'] === true};\n` +
+  `const MEADOW_FLOWERS: bool = ${graphics?.['meadow-flowers'] === true};\n` +
   `const GROUND_TILE_FINE_M: f32 = ${GROUND_DETAIL_TILE_M[0]};\n` +
   `const GROUND_TILE_COARSE_M: f32 = ${GROUND_DETAIL_TILE_M[1]};\n` +
   `const GROUND_TURN: f32 = ${GROUND_DETAIL_TURN};\n` +
@@ -227,7 +229,7 @@ export const createBankPass = async ({
   const patchGrid = packGroundPatches(groundPatches ?? []);
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const code = bankFeatureWgsl(graphics) + SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
-    + bankBiomeWgsl() + bankShoreWgsl() + streetSurfaceWgsl(streetStyle) + groundPatchWgsl(patchGrid !== null, groundPaint) + HIGHLAND_WGSL + ROCK_SURFACE_WGSL + bankWgsl;
+    + bankBiomeWgsl() + bankShoreWgsl(graphics?.['shore-wet'] === true) + grassHueWgsl(graphics?.['grass-hue'] === true) + streetSurfaceWgsl(streetStyle) + groundPatchWgsl(patchGrid !== null, groundPaint) + HIGHLAND_WGSL + ROCK_SURFACE_WGSL + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

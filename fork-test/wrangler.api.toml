@@ -1,0 +1,36 @@
+#:schema ../workers/api/node_modules/wrangler/config-schema.json
+# FORK TEST SERVER ONLY — never merge into maximum-trainer/virtualrow.
+# The upstream Worker code (workers/api) deployed as its own Worker with its own
+# D1, on the fork owner's Cloudflare account, so the test server never touches
+# upstream's dev or production data. See fork-test/README.md.
+name = "virtualrow-api-test"
+main = "../workers/api/src/worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "virtualrow-test"
+database_id = "b901f946-64ef-42ea-8f34-8defe56f85d2"
+migrations_dir = "../db/migrations"
+
+[[durable_objects.bindings]]
+name = "ROUTE_ROOM"
+class_name = "RouteRoom"
+
+[[durable_objects.bindings]]
+name = "RACE_ROOM"
+class_name = "RaceRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RouteRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RaceRoom"]
+
+[triggers]
+crons = ["17 3 * * *"]
+
+# ALLOWED_ORIGINS comes from test.env via --var on every deploy (deploy.sh).

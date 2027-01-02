@@ -125,7 +125,6 @@
     "src/lib/renderer/passes/waterPolygon.ts",
     "src/lib/renderer/plan/atmosphere.ts",
     "src/lib/renderer/plan/bankBiome.ts",
-    "src/lib/renderer/plan/bankShore.ts",
     "src/lib/renderer/plan/boatMeshLoader.ts",
     "src/lib/renderer/plan/conditionsLighting.ts",
     "src/lib/renderer/plan/crewPalette.ts",

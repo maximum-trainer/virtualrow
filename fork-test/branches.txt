@@ -1,0 +1,5 @@
+# Branches merged into `test`, in this order, on top of origin/dev.
+# Each must exist locally or on the `fork` remote. Remove a line once that
+# branch has landed in upstream dev (the dev merge then brings it in anyway).
+claude/graphics-overhaul
+webxr-support

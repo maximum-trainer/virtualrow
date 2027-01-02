@@ -10,7 +10,7 @@
  * and run-to-run comparisons (`gfx:report --against`) match shots by id.
  */
 
-export type GfxTier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
+export type GfxTier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high' | 'ultra';
 export type GfxLighting = 'dawn' | 'midday' | 'golden' | 'overcast' | 'dusk';
 export type GfxView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
@@ -65,6 +65,8 @@ export const gfxSeasonOverride = (value = process.env['GFX_SEASON']): GfxSeason 
 
 const DESKTOP = { width: 1280, height: 720 } as const;
 /** A common Android phone in portrait, the main target (roadmap phase 6). */
+/** What the top tier renders on a 4K screen. */
+const UHD = { width: 3840, height: 2160 } as const;
 const PHONE = { width: 412, height: 915 } as const;
 /** That phone's device pixel ratio (a Pixel 7: 412 × 915 CSS px at 2.625). */
 const PHONE_PIXEL_RATIO = 2.625;
@@ -302,6 +304,36 @@ export const GFX_SHOTS: readonly GfxShot[] = [
     time: 12.17,
     viewport: DESKTOP,
     boatCam: { eye: [4.3, 0.9, -2.2], look: [2.3, -0.1, 0], fov: 36 },
+  },
+  {
+    id: 'houses-ultra-25',
+    focus: 'The buildings along the bank from the water, side-on, at 4K on the top tier; run with GFX_ROUTE',
+    tier: 'ultra',
+    lighting: 'midday',
+    view: 'side',
+    progress: 0.25,
+    time: 12.17,
+    viewport: UHD,
+  },
+  {
+    id: 'houses-ultra-50',
+    focus: 'The buildings along the bank from the water, side-on, at 4K on the top tier; run with GFX_ROUTE',
+    tier: 'ultra',
+    lighting: 'midday',
+    view: 'side',
+    progress: 0.50,
+    time: 12.17,
+    viewport: UHD,
+  },
+  {
+    id: 'houses-ultra-75',
+    focus: 'The buildings along the bank from the water, side-on, at 4K on the top tier; run with GFX_ROUTE',
+    tier: 'ultra',
+    lighting: 'midday',
+    view: 'side',
+    progress: 0.75,
+    time: 12.17,
+    viewport: UHD,
   },
 ];
 

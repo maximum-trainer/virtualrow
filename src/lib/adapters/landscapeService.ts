@@ -422,6 +422,9 @@ export const builtFormFromElements = (elements: OverpassElement[], frame: RouteF
     .map((b) => ({
       kind: b.kind ?? 'yes',
       ...(b.heightMeters !== undefined ? { heightM: b.heightMeters } : {}),
+      ...(b.roofShape ? { roofShape: b.roofShape } : {}),
+      ...(b.colour ? { colour: b.colour } : {}),
+      ...(b.material ? { material: b.material } : {}),
       points: toScene(b.footprint, origin),
     }));
 

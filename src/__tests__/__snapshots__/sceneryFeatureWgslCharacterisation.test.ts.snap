@@ -1,0 +1,224 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sceneryFeatureWgsl characterisation > writes the same block for each flag alone, at one and four samples 1`] = `
+{
+  "all@1": "7e8c4a2239663820",
+  "all@4": "6d17be422eecb75c",
+  "bank-detail@1": "c1cf8b424880f463",
+  "bank-detail@4": "c1cf8b424880f463",
+  "brick-tones@1": "fb5bbb5b7bf43c0d",
+  "brick-tones@4": "fb5bbb5b7bf43c0d",
+  "canopy-depth@1": "d2c67ba77e8b432c",
+  "canopy-depth@4": "d2c67ba77e8b432c",
+  "card-edge@1": "0b81107e614be73a",
+  "card-edge@4": "0b81107e614be73a",
+  "card-shade@1": "1b7c3ce2d95e7f71",
+  "card-shade@4": "1b7c3ce2d95e7f71",
+  "curtain-wall@1": "da745738585b58d8",
+  "curtain-wall@4": "da745738585b58d8",
+  "eave-cornices@1": "35d1d3ac6b7f4734",
+  "eave-cornices@4": "35d1d3ac6b7f4734",
+  "eave-shade@1": "8f7a337c715d67ec",
+  "eave-shade@4": "8f7a337c715d67ec",
+  "flat-roofs@1": "aad8b37597f3f01b",
+  "flat-roofs@4": "aad8b37597f3f01b",
+  "foliage-cards@1": "976ac7549fd05f5e",
+  "foliage-cards@4": "c1c74b588e325d0f",
+  "glass-occlusion@1": "3d2f966554f8925e",
+  "glass-occlusion@4": "3d2f966554f8925e",
+  "glass-variety@1": "24ee3d5b98b2c2d1",
+  "glass-variety@4": "24ee3d5b98b2c2d1",
+  "ground-climate@1": "2002371bf1adaa8a",
+  "ground-climate@4": "2002371bf1adaa8a",
+  "ground-shops@1": "161f9f5bf3157ee1",
+  "ground-shops@4": "161f9f5bf3157ee1",
+  "industrial-cladding@1": "5f21fc44d9600313",
+  "industrial-cladding@4": "5f21fc44d9600313",
+  "kit-ground-season@1": "196959037b1f36bc",
+  "kit-ground-season@4": "196959037b1f36bc",
+  "kit-weathering@1": "c9aedf2718c9aeae",
+  "kit-weathering@4": "c9aedf2718c9aeae",
+  "masonry-palette@1": "235769265af3dd66",
+  "masonry-palette@4": "235769265af3dd66",
+  "none@1": "976ac7549fd05f5e",
+  "none@4": "976ac7549fd05f5e",
+  "roof-eaves@1": "a0d0a10d5a626ba5",
+  "roof-eaves@4": "a0d0a10d5a626ba5",
+  "roof-gardens@1": "4fc310063d28666f",
+  "roof-gardens@4": "4fc310063d28666f",
+  "roof-palette@1": "43c6e0a6e85c49f5",
+  "roof-palette@4": "43c6e0a6e85c49f5",
+  "sash-rails@1": "2a4d7cb8d03fdaf1",
+  "sash-rails@4": "2a4d7cb8d03fdaf1",
+  "scenery-pbr@1": "3efefb32922447ad",
+  "scenery-pbr@4": "3efefb32922447ad",
+  "shop-fit@1": "709f2bc6b0d19408",
+  "shop-fit@4": "709f2bc6b0d19408",
+  "shop-glass@1": "afee471bf2c9caa2",
+  "shop-glass@4": "afee471bf2c9caa2",
+  "sky-ibl@1": "3ac48bcf48b40e50",
+  "sky-ibl@4": "3ac48bcf48b40e50",
+  "stone-trim@1": "ec7241bfd02e3e83",
+  "stone-trim@4": "ec7241bfd02e3e83",
+  "storey-bands@1": "dfa4a650886e2826",
+  "storey-bands@4": "dfa4a650886e2826",
+  "street-doors@1": "0686c8987ab261c4",
+  "street-doors@4": "0686c8987ab261c4",
+  "surround-fit@1": "6573c7320c955538",
+  "surround-fit@4": "6573c7320c955538",
+  "surrounds+detail@1": "26b135a40c282e16",
+  "surrounds+detail@4": "26b135a40c282e16",
+  "taa@1": "339f62ba29425062",
+  "taa@4": "339f62ba29425062",
+  "terrace-units@1": "812c3aa311a7ce3c",
+  "terrace-units@4": "812c3aa311a7ce3c",
+  "terrain-cliffs@1": "f5fd8e9c6ffe943d",
+  "terrain-cliffs@4": "f5fd8e9c6ffe943d",
+  "timber-trim@1": "c22bc9a630952c59",
+  "timber-trim@4": "c22bc9a630952c59",
+  "wall-bounce@1": "bc1b1196fab314a4",
+  "wall-bounce@4": "bc1b1196fab314a4",
+  "wall-variety@1": "7066445b971a895e",
+  "wall-variety@4": "7066445b971a895e",
+  "window-curtains@1": "c1f6a46412c90139",
+  "window-curtains@4": "c1f6a46412c90139",
+  "window-detail@1": "059bfeb9821dd1da",
+  "window-detail@4": "059bfeb9821dd1da",
+  "window-reveals@1": "d98fb6ffb5928dfd",
+  "window-reveals@4": "d98fb6ffb5928dfd",
+  "window-surrounds@1": "976ac7549fd05f5e",
+  "window-surrounds@4": "976ac7549fd05f5e",
+  "winter-bare@1": "cc052f4640712013",
+  "winter-bare@4": "cc052f4640712013",
+  "works-colours@1": "c157049adb705267",
+  "works-colours@4": "c157049adb705267",
+}
+`;
+
+exports[`sceneryFeatureWgsl characterisation > writes the same block with no flags and with every flag it reads 1`] = `
+"const SKY_IBL: bool = false;
+const SCENERY_PBR: bool = false;
+const CARD_A2C: bool = false;
+const KIT_GRASS: bool = false;
+const TEMPORAL_DITHER: bool = false;
+const GLASS_VARIETY: bool = false;
+const WINDOW_DETAIL: bool = false;
+const SASH_RAILS: bool = false;
+const KIT_WEATHERING: bool = false;
+const WALL_VARIETY: bool = false;
+const INDUSTRIAL_CLADDING: bool = false;
+const WORKS_COLOURS: bool = false;
+const TERRACE_UNITS: bool = false;
+const GROUND_SHOPS: bool = false;
+const MASONRY_PALETTE: bool = false;
+const GLASS_OCCLUSION: bool = false;
+const GLASS_STREET = vec3<f32>(0.11, 0.12, 0.11);
+const GLASS_ROOM_DAYLIGHT: f32 = 0.2;
+const FLAT_ROOFS: bool = false;
+const FLAT_ROOF_MIN_NY: f32 = 0.995;
+const WINDOW_CURTAINS: bool = false;
+const BRICK_TONES: bool = false;
+const STREET_DOORS: bool = false;
+const CURTAIN_WALL: bool = false;
+const SURROUND_FIT: bool = false;
+const SHOP_FIT: bool = false;
+const SHOP_FIT_MIN: f32 = 0.85;
+const SHOP_FIT_MAX: f32 = 1.2;
+const SHOP_FIT_LIGHT: f32 = 0.32;
+const SHOP_GLASS: bool = false;
+const SHOP_ROOM_LIGHT: f32 = 0.45;
+const SHOP_ROOM_DAYLIGHT: f32 = 0.25;
+const SHOP_ROOM_GLOW: f32 = 1.6;
+const SHOP_REFLECT_MIN: f32 = 0.12;
+const WALL_BOUNCE: bool = false;
+const WALL_BOUNCE_K: f32 = 0.24;
+const ROOF_PALETTE: bool = false;
+const STONE_TRIM: bool = false;
+const STONE_TRIM_MIN: f32 = 0.66;
+const ROOF_GARDENS: bool = false;
+const PLANT_G_OVER_R: f32 = 1.5;
+const PLANT_G_OVER_B: f32 = 2;
+const STOREY_BANDS: bool = false;
+const EAVE_CORNICES: bool = false;
+const EAVE_SHADE: bool = false;
+const ROOF_EAVES: bool = false;
+const WINDOW_REVEALS: bool = false;
+const TIMBER_TRIM: bool = false;
+const TIMBER_CODE: u32 = 11u;
+const TIMBER_PAINT = vec3<f32>(0.82, 0.8, 0.74);
+const TIMBER_CREAM = vec3<f32>(0.78, 0.72, 0.58);
+const WINDOW_SURROUNDS: bool = false;
+const GROUND_CLIMATE: bool = false;
+const CANOPY_DEPTH: bool = false;
+const CARD_SHADE: bool = false;
+const CARD_SHADE_GAIN: f32 = 1.26;
+const CARD_EDGE: bool = false;
+const KIT_GROUND_SEASON: bool = false;
+const WINTER_BARE: bool = false;
+const ROCK_SURFACE: bool = false;
+"
+`;
+
+exports[`sceneryFeatureWgsl characterisation > writes the same block with no flags and with every flag it reads 2`] = `
+"const SKY_IBL: bool = true;
+const SCENERY_PBR: bool = true;
+const CARD_A2C: bool = true;
+const KIT_GRASS: bool = true;
+const TEMPORAL_DITHER: bool = true;
+const GLASS_VARIETY: bool = true;
+const WINDOW_DETAIL: bool = true;
+const SASH_RAILS: bool = true;
+const KIT_WEATHERING: bool = true;
+const WALL_VARIETY: bool = true;
+const INDUSTRIAL_CLADDING: bool = true;
+const WORKS_COLOURS: bool = true;
+const TERRACE_UNITS: bool = true;
+const GROUND_SHOPS: bool = true;
+const MASONRY_PALETTE: bool = true;
+const GLASS_OCCLUSION: bool = true;
+const GLASS_STREET = vec3<f32>(0.11, 0.12, 0.11);
+const GLASS_ROOM_DAYLIGHT: f32 = 0.2;
+const FLAT_ROOFS: bool = true;
+const FLAT_ROOF_MIN_NY: f32 = 0.995;
+const WINDOW_CURTAINS: bool = true;
+const BRICK_TONES: bool = true;
+const STREET_DOORS: bool = true;
+const CURTAIN_WALL: bool = true;
+const SURROUND_FIT: bool = true;
+const SHOP_FIT: bool = true;
+const SHOP_FIT_MIN: f32 = 0.85;
+const SHOP_FIT_MAX: f32 = 1.2;
+const SHOP_FIT_LIGHT: f32 = 0.32;
+const SHOP_GLASS: bool = true;
+const SHOP_ROOM_LIGHT: f32 = 0.45;
+const SHOP_ROOM_DAYLIGHT: f32 = 0.25;
+const SHOP_ROOM_GLOW: f32 = 1.6;
+const SHOP_REFLECT_MIN: f32 = 0.12;
+const WALL_BOUNCE: bool = true;
+const WALL_BOUNCE_K: f32 = 0.24;
+const ROOF_PALETTE: bool = true;
+const STONE_TRIM: bool = true;
+const STONE_TRIM_MIN: f32 = 0.66;
+const ROOF_GARDENS: bool = true;
+const PLANT_G_OVER_R: f32 = 1.5;
+const PLANT_G_OVER_B: f32 = 2;
+const STOREY_BANDS: bool = true;
+const EAVE_CORNICES: bool = true;
+const EAVE_SHADE: bool = true;
+const ROOF_EAVES: bool = true;
+const WINDOW_REVEALS: bool = true;
+const TIMBER_TRIM: bool = true;
+const TIMBER_CODE: u32 = 11u;
+const TIMBER_PAINT = vec3<f32>(0.82, 0.8, 0.74);
+const TIMBER_CREAM = vec3<f32>(0.78, 0.72, 0.58);
+const WINDOW_SURROUNDS: bool = true;
+const GROUND_CLIMATE: bool = true;
+const CANOPY_DEPTH: bool = true;
+const CARD_SHADE: bool = true;
+const CARD_SHADE_GAIN: f32 = 1.26;
+const CARD_EDGE: bool = true;
+const KIT_GROUND_SEASON: bool = true;
+const WINTER_BARE: bool = true;
+const ROCK_SURFACE: bool = true;
+"
+`;

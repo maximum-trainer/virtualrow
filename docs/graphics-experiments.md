@@ -4230,3 +4230,115 @@ rest), so a window could not judge it and only delayed the render-scale step
 on a device that needed it. Still over budget, the scale now steps down at
 the next evaluation; between rows the scale is given back first, so a device
 the detail alone holds settles at full scale with the detail shed.
+
+## Flora and banks (2026-12-27)
+
+Nine flags: what stands at the water's edge, from the
+map, and plants that read as plants. Judged by eye on side and chase surveys
+of recorded courses; GPU times are medians on the Radeon VII laptop.
+Eight are `ready` from their tier on this branch, for the owner's review;
+`full-crowns` became the tree build itself (below) and has no flag.
+
+Pacing of the graduated eight against the build before them, 90 s rows on
+basic, low, medium and high: p95 16.8 ms on all four, longest stall 23-33 ms
+(21-30 ms before).
+
+| Flag | From | What |
+|---|---|---|
+| `waterfront` | basic | Each shore classed every 25 m from OSM: promenade, quay, harbour, timber or a natural bank. A built one raises the bank strip's lip to a wall with paving behind it |
+| `bank-paths` | basic | Mapped riverside paths painted on the bank |
+| `bank-planting` | low | Kit plants by the land behind the shore: meadow grass, wood fern, reeds on wild banks, railings on a promenade, bollards on a quay |
+| `meadow-flowers` | basic | Painted flower drifts and buff seed heads on meadow ground, spring and summer |
+| `shore-wet` | basic | Tidal flats as brown mud, sand and soil dark where the water has left them |
+| `grass-hue` | basic | Ground, grass and leaves held to the red and blue a real plant reflects |
+| `full-crowns` | basic | Card trees leafed down to the crown's foot; broadleaf species had 70–90 % of their leaf area in the top two fifths |
+| `card-shade` | basic | The per-tree luminance clamp works on the crown colour, not on the textured pixel, so the shading painted in a card survives |
+| `mixed-reeds` | basic | Reeds and grass margins from two coloured whole-plant cards, in place of one solid green tuft |
+
+Measured so far, flag set off → on:
+
+| Course | Flags | GPU p50 | Triangles | Draws |
+|---|---|---|---|---|
+| Hamburg | `waterfront`, `bank-paths` | 1.423 → 1.415 ms | | 421 → 419 |
+| Prague | `waterfront`, `bank-paths` | 1.764 → 1.791 ms | | |
+| Hamburg | + `bank-planting`, `meadow-flowers` | 1.414 → 1.430 ms | 507k → 543k | 424 → 426 |
+| Charles | `grass-hue` | 1.915 → 1.916 ms | unchanged | unchanged |
+| Charles | + `bank-detail` | 1.916 → 1.928 ms | unchanged | unchanged |
+| Hamburg | all nine and `bank-detail` | 1.455 → 1.472 ms | 644k → 655k | 455 → 454 |
+| Mersey | all nine and `bank-detail` | 1.501 → 1.535 ms | 856k → 882k | 524 → 508 |
+| Charles | all nine and `bank-detail` | 1.922 → 1.966 ms | 1.34M → 1.42M | |
+| Prague | all nine and `bank-detail` | 1.864 → 1.878 ms | 1.26M → 1.27M | |
+| Demo river, full size | all nine and `bank-detail` | 2.495 → 2.525 ms | 938k → 969k | |
+| Hamburg, pavements fixed | all nine and `bank-detail` | 1.434 → 1.450 ms | 605k → 622k | |
+
+- A `waterfront` wall is mostly an **inference**: OSM rarely tags the wall
+  (`man_made=quay`, `barrier=retaining_wall`), so a paved path close to the
+  water in built-up land stands for one. The first rule also took street
+  pavements (`footway=sidewalk`, `crossing`) for such a path, and with them
+  about 1.4 km of Hamburg's left bank for a promenade the map does not show.
+  They no longer count; Prague, the Mersey and both Boston courses keep
+  every edge they had. The Hamburg rows above were measured before that.
+- `grass-hue` ends the neon
+  ground on every course for no cost.
+- `bank-planting` changes little on Hamburg's parkland and nothing visible
+  on a course that is mostly open water.
+- `bank-detail`, listed in the roadmap for deletion, is worth another look:
+  on the Charles it turns the steep embankments from one flat green into
+  grass. It now also flattens the bank tile, whose tufts (0.68 in sRGB,
+  under half in linear light, every 12.5 m) read as camouflage.
+- `card-shade` first left the Charles's woods and hedges 40-45 % darker. The
+  cause was older: the loader decoded the leaf atlas premultiplied, so its
+  clear texels turned black and every mip mixed them in, which the luminance
+  clamp had hidden. Decoded unpremultiplied (for every tier, no flag), the
+  hedges are as bright as without the flag and the woods brighter.
+- `mixed-reeds` first drew dark dashes over the tips: the card sampler
+  repeats, so the solid foot bled in at the top. The cards keep off the edge.
+- `shore-wet` also closes a hole. Where the drawn water is narrower than the
+  sea the map shows (Mersey), the ground was discarded and the sky showed
+  through; it is tidal mud now.
+- `full-crowns` replaced the matching files in `tree-cards/` (8.4 → 8.9 MB)
+  instead of shipping a second 6.1 MB folder. The way back is git, not a flag.
+- `bank-detail` stays experimental: the roadmap leaves it to the owner.
+  Every "all" row above was measured with it on.
+
+### Trees that differ, and stand on the ground (2026-12-28)
+
+From the owner's comments: unrealistic trees, all alike, orange bark, wood
+sticking out, a missing trunk, reeds that look flat, houses at the water.
+
+| Flag | From | What |
+|---|---|---|
+| `species-tone` | basic | Each species keeps its own brightness; one luminance for every crown made an oak, a birch and a spruce the same green |
+| `card-edge` | basic | A leaf card seen nearly edge-on fades instead of smearing into a long blade. Not on evergreen cards: reeds and grass stand edge-on all along a bank, and the first version thinned a belt away |
+| `wood-drawn-ground` | basic | Woodland and park trees on the drawn ground (from 2026-12-22, never switched on). The "tree in a house wall" was one floating in front of it |
+| `bark-natural` | basic | Grey-brown trunks; also ends the white flecks in far woods. It was on the paused models list; the owner asked for better bark |
+| `mapped-houses` | basic | Where the map has the buildings, the layout's invented ones are left out. In Prague they were striped tower blocks at the water's edge |
+
+Built into the models, without a flag:
+
+- Broadleaf crowns bulge and fall in (`lobes`); wood and leaves move together.
+- Limbs started up to 8 % of the crown above the trunk's top: joined now.
+  Near rungs bend their limbs and flare the trunk's foot.
+- The leaf budget ran out before the last limb, and a poplar's 9 m leaders
+  had leaves only at their ends: two bare poles.
+- A leaf card needs two close neighbours, or it moves in: a light rung had
+  clusters hanging in the sky.
+- Reed stands are low at the edge, tall in the middle, dark at the foot.
+  They carried no shading before. `tree-cards/` is 9.8 MB (8.9 before).
+
+Measured, defaults → all five and `bank-detail`:
+
+| Course | GPU p50 |
+|---|---|
+| Demo river, full size | 2.838 → 2.860 ms |
+| Hamburg | 1.529 → 1.535 ms |
+| Prague | 1.900 → 1.925 ms |
+
+Pacing with the same set built in, basic to high: p95 16.8-17.85 ms, longest
+stall 33 ms. Basic read 17.85 ms on and 16.8 off in one run, 16.8 on and 17.8
+off in the next, so the difference is noise; both runs had some other load.
+
+Real distances, for the houses: of 338 mapped buildings within 200 m of a
+Charles course, 8 stand within 10 m of the water (6 of them boathouses) and
+nine in ten more than 43 m back. The seven-storey blocks on the demo river
+are mapped, 36 and 56 m behind the shore; the low camera hides that ground.

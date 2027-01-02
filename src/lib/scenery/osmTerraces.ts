@@ -49,8 +49,9 @@ export const TERRACE_KIT_IDS: ReadonlySet<string> = new Set([
   'd-osm-apartments-medium',
 ]);
 
-// `regional-roofs` adds a roof form to a gabled row: `-x2-d2-hip`.
-const TERRACE_ID = /^(d-osm-[a-z]+-[a-z]+)-x([123])(-d2)?(?:-(?:hip|low|steep|gambrel))?$/;
+// `regional-roofs` adds a roof form to a gabled row: `-x2-d2-hip`; `house-porches` a `-porch`,
+// `house-shutters` a `-shutters`, `row-dormers` a `-dormers`, `more-dormers` a `-sheds`.
+const TERRACE_ID = /^(d-osm-[a-z]+-[a-z]+)-x([123])(-d2)?(?:-(?:hip|low|steep|gambrel))?(?:-porch|-shutters|-dormers|-sheds)?$/;
 
 /** A terrace's kit building, how many stand in a row, and how many rows deep. */
 export interface Terrace {
@@ -98,12 +99,19 @@ const misfit = (s: number): number => Math.abs(Math.log(s));
  * height: `count` in a row, `rows` rows deep, and `turn` when the row should
  * run along the footprint's depth (the model a quarter turned). One house,
  * unless a terrace stretches it less.
+ *
+ * `aspect` is the model's own width over its depth (`terrace-turn-fit`):
+ * turned, the footprint's depth runs along the model's width, so its stretch
+ * there is `sz / aspect`, and across `sx * aspect`. At 1 (the default) the
+ * turned row was measured as if the model were square, and a 12 m by 8 m
+ * shop stood seven narrow copies down a 35 m side.
  */
 export const chooseTerrace = (
   sx: number,
   sz: number,
   maxCount = 3,
   maxRows = 2,
+  aspect = 1,
 ): { count: number; rows: number; turn: boolean } => {
   // The worst axis first; between equals, the one that fits the other better.
   const better = (a: number, b: number, than: readonly [number, number]): boolean => {
@@ -115,8 +123,8 @@ export const chooseTerrace = (
   let best = { count: 1, rows: 1, turn: false };
   let bestFit = fit(sx, sz);
   for (const turn of [false, true]) {
-    const along = turn ? sz : sx;
-    const across = turn ? sx : sz;
+    const along = turn ? sz / aspect : sx;
+    const across = turn ? sx * aspect : sz;
     for (let rows = 1; rows <= maxRows; rows += 1) {
       for (let count = 1; count <= maxCount; count += 1) {
         if (count * rows === 1) continue;

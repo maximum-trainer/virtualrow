@@ -18,7 +18,7 @@ import { BUILDING_FAR_PATHS } from '../../scenery/buildingFarPaths.generated';
 import { TREELINE_MODEL_ID, treelineBaseId } from '../../scenery/treelinePlan';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { LAMP_GLASS_CODE } from './sceneryMeshBuffers';
-import { LOD1_REFERENCE_RADIUS_M, lodBySizeInput, parkedCarLodInput } from '../plan/sceneryLod';
+import { LOD1_REFERENCE_RADIUS_M, hasLod1Rung, lodBySizeInput, parkedCarLodInput } from '../plan/sceneryLod';
 import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
 import { kitModelMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
@@ -80,7 +80,7 @@ import { CLIFF_ROCK_MODELS } from '../../scenery/cliffs';
 import { createKitAlbedoCache, loadKitAlbedo, withLeafPhotoAtlas } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { farRungSuffix, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
+import { farRungSuffix, isTreeCardDir, ownFarSuffix, sceneryAssetDirFor, sceneryFolderFor, sceneryLookFor } from './sceneryFolder';
 import { TREE_CARD_IDS } from '../../scenery/treeCardIds';
 import {
   createRegistrationQueue,
@@ -166,11 +166,18 @@ export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
  * card rung draws its cards as solid squares. Pure.
  */
 export const rungKeepsUvs = (id: string, rung: Partial<Pick<DecodedScenery, 'albedo' | 'uvs'>>): boolean =>
-  !!rung.albedo || sceneryFolderFor(id) === 'tier-e' || (rung.uvs !== undefined && carriesLampGlass(rung.uvs));
+  !!rung.albedo || sceneryFolderFor(id) === 'tier-e' || (rung.uvs !== undefined && carriesGlassMarks(rung.uvs));
 
-/** A flat rung whose decoder marked a lamp's glass (`markLampGlass`): without its UVs the lamp never lights at dusk. */
-const carriesLampGlass = (uvs: Float32Array): boolean => {
-  for (let i = 2; i < uvs.length; i += 3) if (uvs[i] === LAMP_GLASS_CODE) return true;
+/**
+ * `glass-variety` / `window-detail` — a flat rung (no texture) whose decoder
+ * marked window panes (`markWindowPanes`: a pane's flat vertex, uv.z 0, has
+ * its id and (u, v) in uv.xy). Without its UVs every pane reads the zero
+ * buffer: one id, no frame, no room; and a lamp's glass (`markLampGlass`) never lights.
+ */
+const carriesGlassMarks = (uvs: Float32Array): boolean => {
+  for (let i = 0; i + 2 < uvs.length; i += 3) {
+    if (uvs[i + 2] === LAMP_GLASS_CODE || (uvs[i + 2] === 0 && (uvs[i] !== 0 || uvs[i + 1] !== 0))) return true;
+  }
   return false;
 };
 
@@ -184,6 +191,8 @@ export interface SceneryLoaderDeps {
   distanceTier?: string | undefined;
   /** `foliage-cards` — load the trees that have one from their leaf-card build. */
   foliageCards?: boolean | undefined;
+  /** `mixed-reeds` — reeds and grass on whole-plant cards. */
+  mixedReeds?: boolean | undefined;
   /** `kit-facades` — load the OSM buildings from their facade build. */
   facades?: boolean | undefined;
   /** `kit-ridges` — load the backdrop hills from their ridge build. */
@@ -226,6 +235,8 @@ export interface SceneryLoaderDeps {
   instanceCountFor?: ((id: string) => number) | undefined;
   /** `bark-natural` — trunks decoded from their sRGB hex, not lifted 3.5×. */
   barkNatural?: boolean | undefined;
+  /** `species-tone` — each species' crown at its own brightness. */
+  speciesTone?: boolean | undefined;
   /** `ramp-turf` — the bridge embankment in the bank's grass, not waterline algae. */
   rampTurf?: boolean | undefined;
   /** `card-ground` — the reed fringe's sedge mat lit as ground. */
@@ -305,24 +316,33 @@ export const coachGlbFor = (figure: FigureId, tier?: string): string => `coach-l
 export const crewGlbFor = (figure: FigureId | null | undefined, crew: 'male' | 'female', tier?: string): string =>
   figure ? `scull-puppet-${otherPuppetFigure(figure) ? crew : figure}${boatRung(tier)}` : `scull-${crew}.glb`;
 
+/**
+ * `treeline-far` / `building-far` — which models have a far rung of their own
+ * kind (`ownFarWanted`), and where such a model's mesh hands over to that rung
+ * once it has loaded (`ownFarDistances`). Pure.
+ */
+export const ownFarRules = (
+  deps: Pick<SceneryLoaderDeps, 'treelineFar' | 'buildingFar' | 'treelineFarNear' | 'distanceTier' | 'onTerrain'>,
+) => ({
+  ownFarWanted: (id: string, dir: string): boolean =>
+    (deps.treelineFar === true && treelineBaseId(id) === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`)),
+  ownFarDistances: (id: string, decoded: { far?: unknown }): { meshMetres: number; farMetres: number; farStartMetres: number } | null =>
+    decoded.far === undefined || !(treelineBaseId(id) === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
+      ? null
+      : treelineBaseId(id) === TREELINE_MODEL_ID
+        ? treelineFarDistances(deps.treelineFarNear === true)
+        : // A terrace row switches where one of its houses would.
+          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier, deps.onTerrain),
+});
+
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
   // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
   const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
   const rules = loaderDistanceRules(deps.scrubFar === true, treeDistances, deps.distanceTier, deps.onTerrain);
   const drawDistanceFor = rules.drawFor;
-  /** `treeline-far` / `building-far` — a model that has a far rung of its own kind. */
-  const ownFarWanted = (id: string, dir: string): boolean =>
-    (deps.treelineFar === true && treelineBaseId(id) === TREELINE_MODEL_ID) || (deps.buildingFar === true && BUILDING_FAR_PATHS.has(`${dir}/${id}`));
-  /** Where such a model's mesh hands over to its far rung, once the rung has loaded. */
-  const ownFarDistances = (id: string, decoded: { far?: unknown }): { meshMetres: number; farMetres: number; farStartMetres: number } | null =>
-    decoded.far === undefined || !(treelineBaseId(id) === TREELINE_MODEL_ID || id.startsWith('d-osm-'))
-      ? null
-      : treelineBaseId(id) === TREELINE_MODEL_ID
-        ? treelineFarDistances(deps.treelineFarNear === true)
-        : // A terrace row switches where one of its houses would.
-          buildingFarDistances(SCENERY_FOOTPRINTS[terraceOf(id)?.kit ?? id]?.radius ?? 7, deps.distanceTier, deps.onTerrain);
-  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true);
+  const { ownFarWanted, ownFarDistances } = ownFarRules(deps);
+  const assetDirFor = (id: string): string => sceneryAssetDirFor(id, deps.foliageCards === true, TREE_CARD_IDS, deps.facades === true, deps.ridges === true, deps.treeline ?? false, deps.woodhill ?? false, deps.bridgeDetail === true, deps.launchHull === true, deps.pylon === true, deps.mooredHulls === true, deps.bankPlants === true, deps.mixedReeds === true);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
@@ -473,7 +493,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     const dir = assetDirFor(base);
     const url = assetUrl(`/assets/${dir}/${base}.glb`);
     const folder = sceneryFolderFor(base);
-    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true, deps.cardGround === true, deps.coreShade === true);
+    const look = sceneryLookFor(folder, deps.barkNatural === true, base, deps.rampTurf === true, deps.cardGround === true, deps.coreShade === true, deps.speciesTone === true);
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
     // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf
@@ -488,7 +508,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // `osm-terraces` — a row of a kit building has the rungs its building has.
     const entry = manifest?.models[treelineBaseId(base)] ?? manifest?.models[terraceOf(base)?.kit ?? ''];
     // `life-lod` — the figures and birds draw an LOD1 only with the flag on (`lod1Wanted`).
-    const hasLod = !!entry?.lod1 && lod1Wanted(dir, deps.lifeLod === true);
+    // `osm-lod1` — every row ships its own LOD1, whatever its kit building has.
+    const hasLod = hasLod1Rung(!!entry?.lod1, dir, terraceOf(base) !== null) && lod1Wanted(dir, deps.lifeLod === true);
     // #973 FR4 — HQ is loaded only on tiers whose cap enables it
     // (`drawSceneryHq`, high / extra-high), only for models the manifest
     // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
@@ -599,7 +620,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       // `lod-by-size` — a card shrub takes its LOD1 where an oak at 120 m would.
       // The split is decided per cull cell, so the cells shrink with it (a
       // 120 m cell reaches nearly to the eye from 60 m away).
-      ...(deps.lodBySize === true && assetDirFor(silhouetteBaseId(id)) === 'flora/tree-cards'
+      ...(deps.lodBySize === true && isTreeCardDir(assetDirFor(silhouetteBaseId(id)))
         ? lodBySizeInput(SCENERY_FOOTPRINTS[silhouetteBaseId(id)]?.radius ?? LOD1_REFERENCE_RADIUS_M)
         : {}),
       ...parkedCarLodInput(id, deps.tier),
@@ -702,6 +723,62 @@ export interface StartLoadHooks {
   onLoadCount?: ((phase: 'scenery-near', done: number, total: number) => void) | undefined;
 }
 
+/** One model's focus spot for the gfx lab (`telemetry.scenery.focus`). */
+export interface SceneryFocus {
+  progress: number;
+  lateralM: number;
+  x?: number;
+  z?: number;
+  count?: number;
+  front?: [number, number];
+  frontM?: number;
+}
+
+/**
+ * Where the boat passes closest to each model: the gfx lab frames one there.
+ * `front` is the way that instance's street front faces: a kit model's front
+ * is its local -z once upright, so the lab can stand the camera before it.
+ * `frontM` is how far that front stands from the spot (the model's extent
+ * toward -z times the instance's stretch): a deep footprint's wall can lie
+ * further out than the lab's distance, which put the camera inside it. Pure.
+ */
+export const sceneryFocusFor = (
+  sceneryPlan: readonly SceneryStreamEntry[],
+  sceneryInstanceMats: ReadonlyMap<string, readonly Mat4[]>,
+  totalDistanceMeters: number,
+): Record<string, SceneryFocus> => {
+  const focus: Record<string, SceneryFocus> = {};
+  for (const entry of sceneryPlan) {
+    const along = entry.nearestLateralAlongMeters;
+    const lateral = entry.nearestLateralMeters;
+    if (along === undefined || lateral === undefined || !Number.isFinite(along) || totalDistanceMeters <= 0) continue;
+    const at = entry.nearestXZ;
+    const mat = at ? sceneryInstanceMats.get(entry.id)?.find((m) => m[12] === at[0] && m[14] === at[1]) : undefined;
+    focus[entry.id] = {
+      progress: Math.min(1, along / totalDistanceMeters),
+      lateralM: lateral,
+      ...(at ? { x: at[0], z: at[1] } : {}),
+      ...focusFrontOf(entry.id, mat),
+      count: entry.instanceDistances?.length ?? 0,
+    };
+  }
+  return focus;
+};
+
+/** The street front's unit direction and distance for one focus instance (`sceneryFocusFor`). Pure. */
+const focusFrontOf = (id: string, mat: Mat4 | undefined): Pick<SceneryFocus, 'front' | 'frontM'> => {
+  const fx = -(mat?.[8] ?? 0);
+  const fz = -(mat?.[10] ?? 0);
+  const fl = Math.hypot(fx, fz);
+  const minZ = SCENERY_FOOTPRINTS[id]?.minZ;
+  const frontM = mat && minZ !== undefined ? -minZ * Math.hypot(mat[8] ?? 0, mat[9] ?? 0, mat[10] ?? 0) : undefined;
+  const front: [number, number] = [fx / fl + 0, fz / fl + 0];
+  return {
+    ...(fl > 1e-6 ? { front } : {}),
+    ...(frontM !== undefined && frontM > 0 ? { frontM } : {}),
+  };
+};
+
 export type SceneryStreaming = ReturnType<typeof createSceneryStreaming>;
 
 export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
@@ -744,21 +821,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   // Populated from the plan so the registration path is O(1) per model.
   const entryById = new Map<string, SceneryStreamEntry>();
   for (const entry of sceneryPlan) entryById.set(entry.id, entry);
-  // Where the boat passes closest to each model: the gfx lab frames one there.
-  const focus: Record<string, { progress: number; lateralM: number; x?: number; z?: number; count?: number }> = {};
-  for (const entry of sceneryPlan) {
-    const along = entry.nearestLateralAlongMeters;
-    const lateral = entry.nearestLateralMeters;
-    if (along === undefined || lateral === undefined || !Number.isFinite(along) || totalDistanceMeters <= 0) continue;
-    const at = entry.nearestXZ;
-    focus[entry.id] = {
-      progress: Math.min(1, along / totalDistanceMeters),
-      lateralM: lateral,
-      ...(at ? { x: at[0], z: at[1] } : {}),
-      count: entry.instanceDistances?.length ?? 0,
-    };
-  }
-  telemetry.scenery.focus = focus;
+  telemetry.scenery.focus = sceneryFocusFor(sceneryPlan, sceneryInstanceMats, totalDistanceMeters);
   // #870 FR4 — fetch a model's HQ rung only where the HQ ring can reach it.
   const loadModel = (id: string): Promise<DecodedScenery> => loadSceneryModel(id, { hq: wantsHqRung(id, entryById.get(id)) });
   // #761 — scenery clearance from the centreline, re-measured whenever a

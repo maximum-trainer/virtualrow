@@ -81,6 +81,22 @@ const rowing = () => {
   };
 };
 
+/**
+ * Frames until the scull has loaded: its fetch and parse are async, and under
+ * a busy machine (the pre-commit hook right after tsc) it landed inside the
+ * counted frames, building its per-primitive matrices there (164 at medium).
+ * Frames with a macrotask between them until 30 in a row build no matrix.
+ */
+const settle = async (renderer: Harness): Promise<void> => {
+  let quiet = 0;
+  for (let i = 0; i < 600 && quiet < 30; i += 1) {
+    const before = counts.mat4;
+    renderer._frameOnce();
+    await new Promise((done) => setTimeout(done, 0));
+    quiet = counts.mat4 === before ? quiet + 1 : 0;
+  }
+};
+
 const attachRowing = async (tier?: string): Promise<Harness> => {
   const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
@@ -91,6 +107,7 @@ describe('frame loop allocations (#736)', () => {
   it('a steady-state frame builds no matrices, vectors or sets', async () => {
     const renderer = await attachRowing();
     for (let i = 0; i < 60; i += 1) renderer._frameOnce();
+    await settle(renderer);
 
     const arrayFrom = vi.spyOn(Array, 'from');
     const RealSet = globalThis.Set;

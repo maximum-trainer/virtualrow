@@ -99,3 +99,17 @@ export const parkedCarLodInput = (id: string, tier: string | undefined): { lod1M
   PARKED_CAR.test(id) && !tierAtLeast(tier, 'high')
     ? { lod1Metres: PARKED_CAR_LOD1_METRES, cullCellMetres: Math.round(PARKED_CAR_LOD1_METRES / 3) }
     : {};
+
+/** `osm-terraces` — the folder the rows of a kit building are served from. */
+export const TERRACE_ASSET_DIR = 'buildings/terraces';
+
+/**
+ * `osm-lod1` — whether a model has an LOD1 to fetch. The manifest lists the
+ * kit only, so a row (a terrace of a kit building) has no entry of its own
+ * and took its rungs from its kit building's: a row of small houses, whose
+ * house is too light for an LOD1, never fetched the one every row ships
+ * (`osmBuildingLod1.test.ts`). A row in its own folder fetches it whatever
+ * its kit building has. Pure.
+ */
+export const hasLod1Rung = (entryListsLod1: boolean, dir: string, isRow: boolean): boolean =>
+  entryListsLod1 || (isRow && dir === TERRACE_ASSET_DIR);

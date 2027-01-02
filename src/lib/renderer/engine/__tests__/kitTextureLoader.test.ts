@@ -94,3 +94,19 @@ describe('withLeafPhotoAtlas', () => {
     expect(withLeafPhotoAtlas(embedded)).toBe(embedded);
   });
 });
+
+describe('decoding a card texture', () => {
+  it('asks for the colours unpremultiplied, so clear texels do not blacken the mips', async () => {
+    const create = vi.fn(async () => bitmap);
+    vi.stubGlobal('createImageBitmap', create);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob([]) })));
+    try {
+      await loadKitAlbedo(makeMockDevice(), '/flora/tree.glb', { uri: 'leaf-cards.png' });
+      await loadKitAlbedo(makeMockDevice(), '/flora/tree.glb', { bytes: new Uint8Array([1]), mimeType: 'image/png' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(create).toHaveBeenCalledTimes(2);
+    for (const call of create.mock.calls as unknown[][]) expect(call[1]).toMatchObject({ premultiplyAlpha: 'none' });
+  });
+});

@@ -38,6 +38,12 @@ export const RELIEF_FAR_M = 1200;
 const RELIEF_STEEP_SLOPE = 0.35;
 /** FR6 — the nearest a landform's footprint comes to the course, metres. */
 export const RELIEF_WATER_CLEAR_M = 80;
+/**
+ * `relief-clears-buildings` — how high (m) a landform's surface may stand at
+ * a building's middle: past this the landform covers the building, and steps
+ * back along its bearing as from the water, or is dropped.
+ */
+export const RELIEF_BUILDING_CLEAR_M = 0.5;
 /** #886 FR2 — and how far beyond the water's own edge it stays, metres. */
 export const RELIEF_BANK_MARGIN_M = 40;
 /** FR7 — landforms resident at once, `medium` being the issue's 24; none at `basic`. */
@@ -354,7 +360,128 @@ export interface HorizonReliefInput {
    * ({@link woodedShare} over {@link RELIEF_WOODED_SHARE}).
    */
   woodedWhereUnmapped?: boolean | undefined;
+  /**
+   * `relief-clears-buildings` — the middles of the buildings near the course
+   * (world XZ). A landform whose dome stands over one steps back or is
+   * dropped: a mapped house is real, the hill only stands for the terrain.
+   */
+  buildings?: readonly ScenePoint[] | undefined;
 }
+
+/** What a candidate landform must stay clear of, and what picks its model. */
+interface ReliefSiting {
+  grid: ElevationGrid;
+  course: readonly ScenePoint[];
+  landCover: LandCoverMask | null;
+  water: readonly ScenePoint[][];
+  landSide: 'left' | 'right' | undefined;
+  halfWidthAt: ((along: number, side: 'left' | 'right') => number) | undefined;
+  buildings: readonly ScenePoint[];
+  unmappedWooded: boolean;
+}
+
+/** FR6 — a landform whose footprint reaches the course's water, a lake or mapped water. */
+const reliefOnWater = (p: ReliefPlacement, site: ReliefSiting): boolean =>
+  reliefClearanceMargin(p, site) < 0 ||
+  reliefFootprint(p).some(
+    ([x, z]) =>
+      site.water.some((ring) => insideRing(ring, x, z)) ||
+      (site.landCover !== null &&
+        [LandCoverClass.water, LandCoverClass.sea].includes(classAt(site.landCover, x, z) as 9 | 11)),
+  );
+
+/** `relief-clears-buildings` — a landform whose dome stands over a mapped building. */
+const reliefOnBuilt = (p: ReliefPlacement, buildings: readonly ScenePoint[]): boolean => {
+  if (buildings.length === 0) return false;
+  const { length, depth } = RELIEF_MODELS[p.id];
+  const reach = (Math.max(length, depth) * p.scale) / 2;
+  const one = [p];
+  return buildings.some(
+    ([x, z]) => Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach && landformSurfaceAt(one, x, z) > RELIEF_BUILDING_CLEAR_M,
+  );
+};
+
+/** A station on the course and the ridge peak seen from it. */
+interface ReliefSighting {
+  station: { x: number; z: number; along: number };
+  peak: { distance: number; bearingDeg: number; angleDeg: number };
+}
+
+/**
+ * FR6 — the landform for a peak, placed at the peak's distance; where its
+ * footprint reaches the water or a building it steps back along its
+ * bearing, keeping its elevation angle, or is dropped (null).
+ */
+const siteLandform = (site: ReliefSiting, { station, peak }: ReliefSighting): ReliefPlacement | null => {
+  const { grid } = site;
+  const [dx, dz] = bearingDir(peak.bearingDeg);
+  const slope = Math.tan(toRad(peak.angleDeg));
+  for (let distance = peak.distance, tries = 0; tries < 4 && distance <= LANDSCAPE_REACH_M; tries += 1) {
+    const x = station.x + dx * distance;
+    const z = station.z + dz * distance;
+    const id = chooseModel(grid, x, z, distance, site.landCover, site.unmappedWooded);
+    const p: ReliefPlacement = {
+      id,
+      x,
+      z,
+      yaw: alongContour(grid, x, z, peak.bearingDeg),
+      scale: (slope * distance) / RELIEF_MODELS[id].top,
+      angleDeg: peak.angleDeg,
+      along: station.along,
+    };
+    if (!reliefOnWater(p, site) && !reliefOnBuilt(p, site.buildings)) return p;
+    distance += (RELIEF_MODELS[id].depth * p.scale) / 2;
+  }
+  return null;
+};
+
+/** FR1-FR3 — a landform for each tall enough ridge seen from each station, the runs counted and the highest angle kept. */
+const sightLandforms = (site: ReliefSiting): { candidates: ReliefPlacement[]; runs: number; maxElevationDeg: number } => {
+  const candidates: ReliefPlacement[] = [];
+  let runs = 0;
+  let maxElevationDeg = 0;
+  for (const station of stationsAlong(site.course)) {
+    const profile = horizonProfile(site.grid, station.x, station.z);
+    for (const s of profile) maxElevationDeg = Math.max(maxElevationDeg, s.angleDeg);
+    for (const run of ridgeRuns(profile)) {
+      runs += 1;
+      const peak = run.reduce((a, b) => (b.angleDeg > a.angleDeg ? b : a));
+      if (peak.height < RELIEF_MIN_HEIGHT_M) continue;
+      const placed = siteLandform(site, { station, peak });
+      if (placed) candidates.push(placed);
+    }
+  }
+  return { candidates, runs, maxElevationDeg };
+};
+
+/** FR4 — the same hill seen from neighbouring stations is one landform: the tallest view of it stays. Sorts `candidates`. */
+const dedupeLandforms = (candidates: ReliefPlacement[]): ReliefPlacement[] => {
+  candidates.sort((a, b) => b.angleDeg - a.angleDeg || a.along - b.along);
+  const kept: ReliefPlacement[] = [];
+  for (const c of candidates) {
+    const reach = (p: ReliefPlacement) => Math.max(RELIEF_DEDUPE_M, (RELIEF_MODELS[p.id].length * p.scale) / 2);
+    if (kept.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < Math.max(reach(k), reach(c)))) continue;
+    kept.push(c);
+  }
+  return kept;
+};
+
+/**
+ * FR7 — at most the tier's budget within any stretch the camera can see
+ * (the landscape's reach both ways): half of it in each window that long.
+ */
+const withinReliefBudget = (kept: readonly ReliefPlacement[], tier: PerformanceMode): ReliefPlacement[] => {
+  const window = 2 * LANDSCAPE_REACH_M;
+  const perWindow = Math.floor(RELIEF_BUDGET[tier] / 2);
+  const inWindow = new Map<number, number>();
+  return kept.filter((p) => {
+    const w = Math.floor(p.along / window);
+    const n = inWindow.get(w) ?? 0;
+    if (n >= perWindow) return false;
+    inWindow.set(w, n + 1);
+    return true;
+  });
+};
 
 /** FR1-FR4, FR6, FR7 — the landforms the route's horizon calls for; null with no elevation data (FR8). */
 export const planHorizonRelief = ({
@@ -366,76 +493,13 @@ export const planHorizonRelief = ({
   landSide,
   halfWidthAt,
   woodedWhereUnmapped = false,
+  buildings = [],
 }: HorizonReliefInput): ReliefPlan | null => {
   if (!grid || course.length < 2) return null;
   const unmappedWooded = woodedWhereUnmapped && (woodedShare(landCover) ?? 0) > RELIEF_WOODED_SHARE;
-  const candidates: ReliefPlacement[] = [];
-  let runs = 0;
-  let maxElevationDeg = 0;
-  const clearance = { course, landSide, halfWidthAt };
-  const onWater = (p: ReliefPlacement): boolean =>
-    reliefClearanceMargin(p, clearance) < 0 ||
-    reliefFootprint(p).some(
-      ([x, z]) =>
-        water.some((ring) => insideRing(ring, x, z)) ||
-        (landCover !== null &&
-          [LandCoverClass.water, LandCoverClass.sea].includes(classAt(landCover, x, z) as 9 | 11)),
-    );
-  for (const station of stationsAlong(course)) {
-    const profile = horizonProfile(grid, station.x, station.z);
-    for (const s of profile) maxElevationDeg = Math.max(maxElevationDeg, s.angleDeg);
-    for (const run of ridgeRuns(profile)) {
-      runs += 1;
-      const peak = run.reduce((a, b) => (b.angleDeg > a.angleDeg ? b : a));
-      if (peak.height < RELIEF_MIN_HEIGHT_M) continue;
-      const [dx, dz] = bearingDir(peak.bearingDeg);
-      const slope = Math.tan(toRad(peak.angleDeg));
-      // FR6 — a landform whose footprint reaches the water steps back along
-      // its bearing, keeping its elevation angle, or is dropped.
-      let placed: ReliefPlacement | null = null;
-      for (let distance = peak.distance, tries = 0; tries < 4 && distance <= LANDSCAPE_REACH_M; tries += 1) {
-        const x = station.x + dx * distance;
-        const z = station.z + dz * distance;
-        const id = chooseModel(grid, x, z, distance, landCover, unmappedWooded);
-        const p: ReliefPlacement = {
-          id,
-          x,
-          z,
-          yaw: alongContour(grid, x, z, peak.bearingDeg),
-          scale: (slope * distance) / RELIEF_MODELS[id].top,
-          angleDeg: peak.angleDeg,
-          along: station.along,
-        };
-        if (!onWater(p)) {
-          placed = p;
-          break;
-        }
-        distance += (RELIEF_MODELS[id].depth * p.scale) / 2;
-      }
-      if (placed) candidates.push(placed);
-    }
-  }
-  // FR4 — the same hill seen from neighbouring stations is one landform: the
-  // tallest view of it stays.
-  candidates.sort((a, b) => b.angleDeg - a.angleDeg || a.along - b.along);
-  const kept: ReliefPlacement[] = [];
-  for (const c of candidates) {
-    const reach = (p: ReliefPlacement) => Math.max(RELIEF_DEDUPE_M, (RELIEF_MODELS[p.id].length * p.scale) / 2);
-    if (kept.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < Math.max(reach(k), reach(c)))) continue;
-    kept.push(c);
-  }
-  // FR7 — at most the tier's budget within any stretch the camera can see
-  // (the landscape's reach both ways): half of it in each window that long.
-  const window = 2 * LANDSCAPE_REACH_M;
-  const perWindow = Math.floor(RELIEF_BUDGET[tier] / 2);
-  const inWindow = new Map<number, number>();
-  const placements = kept.filter((p) => {
-    const w = Math.floor(p.along / window);
-    const n = inWindow.get(w) ?? 0;
-    if (n >= perWindow) return false;
-    inWindow.set(w, n + 1);
-    return true;
-  });
+  const site: ReliefSiting = { grid, course, landCover, water, landSide, halfWidthAt, buildings, unmappedWooded };
+  const { candidates, runs, maxElevationDeg } = sightLandforms(site);
+  const placements = withinReliefBudget(dedupeLandforms(candidates), tier);
   placements.sort((a, b) => a.along - b.along || a.x - b.x);
   return { placements, summary: { runs, placed: placements.length, maxElevationDeg: Math.round(maxElevationDeg * 10) / 10 } };
 };

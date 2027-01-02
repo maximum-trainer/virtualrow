@@ -108,3 +108,20 @@ describe('gardenEdges', () => {
     expect(edges).toEqual([{ x: 10, z: -40, yaw: -0.3, halfAlong: 1.5, halfAcross: 0.3 }]);
   });
 });
+
+describe('house-footing on the engine route', () => {
+  const planted = /^(f25-bramble-scrub|f26-fern-clump|e10-italian-cypress|f51-garden-hedge|s15-shrub-border)$/;
+  const grown = (options: EngineRouteOptions) => (scene(options).sceneryGlbs ?? []).filter((g) => planted.test(String(g.id)));
+
+  it('plants the homes’ walls from the kit at the sizes the plan gives, taller and shorter', () => {
+    const groups = grown({ houseGrounds: true, houseFooting: true });
+    const scales = new Set(groups.flatMap((g) => g.instances.map((i) => (i.scaleY ?? i.scale).toFixed(6))));
+    expect(groups.length).toBeGreaterThan(1);
+    expect(scales.size).toBeGreaterThan(3);
+  });
+
+  it('tiles the shrub border along the walls without it, and seldom with it', () => {
+    const border = (options: EngineRouteOptions) => grown(options).find((g) => g.id === 's15-shrub-border')?.instances.length ?? 0;
+    expect(border({ houseGrounds: true })).toBeGreaterThan(2 * border({ houseGrounds: true, houseFooting: true }));
+  });
+});

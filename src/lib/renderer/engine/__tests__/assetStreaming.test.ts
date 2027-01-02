@@ -181,6 +181,16 @@ describe('rung UVs', () => {
     expect(rungKeepsUvs('e04-english-oak', {})).toBe(true);
   });
 
+  // `glass-variety` / `window-detail`: the decoder marks each window pane in
+  // the UVs (`markWindowPanes`), but a flat building rung dropped them, so
+  // every pane read the zero buffer: one id, no (u, v), no variety.
+  it('keeps the UVs of a flat building rung whose window panes the decoder marked', () => {
+    const marked = new Float32Array([0, 0, 0, 0.25, 17.4, 0]);
+    expect(rungKeepsUvs('d-osm-house-small', { uvs: marked })).toBe(true);
+    expect(rungKeepsUvs('d-osm-house-small', { uvs: new Float32Array(6) })).toBe(false);
+    expect(rungKeepsUvs('d-osm-house-small', {})).toBe(false);
+  });
+
   // The stream dropped the decoder's marks of a model without a texture, which kept every lamp dark at dusk.
   it('keeps the UVs of a lamp whose glass the decoder marked', () => {
     expect(rungKeepsUvs('s23-lamp-acorn', { uvs: new Float32Array([0, 0, 0, 0, 0, LAMP_GLASS_CODE]) })).toBe(true);
@@ -210,6 +220,13 @@ describe('HQ rung requests (#870 FR4)', () => {
     expect(focus?.lateralM).toBeCloseTo(15, 3);
     // And how many there are: the lab's variety count.
     expect(focus?.count).toBe(2);
+    // And which way its front faces: a kit model's street front is its local
+    // -z once upright, so an unrotated one faces -z.
+    expect(focus?.front).toEqual([0, -1]);
+    // And how far that front stands from the spot: the model's extent toward
+    // it, times the instance's stretch, so the lab can stand clear of a deep
+    // footprint's wall rather than inside the building.
+    expect(focus?.frontM).toBeCloseTo(0.9992, 3);
   });
 });
 

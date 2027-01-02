@@ -34,13 +34,20 @@ export const withLeafPhotoAtlas = (ref: GlbTextureRef): GlbTextureRef =>
 
 const isKtx2 = (ref: GlbTextureRef): boolean => ref.mimeType === 'image/ktx2' || /\.ktx2$/i.test(ref.uri ?? '');
 
+/**
+ * Decoded without premultiplying: that turns a clear texel black, whatever
+ * colour the leaf atlas gives it, and each mip then mixes the black into the
+ * leaves, a third of their brightness by the smallest.
+ */
+const DECODE: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+
 const defaultBitmapFromUrl = async (url: string): Promise<ImageBitmap | null> => {
   const fetchFn = (globalThis as unknown as { fetch?: typeof fetch }).fetch;
   const create = (globalThis as unknown as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
   if (!fetchFn || !create) return null;
   try {
     const res = await fetchFn(url);
-    return res.ok ? await create(await res.blob()) : null;
+    return res.ok ? await create(await res.blob(), DECODE) : null;
   } catch {
     return null;
   }
@@ -50,7 +57,7 @@ const defaultBitmapFromBytes = async (bytes: Uint8Array, mimeType: string): Prom
   const create = (globalThis as unknown as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
   if (!create) return null;
   try {
-    return await create(new Blob([bytes as BlobPart], { type: mimeType }));
+    return await create(new Blob([bytes as BlobPart], { type: mimeType }), DECODE);
   } catch {
     return null;
   }

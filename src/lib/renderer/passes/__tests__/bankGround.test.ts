@@ -275,7 +275,7 @@ describe('the ground from the map land cover (#764 FR1-FR3, FR9)', () => {
   it('draws no ground seaward of the coastline, and shades the shore beside it as marsh (FR6)', () => {
     const wgsl = read('bank.wgsl');
     expect(wgsl).toContain('let raw = maskTexel(here);');
-    expect(wgsl).toMatch(/if \(!TERRAIN && \(raw & 15u\) == 11u\) \{ discard; \}/);
+    expect(wgsl).toMatch(/if \(!TERRAIN && \(raw & 15u\) == 11u\) \{\s*if \(!SHORE_WET \|\| [^{]*\{ discard; \}/);
     expect(wgsl).toContain('case 5u, 9u, 11u: { w.a.w = 1.0; }');
   });
 
@@ -452,5 +452,17 @@ describe('ground-climate', () => {
     expect(bank).toContain('  dryness: f32,\n');
     // The long fringe paints over the ground from the grass mean, so it dries too.
     expect(bank).toContain('      long = climateDry(long, grass.dryness);');
+  });
+});
+
+describe('meadow flowers (meadow-flowers)', () => {
+  it('blooms only under the flag, in spring and summer, and fades from heads to a tint by pixel size', async () => {
+    const bank = read('bank.wgsl');
+    const { bankFeatureWgsl } = await import('../bank');
+    const { DEFAULT_GRAPHICS_FEATURES, applyGraphicsFeatureSpec } = await import('../../../scene/graphicsFeatures');
+    expect(bankFeatureWgsl(undefined)).toContain('const MEADOW_FLOWERS: bool = false;');
+    expect(bankFeatureWgsl(applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, 'meadow-flowers').flags)).toContain('const MEADOW_FLOWERS: bool = true;');
+    expect(bank).toContain('if (MEADOW_FLOWERS && grass.season < 1.5) {');
+    expect(bank).toMatch(/let cover = mix\(mix\(head, cluster, smoothstep\([^)]*px\)\), 0\.18, smoothstep\([^)]*px\)\);/);
   });
 });

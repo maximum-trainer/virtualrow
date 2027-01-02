@@ -18,6 +18,7 @@ import type { ScenePoint } from '../types/landscape';
 import { nearestAlongCourse } from './horizonRelief';
 import { nearestOnCourse } from './treelinePlan';
 import type { TreeClimate } from './treeClimate';
+import type { BuildingRegion } from './regionalBuildings';
 
 /** The kit's garden boundaries, one 6 m tile each (scripts/scenery_kit/tier_f.py). */
 export const GARDEN_BOUNDARY_IDS = ['f51-garden-hedge', 'f52-garden-picket', 'f53-garden-wall', 'f54-garden-paling'] as const;
@@ -32,8 +33,11 @@ export const GARDEN_BANK_M = 4;
 /** A home whose wall stands further than this from the water has no garden on it, metres. */
 export const GARDEN_RIVERSIDE_M = 70;
 
+/** A mix of boundaries, by weight. */
+export type GardenWeights = Readonly<Partial<Record<GardenBoundaryId, number>>>;
+
 /** Each region's mix of boundaries, by weight. */
-export const GARDEN_BOUNDARY_WEIGHTS: Record<TreeClimate, Partial<Record<GardenBoundaryId, number>>> = {
+export const GARDEN_BOUNDARY_WEIGHTS: Record<TreeClimate, GardenWeights> = {
   oceanic: { 'f51-garden-hedge': 6, 'f53-garden-wall': 2, 'f54-garden-paling': 1 },
   continental: { 'f51-garden-hedge': 4, 'f54-garden-paling': 3, 'f53-garden-wall': 2 },
   boreal: { 'f54-garden-paling': 4, 'f51-garden-hedge': 2, 'f52-garden-picket': 1 },
@@ -51,9 +55,22 @@ export const GARDEN_BOUNDARY_WEIGHTS: Record<TreeClimate, Partial<Record<GardenB
   other: { 'f51-garden-hedge': 3, 'f53-garden-wall': 2, 'f54-garden-paling': 2 },
 };
 
-/** The boundary `climate`'s mix gives the home with this `key` (any integer). */
-export const boundaryFor = (climate: TreeClimate, key: number): GardenBoundaryId => {
-  const weights = GARDEN_BOUNDARY_IDS.map((id) => GARDEN_BOUNDARY_WEIGHTS[climate][id] ?? 0);
+/**
+ * `regional-architecture` — New England's riverside gardens end at a hedge
+ * more often than at the white picket (the picket is the village green's and
+ * the suburb's front), and New Zealand's at a hedge or a paling fence as
+ * often, a picket on the old villas.
+ */
+const REGIONAL_NA_EAST: GardenWeights = { 'f51-garden-hedge': 4, 'f54-garden-paling': 2, 'f52-garden-picket': 2, 'f53-garden-wall': 1 };
+const REGIONAL_NEW_ZEALAND: GardenWeights = { 'f51-garden-hedge': 3, 'f54-garden-paling': 3, 'f52-garden-picket': 2 };
+
+/** `regional-architecture` — the boundary mix of a region: New England's and New Zealand's own, else its climate's. */
+export const regionalGardenWeights = (region: BuildingRegion): GardenWeights =>
+  region.subArea === 'new-zealand' ? REGIONAL_NEW_ZEALAND : region.climate === 'na-east' ? REGIONAL_NA_EAST : GARDEN_BOUNDARY_WEIGHTS[region.climate];
+
+/** The boundary `climate`'s mix (or `mix`) gives the home with this `key` (any integer). */
+export const boundaryFor = (climate: TreeClimate, key: number, mix: GardenWeights = GARDEN_BOUNDARY_WEIGHTS[climate]): GardenBoundaryId => {
+  const weights = GARDEN_BOUNDARY_IDS.map((id) => mix[id] ?? 0);
   const total = weights.reduce((a, b) => a + b, 0);
   let h = (Math.trunc(key) ^ 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
@@ -66,8 +83,8 @@ export const boundaryFor = (climate: TreeClimate, key: number): GardenBoundaryId
   return GARDEN_BOUNDARY_IDS[0];
 };
 
-/** The single small homes, in any roof form (`regional-roofs`); not rows (`-x4`), blocks or sheds. */
-export const isGardenHome = (id: string): boolean => /^d-osm-(house|residential)-small(-(hip|low|steep|gambrel|veranda))?$/.test(id);
+/** The single small homes, in any roof form (`regional-roofs`, the flat homes too), porched or not; not rows (`-x4`), blocks or sheds. */
+export const isGardenHome = (id: string): boolean => /^d-osm-(house|residential)-small(-(hip|low|steep|gambrel|veranda|flat))?(-porch|-shutters)?$/.test(id);
 
 export interface GardenHome {
   x: number;
@@ -94,9 +111,11 @@ export interface GardenPlanInput {
   climate: TreeClimate;
   /** `house-grounds` — the boundary turns the corners and runs back beside the house, in half tiles. */
   enclose?: boolean | undefined;
+  /** `regional-architecture` — the region's mix (`regionalGardenWeights`) over the climate's. */
+  weights?: GardenWeights | undefined;
 }
 
-export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate, enclose }: GardenPlanInput): GardenBoundary[] => {
+export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate, enclose, weights }: GardenPlanInput): GardenBoundary[] => {
   if (course.length < 2) return [];
   const out: GardenBoundary[] = [];
   const centres: Array<{ x: number; z: number; half: number }> = [];
@@ -122,7 +141,7 @@ export const planGardenBoundaries = ({ homes, course, halfWidthAt, climate, encl
     const tx = -uz;
     const tz = ux;
     const yaw = Math.atan2(-tz, tx);
-    const id = boundaryFor(climate, Math.round(home.x * 10) * 73856093 + Math.round(home.z * 10) * 19349663);
+    const id = boundaryFor(climate, Math.round(home.x * 10) * 73856093 + Math.round(home.z * 10) * 19349663, weights);
     if (enclose === true) {
       const tile = GARDEN_TILE_M / 2;
       const across = Math.max(2, Math.round(length / tile));
