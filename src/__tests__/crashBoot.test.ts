@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { checkBootCrash, reportFromErrorBoundary } from '../lib/utils/crashBoot';
+import { checkBootCrash, reportFromErrorBoundary } from '../lib/entry/crashBoot';
 import {
   openTelemetry,
   clearTelemetry,
