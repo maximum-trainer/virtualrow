@@ -1,5 +1,5 @@
 // #1674 FR1/FR1a — the `.plan` training-plan format: one plain-text file per
-// plan under `training-plans/`, written in any text editor, parsed here into
+// plan in the maximum-trainer/virtualrow-training-plans repository, written in any text editor, parsed here into
 // a typed plan. Line based, no JSON or YAML:
 //
 //   id: 2k-beginner                 header: `key: value` lines

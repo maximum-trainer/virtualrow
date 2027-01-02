@@ -7,6 +7,7 @@ import { AuthStore } from '../lib/ui/auth.svelte';
 import { parsePlan, type TrainingPlan } from '../lib/domain/trainingPlanFormat';
 import { planExternalId, type PlanCalendarEvent, type PlannedEventBody } from '../lib/domain/trainingPlanSchedule';
 import { PlanPushIncomplete, PlanRejected } from '../lib/adapters/intervalsIcuPlanService';
+import { CatalogueUnreachable } from '../lib/adapters/trainingPlanCatalogueService';
 import { CalendarUnreachable } from '../lib/adapters/intervalsIcuCalendarService';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
@@ -67,7 +68,7 @@ const ev = (week: number, session: number, date: string, instance = '20270104-ab
 const ACTIVE = [ev(1, 1, '2027-01-04'), ev(1, 2, '2027-01-07'), ev(2, 1, '2027-01-11'), ev(2, 2, '2027-01-14')];
 
 const seams = (over: Record<string, unknown> = {}) => ({
-  plans: PLANS,
+  loadPlans: vi.fn(() => Effect.succeed(PLANS)),
   now: NOW,
   random: () => 0.5,
   loadSummaries: () => [],
@@ -256,5 +257,37 @@ describe('TrainingPage — active plan (outline + calendar)', () => {
     const old = [ev(1, 1, '2026-11-02', 'old'), ev(2, 2, '2026-11-12', 'old')];
     render(TrainingPageHarness, { store: new AuthStore(stubAuth(USER)), ...seams({ fetchPlanEvents: () => Effect.succeed(old) }) });
     expect(await screen.findByTestId('training-picker')).toBeTruthy();
+  });
+});
+
+describe('TrainingPage — plan catalogue from the training-plans repository', () => {
+  it('says it is loading until the catalogue arrives, then shows the picker', async () => {
+    let resolve: (plans: readonly TrainingPlan[]) => void = () => undefined;
+    const pending = Effect.promise(() => new Promise<readonly TrainingPlan[]>((r) => (resolve = r)));
+    render(TrainingPageHarness, { store: new AuthStore(stubAuth(USER)), ...seams({ loadPlans: () => pending }) });
+    expect(await screen.findByTestId('plans-loading')).toBeTruthy();
+    resolve(PLANS);
+    expect(await screen.findByTestId('training-picker')).toBeTruthy();
+  });
+
+  it('offers Try again when the catalogue cannot be loaded, and loads it on retry', async () => {
+    const loadPlans = vi
+      .fn()
+      .mockReturnValueOnce(Effect.fail(new CatalogueUnreachable({ message: 'offline' })))
+      .mockReturnValue(Effect.succeed(PLANS));
+    render(TrainingPageHarness, { store: new AuthStore(stubAuth(USER)), ...seams({ loadPlans }) });
+    const alert = await screen.findByTestId('plans-error');
+    expect(alert.textContent).toMatch(/could not be loaded/);
+    await fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('training-picker')).toBeTruthy();
+    expect(loadPlans).toHaveBeenCalledTimes(2);
+  });
+
+  it('still shows an active plan when the catalogue is unreachable', async () => {
+    render(TrainingPageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      ...seams({ fetchPlanEvents: () => Effect.succeed(ACTIVE), loadPlans: () => Effect.fail(new CatalogueUnreachable({ message: 'offline' })) }),
+    });
+    expect(await screen.findByTestId('training-outline')).toBeTruthy();
   });
 });

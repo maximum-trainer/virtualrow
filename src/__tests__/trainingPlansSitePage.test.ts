@@ -1,12 +1,13 @@
 // #1674 FR13 / AC15 — the website's "add a training plan" page: rendered from
-// its real server load, and held to the repo so its instructions can't drift.
+// its real server load, and held to the parser so its instructions can't drift.
+// The plans themselves live in maximum-trainer/virtualrow-training-plans (#1764).
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Page from '../routes/(site)/site/training-plans/+page.svelte';
 import { load } from '../routes/(site)/site/training-plans/+page.server';
-import { EXAMPLE_PLAN_FILE, PLANS_CHECK_COMMAND, TRAINING_PLANS_DIR, examplePlanExcerpt } from '../lib/site/trainingPlansDoc';
+import { CONTRIBUTING_URL, EXAMPLE_PLAN, PLANS_CHECK_COMMAND, PLANS_REPO_URL, TRAINING_PLANS_DIR } from '../lib/site/trainingPlansDoc';
 import { PAGES } from '../../scripts/publish-site.mjs';
 import { parsePlan, PLAN_DISTANCES, PLAN_LEVELS, STEP_KINDS } from '../lib/domain/trainingPlanFormat';
 
@@ -23,22 +24,21 @@ describe('training-plans.html', () => {
     expect(PAGES).toContainEqual(['site/training-plans.html', 'training-plans.html']);
   });
 
-  it('the documented folder, file and command exist in the repo', () => {
-    expect(existsSync(join(root, TRAINING_PLANS_DIR, EXAMPLE_PLAN_FILE))).toBe(true);
-    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
-    expect(PLANS_CHECK_COMMAND).toBe('npm run plans:check');
-    expect(pkg.scripts['plans:check']).toBe('node scripts/check-training-plans.mjs');
+  it('sends contributors to the training-plans repository and its guide', () => {
+    expect(PLANS_REPO_URL).toBe('https://github.com/maximum-trainer/virtualrow-training-plans');
+    expect(CONTRIBUTING_URL).toBe(`${PLANS_REPO_URL}/blob/dev/CONTRIBUTING.md`);
+    const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain(PLANS_REPO_URL);
+    expect(hrefs).toContain(CONTRIBUTING_URL);
     expect(text).toContain(`${TRAINING_PLANS_DIR}/<id>.plan`);
     expect(text).toContain(PLANS_CHECK_COMMAND);
+    expect(text).not.toContain('plans:check');
   });
 
-  it('shows a real plan as the example, and that plan passes the check', () => {
-    const file = readFileSync(join(root, TRAINING_PLANS_DIR, EXAMPLE_PLAN_FILE), 'utf8');
-    expect(parsePlan(file).ok).toBe(true);
-    expect(data.example).toBe(examplePlanExcerpt(file));
-    expect(container.querySelector('[data-testid="plan-example"]')?.textContent).toBe(data.example);
-    expect(data.example).toMatch(/^id: 2k-beginner\n/);
-    expect(data.example).toContain('# Week 1\n## Session 1:');
+  it('shows a complete example plan that the parser accepts', () => {
+    expect(parsePlan(EXAMPLE_PLAN).ok).toBe(true);
+    expect(data.example).toBe(EXAMPLE_PLAN);
+    expect(container.querySelector('[data-testid="plan-example"]')?.textContent).toBe(EXAMPLE_PLAN);
   });
 
   it('lists every distance, level and step kind the parser accepts', () => {
