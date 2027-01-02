@@ -256,9 +256,10 @@ still carries it. `playwright/tests/race-simulator.spec.ts` plays a six-crew
 - `src/lib/domain/mastersHandicap.ts`: categories, allowances, adjusted time.
 - `src/lib/domain/raceSession.ts`: the live state machine and the room's rules
   (`roomStep`), shared by the Worker and the local simulator.
-- `workers/api/src/race/`: races API (`races.ts`) and the `RaceRoom` Durable
+- virtualrow-api `src/race/`: races API (`races.ts`) and the `RaceRoom` Durable
   Object. D1 migration
-  `db/migrations/0008_races.sql`. The Worker needs the `RACE_ROOM` binding and
+  `db/migrations/0008_races.sql` (both in
+  [maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)). The Worker needs the `RACE_ROOM` binding and
   DO migration `v2` (in `wrangler.toml`).
 - `src/lib/adapters/raceApiClient.ts`, `raceRoomClient.ts`;
   `src/lib/ui/raceStore.svelte.ts`, `RaceLobby.svelte`, `RaceHud.svelte`;
@@ -288,7 +289,7 @@ enter with an optional 2,000 m time; the host closes entries and draws.
 - The host advances once every race of the round has finished or been
   called off: places come first, times break ties across races.
 
-Rules: `src/lib/domain/regatta.ts`. API: `workers/api/src/race/events.ts`
+Rules: `src/lib/domain/regatta.ts`. API: virtualrow-api `src/race/events.ts`
 (`POST /api/events`, `GET /api/events/:id`, `POST …/entries`, `…/draw`,
 `…/advance`). Migration `0017_regatta_events.sql`.
 
@@ -313,9 +314,12 @@ start wins (handicaps applied when on). One ready crew is enough to start.
 ## Verify a regatta on the laptop
 
 `npm run race:local` runs the real Worker on the laptop: `wrangler dev --local`
-for `workers/api`, with local D1 and Durable Objects, after applying the D1
-migrations to the local SQLite file (it runs `npm ci` in `workers/api` first
-when that folder's dependencies are missing, #1461). It then builds the app against that Worker
+for a virtualrow-api checkout, with local D1 and Durable Objects, after applying
+the D1 migrations to the local SQLite file (it runs `npm ci` there first when
+its dependencies are missing, #1461). Since #1764 Phase 2 the Worker lives in
+its own repository: clone
+[maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)
+next to this one (`../virtualrow-api`), or set `VIRTUALROW_API_DIR` to a clone. It then builds the app against that Worker
 and serves it at `http://localhost:5173/virtualrow/app/`. It never touches the
 dev or production Worker or database.
 
@@ -353,14 +357,14 @@ PW_LOCAL_CHROME=<path to chrome.exe> VISUAL_HEADFUL=1 npx playwright test --conf
 
 **Test sign-ins.** The opponents and the spec's host sign in with
 `local-test.<id>.<name>` bearers in place of an intervals.icu token
-(`localTestAthlete` in `workers/api/src/auth.ts`). The Worker accepts them only
+(`localTestAthlete` in virtualrow-api `src/auth.ts`). The Worker accepts them only
 when both of these hold:
 - `LOCAL_TEST_AUTH=1`, which only the runner passes, through `wrangler dev --var`.
   No `wrangler.toml` environment sets it.
 - The request is addressed to `localhost` or `127.0.0.1`.
 
 Otherwise the token goes to the real lookup and is refused
-(`workers/api/test/localTestAuth.test.ts`).
+(virtualrow-api `test/localTestAuth.test.ts`).
 
 ## Free rows with others, offline (#1424, RR-26)
 

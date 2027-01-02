@@ -86,7 +86,7 @@ npm run dev          # → http://localhost:5173
 - **Effect-TS 3** at the adapter boundary (`src/lib/adapters/`)
 - **MapLibre GL** — 2D map
 - **Chart.js** — metrics charts
-- **Cloudflare Workers + D1** (`workers/api/`) — persistence and sync for signed-in athletes
+- **Cloudflare Workers + D1** ([maximum-trainer/virtualrow-api](https://github.com/maximum-trainer/virtualrow-api)) — persistence and sync for signed-in athletes
 - **intervals.icu** — OAuth 2.0 PKCE sign-in, FIT activity upload (via a CORS proxy Worker in the companion `MaximumTrainer_Redux` repo)
 - **rownative.icu** — public course catalogue, fetched via its GitHub mirror
 - **Vitest 3** (jsdom) — unit + property-based tests (`fast-check`)

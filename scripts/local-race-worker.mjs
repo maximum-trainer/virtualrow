@@ -10,13 +10,16 @@
 //   --no-build    reuse the last build in dist/
 //
 // What it starts, all on this machine:
-//   1. D1 migrations on the local SQLite DB (workers/api/.wrangler/), never --remote.
-//   2. `wrangler dev --local` for workers/api on 127.0.0.1:8787 (local D1 and
+//   1. D1 migrations on the local SQLite DB (<worker>/.wrangler/), never --remote.
+//   2. `wrangler dev --local` for the Worker on 127.0.0.1:8787 (local D1 and
 //      Durable Objects) with LOCAL_TEST_AUTH=1, which lets `local-test.*`
 //      bearers sign in as test athletes on localhost only (auth.ts).
 //   3. The app built against it (VITE_API_BASE_URL) and served by `vite preview`
 //      at http://localhost:5173/virtualrow/app/.
-// No dev or production Worker or database is touched. docs/races.md has more.
+// The Worker lives in maximum-trainer/virtualrow-api (#1764 Phase 2): clone it
+// next to this repository (../virtualrow-api), or point VIRTUALROW_API_DIR at a
+// checkout. No dev or production Worker or database is touched. docs/races.md
+// has more.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -24,7 +27,6 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WORKER_DIR = path.join(ROOT, 'workers', 'api');
 export const SPEC = 'playwright/tests/visual/rr-regatta-routes.spec.ts';
 const IS_WINDOWS = process.platform === 'win32';
 
@@ -46,7 +48,17 @@ export const apiBase = (port) => `http://127.0.0.1:${port}`;
 export const appUrl = (port) => `http://localhost:${port}/virtualrow/app/`;
 
 /**
- * #1461 — workers/api installs its own dependencies (its node_modules is not
+ * #1764 Phase 2 — the Worker checkout: VIRTUALROW_API_DIR, else a sibling
+ * clone of maximum-trainer/virtualrow-api next to this repository.
+ */
+export const workerDir = (env = process.env, root = ROOT) =>
+  env.VIRTUALROW_API_DIR ? path.resolve(env.VIRTUALROW_API_DIR) : path.join(root, '..', 'virtualrow-api');
+
+/** True when `dir` holds the Worker (its wrangler.toml). */
+export const isWorkerCheckout = (dir, exists) => exists(path.join(dir, 'wrangler.toml'));
+
+/**
+ * #1461 — the Worker installs its own dependencies (its node_modules is not
  * in git). True when wrangler is not there yet, so the runner installs first.
  */
 export const workerDepsMissing = (workerDir, exists) =>
@@ -135,12 +147,16 @@ async function main() {
     process.exit(130);
   });
   try {
-    if (workerDepsMissing(WORKER_DIR, existsSync)) {
-      console.log('── 0/3 npm ci in workers/api (its dependencies are not installed yet)');
-      const r = spawnSync('npm', ['ci'], { cwd: WORKER_DIR, stdio: 'inherit', shell: IS_WINDOWS });
-      if (r.status !== 0) throw new Error(`npm ci in workers/api exited ${r.status}`);
+    const WORKER_DIR = workerDir();
+    if (!isWorkerCheckout(WORKER_DIR, existsSync)) {
+      throw new Error(`No Worker checkout at ${WORKER_DIR}: clone maximum-trainer/virtualrow-api there or set VIRTUALROW_API_DIR`);
     }
-    console.log('── 1/3 local D1 migrations (workers/api/.wrangler, --local)');
+    if (workerDepsMissing(WORKER_DIR, existsSync)) {
+      console.log('── 0/3 npm ci in the Worker checkout (its dependencies are not installed yet)');
+      const r = spawnSync('npm', ['ci'], { cwd: WORKER_DIR, stdio: 'inherit', shell: IS_WINDOWS });
+      if (r.status !== 0) throw new Error(`npm ci in ${WORKER_DIR} exited ${r.status}`);
+    }
+    console.log(`── 1/3 local D1 migrations (${WORKER_DIR}/.wrangler, --local)`);
     run(migrateArgs(), { cwd: WORKER_DIR });
 
     console.log(`── 2/3 local Worker on ${apiBase(opts.workerPort)}`);

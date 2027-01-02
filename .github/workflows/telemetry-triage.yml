@@ -73,14 +73,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # #1764 Phase 2: the Worker (its wrangler.toml and D1 bindings) lives in
+      # maximum-trainer/virtualrow-api. The sweep reads D1 through it; issues
+      # are still filed here (#1764 D7).
+      - uses: actions/checkout@v7
+        with:
+          repository: maximum-trainer/virtualrow-api
+          ref: main
+          path: virtualrow-api
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: 'workers/api/package-lock.json'
+          cache-dependency-path: 'virtualrow-api/package-lock.json'
 
       - name: Install Worker deps (wrangler)
-        working-directory: workers/api
+        working-directory: virtualrow-api
         run: npm ci
 
       - name: Install @octokit/rest only
@@ -90,7 +99,7 @@ jobs:
 
       - name: Query D1 error groups (7-day window)
         id: query
-        working-directory: workers/api
+        working-directory: virtualrow-api
         run: |
           out="$RUNNER_TEMP/d1-rows.json"
           npx wrangler d1 execute virtualrow-prod \
