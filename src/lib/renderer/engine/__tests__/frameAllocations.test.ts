@@ -32,6 +32,7 @@ import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
 import { installGPUStub, makeMockAdapter, makeMockCanvas, makeMockGPU } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
+import { applyGraphicsFeatureSpec, DEFAULT_GRAPHICS_FEATURES } from '../../../scene/graphicsFeatures';
 
 type Harness = {
   _frameOnce: () => void;
@@ -81,8 +82,9 @@ const rowing = () => {
   };
 };
 
-const attachRowing = async (tier?: string): Promise<Harness> => {
-  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}) })) as unknown as Harness;
+const attachRowing = async (tier?: string, features?: string): Promise<Harness> => {
+  const graphicsFeatures = applyGraphicsFeatureSpec(DEFAULT_GRAPHICS_FEATURES, features ?? '').flags;
+  const renderer = (await attach(makeMockCanvas(), { testMode: true, getFrame: rowing, ...(tier ? { tier } : {}), ...(features ? { graphicsFeatures } : {}) })) as unknown as Harness;
   expect(renderer).not.toBeNull();
   return renderer;
 };
@@ -122,11 +124,15 @@ describe('frame loop allocations (#736)', () => {
   // The scene's clock is held to 60 fps: on the wall clock a loaded machine
   // rows the boat far enough in 180 frames to bring a fleet scull into view,
   // whose instance is made once, lazily, inside the measured frames.
-  it('a steady-state frame at medium builds no matrices either', async () => {
+  it.each([
+    ['medium', undefined],
+    // Boats change model as the camera passes them, and cast from a model of their own.
+    ['high', 'puppet-rower,boat-lod'],
+  ])('a steady-state frame at %s builds no matrices either (%s)', async (tier, features) => {
     let clock = 0;
     const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
     try {
-      const renderer = await attachRowing('medium');
+      const renderer = await attachRowing(tier, features);
       const frame = () => {
         clock += 1000 / 60;
         renderer._frameOnce();
